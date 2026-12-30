@@ -417,7 +417,7 @@ export function createNpcManager(
   const memKey = KEY + '.mem', saved = ldJ(memKey, {});
   const saveMem = n => {
     const ms = memMap.get(n.uuid); if (!ms) return;
-    saved[n.uuid] = { bond: saved[n.uuid]?.bond, walkOffer: saved[n.uuid]?.walkOffer, walkHello: saved[n.uuid]?.walkHello, strollSeen: saved[n.uuid]?.strollSeen, sharedSeen: saved[n.uuid]?.sharedSeen, m: ms.entries.filter(e => e.tags.includes('p')).slice(-10).map(e => [e.text, e.timestamp, e.importance, e.lat, e.lon, e.tags]), a: pAff.get(n.uuid) || 0, c: (chatMap.get(n.uuid) || []).slice(-8).map(({ r, t, g }) => ({ r, t, g })), t: Date.now() };
+    saved[n.uuid] = { bond: saved[n.uuid]?.bond, walkOffer: saved[n.uuid]?.walkOffer, walkHello: saved[n.uuid]?.walkHello, strollSeen: saved[n.uuid]?.strollSeen, sharedSeen: saved[n.uuid]?.sharedSeen, m: ms.entries.filter(e => e.tags.includes('p')).slice(-10).map(e => [e.text, e.timestamp, e.importance, e.lat, e.lon, e.tags]), a: pAff.get(n.uuid) || 0, c: (chatMap.get(n.uuid) || []).filter(m => !m.visiting).slice(-8).map(({ r, t, g }) => ({ r, t, g })), t: Date.now() };
     for (const u of Object.keys(saved).sort((a, b) => saved[b].t - saved[a].t).slice(40)) delete saved[u];
     svJ(memKey, saved);
   };
@@ -431,6 +431,7 @@ export function createNpcManager(
     return uxP ??= import(/* @vite-ignore */ new URL('npc/npc-ui.js', D.baseURI).href).then(m => {
       if (disposed) return;
       return ux = m.create({
+        neighborFacts: (n,subject) => sim?.neighborFacts(n,subject),
         S, T, coll, ui, social, resolveCitizen, hvr, esc, cls, d2, f, H, el, fmtTpl, fmtClk, fmtA, HONORIFIC_REGISTERS, NemotronBridge, selectHonorificRegister,
         hashString, addMem, mkO, isKid, npkTrait, spkTp, planAt, cl, rd, ldJ, svJ, mkEl, NID, NK, NT, KEY, getKey, getMem, saveMem, chatMap, bondBook:saved,
         pAff, actIds, findAg, findNpc, noOcc, occOf, todOf, effW, effH, destFor, swFor, setNav, track, closeDrawer, setOpen, bump,
@@ -4044,6 +4045,12 @@ export function createNpcManager(
   // 시민 생활 밀도: NPC 준비와 독립 로드(실패해도 기존 군중 휴리스틱 유지). 도착하면 다음 갱신에 반영
   Promise.all([getJ('data/citizens/capacity.bin', 'arrayBuffer'), getJ('data/citizens/curves.json')])
     .then(([b, c]) => { if (!disposed) { dens = createCitizenDensity(b, c); lastKey = ''; } return import(/* @vite-ignore */ new URL('npc/npc-sim.js', D.baseURI).href).then(m => { if (!disposed) { sim = m.create(b, {
+        // A new world can reuse the same numeric IDs. Do not carry an
+        // answer about a particular visit into a different community.
+        leaveCommunity:() => {
+          for (const [id,log] of chatMap) if (id.startsWith('nsim:') && log.some(m => m.visiting))
+            chatMap.set(id,log.filter(m => !m.visiting));
+        },
         reunionPicker:weekend => social.journal.reunionPicker(curGu,Date.now(),weekend,saved),
         shareNews:(a,b) => { const at = Date.now(); introduceNeighbour(social.journal,a,b,curGu,at); exchangeNews(social.journal,a,b,at); }, dongs: SEOUL_DONGS, toLL, cam: camera, unseen: (x, z, feet) => ridersUnseen(x, z, feet), ok: swOk, coll, hr: effH, ux: () => ux, ts: onToast }); lastKey = ''; } }); })
     .catch(e => console.warn('[CIT-1] citizen density off:', e.message));

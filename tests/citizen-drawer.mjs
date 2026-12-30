@@ -36,7 +36,7 @@ try {
   });
   await page.goto(base);
   for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css', 'src/ui/panels.css']) await page.addStyleTag({ path: file });
-  const setupDrawer = async ({id,at,bonds,conversation,wishes,regional} = {}) => {
+  const setupDrawer = async ({id,at,bonds,conversation,wishes,regional,neighbours} = {}) => {
     const core = await import('./npc/core.js'), { create } = await import('./npc/npc-ui.js');
     const { citizenMemory } = await import('./npc/citizen-memory.js');
     const load = file => fetch('data/' + file + '.json').then(r => r.json());
@@ -79,7 +79,13 @@ try {
     }
     window.at = at || Date.parse('2026-10-15T12:00:00+09:00');
     Date.now = () => window.at;
+    const subjects = [];
     const drawer = create({
+      neighborFacts: (n,topic) => {
+        if (n !== npc || !neighbours) return;
+        subjects.push(topic);
+        return {circle:'together',apart:true,career:{field:'판매',reason:'commute',stage:'seek'}};
+      },
       ...core, NemotronBridge:Bridge, S, T, ui, NK, NID, NT, social, bondBook, drawerEl, el, KEY: NID[0], hvr: [0, 0], chatMap, pAff: new Map(),
       tickerEl:document.createElement('div'), H: (k, html) => { el(k).innerHTML = html; }, f: (i, v) => core.fmtTpl(ui.f[i], v), esc: String,
       cls: (e, k, v) => e.classList.toggle(k, !!v), setOpen: v => drawerEl.classList.toggle('open', S.open = v),
@@ -92,6 +98,19 @@ try {
       saveMem: noop, track: noop, bump: noop, show: noop,
       closeDrawer: () => drawerEl.classList.toggle('open', S.open = false),
     });
+    if (neighbours) {
+      npc.sim = {agent:41,replica:0,nsim:true};
+      npc.uuid = 'nsim:41:0';
+      S.sel = npc; S.open = true;
+      const log = [];
+      for (const [question,on] of [['동네 친구가 있어요?',false],['Did you have a fight?',true],['직장을 옮기려고요?',false]]) {
+        window.__i18n = {on,tr:s=>s};
+        await drawer.sendUtterance(question);
+        const reply = chatMap.get(npc.uuid).at(-1);
+        log.push([reply.t,!!reply.visiting,drawerEl.textContent.includes(reply.t)]);
+      }
+      return {log,subjects,privateLog:JSON.stringify(memory.entries)};
+    }
     if (regional) {
       // The same template in a different region remains a valid contact.
       const base = npc.uuid;
@@ -359,6 +378,16 @@ try {
     }));
     assert.ok(ok,selector+' covered at '+JSON.stringify(page.viewportSize()));
   };
+  const experiences = await page.evaluate(setupDrawer,{neighbours:true});
+  assert.deepEqual(experiences.subjects,['company','strain','career']);
+  assert.match(experiences.log[0][0],/지금 셋이서/);
+  assert.match(experiences.log[1][0],/little space/);
+  assert.match(experiences.log[2][0],/판매직.*출퇴근/);
+  assert.ok(experiences.log.every(([,temporary,shown]) => temporary && shown));
+  assert.doesNotMatch(experiences.privateLog,/지금 셋이서|little space|판매직/);
+  console.log('[PASS] A visiting speaker answers from recent experience without writing it into other memories');
+  await page.goto(base);
+  for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css', 'src/ui/panels.css']) await page.addStyleTag({ path: file });
   const guide = await page.evaluate(setupDrawer);
   const replies = page.locator('#ni-chat .npc-msg:not(.user)');
   await replies.first().waitFor();

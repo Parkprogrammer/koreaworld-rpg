@@ -42,9 +42,9 @@ flowchart LR
 
 ### 만남을 기억하는 조건
 
-- 길에서는 양쪽이 대화를 마치고 같은 방향의 열린 보도와 일정이 있을 때 보조를 맞춘다. 동행 중에는 한 사람만 길모퉁이에서 임의로 쉬지 않는다. 신호를 기다리거나 각자의 일정으로 돌아갈 수 있다. 양쪽 모두 5m 이상 함께 걸어야 동행으로 남는다. 길이 갈라지거나 배우가 교체되면 중단한다. 짧은 재회에서는 먼저 말을 거는 사람이 바뀔 수 있다. 마지막으로 끝낸 이웃 대화의 주제 번호와 250m 격자의 해시만 기억해 다음에 다른 이야기를 꺼낸다. 긴 외출은 각자의 일정에 맞춰 장보기, 카페 휴식, 공원 산책으로 나뉜다. 이 기억은 기기에 남으며 대사 원문은 저장하지 않는다.
-- 서버에서 자세히 계산 중인 가상 시민은 최근 관측한 상점 또는 여가 정차 구간이 겹쳐야 한다. 20m 격자의 거리 상한이 100m 이하이고, 인사와 왕복을 감당할 시간이 있으며 서로를 골라야 만남으로 본다. 한 번의 방문은 한 번만 센다. 마지막 상대를 기억하면 다음 방문 때 더 짧게 인사할 수 있다. 실제 건물 내부에서 만났다는 보장은 없다.
-- 아무 지역도 구독하지 않을 때도 시계가 흐르는 공유 서버에서는 만남이 생길 수 있다. 5게임분 이상 지나고 기존 심리 갱신 주기가 돌아오면 서로 다른 인구 구간에서 최대 4,096명만 번갈아 살핀다. 상점이나 여가 장소에서 6분 이상 머물렀고 30초 이상 더 머무를 시민 중 이웃한 최대 8명에게만 같은 선택 규칙을 적용한다. 이 관측은 이동을 지시하지 않는다. 후보가 없으면 건너뛰고 구독이 돌아오면 보이는 지역에 계산을 쓴다.
+- 한 기기의 거리 장부에는 최대 128쌍이 남는다. 두 시민이 다른 날에 두 번 여유 있게 대화를 마치면 최대 4주 동안 알아볼 수 있다. 제삼자의 인사는 얼굴만 익힌다. 통화나 이탈로 끊긴 대화는 세지 않는다. 같은 방향의 열린 보도와 각자 일정이 허락할 때만 함께 걷고, 신호가 바뀌거나 길이 갈라지면 헤어질 수 있다.
+- 공유 월드에서는 서버가 최근 관측한 상점이나 여가 장소에서만 만남을 추정한다. 시민은 함께 보낸 시간과 갈등을 기억하고 대화 상대를 스스로 고른다. 서로 아는 이웃이 같은 시간에 모이면 소개가 이어질 수 있고, 믿는 친구의 직업을 알아보다가 지금 일을 계속하기로 결정할 수도 있다.
+- 구독 중인 지역이 없으면 5게임분 이상 간격으로 4,096명 이하의 정차 상태에서 최대 8명만 자세히 본다. 이 표본으로 전국 교류율을 추정하지 않는다. [선택 규칙, 서버 비용과 대조 실험](NEIGHBORHOOD-LIFE.md)을 참고한다.
 - 기준값은 모두 **게임 모형의 가정**이다. 관측된 한국인의 인구 통계나 실측 보행 자료가 아니다.
 
 ### 단절, 복구와 경계
@@ -83,9 +83,9 @@ After a completed economic week, the server can close the loop. At the daily cut
 
 Use `p' = p + 0.08 w (s - mean)`, where `mean` is the weighted mean of the three scores using `w`. A zero denominator leaves the row alone. This preserves the row sum, fixed choices and all commute rules. It bounds a change at two percentage points. The 18:00 KST cutoff applies to the day after tomorrow, since early arrivals can already reserve tomorrow's departure. A restart reconstructs the sealed tables from receipts and the stored employment inputs.
 
-The server can estimate encounters among individually observed public stops. It requires fresh overlapping visits, conservative travel time and reciprocal choice. Only the last partner, encounter time and stop expiry are added to that citizen's checkpoint. Active visits must be observed again. Local street encounters use separate, bounded memory. A completed exchange may change the speaker or make neighbors choose a different topic next time. Only the last topic index is needed. A phone call that interrupts a new exchange creates no such memory. A long outing can pass from shopping to a cafe to a park. The current phase determines whether two walkers have time to keep each other company. Paired walkers skip optional solo stops at waypoints. They still wait for signals and can part. Neither mechanism turns simulated meetings into fresh client submissions.
+Local street memory retains at most 128 pairs. Two completed conversations on different days can turn into recognition for up to four weeks. A group greeting only establishes familiarity. Interrupted conversations earn no credit. Friends can walk together when their schedules and a clear pavement allow it. They wait at crossings and can part.
 
-While a shared server is running without tile subscriptions, its mind service can still observe encounters. After at least five game minutes and the usual service interval, a rotating sample of at most 4,096 people yields up to eight candidates. Each has stopped at a shop or leisure location for six minutes with at least 30 seconds left. The same reciprocal choices apply, with no travel overrides. A sample can be empty. A subscription takes priority. These counts cannot estimate national contact rates.
+Shared citizens choose whom to approach from overlapping public stops. Encounters can lead to friendship, distance, introductions or a change of career interest. The idle server observes at most eight detailed profiles from up to 4,096 stops per interval of at least five game minutes. This panel cannot estimate national contact rates. See [the decision rules, cost and comparison](NEIGHBORHOOD-LIFE.md#english).
 
 The macro service consumes realized population activity and sentiment. It receives no second demand shock from the input scores. It uses the mean of observed quarter-hour samples over the last seven served days, avoiding a weekly update based on a single midnight sample. The same instance and slot cannot advance opinions twice, even after a checkpoint reload. Calendar progress uses elapsed server uptime. No wall time is caught up during downtime.
 

@@ -1,3 +1,4 @@
+import { describe, interest } from './neighbor-voice.js';
 import { bondStatus, seoulDay, sharedOrder, orderStop } from './bond-greeting.js';
 import { greetingWitness, sawGreeting, privateStory } from './citizen-memory.js';
 import { promiseState } from './citizen-promise.js';
@@ -1691,13 +1692,29 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     const initiated = text === ui.gr && (arrival || turn || remote || welcomeBack || S.room && nearbyAdult(n));
     // An arrival answers the invitation. Do not quote it as a conversation topic later.
     if (!initiated) msgs.push({ r: intro ? 2 : arrival ? 3 : 1, t: remote ? text : directionLabel(route,history?.outing,text) || text });
+    const prompt = msgs.at(-1);
     chatMap.set(n.uuid, msgs); redraw();
     const sy = SY || (answerNote || welcomeBack || atTable ? null : await syP()), si = !privateLine && sy && text !== ui.gr ? sy.intent(koOf(text)) : null, sc = { ...c, todHour: effH() };
     if (journal !== social.journal || S.disposed) return;
     const topic = news?.hold ? null : news?.text;
     const w2 = T.soc.we.slice(2).includes(c.activity), evObj = w2 || topic ? { name: topic || c.placeLabel, type: w2 ? c.activity : NT[5] } : null;
-    const answer = privateLine || turn?.line || recallLine(text, text === ui.gr, history, news, now, district) ||
+    let answer = privateLine || turn?.line || recallLine(text, text === ui.gr, history, news, now, district) ||
       (!remote && !invite && !choice && globalThis.__koopDetail?.recall?.(n.uuid,text,!!globalThis.__i18n?.on));
+    let visiting = false;
+    // A personal question can elicit a real experience. Invitations, private
+    // notes, greetings and the player's own promises keep their usual replies.
+    if (!answer && n.sim && !remote && !turn && !invite && !choice && text !== ui.gr && si !== 'pol') {
+      const subject = interest(text);
+      if (subject && X.neighborFacts) {
+        if (n.sim.nsim) prompt.visiting = true;
+        const facts = await X.neighborFacts(n,subject);
+        if (S.disposed || S.sel !== n || journal !== social.journal || msgs.findLast(m => m.r) !== prompt ||
+            chatMap.get(n.uuid) !== msgs || needsSpace(book[n.uuid]?.bond,Date.now())) return;
+        answer = describe(facts,subject,!!globalThis.__i18n?.on);
+        visiting = !!(answer && n.sim.nsim);
+        if (!visiting) delete prompt.visiting;
+      }
+    }
     const lf = !answer && cfg.tier === LM && si !== 'pol' && await lmGet(), tr = answer || si === 'pol' || ((n.local || life?.n?.local) && !lf) ? 'tier0' : cfg.tier === LM && !lf ? NID[3] : cfg.tier;
     const familiar = (answerNote || welcomeBack) && (note.role || note.tags[3]) === 'f';
     const res = privateLine ? {reply:privateLine,honorific:voice || (familiar ? T.reg.L0 : T.reg.L1)} :
@@ -1707,7 +1724,8 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
         lt:met && tr === 'tier0' && qEcho(msgs.slice(-8).findLast(m => m.r === 1 && m.t !== ui.gr)?.t, 18) || void 0, // 31차: 낱말 경계에서
         lf:sy?.factText(n,sc),
       }, ms.retrieve(mkO(31, [text, Date.now(), c.lat, c.lon, 4])).filter(m => tr === 'tier0' || !m.memory.tags.includes('p')), text]));
-    if (S.disposed || journal !== social.journal || needsSpace(book[n.uuid]?.bond,Date.now())) return;
+    if (S.disposed || journal !== social.journal || needsSpace(book[n.uuid]?.bond,Date.now()) ||
+        (visiting && (S.sel !== n || chatMap.get(n.uuid) !== msgs))) return;
     const { honorific: h, compliance: cp } = res;
     if (res.tierUsed === 'tier0' && !res.injectionDetected) res.reply = (globalThis.__i18n?.on && (si === 'day' || si === 'all') && (sy.brief?.(n, sc, si, h.level) || dayFacts(n, c, si))) || (si ? sy.tell(n, sc, si, h.level) : vary(n, c, koOf(text), h.level, res.reply, peer?.table, text));
     else if (sy?.pol(res.reply)) res.reply = sy.tell(n, sc, 'day', h.level);
@@ -1759,7 +1777,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
       addMem(ms,question,now,.8,null,null,['p','checkIn',channel,note.role || note.tags[3],activity || '']);
       note.finish?.(!!remote);
     }
-    if (!privateLine && !(remote && initiated)) {
+    if (!visiting && !privateLine && !(remote && initiated)) {
       hvr[0]++; hvr[1] += !cp.compliant;
       addMem(ms, initiated ? res.reply : f(17, [text, res.reply.split(/(?<=[.!?])/)[0]]), Date.now(), .86,
         remote ? null : c.lat, remote ? null : c.lon, [remote ? 'phone' : c.placeLabel, h.level, 'p']);
@@ -1772,6 +1790,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
       const dl = text === ui.gr && dia?.();
       msgs.push({ t: res.reply, g, d: dl ? dialectHtml(dl, hashString(n.uuid)) : '' });
     }
+    if (visiting) msgs.at(-1).visiting = true;
     redraw(); saveMem(n);
     if (initiated && (remote || arrival || welcomeBack)) return;
     if (local && !res.injectionDetected && S.open && S.sel === n &&

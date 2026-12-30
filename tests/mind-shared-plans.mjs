@@ -66,6 +66,71 @@ assert.equal(round(moved, 12.03).pairs, 0);
 await visit(moved, 12.04, [{}, { activity: 'transit' }]);
 await visit(moved, 12.01);
 assert.equal(round(moved, 12.04).pairs, 0);
+
+// Delayed tile packets may not rewind activity, even with a cold checkpoint.
+// A late social round must not pair yesterday's people. Another citizen who
+// is still within the observation window may join the current round.
+const delayed = make();
+await visit(delayed, 36, [{ activity: 'transit' }, { activity: 'transit' }]);
+await visit(delayed, 12);
+assert.equal(delayed.hot.get(id(1)).p.activity, 'transit');
+assert.equal(delayed.hot.get(id(1)).last, 36);
+assert.equal(round(delayed, 12).pairs, 0);
+delayed.demote(id(0));
+delayed.demote(id(1));
+await visit(delayed, 35.98);
+assert.equal(delayed.hot.size, 0);
+const clockDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kw-stop-'));
+try {
+  const file = path.join(clockDir, 'checkpoint');
+  delayed.save(file);
+  const restored = make();
+  restored.load(file);
+  await visit(restored, 35.99);
+  assert.equal(restored.hot.size, 0);
+  await visit(restored, 36.05);
+  assert.equal(round(restored, 36.05).pairs, 1);
+  round(restored, 84);
+  restored.save(file);
+  const quiet = make();
+  quiet.load(file);
+  await visit(quiet, 60);
+  assert.equal(quiet.hot.size, 0, 'quiet days also count after a restart');
+  assert.equal(round(quiet, 60).pairs, 0);
+} finally {
+  fs.rmSync(clockDir, { recursive: true, force: true });
+}
+// A model response can arrive after a newer observation completed.
+const pending = make();
+const asked = Promise.withResolvers(), release = Promise.withResolvers();
+const ask = pending.brain.ask.bind(pending.brain);
+pending.brain.ask = async (kind, key, ...args) => {
+  if (kind !== 'thought') return ask(kind, key, ...args);
+  if (key.endsWith(':12')) {
+    asked.resolve();
+    await release.promise;
+    return { thought: '어제 생각' };
+  }
+  return { thought: '오늘 생각' };
+};
+const late = visit(pending, 12, [{}]);
+await asked.promise;
+await visit(pending, 36, [{ activity: 'transit' }]);
+release.resolve();
+await late;
+assert.equal(pending.hot.get(id(0)).thought, '오늘 생각');
+assert.equal(pending.hot.get(id(0)).last, 36);
+
+const clock = make();
+await visit(clock, 12);
+assert.equal(clock.socialTick(500000, {}, true).pairs, 0);
+assert.equal(clock.sharedAt, 12, 'a research timer cannot advance the shared clock');
+await clock.tick(36, [id(3)], { [id(3)]: stop(3, 36) });
+assert.equal(round(clock, 12).pairs, 0);
+assert.equal(clock.mind(id(0)).encounter, undefined);
+await clock.tick(35.98, [id(2)], { [id(2)]: stop(2, 35.98) });
+assert.equal(round(clock, 36).pairs, 1);
+
 const partial = make();
 await partial.tick(12, [id(0)], { [id(0)]: stop(0, 12) });
 await partial.tick(12.1, [id(1)], { [id(1)]: stop(1, 12.1, { stopStart: 12.01 }) });

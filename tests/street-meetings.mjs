@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { interest, describe } from '../public/npc/neighbor-voice.js';
 import { censusCitizen, create } from '../public/npc/npc-sim.js';
 import { censusRow, dayRows, HOME, OUT, LEAVE, WORK } from '../public/npc/population-clock.js';
 import { hashString } from '../public/npc/core.js';
@@ -434,7 +435,8 @@ for (const mode of ['complete','interrupted','expired','other']) {
       assert.equal(feed.communityId(),instance);
     };
     connect(A);
-    const server = load({nationsim:true,feed:()=>feed,toLL:()=>[37.55,126.98]});
+    let left = 0;
+    const server = load({nationsim:true,feed:()=>feed,toLL:()=>[37.55,126.98],leaveCommunity:()=>left++});
     const replicas = (different=false) => neighbours().map((actor,i) => {
       const {npc,act} = server.nsAgent(44,i);
       actor.npc = npc; actor.activity = act;
@@ -457,6 +459,31 @@ for (const mode of ['complete','interrupted','expired','other']) {
     const same = replicas(true);
     meet(server,same);
     assert.equal(same[0]._cp,same[1],'on this server a walk can continue on different errands');
+    // A served resident can describe a real shared break without a second
+    // mind endpoint. Neither lookalikes nor a reply for another ID own it.
+    const originalAsk = feed.ask;
+    const embedded = { id:'nsim:44:0', thought:'셋이 이렇게 쉬는 것도 좋네.', circle:'together' };
+    const sent = [];
+    feed.ask = async (...args) => { sent.push(args); return {id:44, mind:embedded}; };
+    const topic = interest('이 동네에 친구가 있나요?');
+    assert.equal(topic,'company');
+    const story = await server.neighborFacts(same[0].npc,topic);
+    assert.match(describe(story,topic,false),/지금 셋이서/);
+    assert.equal(await server.neighborFacts(same[1].npc,topic),undefined);
+    assert.deepEqual(sent,[[44,1200]],'only the ID and timeout, only the primary citizen');
+    assert.equal(describe({career:{field:'secret',stage:'seek',reason:'pay'}},'career',true),undefined);
+    const main = await server.nsTalk(44);
+    assert.equal(main.npc.sim.mind,embedded);
+    assert.ok(main.npc.persona.includes(embedded.thought));
+    assert.ok(!(await server.nsTalk(44,1)).npc.sim.mind);
+    feed.ask = async () => ({ id:44, mind:{...embedded,id:'nsim:45:0'} });
+    assert.equal(await server.neighborFacts(same[0].npc,topic),undefined);
+    assert.ok(!(await server.nsTalk(44)).npc.sim.mind);
+    feed.ask = async () => { throw Error('disconnected'); };
+    assert.equal(await server.neighborFacts(same[0].npc,topic),undefined);
+    feed.ask = async () => ({id:44,mind:embedded});
+    const pending = server.neighborFacts(same[0].npc,topic);
+    feed.ask = originalAsk;
     const stale = server.nsTalk(44);
     const frozen = {npc:{uuid:'me'},st:{s:0},wt:99}, bystander = neighbours(999)[0];
     bystander.st = {s:0}; bystander.wt = 30;
@@ -465,6 +492,11 @@ for (const mode of ['complete','interrupted','expired','other']) {
     server.minds.set(ids[0].uuid,{thought:'old'});
     connect(B);
     server.tick([frozen,bystander,...same],.1);
+    assert.equal(await pending,undefined,'old world cannot answer in a new one');
+    assert.equal(left,1);
+    feed.ask = async () => ({id:44,mind:embedded});
+    assert.equal(await server.neighborFacts(same[0].npc,topic),undefined,'an open drawer still belongs to the previous world');
+    feed.ask = originalAsk;
     assert.equal(await stale,null,'ignore replies requested on the old server');
     assert.ok(!server.minds.size && !server.so.say.length && !server.so.log.length);
     assert.ok(same.every((a,i)=>!a._cp && !a._wt && a.npc===ids[i] && !a.npc.met));
@@ -652,8 +684,163 @@ for (const mode of ['complete','interrupted','expired','other']) {
     assert.equal(withoutMemory[2],missedSaturday[2],'without a completed chat the original topic is available');
     rawSave = null;
     const completed = weekend(false,false), againSunday = weekend(true,false);
-    assert.deepEqual(againSunday.slice(0,2),withoutMemory.slice(0,2));
+    assert.deepEqual(againSunday.slice(0,2),['어, 안녕하세요! 여기서 또 뵙네요.', '네, 반가워요.']);
+    assert.notDeepEqual(againSunday.slice(0,2),withoutMemory.slice(0,2));
     assert.notEqual(againSunday[2],completed[2],'remember the last subject after a day and a reload');
+
+    // Yeongdeungpo -13,11. These neighbours can meet on different breaks
+    // on consecutive days. A coincident heading alone isn't a friendship.
+    rawSave=null;
+    for (const [day,slots,acts] of [[0,[7,5],['errand_shop','lunch_local']],
+                                     [1,[6,1],['cafe_break','errand_shop']]]) {
+      setGameDay(addDays(realKey(),day),true);
+      hour=day?14:12.5;
+      const s=load(), both=neighbours(1201);
+      s.so.J=J;
+      for (const [i,a] of both.entries()) {
+        a.hs0=hashString('cr:-13,11:'+slots[i]);
+        change(a,acts[i],16);
+      }
+      s.tick([],3); s.tick(both,.6);
+      assert.equal(s.so.say.length,4);
+      if (day) assert.deepEqual(s.so.say.slice(0,2).map(q=>q.s),againSunday.slice(0,2));
+      for (let i=0;i<84;i++) s.tick(both,.1);
+      assert.equal(both[0]._cp===both[1],day===1,'second day of conversation opens a shared leg');
+      assert.deepEqual(both.map(a=>a.activity),acts);
+      for (const a of both) {
+        const story = await s.neighborFacts(a.npc,'company');
+        assert.equal(!!story?.companion,day===1);
+        assert.equal(await s.neighborFacts(a.npc,'career'),undefined);
+        if (story) assert.match(describe(story,'company',true),/made a friend/);
+      }
+      s.dispose();
+    }
+
+    // A coworker and a relative of the same person, as in census tile
+    // -9,18 slots 6,2,7. Control the footpath and time of arrival, use the
+    // shipped chances. Neither the route nor these IDs are real residents.
+    const realNow = Date.now;
+    Date.now = () => Date.parse('2026-12-26T12:30:00+09:00');
+    setGameDay(null,true);
+    hour = 12.5;
+    function corner() {
+      const all = neighbours();
+      all.push({...all[1],z:22.2,npc:{...all[1].npc,uuid:'census:103',displayName:'김2'}});
+      for (const [i,a] of all.entries()) {
+        a.hs0 = hashString('cr:-9,18:' + [6,2,7][i]);
+        a.npc.sim = {agent:101+i,pop:'census',replica:0,household_id:i===1?2:1,
+          home_building_id:i===1?42:43,workplace_id:i===2?9:8};
+        change(a,'park_leisure');
+      }
+      return all;
+    }
+    function group(mode) {
+      rawSave = null;
+      const s = load(), all = corner(), [host,listener,c] = all;
+      s.so.J = J;
+      change(host,'errand_shop',13.5); change(listener,'lunch_local',13.25); change(c,'errand_shop',13.5);
+      s.tick([],3); s.tick([host,listener],.6); s.tick(all,.6);
+      assert.equal(c.st.peer,host);
+      c.x=c.st.x; c.z=c.st.z;
+      s.tick(all,.1);
+      const greeting = s.so.say.at(-2), answer = s.so.say.at(-1);
+      assert.equal(greeting.a,c); assert.equal(answer.a,host);
+      if (mode==='skip') s.tick(all,answer.t0+.1-s.so.t);
+      for (let i=0;i<135;i++) {
+        if (s.so.t >= greeting.t0) {
+          if (mode==='phone') c.wsPh=true;
+          if (mode==='work') change(listener,'work_focus');
+          if (mode==='swap') c.npc={...c.npc};
+        }
+        s.tick(all,.1);
+      }
+      assert.ok(!c.npc.met,'the guest did not have a private talk');
+      assert.equal(rawSave,null,'the social tick does not write storage');
+      s.dispose();
+      return JSON.parse(rawSave || '{"rows":[]}').rows;
+    }
+    function returnVisit(day,seed,setup=()=>{}) {
+      setGameDay(addDays(realKey(),day),true);
+      const s=load(), both=corner().slice(1);
+      s.so.J=J;
+      setup(both,s);
+      s.tick([],seed); s.tick(both,.6);
+      return {s,both,words:s.so.say.map(q=>q.s)};
+    }
+    try {
+      for (const mode of ['phone','work','swap','skip']) {
+        const rows=group(mode);
+        assert.ok(rows.every(([u,v])=>u!=='census:103' && v!=='census:103'),mode);
+      }
+      const rows=group('complete');
+      assert.deepEqual(rows.map(([u,v,e])=>[u,v,e.length]),
+        [['census:101','census:102',1],['census:102','census:103',0]]);
+      assert.equal(rows[1][3][2],0);
+      const face=rawSave;
+      for (const mode of ['absent','elsewhere','phone','duplicate','cross','wall','short','online','decline']) {
+        rawSave=mode==='absent'?null:face;
+        if (mode==='online') fake.__game.online={hour:12.5,status:()=>({room:'other'})};
+        // At second 2 the two independent choices disagree.
+        const {s,both,words}=returnVisit(1,mode==='decline'?2:1,(pair,s)=>{
+          if (mode==='elsewhere') for (const a of pair) a.x+=500;
+          if (mode==='phone') pair[1].wsPh=true;
+          if (mode==='duplicate') pair.push({...pair[0]});
+          if (mode==='cross') pair[0].xg=1;
+          if (mode==='wall') s.o.ok=(x,z)=>Math.abs(z-21.65)>.2;
+          if (mode==='short') change(pair[0],'park_leisure',12.58);
+        });
+        assert.equal(words.length,0,mode);
+        assert.ok(both.every(a=>!a.st && !a._cp),mode);
+        s.dispose();
+        assert.equal(rawSave,mode==='absent'?null:face);
+        delete fake.__game.online;
+      }
+      rawSave=face;
+      for (const [day,seed,stop,walk] of [
+        [1,1,true,false], [2,0,true,true], [3,0,false,true],
+        [13,1,true,true], [14,0,false,true], [43,0,false,false]
+      ]) {
+        const before=rawSave;
+        const {s,both,words}=returnVisit(day,seed,pair=>{
+          if (day>=2) change(pair[0],'cafe_break');
+          if (day%2) pair.reverse();
+        });
+        const [a,b]=both, route=a.pts;
+        assert.equal(words.length,stop?4:0,'stop on day '+day);
+        assert.equal(!!a._cp,!stop && walk,'already walking on day '+day);
+        if (stop) {
+          assert.ok(!words.join('').includes('애들'),'no guess about family');
+          for (let i=0;i<84;i++) s.tick(both,.1);
+        }
+        assert.equal(a._cp===b && b._cp===a,walk,'after reunion on day '+day);
+        assert.ok(a.pts===route && b.pts===route && a.x===20 && b.x===20);
+        if (walk) for (let i=0;i<11;i++) {
+          a.x+=.55; b.x+=.55; s.tick(both,.5);
+        }
+        assert.equal(rawSave,before);
+        s.dispose();
+        if (day===43) assert.equal(rawSave,before,'reading a faded bond cannot restore it');
+        else assert.equal(JSON.parse(rawSave).rows.at(-1)[3][2],day===1?1:2);
+        if (day===2) {
+          // Going the other way prevents the immediate shared walk. Only
+          // this pair and the same square can bring up yesterday's stroll.
+          for (const elsewhere of [false,true]) {
+            const next=returnVisit(3,0,pair=>{
+              pair[1].d=-1;
+              if (elsewhere) for (const a of pair) a.x+=500;
+            });
+            assert.equal(next.words.length,4);
+            const opening=['여기 오니까 지난번 생각 안 나세요?', '그날은 나란히 걷는 것만으로도 참 편했어요.'];
+            if (elsewhere) assert.notDeepEqual(next.words.slice(0,2),opening);
+            else assert.deepEqual(next.words.slice(0,2),opening);
+            next.s.tick([],.1); next.s.dispose();
+          }
+        }
+      }
+    } finally {
+      Date.now=realNow;
+      delete fake.__game.online;
+    }
   } finally {
     setGameDay(null,true);
     feed?.stop();

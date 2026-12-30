@@ -1,0 +1,283 @@
+#!/usr/bin/env node
+// Hold stops and people fixed, vary only their history and working conditions.
+import assert from 'node:assert/strict';
+import { MindService } from '../research/seoulsim/society/mind-service.mjs';
+import { atStop, observeVisit } from '../research/seoulsim/society/shared-plans.mjs';
+import { relationship } from '../research/seoulsim/society/shared-ties.mjs';
+import { TOPIC_IDS, runSocialRound } from '../research/seoulsim/society/social-loop.mjs';
+import {
+  activeWorkChoice, considerWork, observeWork, packWorkChoice, preference, readWorkChoice, seeksAdvice,
+} from '../research/seoulsim/society/shared-work.mjs';
+
+const worker = (i, ksco, workX = 4) => ({
+  id: 'nsim:' + i + ':0',
+  p: {
+    age: 37, job: '회사원', nsim: i, inc: 340, activity: 'out', plan: '출근, 점심, 퇴근',
+    workSample: { homeX: 0, homeZ: 0, workX, workZ: 0, ksco },
+  },
+  opinions: Object.fromEntries(TOPIC_IDS.map(k => [k, 0])),
+});
+function stop(m, t, minutes = 9) {
+  const p = { stopX: 0, stopZ: 0, seenAt: t, stopStart: t - minutes / 60, stopEnd: t + 0.4, ...m.p };
+  observeVisit(m, p, t);
+  observeWork(m, p, t);
+}
+function meet(people, t, minutes) {
+  for (const m of people) stop(m, t, minutes);
+  return runSocialRound(people, { t, onEncounter: considerWork });
+}
+function becomeFriends(a, b) {
+  for (const t of [12, 36, 60]) assert.equal(meet([a, b], t).pairs, 1);
+  assert.ok(relationship(a, b.id, 60).friend);
+}
+
+const a = worker(0, '판매'), b = worker(1, '사무');
+const original = structuredClone([a.p, b.p]);
+for (const t of [12, 36]) {
+  assert.equal(meet([a, b], t).pairs, 1);
+  assert.equal(activeWorkChoice(a, t), null);
+}
+assert.equal(meet([a, b], 60).pairs, 1);
+const first = activeWorkChoice(a, 60);
+assert.equal(first.stage, 'ask');
+assert.equal(first.field, '사무');
+assert.equal(first.reason, 'pay');
+assert.equal(first.estimated, true);
+assert.equal(activeWorkChoice(b, 60), null, 'advice need not be reciprocal');
+assert.equal(activeWorkChoice(a, 59), null);
+assert.equal(activeWorkChoice(a, first.until), null);
+assert.equal(meet([b, a], 62).pairs, 0);
+assert.equal(meet([b, a], 84, 2).pairs, 1); // less than two minutes after walking
+assert.deepEqual(a.workChoice, first, 'a greeting did not become a consultation');
+
+const row = packWorkChoice(a);
+assert.deepEqual(readWorkChoice(a.id, JSON.parse(JSON.stringify(row))), first);
+assert.doesNotMatch(JSON.stringify(row), /homeX|workX|출근|340|판매/);
+for (const bad of [
+  null, [], [...row, 1], row.with(0, a.id), row.with(0, 'nsim:1:1'), row.with(1, '관리자'),
+  row.with(2, Infinity), row.with(3, 'hired'), row.with(4, 'salary'), row.with(5, -4),
+]) assert.equal(readWorkChoice(a.id, bad), undefined);
+a.workChoice = readWorkChoice(a.id, row);
+meet([b, a], 108);
+const choice = activeWorkChoice(a, 108);
+assert.equal(choice.stage, 'seek');
+assert.equal(choice.peer, b.id);
+assert.equal(activeWorkChoice(a, choice.until), null);
+meet([a, b], 132);
+assert.deepEqual(a.workChoice, choice, 'another chat cannot extend the deadline indefinitely');
+assert.deepEqual([a.p, b.p], original, 'no changes to pay, current work or schedule');
+
+// One side withdraws. The other side still feels close but loses the lead.
+Object.assign(a.opinions, { tax: 1, jobs: 1 });
+Object.assign(b.opinions, { tax: -1, jobs: -1 });
+for (const t of [156, 180]) {
+  a.psyche.na = 0;
+  b.psyche.na = 5;
+  meet([a, b], t);
+}
+assert.ok(relationship(a, b.id, 180).friend);
+assert.ok(relationship(b, a.id, 180).avoiding);
+assert.equal(activeWorkChoice(a, 180), null);
+
+// A closer job with only a small expected pay difference can beat staying.
+const local = worker(10, '기능원', 16), contact = worker(11, '사무', 1);
+becomeFriends(local, contact);
+assert.equal(local.workChoice.reason, 'commute');
+contact.p.workSample.workX = 40;
+meet([local, contact], 84);
+assert.equal(activeWorkChoice(local, 84), null, 'the new commute is too long');
+
+// Refusals use the same encounters and never skip the friendship check.
+for (const [field, patch = {}, lead = '사무', location = 2] of [
+  ['판매', { age: 19 }], ['판매', { job: '학생' }], ['판매', { job: '자영업' }],
+  ['판매', {}, '전문가'], ['판매', {}, '판매'], ['판매', {}, '사무', 15],
+  ['사무', {}, '서비스'], ['판매', { workSample: null }],
+]) {
+  const m = worker(10, field);
+  Object.assign(m.p, patch);
+  becomeFriends(m, worker(11, lead, location));
+  assert.equal(activeWorkChoice(m, 60), null);
+}
+
+// A second, independent route. The same first lead can wait, be rejected,
+// or merit a real search. No fourth conversation or vacancy is implied.
+function decide(openness, conscientiousness, interrupt = false) {
+  const x = worker(31, '판매'), y = worker(32, '사무');
+  becomeFriends(x, y);
+  assert.equal(x.workChoice.stage, 'ask');
+  // A marginal 7% modelled advantage, identical time and commute.
+  x.workChoice.value = 70;
+  Object.assign(x.psyche.traits, { openness, conscientiousness });
+  x.mood = 0;
+  x.psyche.stress = x.psyche.lonely = false;
+  x.p.stopKind = 'leisure';
+  stop(x, 90);
+  assert.equal(preference(x, 90.1), undefined);
+  if (interrupt) {
+    x.p.activity = 'transit';
+    stop(x, 90.1);
+    assert.equal(x.workChoice.check, undefined);
+  }
+  return x;
+}
+const staying = decide(0.25, 1), looking = decide(0.8, 1), unsure = decide(0.25, 0);
+assert.equal(staying.workChoice.check, 90);
+assert.equal(preference(staying, 91), 'stay');
+assert.equal(preference(looking, 91), 'pursue');
+assert.equal(unsure.workChoice.stage, 'ask');
+assert.equal(preference(unsure, 91), undefined);
+assert.equal(preference(decide(0.8, 1, true), 91), undefined);
+for (const x of [staying, looking, unsure]) {
+  const restored = readWorkChoice(x.id, packWorkChoice(x));
+  assert.deepEqual(restored, x.workChoice);
+  assert.equal(x.p.job, '회사원');
+  assert.equal(x.p.inc, 340);
+}
+
+// With the same three citizens and memories, asking about work can change
+// the actual conversation partner. The other person must still choose freely.
+function choosePartner(withLead) {
+  const m = worker(0, '판매'), near = worker(2, '판매'), advice = worker(1, '사무');
+  for (const t of [12, 36, 60]) {
+    meet([m, near], t);
+    meet([m, advice], t + 2);
+  }
+  assert.equal(m.workChoice.peer, advice.id);
+  if (!withLead) m.workChoice = null;
+  advice.p.stopX = 1;
+  meet([m, near, advice], 84);
+  return m.encounter.peer;
+}
+assert.equal(choosePartner(false), 'nsim:2:0');
+assert.equal(choosePartner(true), 'nsim:1:0');
+
+// A stronger alternative can replace a pending lead. It still takes a
+// separate conversation before the person starts exploring the new field.
+const seeker = worker(3, '서비스', 8), far = worker(4, '판매', 9), close = worker(5, '사무', 1);
+for (const t of [12, 36]) {
+  meet([seeker, far], t);
+  meet([seeker, close], t + 2);
+}
+meet([seeker, far], 60);
+assert.equal(seeker.workChoice.field, '판매');
+meet([seeker, close], 84);
+assert.equal(seeker.workChoice.field, '사무');
+assert.equal(seeker.workChoice.stage, 'ask');
+meet([seeker, far], 108);
+assert.equal(seeker.workChoice.field, '사무');
+meet([seeker, close], 132);
+assert.equal(seeker.workChoice.stage, 'seek');
+
+// A second opinion requires a conversation about that field with another
+// friend. After asking once, there is no more priority for this search.
+const colleague = worker(6, '사무', 50);
+for (const t of [156, 180]) meet([seeker, colleague], t);
+assert.equal(seeksAdvice(seeker, colleague, 204), false);
+meet([seeker, colleague], 204);
+assert.equal(seeksAdvice(seeker, colleague, 206), false);
+seeker.workChoice = readWorkChoice(seeker.id, packWorkChoice(seeker));
+assert.equal(seeksAdvice(seeker, colleague, 228), true);
+assert.equal(seeksAdvice(seeker, close, 228), false);
+meet([seeker, colleague], 228);
+assert.equal(activeWorkChoice(seeker, 228).peer, close.id);
+assert.equal(activeWorkChoice(seeker, 228).stage, 'seek');
+assert.equal(seeksAdvice(seeker, colleague, 252), false);
+meet([seeker, colleague], 252);
+assert.equal(seeksAdvice(seeker, colleague, 276), false);
+
+// A real server card overrides the browser fallback. An unavailable one
+// cannot silently change occupation. Missing fields never reuse older cells.
+const replica = worker(7, undefined);
+Object.assign(replica.p.workSample, { sido: '서울', seed: 123 });
+stop(replica, 12);
+assert.ok(replica.workSample.field);
+replica.p.workSample.serverCard = true;
+stop(replica, 13);
+assert.equal(replica.workSample, null);
+replica.p.workSample.ksco = '판매';
+stop(replica, 14);
+assert.equal(replica.workSample.field, '판매');
+delete replica.p.workSample.workZ;
+stop(replica, 15);
+assert.equal(replica.workSample, null);
+
+// Full service round trip. These are names.mix(agent * 64, 2026) from
+// minds_bridge for the two synthetic agents, without optional server cards.
+const ms = new MindService({ personaCorpusPath: null });
+const ids = ['nsim:3:0', 'nsim:4:0'];
+for (const t of [12, 36, 60, 84]) {
+  const profiles = ids.map((id, i) => [id, {
+    ...worker(i + 3).p, stopX: 0, stopZ: 0, stopStart: t - 0.2, stopEnd: t + 0.5, seenAt: t,
+    workSample: { homeX: 0, homeZ: 0, workX: 4, workZ: 0, sido: '서울', seed: [1203111768, 1374759464][i] },
+  }]);
+  await ms.tick(t, ids, Object.fromEntries(profiles));
+  for (const m of ms.hot.values()) for (const topic of TOPIC_IDS) m.opinions[topic] = 0;
+  assert.equal(ms.socialTick(t).pairs, 1);
+  const career = ms.snapshot(ids)[ids[0]].career;
+  if (t < 60) assert.equal(career, undefined);
+  else assert.deepEqual(career, { field: '사무', stage: t === 60 ? 'ask' : 'seek', reason: 'pay', estimated: true });
+  if (t === 60) {
+    for (const id of ids) {
+      assert.equal(ms.mind(id).p.workSample, undefined);
+      ms.demote(id);
+      assert.doesNotMatch(JSON.stringify(ms.cold.get(id)), /"workSample"|"homeX"|"workZ"/);
+    }
+  }
+}
+
+
+// Search spends eight real game minutes of a later, sufficiently long
+// leisure stop. It cannot claim a meal, interrupt travel or repeat itself.
+const seekerId = ids[0];
+function freeTime(at, patch = {}) {
+  return {
+    ...worker(3, '판매').p, seenAt: at, stopX: 0, stopZ: 0, stopKind: 'leisure',
+    stopStart: at - 0.1, stopEnd: at + 0.45, ...patch,
+  };
+}
+async function revisit(t, patch) {
+  return (await ms.tick(t, [seekerId], { [seekerId]: freeTime(t, patch) }))[seekerId];
+}
+for (const [t, patch] of [
+  [90, {}], [108, { stopKind: 'shop' }], [110, { activity: 'transit' }],
+  [112, { stopEnd: 112.1 }], [114, { stopStart: 114 }],
+]) {
+  assert.equal((await revisit(t, patch)).career.focus, undefined);
+  assert.equal(ms.hot.get(seekerId).workChoice.check, undefined);
+}
+const mind = ms.hot.get(seekerId);
+const before = mind.mood;
+mind.mood = -0.4;
+assert.equal((await revisit(116)).career.focus, undefined);
+mind.mood = before;
+const searching = await revisit(118);
+assert.equal(searching.career.focus, 'compare');
+assert.match(searching.thought, /사무직.*월급/);
+const whileSearching = (await ms.chat(seekerId, 118, '다른 일자리 알아보고 있나요?')).reply;
+assert.match(whileSearching, /사무직.*비교/);
+assert.doesNotMatch(whileSearching, /nsim:|취직했|출근해|채용됐|[0-9]/);
+assert.match((await ms.chat(seekerId, 118, 'Are you changing jobs?')).reply, /break.*compare.*office work/);
+assert.doesNotMatch((await ms.chat(seekerId, 118, '안녕하세요')).reply, /비교/);
+assert.equal(mind.p.stopKind, undefined);
+assert.equal(atStop(mind, 118), false);
+const saved = packWorkChoice(mind);
+assert.equal(saved.length, 8);
+assert.deepEqual(readWorkChoice(seekerId, saved), mind.workChoice);
+for (const invalid of [saved.with(3, 'ask'), saved.with(6, seekerId), saved.with(7, 85),
+  saved.with(7, null), saved.with(7, 84 + 28 * 24)]) {
+  assert.equal(readWorkChoice(seekerId, invalid), undefined);
+}
+ms.demote(seekerId);
+ms.mind(seekerId);
+assert.equal(ms.snapshot(ids)[seekerId].career.focus, undefined, 'load cannot invent a live visit');
+assert.equal((await revisit(118.05)).career.focus, 'compare');
+assert.equal((await revisit(118.15, { stopStart: 117.9 })).career.focus, undefined);
+assert.ok(atStop(ms.mind(seekerId), 118.15), 'free again');
+const later = await revisit(132);
+assert.equal(later.career.focus, undefined, 'only once per search');
+assert.ok(['stay','pursue'].includes(later.career.preference));
+assert.match((await ms.chat(seekerId, 132, 'What about your job?')).reply, /openings|switch/);
+assert.equal(ms.mind(seekerId).p.job, '회사원');
+assert.match((await ms.chat(seekerId, 132, '이직해요?')).reply, /친구 얘길 듣고/);
+
+console.log('mind-work-choices ok');

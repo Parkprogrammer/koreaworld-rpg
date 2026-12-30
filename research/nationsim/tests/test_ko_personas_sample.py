@@ -32,6 +32,21 @@ def dataset(directory, count=640):
     return [rows for rows, _ in modules.values()]
 
 
+def test_only_shared_sample_keeps_a_host_occupation_column(tmp_path):
+    dataset(tmp_path)
+    labels = [f"{i}_group{i}" for i in range(7)]
+    (tmp_path / "dictionaries.json").write_text(json.dumps({"ksco7": labels}))
+    r = centres([0, -40_000], [0, 500])
+    plain = pop.load_ko_personas(str(tmp_path), r, n=19)
+    panel = pop.load_ko_personas(str(tmp_path), r, n=19, keep_occupation=True)
+    assert "occupation" not in plain.meta["ko_personas"]
+    kp = panel.meta["ko_personas"]
+    assert kp["ksco7"] == labels and kp["occupation"].nbytes == panel.n
+    np.testing.assert_array_equal(kp["occupation"], kp["agent_ids"] % 7)
+    for key in plain.STATIC_FIELDS:
+        np.testing.assert_array_equal(getattr(panel, key), getattr(plain, key))
+
+
 def test_sparse_sample_matches_full_rows_and_skips_unselected_groups(tmp_path, monkeypatch):
     groups = dataset(tmp_path)
     r = centres([0, -40_000, -90_000], [0, 500, 65_000])

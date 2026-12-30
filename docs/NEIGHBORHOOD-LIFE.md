@@ -1,0 +1,62 @@
+# 이웃이 되는 과정 / How neighbours form
+
+[한국어](#한국어) | [English](#english) | [재현 / Replay](#replay) | [공유 월드 / Shared world](SHARED-WORLD.md)
+
+## 한국어
+
+친구를 한 명 만들어 주는 지시도, 특정 날에 일어날 사건표도 없다. 서로 다른 날에 같은 곳을 찾을 이유가 있고, 그곳에서 둘 다 시간을 내야 다음 선택이 달라진다. 아래의 거리, 시간, 심리 수치와 직업 판단은 모두 **게임 모형의 가정**이다.
+
+### 플레이 중 확인하기
+
+- 혼자 플레이할 때는 휴식 중인 이웃이 대화를 마치는지 지켜본다. 다른 날 다시 만나면 인사와 화제가 달라질 수 있다. 각자 행선지가 달라도 보도가 잠시 겹치면 나란히 걷는다. 옆에서 인사를 받기만 한 사람은 아직 친구가 아니다.
+- [공유 서버](SHARED-WORLD.md#run)에서 길에 있는 대표 시민에게 “동네에 친구가 있어요?”, “누구랑 다퉜어요?”, “이직을 생각해요?”라고 물어본다. 그 시민이 겪은 일이 있을 때만 대답이 달라진다. 서버가 없는 게임에서도 로컬 친구에 관해 물을 수 있다.
+- 일반 대화, 개인 약속, 인사와 사적인 답변은 기존 규칙을 따른다. 새 조회에는 대표 시민의 번호만 사용한다. 질문 내용과 주제는 보내지 않는다. 응답이 늦거나 월드가 바뀌면 이전 월드의 사실을 쓰지 않는다. 새로운 서버 답변은 기기의 장기 기억으로 옮기지 않는다.
+
+### 관찰에서 선택까지
+
+1. **단골이 될 기회**. 공유 서버가 기존 점심과 일부 낮 외출의 목적지를 고를 때만 [지도에서 추린 식사 후보](../research/nationsim/meeting_places.py)를 쓴다. 같은 곳을 다시 찾거나 다른 곳을 탐색한다. 출근, 귀가, 외출 여부와 시간을 바꾸지 않는다.
+2. **우정과 갈등**. 최근 관측한 정차 구간의 겹친 시간에서 왕복 보행 시간을 뺀다. 각자 대화 상대를 고르고 양쪽의 선택이 일치해야 한다. 긴 대화는 하루에 한 쌍당 한 번만 관계에 남는다. 사흘 이상 쌓인 신뢰가 충분하면 친구로 여기고, 심리적으로 지친 사람이 여러 주제에서 반복해서 의견이 갈리면 거리를 둔다. 양쪽의 감정이 다를 수 있다. 시간이 지나면 긴장이 풀리지만 관계를 회복하려면 다시 대화해야 한다.
+3. **동네 모임**. 서로 아는 사람이 지인을 소개할 수 있다. 세 사람이 모두 두 명씩 직접 대화한 이력이 있고 한 쌍 이상이 재회했으며 셋 모두 여유가 있어야 잠시 모일 수 있다. 모임 자체로 친밀도가 오르지 않는다. 한 명만 자리를 떠나도 ‘함께 쉬는 중’이라고 말하지 않는다.
+4. **직업 판단**. 서로 믿는 성인끼리 이야기한 뒤 다른 직종의 평균 임금, 대략적인 통근 거리, 새 일을 배울 부담을 현 직장과 비교한다. 고민을 미루거나 지인에게 다시 묻거나 다른 날 여유가 있을 때 8분간 스스로 살핀다. 조건이 맞지 않으면 현 직장에 남고, 마음이 기울면 그 분야의 공고를 찾기로 한다. 이것만으로 채용, 자격, 임금, 사업장 변경이 발생하지 않는다.
+
+기기의 장부에는 시민 쌍 128개까지 최근 일주일의 활동과 별도로 4주 이내의 친분 표시가 남는다. 대화 원문이나 이동 궤적을 수집하지 않는다. 전체 월드의 시계와 전국 인구 계산은 서버에만 있다. 서버를 끄면 그 시점부터 멈춘다. 기기에서 따로 보낸 시간이나 개인적인 기억을 공용 관계로 합치지 않는다.
+
+## English
+
+Two people may have reasons to return to the same place. Neither owes the other a conversation. The distances, timings, psychological thresholds and occupational estimates below are modelling assumptions. No event calendar, designated pair or friendship quota drives the outcomes.
+
+**Try it.** Watch neighbours finish talking on breaks, then meet on another day. Where an open pavement and both plans permit it, they may walk together even when heading to different activities. Ask a nearby primary resident “Have you made any friends?”, “Did you have a fight?” or “Are you changing jobs?” The ordinary reply remains available without a matching experience. Local play supports the friendship question. The other experiences require a running [shared world](SHARED-WORLD.md#run).
+
+| Decision | Evidence and limits |
+| --- | --- |
+| Return to a stop | The shared server uses existing lunch and eligible midday outings. A 200 m index shortlists two stops. Check distance from the actual anchor, up to 340 m before within-pixel jitter. A daily draw favours the nearer candidate, sometimes the second, and retains independent exploration. A shortlist can miss a closer third option. |
+| Speak or pass | A private, fresh observation places both visitors in 20 m cells. Use the farthest possible separation, at most 100 m, and allow for a return walk at 1.25 m/s. Both people have to choose each other. A quick greeting can matter without counting as a full conversation. |
+| Trust or withdraw | Each mind retains at most eight direct contacts. One exchange per pair per game day can count. Friendship takes at least three distinct days and sufficient trust. Repeated multi-topic disagreement under strain can cause one-sided avoidance. Tension eases with time. Support needs renewed contact. Acquaintances start fading after seven days, established ties after 28. |
+| Introduce or join | A mutual acquaintance can introduce strangers. All three sides need direct history and at least one pair must have met on multiple days. Five free minutes, proximity, mood and the introducer's willingness matter. Keep the last circle for at most 14 days. Present company requires fresh observations of all three. |
+| Stay or look elsewhere | A trusted exchange exposes a different broad occupation. Compare average pay, distance from home using 1 km cells and learning cost. Further advice or independent initiative can lead to an eight-minute comparison on a subsequent leisure break. A tired or lonely person can choose rest. A cautious worker needs a larger margin to consider changing fields. The result can change whom they approach. It confers no vacancy, qualification, income or new workplace. |
+
+### Boundaries and cost
+
+- The device runs the existing [street actors](../public/npc/npc-sim.js). Its [128-pair ledger](../public/npc/citizen-ties.js) stores recent completed activity and a compact recognition marker. A group greeting alone cannot create a friendship. Interruptions do not teach a new topic. There is no new polling loop, population download or client upload of the ledger.
+- Asking about a relevant experience uses the existing numeric agent lookup for a nearby primary representative only. This lookup sends neither text nor topic. The [speaker](../public/npc/neighbor-voice.js) uses a small vocabulary of states. Peer IDs, precise workplaces, private scores and job samples stay out of the answer. Existing private conversations and promises take priority. Shared-world answers are visit-local. The checks on this route do not change separate optional language-model settings.
+- The [idle observer](../research/nationsim/minds_bridge.py) runs at the existing service cadence, at least five game minutes apart. A maximum of 4,096 stop probes feeds up to eight detailed profiles. At most half the probes revisit a neighbourhood panel, selected from up to 32,768 host-side candidates once per 28 game days. Other probes rotate. A third visitor may join. A spare slot can follow a returning visitor during leisure, without reading their friendships or job goals. Only acknowledged visits consume a stop. A subscribed region takes priority. Idle observation issues no travel commands.
+- The [baker](../research/nationsim/build_meeting_places.py) uses category 0 signs and the map's 40 m built-up mask. It retains a point per eligible 160 m cell, with no business names. The source credits and coordinate frame are in the file. The table is server-only. These are possible meeting sites. Hours, door access, actual occupancy and pedestrian reachability remain unverified.
+- [Checkpoints](../research/seoulsim/society/mind-service.mjs) retain small contact records, the last group, a work lead if present, and simulation time. Fresh stop and job observations are discarded. Neither elapsed wall time during shutdown nor an optional research timer advances shared encounters. Personal save files cannot overwrite the community. Existing macro feedback uses the observed population and sentiment. Simulated meetings never become duplicate device events.
+
+## Replay
+
+```sh
+node tests/shared-history.mjs
+node tests/street-meetings.mjs
+node tests/citizen-drawer.mjs
+node tests/mind-shared-plans.mjs
+node tests/mind-long-ties.mjs
+node tests/mind-circle.mjs
+node tests/mind-work-choices.mjs
+python3 research/nationsim/build_meeting_places.py --check
+python3 research/nationsim/client/check_neighborhood.py --seeds 3 21 42
+```
+
+The last command compares identical synthetic populations of 24,000 per seed over 28 game days. It samples lunch from 11:55 to 13:31 and evenings from 18:00 to 21:54 every six game minutes. Use `--lunch-only` to isolate the earlier window. The control keeps independent destinations and rotating probes. The comparison combines map-based stops and longitudinal observation. Both use the same decision rules and profile cap. The number of actual observations varies. The experiment cannot isolate the effect of either change or estimate contact rates for Korea.
+
+`repeated` counts pairs observed talking on different days. `everMutualFriends` and `everAvoided` count pairs that crossed a threshold at least once. `asked`, `sought`, `compared`, `stayed` and `pursuing` count distinct citizens reaching each recorded state. A person may reconsider. `circles` counts distinct trios, `reunions` counts repeated breaks. A group can form without ever reuniting. The driver runs local NumPy plans and the JS mind service in memory. It does not measure a GPU, frame rate, live server throughput or player enjoyment.

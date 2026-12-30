@@ -109,6 +109,68 @@ assert.equal(station.recall(id(0),id(2),start+132,park),null);
 assert.equal(station.recall(id(0),id(1),start+132,park).talks,1);
 assert.deepEqual(sharedHistory(ends,start+132).save(start+132),ends);
 
+// An introduction is not a talk, a walk or permission to greet elsewhere.
+// Only two independent days of conversation can outlive a week of detail.
+{
+  const h = sharedHistory();
+  assert.ok(h.introduce(b,a,start,park));
+  assert.ok(!h.introduce(a,b,start+D,office),'passing through another group cannot renew it');
+  assert.equal(h.recall(a,b,start+D,park),null);
+  assert.equal(h.recognize(b,a,start-1,park),undefined);
+  assert.equal(h.recognize(a,b,start+D,park),'face');
+  assert.equal(h.recognize(a,b,start+D,office),undefined);
+  assert.equal(h.recognize(a,b,start+7*D,park),undefined);
+  assert.deepEqual(h.save(start+7*D).rows,[]);
+  assert.ok(h.record(a,b,start+D,park,'talk',0,true));
+  assert.ok(!h.record(b,a,start+D+7*H,park,'talk',1,true));
+  assert.ok(h.record(a,b,start+D+8*H,park,'walk'));
+  assert.equal(h.hasFriend(a,start+2*D),false);
+  assert.equal(h.recognize(b,a,start+2*D,park),'regular');
+  assert.equal(h.recognize(b,a,start+2*D,office),undefined);
+  assert.ok(h.record(b,a,start+2*D,park,'talk',1,true));
+  assert.equal(h.recognize(a,b,start+2*D,office),'friend');
+  assert.ok(h.record(b,a,start+3*D,park,'walk'));
+  const old = h.save(start+10*D);
+  assert.deepEqual(old.rows,[[a,b,[],[start+3*D,park,2]]],'no old words, dates of prior talks or topics');
+  const loaded = sharedHistory(old,start+11*D);
+  old.rows[0][3][2] = 0;
+  assert.equal(loaded.recall(b,a,start+11*D,park),null);
+  for (const id of [a,b]) {
+    assert.equal(loaded.hasFriend(id,start+11*D),true);
+    assert.equal(loaded.hasFriend(id,start+31*D),false);
+    assert.equal(loaded.hasFriend(id+'1',start+11*D),false);
+  }
+  assert.equal(loaded.recognize(b,a,start+11*D,office),'old');
+  assert.equal(loaded.recognize(b,a,start+31*D,office),undefined);
+  assert.ok(loaded.record(a,b,start+11*D,office,'talk',0,true));
+  assert.equal(loaded.recognize(b,a,start+11*D,office),'friend');
+  assert.deepEqual(loaded.save(start+39*D).rows,[]);
+  assert.deepEqual([...loaded.peers(a)],[b]);
+  loaded.clear();
+  assert.equal(loaded.hasContacts,false);
+  assert.ok(!loaded.recognize(a,b,start+11*D,office));
+}
+
+{
+  const bad = [null,{},[],[start,park,1],[start,park,2],[start,park,-1],[start,park,'2'],
+    [start,park,0,'private'],[start+1,park,0],[start,'private',0],[start-28*D,park,2]];
+  const h = sharedHistory({version:1,rows:bad.map(e=>[a,b,[],e])},start);
+  assert.equal(h.hasContacts,false);
+  for (const id of ['me','private','sim:2|3',a,null,'census:01','census:10'.repeat(20)])
+    assert.ok(!h.introduce(a,id,start,park));
+  const long = i => 'sim:' + String(i).padStart(60,'9');
+  for (let i=0;i<129;i++) for (let d=0;d<3;d++) {
+    const t = start + d*D;
+    assert.ok(h.record(long(1000+i),long(2000+i),t,office,'talk',255,true));
+    assert.ok(h.record(long(1000+i),long(2000+i),t+1,office,'walk'));
+  }
+  const full = h.save(start+3*D);
+  assert.equal(full.rows.length,128);
+  assert.ok(JSON.stringify(full).length < 65536,'the existing slot still accepts a full ledger');
+  assert.equal(h.peers(long(1000)),undefined,'eviction also frees the lookup');
+  assert.deepEqual(sharedHistory(full,start+3*D).save(start+3*D),full);
+}
+
 // A player advances two days locally, joins a real-time room, then closes
 // the tab. Even a pagehide before the next social tick sees the room clock.
 {
