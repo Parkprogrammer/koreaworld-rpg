@@ -34567,5 +34567,13 @@
   "브릿지호텔 인천 송도": "Bridge Hotel Incheon Songdo",
   "송도 센트럴파크 호텔": "Songdo Central Park Hotel",
   "홀리데이 인 인천 송도": "Holiday Inn Incheon Songdo",
-  "쉐라톤 그랜드 인천 호텔": "Sheraton Grand Incheon Hotel"
+  "쉐라톤 그랜드 인천 호텔": "Sheraton Grand Incheon Hotel",
+  "주변 시설": "Nearby facilities",
+  "경유지": "Checkpoint",
+  "주변 시설을 불러오지 못했습니다. 다시 시도하세요.": "Could not load facilities. Try again.",
+  "시군 경계를 확인할 수 없습니다.": "Could not confirm the district.",
+  "2km 이내에 등록된 시설이 없습니다.": "No listed facilities within 2 km.",
+  "경유지에서 직선거리 2km 이내, 같은 시군의 유형별 가까운 세 곳입니다.": "Up to three per type in the same district within 2 km in a straight line.",
+  "실제 보행 가능 여부와 현재 운영 여부는 확인되지 않았습니다.": "Walking access and current availability are unverified.",
+  "주변 시설을 불러오지 못했습니다.": "Could not load facilities."
 }
