@@ -4,7 +4,7 @@ import { islandAtlas } from './atlas.js';
 import { activity, cargo, completed, openBook, rescue, rescueFrom } from './log.js';
 import { controls, liveBoard } from './view.js';
 import { prepare, remaining, nearby, displayTime, dayReturn, fromHere, follows } from './connections.js';
-import { localPier } from './return-window.js';
+import { lastVisitStart, localPier } from './return-window.js';
 import { returnView } from './return-view.js';
 import { boardView } from './port-board.js';
 
@@ -80,6 +80,7 @@ export function mount(root, ctx) {
       if (result.error) {
         ctx.notify(t(errors[result.error]));
         if (result.error === 'stale') {
+          direct = freight = false;
           origin = dest = null;
           draw();
         }
@@ -355,7 +356,12 @@ export function mount(root, ctx) {
       note(show(e.start) + ' → ' + show(e.end) + ' / ' + t(e.land ? '섬 안 이동' : '추정 운항'), p);
       if (!e.land) note(t(vessel[e.vessel]), p);
     }
-    if (trip.legs.length === 1 && !line.land) {
+    if (trip.legs.length === 1 && itinerary.index > 0) {
+      const home = itinerary.stops[0];
+      const last = lastVisitStart(trip, home);
+      note(last != null ? t('오늘 복귀할 수 있는 마지막 출발') + ' ' + show(last) + ' → ' + name(home)
+        : t('도착 후 오늘 안에 출발지로 돌아갈 연결편이 없어요.'));
+    } else if (trip.legs.length === 1 && !line.land) {
       const back = dayReturn(line);
       note(back ? t('오늘 돌아오는 마지막 배 추정') + ' ' + show(back.last.start)
         : t('오늘 안에 돌아오는 배가 없을 수 있어요.'));
