@@ -27,5 +27,18 @@ export function civicGrade(b,yaw){
     b.pushTri(0,A,C,B,c);
     b.pushTri(0,A,D,C,c);
   }
-  return {plat,project,plane,grade};
+  // A return between two descending verges. Only the triangle lies
+  // inside the corner of the site. Keep its face pointing upwards
+  // whichever way the two arms run.
+  function cornerGrade([u,v,h],[d,hd],[w,hw],c){
+    const du=(hd-h)/(d-u),dv=(hw-h)/(w-v);
+    const base=h-du*u-dv*v;
+    if(![u,v,h,d,hd,w,hw,du,dv,base].every(Number.isFinite))
+      throw Error('Invalid paving corner');
+    const A=[u,h,v],B=[d,hd,v],C=[u,hw,w];
+    const drawn=(d-u)*(w-v)>0?b.pushTri(0,A,C,B,c):b.pushTri(0,A,B,C,c);
+    if(!drawn)throw Error('Invalid paving corner');
+    plane([[u,v],[d,v],[u,w]],base,du,dv);
+  }
+  return {plat,project,plane,grade,cornerGrade};
 }

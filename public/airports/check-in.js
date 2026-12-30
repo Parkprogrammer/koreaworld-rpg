@@ -44,12 +44,24 @@ export function regionalCheckIn(time) {
     // A completed scan can outlive its flight while the tab is suspended.
     // Require a fresh approach before printing a different destination.
     // A bag counter cannot rebook an expired pass, even on first contact.
-    if(at && (drop || at===side) && pass && time && time.now()>=cutoff){
-      side=at;
-      held=dwell;
-      if(pass.tag)return missed(toast);
-      pass=undefined;
-      return toast(tr('탑승 마감 / 입구에서 다음 항공편으로 다시 수속하세요.'));
+    if(at && (drop || at===side) && pass && time){
+      const now=time.now();
+      // A clock correction can reopen the previous departure. Keep the
+      // future ticket and its receipt, but require a fresh bag drop.
+      if(drop && now<cutoff-period*1000){
+        if(at!==side || held>0 && held<dwell)
+          toast(pass.tag?tr('수하물표 {0}').replace('{0}',pass.tag):tr('탑승 준비 중'));
+        side=at;
+        held=dwell;
+        return;
+      }
+      if(now>=cutoff){
+        side=at;
+        held=dwell;
+        if(pass.tag)return missed(toast);
+        pass=undefined;
+        return toast(tr('탑승 마감 / 입구에서 다음 항공편으로 다시 수속하세요.'));
+      }
     }
     if(at!==side){
       side=at;
@@ -88,16 +100,17 @@ export function regionalCheckIn(time) {
       toast(tr('수하물표 {0} / 도착 후 가방을 찾으세요.').replace('{0}',pass.tag));
       return;
     }
-    // Eligibility changes at the previous departure's cutoff, not when
-    // the timetable rolls over. Do not finish a suspended first scan on
-    // a new flight. Keep the dwell latched until the traveller steps away.
-    if(began!=null && began<(flight.start+closes-period)*1000){
+    // The same departure must be eligible at both ends of the scan.
+    // A suspended tab can jump ahead, and the first server clock sample
+    // can move a fast device back across the previous gate's cutoff.
+    const until=(flight.start+closes)*1000;
+    if(began!=null && (began<until-period*1000 || began>=until)){
       return toast(tr('탑승 마감 / 입구에서 다음 항공편으로 다시 수속하세요.'));
     }
     const label=kioskSeat(flight.slot,at<0,traveller);
     const tag=matches(flight)?pass.tag:null;
     if(pass?.tag&&!tag)missed(toast);
-    cutoff=(flight.start+closes)*1000;
+    cutoff=until;
     pass={slot:flight.slot, number:flight.number, to:flight.dest.code, label, tag};
     if(tag){
       toast(tr('{0}행 {1} / 01번 탑승구 / {2}석 / 수하물표 {3}').replace('{0}',pass.to)

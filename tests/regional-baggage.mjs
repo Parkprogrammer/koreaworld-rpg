@@ -133,6 +133,69 @@ for (const resume of [closes, period + 11, 4 * period + 2]) {
   assert.equal(desk.pass.slot,Math.max(1,Math.floor(resume / period)));
 }
 
+// An HTTP clock sample can correct an initially fast device clock.
+// A scan for the next Yeosu departure must not issue the previous
+// destination or return a checked bag when the old gate briefly reopens.
+for (const checked of [false, true]) {
+  const t = yeosu.terminals[0];
+  const {start} = schedule(yeosu, t, 1800000000000);
+  const cutoff = (start + closes) * 1000;
+  const next = schedule(yeosu, t, (start + period) * 1000);
+  assert.notEqual(next.dest.code, schedule(yeosu, t, cutoff - 1).dest.code);
+  let now = cutoff, reads = 0;
+  const desk = regionalCheckIn({now: () => now}), messages = [];
+  const current = (terminal, ms = now) => {
+    reads++;
+    return schedule(yeosu, terminal, ms);
+  };
+  function visit(x, z, frames) {
+    for (let i = 0; i < frames; i++, now += 50)
+      desk.scan(x, z, .05, current, t, text => messages.push(text));
+  }
+  if (checked) {
+    visit(-kioskX, kioskZ + .8, 16);
+    visit(bagDropX, 13.4, 16);
+    assert.ok(desk.tag);
+  }
+  const printed = desk.pass, tag = desk.tag;
+  messages.length = reads = 0;
+  visit(kioskX, kioskZ + .8, 15);
+  assert.equal(reads, 0);
+  now = cutoff - 1;
+  visit(kioskX, kioskZ + .8, 1);
+  assert.equal(desk.pass, printed, 'do not issue a ticket to the previous destination');
+  visit(kioskX, kioskZ + .8, 19);
+  assert.equal(reads, 1, 'wait for a fresh approach after the clock correction');
+  assert.equal(desk.pass, printed);
+  assert.equal(desk.tag, tag);
+  assert.equal(messages.filter(text => text.includes('다시 수속')).length, 1);
+  assert.ok(!messages.some(text => text.includes('돌려받')));
+  visit(0, 17, 1);
+  visit(kioskX, kioskZ + .8, 16);
+  assert.equal(desk.pass.to, next.dest.code);
+  assert.equal(desk.tag, tag ?? null);
+  assert.match(desk.seat, /C$/);
+
+  // Correct the clock on first contact with a tagged bag, or on the
+  // final frame of a new drop. Neither belongs to the earlier departure.
+  const ticket = desk.pass;
+  messages.length = reads = 0;
+  if (!checked) visit(bagDropX, 13.4, 15);
+  now = cutoff - 1;
+  visit(bagDropX, 13.4, 1);
+  assert.equal(desk.pass, ticket);
+  assert.equal(desk.tag, tag ?? null);
+  visit(bagDropX, 13.4, 20);
+  assert.equal(desk.tag, tag ?? null, 'no automatic bag transfer after a clock correction');
+  assert.ok(!messages.some(text => text.includes('돌려받')));
+  assert.equal(reads, 0, 'no timetable polling at the bag counter');
+  visit(0, 17, 1);
+  visit(-bagDropX, 13.4, 16);
+  assert.equal(desk.pass, ticket);
+  assert.match(desk.tag, /^KO\d{6}$/);
+  if (checked) assert.equal(desk.tag, tag);
+}
+
 // Unlike a suspended scan, walking back to the kiosk after closure is
 // already a fresh approach. Do not make the passenger leave a second time.
 for (const checked of [false, true]) {

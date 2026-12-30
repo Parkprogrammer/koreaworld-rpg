@@ -14,6 +14,9 @@ export const hallHalf=11;
 // Keep the barrier and the overhead progress indicator in the same view.
 const scanLine=13.1, scannerHalf=1.12, gateHalf=1.05, bridgeStart=-19;
 const stairHalf=2.1, landingEnd=6.48;
+// A step exactly on the one-metre cabin boundary can round either way
+// when projected back from world coordinates. Use the same limit at takeoff.
+const doorReach=1+1e-7;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const sign=text=>globalThis.__i18n?.tr?.(text)??text;
 const gateHint=()=>sign('여객청사 정문에서 탑승교를 따라 기내로 들어가세요.');
@@ -71,7 +74,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
   let inside, ticket, flight, passenger, reservation, run, pilot, left=null;
   let cabinRow;
   let screened=false,checking=0,arrival=false;
-  let leavingHall=false,claimTag,arrivalSlot;
+  let leavingHall=false,claimTag,arrivalSlot,arrivalTrip;
   const current=(t,ms=time.now())=>schedule(field,t,ms);
   const checkIn=regionalCheckIn(time);
   const seatLabel=(t,st)=>t.hub?st.airTrip?.seat:checkIn.seat;
@@ -129,7 +132,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
       inside.indicators.pass=null;
       inside.indicators.reclaim=inside.indicators.arrival=false;
     }
-    claimTag=arrivalSlot=undefined;
+    claimTag=arrivalSlot=arrivalTrip=undefined;
     leaveCabin();
     cancelPilot();
     if(passenger)passenger.hallEye=false;
@@ -299,10 +302,13 @@ export function boarding(field,stands,ready,detach,time=clock) {
     p.x=t.x+along*t.u-z*t.v;
     p.z=t.z+along*t.v+z*t.u;
     // Back at the wall of a big terminal: hub-walk.js takes the next step.
-    if(t.hub && z>-18.4){left={t,arrived:arrival,slot:arrivalSlot};clear();st.hallEye=true;return field.y+t.deck;}
+    if(t.hub && z>-18.4){left={t,arrived:arrival,slot:arrivalSlot,trip:arrivalTrip};clear();st.hallEye=true;return field.y+t.deck;}
     if(z>scanLine+.8 && screened){screened=false;checking=0;}
     if(!t.hub&&!screened&&!arrival)checkIn.scan(x,z,dt,current,t,toast,st.airCrew?.id);
-    if(!arrival && z< -16.8 && Math.abs(x)<1.05 && !run && open){
+    // A long diagonal step may already have rounded the bend. Only the
+    // lounge windows beside the barrier can be outside the lane before
+    // the straight bridge, so keep those visitors on the public side.
+    if(!arrival && !run && open && z< -16.8 && (Math.abs(x)<gateHalf || z<bridgeStart)){
       if(!t.hub && !checkIn.validate(service,toast)){
         [p.x,p.z]=point(t,t.door,-11);
         st.vy=0;
@@ -329,7 +335,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     if(!arrival && k>elbow+4 && z<=elbow+4)toast(sign('← 왼쪽 기내 입구'));
     if(!open && Math.abs(x)<1.05 && k>-16.7 && z<=-16.7)toast(sign('탑승 준비 중'));
     st.hallEye=true;
-    if(run&&!arrival&&Math.abs(x-jetX)<=1&&z<=elbow+.5){
+    if(run&&!arrival&&Math.abs(x-jetX)<=doorReach&&z<=elbow+.5){
       if(!st.airCabin){
         toast(sign('탑승 완료. 기다리면 자동으로 출발합니다.'));
         enterCabin(st,t,toast);
@@ -343,7 +349,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     if(arrival || !run || !inside || !ready() || inside.away || passenger!==st || ticket!==st.tpFrom ||
        !st.hallEye || st.mode!=='walk')return;
     const [d,k]=local(inside.t,st.pos.x,st.pos.z);
-    if(Math.abs(d-inside.d)<=(st.airCabin?.mine?1.5:1) && k<=elbow+.5 && k>=elbow-cabinLength &&
+    if(Math.abs(d-inside.d)<=(st.airCabin?.mine?1.5:doorReach) && k<=elbow+.5 && k>=elbow-cabinLength &&
        Math.abs(st.pos.y-field.y-sill)<.2)return inside;
   }
   function block(st,id,toast) {
@@ -431,6 +437,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     // Keep the incoming flight through the bridge walk. The stand itself
     // is already following the next departure, not the arriving aircraft.
     arrivalSlot=slot;
+    if(t.hub)arrivalTrip=trip;
     inside=reservation.stand;
     reservation=null;
     detach(inside,false);

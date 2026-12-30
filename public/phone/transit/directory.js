@@ -4,7 +4,7 @@ import { closest, hubType } from './catalog.js';
 // Calendar expansion replaces the pack. Weak keys release these small indexes
 // with the corresponding view, even when two areas share a physical stop.
 const directory = new WeakMap();
-const BOARD = 1, EXIT = 2;
+const BOARD = 1, EXIT = 2, NEAR_HUB = 4;
 const normalize = s => String(s).toLowerCase().replace(/\s+/g, '');
 
 // Use the same day and direction rules for the whole directory and for
@@ -73,20 +73,49 @@ function indexFor(pack, minute, role) {
   return index;
 }
 
-function category(name, filter) {
+// The nearest four kerbs can all be on the other side of a large
+// interchange. Confirm the full station name and reach before accepting
+// a transfer centre or bare bay number (e.g. 하양역1).
+function stationSign(stop, hubs) {
+  if (!hubs) return false;
+  const sign = /^(.+역)(?:(?:복합|광역)?환승센터(?:앞|건너|맞은편)?|[A-Z]|\d+(?:\.\d+)*)$/.exec(stop.name);
+  if (!sign) return false;
+  for (const [type, name, lat, lon, , radius = 650] of hubs) {
+    if (type !== 'station' || (name.endsWith('역') ? name : name + '역') !== sign[1]) continue;
+    const x = (lon - 126.978) * 88237.38064104556, z = (37.5665 - lat) * 110950;
+    if (Math.hypot(stop.x - x, stop.z - z) <= Math.min(radius, 650)) return true;
+  }
+  return false;
+}
+
+const stationSide = /[가-힣0-9]역(?:\d+번?승강장|[동서남북](?:부광장|광장|부|측|편|문)|뒤편|[A-Z]?주차장|종점|버스환승센터)(?:$|[.(\s]|\d+$)/;
+
+function category(stop, filter, hubs) {
+  const { name } = stop;
   if (filter === 'rail') {
     if (!name.includes('역')) return null;
+    // Keep bare bay numbers tied to a nearby station. A named gate,
+    // boarding stand or side is explicit even without a mapped hall.
+    if (stationSide.test(name) && !/지역|구역|방역|해역|무역|권역|유역/.test(name)) return 'rail';
+    if (stationSign(stop, hubs)) return 'rail';
     // A sign can also name a coach terminal. Keep its original coach match.
     // Numbered exits distinguish station signs such as 탄방역1번출구
     // from 방역 and 구역. A bare number can be a village (입석역3리).
     if (name.includes('출') && /역\s*(?:\d+\()?\d+(?:번?[.,\u00b7]\d+)*번?\s*출입?구/.test(name)) return 'rail';
   }
+  // Most signs name neither terminal type. Skip unrelated patterns
+  // during a full-area search without retaining an index per filter.
+  if (filter === 'coach' && !/터미널|정류|버스공|승하차/.test(name)) return null;
+  if (filter === 'port' && !/여객|유람선|부두|선착장|페리|항구|크루즈|도선장/.test(name)) return null;
   if (/공항.*터미널|화물터미널/.test(name)) return null;
   // 여객터미널 also appears on intercity bus signs. Gimhae and Jangyu
   // omit the vehicle type, and some kerbs fall outside the linked hub.
   if (/(?:버스|자동차|종합|^김해|^장유)\s*여객\s*터미널/.test(name)) return 'coach';
   if (/여객\s*터미널|유람선|여객선|부두|선착장/.test(name)) return 'port';
-  if (/공용정류장|공동정류장|시외정류장|고속버스정류장/.test(name)) return 'coach';
+  // A roadside intercity call can be a 정류소 or 정류장. A direction
+  // such as 시외방향 alone is not evidence of intercity service.
+  if (/공용정류장|공동정류장|시외\s*(?:버스\s*)?정류[장소]|고속\s*버스\s*정류[장소]/.test(name)) return 'coach';
+  if (/시외\s*버스\s*(?:[가-힣]{2}정류[장소]|승하차)/.test(name)) return 'coach';
   if (/역(건너|맞은편|공영주차장|정문|동광장|서광장)/.test(name) && !/지역|구역|방역|해역/.test(name)) return 'rail';
   return hubType(name);
 }
@@ -100,22 +129,29 @@ function hubLinks(pack, index, role) {
   }
   // The temporary grid covers every platform within 650 m in nine cells.
   const cells = new Map();
-  const key = (x, z) => Math.floor(x / 700) * 4096 + Math.floor(z / 700);
+  // Hash collisions only cost a Map lookup. Always verify the full cell.
+  const occupied = new Uint32Array(32);
+  const key = (x, z) => Math.floor(x / 700) * 4099 + Math.floor(z / 700);
   // Reserve only cells a facility will actually inspect. Most platforms
   // in a rural district lie far outside every interchange's walking range.
   for (const [, , lat, lon] of pack.hubs) {
     const center = key((lon - 126.978) * 88237.38064104556, (37.5665 - lat) * 110950);
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
-      cells.set(center + dx * 4096 + dz, null);
+      const code = center + dx * 4099 + dz;
+      occupied[(code >>> 5) & 31] |= 1 << (code & 31);
+      cells.set(code, null);
     }
   }
   for (let i = 0; i < pack.stops.length; i++) {
     const stop = pack.stops[i];
     if (role && !(index.flags[i] & role)) continue;
     const code = key(stop.x, stop.z);
+    if (!(occupied[(code >>> 5) & 31] & (1 << (code & 31)))) continue;
     const bucket = cells.get(code);
+    if (bucket === undefined) continue;
+    if (role && !index.overnight.length) index.flags[i] |= NEAR_HUB;
     if (bucket) bucket.push(stop);
-    else if (bucket === null) cells.set(code, [stop]);
+    else cells.set(code, [stop]);
   }
   // Only the closest usable boarding or exit platforms for each facility.
   // Keep nearby alternative kerbs, never merge IDs. Check the same walking
@@ -124,14 +160,20 @@ function hubLinks(pack, index, role) {
     const x = (lon - 126.978) * 88237.38064104556, z = (37.5665 - lat) * 110950;
     const kind = type === 'station' ? 'rail' : type;
     const pool = [];
+    const reach = Math.min(radius, 650);
     const center = key(x, z);
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
-      const bucket = cells.get(center + dx * 4096 + dz);
-      if (bucket) pool.push(...bucket);
+      const bucket = cells.get(center + dx * 4099 + dz);
+      if (!bucket) continue;
+      // A busy terminal can have hundreds of nearby signs. Discard
+      // those outside its bounding square before ranking the nearest four.
+      for (const stop of bucket) {
+        if (Math.abs(stop.x - x) <= reach && Math.abs(stop.z - z) <= reach) pool.push(stop);
+      }
     }
     const candidates = closest(pool, { x, z }, undefined, 4);
     for (const [stop, d] of candidates) {
-      if (d > Math.min(radius, 650) || d > candidates[0][1] + 65) break;
+      if (d > reach || d > candidates[0][1] + 65) break;
       if (!links.has(stop)) links.set(stop, []);
       links.get(stop).push({ kind, name });
     }
@@ -202,7 +244,7 @@ function lineCalls(pack, q, minute) {
 // Only expand a named facility. Keep the rest of the sign, including
 // apartment numbers, school gates and the side of the road.
 function alternateSign(q) {
-  const part = /[가-힣0-9](초등학교|초교|아파트|apt)(?=$|앞|건너|맞은편|입구|정문|후문|[0-9(.,])/.exec(q);
+  const part = /[가-힣0-9](초등학교|초교|아파트|apt)(?=$|앞|건너|맞은편|입구|옆|뒤|[삼사네]거리|교차로|방면|종점|상가|단지|[동서남북][측편]|[정후동서남북중]문|[가-힣]{0,2}분교|[0-9().,;/-])/.exec(q);
   if (!part) return null;
   const other = { 초등학교: '초교', 초교: '초등학교', 아파트: 'apt', apt: '아파트' };
   const start = part.index + 1;
@@ -223,6 +265,9 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
   let index = !line || filter ? indexFor(pack, minute, role) : null;
   const nativeId = alias || ((line || pack.id?.startsWith('kr-')) && /[가-힣]/.test(q));
   const hubs = filter || (q && !line) ? hubLinks(pack, index, role) : null;
+  // Only stable day flags can keep the nearby-cell hint between queries.
+  // Overnight roles may change with the clock and always use the Map.
+  const nearby = hubs && role && !index.overnight.length ? index.flags : null;
   // Most labels keep their native spelling. Avoid a second name or
   // initials scan when the display translation returns the same string.
   const matches = s => {
@@ -237,8 +282,10 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
   };
   const hits = closest(pack.stops, origin, (stop, position) => {
     if (role && index && !(index.flags[position] & role)) return false;
-    const links = hubs?.get(stop);
-    if (filter && category(stop.name, filter) !== filter && !links?.some(h => h.kind === filter)) return false;
+    const outside = nearby && !(nearby[position] & NEAR_HUB);
+    if (outside && filter === 'rail' && !stop.name.includes('역')) return false;
+    const links = outside ? null : hubs?.get(stop);
+    if (filter && category(stop, filter, pack.hubs) !== filter && !links?.some(h => h.kind === filter)) return false;
     if (!q) return 1;
     // A syllable cannot match an ASCII platform code even after the
     // phone's initials conversion. Keep codes written in native script.
@@ -272,7 +319,7 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
     if (fallback) {
       const found = closest(pack.stops, origin, (stop, position) => {
         if (!(fallback[position] & (role || BOARD | EXIT))) return 0;
-        if (filter && category(stop.name, filter) !== filter && !hubs.get(stop)?.some(h => h.kind === filter)) return 0;
+        if (filter && category(stop, filter, pack.hubs) !== filter && !hubs.get(stop)?.some(h => h.kind === filter)) return 0;
         return 1;
       }, 14);
       if (includeLine && role === BOARD) for (const hit of found) hit.push(q);

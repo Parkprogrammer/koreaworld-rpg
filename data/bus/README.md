@@ -59,6 +59,16 @@ By default every route runs about once a minute, but a line with no departure be
 
 공식 노선 파일이 있는 50개 시군: 태백, 홍천, 영월, 철원 / 단양, 영동, 진천, 괴산, 음성, 논산, 부여, 당진 / 정읍, 김제, 진안, 무주, 장수, 임실, 순창, 고창, 부안, 구례, 고흥, 장흥, 해남, 영암, 장성, 완도, 진도, 신안 / 영주, 상주, 문경, 의성, 청도, 고령, 성주, 칠곡, 봉화, 울진, 울릉 / 통영, 의령, 함안, 창녕, 고성, 남해, 하동, 산청, 함양, 거창, 합천. 시간까지 거의 다 있는 곳은 태백, 홍천, 단양, 정읍, 고흥, 영주, 통영, 함안, 고성, 남해입니다.
 
+### 지방 버스 보정에 사용한 자료
+
+시군별 JSON의 `sources`와 휴대폰 자료의 `hubSources`에 원문 및 연계 시설 표기를 남깁니다. 아래 공공데이터포털 파일은 해당 수록본의 이용허락범위 제한 없음 표시를 확인했습니다. 날짜가 다른 자료가 섞여 있어 현재 운행을 보장하지 않습니다.
+
+- 전국 정류장은 [국토교통부](https://www.data.go.kr/data/15067528/fileData.do) 자료를 먼저 읽습니다. 같은 위치와 이름을 대조한 뒤 한국교통안전공단에만 남은 정류장은 [버스정류장정보](https://www.data.go.kr/data/15106249/fileData.do)의 노드 ID 앞에 K를 붙입니다. 이 번호가 홍천, 태백, 상주, 의성, 구미, 김천, 창녕, 당진의 입력에 포함됩니다.
+- 홍천과 태백의 원본 노선 번호, 출발 및 도착 정류장 ID는 한국교통안전공단 [버스노선정보](https://www.data.go.kr/data/15105964/fileData.do)에서 옵니다. 같은 기준으로 상주, 의성, 당진의 양쪽 승강장을 구분합니다. [시간표정보](https://www.data.go.kr/data/15150451/fileData.do)와 [국토교통부 노선현황](https://www.data.go.kr/data/15129754/fileData.do)은 노선과 운행 시각을 대조하는 데 씁니다. 역순이나 중간 정류장 순서를 보장하지 않습니다.
+- 구미 [운행시간표](https://www.data.go.kr/data/15179964/fileData.do)와 [버스노선](https://www.data.go.kr/data/15049478/fileData.do), 김천 [노선](https://www.data.go.kr/data/15091884/fileData.do)과 [정류소](https://www.data.go.kr/data/15160436/fileData.do), 창녕 [승강장별 운행정보](https://www.data.go.kr/data/15005337/fileData.do), 영양 [배차시간표](https://www.data.go.kr/data/15054389/fileData.do)에서 기점과 방향이 맞는 하루 세 번 운행편의 출발 시각을 뽑았습니다. 경유지 도착은 추정입니다.
+- 시흥 11-A, 11-B, 11-C는 [시흥시 버스현황](https://www.data.go.kr/data/3074141/fileData.do)의 기점 시각과 배차간격을 [경기도 경유정류소](https://www.data.go.kr/data/15124068/fileData.do) 순서에 맞췄습니다. 경기버스정보 화면은 방향과 운행일 확인에만 사용했습니다.
+- 위키백과 기여자의 [홍천군의 농어촌버스](https://ko.wikipedia.org/w/index.php?oldid=39207770)와 [태백시의 시내버스](https://ko.wikipedia.org/w/index.php?oldid=42135470)에서 가져온 경유지와 횟수의 가공 부분에는 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)을 유지합니다. 기존 경유지에 공식 기종점 번호를 맞추고 잘못 붙은 양 끝 승강장을 구분했습니다. [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright)의 도로 및 시설 자료에는 ODbL 1.0이 적용됩니다.
+
 ## 지역별 상태 / State by region
 
 "차례 있음"은 정류장 순서가 파일로 있다는 뜻입니다. 번호는 공공데이터포털 자료 번호입니다.
