@@ -56,6 +56,10 @@ import { kumgol } from '../public/app-ext/north-world.js';
 import { createScenery as kumgolSlope } from '../public/app-ext/north-kumgol-slope.js';
 import { lots as kumgolLots, rise as kumgolRise } from '../public/app-ext/north-kumgol-blocks.js';
 import { flight as kumgolSteps } from '../public/app-ext/north-kumgol-stairs.js';
+import { chilbo } from '../public/app-ext/north-world.js';
+import { createScenery as chilboVillage } from '../public/app-ext/north-chilbo-village.js';
+import { home as chilboHome } from '../public/app-ext/north-chilbo-houses.js';
+import { court as chilboCourt } from '../public/app-ext/north-chilbo-wall.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -232,6 +236,7 @@ try{
   points.push([tungam.x,tungam.z],[tungam.x-90,tungam.z-20],[tungam.x+80,tungam.z+60]);
   points.push([insam.x,insam.z],[insam.x-90,insam.z-20],[insam.x+80,insam.z+60]);
   points.push([kumgol.x,kumgol.z],[kumgol.x-70,kumgol.z-180],[kumgol.x+178,kumgol.z+60]);
+  points.push([chilbo.x,chilbo.z],[chilbo.x-71,chilbo.z+171],[chilbo.x+86,chilbo.z-155]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -5365,6 +5370,76 @@ try{
     }finally{
       if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
       if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+  }
+  // Keep every numbered door reachable through the open gates.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='해칠보 민박마을 (위치 추정)');
+    assert.equal(place?.en,'Haechilbo homestay village (approximate location)');
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X-241684.33802,Z+384639.02228)<.08);
+    assert.ok(Math.cos(Math.atan2(-22.62393,8.02607)+yaw)>.999);
+    const {x,z,angle,cabins}=chilbo,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+u*c-v*s,z+v*c+u*s];
+    const weather={mode:'clear'},old=globalThis.__game;
+    globalThis.__game={weather,clockH:()=>12};
+    try{
+      const row=chilboVillage({T,scene,collider,sites:[chilbo],terrain:n.terrain});
+      await row.ready;
+      const still=scene.getObjectByName('KP Chilbo lodging');
+      const bed=measure(still,true,false,true),mat=still.material;
+      const bytes=bed.bytes+Math.ceil(mat.emissiveMap.image.width*mat.emissiveMap.image.height*16/3);
+      assert.ok(bed.tris<=45200&&bytes<1770000);
+      const g=still.geometry,foot=row.surface.floor;
+      assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+      function clear(x,z){
+        const h=foot(x,z)??surfaceAt(x,z);
+        assert.ok(h>=surfaceAt(x,z)-.016);
+        assert.ok(!collider.push({x,z},.349,h+.47),[x,z].join(','));
+        return h;
+      }
+      clear(X,Z);
+      const rooms=[];
+      function walk(u,end,v){
+        let h=clear(...at(u,v));
+        for(let j=v-.073;j>=end;j-=.073){
+          const y=clear(...at(u,j));
+          assert.ok(Math.abs(h-y)<.177,[u,j,h,y].join(','));
+          h=y;
+        }
+        assert.ok(foot(...at(u,end))!=null);
+      }
+      for(const lot of cabins){
+        const q=chilboHome(lot,(u,v)=>surfaceAt(...at(u,v))-chilbo.y);
+        const garden=chilboCourt(q);
+        const doors=q.n<7?[-1,1]:[q.sign];
+        for(const [i,d]of doors.entries()){
+          rooms.push(q.n+i);
+          for(const a of [-.43,0,.43])walk(q.x+d*q.w*.748+a,q.z+q.d+.64,garden.z+.68);
+        }
+      }
+      assert.deepEqual(rooms,Array.from({length:20},(_,i)=>i+1));
+      for(const u of [-.4,1.36,3.08])walk(u,11.65,23.31);
+      const step=(k,hour,mode='clear')=>{
+        weather.mode=mode;row.watch(()=>({k}),hour,{x:X,z:Z});
+        return g.drawRange.count;
+      };
+      assert.equal(step('autumn',13),g.index.count);
+      assert.equal(mat.emissiveIntensity,0);
+      const rain=step('summer',19,'rain'),spring=step('spring',20),bare=step('bare',22);
+      assert.ok(bare>0&&bare<spring&&spring<rain&&rain<g.index.count&&mat.emissiveIntensity>.4);
+      assert.equal(step('spring',11,'snow'),bare);
+      assert.equal(step('summer',9),g.index.count);
+      let lamp=0;
+      mat.emissiveMap.addEventListener('dispose',()=>lamp++);
+      row.dispose();row.dispose();
+      assert.equal(lamp,1);
+      assert.equal(bed.getReleased(),3);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(...at(1.36,11.65)),undefined);
+      console.log('[PASS] Chilbo, 20 doorways, stairs, gardens, drying racks, lights and release',bed.tris,'triangles',bytes,'bytes');
+    }finally{
+      if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
     }
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
