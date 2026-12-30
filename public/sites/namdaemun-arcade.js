@@ -5,19 +5,19 @@
 //   the shops, one light grey band with wooden name boards in a row, round white posts, small red signs, bright lamps, pale paving below.
 // Estimates (추정): every size, how high the roof is, which board hangs where, gates 1 and 3, the exact place of the boards and of the wall.
 import { AXIS } from '../markets/namdaemun-line.js';
-import { BOARD, BLADE } from './namdaemun-arcade-art.js';
-const { hypot, min, max, abs, floor, atan2, PI, cos, sin } = Math;
-const WHITE = 0xf3f4f2, STEEL = 0xe9ebe8, EDGE = 3.75;
+import { BOARDS as WORDS, PLATES, GUIDES, NAMES } from './namdaemun-words.js';
+const { hypot, min, max, abs, floor: down, atan2, PI, cos, sin } = Math;
+const WHITE = 0xf3f4f2, STEEL = 0xe6e4d8, EDGE = 3.75;
 /** gate pillars: [number, x, z]. 2, 5, 6, 7 and 8 measured on road view; 1 and 3 from the city's drawing of February 2026 (추정) */
 export const GATE = [['2', -57.3, 644.7], ['5', -63.5, 944], ['6', 27.6, 859.6], ['7', -161.3, 879.6], ['8', -176.3, 833.5], ['1', -177.5, 733], ['3', 128, 655.5]];
 /** map boards: [x, z, yaw] beside the ways in */
 export const BOARDS = [[-53.4, 646.2, 3.1], [-66.6, 941.5, 0], [-171.5, 729.5, -1.4], [24.4, 862.6, 1.5]];
 
-export function arcade({ s, C, ground, inside, solids, taken, blocked }) {
+export function arcade({ s, C, letters, THREE, ground, paved = ground, inside, solids, taken, blocked }) {
   const L = hypot(AXIS.x1 - AXIS.x, AXIS.z1 - AXIS.z), dx = (AXIS.x1 - AXIS.x) / L, dz = (AXIS.z1 - AXIS.z) / L, N = 21, W = L / N, yaw = atan2(dx, dz);
   // t along the street from the north, v to the east, h over the ground of the middle line
   const X = (t, v) => AXIS.x + dx * t + dz * v, Z = (t, v) => AXIS.z + dz * t - dx * v, G = (t, v) => ground(X(t, v), Z(t, v)), mid = []; for (let i = 0; i <= N; i++) mid.push(G(i * W, 0));
-  const y0 = t => { const q = max(0, min(N - 1e-6, t / W)), i = floor(q); return mid[i] + (mid[i + 1] - mid[i]) * (q - i); }, P = (t, h, v) => [X(t, v), y0(t) + h, Z(t, v)];
+  const y0 = t => { const q = max(0, min(N - 1e-6, t / W)), i = down(q); return mid[i] + (mid[i + 1] - mid[i]) * (q - i); }, P = (t, h, v) => [X(t, v), y0(t) + h, Z(t, v)];
   const front = (t, e) => { for (let v = 4; v < 9; v += .2) if (inside(X(t, e * v), Z(t, e * v))) return v; return 0; };
   const bays = []; for (let i = 0; i < N; i++) bays.push([-1, 1].map(e => { const w = [.5, 1.7, 3.2, 4.8, 5.9].map(q => front(i * W + q, e)); return w.filter(q => q).length > 2 ? max(...w) : 0; }));
   const posts = []; for (let i = 1; i < N; i++) for (const k of [0, 1]) if (bays[i][k] || bays[i - 1][k]) { const v = (k ? 1 : -1) * EDGE, x = X(i * W, v), z = Z(i * W, v); if (!blocked(x, z)) { posts.push([i * W, v]); taken.push([x, z, .3]); solids.push({ x, z, w: .3, d: .3, yaw, y0: G(i * W, v) - .4, y1: y0(i * W) + 9 }); } }
@@ -26,16 +26,22 @@ export function arcade({ s, C, ground, inside, solids, taken, blocked }) {
   const sight = []; for (let i = 0; i < N; i++) { const m = (i + .5) * W, y = y0(m), add = (v, d, h0, h1) => sight.push({ x: X(m, v), z: Z(m, v), w: abs(d), d: W, yaw, y0: y + h0, y1: y + h1 }); add(0, 8.4, 9, 10.6); for (const k of [0, 1]) { const e = k ? 1 : -1, w = bays[i][k]; if (w) add(e * (EDGE + w + .1) / 2, w + .1 - EDGE, 2.6, 3.8); add(e * (EDGE + .15), .12, w ? 3.7 : 4.4, 9.3); } }
   const lamps = []; for (let i = 0; i < N; i++) lamps.push({ x: X((i + .5) * W, 0), y: y0((i + .5) * W) + (i & 1 ? 3 : 6), z: Z((i + .5) * W, 0), k: .9, r: 9 });
 
-  const bar = (a, b, r = .05, color = STEEL) => { const l = hypot(b[0] - a[0], b[2] - a[2]) || 1, n = [-(b[2] - a[2]) / l * r, 0, (b[0] - a[0]) / l * r], up = abs(b[1] - a[1]) > l; // two crossed strips
-    for (const [x, y, z] of [up ? [r, 0, 0] : [0, r, 0], up ? [0, 0, r] : n]) s.quad([a[0] - x, a[1] - y, a[2] - z], [a[0] + x, a[1] + y, a[2] + z], [b[0] + x, b[1] + y, b[2] + z], [b[0] - x, b[1] - y, b[2] - z], { color, cell: C.white, normal: [0, 1, 0] }); };
+  const bar = (a, b, r = .05, color = STEEL, sides = 5) => s.bar(a, b, r, { sides, color, cell: C.white });
   // a sheet from t0 to t1 on the wall at v that looks to the middle of the street
   const face = (e, t0, t1, h0, h1, v, o, lean = 0) => { const [a, b] = e > 0 ? [t0, t1] : [t1, t0]; s.quad(P(a, h0, e * v), P(b, h0, e * v), P(b, h1, e * (v + lean)), P(a, h1, e * (v + lean)), { normal: [-e * dz, 0, e * dx], ...o }); };
-  // wooden board that stands off the band: face, top, bottom and ends
-  function board(e, t0, t1, cell) { const o = { color: 0xc79c60 }, v0 = EDGE - .06, v1 = EDGE - .2, h0 = 2.86, h1 = 3.62; face(e, t0, t1, h0, h1, v1, { cell }); for (const h of [h0, h1]) s.quad(P(t0, h, e * v1), P(t1, h, e * v1), P(t1, h, e * v0), P(t0, h, e * v0), { ...o, normal: [0, h > 3 ? 1 : -1, 0] }); for (const t of [t0, t1]) s.quad(P(t, h0, e * v1), P(t, h0, e * v0), P(t, h1, e * v0), P(t, h1, e * v1), { ...o, normal: [dx, 0, dz] }); }
+  // a box of birch plywood on the band with raised letters, lit from behind
+  function board(e, t0, t1, [text, look, size = .54], no) {
+    const o = { color: 0xc9ab7c }, v0 = EDGE, v1 = EDGE - .17, h0 = 2.82, h1 = 3.6; face(e, t0, t1, h0, h1, v1, { cell: C.ply, color: [0xffffff, 0xf6ead6, 0xfff6e6][no % 3] }); for (const h of [h0, h1]) s.quad(P(t0, h, e * v1), P(t1, h, e * v1), P(t1, h, e * v0), P(t0, h, e * v0), { ...o, normal: [0, h > 3 ? 1 : -1, 0] }); for (const t of [t0, t1]) s.quad(P(t, h0, e * v1), P(t, h0, e * v0), P(t, h1, e * v0), P(t, h1, e * v1), { ...o, normal: [dx, 0, dz] });
+    letters?.word(text, P((t0 + t1) / 2, 3.22, e * v1), [e * dx, e * dz], [-e * dz, e * dx], { size: size * [1, .92, 1.08][no % 3], wide: t1 - t0 - .3, face: look, ink: no % 9 === 4 ? '#8c1f1f' : no % 11 === 7 ? '#1f3f7a' : '#1a1714', depth: .045, side: '#cfc3ab', halo: '#ffe3ac' });
+  }
+  // a sheet across the street at t, from v0 to v1, that looks north (q -1) or south (q 1)
+  const across = (t, v0, v1, h0, h1, q, o) => { const [a, b] = q < 0 ? [max(v0, v1), min(v0, v1)] : [min(v0, v1), max(v0, v1)]; s.quad(P(t, h0, a), P(t, h0, b), P(t, h1, b), P(t, h1, a), { normal: [q * dx, 0, q * dz], ...o }); };
+  const say = (text, t, h, v, q, o) => letters?.word(text, P(t, h, v), [q * dz, -q * dx], [q * dx, q * dz], o);
 
+  const floor = [];
   /** everything over the heads; stalls: the shops below, so that the boards say what is sold there */
   async function build(stalls, breathe) {
-    const kinds = Object.keys(BOARD), local = stalls.filter(q => q.arcade).map(q => ({ kind: q.kind, t: (q.x - AXIS.x) * dx + (q.z - AXIS.z) * dz, e: (q.x - AXIS.x) * dz - (q.z - AXIS.z) * dx > 0 ? 1 : -1 }));
+    const said = [[], []],  kinds = Object.keys(WORDS).filter(k => k !== 'snack'), disc = new THREE.CircleGeometry(.11, 9).rotateX(PI / 2), local = stalls.filter(q => q.arcade).map(q => ({ kind: q.kind, t: (q.x - AXIS.x) * dx + (q.z - AXIS.z) * dz, e: (q.x - AXIS.x) * dz - (q.z - AXIS.z) * dx > 0 ? 1 : -1 }));
     for (let i = 0; i < N; i++) {
       await breathe(); const a = i * W, b = a + W, m = a + W / 2;
       for (const k of [0, 1]) {
@@ -43,20 +49,38 @@ export function arcade({ s, C, ground, inside, solids, taken, blocked }) {
         face(e, a, b, w ? 3.6 : 4.4, 9.3, EDGE + .1, { cell: C.panel }); if (!w) s.quad(P(a, 4.4, e * (EDGE + .1)), P(b, 4.4, e * (EDGE + .1)), P(b, 4.4, e * (EDGE + .5)), P(a, 4.4, e * (EDGE + .5)), { color: STEEL, normal: [0, -1, 0] });
         s.quad(P(a, 9.3, -e * -(EDGE + .1)), P(b, 9.3, e * (EDGE + .1)), P(b, 4, e * (EDGE + .16)), P(a, 4, e * (EDGE + .16)), { cell: C.panel, normal: [e * dz, 0, -e * dx] });
         if (w) {
-          face(e, a, b, 2.75, 3.68, EDGE, { cell: C.frill }); s.quad(P(a, 2.76, e * EDGE), P(b, 2.76, e * EDGE), P(b, 2.95, e * (w + .1)), P(a, 2.95, e * (w + .1)), { color: 0xe3e5e3, cell: C.pale, normal: [0, -1, 0] }); s.quad(P(a, 3.68, e * EDGE), P(b, 3.68, e * EDGE), P(b, 3.8, e * (w + .1)), P(a, 3.8, e * (w + .1)), { color: 0xc9cccb, normal: [0, 1, 0] });
-          half.forEach(([p, q], j) => { const c = (p + q) / 2, near = local.filter(r => r.e === e && abs(r.t - c) < 2.2).sort((x, y) => abs(x.t - c) - abs(y.t - c))[0]; if (!near && (i * 5 + j * 3 + k) % 4 === 0) return; const kind = near ? near.kind : kinds[(i * 7 + j * 5 + k * 3) % kinds.length], l = min((q - p) / 2, kind.length > 6 ? 1.5 : 1.36); board(e, c - l, c + l, C['b_' + kind]); });
-          for (const t of [a + 1.1, a + 2.4, a + 4.1, a + 5.4]) s.quad(P(t - .3, 2.745, e * (EDGE + .75)), P(t + .3, 2.745, e * (EDGE + .75)), P(t + .3, 2.79, e * (EDGE + .95)), P(t - .3, 2.79, e * (EDGE + .95)), { cell: C.bulb, normal: [0, -1, 0] });
-          if ((i * 3 + k) % 4 !== 1) { const t = a + (i & 1 ? 1.4 : 4.9), c = C['r' + (i * 2 + k) % BLADE.length]; for (const q of [-1, 1]) { const o = EDGE - .85, [p, r] = q > 0 ? [e > 0 ? o : -EDGE, e > 0 ? EDGE : -o] : [e > 0 ? EDGE : -o, e > 0 ? o : -EDGE], T = t + q * .07; s.quad(P(T, 3.95, p), P(T, 3.95, r), P(T, 4.5, r), P(T, 4.5, p), { cell: c, normal: [q * dx, 0, q * dz] }); } s.quad(P(t - .07, 3.95, e * (EDGE - .85)), P(t + .07, 3.95, e * (EDGE - .85)), P(t + .07, 4.5, e * (EDGE - .85)), P(t - .07, 4.5, e * (EDGE - .85)), { color: 0xb93517 }); }
+          face(e, a, b, 2.75, 3.68, EDGE, { cell: C.frill }); s.quad(P(a, 2.76, e * EDGE), P(b, 2.76, e * EDGE), P(b, 2.95, e * (w + .1)), P(a, 2.95, e * (w + .1)), { color: 0xe3e5e3, cell: C.white, normal: [0, -1, 0] }); s.quad(P(a, 3.68, e * EDGE), P(b, 3.68, e * EDGE), P(b, 3.8, e * (w + .1)), P(a, 3.8, e * (w + .1)), { color: 0xc9cccb, normal: [0, 1, 0] });
+          half.forEach(([p, q], j) => {
+            const c = (p + q) / 2, near = local.filter(r => r.e === e && abs(r.t - c) < 2.2).sort((x, y) => abs(x.t - c) - abs(y.t - c))[0], no = i * 4 + j * 2 + k; if (!near && no % 5 === 0) return;
+            const list = WORDS[near ? near.kind : kinds[(i * 7 + j * 5 + k * 3) % kinds.length]], w = list.slice(no % list.length).concat(list).find(q => !said[k].includes(q[0])) || list[0], l = min((q - p) / 2, max(1.0, w[0].length * .29 + .34) + (no % 3) * .16), m = c + (no % 2 ? .12 : -.12) * ((q - p) / 2 - l > .15 ? 1 : 0); board(e, m - l, m + l, w, no); said[k].push(w[0]); if (said[k].length > 3) said[k].shift();
+          });
+          for (const t of [a + .9, a + 2.3, a + 4.1, a + 5.5]) s.add(disc, P(t, 2.752, e * (EDGE + .55)), { cell: C.bulb });
         }
       }
       // the roof: a folded sheet with a hipped ridge across every bay, white V trusses below it
       const o = { cell: C.pale, normal: [0, 1, 0] }, E = 4.15, r = 2.9; // one sheet: light comes through it
       const roof = [[P(a, 9.45, -E), P(a, 9.45, E), P(m, 10.6, r), P(m, 10.6, -r)], [P(b, 9.45, E), P(b, 9.45, -E), P(m, 10.6, -r), P(m, 10.6, r)], [P(b, 9.45, -E), P(a, 9.45, -E), P(m, 10.6, -r), P(m, 10.6, -r)], [P(a, 9.45, E), P(b, 9.45, E), P(m, 10.6, r), P(m, 10.6, r)]];
       for (const q of roof) s.quad(...q, o);
-      for (const [t, r] of [[a, .085], [m, .055]]) { bar(P(t, 9.0, -EDGE), P(t, 9.0, EDGE), r); for (let j = 0; j < 4; j++) { const v = -EDGE + (j + .5) * EDGE / 2, d = EDGE / 4, top = t === a ? 9.42 : 10; bar(P(t, 9.0, v - d), P(t, top, v), .045); bar(P(t, 9.0, v + d), P(t, top, v), .045); } }
-      for (const e of [-1, 1]) { bar(P(a, 8.2, e * (EDGE - .05)), P(b, 8.2, e * (EDGE - .05)), .06); bar(P(a, 8.2, e * (EDGE - .05)), P(m, 9.25, e * (EDGE - .05)), .045); bar(P(m, 9.25, e * (EDGE - .05)), P(b, 8.2, e * (EDGE - .05)), .045); }
+      for (const [t, r] of [[a, .1], [m, .07]]) { // box trusses of round tube: chords, uprights and slanting webs
+        const top = t === a ? 9.42 : 10.05, n = t === a ? 6 : 4; bar(P(t, 8.75, -EDGE), P(t, 8.75, EDGE), r); if (t === a) bar(P(t, top, -EDGE), P(t, top, EDGE), r);
+        for (let j = 0; j < n; j++) { const v = -EDGE + j * 2 * EDGE / n, w = v + 2 * EDGE / n; bar(P(t, j & 1 ? top : 8.75, v), P(t, j & 1 ? 8.75 : top, w), r * .6); if (j) bar(P(t, 8.75, v), P(t, top, v), r * .5); }
+      }
+      for (const e of [-1, 1]) { const v = e * (EDGE - .02); s.quad(P(a, 7.95, v), P(b, 7.95, v), P(b, 8.13, v), P(a, 8.13, v), { color: STEEL, cell: C.white, normal: [-e * dz, 0, e * dx] }); s.quad(P(a, 7.95, v), P(b, 7.95, v), P(b, 7.95, e * (EDGE + .1)), P(a, 7.95, e * (EDGE + .1)), { color: 0xc3c5c1, normal: [0, -1, 0] }); bar(P(a, 8.13, v), P(m, 9.3, v), .06); bar(P(m, 9.3, v), P(b, 8.13, v), .06); for (const q of [1.25, 3.7]) bar(P(a, 9.42, e * q), P(b, 9.42, e * q), .05); bar(P(a, 8.75, e * 1.25), P(b, 8.75, e * 1.25), .05); }
+      // granite slabs over the whole width. Their own index: they are drawn a little nearer than the road below, which is pulled forward itself
+      const rest = s.i; s.i = floor;
+      for (let v = -EDGE - 1.3, st = (2 * EDGE + 2.6) / 5, j = 0; j < 5; j++, v += st) for (let q = 0; q < 3; q++) { const t0 = a + q * W / 3, t1 = t0 + W / 3, p = (t, w) => [X(t, w), paved(X(t, w), Z(t, w)), Z(t, w)]; if ([t0, t1].every(t => [v, v + st].every(w => !inside(X(t, w), Z(t, w))))) for (let k = 0; k < 4; k++) { const f = (k & 1) / 2, g = (k >> 1) / 2, c = C.slab, T = f => t0 + (t1 - t0) * f, V = g => v + st * g, m = f => c[0] + (c[2] - c[0]) * f, n = g => c[1] + (c[3] - c[1]) * g; s.quad(p(T(f), V(g + .5)), p(T(f), V(g)), p(T(f + .5), V(g)), p(T(f + .5), V(g + .5)), { cell: [m(f), n(g + .5), m(f + .5), n(g)], normal: [0, 1, 0], color: 0xf4f1ea }); } }
+      s.i = rest;
     }
-    for (const [t, v] of posts) { const x = X(t, v), z = Z(t, v), g = ground(x, z); s.bar([x, g - .1, z], [x, y0(t) + 2.8, z], .15, { sides: 7, color: WHITE, cell: C.white }); bar(P(t, 3.6, v * .97), P(t, 9, v * .97), .09, WHITE); }
+    for (const [t, v] of posts) { const x = X(t, v), z = Z(t, v), g = ground(x, z); s.bar([x, g - .1, z], [x, y0(t) + 2.8, z], .15, { sides: 7, color: WHITE, cell: C.white }); bar(P(t, 3.6, v * .975), P(t, 9.3, v * .975), .075, WHITE, 7); }
+    // orange plates on the posts, two faces that meet in front, and stacks of coloured guides to the halls
+    posts.forEach(([t, v], i) => {
+      const e = Math.sign(v), A = EDGE - .1, B = EDGE - .55, w = .4;
+      if (i % 6 === 3) { GUIDES.forEach(([text, color], j) => { const h = 5.55 - j * .37; for (const q of [-1, 1]) { across(t + q * .05, e * A, e * (A - .58), h, h + .34, q, { color, cell: C.sign }); say(text, t + q * .05, h + .17, e * (A - .29), q, { size: text.length < 2 ? .27 : .15, wide: .5, face: 'black', ink: '#fff', em: .8 }); } }); return; }
+      const n = [1, 2, 1, 3, 2][i % 5]; for (let j = 0; j < n; j++) { const h = 3.95 + j * .56, text = PLATES[(i * 3 + j * 7) % PLATES.length], color = [0xdc5a22, 0xd9531e, 0xd2432a][(i + j) % 3];
+        for (const q of [-1, 1]) { const T = [P(t + q * w, h, e * A), P(t, h, e * B), P(t, h + .42, e * B), P(t + q * w, h + .42, e * A)]; s.quad(...(q * e < 0 ? T : [T[1], T[0], T[3], T[2]]), { color, cell: C.sign });
+          const l = hypot(w, A - B), f = q * e < 0 ? 1 : -1, r = [(T[1][0] - T[0][0]) / l * f, (T[1][2] - T[0][2]) / l * f]; letters?.word(text, [0, 1, 2].map(k => (T[0][k] + T[2][k]) / 2), r, [-r[1], r[0]], { size: .19, wide: .5, face: i % 2 ? 'black' : 'dohyeon', ink: '#fff', em: .85 }); } }
+      if (i % 3 === 1) { bar(P(t, 5.9, e * EDGE), P(t, 6.15, e * (EDGE - .9)), .025, 0x3c3f42, 5); s.quad(P(t - .1, 6.12, e * (EDGE - .85)), P(t + .1, 6.12, e * (EDGE - .85)), P(t + .1, 6.1, e * (EDGE - 1.35)), P(t - .1, 6.1, e * (EDGE - 1.35)), { cell: C.bulb, normal: [0, -1, 0] }); s.box(X(t, e * (EDGE - 1.1)), y0(t) + 6.13, Z(t, e * (EDGE - 1.1)), .5, .07, .2, { yaw: yaw + PI / 2 * 0, color: 0x3c3f42 }); }
+    }); disc.dispose();
     portals(); ring();
   }
   // white portals: two broad legs that lean in, a deep beam, the name at the left end as one comes in
@@ -67,11 +91,12 @@ export function arcade({ s, C, ground, inside, solids, taken, blocked }) {
     for (const t of [.35, L - .35]) { const end = t < 9 ? -1 : 1, H0 = 8.9, H1 = 10.55, V = 4.55, d = .42, k = end > 0 ? 1 : -1;
       for (const q of [-1, 1]) s.quad(P(t + q * d, H0, -V * q), P(t + q * d, H0, V * q), P(t + q * d, H1, V * q), P(t + q * d, H1, -V * q), { color: WHITE, cell: C.panel, normal: [dx * q, 0, dz * q] });
       for (const h of [H0, H1]) s.quad(P(t - d, h, -V), P(t - d, h, V), P(t + d, h, V), P(t + d, h, -V), { color: WHITE, cell: C.white, normal: [0, h > 9 ? 1 : -1, 0] }); for (const e of [-1, 1]) s.quad(P(t - d, H0, e * V), P(t + d, H0, e * V), P(t + d, H1, e * V), P(t - d, H1, e * V), { color: WHITE, cell: C.white, normal: [e * dz, 0, -e * dx] });
-      const f = t + end * (d + .05), l = -k * V + k * .2, r = l + k * 5; s.quad(P(f, H0 + .28, l), P(f, H0 + .28, r), P(f, H0 + .28 + 1.125, r), P(f, H0 + .28 + 1.125, l), { cell: C.name, normal: [dx * end, 0, dz * end] }); }
+      const f = t + end * (d + .05), l = -k * V + k * .2, r = l + k * 1.58; s.quad(P(f, H0 + .28, l), P(f, H0 + .28, r), P(f, H0 + .28 + 1.125, r), P(f, H0 + .28 + 1.125, l), { cell: C.name, normal: [dx * end, 0, dz * end] });
+      const D = { face: 'black', ink: '#5b5f60', side: '#f4f4f0', halo: '#fff1cf', depth: .07 }; say(NAMES[0], f, H0 + 1.0, l + k * 3.45, end, { ...D, size: .74, wide: 3.7 }); say(NAMES[1], f, H0 + .43, l + k * 3.45, end, { ...D, size: .27, wide: 3.7, depth: .04 }); }
   }
   // the black ring of screens in the middle of the covered part (off in every picture we saw, so it stays dark here)
   function ring() { const t = L * .47, n = 16; for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, b = (i + 1) / n * 2 * PI, p = (q, h, r) => P(t + sin(q) * r, h, cos(q) * r); for (const r of [1.75, 2.1]) s.quad(p(a, 7.2, r), p(b, 7.2, r), p(b, 7.75, r), p(a, 7.75, r), { color: r < 2 ? 0x1b1c1f : 0x2b2d31 }); s.quad(p(a, 7.2, 1.75), p(b, 7.2, 1.75), p(b, 7.2, 2.1), p(a, 7.2, 2.1), { color: 0x2b2d31, normal: [0, -1, 0] }); } for (const e of [-1, 1]) for (const q of [-1, 1]) bar(P(t + q, 7.75, e * 1.7), P(t + q, 9, e * 1.7), .02, 0x55595d); }
-  return { L, bays, lamps, sight, build, covers: (x, z) => { const t = (x - AXIS.x) * dx + (z - AXIS.z) * dz, v = (x - AXIS.x) * dz - (z - AXIS.z) * dx; return t > .6 && t < L - .6 && abs(v) < 9 ? { t, v } : null; } };
+  return { L, floor, bays, lamps, sight, build, covers: (x, z) => { const t = (x - AXIS.x) * dx + (z - AXIS.z) * dz, v = (x - AXIS.x) * dz - (z - AXIS.z) * dx; return t > .6 && t < L - .6 && abs(v) < 9 ? { t, v } : null; } };
 }
 
 /** gate pillars, map boards, the wall of the import arcade. spot(x, z, r) answers a free place near by or null */

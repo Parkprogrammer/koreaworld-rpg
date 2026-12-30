@@ -57,10 +57,10 @@ const card = (a, b, bg, ink, ink2) => (c, w, h) => { rect(c, 0, 0, w, h, bg); sh
 const plate = (s, bg, ink) => (c, w, h) => { rect(c, 0, 0, w, h, bg); c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 2; c.strokeRect(4, 4, w - 8, h - 8); const n = s.length, p = min((h - 12) / n, w * .72); for (let i = 0; i < n; i++) text(c, s[i], w / 2, 6 + (i + .5) * (h - 12) / n, p, ink, { weight: 900 }); };
 
 /** paints everything, a cell at a time; pause() is awaited whenever a slice has taken its share */
-export async function paint(s, pause) {
+export async function paint(s, pause, skip = []) {
   const C = {}; let k = 0, t = performance.now();
   const cell = async (id, w, h, draw, light = .42) => {
-    const n = 7919 * ++k, go = c => { seed = n; draw(c, w, h); };
+    const n = 7919 * ++k; if (skip.includes(id)) return; const go = c => { seed = n; draw(c, w, h); };
     C[id] = s.cell(w, h, go, light && (c => { go(c); c.globalCompositeOperation = 'source-atop'; rect(c, 0, 0, w, h, `rgba(20,9,0,${1 - light})`); c.globalCompositeOperation = 'source-over'; }));
     if (performance.now() - t > 5) { await pause(); t = performance.now(); }
   };
@@ -91,10 +91,6 @@ export async function paint(s, pause) {
   for (const [id, a] of [['red', '#c4252c'], ['blue', '#2458a6']]) await cell('st' + id, 64, 128, (c, w, h) => { for (let i = 0; i < 4; i++) rect(c, i * 16, 0, 16, h, i & 1 ? '#f1ece0' : a); shade(c, 0, 0, w, h, 'rgba(255,255,255,.1)', 'rgba(60,40,20,.22)'); for (let i = 0; i < 12; i++) rect(c, rr(0, w), rr(0, h * .6), 1, rr(20, 60), 'rgba(60,45,30,.18)'); }, .3);
   // 88 high: signs
   await cell('stgreen', 64, 88, (c, w, h) => { for (let i = 0; i < 4; i++) rect(c, i * 16, 0, 16, h, i & 1 ? '#efe9da' : '#2f7a4c'); shade(c, 0, 0, w, h, 'rgba(255,255,255,.1)', 'rgba(60,40,20,.22)'); }, .3);
-  const SG = [['아동복', '#e8b52f', '#26324f'], ['그릇도매', '#f3f1ea', '#b0252c'], ['안경', '#1f6a4a', '#fff'], ['모자', '#b0252c', '#fff'], ['인삼', '#7c1f22', '#ffe08a'], ['카메라', '#20232a', '#ffd34d'], ['수입상가', '#24509a', '#fff'], ['가방', '#5b3b27', '#fff'], ['액세서리', '#a5377a', '#fff'], ['스카프', '#f3f1ea', '#5b3c8c']];
-  C.plates = SG.map((_, i) => 'p' + i);
-  for (let i = 0; i < 5; i++) await cell('p' + i, 58, 88, plate(...SG[i]), .95);
-  for (let i = 5; i < 10; i++) await cell('p' + i, 58, 88, plate(...SG[i]), .95);
   const CD = [['골라 골라!', '무조건 5,000원', '#ffe24d', '#1a1a1a', '#cf1f26'], ['양말 10켤레', '10,000원', '#fbfaf3', '#1c3f8f', '#cf1f26'], ['신상 입고', '한 장 만 원', '#ff9ec0', '#1a1a1a', '#1c3f8f'], ['모자 전부', '7,000원부터', '#fbfaf3', '#cf1f26', '#1a1a1a'], ['두 개 사면', '더 싸요!', '#b6ef7a', '#1a1a1a', '#cf1f26']];
   for (let i = 0; i < CD.length; i++) await cell('c' + i, 124, 88, card(...CD[i]), .6);
   // 64 high: plain matters

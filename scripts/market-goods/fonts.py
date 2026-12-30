@@ -6,7 +6,6 @@ import os, sys
 from fontTools import subset
 from fontTools.ttLib import TTFont
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..')
-FONTS = dict(heavy='BlackHanSans-Regular', brush='NanumBrushScript-Regular', dokdo='EastSeaDokdo-Regular', song='SongMyung-Regular', dohyeon='DoHyeon-Regular',
              black='GothicA1-Black', myeongjo='NanumMyeongjo-ExtraBold', yeonsung='YeonSung-Regular', jua='Jua-Regular', kaisei='KaiseiTokumin-ExtraBold')
 text = open(os.path.join(ROOT, 'public/sites/namdaemun-words.js'), encoding='utf-8').read()
 import re

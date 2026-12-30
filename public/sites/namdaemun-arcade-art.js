@@ -7,9 +7,6 @@ const rect = (c, x, y, w, h, f) => { c.fillStyle = f; c.fillRect(x, y, w, h); };
 const shade = (c, x, y, w, h, a, b) => { const g = c.createLinearGradient(x, y, x, y + h); g.addColorStop(0, a); g.addColorStop(1, b); rect(c, x, y, w, h, g); };
 const text = (c, s, x, y, px, fill, max, weight = 800) => { c.font = `${weight} ${px}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = fill; c.fillText(s, x, y, max); };
 const disc = (c, x, y, r, f, q = r) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, r, q, 0, 0, 7); c.fill(); };
-/** what the wooden boards say, by the goods below */
-export const BOARD = { heap: '골라골라', rack: '숙녀복', hats: '모자', socks: '양말', bags: '가방', kids: '아동복', ginseng: '인삼', gim: '김, 건어물', kitchen: '그릇', glasses: '안경', dolls: '기념품', camera: '카메라', scarf: '스카프', shoes: '구두', snack: '떡볶이', toys: '장난감' };
-export const BLADE = ['안경', '가방', '수입', '아동복'];
 export const GATES = ['1', '2', '3', '5', '6', '7', '8'];
 
 /** outline of Sungnyemun as on the new signs: two roofs, two storeys, a base with an arch */
@@ -21,9 +18,9 @@ export function gateLine(c, x, y, w, h) {
   line([.14, .62], [.86, .62]); c.beginPath(); c.moveTo(...p(.4, .98)); c.lineTo(...p(.4, .84)); c.quadraticCurveTo(...p(.5, .66), ...p(.6, .84)); c.lineTo(...p(.6, .98)); c.stroke();
 }
 
-export async function paintArcade(s, C, pause) {
+export async function paintArcade(s, C, pause, skip = []) {
   let k = 40, t = performance.now();
-  const cell = async (id, w, h, draw, light) => { const n = 7919 * ++k, go = f => c => { seed = n; f(c, w, h); }; C[id] = s.cell(w, h, go(draw), typeof light === 'function' ? go(light) : c => { go(draw)(c); c.globalCompositeOperation = 'source-atop'; rect(c, 0, 0, w, h, `rgba(20,9,0,${1 - light})`); c.globalCompositeOperation = 'source-over'; }); if (performance.now() - t > 5) { await pause(); t = performance.now(); } };
+  const cell = async (id, w, h, draw, light) => { const n = 7919 * ++k; if (skip.includes(id)) return; const go = f => c => { seed = n; f(c, w, h); }; C[id] = s.cell(w, h, go(draw), typeof light === 'function' ? go(light) : c => { go(draw)(c); c.globalCompositeOperation = 'source-atop'; rect(c, 0, 0, w, h, `rgba(20,9,0,${1 - light})`); c.globalCompositeOperation = 'source-over'; }); if (performance.now() - t > 5) { await pause(); t = performance.now(); } };
   // ---- goods, 128 high
   await cell('shoes', 248, 128, (c, w, h) => { rect(c, 0, 0, w, h, '#ddd9d0'); for (let j = 0; j < 4; j++) { rect(c, 0, j * 32 + 27, w, 5, '#b9b4a8'); for (let i = 0; i < 8; i++) { const col = pick(['#1b1b1d', '#1b1b1d', '#5b3823', '#8a5a34', '#eceae4', '#a63a3a', '#c9b79a', '#2f3b55']); for (const e of [0, 13]) { const x = 3 + i * 31 + e, y = j * 32 + 4; c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(x + 1, y + 21, 13, 3); c.fillStyle = col; c.beginPath(); c.moveTo(x + 2, y + 2); c.quadraticCurveTo(x + 6, y - 1, x + 10, y + 2); c.quadraticCurveTo(x + 14, y + 14, x + 11, y + 22); c.lineTo(x + 1, y + 22); c.quadraticCurveTo(x - 2, y + 14, x + 2, y + 2); c.fill(); disc(c, x + 6, y + 7, 3.4, 'rgba(0,0,0,.5)', 5); rect(c, x + 3, y + 15, 7, 1.4, 'rgba(255,255,255,.35)'); } } } }, .8);
   await cell('snack', 248, 128, (c, w, h) => { // rice cakes in red sauce, fish cakes, fried things
@@ -45,17 +42,20 @@ export async function paintArcade(s, C, pause) {
     rect(c, 6, 32, w - 12, 92, '#e4e6e2'); const B = [[10, 36, 34, 14], [48, 36, 22, 16], [74, 36, 20, 16], [98, 36, 18, 18], [10, 56, 22, 26], [35, 58, 9, 24], [47, 58, 9, 24], [59, 58, 9, 24], [76, 58, 26, 14], [76, 75, 26, 16], [106, 58, 12, 34], [10, 86, 22, 16], [35, 86, 14, 16], [52, 86, 14, 16], [76, 94, 26, 14], [14, 106, 52, 14], [76, 112, 40, 8]];
     for (const [i, b] of B.entries()) rect(c, ...b, ['#f3b562', '#8fb7d9', '#e58c8a', '#9ccb9a', '#c9b2dc'][i % 5]); rect(c, 69.5, 56, 4, 66, '#fff'); disc(c, 71.5, 54, 3.4, '#d8301f'); for (let i = 0; i < 5; i++) { disc(c, 14, 133 + i * 7, 2.4, ['#f3b562', '#8fb7d9', '#e58c8a', '#9ccb9a', '#c9b2dc'][i]); text(c, ['아동복, 숙녀복', '수입 상가', '그릇, 주방', '갈치조림 골목', '칼국수 골목'][i], 60, 133 + i * 7, 6.4, '#333', 80, 700); }
   }, .75);
-  await cell('panel', 168, 168, (c, w, h) => { shade(c, 0, 0, w, h, '#e9eae7', '#dcddda'); for (let i = 0; i < 3; i++) { rect(c, i * 56, 0, 1.6, h, '#a9aca9'); rect(c, i * 56 + 2, 0, 1.4, h, '#f8f8f6'); for (let y = 14; y < h; y += 38) for (const x of [6, 50]) disc(c, i * 56 + x, y, 1, '#b4b6b3'); } for (let i = 0; i < 12; i++) rect(c, rr(0, w), 0, rr(1, 3), rr(20, 90), 'rgba(120,120,110,.07)'); }, .16);
+  await cell('panel', 168, 168, (c, w, h) => { shade(c, 0, 0, w, h, '#dedfdb', '#d3d4cf'); for (let i = 0; i < 4; i++) { rect(c, i * 42, 0, 42, h, `rgba(${i & 1 ? '255,255,250' : '150,152,146'},.07)`); rect(c, i * 42, 0, .9, h, '#a3a6a1'); rect(c, i * 42 + 1, 0, .7, h, '#f4f4f0'); } for (let i = 0; i < 9; i++) rect(c, rr(0, w), 0, rr(1, 3), rr(20, 90), 'rgba(110,108,96,.06)'); }, .16);
+  // pale granite slabs, about 2.1 m of the floor
+  await cell('slab', 256, 256, (c, w, h) => { rect(c, 0, 0, w, h, '#9b958b'); for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) { const x = i * 73.2 + (j & 1) * 36.6, v = floor(rr(-9, 9)); rect(c, x + .6, j * 32 + .6, 72, 30.8, `rgb(${176 + v},${171 + v},${161 + v})`); } for (let i = 0; i < 2600; i++) rect(c, rr(0, w), rr(0, h), 1, 1, pick(['rgba(70,66,60,.16)', 'rgba(255,252,244,.2)'])); for (let i = 0; i < 9; i++) disc(c, rr(10, w - 10), rr(10, h - 10), rr(3, 16), 'rgba(70,62,52,.05)'); }, .34);
+  await cell('sign', 24, 40, (c, w, h) => { shade(c, 0, 0, w, h, '#fdfdfb', '#ecebe6'); }, (c, w, h) => rect(c, 0, 0, w, h, '#2e2a22'));
+  await cell('shutter', 96, 168, (c, w, h) => { rect(c, 0, 0, w, h, '#eceeee'); for (let y = 0; y < h; y += 8) { shade(c, 0, y, w, 8, '#f8f9f9', '#b4b8ba'); rect(c, 0, y + 7, w, 1, '#83888b'); } for (let i = 0; i < 26; i++) rect(c, rr(0, w), rr(0, h), rr(1, 3), rr(6, 40), 'rgba(90,84,74,.09)'); }, .12);
   await cell('frill', 96, 168, (c, w, h) => { shade(c, 0, 0, w, h, '#e4e6e5', '#cfd2d1'); for (let i = 0; i < 4; i++) { rect(c, 0, i * 42, w, 3, '#9fa4a3'); rect(c, 0, i * 42 + 3, w, 3, '#fafafa'); } }, .2);
   await cell('pale', 168, 168, (c, w, h) => { shade(c, 0, 0, w, h, '#fbfaf4', '#f1efe6'); for (let i = 1; i < 6; i++) rect(c, i * 28, 0, 1, h, 'rgba(120,115,100,.2)'); }, (c, w, h) => { shade(c, 0, 0, w, h, '#a98a4c', '#6f5a30'); });
   await cell('barcode', 208, 168, (c, w, h) => { rect(c, 0, 0, w, h, '#b5a893'); c.lineWidth = 6; c.strokeStyle = '#fff'; gateLine(c, 84, 4, 84, 64); text(c, '1414', 26, 62, 15, '#2a2724', 44); for (let x = 8; x < w - 8;) { const q = pick([2, 3, 5, 7]); rect(c, x, 74, q, 44, '#fdfdfd'); x += q + pick([2, 3, 4]); } text(c, 'SUNGNYEMUN IMPORT MARKET', w / 2, 129, 10, '#2a2724', 180, 700); text(c, '숭례문 수입상가', w / 2, 149, 24, '#fff', 190, 900); }, (c, w, h) => { rect(c, 0, 0, w, h, '#0c0a08'); c.lineWidth = 6; c.strokeStyle = '#fff'; gateLine(c, 84, 4, 84, 64); for (let x = 8; x < w - 8;) { const q = pick([2, 3, 5, 7]); rect(c, x, 74, q, 44, '#e9eefc'); x += q + pick([2, 3, 4]); } text(c, '숭례문 수입상가', w / 2, 149, 24, '#fff', 190, 900); });
   await cell('white', 24, 40, (c, w, h) => rect(c, 0, 0, w, h, '#fff'), (c, w, h) => rect(c, 0, 0, w, h, '#9a8c70')); // painted steel in the light of the lamps
-  // ---- boards 34 high: pale wood, dark letters that stand off the board, a warm rim at night
-  const wood = (c, w, h) => { rect(c, 0, 0, w, h, '#c79c60'); for (let i = 0; i < 20; i++) rect(c, 0, rr(0, h), w, rr(.6, 1.8), pick(['rgba(110,70,25,.13)', 'rgba(255,235,190,.16)'])); };
-  for (const [kind, name] of Object.entries(BOARD)) { const f = (c, w, h) => { wood(c, w, h); text(c, name, w / 2 + 1, h * .53 + 1.4, 24, 'rgba(70,40,10,.4)', w - 10, 900); text(c, name, w / 2, h * .53, 24, '#231d17', w - 10, 900); }; await cell('b_' + kind, 118, 34, f, (c, w, h) => { rect(c, 0, 0, w, h, '#33240f'); c.shadowColor = '#ffd98a'; c.shadowBlur = 3; for (let i = 0; i < 3; i++) text(c, name, w / 2, h * .53, 24, '#ffdf98', w - 10, 900); c.shadowBlur = 0; text(c, name, w / 2, h * .53, 24, '#0c0905', w - 10, 900); }); }
+  // birch plywood of the name boards and the thin bright edge the lamps behind the letters leave on it
+  await cell('ply', 200, 34, (c, w, h) => { shade(c, 0, 0, w, h, '#e2c89c', '#d8bb8b'); for (let i = 0; i < 26; i++) rect(c, 0, rr(0, h), w, rr(.4, 1.2), pick(['rgba(130,88,40,.10)', 'rgba(255,240,205,.18)'])); }, .5);
+  const [kind, words] = ['snack', '떡볶이']; await cell('b_' + kind, 118, 34, (c, w, h) => { rect(c, 0, 0, w, h, '#dcbd8c'); text(c, words, w / 2, h * .53, 24, '#231d17', w - 10, 900); }, .6);
   // ---- the name on the portals, blades, numbers of the gates
-  const name = (c, w, h, on) => { rect(c, 0, 0, w, h, on ? '#1a1a18' : '#c3c7c6'); c.lineWidth = 4; c.strokeStyle = on ? '#fff' : '#fdfdfd'; if (!on) { c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 3; c.shadowOffsetY = 2; } gateLine(c, 6, 5, 62, 44); text(c, '남대문시장', 154, 23, 32, on ? '#fff' : '#fdfdfd', 158, 900); text(c, 'Namdaemun Market', 154, 44, 13, on ? '#fff' : '#fdfdfd', 150, 700); c.shadowColor = 'transparent'; };
-  await cell('name', 240, 54, (c, w, h) => name(c, w, h), (c, w, h) => name(c, w, h, true));
-  for (const [i, n] of BLADE.entries()) await cell('r' + i, 62, 40, (c, w, h) => { rect(c, 0, 0, w, h, '#d5431f'); text(c, n, w / 2, h * .54, 22, '#fff', w - 8, 900); }, .95);
+  const name = (c, w, h, on) => { rect(c, 0, 0, w, h, on ? '#1a1a18' : '#d3d5d2'); c.lineWidth = 4; c.strokeStyle = on ? '#fff' : '#fdfdfd'; if (!on) { c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 3; c.shadowOffsetY = 2; } gateLine(c, 6, 5, 62, 44); c.shadowColor = 'transparent'; };
+  await cell('name', 76, 54, (c, w, h) => name(c, w, h), (c, w, h) => name(c, w, h, true));
   for (const n of GATES) await cell('g' + n, 44, 40, (c, w, h) => { rect(c, 0, 0, w, h, '#f1f2f1'); text(c, 'G' + n, w / 2, h * .54, 30, '#1d1e20', w - 4, 900); }, .5);
 }

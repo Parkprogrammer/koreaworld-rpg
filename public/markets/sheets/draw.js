@@ -10,7 +10,10 @@ export async function load(names) {
   function grid(s, C, name, put, { nx = 8, ny = 6, part = [0, 0, 1, 1], flip, color } = {}) {
     const q = T[name], H = heights(q), c = C[name], P = [], up = (a, b) => H[Math.round((1 - b) * 12) * 17 + Math.round(a * 16)] / 255 * q.up;
     for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { let a = part[0] + (part[2] - part[0]) * i / nx; if (flip) a = 1 - a; const b = part[1] + (part[3] - part[1]) * j / ny; P.push([put(i / nx, j / ny, up(a, b)), c[0] + (c[2] - c[0]) * a, c[1] + (c[3] - c[1]) * b]); }
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * (nx + 1) + i, a = P[k], b = P[k + 1], d = P[k + nx + 2], e = P[k + nx + 1]; s.quad(a[0], b[0], d[0], e[0], { cell: [a[1], a[2], d[1], d[2]], color }); }
+    // points are shared by their quads and bend the light smoothly
+    const k0 = s.p.length / 3, row = nx + 1, at = (i, j) => P[Math.min(ny, Math.max(0, j)) * row + Math.min(nx, Math.max(0, i))][0]; s.col.set(color ?? 0xffffff);
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const [p, u, v] = P[j * row + i], a = at(i - 1, j), b = at(i + 1, j), c = at(i, j - 1), d = at(i, j + 1), n = s.v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(s.q.set(d[0] - c[0], d[1] - c[1], d[2] - c[2])).normalize(); s.p.push(...p); s.n.push(n.x, n.y, n.z); s.u.push(u, v); s.c.push(s.col.r, s.col.g, s.col.b); }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = k0 + j * row + i; s.i.push(k, k + 1, k + row + 1, k, k + row + 1, k + row); }
   }
   return {
     table: T,

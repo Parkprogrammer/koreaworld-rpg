@@ -7,8 +7,11 @@ import { decodeChunk } from '../src/chunk-format.js';
 import { createKit } from '../public/sites/kit.js';
 import { create } from '../public/sites/namdaemun-market.js';
 import { arcade, GATE } from '../public/sites/namdaemun-arcade.js';
+import { USED } from '../public/sites/namdaemun-shops.js';
+import { lettering } from '../public/sites/namdaemun-signs.js';
+import { BOARDS, PRINTS, FACES } from '../public/sites/namdaemun-words.js';
 import { MAIN, CROSS, AXIS, onNamdaemun, underArcade } from '../public/markets/namdaemun-line.js';
-const { hypot, abs } = Math, tile = n => { const b = readFileSync(new URL(`../public/chunks/${n}.bin`, import.meta.url)); return decodeChunk(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+const used = new Set(USED), { hypot, abs } = Math, tile = n => { const b = readFileSync(new URL(`../public/chunks/${n}.bin`, import.meta.url)); return decodeChunk(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 
 // ---- a small world: the buildings of the two tiles and a flat ground
 const canvas = new Proxy({ canvas: {}, measureText: () => ({ width: 10 }), createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }) }, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
@@ -31,7 +34,13 @@ for (let i = 0; i < 4000 && !scene.userData.namdaemun; i++) await turn(1);
 await turn(3);
 const me = scene.userData.namdaemun, { stalls, boards } = site.info, mesh = scene.getObjectByName('site-namdaemun-market');
 assert.ok(me && mesh, 'the market was built'); assert.equal(scene.children.length, 1, 'one mesh, one draw call');
-assert.ok(mesh.geometry.index.count / 3 < 40000, `${mesh.geometry.index.count / 3} triangles`);
+assert.ok(mesh.geometry.index.count / 3 < 125000, `${mesh.geometry.index.count / 3} triangles`);
+
+// ---- shops under the roof: filled with goods of the shared sheets, the floor lies just over the pavement
+{ const floor = mesh.getObjectByName('site-namdaemun-floor'); assert.ok(floor && floor.geometry.index.count > 3000 && floor.geometry.attributes.position === mesh.geometry.attributes.position); const p = floor.geometry.attributes.position; for (const i of floor.geometry.index.array) assert.ok(p.getY(i) > 0 && p.getY(i) < .15, 'floor over the feet'); }
+for (const n of ['dry', 'dry2']) { const t = (await import(`../public/markets/sheets/${n}.js`)).default; for (const [k, q] of Object.entries(t)) assert.ok(q.w > 0 && q.d > 0 && q.up > 0 && Buffer.from(q.h, 'base64').length === 17 * 13, `${n} ${k}`); for (const k of USED) used.delete(k in t ? k : ''); }
+assert.equal(used.size, 0, 'goods without a picture: ' + [...used]);
+{ const letters = lettering(THREE); assert.equal(letters, null, 'no letters without the letter sheet'); for (const [k, l] of [...Object.entries(BOARDS), ...Object.entries(PRINTS)]) for (const q of l) assert.ok(FACES.includes(q.at(-1)), `${k}: ${q}`); }
 
 // ---- the ways: a person walks the main street and the cross street, a middle lane of three metres stays free in each
 const solid = (x, z, r) => extra.some(b => (b.low ?? 0) < 1.8 && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && (inPoly(x, z, b.pts) || b.pts.some((_, i) => !(i & 1) && (() => { const j = (i + 2) % b.pts.length, u = b.pts[j] - b.pts[i], v = b.pts[j + 1] - b.pts[i + 1], t = Math.max(0, Math.min(1, ((x - b.pts[i]) * u + (z - b.pts[i + 1]) * v) / (u * u + v * v))); return hypot(x - b.pts[i] - u * t, z - b.pts[i + 1] - v * t) < r; })())));
