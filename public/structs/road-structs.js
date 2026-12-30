@@ -162,10 +162,10 @@ export function sill(ep, h = ht) {
   return mid + max(0, min(.5, up - .15 - mid));
 }
 
-// The ground as drawn: the banks of the Han slope down to the water, metres below the stored tiles (ht.m.low: src/chunk-worker.js).
+// The ground as drawn: the banks of the Han slope down to the water, metres below the stored tiles (ht.low: src/chunk-worker.js).
 // Split as dry cells are, cells at the water's edge may differ by centimetres.
 const bankHt = (x, z) => {
-  const t = ht.m?.low?.find(t => t.tx === Math.floor(x / 1000) && t.tz === Math.floor(z / 1000)); if (!t) return ht(x, z);
+  const t = ht.low?.find(t => t.tx === Math.floor(x / 1000) && t.tz === Math.floor(z / 1000)); if (!t) return ht(x, z);
   const a = (x - t.x0) / t.cell, b = (z - t.z0) / t.cell, H = t.heights, o = Math.floor(b) * t.n + Math.floor(a), u = a % 1, v = b % 1, p = H[o + 1], q = H[o + t.n];
   return u + v <= 1 ? H[o] + (p - H[o]) * u + (q - H[o]) * v : H[o + t.n + 1] * (u + v - 1) + q * (1 - u) + p * (1 - v);
 };
