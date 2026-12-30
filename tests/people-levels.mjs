@@ -7,12 +7,12 @@ import * as THREE from 'three';
 import { Store, chipBuffer, createBatches, inShadow, layoutOf } from '../public/people/batch.js';
 import { createMaterials } from '../public/people/materials.js';
 import { SHARE } from '../public/people/parts.js';
-import { QUALITY } from '../public/people/levels.js';
+import { QUALITY, createCastQueue } from '../public/people/levels.js';
 import { patternPoints } from '../public/people/props.js';
 import { panelsOf } from '../public/people/shape.js';
 import { SLOTS } from '../public/people/parts-layout.js';
 import { createFlock } from '../public/people/flock.js';
-import { arrival, castLooks } from '../public/people/walkers.js';
+import { arrival, canMeet, castLooks } from '../public/people/walkers.js';
 
 // A mesh becoming ready must not dither a nearby pedestrian or defer the
 // switch to a full body. The simulation still owns its separate opacity.
@@ -26,6 +26,59 @@ import { arrival, castLooks } from '../public/people/walkers.js';
   assert.equal(arrival(mid, 0, 24), .5);
   assert.equal(arrival(mid, .1, 35), .5);
   assert.equal(arrival(mid, .2, 14), 1);
+}
+
+// Even with a steady queue of personal clothing, people coming down
+// the pavement get their first body. A model is shared by many walkers.
+{
+  const queue = createCastQueue(), shape = () => ({ asking: -1, failed: 0 });
+  const back = shape(), across = shape(), beside = shape(), gone = shape();
+  for (const s of [back, across, beside, gone]) queue.add(s);
+  const starts = [];
+  let finish;
+  const load = (s, level) => {
+    assert.equal(level, 3);
+    starts.push(s);
+    return new Promise(resolve => { finish = resolve; });
+  };
+  queue.notice(back, 16 ** 2, 0);
+  assert.equal(queue.start(0, 1, true, load), false, 'leave distant walkers for idle time');
+  queue.notice(beside, 2, 0);
+  assert.equal(queue.start(0, 2, true, load), false, 'no third regular job');
+  assert.equal(queue.start(0, 1, true, load), false, 'discard stale view');
+  queue.notice(across, 100, 1); queue.notice(beside, 9, 1); queue.notice(across, 25, 1);
+  assert.ok(queue.start(1, 1, true, load));
+  assert.equal(starts[0], beside);
+  queue.notice(across, 2, 1);
+  assert.equal(queue.start(1, 1, true, load), false, 'a personal body gets the next turn');
+  queue.notice(across, 2, 1);
+  assert.equal(queue.start(1, 1, false, load), false, 'only one shared shape at a time');
+  beside.failed = 8; finish(); await Promise.resolve();
+  queue.notice(beside, 1, 2); queue.notice(across, 12, 2);
+  assert.ok(queue.start(2, 1, true, load)); assert.equal(starts[1], across);
+  across.mesh = {}; finish(); await Promise.resolve();
+  queue.notice(gone, 1, 3); queue.remove(gone); gone.dead = true;
+  assert.equal(queue.start(3, 1, true, load), false);
+  assert.ok(queue.start(3, 0, false, load)); assert.equal(starts[2], back);
+  back.mesh = {}; finish(); await Promise.resolve();
+  assert.equal(queue.start(4, 0, false, load), false);
+  queue.notice(beside, 9, 8);
+  assert.ok(queue.start(8, 1, false, load)); assert.equal(starts[3], beside);
+  beside.dead = true; finish(); await Promise.resolve();
+  assert.equal(queue.start(9, 0, false, load), false);
+}
+{
+  const shape = {}, w = { m: { shape }, born: -1, ready: 0, show: 1 };
+  assert.equal(canMeet(w), false);
+  shape.mesh = {};
+  assert.equal(canMeet(w), false, 'not placed yet');
+  arrival(w, 0, 3);
+  assert.ok(canMeet(w));
+  w.body = { seen: true, shown: false };
+  assert.equal(canMeet(w), false, 'still waiting for the first close pose');
+  w.body.shown = true; assert.ok(canMeet(w));
+  w.body.seen = w.body.shown = false; assert.ok(canMeet(w), 'turning around');
+  shape.mesh = null; assert.equal(canMeet(w), false, 'graphics context recovery');
 }
 
 // Somebody in a leaning seat, drawn from the baked walks: the stored rotation is the turn of the body times the lean, as people with joints of their own have it
