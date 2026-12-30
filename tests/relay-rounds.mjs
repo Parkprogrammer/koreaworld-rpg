@@ -6,6 +6,8 @@ import { loadRegion, savedRoute } from '../public/journey/regional-pass/relay/pa
 import { deliveryCount, rounds } from '../public/journey/regional-pass/relay/rounds.js';
 import { orderPack, packProgress } from '../public/journey/regional-pass/relay/dispatch.js';
 import { createPass, reach } from '../public/journey/regional-pass/progress.js';
+import { cultureStops, findCulture } from '../public/journey/regional-pass/access/culture.js';
+import { createCityCore } from '../public/journey/city-core.js';
 import { openDesk } from '../public/journey/regional-pass/relay/sheet.js';
 import { requests, restore } from '../public/journey/regional-pass/catalog.js';
 
@@ -14,10 +16,14 @@ assert.equal(await readFile(table,'utf8'),await build());
 const toXZ = (lat,lon)=>[lon*88237,-lat*110950];
 const pos = s=>toXZ(s[2],s[3]);
 const distance = (a,b)=>Math.hypot(...pos(a).map((x,i)=>x-pos(b)[i]));
+const coverage = new Set();
 const seen = new Set(), districts = new Set(), originals = new Set();
 let checkpoints = 0;
 for (const region of REGIONS) {
   const pack = await loadRegion(region);
+  const source = new URL('../public/journey/regional-pass/access/culture/'+region.id+'.json',import.meta.url);
+  const text = await readFile(source,'utf8');
+  const culture = JSON.parse(text);
   const reversed = pack.slice().reverse();
   assert.equal(encodePairs(region,pack),encodePairs(region,reversed));
   const loops = rounds(region,pack);
@@ -56,16 +62,37 @@ for (const region of REGIONS) {
       if (i===2 || i===5) assert.ok(gap<=12000);
     }
     assert.ok(length<=40000);
+    const expected = [];
     for (const [start,tail] of [[0,row.id.slice(-24,-12)],[3,row.id.slice(-12)]]) {
       const leg = pack.find(r=>r.id==='rel-'+row.district+'-'+tail);
       assert.deepEqual(stops.slice(start,start+3),leg.stops);
       assert.ok(!originals.has(leg.id));
       originals.add(leg.id);
+      expected.push(cultureStops(culture,region.id,leg));
     }
+    const mode = Number(!!expected[0].length)+2*Number(!!expected[1].length);
+    coverage.add(mode);
+    const groups = cultureStops(culture,region.id,row);
+    if (!mode) assert.deepEqual(groups,[]);
+    else {
+      assert.equal(groups.length,7);
+      assert.equal(groups[0],groups[6]);
+      for (let i=0; i<2; i++) {
+        assert.deepEqual(groups.slice(i*3,i*3+3),expected[i].length ? expected[i] : [[],[],[]]);
+      }
+    }
+    let calls = 0;
+    const result = await findCulture(row,new AbortController().signal,ko=>ko,async url=>{
+      assert.equal(url.href,source.href);
+      calls++;
+      return new Response(text);
+    });
+    assert.equal(calls,1);
+    assert.deepEqual(result.groups,groups);
 
     const prior = {label:'previous'};
     const map = {dest:prior};
-    const saved = {passMail:[pack[0].id],passStamps:['other']};
+    let saved = {passMail:[pack[0].id],passStamps:['other']};
     const ctx = {saved,save(){},map:()=>map,toXZ,english:()=>true};
     let pass = createPass(ctx);
     assert.ok(pass.start('relay',row));
@@ -75,8 +102,11 @@ for (const region of REGIONS) {
       if (index===3 || index===6) {
         pass.stop({dispose:true});
         assert.equal(map.dest,prior);
+        // Mirrors the JSON round trip through koreaCityStamps on a cold launch.
+        const city = createCityCore({cities:[]},toXZ,JSON.parse(JSON.stringify(saved)));
+        saved = ctx.saved = city.saved;
         pass = createPass(ctx);
-        assert.ok(await restore(pass,structuredClone(saved.passTrip),new Map()));
+        assert.ok(await restore(pass,saved.passTrip,new Map()));
         assert.equal(map.dest,prior);
         pass.point(true);
       }
@@ -94,6 +124,7 @@ for (const region of REGIONS) {
     assert.equal(saved.passMail.length,2);
   }
 }
+assert.deepEqual(coverage,new Set([0,1,2,3]));
 assert.equal(seen.size,264);
 assert.equal(districts.size,138);
 assert.equal(originals.size,528);
