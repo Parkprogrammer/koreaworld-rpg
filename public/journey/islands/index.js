@@ -258,7 +258,7 @@ export function mount(root, ctx) {
     }
   }
 
-  function planner(s, here) {
+  function planner(s, here, close) {
     const now = ctx.now();
     const time = minute(now);
     if (!Number.isFinite(time)) return note(t(errors.clock));
@@ -292,7 +292,6 @@ export function mount(root, ctx) {
       }, panel);
     }
     title(t('출발 선착장'));
-    const close = nearby(ctx.position());
     const choices = close.length ? close.map(q => q.id) : Object.keys(piers);
     select(choices.map(id => [id, name(id)]), origin, t('출발 선착장'), id => {
       origin = id;
@@ -398,8 +397,10 @@ export function mount(root, ctx) {
       dest = s.plan.stops.at(-1);
       freight = !!s.plan.freight;
     }
+    // Reuse the sorted distances when it also determines the default pier.
+    let close;
     origin ||= here || s.trip?.to || (s.parcel?.crossed ? s.parcel.to : s.parcel?.from) ||
-      shore?.id || nearby(pos)[0]?.id || 'wando';
+      shore?.id || (close = nearby(pos))[0]?.id || 'wando';
     const panel = ++ticket;
     if (sheet && !s.trip) return returnView(sheet, ctx, ui, s, {
       name, errors, navigate, draw, active: () => active() && !busy && panel === ticket,
@@ -464,7 +465,7 @@ export function mount(root, ctx) {
       if (s.plan || s.parcel || s.trip) { confirming = true; return draw(); }
       return travel(back, false, true);
     });
-    if (!s.trip) planner(s, here);
+    if (!s.trip) planner(s, here, close ?? nearby(pos));
     button(t('위치와 시간 새로고침'), draw);
   }
 

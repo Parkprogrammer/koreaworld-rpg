@@ -98,22 +98,30 @@ for (const line of [...sailings, ...land]) {
 export const edges = id => graph.get(id) || [];
 export const leg = (from, to) => edges(from).find(e => e.to === to);
 
-export function distance(p, q) {
+function boundedDistance(p, q, limit) {
   if (!Number.isFinite(p?.lat) || !Number.isFinite(p?.lon) ||
       !Number.isFinite(q?.lat) || !Number.isFinite(q?.lon)) return Infinity;
-  return Math.hypot((p.lat - q.lat) * 110950, (p.lon - q.lon) * 88237.38);
+  const z = (p.lat - q.lat) * 110950;
+  if (Math.abs(z) > limit) return Infinity;
+  const x = (p.lon - q.lon) * 88237.38;
+  return Math.abs(x) > limit ? Infinity : Math.hypot(z, x);
+}
+
+export function distance(p, q) {
+  return boundedDistance(p, q, Infinity);
 }
 
 // Do not extend the boarding radius across the gap between the two stops.
-export function meetingDistance(pos, pier) {
-  const road = distance(pos, pier);
-  return pier.hall ? Math.min(road, distance(pos, pier.hall)) : road;
+export function meetingDistance(pos, pier, limit = Infinity) {
+  const road = boundedDistance(pos, pier, limit);
+  const best = pier.hall ? Math.min(road, boundedDistance(pos, pier.hall, limit)) : road;
+  return best <= limit ? best : Infinity;
 }
 
 export function nearest(pos) {
   let best = null;
   for (const id of graph.keys()) {
-    const metres = meetingDistance(pos, piers[id]);
+    const metres = meetingDistance(pos, piers[id], 180);
     if (metres <= 180 && (!best || metres < best.metres)) best = { id, metres };
   }
   return best;
