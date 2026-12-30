@@ -69,6 +69,7 @@ import { portals as kowonDoors } from '../public/app-ext/north-kowon-landing.js'
 import { createScenery as kowonCourt } from '../public/app-ext/north-kowon-activity.js';
 import { unhung } from '../public/app-ext/north-world.js';
 import { createScenery as unhungView } from '../public/app-ext/north-unhung-nursery.js';
+import { createScenery as unhungStock } from '../public/app-ext/north-unhung-stock.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -5734,6 +5735,72 @@ try{
     }finally{
       if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
     }
+  }
+  // Unhung. The worker and hose stay out of the path and leave
+  // together. Rain clears the worker but keeps the broad leaves.
+  {
+    const {x,z,y,angle}=unhung,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const [a,b]=at(264.157,39.092),[m,n]=at(267.184,37.462);
+    const h=y-264.157*.0185+.149;
+    const pos={x:m,z:n},weather={mode:'clear'},reduce={matches:false};
+    const before=globalThis.__game,media=globalThis.matchMedia;
+    const restore=(k,o)=>{if(o===undefined)delete globalThis[k];else globalThis[k]=o;};
+    globalThis.__game={weather,clockH:()=>11};
+    globalThis.matchMedia=()=>reduce;
+    try{
+      const view=unhungStock({T,scene,collider,sites:[{base:unhung}]});
+      await view.ready;
+      const yard=scene.getObjectByName('KP Unhung stock');
+      const attendant=scene.getObjectByName('KP Unhung attendant');
+      const one=measure(yard,true,false,true),two=measure(attendant,false,false,true);
+      const tris=one.tris+two.tris,bytes=one.bytes+two.bytes;
+      assert.ok(tris<29400&&bytes<1680000);
+      const g=yard.geometry,still=collider.extra.length,foot=view.surface.floor;
+      const bones=attendant.skeleton.bones;
+      const wand=bones.find(j=>j.name==='wand'),tip=()=>wand.position.toArray();
+      let ms=0;
+      function frame(k='summer',hour=11,mode='clear',eye=pos){
+        weather.mode=mode;view.watch(()=>({k}),hour);view.frame(ms+=367,eye);
+        assert.equal(collider.extra.length,still+Number(attendant.visible));
+        return attendant.visible;
+      }
+      const blocked=()=>collider.push({x:a,z:b},.35,h+.44);
+      assert.ok(!frame('summer',10,'clear',{x:a,z:b})&&!blocked());
+      assert.ok(frame('summer',8)&&blocked());
+      assert.equal(g.drawRange.count,g.index.count);
+      const first=tip();assert.ok(frame());assert.notDeepEqual(tip(),first);
+      reduce.matches=true;
+      assert.ok(frame('spring'));const held=tip();
+      assert.ok(frame('autumn',17.92));assert.deepEqual(tip(),held);
+      reduce.matches=false;assert.ok(frame());assert.notDeepEqual(tip(),held);
+      assert.ok(Math.abs(foot(a,b)-h)<.001);
+      for(const u of [255,260.116,262.159,265.171,267.216,271.695,273.842]){
+        for(let j=0;j<164;j++){
+          const v=13+.307*j,[x,z]=at(u,v);
+          const h=foot(x,z)??y-.0185*u+.109;
+          assert.ok(!collider.push({x,z},.36,h+.45));
+        }
+      }
+      for(const v of [26.167,35.896,45.395]){
+        for(let j=0;j<68;j++){
+          const u=249+.433*j,[x,z]=at(u,v);
+          if(v!==35.896&&u>257.6)break;
+          assert.ok(!collider.push({x,z},.36,y-.0185*u+.54));
+        }
+      }
+      assert.ok(!frame('summer',18)&&!blocked());
+      assert.ok(!frame('summer',11,'rain')&&g.drawRange.count===g.index.count);
+      assert.ok(!frame('spring',12,'storm'));
+      assert.ok(!frame('bare')&&g.drawRange.count<g.index.count);
+      assert.ok(!frame('summer',12,'snow')&&g.drawRange.count<g.index.count);
+      assert.ok(frame()&&!frame('summer',10,'clear',{x:m+123,z:n}));
+      assert.ok(frame());view.dispose();view.dispose();
+      assert.equal(one.getReleased(),3);assert.equal(two.getReleased(),2);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(a,b),undefined);
+      console.log('[PASS] Unhung stock, water, doors and release',tris,'triangles',bytes,'bytes');
+    }finally{restore('__game',before);restore('matchMedia',media);}
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.
