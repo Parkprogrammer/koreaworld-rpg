@@ -16,4 +16,8 @@ export default {
   "card3": {"at": 13, "w": 0.26, "d": 0.19, "view": "front"},
   "card4": {"at": 14, "w": 0.26, "d": 0.19, "view": "front"},
   "slats": {"at": 15, "w": 1.6, "d": 1.2, "view": "front"},
+  "plank": {"at": 16, "w": 1.6, "d": 1.2, "view": "front"},
+  "jalousie": {"at": 17, "w": 1.1, "d": 1.2, "view": "front"},
+  "door": {"at": 18, "w": 2.0, "d": 2.2, "view": "front"},
+  "door2": {"at": 19, "w": 2.0, "d": 2.2, "view": "front"},
 };
