@@ -63,6 +63,11 @@ for (const n of BREW) assert(street.HERBS.some(h => h[0] === n), n);
   const U = mesh.userData.gyeongdong; let most = 0; for (let z = -1380; z > -1760; z -= 7) { cam.position.set(5520 + z % 11, 1.6, z); cam.updateMatrixWorld(); mesh.onBeforeRender(null, null, cam); most = max(most, U.close); const seen = U.rows.filter(e => e && e.slot >= 0); for (const e of seen) assert.equal(U.rows[e.slot], e); assert.equal(new Set(seen.map(e => e.i)).size, seen.length); const at = U.rows[U.rows.length >> 3]; if (at) { const m = mesh._matricesTexture.image.data.subarray(at.slot * 16 + 12, at.slot * 16 + 15); assert(Math.abs(m[0] + mesh.position.x - at.q.x) < .01 && Math.abs(m[2] + mesh.position.z - at.q.z) < .01, 'the row holds its place'); } }
   console.log(`  at most ${most} near things`); assert(most < 3000, 'the tables hold all that is near'); mesh.free(); assert(!mesh.parent);
 }
+// ---- nothing takes a height before its tiles are there, and the list of tiles holds the whole half
+{
+  const { create, HALF } = await import('../public/markets/gyeongdong.js'); [A, B].forEach((P, i) => { const at = new Set(HALF[i][3].map(String)); for (const q of [...P.shapes, ...P.people]) assert(at.has([Math.floor(q.x / 500), Math.floor(q.z / 500)].join()), q.s || q.id); });
+  let asked = 0; __game.streamer.isChunkLoaded = (x, z) => z !== -4; const m = create({ ...K, ground: () => (asked++, 0) }); for (let i = 0; i < 5; i++) m.step(1); assert.equal(asked, 0, 'coarse ground'); m.dispose(); delete __game.streamer.isChunkLoaded;
+}
 // ---- English for every line, no forbidden punctuation
 const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')), miss = new Set();
 for (const f of fs.readdirSync(new URL('../public/markets/', import.meta.url)).filter(f => /^gyeongdong.*\.js$/.test(f))) {
