@@ -1,12 +1,12 @@
-# 성주 신규 경유지 / Seongju added stop (EN)
+# 성주도서관 / Seongju Library (EN)
 
-김천과 성주를 잇는 코스의 세 번째 경유지입니다. 변경 전에는 자료를 열 수 없어 같은 시설의 이전 행은 없습니다. 변경 후에는 성주도서관을 표시합니다.
+김천과 성주를 잇는 코스의 세 번째 경유지에서 같은 목록을 확인했습니다.
 
-The third stop of the Gimcheon and Seongju route now lists Seongju Library. Before shows the unavailable state because there was no prior row for this facility.
+The third stop on the Gimcheon to Seongju route lists the same facilities in both versions.
 
-Before `890f0daffea5344403e28cee10ea897d94ad8508`
+Before `6b959a52e227573ccb1bac60bb4897426b4e3003`
 
-After `f2bf336c90303bc604d249de34c4d46dd669cfeb`
+After `1e97d69fdf35b02e8170b87bdd3e63487dda612c`
 
 PC 1280 × 720, Mobile 390 × 844, Narrow 360 × 740. Chrome, ko-KR, Asia/Seoul, DPR 1.
 KO와 EN은 각각 게임 내부 언어이며 원래 여정과 정류장, 저장 기록 없는 시작 조건을 맞췄습니다.
@@ -15,10 +15,12 @@ Both revisions use the same route, stop and empty journey record. KO and EN are 
 The isolated fixture opens the original journey facilities callback and focuses the matching facility when present. It omits the game world, travel and saving.
 비교는 `npm run ui:visual`로 수행했습니다. 주황색은 RGB 채널 차이가 12를 넘는 픽셀입니다.
 The repository comparison marks pixels in orange when any RGB channel differs by more than 12.
+양쪽 모두 820개 코스와 2617개 경유지입니다. 공식 사진을 찍은 뒤 별도 검사에서 변경본의 줄바꿈 한 속성만 원래대로 돌려 기준 이미지와 픽셀 일치를 확인했습니다.
+Both sides have 820 routes and 2,617 stops. After the official captures a separate pixel check restored the previous wrap rule on the candidate and compared the resulting image with the baseline.
 
 `gb-pair-gimcheon-seongju-link`
 
-## pc 1280 × 720 / 16.15% / 대화상자 가로 초과폭 (dialog overflow) 0px → 0px
+## pc 1280 × 720 / 0.05% / 대화상자 가로 초과폭 (dialog overflow) 0px → 0px
 
 원본 / Originals
 
@@ -30,7 +32,7 @@ The repository comparison marks pixels in orange when any RGB channel differs by
 | --- | --- | --- |
 | ![pc before](isolated/pc-before.png) | ![pc after](isolated/pc-after.png) | ![pc diff](isolated/pc-diff.png) |
 
-## mobile 390 × 844 / 42.41% / 대화상자 가로 초과폭 (dialog overflow) 0px → 0px
+## mobile 390 × 844 / 2.90% / 대화상자 가로 초과폭 (dialog overflow) 38px → 0px
 
 원본 / Originals
 
@@ -42,7 +44,7 @@ The repository comparison marks pixels in orange when any RGB channel differs by
 | --- | --- | --- |
 | ![mobile before](isolated/mobile-before.png) | ![mobile after](isolated/mobile-after.png) | ![mobile diff](isolated/mobile-diff.png) |
 
-## narrow 360 × 740 / 47.92% / 대화상자 가로 초과폭 (dialog overflow) 0px → 0px
+## narrow 360 × 740 / 3.61% / 대화상자 가로 초과폭 (dialog overflow) 68px → 0px
 
 원본 / Originals
 
