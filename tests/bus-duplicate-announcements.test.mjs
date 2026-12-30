@@ -218,3 +218,14 @@ test('assisted exit waits for the scheduled pass over a repeated platform road',
   assert.deepEqual(ahead(), []);
   assert.equal(dropState(target, ride, trip, []), 'lost');
 });
+
+test('a skipped duplicate platform stays hidden when the road is used again', () => {
+  const edge = sn => ({ L: 100, sn, stopS: 20, kr: true });
+  const [a, b, c, d] = ['문암','문암','학교','시장'].map(edge);
+  const seq = [a, b, c, b, d];
+  const ride = { seq, e: a, i: 0, s: 0, loop: -1, calls: new Set(seq) };
+  const rows = nextStops(ride, 3, true);
+  assert.deepEqual(rows.map(s => s.edge), [a, c, d]);
+  assert.deepEqual(rows, nextStops(ride, 5, true));
+  assert.deepEqual(nextStops(ride, 3), rows.map(({name, d}) => ({ name, d })));
+});

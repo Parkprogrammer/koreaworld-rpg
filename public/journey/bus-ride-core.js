@@ -28,7 +28,8 @@ export const stopName = raw => placeName(raw) || STOP_KIND.find(([re]) => re.tes
 // Older ride snapshots only carry a set of stopping edges.
 function callsHere(calls, edge, index) {
   if (!calls) return true;
-  let call = calls.get?.(edge);
+  if (!calls.get) return calls.has(edge);
+  let call = calls.get(edge);
   if (!Number.isInteger(call?.k)) return calls.has(edge);
   while (call && call.k < index) call = call.nextVisit;
   return call?.k === index;
@@ -62,19 +63,33 @@ export function nextStops(r, n = NEXT_N, withRoute = false) {
   if (!Array.isArray(S) || !S.length || !r.e) return [];
   let i = S[r.i] === r.e ? r.i : S.indexOf(r.e);
   if (i < 0) return [];
-  const out = [], seen = new Set(), names = new Set(), s0 = Number(r.s) || 0;
+  const out = [], s0 = Number(r.s) || 0;
+  // The assisted-exit list already holds both keys for its three stops.
+  // Only skipped platforms need separate tracking on that path.
+  const compact = withRoute && n <= NEXT_N;
+  const names = compact ? null : new Set();
+  let seen = compact ? null : new Set();
   let acc = -s0;
   for (let k = 0; k <= S.length && out.length < n; k++) {
     const e = S[i];
     // 지금 가장자리의 정류장은 아직 앞에 있을 때만(2 m 넘게 남음)
-    if (e && e.stopS >= 0 && e.sn && callsHere(r.calls, e, i) && !(k === 0 && e.stopS <= s0 + 2) && !seen.has(e)) {
-      seen.add(e);
-      const name = r.calls ? e.sn : stopName(e.sn); // 실제 노선은 공식 정류장 이름 그대로
-      const d = Math.max(0, Math.round(acc + e.stopS));
-      if (!names.has(name) || (withRoute && announcedRepeat(r, out, e, i, d))) {
-        names.add(name);
-        // Keep the exact kerb for assisted exits even if streaming rebuilds the route.
-        out.push(withRoute ? { name, d, edge:e, at:e.stopS, raw:e.sn } : { name, d });
+    if (e && e.stopS >= 0 && e.sn && !(k === 0 && e.stopS <= s0 + 2) &&
+        !seen?.has(e) && callsHere(r.calls, e, i)) {
+      const name = r.calls ? e.sn : stopName(e.sn);
+      let repeated = names?.has(name), visited = false;
+      if (compact) {
+        for (let j = 0; j < out.length; j++) {
+          if (out[j].edge === e) { visited = true; break; }
+          if (out[j].name === name) repeated = true;
+        }
+      }
+      if (!visited) {
+        const d = Math.max(0, Math.round(acc + e.stopS));
+        if (!repeated || (withRoute && announcedRepeat(r, out, e, i, d))) {
+          names?.add(name);
+          out.push(withRoute ? { name, d, edge:e, at:e.stopS, raw:e.sn } : { name, d });
+        } else if (!seen) seen = new Set();
+        seen?.add(e);
       }
     }
     acc += e?.L || 0;
