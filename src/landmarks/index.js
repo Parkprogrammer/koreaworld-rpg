@@ -38,7 +38,7 @@ const collFile = async file => {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 };
-// Short outlines of one area share a file, by landmark id (collG)
+// Outlines sharing a file (collG) are keyed by landmark id.
 export const readLandmarkColl = (id, area) => collTask(id, async () => {
   const c = area ? (await collTask(area, () => collFile(area)))[id] : await collFile(id);
   if (!Array.isArray(c)) throw new Error('lm-coll ' + id + ': not an array');
@@ -1678,7 +1678,7 @@ export function* landmarkSteps({
         jobs.push(loadNear(e));
         // Also wait for a separately packed outline at the arrival point.
         // Leave unrelated large files in the wider prefetch ring asynchronous.
-        if (e.collF < 3 && (e.collG || arrival && distance < e.r + 12))
+        if (e.collF < 3 && (e.collG && !e.walkableRoof || arrival && distance < e.r + 12))
           walls.push(e.collF === 1 ? loadColl(e, performance.now()) : e.collP);
       }
     }
