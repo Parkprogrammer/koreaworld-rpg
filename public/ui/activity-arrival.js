@@ -35,12 +35,15 @@ export function atLandmark(g, label, from, toXZ) {
 export function arrive(g, id, name, at, shop) {
   const { st } = g, origin = st.pos;
   if (!valid(origin) || !valid(at) || distance(origin, at) > 81) return;
-  const context = { G: () => g }, owner = visitor(context), same = samePlayer(context);
+  const context = { G: () => g }, same = samePlayer(context);
+  let owner = visitor(context), moving, left = false;
   const start = { x: origin.x, z: origin.z };
   const alive = () => st.activityTrip === trip && owner() && st.mode === 'walk' &&
     !st.home?.active && !g.interact?.inside && !g.traffic?.riding;
-  const clear = () => { if (st.activityTrip === trip) st.activityTrip = null; };
-  let moving = false, left = false;
+  function clear() {
+    if (st.activityTrip === trip) st.activityTrip = null;
+    moving?.abort();
+  }
   // Ground can arrive several frames before a regional activity. An
   // early press explains the wait. It is never queued against a ticket.
   const sight = id === 'pedalo' || id === 'picnic' || id === 'seoulham';
@@ -49,7 +52,11 @@ export function arrive(g, id, name, at, shop) {
   // The previous offer disappears as soon as it is accepted. Its action
   // still owns input while a payment or the local jump is in flight.
   function pending() {
-    if (moving) return st.activityTrip === trip && same() && st.mode === 'walk' && !st.seat;
+    if (moving) {
+      if (alive() && !st.seat) return true;
+      clear();
+      return false;
+    }
     if (entrance || shop || !trip.close()) return false;
     const site = g.visit?.get?.(id);
     return !!(site?.busy || site?.settling);
@@ -73,10 +80,8 @@ export function arrive(g, id, name, at, shop) {
     close: () => !moving && !left && alive() && !st.seat && distance(st.pos, start) < 24,
     select(out) {
       trip.waypoint = null;
-      // A local jump changes tpFrom before the scenery is ready.
-      if (moving) return;
-      if (!alive()) return clear();
-      if (st.seat) return;
+      if (!alive() || moving && st.seat) return clear();
+      if (moving || st.seat) return;
       const away = distance(st.pos, start);
       if (away >= 24) left = true;
       if (away > 650) return clear();
@@ -134,17 +139,21 @@ export function arrive(g, id, name, at, shop) {
           if (!trip.close()) return;
           const now = dest();
           if (!valid(now) || distance(now, shown) > .5 || now.label !== shown.label) return;
-          moving = true;
+          moving = new AbortController();
           try {
-            const ok = await g.teleport(now.x, now.z);
-            if (st.activityTrip !== trip) return;
-            if (ok === false || !same() || distance(st.pos, now) > 12) return clear();
+            // Only this jump may replace tpFrom. A later trip must release
+            // the controls even while the old scenery is still loading.
+            const ok = await g.teleport(now.x, now.z, false, {
+              signal: moving.signal,
+              onMove() { if (same()) owner = visitor(context); },
+            });
+            if (ok === false || !alive() || st.seat || distance(st.pos, now) > 12) return clear();
             if (id === 'swim') clear();
             else arrive(g, id, name, now, shop);
           } catch {
+            if (alive() && !st.seat) g.toast?.(tr(failure), true);
             clear();
-            if (same()) g.toast?.(tr(failure), true);
-          } finally { moving = false; }
+          } finally { moving = null; }
         },
       };
     },

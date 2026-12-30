@@ -66,8 +66,8 @@ for (const what of ['집라인', '서핑', '스카이다이빙', '패러글라�
   let target = { label: '입구', x: 100, z: 0, r: 2 }, release, moves = 0;
   const g = { st, npc: { life: { n: player } }, setMode(m) { st.mode = m; },
     visit: { get: () => ({ destination: () => target }) },
-    teleport: async (x, z) => {
-      moves++; st.tpFrom = [pos.x, pos.z]; pos.x = x; pos.z = z;
+    teleport: async (x, z, prepared, options) => {
+      moves++; st.tpFrom = [pos.x, pos.z]; pos.x = x; pos.z = z; options?.onMove?.();
       await new Promise(r => { release = r; });
     } };
   const t = arrive(g, 'trial', '입구', pos), first = t.select([]);
@@ -111,6 +111,43 @@ for (const what of ['집라인', '서핑', '스카이다이빙', '패러글라�
   assert.equal(await old, false);
   assert.equal(st.mode, 'fly');
   assert.equal(st.activityTrip, null);
+}
+
+// A second map trip, a new body or going inside can interrupt the
+// entrance move while its scenery is still loading.
+{
+  const { arrive } = await import('../public/ui/activity-arrival.js');
+  for (const reason of ['map', 'body', 'home', 'shop', 'ride', 'seat', 'drive', 'replacement']) {
+    const pos = { x: 10, z: 22 }, st = { pos, mode: 'walk' }, person = { uuid: 'first' };
+    const line = { label: '투호 던지기', x: 23, z: 22, r: 1.5 }, notices = [];
+    let finish;
+    const g = { st, npc: { life: { n: person } }, toast: s => notices.push(s),
+      visit: { get: () => ({ destination: () => line }) },
+      teleport(x, z, prepared, options) {
+        st.tpFrom = [pos.x, pos.z, 1000, 'travel', x, z];
+        Object.assign(pos, { x, z });
+        options?.onMove?.();
+        return new Promise((resolve, reject) => { finish = () => reason === 'map' ? reject(Error('old scenery')) : resolve(true); });
+      } };
+    const trip = arrive(g, 'namsangol', '투호', pos);
+    const pending = trip.select([]).run();
+    assert.equal(trip.select([]), undefined);
+    assert.ok(trip.pending(), 'own movement keeps F until the controls arrive');
+    if (reason === 'map') { st.tpFrom = [23, 22, 2000, 'search', 3000, 0]; Object.assign(pos, { x: 3000, z: 0 }); }
+    if (reason === 'body') person.uuid = 'next';
+    if (reason === 'home') st.home = { active: true };
+    if (reason === 'shop') g.interact = { inside: true };
+    if (reason === 'ride') g.traffic = { riding: true };
+    if (reason === 'drive') st.mode = 'drive';
+    if (reason === 'seat') st.seat = () => true;
+    const other = reason === 'replacement' ? arrive(g, 'zip', '집라인', pos) : null;
+    assert.equal(trip.pending(), false, reason + ' releases the hotkey before the next scan');
+    trip.select([]);
+    assert.ok(st.activityTrip === other, reason + ' clears only the old trip');
+    finish(); await pending;
+    assert.ok(st.activityTrip === other, reason + ' does not reopen the old activity');
+    assert.deepEqual(notices, []);
+  }
 }
 
 // Search loads only on demand. Changing one's mind while it loads must

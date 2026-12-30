@@ -140,7 +140,7 @@ assert.deepEqual(read().map(a => a.id), ['npc']);
   const move = arrive(g, 'zip', 'Zip', pos);
   const target = { x: pos.x + 20, z: pos.z, r: 2, label: 'counter' };
   g.visit.get = () => ({ destination: () => target });
-  g.teleport = () => new Promise(resolve => { st.tpFrom = []; finish = resolve; });
+  g.teleport = (x, z, prepared, options) => new Promise(resolve => { st.tpFrom = []; options?.onMove?.(); finish = resolve; });
   const jump = move.select([]).run();
   assert.ok(hud.use(), 'F cannot call a car during the move to the sign');
   finish(false); await jump;
