@@ -37,5 +37,14 @@ export function guestRoom({ THREE, fit, opt }) {
   block(2.16, -1.35, .56, .73, 1.78, walnut);
   box(2.43, 1.43, -1.35, .06, .72, 1.27, '#242b35', 'metal');
   for (const x of [-2.12, 2.12]) box(x, 1.34, -3.19, .68, 2.57, .16, '#bda790', 'cloth');
+  // Additional low-cost furnishings keep the playable approximation legible while
+  // staying below the room's mobile geometry budget.
+  box(-.25, .05, -.05, 1.5, .03, 2.2, '#d7c3a6', 'cloth');
+  box(-.25, .18, -.05, .04, .26, 1.7, '#c8a77b', 'wood');
+  box(-.95, .52, 1.85, .72, .06, .42, '#e6d8c9', 'stone');
+  box(-.95, .74, 1.85, .04, .34, .46, '#9ab5b7', 'metal');
+  box(-.25, .52, 1.85, .72, .06, .42, '#e6d8c9', 'stone');
+  box(-.25, .74, 1.85, .04, .34, .46, '#9ab5b7', 'metal');
+  box(-1.62, .38, .55, .32, .08, .32, '#b39469', 'metal');
   return { kit, W, D, H, c1:walnut, solid, seats:[], spots:[], counter:[], cast:[] };
 }
