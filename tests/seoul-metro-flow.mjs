@@ -48,7 +48,17 @@ const run = (k, h = 8, late, n = 600) => {
 const a = run(0), b = run(M.SEOUL_METRO_K);
 assert.ok(a > 5 && b > a * (M.SEOUL_METRO_K - 0.6), a + ' ' + b);
 // 서울 평일 0시 54분에도 막차(0시 30분)에서 내린 사람이 올라옴, 지방 어림은 닫힘
-assert.equal(run(0, 0.9, undefined, 4000), 0); assert.ok(run(M.SEOUL_METRO_K, 0.9, M.SEOUL_METRO_LATE, 4000) > 0);
+// The holiday timetable uses the wall clock independently of the simulated hour.
+{
+  const now = Date.now;
+  try {
+    Date.now = () => Date.UTC(2026, 11, 15, 15, 54); // 00:54 KST, ordinary weekday
+    assert.equal(run(0, 0.9, undefined, 4000), 0);
+    assert.ok(run(M.SEOUL_METRO_K, 0.9, M.SEOUL_METRO_LATE, 4000) > 0);
+    Date.now = () => Date.UTC(2026, 11, 31, 15, 54); // 00:54 KST, extended service
+    assert.ok(run(0, 0.9, undefined, 4000) > 0);
+  } finally { Date.now = now; }
+}
 const npc = fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), sub = fs.readFileSync(new URL('../public/app-ext/subway.js', import.meta.url), 'utf8');
 assert.match(npc, /metS = m\.createMetroFlow\(\{ k: m\.SEOUL_METRO_K, late: m\.SEOUL_METRO_LATE, pulse: 1, real: 1 \}\)/); assert.match(npc, /mxSN = \(scene\.userData\.mxSeoul\?\.\(\) \|\| \[\]\)\.filter/); assert.match(npc, /metS\.frame\(dt, simT, !lastRc \? mxSN : \[\]/);
 assert.match(sub, /scene\.userData\.mxSeoul = \(\) => \{/);
