@@ -1,5 +1,3 @@
-new file mode 100644
-++ b/tests/regional-bus-detour-ahead.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setImmediate as settle } from 'node:timers/promises';
