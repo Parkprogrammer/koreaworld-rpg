@@ -161,7 +161,7 @@ function join(scene, one) {
 //   count(): its parts now, boxOf: see toCells (in the mesh's own space), plain: parts are triangles. For non-indexed triangles pass makeIndex(vertexCount).
 // Call changed() whenever static parts change. For moving, supply a
 // fixed-capacity rigid InstancedMesh with its geometry sphere computed.
-export function cullToView(scene, mesh, { count, boxOf, plain, makeIndex, recheck = LOOK, moving = false }) {
+export function cullToView(scene, mesh, { count, boxOf, plain, makeIndex, few = FEW, recheck = LOOK, moving = false }) {
   const g = mesh.geometry, P = new Float64Array(16), seen = new Float64Array(25), now = new Float64Array(25);
   // where the renderer finds the numbers of an instance
   const slots = plain ? [[g, 'index']] : mesh.isInstancedMesh ? [[mesh, 'instanceMatrix'], [mesh, 'instanceColor']].filter(([o, key]) => o[key]) : Object.keys(g.attributes).filter(k => g.attributes[k].isInstancedBufferAttribute).map(k => [g.attributes, k]);
@@ -241,7 +241,7 @@ export function cullToView(scene, mesh, { count, boxOf, plain, makeIndex, rechec
     if (moving) return fleet(camera);
     if (!cells) {
       const n = count();
-      if (n < FEW) return;
+      if (n < few) return;
       cells = toCells(n, boxOf); on = new Uint8Array(cells.size.length); had = new Uint8Array(cells.size.length); packed = NONE;
     }
     sidePlanes(camera.projectionMatrix.elements, camera.matrixWorldInverse.elements, mesh.matrixWorld.elements, P);
