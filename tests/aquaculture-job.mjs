@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { createCatchBatch, recordBatch } from '../public/jobs/fishery.js';
-import { RULE, startShift, advanceShift, settleShift } from '../public/jobs/aquaculture.js';
+import { recordBatch } from '../public/jobs/fishery.js';
+import { RULE, startShift, advanceShift, deliverShift, recordShift, restoreShift } from '../public/jobs/aquaculture.js';
 
 const s = startShift({ id: 'aquaculture:test', x: 12, z: -7, day: 4 });
 assert.equal(s.stage, 0);
@@ -13,11 +13,12 @@ const state = {};
 assert.equal(recordBatch(state, s.batch), s.batch);
 assert.equal(recordBatch(state, { ...s.batch }), s.batch);
 assert.throws(() => recordBatch(state, { ...s.batch, totalKg: s.totalKg + 1 }));
-const sale = settleShift(s, 100);
+assert.equal(deliverShift(s, { x: s.market.x - 100, z: s.market.z }), null);
+const restored = restoreShift(recordShift(s));
+assert.equal(restored.stage, 3);
+const sale = deliverShift(restored, restored.market, 100);
 assert.equal(sale.batch.status, 'delivered');
-assert.equal(s.finished, true);
-assert.equal(settleShift(s, 101), null);
-const invalid = startShift({ id: 'aquaculture:invalid' });
-advanceShift(invalid, RULE.seconds.reduce((a, b) => a + b, 0));
-assert.equal(invalid.batch.source, 'aquaculture');
+assert.equal(restored.finished, true);
+assert.equal(restored.stage, 4);
+assert.equal(deliverShift(restored, restored.market, 101), null);
 console.log('aquaculture job tests passed');
