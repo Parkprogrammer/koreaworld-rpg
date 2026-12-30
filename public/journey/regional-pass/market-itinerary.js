@@ -60,6 +60,62 @@ function itinerary(best, requested) {
   };
 }
 
+// When the player picks the first job, a discarded stamped leg may be the
+// only way to avoid another stamp or a long wait on the last day. Search
+// from that single pickup before falling back to the general shortlist.
+// Reuse one record per depth, retaining a copy only for a winning path.
+function fromPickup(first, settings, after, nextSlot) {
+  const { trips, totalKm, days } = settings;
+  const path = [first];
+  for (let i = 1; i < trips; i++) path.push({ previous: path[i - 1], first: first.first });
+  let best = first, length = 1;
+  // Keep a hard ceiling even if a future pack has hundreds of colocated
+  // jobs. Count rejected edges as well as valid continuations.
+  let remaining = 32000;
+
+  function visit(depth) {
+    const prefix = path[depth - 1], next = path[depth];
+    const links = after(prefix.node);
+    for (let i = 0; i < links.length; i++) {
+      if (!remaining--) return false;
+      const { node, km } = links[i];
+      const repeated = prefix.repeated + node.repeated;
+      if (length === trips && repeated > best.repeated) continue;
+      const distance = prefix.distance + node.km + km;
+      if (distance > totalKm || seen(prefix, node)) continue;
+      const slot = nextSlot(prefix.last + 1, node.pickup[4], node.delivery[4]);
+      if (!slot) continue;
+      const transfer = prefix.transfer + km;
+      // Each following pickup needs at least one more calendar day.
+      // Transfers and the number of repeated jobs can never decrease.
+      const earliest = slot.last + Math.max(0, length - depth - 1);
+      if (earliest >= days) continue;
+      if (length === trips && repeated === best.repeated &&
+          (earliest > best.last || earliest === best.last && transfer > best.transfer)) continue;
+
+      next.node = node;
+      next.slot = slot;
+      next.legTransfer = km;
+      next.repeated = repeated;
+      next.last = slot.last;
+      next.distance = distance;
+      next.transfer = transfer;
+      next.key = prefix.key + '/' + node.job.id;
+      if (depth + 1 > length || depth + 1 === length && better(next, best) < 0) {
+        length = depth + 1;
+        best = first;
+        for (let j = 1; j < length; j++) {
+          best = extend(best, path[j].node, path[j].legTransfer, path[j].slot, totalKm);
+        }
+      }
+      if (depth + 1 < trips && slot.last + 1 < days && !visit(depth + 1)) return false;
+    }
+    return true;
+  }
+  const complete = visit(1);
+  return { best, length, complete };
+}
+
 /**
  * Suggest consecutive challenges using only the packed pickup and delivery dates.
  * The next job begins no earlier than the day after the preceding handoff.
@@ -85,5 +141,20 @@ export function planDeliveries(routes, options = {}) {
     return slot && extend(state, node, km, slot, totalKm);
   }
   const links = state => state.last + 1 >= settings.days ? [] : after(state.node);
-  return itinerary(itinerarySearch(starts(), trips, FRONTIER, better, links, advance), trips);
+  let branch;
+  if (startId && trips >= 4) {
+    const first = starts().next().value;
+    if (!first || first.last + 1 >= settings.days) return itinerary(first, trips);
+    branch = fromPickup(first, settings, after, nextSlot);
+    if (branch.complete) return itinerary(branch.best, trips);
+  }
+  const best = itinerarySearch(starts(), trips, FRONTIER, better, links, advance);
+  if (branch) {
+    let length = 0;
+    for (let state = best; state; state = state.previous) length++;
+    if (branch.length > length || branch.length === length && better(branch.best, best) < 0) {
+      return itinerary(branch.best, trips);
+    }
+  }
+  return itinerary(best, trips);
 }
