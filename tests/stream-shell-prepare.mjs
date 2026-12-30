@@ -7,6 +7,7 @@ import { Group, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene } fr
 import { treeInstances, treePacker } from '../src/tree-shadows.js';
 import { refineMeter } from '../src/meter-mesh.js';
 import { createShellPool } from '../src/shell-pool.js';
+import { groundRuns } from '../src/clusters.js';
 import { wasRead } from '../src/spent.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -195,7 +196,11 @@ pool.free(terrStep.value);
 {
   const add = (n = 3) => {
     const tile = terrainPack16();
-    if (n > 3) tile.idx = new Uint16Array(n);
+    if (n > 3) {
+      // Already cut, so both jobs really need a scratch array to widen the indices.
+      tile.idx = new Uint16Array(n);
+      tile.cut = new Uint32Array([0, 0, 0, 0, 0, 0, 0, n]);
+    }
     return pool.prepare('terrain', material, true, false, tile, new Object3D(), false).next().value;
   };
   function buffers(items) {
@@ -217,6 +222,7 @@ pool.free(terrStep.value);
   // Two 1 MiB returns cannot both stay in the scratch pool.
   const big = () => [add(131073), add(131073)];
   const pair = big(), old = buffers(pair);
+  for (const buf of old) assert.equal(buf.byteLength, 1 << 20);
   pair.forEach(pool.free);
   const next = big();
   assert.equal([...buffers(next)].filter(buf => old.has(buf)).length, 1);
@@ -424,6 +430,25 @@ pool.free(terrStep.value);
   assert.ok(second.packed && second.idx[0] === 0);
   sky.free(h);
 }
+// One crowded corner spans several pauses. Its lowest and highest
+// points land in different slices, with a second cell in the same job.
+{
+  const pos = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 1, 0, -8, 0, 0, 47, 1,
+    999, 2, 999, 1000, 2, 999, 999, 3, 1000]);
+  const idx = new Uint32Array((3073 + 17) * 3);
+  for (let i = 0; i < idx.length; i += 3) idx.set(i < 3073 * 3 ? [0, 1, 2] : [5, 6, 7], i);
+  idx[0] = 3; idx[3073 * 3 - 1] = 4;
+  const job = groundRuns(pos, idx, true);
+  let step;
+  do step = job.next(); while (!step.done);
+  const [order, cuts] = step.value, box = new Float32Array(cuts.buffer);
+  assert.deepEqual(step.value, groundRuns(pos, idx, false).next().value);
+  assert.equal(order.length, idx.length);
+  assert.equal(cuts.length, 16);
+  assert.deepEqual([box[1], box[5], cuts[7]], [-8, 47, 3073 * 3]);
+  assert.deepEqual([box[9], box[13], cuts[11], cuts[15]], [2, 3, 3073 * 3, 17 * 3]);
+}
+
 // A tile that comes in a fast flight goes up whole, in slices of 3072 indices only. It is cut once the flight is over.
 {
   let fast = true;
@@ -441,8 +466,22 @@ pool.free(terrStep.value);
   assert.ok(!tile.runs && tile.ok);
   const triangles = a => { const out = []; for (let i = 0; i < a.length; i += 3) out.push(a.slice(i, i + 3).join()); return out.sort(); };
   const whole = triangles([...values.get(tile.is * 4)]);
+  // The sorted upload has a fresh array. A page offset must not require
+  // another copy, overwrite the terrain input or pin either scratch array.
+  const saved = grid.idx.slice(), send = gl.bufferSubData;
+  let uploads = 0, sent;
+  gl.bufferSubData = (target, off, a) => {
+    if (off === tile.is * 4) { uploads++; sent = a; }
+    send(target, off, a);
+  };
   fast = false;
-  for (let i = 0; i < 400 && !tile.runs; i++) pass();
+  try {
+    for (let i = 0; i < 400 && !tile.runs; i++) pass();
+  } finally {
+    gl.bufferSubData = send;
+  }
+  assert.equal(uploads, 1, 'only the complete sorted indices reach the screen');
+  if (ArrayBuffer.prototype.transfer) assert.equal(sent.byteLength, 0, 'release after the landing upload');
   assert.ok(tile.runs.length / 8 > 6, 'cut after the flight');
   const own = [...values.get(tile.is * 4)];
   assert.deepEqual(triangles(own), whole, 'the same triangles, only regrouped');
@@ -450,6 +489,20 @@ pool.free(terrStep.value);
     const v = (own[i] - tile.vs) * 3, x = grid.pos[v], z = grid.pos[v + 2];
     assert.ok(x >= tile.runs[o] && x <= tile.runs[o + 4] && z >= tile.runs[o + 2] && z <= tile.runs[o + 6]);
   }
+  const normal = sky.prepare('terrain', material, true, false, grid, new Object3D(), true);
+  do step = normal.next(); while (!step.done);
+  const copy = step.value, indices = copy.q.at(-1)[2];
+  assert.ok(copy.vs > tile.vs);
+  assert.equal(indices.buffer.byteLength, indices.length * 4, 'use the sorted array without a second pooled copy');
+  assert.deepEqual([...indices].map(i => i - copy.vs), own.map(i => i - tile.vs));
+  sky.free(copy);
+  if (ArrayBuffer.prototype.transfer) assert.equal(indices.byteLength, 0, 'release on cancellation');
+  assert.deepEqual(grid.idx, saved);
+  const old = { ...grid, idx: grid.idx.slice() };
+  const next = sky.prepare('terrain', material, true, false, old, new Object3D(), false, ['idx']).next().value;
+  if (ArrayBuffer.prototype.transfer) assert.equal(old.idx.length, 0, 'release superseded rows given up by the terrain');
+  assert.equal(next.q.at(-1)[2].length, grid.idx.length);
+  sky.free(next);
   bound = null;
 }
 

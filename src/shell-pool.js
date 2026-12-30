@@ -94,6 +94,20 @@ function rebaseIndices(dst, src, base, start, end) {
   for (let i = start; i < end; i++) dst[i] = src[i] + base;
 }
 
+// A sorted tile has its own array. Put the page offsets there without
+// another set of indices, in the same slices as the other tile uploads.
+function offsetPart(a, base, start, end) {
+  for (let i = start; i < end; i++) a[i] += base;
+}
+function* pageIndices(dst, src, base, sliced) {
+  const n = src.length, step = sliced ? STEP * 3 : Math.max(1, n);
+  for (let j = 0; j < n; j += step) {
+    if (src === dst) offsetPart(src, base, j, Math.min(n, j + step));
+    else rebaseIndices(dst, src, base, j, Math.min(n, j + step));
+    if (j + step < n) yield;
+  }
+}
+
 // Phone memory (2026-12-22, phone setting at Gangnam): the pages held 210 MB of GPU buffers for 34 MB of tiles, four of them
 // empty since a shadow setting change at start, and iOS reloads the page when memory runs out. Phones get half-size pages
 // (one wall page still holds Gangnam), and a page left empty for EMPTY_MS is released; the next tile there makes a new one.
@@ -476,11 +490,18 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     uncut.delete(r);
     for (const a of u.ours) spent(a);
   }
+  function* afterFlight({ pos, idx, flat }, vs) {
+    const result = yield* runs(pos, idx, flat, true);
+    // Both terrain sorters return a new Uint32Array. The bounds above
+    // needed local indices. Now offset it in place, still in slices.
+    if (flat && vs) yield* pageIndices(result[0], result[0], vs, true);
+    return result;
+  }
   function cutLater() {
     if (!uncut.size || pending.size || fast?.()) return;
     if (!cutting) {
-      const [r, { pos, idx, flat }] = uncut.entries().next().value;
-      cutting = { r, flat, work: runs(pos, idx, flat, true) };
+      const [r, tile] = uncut.entries().next().value;
+      cutting = { r, flat: tile.flat, work: afterFlight(tile, r.vs) };
     }
     const end = performance.now() + .3;
     let step;
@@ -488,13 +509,15 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     if (!step.done) return;
     const { r, flat } = cutting, [idx, cut] = step.value, buffer = r.page.buf.get(r.page.m.geometry.index);
     cutting = null;
-    if (!buffer) return void settle(r); // the graphics context is gone, and this tile stays whole
-    if (flat) { // same triangles in another order
-      const own = r.vs ? idx.map(v => v + r.vs) : idx;
-      gl.bindBuffer(gl.COPY_WRITE_BUFFER, buffer);
-      gl.bufferSubData(gl.COPY_WRITE_BUFFER, r.is * 4, own);
-      gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+    if (flat) {
+      if (buffer) { // Upload the whole new order before changing the visible ranges.
+        gl.bindBuffer(gl.COPY_WRITE_BUFFER, buffer);
+        gl.bufferSubData(gl.COPY_WRITE_BUFFER, r.is * 4, idx);
+        gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+      }
+      spent(idx);
     }
+    if (!buffer) return void settle(r); // the graphics context is gone, and this tile stays whole
     r.firsts = cut; r.runs = new Float32Array(cut.buffer);
     settle(r);
   }
@@ -549,22 +572,21 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     const r = { page, vs, nv, is, ni, cast, vis, box: pack.box, x: b[0], y: b[1], z: b[2], rad: b[3], bands, firsts: cut, runs: cut && new Float32Array(cut.buffer) };
     page.ranges.add(r);
     let indices = src, done = false;
-    const rebase = !!vs || !(src instanceof Uint32Array);
+    // A local terrain sort owns its output. Leave source packs and
+    // survey bands alone. They may still have readers or be cancelled.
+    const sorted = src !== pack.idx && !bands;
+    const pooled = !sorted && (!!vs || !(src instanceof Uint32Array));
     try {
       // In flight, check the deadline between page reservation, index
       // allocation and the first loop. A new buffer can take a slice.
       const urgent = sliced && pack.packed && ni > STEP && fast?.();
       if (urgent) yield;
-      if (rebase) {
+      if (pooled) {
         const size = 4 * (ni <= 262144 ? 2 ** Math.ceil(Math.log2(Math.max(1, ni))) : ni);
         indices = new Uint32Array(indexBuffer(size), 0, ni);
         if (urgent) yield;
-        const step = sliced ? STEP * 3 : Math.max(1, ni);
-        for (let j = 0; j < ni; j += step) {
-          rebaseIndices(indices, src, vs, j, Math.min(ni, j + step));
-          if (j + step < ni) yield;
-        }
       }
+      if (pooled || vs) yield* pageIndices(indices, src, vs, sliced);
       const norm = pack.norm && (pack.packed || (yield* packNormals(pack.norm, sliced)));
       pack.packed = null;
       const mine = f => !!spare?.includes(f) && whole(pack[f]) && !(wait && f === 'pos');
@@ -575,17 +597,19 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       if (rgb) spent(pack.col);
       if (wait) uncut.set(r, { pos: pack.pos, idx: src, flat, ours: ['pos', 'idx'].filter(f => spare?.includes(f) && whole(pack[f])).map(f => pack[f]) });
       const ours = !wait && (src !== pack.idx || mine('idx')); // the indices, sorted anew or as they came
-      r.q.push([null, is * 4, indices, rebase, !rebase && ours]);
+      r.q.push([null, is * 4, indices, pooled, !pooled && ours]);
       if (shared && !wait) r.pack = pack;
       if (norm && mine('norm')) spent(pack.norm);
-      if (rebase && ours) spent(src);
+      if (pooled && ours) spent(src);
+      if (sorted && mine('idx')) spent(pack.idx);
       pending.add(r);
       done = true;
       return r;
     } finally {
       if (!done) {
         if (rgb) spent(rgb);
-        if (indices !== src) recycle(indices);
+        if (pooled && indices !== src) recycle(indices);
+        if (sorted) spent(src);
         free(r);
       }
     }
