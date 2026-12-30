@@ -1,7 +1,7 @@
 // Jecheon City Hall. OpenStreetMap contributors (ODbL), way 469363125.
 // +u is east, +v is south towards the car park. The roof garden,
 // window spacing, stair cores, heights and colours are estimates.
-import {addBlob,addBox,addStrut,mulberry32} from './lib/heritage-park-kit.mjs';
+import {BUCKET,addBlob,addBox,addStrut,mulberry32} from './lib/heritage-park-kit.mjs';
 import {ellipse,farBox,flat,lathe,outward,prism,rect,rib,wallFrame} from './lib/modern-kit.mjs';
 import {signText} from './lib/hangul-mesh.mjs';
 import {civicGrade} from './lib/civic-grade.mjs';
@@ -74,6 +74,10 @@ function clad(f,y,h,t=.017){
 }
 function opening(f,a,d,y,h,i,j,t=.049){
   const col=i%16,row=j%9;
+  // The two blue bays sample the end of rows 0 and 1. The entrance
+  // mats use the gap between the two sets of windows in row 7.
+  if(row===8||row<2&&col>=12||row===7&&col>=10&&col<14)
+    throw Error('Window overlaps paving texture');
   paint(panel(f,a,d,y,h,t),col*32+1,col*32+30,209+row*32,238+row*32);
 }
 function reveal(f,a,d,y,h,deep){
@@ -312,10 +316,10 @@ function litCourt(m,door,col,left,right,slot){
   function mat(half){
     const widths=[[.343,1.102,.037,rim],[.386,1.065,.054,metal],[1.269,1.579,.046,0xd5a13e]];
     for(const [index,[a,d,h,c]]of widths.entries()){
-      const y=497+5*index;
+      const start=324,y=433+15*slot+5*index;
       for(let i=0;i<=120;i++)for(let j=0;j<=3;j++)
-        setPixel(x+i,y+j,rgb(c),light(m-half+2*half*i/120,door+a+(d-a)*j/3,.87));
-      const column=u=>x+60*(1+(u-m)/half);
+        setPixel(start+i,y+j,rgb(c),light(m-half+2*half*i/120,door+a+(d-a)*j/3,.87));
+      const column=u=>start+60*(1+(u-m)/half);
       const mark=(u,b)=>paint(slab(u,b,door+a,door+d,deck+h),column(u),column(b),y,y+3);
       if(index===0)mark(m-half,m+half);
       if(index===1)for(let u=m-half+.126;u<m+half-.142;u+=.309)mark(u,u+.126);
@@ -326,13 +330,75 @@ function litCourt(m,door,col,left,right,slot){
 }
 const lobby=litCourt(main,face,4,-5.749,12.32,0);
 const westCourt=litCourt(wing,apron,2,-33.691,-8.774,1);
+// The lower fork occupies the strip below the last windows. Keep
+// the unlit paint and grass on the existing glazing draw.
+const laneU=u=>3+505*(u-U[1])/(U[7]-U[1]);
+const laneV=v=>466+42*(v-V[6])/(V[7]-V[6]);
+const asphalt=mulberry32(469363126);
+function lowerColour(u,v){
+  const x=abs(u-1),edge=22.641-.329*v-.056*v*v,offset=x-edge;
+  const kerb=[202,198,182],yellow=[232,184,67],white=[235,231,219];
+  if(v<11.44&&abs(offset)<.304)return kerb;
+  if(offset<0&&v<11.087){
+    if(v>10.628||abs(x-8.084)<.173)return kerb;
+    if(x>8.084)return v<1.713?[79,101,52]:v<2.119?kerb:[128,144,79];
+    // A broad paved apron, with yellow guides inside the dotted edges.
+    if(abs(x-7.413)<.156&&v%1.436<.785)return white;
+    if(abs(x-5.422)<.167&&v>1.465)return yellow;
+    if(v<1.523&&abs(u-main)<2.441)return [188,184,173];
+    return [179,173,149];
+  }
+  if(abs(offset-.873)<.168&&v<11.721)return yellow;
+  if(offset>1.716&&offset<6.187&&v>8.431&&v<11.903&&floor((offset-1.716)/.681)%2===0)return white;
+  if(abs(offset-8.085)<.182&&v<10.772)return yellow;
+  if(v<6.416&&v>1.152){
+    const h=v-1.152,l=offset-4.101;
+    if(abs(l)<.228&&h<4.515||h>3.119&&abs(l)<(5.267-h)*.463)return white;
+  }
+  return [119,125,129];
+}
+// Sample the curved lines more finely than the asphalt grain.
+for(let j=0;j<=42;j++)for(let i=0;i<=505;i++){
+  const u=U[1]+(U[7]-U[1])*i/505,v=(V[7]-V[6])*j/42;
+  const light=3.33*cos(u*.352+v*.788)+2.831*sin(u*1.27+v*1.13)+9.141*(asphalt()-.5);
+  const colour=[light,light,light];
+  for(const du of [-.034,.034])for(const dv of [-.1,0,.1]){
+    const c=lowerColour(u+du,v+dv);
+    for(let k=0;k<3;k++)colour[k]+=c[k]/6;
+  }
+  setPixel(3+i,466+j,colour,[2,2,1]);
+}
+// The slope breaks on A-C. Map the texture to that same diagonal
+// so a line crossing the change in grade stays on the ground.
+function lowerLot(A,D,C,B){
+  if(!b.pushQuad(BUCKET.WATER,A,D,C,B,0xffffff))throw Error('Empty parking panel');
+  for(const [u,,v]of [A,D,C,B])skin.uv.push((laneU(u)+.5)/512,(laneV(v)+.5)/512);
+}
+// One wide parking space and a striped transfer aisle fill the
+// width of two ordinary bays. A white wheel and seat distinguish
+// the blue surface even through the tinted glass of a vehicle.
+for(let i=0;i<112;i++)for(let j=0;j<56;j++){
+  const u=(i+.5)/112,v=(j+.5)/56;
+  const x=(u-.337)*4.674,z=(v-.531)*4.962;
+  const rim=abs(hypot(x+.163,z-.166)-.588)<.071&&(z>.089||x<-.317);
+  const head=hypot(x+.372,z+.864)<.156;
+  const seat=abs(x+.332-.146*(z+.539))<.089&&z>-.743&&z<.048||
+    abs(z+.311)<.064&&x>-.317&&x<.228||abs(z)<.083&&x>-.342&&x<.552||
+    abs(x-.512-.411*z)<.085&&z>-.065&&z<.569||
+    abs(z-.554)<.078&&x>.636&&x<1.063;
+  const line=u<.025||u>.981||abs(u-.688)<.013||v<.028||v>.971;
+  const hatched=u>.688&&((u*4.73+v*5.24)%1)<.202;
+  let tone=[37,118,172];
+  if(rim||head||seat||line||hatched)tone=[236,235,219];
+  setPixel(391+i,212+j,tone.map(q=>q+8*(asphalt()-.5)),[1,2,3]);
+}
 for(let j=0;j<V.length-1;j++)for(let i=0;i<U.length-1;i++){
   const a=levels[j],d=levels[j+1];
   const c=!i||i===U.length-2||j<2||j===7?bank:
     j>=5?drive:i===3&&j<4?0xa29c92:paving;
   const court=i===2?westCourt:i===4?lobby:null;
   grade(U[i],U[i+1],V[j],V[j+1],[a[i],a[i+1],d[i+1],d[i]],
-    court&&(j===3||j===4)?court.panel:c);
+    j===6&&i>0&&i<7?lowerLot:court&&(j===3||j===4)?court.panel:c);
 }
 for(const [a,d,v]of [[-33.691,-8.774,14.245],[-8.616,-5.929,7.122],
   [-5.749,12.32,11.977],[12.375,28.262,7.071]]){
@@ -622,21 +688,30 @@ for(const [u,v]of [[-29.447,15.769],[-19.672,15.834],[-9.981,15.917],
 }
 // Project the painted bays onto the same two triangles as the drive.
 // A flat marking would disappear at one end of the row.
-function onDrive(u,v){
+function onDrive(u,v,offset=.057){
   const i=U.findIndex(t=>t>=u)-1,j=5;
   const s=(u-U[i])/(U[i+1]-U[i]),t=(v-V[j])/(V[j+1]-V[j]);
   const p=levels[j+1][i]-deck,q=levels[j+1][i+1]-deck;
-  return [u,deck+q*min(s,t)+p*max(0,t-s)+.057,v];
+  return [u,deck+q*min(s,t)+p*max(0,t-s)+offset,v];
 }
 for(const [u,n]of [[-20.616,7],[9.324,7]]){
-  const w=2.426;
+  const w=2.426,access=u<0?0:n-2;
+  const a=u+access*w+.106,d=a+2*w-.212;
+  for(let j=0;j<10;j++){
+    const v=24.68+j*.492,w=v+.492;
+    paint([onDrive(a,w,.027),onDrive(d,w,.027),onDrive(d,v,.027),onDrive(a,v,.027)],
+      391,502,212+5.5*j,212+5.5*(j+1));
+  }
   for(let i=0;i<=n;i++){
+    if(i===access+1)continue;
     const a=u+w*i,d=a+.095;
     for(let j=0;j<6;j++){
       const v=24.561+j*.854;
       quad([onDrive(a,v+.854),onDrive(d,v+.854),onDrive(d,v),onDrive(a,v)],shell);
     }
-    if(i<n)quad([onDrive(d,24.65),onDrive(a+w,24.65),
+    if(i===access)quad([onDrive(d,24.65),onDrive(a+w*2,24.65),
+      onDrive(a+w*2,24.561),onDrive(d,24.561)],shell);
+    else if(i<n)quad([onDrive(d,24.65),onDrive(a+w,24.65),
       onDrive(a+w,24.561),onDrive(d,24.561)],shell);
   }
 }

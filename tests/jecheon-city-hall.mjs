@@ -7,7 +7,7 @@ await checkCivic({
   hidden:[14],clearance:118,pathClearance:83,meshClearance:83,excludeYards:true,
   clearWalk:[[main,13.617,'중앙 현관'],[wing,16.122,'민원실'],
     [-14.257,19.587,'서측 보행로'],[23.417,12.143,'동측 진입로']],
-  check({wall,walk,roof,sight,nightBelow}){
+  check({wall,walk,roof,sight,nightBelow,dayBelow}){
     if(nightBelow){
       // Two different ceilings. Check the pools below each fitting,
       // the stone joint across them and the three raised door strips.
@@ -35,6 +35,23 @@ await checkCivic({
         const [r]=nightBelow(m,16.447,deck,.008,deck+.41);
         assert.ok(light(m-d,16.447)>r+34);
       }
+    }
+    if(dayBelow){
+      // Check the sloped paint at both blue bays and the green verges
+      // below them. Reversing V on the lower lot used the lamp colours.
+      for(const [u,h]of [[-19.7,1.766],[22.29,1.392]]){
+        const [r,g,b]=dayBelow(u,25.46,h,.011);
+        assert.ok(b>g+32&&g>r+53,'blue parking bay at '+u);
+      }
+      for(const [u,h]of [[-12.94,.634],[14.72,.232]]){
+        const [r,g,b]=dayBelow(u,35.427,h,.011);
+        assert.ok(g>r+8&&r>b+32,'grass below the retaining wall at '+u);
+      }
+      // The west drive used to pick up light from the entrance mat.
+      const drive=[-22.314,40.683,-.186,.011];
+      const [r,g,b]=dayBelow(...drive);
+      assert.ok(r>96&&g>r&&b>g&&b<154,'west drive asphalt');
+      assert.ok(Math.max(...nightBelow(...drive))<6,'dark asphalt at night');
     }
     // The short return to the east used to lose 35 cm in one tick.
     // Include the two triangles meeting at the end of the footpath.

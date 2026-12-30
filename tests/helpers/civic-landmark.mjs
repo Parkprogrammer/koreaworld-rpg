@@ -188,6 +188,7 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
   const glass=root.listMaterials().find(m=>m.getBaseColorTexture());
   const {data,width,height}=PNG.sync.read(Buffer.from(glass.getEmissiveTexture().getImage()));
   assert.deepEqual([width,height],[512,512]);
+  let day;
   let lit=0;
   for(let u=4;u<width;u+=8)for(let v=38;v<height;v+=12)
     if(data[(v*width+u)*4]>90)lit++;
@@ -314,16 +315,26 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
       return hit;
     }
     const sight=(...args)=>firstHit(...args).object.material;
-    // Sample the actual night map through the visible surface. An
+    // Sample each texture through the visible surface. An
     // emissive material can still point at an unlit office window.
     const nightAt=(...args)=>nightTexel(firstHit(...args));
     const nightBelow=(...args)=>nightTexel(roof(...args));
     function nightTexel({uv,object}){
       assert.ok(uv&&object.material.emissiveMap,'night texture on the visible pane');
+      return texel(uv,data);
+    }
+    function dayBelow(...args){
+      const {uv,object}=roof(...args);
+      assert.ok(uv&&object.material.map,'day texture on the visible surface');
+      day??=PNG.sync.read(Buffer.from(glass.getBaseColorTexture().getImage()));
+      assert.deepEqual([day.width,day.height],[width,height]);
+      return texel(uv,day.data);
+    }
+    function texel(uv,pixels){
       const u=Math.floor(uv.x*width),v=Math.floor(uv.y*height);
       assert.ok(u>=0&&u<width&&v>=0&&v<height,'sample inside the atlas');
       const i=(v*width+u)*4;
-      return data.subarray(i,i+3);
+      return pixels.subarray(i,i+3);
     }
     assert.ok(e.farMesh);
     check({wall});
@@ -347,20 +358,20 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
     e.nearGroup.updateMatrixWorld(true);
     assert.ok(e.nearGroup.visible&&!e.farMesh.visible);
     assert.ok(Math.abs(e.y-dem-.24)<.01);
-    check({wall,roof,floor,sight,nightAt,nightBelow});
+    check({wall,roof,floor,sight,nightAt,nightBelow,dayBelow});
     // A fast terrain tile can be replaced while the player is on site.
     live=fallback;
     for(let i=0;i<=30;i++)manager.update(e);
     e.nearGroup.updateMatrixWorld(true);
     assert.ok(Math.abs(e.y-live)<.01);
-    check({wall,roof,floor,sight,nightAt,nightBelow});
+    check({wall,roof,floor,sight,nightAt,nightBelow,dayBelow});
     manager.update(away);
     detached();
     await manager.ensureNear(e);
     manager.update(e);
     e.nearGroup.updateMatrixWorld(true);
     assert.ok(e.nearGroup.visible&&!e.farMesh.visible);
-    check({wall,roof,floor,sight,nightAt,nightBelow});
+    check({wall,roof,floor,sight,nightAt,nightBelow,dayBelow});
     manager.update(away);
     detached();
   }finally{manager?.dispose();restore()}
