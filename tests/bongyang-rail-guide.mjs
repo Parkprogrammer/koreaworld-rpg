@@ -39,9 +39,13 @@ test('요일 마스크를 적용하고 출발 시각과 경유지 순서를 보�
 });
 
 test('봉양역 경유지 요약은 중복 정차를 합치고 운행하지 않는 요일을 제외한다', () => {
-  const monday = bongyangWaypoints(page, 1);
-  assert.equal(monday[0].name, '제천');
-  assert.ok(monday[0].count >= 8);
+  const monday = bongyangWaypoints(page, 1, 64);
+  // Three Cheongnyangni trains call at Deokso. Only 1601 and 1673
+  // continue beyond Jecheon, so its three terminating trains do not count.
+  assert.equal(monday[0].name, '덕소');
+  assert.equal(monday[0].count, 3);
+  assert.deepEqual(monday.filter(stop => stop.name === '제천').map(stop => stop.count), [2]);
+  assert.deepEqual(bongyangWaypoints(page, 0, 64).filter(stop => stop.name === '덕소').map(stop => stop.count), [2]);
   assert.equal(bongyangDepartures(page, 0).length, 8);
   const guide = bongyangGuide(page, 1, 3);
   assert.equal(guide.station.name, '봉양');
