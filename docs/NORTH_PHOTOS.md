@@ -1508,6 +1508,17 @@ Ray Cunningham's [2010 street photograph](https://www.flickr.com/photos/zaruka/4
 
 Three rows of windows, two tile patterns, the entrance, flower panels and clothing draw on the first photograph. Words other than the store name are substitutions. Heights, unseen faces, the centre of the ornament, trees, washing, poses and times are estimates. The scene adds exteriors and local figures only. No photos or satellite imagery are distributed.
 
+<a id="raksan"></a>
+### 락산 바닷마을 / Raksan coastal village
+
+[2015년 10월 동해안 어촌](https://www.flickr.com/photos/32681890%40N06/24809723155/) 사진에는 촬영 좌표가 없다. 바위와 해안선, 언덕, 철길의 배치를 비교해 [락산역](https://www.openstreetmap.org/node/1847114822)과 [방진역](https://www.openstreetmap.org/node/1847114887) 사이의 [평라선](https://www.openstreetmap.org/way/597558915) 아래 [주거지](https://www.openstreetmap.org/way/203984998)를 골랐다. 이 사진을 찍은 곳인지는 확인하지 못했다. ‘락산 바닷마을’은 남서쪽으로 약 2.4 km 떨어진 역에서 따온 게임 속 이름이다. 코페르니쿠스 GLO-30과 2026년 6월 2일 센티널 2호 영상은 경사와 물가, 바위 위치를 가늠하는 데 썼다.
+
+[라진 부근](https://www.flickr.com/photos/32681890%40N06/22586705398/)의 지붕과 안테나, [함흥에서 청진으로 가는 길](https://www.flickr.com/photos/21005841%40N04/21277966529/)과 [칠보산 부근 농가](https://www.flickr.com/photos/moreska/7105515609/)의 농작물과 담, [라선 앞바다](https://www.flickr.com/photos/zaruka/9247160191/)의 목선도 참고했다. [살림집](https://www.openstreetmap.org/way/508942204) 등 14동은 지도에 표시된 윤곽에, 5동은 기존 게임이 채워 넣은 자리에 맞췄다. 집과 겹치던 [골목](https://www.openstreetmap.org/way/242492662)과 [막다른 길](https://www.openstreetmap.org/way/242492663)은 연결점을 유지하며 굽은 구간과 끝을 조정했다. 기와 무늬와 높이, 담장과 출입구, 밭과 수확물, 배와 그물을 놓은 곳, 소파 블록과 바위의 모양은 추정했다.
+
+An [October 2015 photograph of an east coast fishing village](https://www.flickr.com/photos/32681890%40N06/24809723155/) has no coordinates. The offshore rock, coastline, slope and railway suggested a settlement below the Pyongra line between Raksan and Pangjin. The location of the photograph remains unconfirmed. The name in the game refers to the station about 2.4 km southwest. Copernicus GLO-30 and Sentinel-2 L2A scene S2C_52TEM_20260602_0_L2A informed the relief, shore and placement of the rock.
+
+The other photographs above show aerials near Rajin, crops and walls on the east coast and a boat off Rason. Fourteen buildings follow OpenStreetMap outlines and five use existing infill. The game adjusts two lane centre lines to clear the houses, retaining shared junctions. Roof patterns, heights, courtyard entrances, walls, planting, drying produce, the placement of the boat and net, wave breakers and the shape of the rock are interpretations. No photographs or satellite imagery ship with the game.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane

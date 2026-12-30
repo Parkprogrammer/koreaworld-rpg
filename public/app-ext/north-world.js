@@ -100,6 +100,7 @@ const songgokRoof=new URL('./north-songgok-block.js',import.meta.url).href;
 const sabongHomes=new URL('./north-sabong-block.js',import.meta.url).href;
 const munakRoof=new URL('./north-munak-block.js',import.meta.url).href;
 const tongchonRoof=new URL('./north-tongchon-block.js',import.meta.url).href;
+const raksanRoof=new URL('./north-raksan-block.js',import.meta.url).href;
 const shoreHomes=new URL('./north-rajin-homes.js',import.meta.url).href;
 const samjiyonHomes=new URL('./north-samjiyon.js',import.meta.url).href;
 const musanRoofs=new URL('./north-musan-market.js',import.meta.url).href;
@@ -326,6 +327,9 @@ export const munak={x:-58730.65,z:-404360.69,y:189,lat:41.2110308,angle:15.162};
 
 // Rounded shop corner on the town side of the Tongchon bridge.
 export const tongchon={x:80569.84,z:-153950.21,y:2.67,angle:37.45,lat:38.954064};
+
+// Coastal lane northeast of Raksan station on the Pyongra line.
+export const raksan={x:283210,z:-505700,y:7.4,angle:0,lat:42.124409};
 
 export const shoreYards={x:294359,z:-514192,angle:21.95,lat:42.201,y:5,clear:[
   [-.47,-11.9,122,14.4],[-.47,10.2,122,11.3],[105,-12.89,58,16.71],[105,10.94,58,12.84]
@@ -1000,6 +1004,7 @@ function siteGrades(sites) {
   sites.push(songgok);
   sites.push(munak);
   sites.push(tongchon);
+  sites.push(raksan);
   sites.push(rimhan);
   sites.push(onjong);
   sites.push(jangja);
@@ -1525,6 +1530,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     sabong: [41.75924044, 129.739042067, 178.524469, -0.029],
     munak: [41.210739149, 126.312237054, 44.5217444, -0.099],
     tongchon: [38.954053712, 127.890905768, 89.7498063, -0.24],
+    raksan: [42.123937584, 130.187073614, 56.4, -0.107],
     rimhanLane: [37.805698019, 126.637876091, -4.627, -0.102],
     manpoVillage: [41.110280446, 126.194694294, 150.2, -0.113],
     tanchonStation: [40.454127845, 128.905305779, 47.4892629, -0.211],
@@ -1614,6 +1620,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '청진 사봉 전차정류장' ? 'sabong'
       : name === '만포 문악동 농로' ? 'munak'
       : name === '통천 종합상점' ? 'tongchon'
+      : name === '락산 바닷마을' ? 'raksan'
       : name === '개성 림한리 살림집' ? 'rimhanLane'
       : name === '만포 강변마을' ? 'manpoVillage'
       : name === '해주려관' ? 'haejuHotel'
@@ -1896,6 +1903,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const sabongStop=streetDisplays([sabong],'north-sabong-stop.js',268,42);
   const munakYard=streetDisplays([munak],'north-munak-lane.js',248,43);
   const tongchonYard=streetDisplays([tongchon],'north-tongchon-lane.js',207,34);
+  const raksanYard=streetDisplays([raksan],'north-raksan-lane.js',246,41);
   const rimhanYards=streetDisplays([rimhanLane],'north-rimhan-courts.js',226,36);
   const bookWalk=streetDisplays([taebong],'north-reading-walk.js',180,22);
   const pavilion=streetDisplays([taebong],'north-taebong.js',180,22);
@@ -2277,6 +2285,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(atMunak)work.push(atMunak);
     const atTongchon=tongchonYard.refresh(x,z,collider);
     if(atTongchon)work.push(atTongchon);
+    const atRaksan=raksanYard.refresh(x,z,collider);
+    if(atRaksan)work.push(atRaksan);
     const yards=rimhanYards.refresh(x,z,collider);
     if(yards)work.push(yards);
     const reading=bookWalk.refresh(x,z,collider);
@@ -2524,6 +2534,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       sabongStop.release();
       munakYard.release();
       tongchonYard.release();
+      raksanYard.release();
       rimhanYards.release();
       bookWalk.release();
       pavilion.release();
@@ -2622,6 +2633,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if(tx===487&&tz===-931)return sabongHomes;
       if(tx===-118&&tz===-809)return munakRoof;
       if(tx===161&&tz===-308)return tongchonRoof;
+      if(tx===566&&tz===-1012)return raksanRoof;
       if(shopCells.has(tx*65536+tz))return shops;
       if(tx===-243 && tz===-452)return sinanjuHomes;
       if(tx===97 && (tz===-496 || tz===-497))return ryonphoHomes;
@@ -2722,6 +2734,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       sabongStop.current?.watch(treeSeason,light,pos);
       munakYard.current?.watch(treeSeason,light,pos);
       tongchonYard.current?.watch(treeSeason,light,pos);
+      raksanYard.current?.watch(treeSeason);
       rimhanYards.current?.watch(treeSeason);
       bookWalk.current?.watch(treeSeason);
       stationSquare.current?.watch(treeSeason,light,pos);
