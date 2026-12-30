@@ -6,7 +6,7 @@ import { createKit } from '../../interact/room-kit.js';
 export function guestRoom({ THREE, fit, opt }) {
   const W = 5, D = 6.6, H = 2.7;
   const kit = createKit(THREE, { W, D, H, low: opt.low, hour: opt.hour,
-    seed: fit.seed, floor: ['planks', '#b09476'], wall: ['paint', '#eee7dd'],
+    seed: fit.seed, grid: .35, floor: ['planks', '#b09476'], wall: ['paint', '#eee7dd'],
     ceil: ['paint', '#fffaf0'], level: 1.08, bounceTint: '#fff3e4' });
   const { box, glow } = kit, solid = [];
   const walnut = '#765340', brass = '#b39469', cotton = '#faf7ef';
@@ -37,26 +37,21 @@ export function guestRoom({ THREE, fit, opt }) {
   block(2.16, -1.35, .56, .73, 1.78, walnut);
   box(2.43, 1.43, -1.35, .06, .72, 1.27, '#242b35', 'metal');
   for (const x of [-2.12, 2.12]) box(x, 1.34, -3.19, .68, 2.57, .16, '#bda790', 'cloth');
-  // Additional low-cost furnishings keep the playable approximation legible while
-  // staying below the room's mobile geometry budget.
-  box(-.25, .05, -.05, 1.5, .03, 2.2, '#d7c3a6', 'cloth');
-  box(-.25, .18, -.05, .04, .26, 1.7, '#c8a77b', 'wood');
-  box(-.95, .52, 1.85, .72, .06, .42, '#e6d8c9', 'stone');
-  box(-.95, .74, 1.85, .04, .34, .46, '#9ab5b7', 'metal');
-  box(-.25, .52, 1.85, .72, .06, .42, '#e6d8c9', 'stone');
-  box(-.25, .74, 1.85, .04, .34, .46, '#9ab5b7', 'metal');
-  box(-1.62, .38, .55, .32, .08, .32, '#b39469', 'metal');
-  box(1.8, .58, -.25, .28, .08, .44, '#d8c4a9', 'wood');
-  box(1.8, .9, -.25, .04, .34, .5, '#c6d9d8', 'cloth');
-  box(1.2, .22, -.25, .55, .04, .3, '#8d6b52', 'wood');
-  box(-1.7, .34, -.85, .28, .08, .34, '#c6a47f', 'wood');
-  box(-1.7, .56, -.85, .04, .24, .38, '#f0e5d8', 'stone');
-  box(-2.3, .25, .1, .2, .05, .28, '#a67c52', 'wood');
-  box(-2.3, .42, .1, .03, .18, .3, '#e5d8c7', 'cloth');
-  box(.5, .06, -2.75, 1.2, .03, .5, '#bca58d', 'cloth');
-  box(.5, .2, -2.75, .04, .25, .35, '#d8c4a9', 'wood');
-  box(-.9, .12, 2.7, .6, .04, .2, '#c7b39a', 'wood');
-  box(-.9, .3, 2.7, .04, .3, .24, '#eadfd2', 'stone');
-  box(2.25, .16, 2.1, .25, .06, .25, '#9c7658', 'wood');
+  // Keep the right wall fixtures outside the doorway and the route to the tub.
+  const chrome = '#a0a9aa';
+  kit.tube([[2.3,.91,1.16],[2.3,1.09,1.16],[2.14,1.09,1.16],[2.14,1.05,1.16]],.018,chrome);
+  box(2.11,.922,1.16,.33,.026,.46,'#c7d7d5','stone');
+  kit.cyl(2.11,.937,1.16,.025,.005,chrome,'metal');
+  block(2.32,1.97,.19,.73,.42,cotton,'stone');
+  kit.lathe(2.06,0,1.97,[[.15,0],[.13,.17],[.21,.3],[.22,.41]],cotton,'stone');
+  kit.cyl(2.06,.425,1.97,.2,.03,cotton,'stone');
+  solid.push([1.84,1.75,2.28,2.19]);
+  kit.tube([[1.1,1.41,.64],[1.1,1.41,.76],[1.67,1.41,.76],[1.67,1.41,.64]],.013,chrome);
+  box(1.39,1.18,.76,.41,.46,.035,cotton,'cloth');
+  box(1.39,1.02,.78,.41,.022,.006,'#51686b','cloth');
+  glow(2.41,2.05,1.16,.04,.05,.64,'#fff3df',.85);
+  // A folding luggage bench opposite the bed, not in the centre aisle.
+  block(-1.92,.91,.84,.43,.54,walnut);
+  for (const x of [-2.2,-1.92,-1.64]) box(x,.44,.91,.07,.02,.54,'#564539','leather');
   return { kit, W, D, H, c1:walnut, solid, seats:[], spots:[], counter:[], cast:[] };
 }
