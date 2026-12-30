@@ -17,10 +17,10 @@ export const scenery = {
   'hyundai-seoul': [400, () => import('../nature/hyundai-seoul.js')],
   seonyudo: [700, () => import('../nature/seonyudo.js')],
   ttukseom: [1100, () => import('../nature/ttukseom.js')],
-  seoulsup: [840, () => import('../nature/seoulsup.js')],
+  seoulsup: [890, () => import('../nature/seoulsup.js')],
   // The low-detail stands share the Seoul Forest anchor. The grove
   // at the edge of the park can still be visible 1,982 m from it on approach,
-  // and the waterworks museum 2,342 m.
+  // and the waterworks museum 2,341 m.
   'seoulsup-far': [2390, () => import('../nature/seoulsup-far.js'), 'seoulsup'],
   // Community centre, lakeside toilets, waterworks museum and two shelters
   'seoulsup-halls': [1130, () => import('../nature/seoulsup-halls.js'), 'seoulsup'],
