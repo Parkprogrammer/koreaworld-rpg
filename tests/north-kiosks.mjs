@@ -70,6 +70,8 @@ import { createScenery as kowonCourt } from '../public/app-ext/north-kowon-activ
 import { unhung } from '../public/app-ext/north-world.js';
 import { createScenery as unhungView } from '../public/app-ext/north-unhung-nursery.js';
 import { createScenery as unhungStock } from '../public/app-ext/north-unhung-stock.js';
+import { myongsasimni } from '../public/app-ext/north-world.js';
+import { createScenery as myongsasimniView } from '../public/app-ext/north-myongsasimni-concourse.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -249,6 +251,7 @@ try{
   points.push([chilbo.x,chilbo.z],[chilbo.x-71,chilbo.z+171],[chilbo.x+86,chilbo.z-155]);
   points.push([kowon.x,kowon.z],[kowon.x-99,kowon.z-25],[kowon.x+126,kowon.z-16]);
   points.push([unhung.x,unhung.z],[unhung.x-154,unhung.z-132],[unhung.x+304,unhung.z+111],[unhung.x+83,unhung.z-166]);
+  points.push([myongsasimni.x,myongsasimni.z],[myongsasimni.x-87,myongsasimni.z-176],[myongsasimni.x+107,myongsasimni.z+186]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -5801,6 +5804,92 @@ try{
       assert.equal(foot(a,b),undefined);
       console.log('[PASS] Unhung stock, water, doors and release',tris,'triangles',bytes,'bytes');
     }finally{restore('__game',before);restore('matchMedia',media);}
+  }
+  // Myongsasimni. Approach from the existing road, use the hall
+  // and both staircases and walk each platform to its ends.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='원산 명사십리역');
+    assert.equal(place?.en,'Myongsasimni Station, Wonsan');
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X-44641.52166,Z+175999.33438)<.075);
+    assert.ok(Math.cos(Math.atan2(-59.90911,-8.66159)+yaw)>.999);
+    const {x,z,y,angle}=myongsasimni,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    let hour=11;
+    const old=globalThis.__game;
+    globalThis.__game={clockH:()=>hour};
+    try{
+      const view=myongsasimniView({T,scene,collider,sites:[myongsasimni],terrain:n.terrain});
+      await view.ready;
+      const mesh=scene.getObjectByName('KP Myongsasimni concourse');
+      const g=mesh.geometry,mat=mesh.material,light=mat.emissiveMap;
+      const cost=measure(mesh,true,false,true),foot=view.surface.floor;
+      const bytes=cost.bytes+Math.ceil(light.image.width*light.image.height*16/3);
+      assert.ok(cost.tris<44800&&bytes<1870000);
+      assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+      let count=0;
+      assert.match(n.walls(89,-352),/north-myongsasimni-block\.js$/);
+      function visit(a,b,m,n){
+        let prev;
+        const steps=Math.ceil(Math.hypot(m-a,n-b)/.116);
+        for(let i=0;i<=steps;i++){
+          const [x,z]=at(a+(m-a)*i/steps,b+(n-b)*i/steps);
+          const ground=surfaceAt(x,z),h=foot(x,z)??ground;
+          assert.ok(Number.isFinite(h)&&h>=ground-.013);
+          if(prev!=null)assert.ok(Math.abs(prev-h)<.167);
+          assert.ok(!collider.push({x,z},.36,h+.43));
+          prev=h;count++;
+        }
+      }
+      visit(25,81,25,23.5);
+      visit(0,80,0,-17.53);
+      visit(-13.643,24.381,13.643,24.381);
+      visit(-16.11,-11.18,16.11,-11.18);
+      for(const u of [-10.8,10.8]){
+        visit(u,10.119,u,-9.37);
+        assert.ok(Math.abs(foot(...at(u,-6.83))-y-4.193)<.009);
+      }
+      for(const v of [-16.24,-32.74,-36.13,-55.33,-61.56])visit(-154,v,154,v);
+      for(const [u,v]of [[-6.878,22.661],[10.4,26],[33.14,68.101],[51.37,51.581],[46.31,8.563]]){
+        const [x,z]=at(u,v);
+        assert.ok(collider.push({x,z},.36,y+.48));
+      }
+      view.watch({k:'bare'},21);
+      const cut=g.drawRange.count;
+      assert.ok(cut<g.index.count&&mat.emissiveIntensity>.4);
+      const {position:p,uv}=g.attributes,start=g.index.getX(cut-30*6);
+      function digits(){
+        const seen=[];
+        for(let i=0;i<4;i++){
+          let mask=0;
+          for(let j=0;j<7;j++){
+            if(uv.getY(start+8+28*i+4*j)>.13)mask|=1<<j;
+          }
+          seen.push(mask);
+        }
+        return seen;
+      }
+      assert.deepEqual(digits(),[6,6,63,63]);
+      hour=15.25;view.watch({k:'summer'},12);
+      assert.equal(g.drawRange.count,g.index.count);
+      assert.deepEqual(digits(),[6,109,6,109]);
+      const [a,b]=[p.getX(start+6)*mesh.scale.x,p.getY(start+6)*mesh.scale.y];
+      assert.ok(Math.abs(a-47.943)<.008&&Math.abs(b-22.864)<.008);
+      const versions=[p.version,uv.version];
+      hour+=.01;view.watch({k:'summer'},12);
+      assert.deepEqual([p.version,uv.version],versions);
+      hour=0;view.watch({k:'bare'},20);
+      assert.deepEqual(digits(),[63,63,63,63]);
+      let gone=0;
+      light.addEventListener('dispose',()=>gone++);
+      view.dispose();view.dispose();
+      assert.equal(gone,1);assert.equal(cost.getReleased(),3);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(X,Z),undefined);
+      console.log('[PASS] Myongsasimni platforms, clock, plaza, winter cut and release',cost.tris,'triangles',bytes,'bytes',count,'steps');
+    }finally{
+      if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
+    }
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.
