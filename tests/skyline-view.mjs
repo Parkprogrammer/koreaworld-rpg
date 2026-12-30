@@ -57,6 +57,7 @@ const count = check(0, 280, 0, 0, -.1);
 check(.002, 280, 0, .00001, -.1);
 assert.equal(draw.instanceMatrix.version, 1, 'a tiny head movement must reuse the previous upload');
 assert.equal(draw.instanceColor.version, 1);
+for (const a of [draw.instanceMatrix, draw.instanceColor]) assert.equal(a.usage, T.DynamicDrawUsage);
 for (const turn of [1.1, 3.12, -.03, .75, -.75, 0]) check(0, 280, 0, turn, -.1);
 for (let tx = -2; tx < 3; tx++) for (let tz = -5; tz < 2; tz++) setChunkMasked(tx, tz, true);
 const v = draw.instanceColor.version;
@@ -95,7 +96,12 @@ const dense = new T.Scene(), towers = Array.from({length:810}, (_,i) => ({
 const district = buildHLODMesh(dense, encodeHLOD(towers)), start = district.mesh.instanceMatrix.array.slice();
 for (const [tx, hide] of [[0,true],[1,true],[2,true],[1,false],[0,false],[1,true],[2,false],[0,true],[0,false],[1,false]]) {
   district.setChunkMasked(tx,0,hide);
-  dense.onBeforeRender(null,dense,new T.ArrayCamera());
+  dense.onBeforeRender({isWebGPURenderer:true},dense,new T.ArrayCamera());
+  const page = dense.children[0];
+  for (const a of [page.instanceMatrix, page.instanceColor]) {
+    assert.notEqual(a.usage, T.DynamicDrawUsage, 'WebGPU uploads only changed skyline slots');
+    assert.equal(a.keepsArray, true);
+  }
   const mat = dense.children[0].instanceMatrix.array;
   for (let i=0; i<towers.length; i++) for (const k of [0,2,5,8,10]) {
     const j=i*16+k;

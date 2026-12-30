@@ -165,4 +165,29 @@ assert.ok(along(-.2) && along(79));
 assert.ok(!along(81) && !along(1) && along(-.2));
 city.update({x:22000,z:22000},true,Infinity);
 assert.ok(!sources().includes(hidden[0]));
+// On WebGPU a dynamic attribute is sent every pass, even without a
+// new version. A stationary scene should not keep sending the city.
+const gpuScene=new Scene(), backdrop={mat:skyline.mat,isMasked:()=>false};
+const tile=new Uint8Array([0,0,1,0,10,0,20,0,9,7,14,0,0]);
+const blocks=nightBuildings(gpuScene,backdrop,tile.buffer,()=>0,{THREE,planes,ROOF_PALETTE,CHUNK_SIZE});
+blocks.update({x:0,z:0},true,Infinity);
+const show=()=>gpuScene.onBeforeRender({isWebGPURenderer:true},gpuScene,{isArrayCamera:true});
+show();
+const [gpuPage]=blocks.root.children;
+const attrs=[gpuPage.instanceMatrix,gpuPage.instanceColor];
+for (const a of attrs) {
+  assert.notEqual(a.usage,THREE.DynamicDrawUsage);
+  assert.equal(a.keepsArray,true);
+  assert.ok(a.version>0);
+}
+const first=attrs.map(a=>a.version);
+show();
+assert.deepEqual(attrs.map(a=>a.version),first);
+backdrop.onMask(0,0,true);
+show();
+assert.equal(gpuPage.count,0);
+backdrop.onMask(0,0,false);
+show();
+assert.equal(gpuPage.count,1);
+assert.ok(attrs.every((a,i)=>a.version>first[i]));
 console.log('Night buildings, local instances, masking and eviction passed',total);

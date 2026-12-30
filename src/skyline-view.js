@@ -48,8 +48,10 @@ export function skylineView(scene, blocks, night) {
   }
 
   const draw = new THREE.InstancedMesh(blocks.geometry, blocks.material, 0);
-  const mat = draw.instanceMatrix = blocks.instanceMatrix.clone().setUsage(THREE.DynamicDrawUsage);
-  const rgb = draw.instanceColor = blocks.instanceColor.clone().setUsage(THREE.DynamicDrawUsage);
+  // Every visible group is copied on its first appearance. The draw
+  // starts empty, so it needs no second copy of the whole source city.
+  const mat = draw.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(16 * n), 16);
+  const rgb = draw.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
   for (const attr of [mat, rgb]) { attr.onUpload(() => attr.clearUpdateRanges()); attr.keepsArray = true; }
   draw.name = 'seoul-skyline';
   draw.frustumCulled = false;
@@ -61,13 +63,22 @@ export function skylineView(scene, blocks, night) {
   };
   scene.add(draw);
   const before = scene.onBeforeRender;
-  let dirty = false;
+  let dirty = false, first = true;
   // Runs after the shell upload (which can mask a block) and before Three
   // submits the instance attributes. An object callback would be a frame late.
   scene.onBeforeRender = function (renderer, s, cam) {
     before.apply(this, arguments);
     draw.visible = blocks.visible;
     if (!draw.visible || !draw.layers.test(cam.layers)) return;
+    // Keep the WebGL driver hint. On WebGPU it forces another upload
+    // every pass, even if neither the camera nor the tile masks moved.
+    if (first) {
+      first = false;
+      if (!renderer?.isWebGPURenderer) {
+        mat.setUsage(THREE.DynamicDrawUsage);
+        rgb.setUsage(THREE.DynamicDrawUsage);
+      }
+    }
     const P = !cam.isArrayCamera && planes(cam, draw.matrixWorld);
     // Keep a narrow fringe around the view. Test the exact current frustum
     // every frame, including camera cuts, but avoid shifting thousands of

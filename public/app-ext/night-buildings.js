@@ -54,8 +54,11 @@ export function nightBuildings(scene, skyline, buffer, heightAt, { THREE, planes
             const draw=batch(capacity);
             draw.frustumCulled=false;
             for (const a of [draw.instanceMatrix,draw.instanceColor]) {
-              a.setUsage(THREE.DynamicDrawUsage);
+              // WebGPU resends dynamic attributes every pass. Edits
+              // below already advance the version and mark each range.
+              if (!renderer?.isWebGPURenderer) a.setUsage(THREE.DynamicDrawUsage);
               a.onUpload(()=>a.clearUpdateRanges());
+              a.keepsArray=true;
             }
             pages.push(draw);
             root.add(draw);
