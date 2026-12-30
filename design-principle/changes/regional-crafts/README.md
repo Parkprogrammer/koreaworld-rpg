@@ -1,7 +1,7 @@
 # 공예 여행 화면 비교 / Craft trail review
 
 - Before `6a4ab3d33aba6e30a37c34d7a6c7d6059990d7b2`
-- After `50eebf9d9182ba3d8cacc98d588de2548ec3fbdb`
+- After `ef958b9c09928a03307bb5d5944e974e9f906389`
 - PC 1280 × 720, touch 390 × 844, Korean, DPR 1, 2026-10-14 11:00 KST.
 
 게임 공방 모듈을 두 커밋에서 직접 불러와 똑같은 위치와 입력 조건으로 비교했습니다. 기존 버전에는 작업창이 없어 Before에는 배경만 보입니다. 도자기, 베틀, 한지와 염색, 채상, 징, 장독길, 그릇 카드, 작품장과 길안내를 확인합니다. 각 폴더의 before, after, diff PNG를 함께 봅니다.

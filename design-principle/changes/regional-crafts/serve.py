@@ -18,7 +18,7 @@ class Server(BaseHTTPRequestHandler):
   self.send_header('Content-Type',(mimetypes.guess_type(self.path)[0] or 'text/html')+';charset=utf-8')
   self.end_headers()
   self.wfile.write(x)
-for port,rev in [(18571,'6a4ab3d33aba6e30a37c34d7a6c7d6059990d7b2'),(18572,'50eebf9d9182ba3d8cacc98d588de2548ec3fbdb')]:
+for port,rev in [(18571,'6a4ab3d33aba6e30a37c34d7a6c7d6059990d7b2'),(18572,'ef958b9c09928a03307bb5d5944e974e9f906389')]:
  s=ThreadingHTTPServer(('127.0.0.1',port),Server)
  s.rev=rev
  if port==18571:threading.Thread(target=s.serve_forever,daemon=True).start()
