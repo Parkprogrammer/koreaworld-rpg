@@ -20,6 +20,17 @@ export function visitLinks(encoded, origin, count, visit) {
   }
 }
 
+// Decode just the selected arrival's outgoing row. A missing or damaged
+// optional row is not proof of a one-way trip. Keep the outward ride usable.
+export function noDirectReturn(places, { from, to, returnRow }) {
+  if (typeof returnRow !== 'string' || Boolean(returnRow) !== Boolean(places[to][3])) return false;
+  let found = false;
+  try {
+    visitLinks(returnRow, to, places.length, id => { if (id === from) found = true; });
+  } catch { return false; }
+  return !found;
+}
+
 const compare = (a, b) => a.total - b.total || a.start - b.start || a.from - b.from || a.to - b.to;
 
 // Rank access to the stops, never an inferred travel time. Retain only the

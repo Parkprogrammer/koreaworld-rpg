@@ -32,7 +32,10 @@ export function preparePack(pack, id, project, fromJSON = false) {
     const x = position[0], z = position[1];
     // JSON platforms with the standard fields can store the projected point
     // in the object itself. Keep additional fields on extended stop records.
-    if (s.id !== undefined && Object.keys(s).length === (shelter === undefined ? 4 : 5)) {
+    // Count plain JSON fields without allocating a key array per stop.
+    let fields = 0;
+    for (const _ in s) fields++;
+    if (s.id !== undefined && fields === (shelter === undefined ? 4 : 5)) {
       const { id, name, lat, lon } = s;
       return shelter === undefined ? { id, name, lat, lon, x, z, index }
         : { id, name, lat, lon, shelter, x, z, index };
@@ -40,7 +43,12 @@ export function preparePack(pack, id, project, fromJSON = false) {
     return { ...s, x, z, index };
   });
   for (const r of pack.routes) {
-    if (r.stops.length < 2 || r.stops.some(i => !Number.isInteger(i) || !stops[i])) throw Error('Invalid sequence');
+    const sequence = r.stops;
+    if (sequence.length < 2) throw Error('Invalid sequence');
+    for (let j = 0; j < sequence.length; j++) {
+      const i = sequence[j];
+      if (!Number.isInteger(i) || !stops[i]) throw Error('Invalid sequence');
+    }
   }
   if (pack.shortTurns) {
     const { shortTurns, ...area } = pack;
@@ -122,7 +130,7 @@ export async function localBoards(p, load, radius = LOCAL_RADIUS) {
 }
 
 export function hubType(name) {
-  if (/여객선|선착장|페리|항구|항여객|항구입구|연안부두/.test(name)) return 'port';
+  if (/여객선|선착장|페리(?!움)|크루즈\s*터미널|도선장|항구|항여객|항구입구|연안부두/.test(name)) return 'port';
   if (/터미널|정류소.*시외|버스공용|버스공동|버스정류장.*시외/.test(name)) return 'coach';
   if (/기차역|철도역|역(앞|광장|입구|후문|동문|서문|환승|[.(\s]|$)/.test(name) && !/지역|구역|방역|해역/.test(name)) return 'rail';
   return null;

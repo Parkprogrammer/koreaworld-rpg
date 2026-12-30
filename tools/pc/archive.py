@@ -160,7 +160,7 @@ def unreal(arc):
     guide(arc, source)
     for sub in ("BuildTools", "Source", "Config"):
         for file in sorted((source / sub).rglob("*")):
-            if file.suffix in {".h", ".cpp", ".cs", ".py", ".ini"} or file.name == "skips.mjs":
+            if file.suffix in {".h", ".cpp", ".cs", ".py", ".ini"} or file.name in ("skips.mjs", "graphics.json"):
                 arc.add(source, file.relative_to(source).as_posix())
     pack = OUT / "pc-ue"
     arc.add(pack, "Unreal/World.json", "Inputs/Unreal/World.json")

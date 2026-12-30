@@ -1,5 +1,5 @@
 import {cabinPrompt,seatPlan,targetSeat} from './seats.js';
-import {settleTicket,seatByLabel} from './seat-allocation.js';
+import {seatByLabel} from './seat-allocation.js';
 import {scanSeconds,beltSeconds,claimLine} from './checkpoint.js';
 import {cabinLength,aisle} from './cabin.js';
 import {bagReceipt,clock,schedule,standSchedule,departure,passengerTrip,itinerary,flightRoom,terminalSlot} from './service.js';
@@ -74,7 +74,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
   let inside, ticket, flight, passenger, reservation, run, pilot, left=null;
   let cabinRow;
   let screened=false,checking=0,arrival=false;
-  let leavingHall=false,claimTag,arrivalSlot;
+  let leavingHall=false,claimTag,arrivalSlot,arrivalTrip;
   const current=(t,ms=time.now())=>schedule(field,t,ms);
   const checkIn=regionalCheckIn(time);
   const seatLabel=(t,st)=>t.hub?st.airTrip?.seat:checkIn.seat;
@@ -132,7 +132,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
       inside.indicators.pass=null;
       inside.indicators.reclaim=inside.indicators.arrival=false;
     }
-    claimTag=arrivalSlot=undefined;
+    claimTag=arrivalSlot=arrivalTrip=undefined;
     leaveCabin();
     cancelPilot();
     if(passenger)passenger.hallEye=false;
@@ -173,7 +173,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
         const seats=st.airCabin;
         // Whoever is still standing takes the seat printed on the boarding pass.
         const label=!manual&&!seats?.mine&&seatLabel(t,st);
-        const assigned=label&&settleTicket(seats,label);
+        const spot=!manual&&{x:d-stand.d,z:elbow-k};
+        const assigned=!manual&&seats?.depart(spot,label);
         if(assigned&&assigned.label!==label)
           toast(sign('기존 좌석이 사용 중이라 {0}석으로 변경했습니다.').replace('{0}',assigned.label));
         const bagTag=checkIn.tag;
@@ -188,8 +189,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
           manual.start(booking,stand,seats);
         }
         else {
-          // Take the seat nearest to where the passenger is standing.
-          st.airRide=passengerTrip(st,field,t,booking,toast,time,{x:d-stand.d,z:elbow-k},seats,bagTag);
+          st.airRide=passengerTrip(st,field,t,booking,toast,time,spot,seats,bagTag);
           st.hallEye=true;
           toast(sign('탑승교를 분리합니다. 곧 출발합니다.'));
         }
@@ -302,7 +302,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     p.x=t.x+along*t.u-z*t.v;
     p.z=t.z+along*t.v+z*t.u;
     // Back at the wall of a big terminal: hub-walk.js takes the next step.
-    if(t.hub && z>-18.4){left={t,arrived:arrival,slot:arrivalSlot};clear();st.hallEye=true;return field.y+t.deck;}
+    if(t.hub && z>-18.4){left={t,arrived:arrival,slot:arrivalSlot,trip:arrivalTrip};clear();st.hallEye=true;return field.y+t.deck;}
     if(z>scanLine+.8 && screened){screened=false;checking=0;}
     if(!t.hub&&!screened&&!arrival)checkIn.scan(x,z,dt,current,t,toast,st.airCrew?.id);
     // A long diagonal step may already have rounded the bend. Only the
@@ -437,6 +437,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     // Keep the incoming flight through the bridge walk. The stand itself
     // is already following the next departure, not the arriving aircraft.
     arrivalSlot=slot;
+    if(t.hub)arrivalTrip=trip;
     inside=reservation.stand;
     reservation=null;
     detach(inside,false);

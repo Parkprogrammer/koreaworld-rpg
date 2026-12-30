@@ -175,6 +175,44 @@ for (const checked of [false, true]) {
   assert.equal(desk.pass.to, next.dest.code);
   assert.equal(desk.tag, tag ?? null);
   assert.match(desk.seat, /C$/);
+
+  // A fresh kiosk visit can fit entirely inside the reopened window.
+  // Yeosu alternates destinations, so two slots back even the city matches.
+  const ticket = desk.pass, saved = {...ticket};
+  messages.length = 0;
+  now = cutoff - 1000;
+  visit(-kioskX, kioskZ + .8, 16);
+  assert.equal(desk.pass, ticket);
+  assert.deepEqual(desk.pass, saved);
+  for (const back of [1, 2, 0]) {
+    now = back ? cutoff - (back - 1) * period * 1000 - 1 : (next.start + opens) * 1000;
+    const departure = current(t);
+    assert.ok(departure.open);
+    assert.equal(departure.dest.code === ticket.to, back !== 1);
+    assert.equal(desk.validate(departure, text => messages.push(text)), back === 0,
+      'only board the original departure after the clock recovers');
+    assert.deepEqual(desk.pass, saved);
+  }
+  assert.ok(!messages.some(text => text.includes('돌려받')));
+
+  // Correct the clock on first contact with a tagged bag, or on the
+  // final frame of a new drop. Neither belongs to the earlier departure.
+  messages.length = reads = 0;
+  if (!checked) visit(bagDropX, 13.4, 15);
+  now = cutoff - 1;
+  visit(bagDropX, 13.4, 1);
+  assert.equal(desk.pass, ticket);
+  assert.equal(desk.tag, tag ?? null);
+  visit(bagDropX, 13.4, 20);
+  assert.equal(desk.tag, tag ?? null, 'no automatic bag transfer after a clock correction');
+  assert.ok(!messages.some(text => text.includes('돌려받')));
+  assert.equal(reads, 0, 'no timetable polling at the bag counter');
+  visit(0, 17, 1);
+  visit(-bagDropX, 13.4, 16);
+  assert.equal(reads, 1, 'read only the printed slot after the clock recovers');
+  assert.equal(desk.pass, ticket);
+  assert.match(desk.tag, /^KO\d{6}$/);
+  if (checked) assert.equal(desk.tag, tag);
 }
 
 // Unlike a suspended scan, walking back to the kiosk after closure is

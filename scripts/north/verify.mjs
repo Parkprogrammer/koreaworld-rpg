@@ -25,6 +25,13 @@ import { pasture } from '../../public/app-ext/north-world.js';
 import { pukan } from '../../public/app-ext/north-world.js';
 import { ragwon } from '../../public/app-ext/north-world.js';
 import { pujon } from '../../public/app-ext/north-world.js';
+import { hyoksin } from '../../public/app-ext/north-world.js';
+import { jangja } from '../../public/app-ext/north-world.js';
+import { onjong } from '../../public/app-ext/north-world.js';
+import { tungam } from '../../public/app-ext/north-world.js';
+import { insam } from '../../public/app-ext/north-world.js';
+import { kumgol } from '../../public/app-ext/north-world.js';
+import { chilbo } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1511,6 +1518,13 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...pukan,key:'pukan'},
   {...ragwon,key:'ragwon'},
   {...pujon,key:'pujon'},
+  {...hyoksin,key:'hyoksin'},
+  {...jangja,key:'jangja'},
+  {...onjong,key:'onjong'},
+  {...tungam,key:'tungam'},
+  {...insam,key:'insam'},
+  {...kumgol,key:'kumgol'},
+  {...chilbo,key:'chilbo'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -4724,6 +4738,239 @@ for(const p of heritage) {
     assert.ok(!team.parent&&!row.parent);
     assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
     assert.equal(local.deck(pos.x,pos.z),undefined);
+  }
+  displayHour=saved;
+}
+
+// Keep the dial ticking after the flags go away. Reload the apron.
+{
+  const {x,z}=hyoksin,pos={x:x-14,z:z-24};
+  const name='KP Hyoksin entrance',moving='KP Hyoksin clock';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  const saved=displayHour;
+  for(const hour of [7,8]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    local.vehicles.frame(400,pos);
+    const row=scene.getObjectByName(name),team=scene.getObjectByName(moving);
+    assert.ok(team?.geometry.drawRange.count>150&&row&&!row.material.emissiveIntensity);
+    const summer=row.geometry.drawRange.count;
+    const floor=local.deck(pos.x,pos.z);
+    assert.ok(floor>5&&floor<13);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(900,pos);
+    assert.ok(team.geometry.drawRange.count===150);
+    assert.ok(row.geometry.drawRange.count<summer&&row.material.emissiveIntensity>0);
+    await local.prime(0,0,collider);
+    assert.ok(!team.parent&&!row.parent);
+    assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+    assert.equal(local.deck(pos.x,pos.z),undefined);
+  }
+  displayHour=saved;
+}
+
+// Reload the landing, including its treads and hours.
+{
+  const {x,z,angle}=jangja,r=angle*Math.PI/180;
+  const pos={x:x+4.34*Math.cos(r)-72.31*Math.sin(r),z:z+4.34*Math.sin(r)+72.31*Math.cos(r)};
+  const name='KP Jangja landing',moving='KP Jangja tea';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  const saved=displayHour;
+  for(const hour of [11,13]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    local.vehicles.frame(400,pos);
+    const row=scene.getObjectByName(name),team=scene.getObjectByName(moving);
+    assert.ok(team?.visible&&row&&!row.material.emissiveIntensity);
+    const summer=row.geometry.drawRange.count;
+    const floor=local.deck(pos.x,pos.z);
+    assert.ok(Math.abs(floor-277.71)<.001);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(900,pos);
+    assert.ok(!team.visible);
+    assert.ok(row.geometry.drawRange.count<summer&&row.material.emissiveIntensity>0);
+    await local.prime(0,0,collider);
+    assert.ok(!team.parent&&!row.parent);
+    assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+    assert.equal(local.deck(pos.x,pos.z),undefined);
+  }
+  displayHour=saved;
+}
+
+// Visit the moving courtyard twice, including a cancelled load.
+{
+  const {x,z}=onjong;
+  const pos={x:-13880.893,z:-181756.305};
+  const name='KP Onjong lane',moving='KP Onjong welcome';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  const saved=displayHour;
+  for(const hour of [11,13]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    local.vehicles.frame(400,pos);
+    const row=scene.getObjectByName(name),team=scene.getObjectByName(moving);
+    assert.ok(team?.visible&&row&&!row.material.emissiveIntensity);
+    const summer=row.geometry.drawRange.count;
+    const floor=local.deck(pos.x,pos.z);
+    assert.ok(floor>321&&floor<323);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(900,pos);
+    assert.ok(!team.visible);
+    assert.ok(row.geometry.drawRange.count<summer&&row.material.emissiveIntensity>0);
+    await local.prime(0,0,collider);
+    assert.ok(!team.parent&&!row.parent);
+    assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+    assert.equal(local.deck(pos.x,pos.z),undefined);
+  }
+  displayHour=saved;
+}
+
+// Visit the hill twice, including a cancelled load.
+{
+  const {x,z}=tungam;
+  const pos={x:-143281.95442,z:-17834.5702};
+  const name='KP Tungam tea',moving='KP Tungam pickers';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  const saved=displayHour;
+  for(const hour of [11,13]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    local.vehicles.frame(400,pos);
+    const row=scene.getObjectByName(name),team=scene.getObjectByName(moving);
+    assert.ok(team?.visible&&row);
+    const summer=row.geometry.drawRange.count;
+    const floor=local.deck(pos.x,pos.z);
+    assert.ok(floor>8&&floor<9);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(900,pos);
+    assert.ok(!team.visible);
+    assert.ok(row.geometry.drawRange.count<summer);
+    await local.prime(0,0,collider);
+    assert.ok(!team.parent&&!row.parent);
+    assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+    assert.equal(local.deck(pos.x,pos.z),undefined);
+  }
+  displayHour=saved;
+}
+
+// Visit the field twice, including a cancelled load.
+{
+  const {x,z}=insam;
+  const pos={x:-35845.84283,z:-47149.63001};
+  const name='KP Kaesong ginseng',moving='KP Insam growers';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  const saved=displayHour;
+  for(const hour of [11,13]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    local.vehicles.frame(400,pos);
+    const row=scene.getObjectByName(name),team=scene.getObjectByName(moving);
+    assert.ok(team?.visible&&row);
+    const summer=row.geometry.drawRange.count;
+    const floor=local.deck(pos.x,pos.z);
+    assert.ok(floor>52&&floor<54);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(900,pos);
+    assert.ok(!team.visible);
+    assert.ok(row.geometry.drawRange.count<summer);
+    await local.prime(0,0,collider);
+    assert.ok(!team.parent&&!row.parent);
+    assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+    assert.equal(local.deck(pos.x,pos.z),undefined);
+  }
+  displayHour=saved;
+}
+
+// Visit the hillside twice, including a cancelled load.
+{
+  const {x,z}=kumgol;
+  const pos={x:162196.58447,z:-373096.94356};
+  const name='KP Kumgol terraces',moving='KP Kumgol street';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  const saved=displayHour;
+  for(const hour of [11,13]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    local.vehicles.frame(400,pos);
+    const row=scene.getObjectByName(name),team=scene.getObjectByName(moving);
+    assert.ok(team?.visible&&row);
+    const summer=row.geometry.drawRange.count;
+    const floor=local.deck(162204.802,-373106.50422);
+    assert.ok(floor>633&&floor<635);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(900,pos);
+    assert.ok(!team.visible);
+    assert.ok(row.geometry.drawRange.count>summer);
+    await local.prime(0,0,collider);
+    assert.ok(!team.parent&&!row.parent);
+    assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+    assert.equal(local.deck(162204.802,-373106.50422),undefined);
+  }
+  displayHour=saved;
+}
+
+// Cancel the approach from the coast. Revisit after the first
+// request resolves and make sure the lodging stairs retire too.
+{
+  const {x,z}=chilbo,pos={x:241684.33802,z:-384639.02228};
+  const name='KP Chilbo lodging',landing=[241661.57722,-384647.06812];
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour;
+  for(const hour of [11,13]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    const row=scene.getObjectByName(name);
+    assert.ok(row);
+    const summer=row.geometry.drawRange.count;
+    assert.ok(Math.abs(local.deck(...landing)-7.81)<.016);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    assert.ok(row.geometry.drawRange.count<summer);
+    assert.ok(row.material.emissiveIntensity>.4);
+    await local.prime(0,0,collider);
+    assert.ok(!row.parent&&!scene.getObjectByName(name));
+    assert.equal(local.deck(...landing),undefined);
   }
   displayHour=saved;
 }

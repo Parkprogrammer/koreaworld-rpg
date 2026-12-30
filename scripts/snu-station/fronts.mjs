@@ -5,7 +5,7 @@
 //   node scripts/snu-station/fronts.mjs --list AREA WALLS.json   walls of an area with their shops, and what stands there now
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { HOODS, KINDS, LAMPS, OUT, S, WINDOWS, rnd } from '../../public/props-ext/storefront-kit.js';
+import { FITTINGS, HOODS, KINDS, LAMPS, OUT, S, WINDOWS, rnd } from '../../public/props-ext/storefront-kit.js';
 import { DISTRICTS, FILES } from '../../public/props-ext/storefronts.js';
 import { LINE } from '../../public/props-ext/sharosu-gil.js';
 import { areaOf as jongnoArea } from '../jongno/areas.mjs';
@@ -32,9 +32,9 @@ function first(x, z) {
   if (placeOf(DISTRICTS[d].files[0]) === 'konkuk') return 'konkuk-' + konkukArea(x, z); // round Konkuk Univ. Station: scripts/konkuk/README.md
   if (DISTRICTS[d].files[0] === 'seongsu-station') return 'seongsu-' + seongsuArea(x, z); // round Seongsu Station: scripts/seongsu/README.md
   if (placeOf(DISTRICTS[d].files[0]) === 'itaewon') return 'itaewon-' + itaewonArea(x, z); // round Itaewon Station: scripts/itaewon/README.md
-  if (d === 3) return 'gangnam-' + gangnamArea(x, z); // round Gangnam Station: scripts/gangnam/README.md
+  if (placeOf(DISTRICTS[d].files[0]) === 'gangnam') return 'gangnam-' + gangnamArea(x, z); // round Gangnam Station: scripts/gangnam/README.md
   if (DISTRICTS[d].files[0] === 'myeongdong') return 'myeongdong'; // one area, inside the corner of the Jongno box that has no fronts
-  if (d === 5) return z > 1240 + (x < -3625 ? .42 : -.3) * (x + 3625) ? 'sinchon-south' : Math.abs(x + 3627) < 40 ? 'sinchon-yonsei' : 'sinchon-myeongmul'; // Sinchon: south of Sinchon-ro, both sides of Yonsei-ro, the alleys
+  if (placeOf(DISTRICTS[d].files[0]) === 'sinchon') return z > 1240 + (x < -3625 ? .42 : -.3) * (x + 3625) ? 'sinchon-south' : Math.abs(x + 3627) < 40 ? 'sinchon-yonsei' : 'sinchon-myeongmul'; // Sinchon: south of Sinchon-ro, both sides of Yonsei-ro, the alleys
   if (d === 2) { const a = jongnoArea(x, z); return a ? 'jongno-' + a : x >= 930 && z >= -300 ? 'jongno-euljiro' : null; } // round Nakwon Arcade: scripts/jongno/README.md. Euljiro 3-ga to 5-ga lies south of it
   if (d === 1) { // Hongdae: the Red Road with its plaza, then all other streets of the box, north and south of the middle of the street
     const r = toLine(RED_ROAD, x, z);
@@ -99,7 +99,7 @@ export function draft(w) {
   });
 }
 
-const HEX = /^#[0-9a-f]{6}$/i, FIELD = { k: v => v in KINDS, wall: v => v in S, top: v => v === null || v in S, win: v => WINDOWS.includes(v), hood: v => v === null || v === 'none' || HOODS.includes(v), lamp: v => v === null || LAMPS.includes(v), out: v => Array.isArray(v) && v.every(t => OUT.includes(t)), sill: v => v >= 0 && v <= 1.3, deep: v => v >= .4 && v <= 1.5 };
+const HEX = /^#[0-9a-f]{6}$/i, FIELD = { fit: v => FITTINGS.includes(v), k: v => v in KINDS, wall: v => v in S, top: v => v === null || v in S, win: v => WINDOWS.includes(v), hood: v => v === null || v === 'none' || HOODS.includes(v), lamp: v => v === null || LAMPS.includes(v), out: v => Array.isArray(v) && v.every(t => OUT.includes(t)), sill: v => v >= 0 && v <= 1.3, deep: v => v >= .4 && v <= 1.5 };
 export function check(area, j) {
   const seen = [], bad = [];
   for (const w of j.walls) {
