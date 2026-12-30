@@ -1,6 +1,7 @@
 // Hold the real district reader at deterministic yield points. These are
 // synthetic shop quads placed on catalogue anchors, without a renderer.
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { AREAS, UPPER_AREAS, createStorefronts } from '../public/props-ext/storefronts.js';
@@ -290,4 +291,37 @@ try {
   delete globalThis.__game;
 }
 assert.equal(scene.children.length, 0);
+// Hold back other street scenery. Shops must publish without the larger
+// wall module, and a delayed import must not resurrect a discarded scene.
+const entry = new URL('../public/props-ext/sign-extras.js', import.meta.url).href;
+const { createTowerNames } = await import(entry);
+let walls = false;
+const hook = registerHooks({ resolve(file, ctx, next) {
+  if (ctx.parentURL !== entry || file === './storefronts.js') return next(file, ctx);
+  if (file === './wall-parts.js') walls = true;
+  return { url: 'data:text/javascript,await%20new%20Promise(()=>{})', shortCircuit: true };
+} });
+const open = () => createTowerNames({ THREE }, scene, () => 0);
+const turn = () => new Promise(r => setImmediate(r));
+try {
+  globalThis.fetch = async url => ({ ok: true, json: async () => String(url).includes('building-colors') ? { buildings: [] } : [] });
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.document = { baseURI: new URL('../public/', import.meta.url).href };
+  for (const cancel of [false, true, false]) {
+    const live = open();
+    if (cancel) live.dispose();
+    await turn();
+    for (let i = 0; !cancel && i < 100 && !globalThis.__storefronts; i++) await turn();
+    assert.ok(walls);
+    assert.equal(!!globalThis.__storefronts, !cancel, 'shop lifetime while walls are pending');
+    if (!cancel) live.dispose();
+    assert.equal(globalThis.__storefronts, undefined);
+    assert.equal(scene.children.length, 0);
+  }
+} finally {
+  hook.deregister();
+  globalThis.fetch = fetchBefore;
+  delete globalThis.document;
+  delete globalThis.cancelAnimationFrame;
+}
 console.log('storefront stream ok, four districts, delayed signs, replacement and retirement');

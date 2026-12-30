@@ -22,13 +22,18 @@ const wall = { pts: [501,-4,501.03,-4,501.03,4,501,4], x0:501, x1:501.03, z0:-4,
   const setup = src.slice(src.indexOf('function createLazy('));
   const slots = setup.match(/const \[([^\]]+)\] = A;/)[1].split(',').map(s => s.trim());
   const coll = new ChunkCollider(), R = {};
-  const args = { coll, R };
+  const shop = {}, layers = [];
+  const args = { coll, R, setStreetProps: props => layers.push(...props) };
   const load = file => async () => {
     assert.equal(file, 'structs/walk-camera.js');
     return { createWalkCamera };
   };
-  const create = Function('motionClock', 'modelModule', 'return ' + setup)(() => {}, load);
+  const create = Function('motionClock', 'modelModule', 'shopLayer', 'return ' + setup)(() => {}, load, ({ coll: world }) => {
+    assert.equal(world, coll);
+    return shop;
+  });
   create(slots.map(key => args[key]));
+  assert.ok(layers.length === 1 && layers[0] === shop, 'start shop doors before the traffic pack');
   await Promise.resolve();
   assert.equal(typeof R.walkCam, 'function', 'protect the first walk before traffic or bus stops load');
   assert.equal(R.traffic, undefined);
