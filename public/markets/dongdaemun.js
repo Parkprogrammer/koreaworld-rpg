@@ -1,0 +1,44 @@
+// 동대문종합시장, 문구완구거리, 신발도매상가 (visit place `market-dongdaemun`): three parts along 800 m of street, each built when somebody comes near and given back when they leave.
+//   dongdaemun-toys.js the toy street, dongdaemun-cloth.js the streets round the fabric market, dongdaemun-shoes.js the shoe arcade, dongdaemun-hall.js the inside of the fabric market.
+//   Facts, estimates and numbers: dongdaemun-rules.js. Merchants: merchants.js, the same for all markets.
+import { merchants } from './merchants.js';
+import { block, solids, nightOf } from '../visit/market-table.js';
+import { paint, letGo } from './dongdaemun-art.js';
+import { isOpen, along } from './dongdaemun-rules.js';
+import * as toys from './dongdaemun-toys.js';
+import * as cloth from './dongdaemun-cloth.js';
+import * as shoes from './dongdaemun-shoes.js';
+const { hypot } = Math, WAKE = 120, SLEEP = 140;
+const PARTS = [{ key: 'toys', art: toys, line: [[3057, -617], [3112, -572], [3185, -549], [3255, -535]] },
+  { key: 'cloth', art: cloth, line: [[2550, -440], [2560, -496], [2628, -496], [2629, -440], [2652, -381], [2700, -384]] }, { key: 'shoes', art: shoes, line: [[2835, -389], [3050, -389.5], [3270, -393]] }];
+const away = (pts, x, z) => { let b = 1e9; for (let i = 1; i < pts.length; i++) { const [ax, az] = pts[i - 1], dx = pts[i][0] - ax, dz = pts[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); b = Math.min(b, hypot(x - ax - dx * t, z - az - dz * t)); } return b; };
+
+export function create(K) {
+  const U = { glow: { value: 0 } }, live = new Map(); let mat = null, tick = 0, dead = false;
+  const day = () => K.kst().getUTCDay();
+  // the pavement can come after the place woke: what lies on the ground is laid again once it is there
+  const level = p => { const L = along(p.line), n = Math.ceil(L.length / 11), out = []; for (let i = 0; i <= n; i++) { const q = L.at(L.length * i / n); out.push(K.ground(q.x, q.z)); } return out; }, same = (a, b) => a.every((y, i) => Math.abs(y - b[i]) < .015);
+  const moved = z => { const now = level(z.p), still = z.last && same(now, z.last); z.last = now; return still && !same(now, z.level); };
+  function open(p) {
+    mat ||= paint(K.THREE, U); const base = level(p), made = p.art.build(K), mesh = made.B.mesh(made.name, mat), men = merchants(K, { most: 12, seen: 34, calls: p.art.TALK, prefix: 'dongdaemun-' + p.key });
+    K.show(mesh); men.set(made.folk); made.folk.forEach((f, i) => { const q = men.list[i]; if (f.guest || f.trade !== 'cloth' && i % 3) { q.duty = q.col = undefined; q.free = !f.guest; } }); // out in the street most wear a coat, only some an apron
+    const free = solids(made.solids.map(s => block(s.pts, s.top))), play = p.art.play?.(K, { ...made, men, open: () => zone.on }) || null, zone = { p, mesh, men, free, play, on: null, level: base, made: { triangles: made.B.triangles, spots: made.spots } };
+    return zone;
+  }
+  function close(key) { const z = live.get(key); if (!z) return; live.delete(key); z.play?.dispose?.(); z.free(); z.men.clear(); const m = z.mesh.material; z.mesh.material = null; K.drop(z.mesh); z.mesh.material = m; }
+  return {
+    near(x, z, out) { if (K.onFoot()) for (const q of live.values()) q.play?.near?.(x, z, out, q.on); },
+    step(dt) {
+      if (dead) return;
+      if ((tick -= dt) <= 0) {
+        tick = .5; const P = K.G().st.pos; U.glow.value = nightOf();
+        for (const p of PARTS) { const d = away(p.line, P.x, P.z); if (d < WAKE && !live.has(p.key)) { live.set(p.key, open(p)); break; } else if (d > SLEEP) close(p.key); }
+        for (const [k, q] of live) if (moved(q)) { close(k); break; }
+        for (const q of live.values()) { const on = isOpen(q.p.key, K.hour(), day()); if (on !== q.on) { q.on = on; q.mesh.userData.open(on); } }
+      }
+      for (const q of live.values()) { q.men.step(dt, q.on); q.play?.step?.(dt, q.on); }
+    },
+    dispose() { dead = true; for (const k of [...live.keys()]) close(k); if (mat) { mat.dispose(); letGo(); mat = null; } },
+    get parts() { return live; },
+  };
+}
