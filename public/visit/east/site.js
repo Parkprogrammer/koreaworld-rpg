@@ -12,6 +12,7 @@ import { openGround } from './crowd.js';
 export function createSite(K, site) {
   const { THREE, G } = K, [ax, az] = site.at, day = createVisitDay(), night = { value: 0 }, nearby = [], solids = [], people = new Map();
   let job = null, T = null, phase = '', tick = 0, lastH = null, lastT = 0, lamp = null, dead = false, faulty = false;
+  let owner = null;
   let guide, direct;
   const S = {
     // Only a deliberate activity jump gets the shortcut. The pass belongs
@@ -61,9 +62,23 @@ export function createSite(K, site) {
     },
     block(x, z, hw, hd, yaw, top) { const c = Math.cos(yaw), s = Math.sin(yaw); return S.solid([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([a, b]) => [x + a * c + b * s, z - a * s + b * c]), top); },
     /** A real body of the game for somebody close to the player. There is at most one at each sight. key names who it is */
-    async host(key, look) { if (people.has(key)) return; people.set(key, null); const A = await K.person(look).catch(() => null); if (dead || !people.has(key)) A?.leave(); else if (A) people.set(key, A); else people.delete(key); },
-    person: key => people.get(key) || null,
-    dismiss(key) { people.get(key)?.leave(); people.delete(key); },
+    async host(key, look) {
+      if (dead || people.has(key)) return;
+      // A return visit can request the same key before the first body finishes loading.
+      const slot = { actor: null };
+      people.set(key, slot);
+      let actor;
+      try { actor = await K.person(look); } catch { /* allow another attempt */ }
+      if (people.get(key) !== slot) { actor?.leave(); return; }
+      if (actor) slot.actor = actor;
+      else people.delete(key);
+    },
+    person: key => people.get(key)?.actor || null,
+    dismiss(key) {
+      const slot = people.get(key);
+      people.delete(key);
+      slot?.actor?.leave();
+    },
     /** something that takes a while and that only one can do at a time */
     async act(run) { if (S.busy || !S.on) return; const me = S.busy = {}; try { await run(() => !dead && S.on && S.busy === me); } catch (e) { console.warn('[visit]', K.place.id, e); } finally { if (S.busy === me) S.busy = null; } },
     // Lock the whole counter (including alternative prices) until the
@@ -103,7 +118,11 @@ export function createSite(K, site) {
     return st.collider.warmAt?.(ax, az, 3) !== false && (site.ready?.(S) ?? true);
   };
   function takeDown() {
-    if (!S.on && !job) return; S.ride?.stop(); site.leave?.(S); for (const k of [...people.keys()]) S.dismiss(k);
+    owner = null;
+    const active = S.on || job;
+    if (active) { S.ride?.stop(); site.leave?.(S); }
+    for (const k of [...people.keys()]) S.dismiss(k);
+    if (!active) return;
     const ex = G().streamer?.collider?.extra; if (ex) for (const w of solids) { const i = ex.indexOf(w); if (i >= 0) ex.splice(i, 1); }
     solids.length = 0; for (const o of S.extra) K.drop(o); S.extra.length = 0; if (S.R) { K.drop(S.R.mesh); S.R.free(); S.R = null; }
     S.on = false; S.busy = null; S.crowd = null; job = T = null;
@@ -118,26 +137,35 @@ export function createSite(K, site) {
     if (!S.on && !job && !faulty && S.far < site.seen && loaded()) { T = shapes(THREE); phase = site.phase?.(S) ?? ''; job = site.build(S, T); }
     if (S.far > site.seen * 1.2) takeDown();
   }
+  // A prompt can outlive a visit, a ride or the person who opened it.
+  // Invalidate its callbacks on teardown, even for a return to the same pin.
+  function protect(run) {
+    if (!owner?.()) owner = visitor(K);
+    const current = owner, ride = S.ride;
+    return () => {
+      if (owner === current && current() && S.on && ride === S.ride && (ride || K.onFoot())) return run();
+    };
+  }
   function collect(x, z, out) {
     if (direct && S.quick()) {
       const n = out.length, trip = G().st.activityTrip, day = S.day.n;
       direct((icon, label, run, slots) => {
         out.push({ kind: 'visit', x, z, d: 0, r: 1, low: -4, quick: true, icon, label: K.L(label, slots),
-          run: () => { if (trip === G().st.activityTrip && S.quick() && !S.busy && day === S.day.n) return run(); } });
+          run: protect(() => { if (trip === G().st.activityTrip && S.quick() && !S.busy && day === S.day.n) return run(); }) });
       });
       if (out.length > n) return;
     }
-    site.offers(S, (px, pz, r, icon, label, run, slots) => {
+    site.offers(S, (px, pz, r, icon, label, run, slots, low = -2) => {
       const d = Math.hypot(px - x, pz - z);
-      if (d < r) out.push({ kind: 'visit', x: px, z: pz, d, r, low: -2, icon, label: K.L(label, slots), run });
+      if (d < r) out.push({ kind: 'visit', x: px, z: pz, d, r, low, icon, label: K.L(label, slots), run: protect(run) });
     });
   }
   // E and tap share one prompt. Keep alternatives at one counter
   // selectable, preserving the price shown at the moment of selection.
   function choose(list) {
-    const current = visitor(K), day = S.day.n, trip = G().st.activityTrip;
+    const current = owner, day = S.day.n, trip = G().st.activityTrip;
     return G().interact.show(K.L(site.choice || '활동 선택'), '', list.map(item => [item.icon + ' ' + item.label, null, () => {
-      if (!current() || !S.on || S.busy || S.ride || !K.onFoot() || day !== S.day.n || trip !== G().st.activityTrip) return;
+      if (owner !== current || !current() || !S.on || S.busy || S.ride || !K.onFoot() || day !== S.day.n || trip !== G().st.activityTrip) return;
       const fresh = [];
       collect(S.P.x, S.P.z, fresh);
       const same = fresh.find(a => a.icon === item.icon && a.label === item.label && a.quick === item.quick &&
@@ -156,7 +184,7 @@ export function createSite(K, site) {
           const a = nearby[i];
           const list = nearby.filter(b => b.x === a.x && b.z === a.z);
           if (list.length < 2) continue;
-          nearby[i] = { ...a, label: K.L(site.choice || '활동 선택'), run: () => choose(list) };
+          nearby[i] = { ...a, label: K.L(site.choice || '활동 선택'), run: protect(() => choose(list)) };
           for (let j = nearby.length - 1; j > i; --j) if (list.includes(nearby[j])) nearby.splice(j, 1);
         }
       }
@@ -166,7 +194,7 @@ export function createSite(K, site) {
       if (dead) return; const p = S.P; S.far = Math.hypot(p.x - ax, p.z - az); S.t += dt; S.day = day.step(K.hour(), Date.now());
       S.slow = (tick -= dt) <= 0; if (S.slow) { tick = .5; slow(); }
       if (job) { const end = performance.now() + 2; let r; try { do r = job.next(); while (!r.done && performance.now() < end); } catch (e) { faulty = true; takeDown(); throw e; } if (r.done) { job = T = null; S.on = true; } }
-      if (S.on) { site.step(S, dt); for (const A of people.values()) if (A) A.step(dt); S.R.flush(); }
+      if (S.on) { site.step(S, dt); for (const slot of people.values()) slot.actor?.step(dt); S.R.flush(); }
     },
     dispose() { takeDown(); dead = true; K.clear(); },
   });

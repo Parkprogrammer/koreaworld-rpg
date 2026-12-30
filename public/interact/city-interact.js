@@ -251,7 +251,11 @@ export async function createCityInteract(g) {
   function metroQuote(station, towards) {
     // The lowest rail fare is paid here, the rest at the exit (railExit). No K-Pass
     // credit or urban transfer discount on an intercity ticket.
-    if (station.intercity) return {s:station.name,sf:railGate(rider().age)};
+    if (station.intercity) {
+      // Crew can enter a shared station without a deposit. Non-KTX legs are still due at exit.
+      const { age, crew } = rider();
+      return { s: station.name, sf: crew ? 0 : railGate(age) };
+    }
     const s = station.labelName ?? station.name, h = hourNow(), [h0, h1x] = regionSido(st.pos) && J.subwayHKr ? J.subwayHKr.h : dayType() === 'wd' ? J.subwayH : J.subwayHWe || J.subwayH, nye = !Number.isInteger(globalThis.__game?.weekday) && J.subwayNye && new Date(Date.now() + 3 * 36e5).toISOString().slice(5, 10) === '12-31', h1 = Math.max(h1x, nye ? J.subwayNye.h1 : 0, !regionSido(st.pos) && lunarLate() ? J.subwayLunar?.h1 || 0 : 0), hm = v => String(v % 24 | 0).padStart(2, '0') + ':' + String(Math.round(v % 1 * 60)).padStart(2, '0');
     // 서울 도시철도는 대략 05:30 첫차, 평일 01:00 막차(2022-06 연장 운행), 토, 일, 공휴일은 자정 막차 (노선,역마다 다름). 그 사이에는 개찰구가 닫혀 탈 수 없다
     // 지방 도시철도(부산, 대구, 대전, 광주)는 그 역의 실제 첫차와 막차(journey/metro-times.js, 도시철도 표준데이터). 표가 오기 전이나 없는 역은 위 어림

@@ -259,6 +259,21 @@ async function appStart(w, id, bx, bz, kind) {
     const off = w.offers()[0]; assert.equal(off.icon, '🧦'); off.run(); assert.equal(P.ride, null); assert.equal(st.costume, null);
     assert.ok(pick('🎫'), id + ' can re-equip or buy a pass right where the equipment came off');
     const here = w.pos.clone();
+    if (id === R.HOME) {
+      // A different rental may have the same name, icon, day and price.
+      // Test the single prompt and the real grouped callback independently.
+      let menu;
+      const interact = G.interact, stale = pick(gear);
+      G.interact = { show(_title, _info, rows) { menu = rows; } };
+      choices()[0].run(); assert.ok(menu?.length >= 2);
+      const wear = menu.find(([text]) => text.includes('신기'));
+      assert.ok(wear);
+      K.kept.gear = { ...K.kept.gear };
+      await stale.run(); await wear[2]();
+      assert.ok(!P.glide && !P.ride, 'the old offer cannot bind new gear');
+      assert.equal(w.won, before - rent);
+      G.interact = interact;
+    }
     const ticket = pick('🎫'); await Promise.all([ticket.run(), ticket.run()]);
     assert.equal(K.kept.pass, R.clock(P.day) + R.PASS_HOURS);
     assert.ok(!pick('🎫')); assert.match(pick(gear).label, /신기/);
@@ -266,6 +281,8 @@ async function appStart(w, id, bx, bz, kind) {
     assert.equal(P.glide?.kind, kind); assert.equal(w.won, before - rent - pass);
     assert.ok(w.pos.distanceTo(here) < .01, id + ' re-equipping stays put');
     const lift = w.offers()[0]; assert.ok(['🚡', '🚠'].includes(lift.icon), id + ' can board while wearing gear');
+    const remove = w.offers().find(o => o.icon === '🧦');
+    assert.ok(remove && lift.low < remove.low, 'the lift wins the sorted tap prompt, dismount stays available');
     off.run(); assert.equal(P.glide?.kind, kind, 'stale dismount');
     lift.run(); assert.equal(P.lift?.kind, kind); assert.equal(P.glide, null);
     P.ride.stop(); assert.equal(st.seat, null);

@@ -28,7 +28,7 @@ export async function create(K) {
       S.mesh(COUNT, at[0], y0, at[1], { reach: 6500 }); const Rg = S.R;
       Rg.put(BOARD, spot.board.x - at[0], spot.board.y, spot.board.z - at[1], 0); Rg.put(SOCK, spot.sock.x - at[0], spot.sock.y, spot.sock.z - at[1], .6); Rg.put(CROSS, 0, .02, 0, 0); park(); Rg.hide(CHUTE, 2); Rg.hide(FALL);
     },
-    step(S, dt) { if ((tick -= dt) <= 0) { tick = 2; if (!jump) park(); } if (jump) show(dt); S.R.flush?.(); },
+    step(S, dt) { if ((tick -= dt) <= 0) { tick = 2; if (!jump) park(); } if (jump) show(dt); },
     offers(S, offer) {
       if (!ready()) return;
       const next = paid() && (ok() || near(spot.plane, reach)), p = next ? spot.plane : spot.board;
@@ -41,7 +41,7 @@ export async function create(K) {
   const paid = () => K.kept.paid?.n === S.day.n;
   const ok = () => {
     const m = G().weather?.mode;
-    return R.jumping(K.hour(), S.wet || m === 'rain' || m === 'snow', S.wind || m === 'storm');
+    return R.jumping(K.hour(), m === 'rain' || m === 'snow', m === 'storm');
   };
   S.guide?.(() => {
     if (!ready()) return null;

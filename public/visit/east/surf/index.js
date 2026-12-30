@@ -39,8 +39,11 @@ export async function create(K) {
   }
   const S = createSite(K, {
     at, r: 160, seen: 900,
+    // Land cover can arrive later than the roads and ground. Retry with the
+    // site's regular readiness checks instead of completing without a mesh.
+    ready: frame,
     *build(S, T) {
-      if (!frame()) return; const p = S.clear(...world(-14, 6), 2.2, 30); spot = { x: p[0], z: p[1], y: S.ground(...p) - F.y }; yield;
+      const p = S.clear(...world(-14, 6), 2.2, 30); spot = { x: p[0], z: p[1], y: S.ground(...p) - F.y }; yield;
       rack(T, RACK); board(T, BOARD); for (let i = 0; i < NM; i++) sitter(T, MATES + i, i); yield;
       wake(T, WAKE, -1); wake(T, WAKE + 1, 1);
       for (let w = 0; w < NW; w++) {
@@ -51,11 +54,14 @@ export async function create(K) {
       S.mesh(COUNT, F.x, F.y, F.z, { reach: 460 });
       bindWaves(S.R.mesh.geometry, WAVES); water(S.THREE, S.R, clock, WAKE, WAVES, ROWS);
       S.R.put(RACK, spot.x - F.x, spot.y, spot.z - F.z, F.yaw + PI); S.R.hide(BOARD);
-      const d = K.kst(); sea = R.createSea(R.swell(d.getUTCMonth() + 1, S.day.n, live()), S.day.n % 97 + 1); for (let i = 0; i < 1200; i++) sea.step(.05);
-      line = min(R.FAR - 16, R.breakAt(sea.H * 1.3) + 8);
+      refresh();
     },
     // The seat moved first. Draw the crest it just used before advancing the swell for the next frame.
-    step(S, dt) { if (!sea || !S.R) return; show(); sea.step(min(dt, .1)); },
+    step(S, dt) {
+      if (!sea || !S.R) return;
+      if (S.slow && !me) refresh();
+      show(); sea.step(min(dt, .1));
+    },
     offers(S, offer) {
       if (!ready()) return;
       // Only one button reaches E or a tap. Never put advice ahead of the actual action.
@@ -67,10 +73,27 @@ export async function create(K) {
     },
     leave() { me = null; sea = null; spot = null; landing = null; },
   });
-  const live = () => { const L = G().weather?.liveData; return L?.live && L.waveM > 0 ? L.waveM : null; };
-  const how = () => R.state(K.hour(), sea?.H ?? 0, S.wind || G().weather?.mode === 'storm');
+  const swell = () => {
+    const live = G().weather?.liveData;
+    return R.swell(S.day.m, S.day.n, live?.live ? live.waveM : null);
+  };
+  let day;
+  // Keep a wave being ridden intact. The waiting surfers share one break
+  // distance for the entire swell, even when the camera moves.
+  function refresh() {
+    const H = swell();
+    if (sea && day === S.day.n && sea.H === H) return;
+    day = S.day.n;
+    line = min(R.FAR - 16, R.breakAt(H * 1.3) + 8);
+    sea = R.createSea(H, day % 97 + 1);
+    for (let i = 0; i < 1200; i++) sea.step(.05);
+  }
+  const how = () => R.state(K.hour(), swell(), G().weather?.mode === 'storm');
   const ready = () => S.on && !me && spot && sea && K.onFoot();
-  const open = () => { const s = how(); return s === 'on' || s === 'flat'; };
+  const open = quoted => {
+    const state = how();
+    return (state === 'on' || state === 'flat') && (!quoted || state === quoted);
+  };
   const rented = () => hasDay(K.kept, 'rent', S.day.n);
   const atRack = () => hypot(S.P.x - spot.x, S.P.z - spot.z) < rackRadius;
   function atShore() {
@@ -90,9 +113,9 @@ export async function create(K) {
     if (!open()) offer('🏄', info, about);
     else if (how() === 'flat') {
       if (rented()) offer('🏄', '잔잔한 바다에서 패들 연습', enter);
-      else offer('🏄', '장비 빌리고 패들 연습 ({won}원)', rent, price);
+      else offer('🏄', '장비 빌리고 패들 연습 ({won}원)', () => rent('flat'), price);
     } else if (rented()) offer('🏄', '서핑 시작', enter);
-    else offer('🏄', '장비 빌리고 서핑 시작 ({won}원)', rent, price);
+    else offer('🏄', '장비 빌리고 서핑 시작 ({won}원)', () => rent('on'), price);
   });
   S.guide(() => {
     if (!ready()) return null;
@@ -104,16 +127,17 @@ export async function create(K) {
   });
   function about() {
     if (!ready() || !(S.quick() || atRack() || rented() && atShore())) return;
-    const h = { name, h: (sea?.H ?? 0).toFixed(1) }, s = how();
+    const h = { name, h: swell().toFixed(1) }, s = how();
     K.say(s === 'on' ? '🏄 {name}: 오늘 파도 약 {h}m. 보드와 슈트를 빌려 바다로 나가세요. 파도가 부서지는 곳 바깥에서 돌아서서, 파도가 올 때 저으면 탑니다. 9시~18시'
       : s === 'flat' ? '🏄 {name}: 오늘은 파도가 약 {h}m로 잔잔합니다. 패들 연습은 할 수 있습니다. 9시~18시'
       : s === 'big' ? '🏄 {name}: 오늘 파도는 약 {h}m로 높아 보드를 빌려주지 않습니다' : '🏄 {name}: 지금은 보드를 빌려주지 않습니다. 9시~18시, 풍랑이 없을 때 엽니다', h);
   }
-  function rent() {
+  function rent(quoted) {
     const direct = S.quick();
     if (!ready() || !direct && !atRack() || rented()) return;
-    if (!open()) return about();
-    return S.buy(spot, rackRadius, R.RENT, () => !me && open() && !rented(), () => {
+    // A new swell report can turn the advertised ride into paddle practice during checkout.
+    if (!open(quoted)) return about();
+    return S.buy(spot, rackRadius, R.RENT, () => !me && open(quoted) && !rented(), () => {
       rememberDay(K.kept, 'rent', S.day.n); K.save(); sound('chae', .3);
       if (direct && S.quick()) return enter();
       K.say('🏄 보드와 슈트를 빌렸습니다. 물가로 가서 바다로 들어가세요');
@@ -126,6 +150,7 @@ export async function create(K) {
     if (!rented()) return K.say('🎫 먼저 보드를 빌리세요');
     if (!atShore() && !S.quick()) return;
     if (!open()) return about();
+    refresh();
     const P = S.P, [, v] = uv(P.x, P.z), m = R.createSurfer(sea, 7, S.quick() ? 0 : max(-R.WIDE, min(R.WIDE, v)));
     let turn = false, paddle = false, limit = false, pivot = 0, aligning = false;
     // Follow the board, not a timer. The same surfers mark the lineup in the scene.

@@ -125,6 +125,23 @@ for (const loan of [null, { id: 'other' }]) {
   // On a second visit the app honours a valid ticket, or sells the other height and starts in one action.
   if (loan) await desk()[1].run();
   w.go(bx, bz); w.G.st.activityTrip = { id: w.P.K.place.id, name: '스카이다이빙', close: () => true };
+  if (!loan) {
+    // Leave the choice open, unload the airfield and re-enter on the
+    // same day without changing the visitor, pin, quoted fee or altitude.
+    let menu;
+    const interact = w.G.interact, old = w.offers()[1];
+    w.G.interact = { show(_title, _info, choices) { menu = choices; } };
+    const chooser = prompt(); chooser.run();
+    assert.ok(menu?.[1][0].includes('3,300'));
+    const payAgain = menu[1][2];
+    w.go(bx + 9000, bz).run(1); assert.equal(w.shown.size, 0);
+    w.go(bx, bz).run(8); assert.ok(prompt()?.quick);
+    menu = null;
+    chooser.run(); assert.equal(menu, null, 'an old menu cannot reopen on a new stand');
+    await payAgain(); await old.run();
+    assert.equal(w.won, 1e6); assert.ok(!w.P.jump && !w.K.kept.paid);
+    w.G.interact = interact;
+  }
   const start = w.offers()[loan ? 0 : 1]; assert.ok(start.quick); assert.equal(start.icon, loan ? '🛩️' : '🎫');
   if (!loan) assert.match(start.label, /3,300.*550,000/);
   await Promise.all([start.run(), start.run()]); assert.ok(w.P.jump && w.G.st.seat); assert.equal(w.won, 1e6 - R.JUMPS[1].won);
