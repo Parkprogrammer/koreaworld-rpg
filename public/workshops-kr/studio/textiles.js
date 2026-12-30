@@ -36,8 +36,9 @@ export function startStudio(K, place, valid, words, context) {
   const { el, row, body, button, note, reset, handle } = ui;
   const sample = (parent, s, rows, small = false) => {
     const canvas = el(parent, 'canvas', '', small ? 'width:84px' : 'width:min(100%,280px);display:block;margin:auto');
-    canvas.width = 384;
-    canvas.height = 192;
+    canvas.width = small ? 192 : 384;
+    canvas.height = small ? 96 : 192;
+    if (small) canvas.getContext('2d').scale(.5, .5);
     canvas.setAttribute('aria-label', L(s.name) + ' / ' + L(fibres[s.yarn]));
     draw(canvas, s, rows);
     return canvas;

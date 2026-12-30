@@ -12,7 +12,7 @@ export function startStudio(K, place, valid, words, context) {
   const preview = (parent, h, piece, small = false) => {
     const canvas = el(parent, 'canvas', '', 'display:block;margin:auto;width:' + (small ? '76px' : 'min(100%,224px)'));
     canvas.setAttribute('aria-label', L(h.title));
-    paint(canvas, h, piece.shape, piece.pattern);
+    paint(canvas, h, piece.shape, piece.pattern, false, small);
     return canvas;
   };
   const home = () => {

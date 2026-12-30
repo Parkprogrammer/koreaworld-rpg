@@ -43,11 +43,12 @@ function band(c, pattern, width) {
   }
 }
 
-export function paint(canvas, hall, shape, pattern, guide = false) {
+export function paint(canvas, hall, shape, pattern, guide = false, small = false) {
   const c = canvas.getContext('2d');
-  canvas.width = 336;
-  canvas.height = 228;
-  c.scale(2, 2);
+  const scale = small ? 1 : 2;
+  canvas.width = 168 * scale;
+  canvas.height = 114 * scale;
+  c.scale(scale, scale);
   c.translate(84, 102);
   const [foot, body, lip, height] = shape;
   const wide = Math.max(body, lip, foot);

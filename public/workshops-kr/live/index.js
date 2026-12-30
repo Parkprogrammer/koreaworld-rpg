@@ -5,8 +5,7 @@ import { createRising } from '../../retreats/live/air.js';
 import { createProviders } from '../../retreats/live/index.js';
 import { makeKit } from '../../visit/kit.js';
 import { visitor } from '../../lib/visitor.js';
-import { SEAT } from '../cloth/loom.js';
-import { WHEEL } from '../fire/pots.js';
+import { BENCHES } from '../benches.js';
 import { open as isOpen, working } from '../calendar.js';
 import { createFolk } from '../folk/index.js';
 import { rising } from './air.js';
@@ -16,6 +15,17 @@ import { TOLD } from './words.js';
 
 const { hypot, min } = Math;
 const READ = 2.6;
+const patterns = () => import('../studio/patterns.js');
+const loadStudio = {
+  wheel: () => import('../studio/view.js'),
+  loom: () => import('../studio/textiles.js'),
+  forge: () => import('../studio/gong.js'),
+  meju: () => import('../studio/yard.js'),
+  culms: () => import('../studio/bamboo.js'),
+  still: () => import('../studio/gallery.js'),
+  sheets: patterns,
+  lines: patterns,
+};
 const providerFor = createProviders();
 const burns = p => p.spot && ((p.role === 'kiln' || p.role === 'tunnel') && p.state.startsWith('fire') || p.role === 'forge' && p.state === 'fire');
 
@@ -26,12 +36,21 @@ export function createLive(env, scene, all = []) {
   let joined = null;
   let studio = null;
   let pending = null;
+  const stations = [];
 
-  function offerStudio(p, x, z, out) {
-    if (!p.spot || !isOpen(p.place, moment)) return;
-    const weaving = p.role === 'loom';
-    const anchor = weaving ? SEAT : WHEEL;
-    const [wx, wz] = p.spot.point(anchor.u, anchor.v);
+  // Reuse the position and opening state until the next craft clock tick.
+  function refreshStations() {
+    stations.length = 0;
+    for (const p of pieces) {
+      const bench = BENCHES.get(p.role);
+      if (!bench || !p.spot || !isOpen(p.place, moment)) continue;
+      const [anchor, icon, label] = bench;
+      const [wx, wz] = p.spot.point(anchor.u, anchor.v);
+      stations.push({ p, icon, label, wx, wz });
+    }
+  }
+
+  function offerStudio({ p, icon, label, wx, wz }, x, z, out) {
     const d = hypot(wx - x, wz - z);
     if (d >= READ) return;
     const { K } = live;
@@ -45,7 +64,7 @@ export function createLive(env, scene, all = []) {
       if (pending || studio?.active() || !valid()) return;
       pending = valid;
       try {
-        const { startStudio } = weaving ? await import('../studio/textiles.js') : await import('../studio/view.js');
+        const { startStudio } = await loadStudio[p.role]();
         if (pending === valid && valid()) studio = startStudio(K, p.place, valid, TOLD[p.place.crafts[0]], () => ({ places: all, moment }));
       } catch {
         if (valid()) K.say('공방을 열지 못했어요. 다시 시도해 주세요.');
@@ -53,7 +72,7 @@ export function createLive(env, scene, all = []) {
         if (pending === valid) pending = null;
       }
     }
-    out.push({ kind: 'visit', x: wx, z: wz, d, r: READ, low: -2, icon: weaving ? '🧵' : '🏺', label: K.L(weaving ? '베틀 체험' : '도자기 공방'), run });
+    out.push({ kind: 'visit', x: wx, z: wz, d, r: READ, low: -2, icon, label: K.L(label), run });
   }
 
   function open() {
@@ -78,13 +97,14 @@ export function createLive(env, scene, all = []) {
     live.K.clear();
     live = null;
     pieces = [];
+    stations.length = 0;
   }
   function near(x, z, out) {
     if (!live) return;
     live.hands.near(pieces, x, z, moment, place => working(place, moment), out);
     if (!live.K.onFoot()) return;
     if (!live.hands.busy && !studio?.active()) {
-      for (const piece of pieces) if (piece.role === 'wheel' || piece.role === 'loom') offerStudio(piece, x, z, out);
+      for (const station of stations) offerStudio(station, x, z, out);
     }
     const p = pieces.find(q => q.role === 'board' && q.spot && hypot(q.spot.x - x, q.spot.z - z) < READ);
     if (!p) return;
@@ -100,6 +120,7 @@ export function createLive(env, scene, all = []) {
       if (!live) open();
       moment = now;
       pieces = places.flatMap(p => p.pieces).filter(p => p.state !== undefined);
+      refreshStations();
       if (pending && !pending()) pending = null;
       if (studio && !studio.active()) {
         studio.close();

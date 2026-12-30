@@ -7,14 +7,18 @@ export function craftTrip(K, place, context, ui, home) {
   const stops = tourStops(places, place, K.G().st.pos, moment, kept);
   const complete = stops.filter(s => s.done).length;
   reset(L('공예 여행') + '  ' + complete + '/' + stops.length);
-  note(L(complete === stops.length ? '모든 공방의 작품을 모았어요.' : '아직 만들지 않은 작품과 지금 열린 공방을 먼저 보여줘요.'));
+  note(L(complete === stops.length ? '모든 공방 체험을 마쳤어요.' : '아직 마치지 않은 체험과 지금 열린 공방을 먼저 보여줘요.'));
   button(body, L('공방으로'), home);
   for (const stop of stops) {
     const line = row(body);
     line.style.cssText += ';min-height:78px;border-top:1px solid #d7cbb6;margin-top:6px';
     const details = el(line, 'div', '', 'flex:1;min-width:0');
     el(details, 'strong', L(stop.name));
-    el(details, 'div', L(stop.title) + ' / ' + L(stop.done ? '보관 완료' : '미완성'));
+    el(details, 'div', L(stop.title) + ' / ' + L(stop.done ? '체험 완료' : '미완료'));
+    if (stop.blocked) {
+      el(details, 'small', L('이곳에 작업대를 놓을 자리가 없어요.'));
+      continue;
+    }
     const info = stop.here ? L('현재 공방') : L(stop.open ? '지금 개관 중' : '지금 휴관 중');
     const distance = stop.distance < 1000 ? Math.round(stop.distance) + ' m' : (stop.distance / 1000).toFixed(1) + ' km';
     el(details, 'small', stop.here ? info : info + ' / ' + L('직선거리') + ' ' + distance);
