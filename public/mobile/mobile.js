@@ -58,8 +58,14 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     const q = small = picked();
     lowSpecActive = q !== 'high'; lowSpecReason = lowSpecActive ? reason : '';
     if (q) { if (env && env.quality !== q) env.setQuality?.(q); if (!lowSpecActive) avatar?.setShadowCast?.(true); return lowSpecActive; }
-    env?.setQuality?.('low');
-    if (renderer) { renderer.setPixelRatio(Mn((typeof window !== 'undefined' && window.devicePixelRatio) || 1, globalThis.__koopLite?.cap?.() || 1)); renderer.shadowMap.enabled = false; }
+    const lite = globalThis.__koopLite;
+    if (!lite || env?.quality !== 'low') env?.setQuality?.('low');
+    if (renderer) {
+      const cap = Mn((typeof window !== 'undefined' && window.devicePixelRatio) || 1, lite?.cap?.() || 1);
+      // Keep any reduction the frame guard made before the touch controls were enabled.
+      if (!lite || renderer.getPixelRatio() > cap) renderer.setPixelRatio(cap);
+      renderer.shadowMap.enabled = false;
+    }
     if (sun) sun.castShadow = false;
     avatar?.setShadowCast?.(false);
     if (!quiet) onToast?.('📱 모바일 최적화 적용 (DPR ≤ 1.0, 그림자 OFF, 저화질)');
