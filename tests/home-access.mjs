@@ -3,11 +3,42 @@ import { readFileSync } from 'node:fs';
 import * as THREE from '../src/three-ns.js';
 import { parseGlbGeometries } from '../src/glb-lite.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { homeGeometry, homeHit } from '../public/home/home.js';
+import { homeControls, homeFamilySeats, homeGeometry, homeHit } from '../public/home/home.js';
 
 const catalog = JSON.parse(readFileSync(new URL('../public/data/life-ui.json', import.meta.url)));
 const ITEMS = Object.fromEntries(catalog.items.map(row => [row[0], row]));
 const { build, fabrics } = homeGeometry(THREE, ITEMS, () => new THREE.MeshBasicMaterial());
+
+// Movement pressed before picking a nap is not a new request to get up.
+// Releasing, walking again, or cancelling the activity must still work immediately.
+for (const stick of [false, true]) {
+  const c = { act: null };
+  let room = c, axis = [0, 0];
+  const keys = new Set(), input = homeControls({ keys, mobile: { axes: () => axis } }, () => room);
+  const hold = on => { if (stick) axis = [0, on ? -1 : 0]; else if (on) keys.add('KeyW'); else keys.delete('KeyW'); };
+  const step = () => input.interrupts(c.act, input.moving(axis));
+  assert(input.valid(c));
+  hold(true);
+  const nap = c.act = { k: 'nap' };
+  input.picked(nap);
+  assert(!step() && !step(), 'held movement cancels the nap');
+  assert(!input.valid(c) && input.valid(c, nap));
+  hold(false);
+  assert(!step());
+  hold(true);
+  assert(step(), 'fresh movement should end the nap');
+  input.picked(nap);
+  c.act = null;
+  assert(input.moving(axis) && input.valid(c), 'manual cancellation swallowed walking');
+  c.act = { k: 'sleep', lock: 1 };
+  assert(!step() && !input.valid(c, nap), 'old stop prompt interrupts a different action');
+  room = null;
+  assert(!input.valid(c, c.act), 'stop after leaving the room');
+  c.act = null;
+  assert(!input.valid(c), 'bed prompt after leaving the room');
+  room = { act: null };
+  assert(!input.valid(c) && input.valid(room), 'old bed prompt after entering again');
+}
 
 // Traverse the same collision boxes as keyboard and touch controls, starting at the actual spawn.
 function reachable(home) {
@@ -180,6 +211,11 @@ async function checkFurnishings(home, type, full) {
 for (const type of ['studio', 'villa', 'apt59', 'apt84']) {
   for (const items of [[], Object.keys(ITEMS)]) {
     const home = build({ type, items });
+    // family.js places at most three guests. Keep all three real seats even in a
+    // studio and never offer the mattress to a guest looking for a seat later.
+    const seats = homeFamilySeats(home), bed = home.spots.find(s => s.id === 'bed');
+    assert.equal(new Set(seats.slice(0, 3).map(s => s.seat.x + ',' + s.seat.z)).size, 3, type + ' missing family seats');
+    assert(seats.every(s => !s.lie && Math.hypot(s.seat.x - bed.x, s.seat.z - bed.z) > bed.r), type + ' family blocks bed');
     checkFurniture(home, type, !!items.length);
     await checkFurnishings(home, type, !!items.length);
     assert.deepEqual(reachable(home), [], `${type} with ${items.length} items has unreachable interactions`);

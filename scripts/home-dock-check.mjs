@@ -38,6 +38,12 @@ try {
     const player = new THREE.Group();
     player.name = 'player'; G.scene.add(player);
     G.ui = createUi({ P: st.pos, st, keys: G.keys, map: {}, env: {}, toast() {}, anyOpen: () => !!window.cover, toLL: () => [37, 127] });
+    // Keep the mobile axis held across the DOM event that picks an action.
+    window.stick = z => {
+      G.mobile = { axes: () => [0, z] };
+      st.seat(1 / 60);
+      return h.room.act?.k ?? null;
+    };
     window.drift = () => {
       const { lx, lz } = h.room;
       G.keys.add('KeyW'); st.seat(.2); G.keys.clear();
@@ -116,6 +122,14 @@ try {
   await page.waitForFunction(() => !document.body.classList.contains('ui-modal'));
   await tap('#hm-up');
   assert.equal(await page.evaluate(() => h.room.act), null);
+  await page.evaluate(() => move('bed'));
+  await tap('.ci-prompt');
+  await page.evaluate(() => stick(-1));
+  await tap('#hm-menu [data-i="1"]');
+  assert.equal(await page.evaluate(() => stick(-1)), 'nap', 'carrying the stick into a nap must not cancel it');
+  assert.equal(await page.evaluate(() => stick(0)), 'nap');
+  assert.equal(await page.evaluate(() => stick(-1)), null, 'a fresh movement still stands up');
+  await page.evaluate(() => stick(0));
   // A visitor sat down after we opened the bed menu. Reject the
   // selection without a page error. The next tap after they leave works.
   await page.evaluate(() => move('bed'));
