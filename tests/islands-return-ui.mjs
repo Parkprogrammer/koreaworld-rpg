@@ -173,6 +173,10 @@ for (const to of ['seong', 'jeju', 'wando']) {
   assert.ok(!has('육지로 가는 길'));
   assert.equal(has('승선 취소'), !land);
   assert.equal(has('하선하고 방문 기록'), !land);
+  button('섬 도감')();
+  assert.equal(has('먼저 현재 여정에서 하선하세요.'), !land);
+  assert.equal(has('도착 선착장 반경 180m 안에서 방문을 확인하세요.'), land);
+  button('배편으로 돌아가기')();
   button(land ? '현재 선착장 방문 확인' : '하선하고 방문 기록')();
   assert.deepEqual(arrivals.at(-1), ['islands', to]);
 }
