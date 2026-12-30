@@ -6,6 +6,7 @@ import { createCaveSound } from '../public/caves/sound.js';
 
 function audio() {
   const live = new Set(), connected = new Set();
+  let gains = 0, pans = 0;
   let writes = 0, bytes = 0, starts = 0;
   const param = () => ({ setTargetAtTime(v) { assert(Number.isFinite(v)); writes++; } });
   const node = () => ({
@@ -14,6 +15,7 @@ function audio() {
   });
   return {
     state: 'running', currentTime: 0, live, connected, destination: {},
+    get gains() { return gains; }, get pans() { return pans; },
     get writes() { return writes; }, get bytes() { return bytes; }, get starts() { return starts; },
     createBuffer(ch, n, rate) {
       assert.equal(ch, 1);
@@ -27,8 +29,8 @@ function audio() {
       start() { live.add(this); starts++; },
       stop() { live.delete(this); },
     }),
-    createGain: () => ({ ...node(), gain: param() }),
-    createStereoPanner: () => ({ ...node(), pan: param() }),
+    createGain() { gains++; return { ...node(), gain: param() }; },
+    createStereoPanner() { pans++; return { ...node(), pan: param() }; },
     createBiquadFilter: () => ({ ...node(), frequency: param() }),
   };
 }
@@ -114,6 +116,28 @@ export function checkAcoustics(caves) {
     assert.equal(c.starts, 1);
     sound.step(.1, s, 0, .32);
     assert.equal(c.starts, 2);
+    // Let the first footfall finish naturally. Only its source is single-use.
+    const finishSteps = () => {
+      for (const source of c.live) if (!source.loop) {
+        source.stop();
+        source.onended();
+      }
+    };
+    const waterNodes = c.connected.size - 3;
+    finishSteps();
+    assert.equal(c.connected.size, waterNodes + 2);
+    // The next running stride reuses the now silent pair.
+    for (let i = 0; i < 3; i++) sound.step(.08, s, 0, .32);
+    assert.equal(c.starts, 3);
+    assert.equal(c.gains, 2);
+    assert.equal(c.pans, 2);
+    finishSteps();
+    c.currentTime += 1.2;
+    sound.step(.1, s);
+    // The first drop starts after the idle pair has been disconnected.
+    assert.equal(c.gains, 3);
+    assert.equal(c.pans, 3);
+    assert.equal(c.connected.size, waterNodes + 3);
     doc.hidden = true;
     doc.dispatchEvent(new Event('visibilitychange'));
     assert.equal(c.connected.size, 0);

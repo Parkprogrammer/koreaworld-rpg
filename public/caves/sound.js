@@ -41,20 +41,41 @@ function mixer(c, R) {
   const bank = sampleBank(c), playing = new Set(), falls = waterSources(R), target = {};
   let water, dry = 0, last = -1, angle = NaN;
 
+  // Sources are single-use. Recycle only silent gain/pan pairs so overlapping
+  // strikes keep their own position and volume until the echo ends.
+  const idle = [];
+  let releaseAt = 0;
+  function release(voice) {
+    voice.gain.disconnect();
+    voice.stereo?.disconnect();
+  }
+  function trim() {
+    while (idle.length) release(idle.pop());
+  }
+  function channel() {
+    if (idle.length) return idle.pop();
+    const gain = c.createGain(), stereo = position(c, c.destination);
+    gain.connect(stereo || c.destination);
+    return { gain, stereo };
+  }
   function play(kind, s, pan, volume, rate) {
     if (playing.size >= 5) return;
     const buffer = bank.get(kind, chamber(R, s));
     if (!buffer) return;
-    const source = c.createBufferSource(), gain = c.createGain(), stereo = position(c, c.destination);
+    const source = c.createBufferSource(), voice = channel(), { gain, stereo } = voice;
     source.buffer = buffer;
     source.playbackRate.value = rate;
     gain.gain.value = volume;
     if (stereo) stereo.pan.value = pan;
-    source.connect(gain).connect(stereo || c.destination);
+    source.connect(gain);
     source.onended = () => {
       source.onended = null;
       playing.delete(source);
-      source.disconnect(); gain.disconnect(); stereo?.disconnect();
+      source.disconnect();
+      if (idle.length < 2) {
+        idle.push(voice);
+        releaseAt = c.currentTime + 1;
+      } else release(voice);
     };
     playing.add(source);
     source.start();
@@ -72,6 +93,7 @@ function mixer(c, R) {
       }
     },
     listen(s, yaw) {
+      if (idle.length && c.currentTime >= releaseAt) trim();
       // Reuse the loop across short gaps. Fade before releasing it on dry land.
       if (last !== s || angle !== yaw) {
         last = s; angle = yaw;
@@ -92,6 +114,7 @@ function mixer(c, R) {
         source.stop();
         source.onended();
       }
+      trim();
     },
   };
 }
