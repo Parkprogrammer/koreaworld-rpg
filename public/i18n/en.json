@@ -34793,5 +34793,11 @@
   "{0} {1}을 시작합니다. 동행 NPC를 찾아 이동하세요.": "Starting {0} {1}. Find an accompanying NPC and travel there.",
   "{0} 도착, 동행 NPC와 상호작용하세요.": "Arrived at {0}. Interact with the accompanying NPC.",
   "{0} 저장본을 복원했습니다.": "Restored the {0} save.",
-  "시군 생활 시작": "Start county life"
+  "시군 생활 시작": "Start county life",
+  "봉양역 시간표 페이지가 아닙니다": "This is not a Bongyang timetable page.",
+  "봉양역 시간표 크기 초과": "Bongyang timetable is too large.",
+  "잘못된 봉양역 열차 행": "Invalid Bongyang train row.",
+  "잘못된 봉양역 정차 행": "Invalid Bongyang stop row.",
+  "잘못된 요일": "Invalid weekday.",
+  "잘못된 경유지 제한": "Invalid waypoint limit."
 }
