@@ -32,7 +32,10 @@ export function preparePack(pack, id, project, fromJSON = false) {
     const x = position[0], z = position[1];
     // JSON platforms with the standard fields can store the projected point
     // in the object itself. Keep additional fields on extended stop records.
-    if (s.id !== undefined && Object.keys(s).length === (shelter === undefined ? 4 : 5)) {
+    // Count plain JSON fields without allocating a key array per stop.
+    let fields = 0;
+    for (const _ in s) fields++;
+    if (s.id !== undefined && fields === (shelter === undefined ? 4 : 5)) {
       const { id, name, lat, lon } = s;
       return shelter === undefined ? { id, name, lat, lon, x, z, index }
         : { id, name, lat, lon, shelter, x, z, index };
@@ -40,7 +43,12 @@ export function preparePack(pack, id, project, fromJSON = false) {
     return { ...s, x, z, index };
   });
   for (const r of pack.routes) {
-    if (r.stops.length < 2 || r.stops.some(i => !Number.isInteger(i) || !stops[i])) throw Error('Invalid sequence');
+    const sequence = r.stops;
+    if (sequence.length < 2) throw Error('Invalid sequence');
+    for (let j = 0; j < sequence.length; j++) {
+      const i = sequence[j];
+      if (!Number.isInteger(i) || !stops[i]) throw Error('Invalid sequence');
+    }
   }
   if (pack.shortTurns) {
     const { shortTurns, ...area } = pack;
