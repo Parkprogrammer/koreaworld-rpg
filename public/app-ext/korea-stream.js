@@ -1688,7 +1688,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   const deckSurvey = createDeckSurvey({ assetUrl, tileFiles }); // surveyed viaducts and bridges
   const plazas = createPlazaGround(); // surveyed toll plazas and rest areas, kept clear of trees
   const trackside = createTrackside({ assetUrl, tileFiles }); // no trees on the railways
-  const walkSurvey = createWalkSurvey({ assetUrl, tileFiles, roadPack: k => roadFiles(k) }); // measured pavements and cycle tracks
+  const walkSurvey = createWalkSurvey({ assetUrl, tileFiles, roadPack: roadFiles }); // measured pavements and cycle tracks
   // Ground at both mouths, from the same DEM tiles as the terrain. A sample taken from the 2 km overview is not kept.
   const mouthGround = async ([x, z], sig) => {
     const [la, lo] = toLL(x, z), fx = l2x(lo, 14), fy = l2y(la, 14), mx = Mf(fx), my = Mf(fy), h16 = await getH16(14, mx, my, sig);

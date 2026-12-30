@@ -248,7 +248,7 @@ export const chilbo={x:241650,z:-384650,y:6.8,angle:-69.25,lat:41.03338,cabins,
 
 // Four existing footprints on the road west of Kowon station.
 export const kowon={x:23657,z:-207923,y:4,angle:-7,lat:39.440524,
-  clear:[[18,-16,211,25]]};
+  clear:[[18,-16,211,25],[-.31,-35.216,23.78,14.002]]};
 
 export const shoreYards={x:294359,z:-514192,angle:21.95,lat:42.201,y:5,clear:[
   [-.47,-11.9,122,14.4],[-.47,10.2,122,11.3],[105,-12.89,58,16.71],[105,10.94,58,12.84]
@@ -1789,6 +1789,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const terracedHomes=streetDisplays([kumgol],'north-kumgol-slope.js',868,123);
   const chilboCourt=streetDisplays([chilbo],'north-chilbo-play.js',324,68);
   const chilboYards=streetDisplays([chilbo],'north-chilbo-village.js',934,102);
+  const kowonCourt=streetDisplays([kowon],'north-kowon-activity.js',284,88);
   const kowonShops=streetDisplays([kowon],'north-kowon-fronts.js',432,93);
   const rimhanYards=streetDisplays([rimhanLane],'north-rimhan-courts.js',226,36);
   const bookWalk=streetDisplays([taebong],'north-reading-walk.js',180,22);
@@ -2063,6 +2064,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     insamField.current?.frame(now,pos,light);
     terracedHomes.current?.frame(now,pos,light);
     chilboCourt.current?.frame(now,pos,light);
+    kowonCourt.current?.frame(now,pos,light);
     plaza?.frame?.(now,pos,light);
     gliders?.frame?.(now,pos);
     brook.current?.frame(now,pos,light);
@@ -2144,6 +2146,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(atCourt)work.push(atCourt);
     const atChilbo=chilboYards.refresh(x,z,collider);
     if(atChilbo)work.push(atChilbo);
+    const atCart=kowonCourt.refresh(x,z,collider);
+    if(atCart)work.push(atCart);
     const atKowon=kowonShops.refresh(x,z,collider);
     if(atKowon)work.push(atKowon);
     const yards=rimhanYards.refresh(x,z,collider);
@@ -2383,6 +2387,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       terracedHomes.release();
       chilboCourt.release();
       chilboYards.release();
+      kowonCourt.release();
       kowonShops.release();
       rimhanYards.release();
       bookWalk.release();
@@ -2447,7 +2452,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     },
     tramGrade,
     tramTracks,
-    get vehicles() { return bus||cycles||kowonShops.current||chilboCourt.current||chilboYards.current||terracedHomes.current||insamField.current||teaPlot.current||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current||portHomes.current||tileAlley.current||grazing.current||diners.current||jade.current||oxLane.current||plaza?.frame||gliders?.frame||rollers?.frame||brook.current||pens.current?fleet:vehicles; },
+    get vehicles() { return bus||cycles||kowonCourt.current||kowonShops.current||chilboCourt.current||chilboYards.current||terracedHomes.current||insamField.current||teaPlot.current||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current||portHomes.current||tileAlley.current||grazing.current||diners.current||jade.current||oxLane.current||plaza?.frame||gliders?.frame||rollers?.frame||brook.current||pens.current?fleet:vehicles; },
     ...(!scene && {registerTread,releaseTreads}),
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water, seaMap:beachMap,
     async warm(x,z) {
@@ -2566,6 +2571,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       terracedHomes.current?.watch(treeSeason,light,pos);
       chilboCourt.current?.watch(treeSeason,light,pos);
       chilboYards.current?.watch(treeSeason,light,pos);
+      kowonCourt.current?.watch(treeSeason,light,pos);
       kowonShops.current?.watch(treeSeason,light,pos);
       rimhanYards.current?.watch(treeSeason);
       bookWalk.current?.watch(treeSeason);

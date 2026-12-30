@@ -136,7 +136,7 @@ export function chunkTask(manifest, region, tx, tz, job, source=job.buffer) {
   job.walls = region?.north?.walls(tx,tz);
   // One field for the structures handed over with a chunk: a rail truss in the north, else the tunnels under this
   // chunk (public/structs/korea-tunnels.js). The two never share one.
-  const bores = region?.boresOf?.(tx,tz), decks = region?.decksOf?.(tx,tz), walks = region?.walksOf?.(tx,tz); // public/structs/deck-survey, footways
+  const bores = region?.boresOf?.(tx,tz), decks = region?.decksOf?.(tx,tz), walks = region?.walksOf?.(tx,tz,job.lod === 'near'); // public/structs/deck-survey, footways
   const overpass = region?.overpassOf?.(tx, tz);
   job.crossing = region?.north?.crossing?.(tx,tz) ?? (bores?.length || decks || walks || overpass ? {bores, decks, walks, overpass} : undefined);
   return job;
