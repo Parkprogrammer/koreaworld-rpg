@@ -133,7 +133,7 @@ test('Pyeongchang to Uljin retries without losing Gangneung, then inserts only t
   const failure = await run('linkvia', menu);
   assert.match(failure.head, /role=alert/);
   const details = await run('linkvia', failure);
-  assert.match(details.head, /강릉 환승/);
+  assert.match(details.head, /강릉 \/ 환승 승강장 간 추정 직선거리 0 m/);
   const trip = await run('linkviaadd', details);
   assert.deepEqual(trip.access.stops.map(p => p[0]), ['평창', '강릉', '울진']);
   assert.deepEqual(trip.access.stops[0], stops[0]);
