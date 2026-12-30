@@ -14,7 +14,7 @@ export const standing = shops => shops.filter(s => !s.shut).map(s => ({ id: s.id
 export const buying = shops => shops.filter(s => s.sign && !s.shut).flatMap(s => [0, 1].filter(i => s.r('buy' + i) < (i ? .12 : .4)).map(i => { const a = (s.r('bx' + i) - .5) * (s.w - 1.2), f = s.out + .42; return { id: s.id + '-b' + i, x: s.x + s.ux * a + s.fx * f, y: s.y, z: s.z + s.uz * a + s.fz * f, yaw: s.yaw + Math.PI + (s.r('by' + i) - .5) * .8, trade: 'goods', duty: null, age: 32 + Math.floor(s.r('ba' + i) * 45), col: [0x3a4050, 0x6a3b48, 0x55604a, 0x7a7468, 0x2c2f36, 0x8a5a44][Math.floor(s.r('bc' + i) * 6)], work: [null, null, 'shelve'] }; }));
 /** open(hour): the lamps of the roof burn from 6:30 to 22:30, the shops are kept 8 to 21 (추정) */
 export function keepers(K, name, { open = h => h >= 8 && h < 21, rows, ...o } = {}) {
-  const men = merchants(K, { prefix: name, most: lanesOf(name, rows).some(l => l.fronts) ? 14 : 10, ...o }), lanes = lanesOf(name, rows); let t = 0, row = null;
+  const men = merchants(K, { prefix: name, ...o }), lanes = lanesOf(name, rows); let t = 0, row = null;
   return {
     men, get row() { return row; },
     step(dt) {
