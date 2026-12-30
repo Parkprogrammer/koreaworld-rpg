@@ -1,6 +1,7 @@
 // 동묘 벼룩시장 and 서울풍물시장: the flea market under the wall of the shrine, the tents before the Folk Flea Market and its hall.
 // One is built at a time, the nearer one (they lie 600 m apart). See dongmyo-street.js, dongmyo-folk.js, dongmyo-hall.js.
 import { merchants } from './merchants.js';
+import { holdFloor } from './floor.js';
 import { nightOf } from '../visit/market-table.js';
 import { street, S } from './dongmyo-street.js';
 import { load, release } from './dongmyo-goods.js';
@@ -12,12 +13,12 @@ const REACH = 190;
 const DOOR = F.P(GATE.s, GATE.d);
 export function create(K) {
   const night = { value: 0 }, men = merchants(K, { most: 10, calls: ['골라 골라, 무조건 천 원!', '구경하고 가세요, 싸요 싸!', '이거 진짜 옛날 물건이에요!'] }), play = shopping(K, men);
-  const SITES = [{ at: S.P(48, 5), make: () => street(K, { night }) }, { at: F.P(70, 0), make: () => folk(K, { night }) }]; let live = null, on = null, wait = 0, probe = [];
+  const SITES = [{ at: S.P(48, 5), make: () => street(K, { night }) }, { at: F.P(70, 0), make: () => folk(K, { night }) }]; let live = null, on = null, wait = 0, probe = [], free = null;
   // pavements come with the tiles of the map: when the ground under the stalls has changed since they were put up, they are put up again
   const moved = () => probe.some(([x, z, y]) => Math.abs(K.ground(x, z) - y) > .04);
-  const drop = () => { if (!live) return; live.dispose(); K.drop(live.mesh); men.clear(); live = on = null; };
+  const drop = () => { if (!live) return; live.dispose(); free?.(); free = null; K.drop(live.mesh); men.clear(); live = on = null; };
   let job = null, next = null; // the site being built, a few milliseconds of it in each frame
-  const build = () => { const t = performance.now(); let r; do r = job.next(); while (!r.done && performance.now() - t < 3); if (!r.done) return; const s = next; job = next = null; drop(); live = r.value; on = s; wait = 0; probe = live.rows(true).filter((q, i) => i % 4 === 0).map(q => [q.x, q.z, q.y]); };
+  const build = () => { const t = performance.now(); let r; do r = job.next(); while (!r.done && performance.now() - t < 3); if (!r.done) return; const s = next; job = next = null; drop(); live = r.value; on = s; free = holdFloor(K.scene, live.on); wait = 0; probe = live.rows(true).filter((q, i) => i % 4 === 0).map(q => [q.x, q.z, q.y]); };
   let hall = null, inside = false;
   async function enter() { if (inside) return; inside = true; try { const m = await import('./dongmyo-hall.js'); if (K.signal.aborted || !K.onFoot()) return void (inside = false); hall = await m.enter(K, play, () => { inside = false; hall = null; wait = 0; }); if (hall) { job = next = null; drop(); } } catch (e) { inside = false; console.warn('[dongmyo] hall', e); } }
   function door(x, z, out) {

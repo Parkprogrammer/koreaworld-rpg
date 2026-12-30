@@ -25,6 +25,8 @@ export function parts(T) {
 }
 /** does f for the things of a list one after another; whoever drives it may pause between two of them */
 export function* each(list, f) { for (let i = 0; i < list.length; i++) { f(list[i], i); yield; } }
+/** is the point under one of the stalls of a list (s, d, width w)? What the map strews about there has to go: floor.js */
+export const under = (F, list) => (x, z, h = 0) => { if (h > 2) return false; const [s, d] = F.of(x, z); return list.some(q => Math.abs(s - q.s) < q.w / 2 + .3 && Math.abs(d - q.d) < 1.3); };
 /** solid things of the present state */
 export function walls() { let off = null; return { set(list) { off?.(); off = list.length ? solids(list) : null; }, clear() { off?.(); off = null; } }; }
 /** Parked cars inside an area are taken away as long as the market is near (carjack.js takes one the same way), and given back afterwards */

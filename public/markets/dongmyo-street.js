@@ -5,7 +5,7 @@
 // Which stall stands where, and how many heaps, is an estimate (추정).
 import { sheet, paint, builder, goods, stock, uv, part } from './dongmyo-goods.js';
 import { streetState, walkOnly, dayOf } from './dongmyo-core.js';
-import { frame, stand, parts, walls, clearCars, inRoad, each } from './dongmyo-site.js';
+import { frame, stand, parts, walls, clearCars, inRoad, each, under } from './dongmyo-site.js';
 export const S = frame([3507.7, -750.4], [.4118, .9113]); // s: metres south along the wall, d: metres from the wall towards the shops
 // posts of the wall as the shrine's model has them, and the height under its eaves there
 const POSTS = [[-5.4, 28.65], [4.2, 28.41], [13.65, 28.21], [23, 29.18], [32.5, 29.17], [41.9, 28.17], [51.3, 27.59], [60.7, 27.1], [70.2, 26.6], [79.6, 26.1], [89, 25.89], [98.8, 25.65]];
@@ -55,7 +55,7 @@ export function* street(K, { night }) {
   const mesh = K.show(Q.finish('market-dongmyo-street', mat)); let state = '', walk = null; const W = walls();
   const cars = clearCars(THREE, (x, z) => { const [s, d] = S.of(x, z); return s > -8 && s < 104 && d > -1 && d < 11; });
   return {
-    mesh, S, solid, men, spots, get state() { return state; },
+    mesh, S, on: under(S, [...STALLS, ...HEAPS]), solid, men, spots, get state() { return state; },
     rows: all => all || state === 'full' ? [...men.open, ...men.full] : men.open, near: () => state === 'shut' ? [] : state === 'full' ? [...spots.open, ...spots.full] : spots.open,
     /** true when the state changed */
     step(hour, kst) {

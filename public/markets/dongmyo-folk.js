@@ -3,7 +3,7 @@
 // 난계로28길); only looked at. How many stalls, what each sells and the distances between them are estimates (추정).
 import { sheet, paint, builder, goods, stock, uv } from './dongmyo-goods.js';
 import { folkOpen, dayOf, curioOf } from './dongmyo-core.js';
-import { frame, stand, parts, walls, clearCars, each } from './dongmyo-site.js';
+import { frame, stand, parts, walls, clearCars, each, under } from './dongmyo-site.js';
 export const F = frame([4110, -683.9], [.9392, .3433]); // s: metres east along the street, d: metres from its middle, the hall at d below -8
 export const GATE = { s: 71.5, d: -7.6 };
 const PURPLE = 0x8f86c4, PALE = 0xb9c4dc, GREEN = 0x2f9c7c, SEA = 0x7fb4b8, NAVY = 0x3458a8;
@@ -46,7 +46,7 @@ export function* folk(K, { night }) {
   const glow = [...PARASOLS, ...TENTS].map(q => [q.o.x, q.o.z, q.o.y + 2, '', 0, Math.sin(q.o.yaw), Math.cos(q.o.yaw), 1, 2.4, 1.1, 1]);
   const lamps = on => { const l = K.G().streetlights; if (!l || on === lit) return; lit = on; if (on) (l.areaFronts ||= new Map()).set('market-dongmyo', glow); else l.areaFronts?.delete('market-dongmyo'); };
   return {
-    mesh, F, solid, men, spots, get state() { return state; }, rows: () => men, near: () => state === 'open' ? spots : [],
+    mesh, F, on: under(F, [...PARASOLS, ...TENTS, ...GROUND]), solid, men, spots, get state() { return state; }, rows: () => men, near: () => state === 'open' ? spots : [],
     step(hour, kst) { const next = folkOpen(hour, dayOf(kst)) ? 'open' : 'shut'; cars.step(); lamps(next === 'open' && night.value > .3); if (next === state) return false; state = next; Q.show(['always', next]); W.set([...solid.always, ...solid[next]]); return true; },
     dispose() { W.clear(); cars.clear(); lamps(false); },
   };
