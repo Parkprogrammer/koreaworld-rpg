@@ -28,3 +28,9 @@ export function strip(line, reach, below = 4.9) {
     return false;
   };
 }
+/** Lanes of ../props-ext/market-lanes.js whose roof this market draws itself: ownRoof(scene, ['mangwon']) hides the shared roof, its posts and its crossings, from the
+ *  moment your own stands; the light on the floor and the paving stay. Returns off(). */
+export function ownRoof(scene, ids) {
+  const u = scene.userData, all = u.marketRoofs ||= new Set(); for (const id of ids) all.add(id); u.marketRoofTurn = (u.marketRoofTurn || 0) + 1;
+  return () => { for (const id of ids) all.delete(id); u.marketRoofTurn++; };
+}

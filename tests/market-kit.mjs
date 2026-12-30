@@ -32,6 +32,22 @@ const line = [[0, 0], [30, 0], [50, 14]], row = { id: 't', line, half: 3, gaps: 
 const dist = (x, z) => Math.min(...line.slice(1).map((b, k) => { const a = line[k], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); }));
 for (const s of S) { assert.ok(Math.abs(dist(s.x, s.z) - 3) < .01, 'on its side'); assert.ok(dist(s.x + s.fx, s.z + s.fz) < 2.1, 'it looks into the lane'); assert.ok(s.w > 1.7 && s.w < 6); assert.ok(Math.abs(Math.sin(s.yaw) - s.fx) < 1e-9 && Math.abs(Math.cos(s.yaw) - s.fz) < 1e-9); assert.ok(!(s.side === 1 && s.at + s.w / 2 > 10.01 && s.at - s.w / 2 < 13.99), 'the gap stays free'); }
 for (const a of S) for (const b of S) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > (a.w + b.w) / 2 - .8, 'no shop in another');
+// the rows of the covered streets: every lane with a row has its walls, the way stays free, no shop stands in a house, and there is somebody behind the goods
+const { LANES, laneDistance } = await import('../public/props-ext/market-lanes.js'), { ROWS } = await import('../public/markets/rows.js'), { WALLS } = await import('../public/markets/walls.js'), { lanesOf } = await import('../public/markets/keepers.js'), { decodeChunk } = await import('../src/chunk-format.js'), { execFileSync } = await import('node:child_process'), { readFileSync } = await import('node:fs');
+execFileSync(process.execPath, ['scripts/markets/lane-walls.mjs', '--check'], { stdio: 'pipe' });
+const chunks = JSON.parse(readFileSync(new URL('../public/chunks/manifest.json', import.meta.url))).chunks, tiles = new Map(), tile = k => tiles.get(k) || tiles.set(k, decodeChunk(new Uint8Array(readFileSync(new URL('../public/chunks/' + chunks[k].file, import.meta.url))).buffer).buildings).get(k);
+const inside = (x, z, Q) => { let c = false; for (let i = 0, j = Q.length - 2; i < Q.length; j = i, i += 2) if ((Q[i + 1] > z) !== (Q[j + 1] > z) && x < (Q[j] - Q[i]) * (z - Q[i + 1]) / (Q[j + 1] - Q[i + 1]) + Q[i]) c = !c; return c; };
+for (const id in ROWS) assert.ok(LANES.some(l => l.id === id) && WALLS[id], id);
+let count = 0, corner = 0;
+for (const name of ['mangwon', 'tongin', 'yeongcheon', 'gyeongdong', 'jungang', 'jungbu', 'yeongdeungpo']) for (const l of lanesOf(name)) {
+  const shops = cut(l), w = LANES.find(q => q.id === l.id).w; count += shops.length; assert.ok(shops.length > 5, l.id); for (const t in l.trades) assert.ok(TRADES[t], t);
+  for (const s of shops) {
+    const near = tile(Math.floor(s.x / 500) + ',' + Math.floor(s.z / 500)); assert.ok(s.front - s.out >= l.aisle - 1e-6 && s.depth > .2, `${l.id}: the way stays free`);
+    assert.ok(laneDistance(s.x + s.fx * s.out, s.z + s.fz * s.out, l.line) > l.aisle - .35, l.id + ' at a bend');
+    if ([-.4, 0, .4].some(q => near.some(b => inside(s.x + s.ux * s.w * q - s.fx * .05, s.z + s.uz * s.w * q - s.fz * .05, b.pts)))) corner++;
+  }
+}
+assert.ok(count > 1000, count + ' shops'); assert.ok(corner <= 3, corner + ' fronts with a corner in a house');
 // the made up fronts of the game keep off the strip while the market stands, and come back
 const scene = { userData: {} }, one = holdFloor(scene, strip(line, 5)), two2 = holdFloor(scene, strip([[100, 0], [120, 0]], 5, 3));
 assert.ok(__marketFloor(10, 4) && __marketFloor(10, 4, 4.5) && !__marketFloor(10, 4, 5.5) && !__marketFloor(10, 6) && __marketFloor(110, 1, 2) && !__marketFloor(110, 1, 3.5));
