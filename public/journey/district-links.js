@@ -39,20 +39,23 @@ const links = [
   ['충북 진천군', '충북 청주시', '운수대통 생거진천전통시장', '청주 신봉동 고분군', '청주 흥덕사지', '구 청주공립보통학교 강당', '진천대모산성'],
 ];
 
-export function linkedRows(rows) {
-  const districts = new Map(rows.map(row => [row[0], row]));
+function lookup(rows, name, start) {
+  for (let i = start; i < rows.length; i++) {
+    if (rows[i][0] === name) return rows[i];
+  }
+}
+
+// Filter before looking up landmarks. Restoring one active trip must
+// not assemble the other routes or keep the directory in memory.
+export function linkedRows(rows, include) {
   const result = [];
   for (const [a, b, start, first, second, third, finish] of links) {
-    const home = districts.get(a), away = districts.get(b);
+    if (include && !include(a, b)) continue;
+    const home = lookup(rows, a, 0), away = lookup(rows, b, 0);
     if (!home || !away) continue;
-    const stops = [
-      home.find(stop => stop[0] === start),
-      away.find(stop => stop[0] === first),
-      away.find(stop => stop[0] === second),
-      away.find(stop => stop[0] === third),
-      home.find(stop => stop[0] === finish),
-    ];
-    if (stops.every(Boolean)) result.push([a, b, [a + ' ↔ ' + b, ...stops]]);
+    const row = [a + ' ↔ ' + b, lookup(home, start, 1), lookup(away, first, 1),
+      lookup(away, second, 1), lookup(away, third, 1), lookup(home, finish, 1)];
+    if (row.every(Boolean)) result.push([a, b, row, home, away]);
   }
   return result;
 }

@@ -24,10 +24,10 @@ export function projectCircuit(row, city, toXZ) {
   return { id: 'district:' + city.id, city: city.name, stops, len: loopLen(stops) };
 }
 
-function linkCity(a, b, rows, cities) {
-  const ends = [a, b].map(id => [rows.find(row => row[0] === id), cities.get(id)]);
-  if (ends.some(([row, town]) => !row || !town)) return null;
-  return { id: a + ' ↔ ' + b, name: ends.map(([, town]) => town.name).join(' ↔ '), ends };
+function linkCity(pair, first, last) {
+  if (!first || !last) return null;
+  const [, , row, home, away] = pair;
+  return { id: row[0], name: first.name + ' ↔ ' + last.name, ends: [[home, first], [away, last]] };
 }
 
 // Resume exactly one course. Do not keep a projected national catalogue after close.
@@ -38,11 +38,12 @@ export function resolveDistrict(id, cities, toXZ, signal) {
   }
   if (id?.startsWith('district:link:')) {
     if (signal?.aborted) return null;
-    const rows = districtRows();
-    const pair = linkedRows(rows).find(([, , row]) => 'district:link:' + row[0] === id);
+    const [a, b, extra] = id.slice('district:link:'.length).split(' ↔ ');
+    if (!a || !b || extra !== undefined) return null;
+    const [pair] = linkedRows(districtRows(), (from, to) => from === a && to === b);
     if (!pair) return null;
-    const [a, b, row] = pair;
-    const city = linkCity(a, b, rows, new Map(cities.map(c => [c.id, c])));
+    const row = pair[2];
+    const city = linkCity(pair, cities.find(c => c.id === a), cities.find(c => c.id === b));
     return city ? projectCircuit(row, city, toXZ) : null;
   }
   const city = cities.find(c => 'district:' + c.id === id);
@@ -52,21 +53,23 @@ export function resolveDistrict(id, cities, toXZ, signal) {
 }
 
 export function circuitIndex(cities, position, toXZ, done) {
-  const byId = new Map(cities.map(city => [city.id, city]));
+  const byId = new Map();
+  for (const city of cities) byId.set(city.id, city);
   const rows = districtRows();
   function card(row, city, id) {
     if (!city) throw Error('Unknown district');
     const [x, z] = toXZ(row[1][2], row[1][3]);
     return {
-      row, city, province: city.id.split(' ')[0], completed: !!done[id],
+      row, city, province: city.id.slice(0, city.id.indexOf(' ')), completed: !!done[id],
       distance: Math.hypot(x - position.x, z - position.z),
     };
   }
   const cards = rows.map(row => card(row, byId.get(row[0]), 'district:' + row[0]));
   if (Object.keys(done).some(id => id.startsWith('district:walk:'))) {
-    for (const [a, b, row] of linkedRows(rows)) {
-      if (!Object.hasOwn(done, 'district:walk:' + a) && !Object.hasOwn(done, 'district:walk:' + b)) continue;
-      const city = linkCity(a, b, rows, byId);
+    const unlocked = (a, b) => Object.hasOwn(done, 'district:walk:' + a) || Object.hasOwn(done, 'district:walk:' + b);
+    for (const pair of linkedRows(rows, unlocked)) {
+      const [a, b, row] = pair;
+      const city = linkCity(pair, byId.get(a), byId.get(b));
       if (city) cards.push(card(row, city, 'district:link:' + city.id));
     }
   }
@@ -151,6 +154,30 @@ function matchTerm(term, en) {
     }
     return false;
   }
+  // Walk the original labels for plain Korean searches. Only a possible
+  // area + site query needs the full list of administrative aliases.
+  const korean = /^[가-힣]+$/.test(term);
+  // A Hangul-only term ignores case. Avoid allocating a normalized copy
+  // of every label on each keystroke, including for punctuation-free names.
+  function containsKorean(text) {
+    if (text.includes(term)) return true;
+    if (/[\u1100-\u11ff]/.test(text)) return fold(text).includes(term);
+    if (term.length === 1) return false;
+    for (let start = text.indexOf(term[0]); start !== -1; start = text.indexOf(term[0], start + 1)) {
+      let at = 1;
+      for (let i = start + 1; i < text.length; i++) {
+        if (/[\s'-]/.test(text[i])) continue;
+        if (text[i] !== term[at]) break;
+        if (++at === term.length) return true;
+      }
+    }
+    return false;
+  }
+  function areaPrefix(id) {
+    const space = id.indexOf(' ');
+    const end = /[시군]$/.test(id) ? id.length - 1 : id.length;
+    return term.startsWith(id.slice(0, space)) || term.startsWith(id.slice(space + 1, end));
+  }
   const whole = partial ? name => contains(name) : name => name.includes(term);
   function combined(areas, local, english) {
     for (let i = 0; i < areas.length; i++) {
@@ -164,6 +191,17 @@ function matchTerm(term, en) {
   }
   return (district, city, stops) => {
     if (!term) return true;
+    if (korean && stops[0] === district) {
+      const label = fold(city);
+      if (containsKorean(district) || label.includes(term)) return true;
+      for (let i = 1; i < stops.length; i++) {
+        if (containsKorean(stops[i][0])) return true;
+      }
+      const split = district.indexOf(' ↔ ');
+      const outsideArea = split < 0 ? !areaPrefix(district)
+        : !areaPrefix(district.slice(0, split)) && !areaPrefix(district.slice(split + 3));
+      if (outsideArea && !term.startsWith(label)) return false;
+    }
     const { local, english } = routeNames(stops, district, city, translate);
     if (local.areas.some(whole) || local.sites.some(whole)) return true;
     if (translate && (english.areas.some(whole) || english.sites.some(whole))) return true;

@@ -4,7 +4,7 @@ import { encode, decode, merge } from '../public/journey/save-code.js';
 import assert from 'node:assert/strict';
 import { districtRows } from '../public/journey/district-tour-data.js';
 import { linkedRows } from '../public/journey/district-links.js';
-import { circuitIndex, projectCircuit, resolveDistrict } from '../public/journey/district-tour-core.js';
+import { circuitIndex, districtQuery, projectCircuit, resolveDistrict } from '../public/journey/district-tour-core.js';
 import { createTourCore, REACH_M } from '../public/journey/tour-core.js';
 
 const rows = districtRows();
@@ -24,6 +24,12 @@ for (const [a, b, row] of links) {
     assert.doesNotMatch(city, /^(서울|경기|인천) /);
     assert.ok(!seen.has(city), city);
     seen.add(city);
+    const area = city.split(' ')[1].replace(/[시군]$/, '');
+    const matches = query => districtQuery(query)(name, name, row);
+    assert.ok(matches(area), city);
+    assert.ok(matches(area + row[1][0]), city);
+    assert.ok(matches(row[5][0]), city);
+    assert.ok(!matches('없는지역' + row[1][0]), city);
     const local = rows.find(r => r[0] === city).slice(1);
     assert.ok(row.slice(1).some(stop => local.some(s => s[0] === stop[0])), city);
     const entries = index({ ['district:walk:' + city]: 1 }).filter(e => e.city.id === name);
@@ -78,4 +84,30 @@ for (const [a, b, row] of links) {
   assert.equal(resumed.startIfIdle(id, route), null);
   assert.equal(index(copy.tour.done).find(e => e.city.id === name).completed, true);
 }
+
+// Loading a single route must not read landmarks of any locked district.
+const [from, to, firstRow] = links[0];
+const guarded = rows.map(row => {
+  if (row[0] === from || row[0] === to) return row;
+  return new Proxy(row, { get(target, key) {
+    assert.equal(key, '0', 'unexpected landmark access in ' + target[0]);
+    return target[key];
+  } });
+});
+assert.deepEqual(linkedRows(guarded, (a, b) => a === from && b === to), [links[0]]);
+const key = 'district:link:' + firstRow[0];
+assert.equal(resolveDistrict(key, cities.filter(c => c.id !== to), toXZ), null);
+assert.equal(await resolve(key + ' ↔ '), null);
+assert.equal(await resolve('district:link:' + to + ' ↔ ' + from), null);
+assert.equal(await resolve(key, AbortSignal.abort()), null);
+const unlocked = Object.fromEntries(links.map(([a]) => ['district:walk:' + a, 1]));
+assert.equal(index(unlocked).length, rows.length + links.length);
+// A space or punctuation inside a stop may be omitted, but a query
+// must not join neighbouring landmarks.
+const sample = ['강원 동해시', ['추암 촛대-바위'], ['망상해변'.normalize('NFD')]];
+const search = term => districtQuery(term)(sample[0], '동해시', sample);
+assert.ok(search('촛대바위'));
+assert.ok(search('추암촛대'));
+assert.ok(search('망상해변'));
+assert.ok(!search('바위망상'));
 console.log('Verified linked district circuits:', links.length);
