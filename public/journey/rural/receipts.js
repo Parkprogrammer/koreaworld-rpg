@@ -2,7 +2,7 @@ import { freightKey } from './fair-sites.js';
 import { methods, packable, readyDay, storage } from './packing.js';
 import { goods } from './products.js';
 import { regions, islandRuns, route } from './places.js';
-import { daily } from './daily.js';
+import { daily, production } from './daily.js';
 import { apcs } from './jeju.js';
 
 export const receiptLimit = 12;
@@ -113,7 +113,7 @@ export function week(state, region, crop, today) {
   const rows = [];
   let released = 0, shipped = 0, lost = 0;
   for (let day = today - 6; day <= today; day++) {
-    const { output, loss } = daily(region, crop, day);
+    const { output, loss } = production(region, crop, day);
     const delivered = state.fulfilled?.[day + '/' + region + '/' + crop] || 0;
     const kg = goods[crop].kg;
     rows.push({ day, released: output * kg, shipped: delivered * kg });

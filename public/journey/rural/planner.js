@@ -1,5 +1,5 @@
 import { cargoName, readyDay } from './packing.js';
-import { marketHours, daily, estimate } from './daily.js';
+import { marketHours, daily, dailyRange, estimate } from './daily.js';
 import { apcs } from './jeju.js';
 import { distance, source, regions, route } from './places.js';
 import { loadLimit, channels } from './ledger.js';
@@ -13,14 +13,14 @@ export function quote(lot, env, state) {
   return preview(lot, env, state, route(lot.region, lot.channel));
 }
 
-export function preview(lot, env, state, stops, batch, markets) {
+export function preview(lot, env, state, stops, batch, markets, marketStart = lot.day) {
   const buyer = stops[stops.length - 1];
   if (!buyer || env.day < lot.day) return null;
   const first = Math.max(env.day, readyDay(lot));
   const hours = marketHours(buyer, first, first === env.day ? env.hour : 0);
   const settlement = hours.next ?? first;
   const atPickup = batch ?? daily(lot.region, lot.crop, lot.day);
-  const atSale = markets && (markets[settlement - lot.day] ??= daily(lot.region, lot.crop, settlement));
+  const atSale = markets && (markets[settlement - marketStart] ??= daily(lot.region, lot.crop, settlement));
   const bill = estimate(lot, settlement, state, atPickup, stops, atSale);
   return {
     buyer, settlement, open: first === env.day && hours.open, start: hours.start, end: hours.end,
@@ -58,10 +58,11 @@ export function nearestCentre(position) {
 // same KST minute as the current screen, including weekday and shift changes.
 export function pickupForecast(region, crop, state, env) {
   const rows = [];
-  for (let offset = 0; offset < 5; offset++) {
+  const batches = dailyRange(region, crop, env.day, 5);
+  for (let offset = 0; offset < batches.length; offset++) {
+    const batch = batches[offset];
     const day = env.day + offset;
     const then = { ...env, day, month: new Date(day * 86400000).getUTCMonth() + 1 };
-    const batch = daily(region, crop, day);
     const duty = crew(region, goods[crop], then);
     const { max } = loadLimit(state, region, crop, then, 'plain', batch, duty);
     rows.push({ day, max: day < state.day ? 0 : max, harvest: duty.harvest, ...batch });

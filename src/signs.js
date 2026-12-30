@@ -5,6 +5,7 @@
 // - 공용 재사용 API: createChannelSign(spec) 으로 어디든 1회 호출로 입체 채널 간판 부착 가능
 import * as THREE from './three-ns.js';
 import { getSignAtlas, getSignMaterial, setBaseFace } from './sign-glyphs.js';
+import { byCell, cellOf, pack, record } from './sign-view.js';
 import { DataUtils, InterleavedBuffer, InterleavedBufferAttribute } from 'three';
 import { dropCpu } from './zero-hitch.js';
 
@@ -787,7 +788,21 @@ export function* planSignsGen(shops, ctx) {
     }
   }
   if (packed) ctx.rooms(packed, open);
-  return yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, ctx.plain);
+  const plans = yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, ctx.plain);
+  // The two-storey glazed front on Gunam-ro carries one white wordmark.
+  // Match the surveyed face only, leaving names on the map untouched.
+  for (const it of plans) {
+    if (it[8] !== '오설록 해운대점' || it[6] !== 1) continue;
+    const f = it[0];
+    if (Mabs(f[0] - 192606.7) > .5 || Mabs(f[1] - 266906.6) > .5 ||
+        Mabs(f[10] - 7.04) > .2 || f[5] - f[2] < 7.1) continue;
+    it[1] = f[10] / 2; it[2] = 1.64; it[3] = .6;
+    it[4] = f[2] + 6.16; it[5] = f[2] + 6.76;
+    it[8] = 'OSULLOC'; it[10] = ['#282d32', '#ffffff'];
+    it[12] = it[13] = 0;
+    return plans.filter(p => p[0] !== f || p[6] !== 5 || p[8] !== '오설록 해운대점');
+  }
+  return plans;
 }
 
 function bladeBottom(f, y, h) {
@@ -821,15 +836,26 @@ function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, pl
   // 4) 돌출 세로 간판(fl 5): 실제 서울 골목처럼 가게 옆 2층 높이 외벽에 직각으로 매단 세로 판. 상호가 실제 상가 자료일 때만
   // 돌출,꼭대기 간판은 벽 간판 상한(maxN) 밖 별도 몫(maxN의 1/4): 상가가 많은 청크에서도 실제 서울처럼 세로 간판이 남게
   const vMax = Mmin((placed.length * .4) | 0, (maxN * .22) | 0);
+  // Ssamzigil has a fitted gallery. Keep tenants on its street face
+  // together when allocating the limited number of projecting signs.
+  // Their source records occur in two groups separated by other blocks.
+  let candidates = placed;
+  if (placed.length > vMax && Mabs(placed[0][0][0] - 601.6) < 550 && Mabs(placed[0][0][1] + 865.4) < 550) {
+    const gallery = placed.find(it => Mabs(it[0][0] - 601.6) < .02 && Mabs(it[0][1] + 865.4) < .02);
+    if (gallery) {
+      const rest = placed.slice(fixed);
+      candidates = placed.slice(0, fixed).concat(rest.filter(it => it[0] === gallery[0]), rest.filter(it => it[0] !== gallery[0]));
+    }
+  }
   // No inferred vertical or rooftop copies for known placements.
   for (let i = fixed, e0 = extra.length; i < placed.length && extra.length - e0 < vMax; i++) {
     if (!(i & 63)) yield;
-    const row = placed[i], f = row[0], yT = row[5], fl = row[6], cat = row[7], name = row[8];
+    const row = candidates[i], f = row[0], yT = row[5], fl = row[6], cat = row[7], name = row[8];
     const t = row[11][0], hw = row[11][1], n = signLength(name);
     // A small square or round box beside the board, 3 m or more over the pavement and within 1 m of the wall (Seoul's sign rules).
     // Five shops in eight have one (estimate), and then no tall blade. Modelled buildings (see glassRule) keep the blades fitted to them.
     if (fl === 1 && f[12] && (pharmacy(cat, name) || POLE.test(name) || (hashStr(name) >>> 9) % 8 < 5) && !f[11].glassLobby && f[19] === undefined && faced && !BRAND_STYLE[name] && (tradeOf(name) || n > 1 && n < 9) && plain?.(f[11])) {
-      const b = placed[i], vs = f[16] || (f[16] = []), s = [.56, .66, .76, .82][(hashStr(name) >>> 5) % 4], y0 = Mmax(f[3] + .12, f[2] + 3.1, b[5] + .06);
+      const b = row, vs = f[16] || (f[16] = []), s = [.56, .66, .76, .82][(hashStr(name) >>> 5) % 4], y0 = Mmax(f[3] + .12, f[2] + 3.1, b[5] + .06);
       for (const te of [t + hw - .1, t - hw + .1]) {
         const x = f[0] + f[8] * te, z = f[1] + f[9] * te;
         if (te < .64 || te > f[10] - .64 || f[5] < y0 + s + .5 || vs.some(v => Mabs(v - te) < 1.2) || hitB(x + f[6] * 1.1, z + f[7] * 1.1, f[11], y0) || !pip(x - f[6] * .18, z - f[7] * .18, f[11].pts)) continue;
@@ -1003,6 +1029,7 @@ const leaning = name => (mix(name) >>> 11) % (/폰|통신|모터스|카센|타�
 function signStyle(it) {
   const [f, , , , , , fl, cat, name] = it, br = it[10] || BRAND_STYLE[name];
   // 건물 명판: 짙은 석재,금속 판에 황동 글자, 밤에도 거의 안 빛남
+  if (name === 'OSULLOC' && it[10] && fl === 1) return { style: 'bar', face: '#ffffff' };
   if (fl === 7) return { style: 'halo', bg: '#45484d', face: '#ead7a0', accent: '#45484d' };
   if (fl === 6) return { style: 'bar', face: br ? (parseInt(br[0].slice(1, 3), 16) > 200 ? br[1] : br[0]) : '#f8f6f0' };
   if (br) return { style: 'panel', bg: br[0], face: br[1], accent: br[1], sp: br[2] };
@@ -1689,7 +1716,7 @@ export function createSignChunkTask(shops, heightAt, em = .08, ctx = null) {
   if (!ctx?.blds?.length || !ctx?.pip) return null;
   let items = null, gen = null, n = 0, B = null, cursor = 0, mesh = null, disposed = false;
   const atlas = getSignAtlas();
-  const signNames = [], signInfo = [], rects = [], spots = [], blades = [];
+  const signNames = [], signInfo = [], rects = [], spots = [], blades = [], runs = [];
   const bounds = new THREE.Box3(), sphere = new THREE.Sphere();
   let scanned = 0, radius2 = 0;
   return {
@@ -1702,7 +1729,7 @@ export function createSignChunkTask(shops, heightAt, em = .08, ctx = null) {
         let r;
         do r = gen.next(); while (!r.done && performance.now() < deadlineMs);
         if (!r.done) return null;
-        items = r.value; gen = null;
+        items = byCell(r.value); gen = null;
         n = items.length;
         if (!n) { disposed = true; return null; }
         if (performance.now() >= deadlineMs) return null;
@@ -1722,7 +1749,9 @@ export function createSignChunkTask(shops, heightAt, em = .08, ctx = null) {
         const it = items[cursor];
         // Only a sign with letters nobody has used yet waits for them.
         if (deadlineMs < Infinity && !atlas.ahead(signLetters(it), deadlineMs)) break;
+        const v0 = B.v, i0 = B.i;
         bakeGlyphSign(B, it, atlas);
+        record(runs, cellOf(it), B.pos, v0, B.v, i0, B.i);
         // Record the shop front while it is in hand. A second pass of
         // map/filter/flatMap here used to finish all 1,500 in one frame.
         const [f, t, hw, , yB, yT, floor, cat, name] = it;
@@ -1759,7 +1788,7 @@ export function createSignChunkTask(shops, heightAt, em = .08, ctx = null) {
         }
         mesh = new THREE.Mesh(finishGeo(B, sphere), mat);
         mesh.position.set(ox, 0, oz);
-        Object.assign(mesh.userData, { isSign: true, wide: ctx.wide, signCount: n, signNames, signInfo, rects, spots, blades });
+        Object.assign(mesh.userData, { isSign: true, wide: ctx.wide, signCount: n, signNames, runs: pack(runs), signInfo, rects, spots, blades });
         mesh.castShadow = mesh.receiveShadow = false;
         B = null;
         return mesh;

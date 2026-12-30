@@ -42,11 +42,17 @@ export async function batch(index, table, total, pager, options, io) {
       for (const row of rows) if (inArea(area, row[4])) available++;
       return rows;
     }
-    let max = -1;
+    let max = -1, count = 0, tail;
     const remainingRows = rows.filter(row => {
       if (!inArea(area, row[4])) return false;
       const score = distance(row);
-      if (score > max) max = score;
+      // Include earlier ties in the count. A bookmark is relative to
+      // the original leaf, not just the rows left on this turn.
+      if (score >= max) {
+        count = score === max ? count + 1 : 1;
+        max = score;
+        tail = row;
+      }
       if (score < current.distance) return false;
       if (score === current.distance && ties > 0) {
         ties--;
@@ -55,7 +61,7 @@ export async function batch(index, table, total, pager, options, io) {
       available++;
       return true;
     });
-    farthest[i] = max;
+    farthest[i] = { max, count, tail: remainingRows.length ? tail : null };
     return remainingRows;
   }
   // Most categories fit the read budget. Their directory count gives the
@@ -68,10 +74,18 @@ export async function batch(index, table, total, pager, options, io) {
     const score = distance(result.rows[result.rows.length - 1]);
     let n = score === current.distance ? current.ties : 0;
     for (const row of result.rows) if (distance(row) === score) n++;
-    // Equal distances still need the original source order.
+    // Each leaf keeps source order for equal distances. If the last
+    // farthest row was shown, we can drop the entire leaf, including
+    // its share of the tie offset. Keep only numbers in the bookmark.
     let exhausted = current.exhausted || 0;
     for (let i = 0; i < farthest.length; i++) {
-      if (farthest[i] < score) exhausted |= 1 << i;
+      const edge = farthest[i];
+      if (!edge || edge.max > score) continue;
+      if (edge.max === score) {
+        if (edge.tail && !result.rows.includes(edge.tail)) continue;
+        n -= edge.count;
+      }
+      exhausted |= 1 << i;
     }
     pager.next = { start, leaf: current.leaf, distance: score, ties: n, exhausted };
   } else if (result.count < remaining.length) {

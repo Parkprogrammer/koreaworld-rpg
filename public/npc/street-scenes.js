@@ -19,7 +19,7 @@ const KEEP = 6, QUIET = 12, MOVED = 60;      // people the queues at bus stops a
 const FEW = 2;                   // fewer free people than this in view: gather() some
 const SHOPS = [3, 36], CUSTOM = [8, 18], STAY = [25, 80];          // m from the player where doors are used, s between two customers of all shops around, s inside (estimates)
 const HEAR = 14;                 // m within which a line is spoken at all (npc.js shows it from 12 m)
-const TWO = new Set(['take', 'hug', 'photo', 'talk_both', 'surprise', 'big_heart', 'cheer']);
+const TWO = new Set(['take', 'hug', 'photo', 'selfie', 'talk_both', 'surprise', 'big_heart', 'cheer']);
 
 // what is worth doing when: weight 0 leaves it out. c: { h, we, wet, shops } hour, day off, rain or snow, a busy street
 const day = (h, a, b) => h >= a && h < b;
@@ -45,7 +45,7 @@ export const weights = c => Object.fromEntries(KINDS.map(k => [k, K[k].w(c)]));
 const ageOf = a => +a.npc?.age || 35;
 const dist = (a, b) => hypot(a.x - b.x, a.z - b.z);
 const toward = (a, b) => atan2(b.x - a.x, b.z - a.z);
-const empty = a => !a.carry && !a.sbg && !a.soloCanopy && !a.sharedCanopy && !a.liftGrip && !a.passGrip;
+const empty = a => !a.carry && !a.sbg && !a.snack && !a.soloCanopy && !a.sharedCanopy && !a.liftGrip && !a.passGrip;
 // walking along on their own with nothing else going on
 export const free = (a, t) => !!a.npc && !(a.st || a.sit || a.ab || a.kdT || a.xg || a._crossWalk || a._np || a._cp || a._rd || a._rb || a._escort || a.cmp || a.stall || a.hl || a.rd ||
   a.ch?.sky || a.ch?.wy || a.strl || a.trl || a.smk || a.meetUntil || a.afterMeet || a.bondRead || a.walkBack || a.marketWalk) &&
@@ -76,7 +76,7 @@ export function createStreetScenes(o) {
   const face = (a, yaw, peer) => { if (!a.st) return; a.st.yaw = yaw; a.st.peer = peer || { x: a.st.x + sin(yaw) * 3, z: a.st.z + cos(yaw) * 3 }; };
   const act = (a, name, more) => { if (TWO.has(name) && !empty(a)) name = name === 'talk_both' ? 'talk_hand' : name === 'take' ? 'give' : name === 'photo' ? 'phone' : 'nod'; a.act = { name, two: TWO.has(name), ...more }; };
   const calm = a => { if (a.act?.hold) a.act = null; };
-  const map = a => { a.act = { name: 'text', hold: true, two: empty(a), arg: { one: !empty(a) } }; };
+  const map = (a, side) => { a.act = { name: 'text', side, hold: true, two: empty(a), arg: { one: !empty(a) } }; };
   const nod = a => { a.nodAt = T; }, laugh = a => { a.lauAt = T; act(a, 'laugh'); };
   const say = (a, line, sec = 2.6) => {
     if (hypot(a.x - px, a.z - pz) > HEAR) return;
@@ -141,14 +141,40 @@ export function createStreetScenes(o) {
     }
   }
   // places round a point, everybody facing the middle
-  const ring = (cast, x, z, r, turn = 0) => {
-    const out = []; for (let i = 0; i < cast.length; i++) { const q = turn + i * 2 * PI / cast.length, u = x + sin(q) * r, v = z + cos(q) * r; if (!open(u, v, cast) || !clear(cast[i], u, v)) return null; out.push([u, v, q + PI]); } return out;
+  const ring = (cast, x, z, r, turn = 0, order = 1) => {
+    const out = []; for (let i = 0; i < cast.length; i++) { const q = turn + order * i * 2 * PI / cast.length, u = x + sin(q) * r, v = z + cos(q) * r; if (!open(u, v, cast) || !clear(cast[i], u, v)) return null; out.push([u, v, q + PI]); } return out;
   };
   // somewhere between them, a little to either side of the line people walk on
   const meetAt = (cast, r, share = .5) => {
     const [a, b] = cast, d = dist(a, b) || 1, nx = -(b.z - a.z) / d, nz = (b.x - a.x) / d;
     for (const f of [share, .3, .7]) for (const q of [0, .8, -.8]) { const x = a.x + (b.x - a.x) * f + nx * q, z = a.z + (b.z - a.z) * f + nz * q, p = ring(cast, x, z, r, atan2(a.x - x, a.z - z)); if (p) return p; }
     return null;
+  };
+
+  // Shoot from the side where the friend already stands. The phone is in
+  // the inside hand and the gestures stay on the outside of the pair.
+  const beside = (a, b, u, r) => {
+    const dx = cos(u), dz = -sin(u), q = (b.x - a.x) * dx + (b.z - a.z) * dz >= 0 ? 1 : -1;
+    return { q, x: a.x + q * dx * r, z: a.z + q * dz * r };
+  };
+  const misses = (a, x, z, b) => {
+    const dx = x - a.x, dz = z - a.z;
+    const t = min(1, max(0, ((b.x - a.x) * dx + (b.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+    return hypot(b.x - a.x - dx * t, b.z - a.z - dz * t) >= .45;
+  };
+  const pose = (b, name, side) => {
+    // A cup uses the left hand, a bag or skewer can use the right.
+    if (!empty(b)) {
+      if (b.carry || b.snack) {
+        if (b.sbg) return act(b, 'nod');
+        side = 'L';
+      } else if (b.sbg) side = 'R';
+      else return act(b, 'nod');
+    }
+    act(b, name, { side });
+  };
+  const review = (a, b, u, q, side) => {
+    face(a, u + q * .42, b); face(b, u - q * .88, a); map(a, side);
   };
 
   // ---- the scenes. cast(a, L): the people for it with a in the first part, or null. play: a generator; a number waits so many
@@ -178,14 +204,34 @@ export function createStreetScenes(o) {
     },
     // colleagues after dinner: everybody bows to everybody, more than once, and once more while leaving
     bye: {
-      cast(a, L) { if (ageOf(a) < 24 || ageOf(a) > 64) return null; const m = others(a, L, 0, 9, b => ageOf(b) >= 24 && ageOf(b) <= 64); if (m.length < 2) return null; const cast = [a, m[0], m[1]], x = (a.x + m[0].x + m[1].x) / 3, z = (a.z + m[0].z + m[1].z) / 3, p = ring(cast, x, z, .85) || ring(cast, a.x, a.z, .85, .5) || ring(cast, m[0].x, m[0].z, .85, 1); return p && { cast, p }; },
+      cast(a, L) {
+        if (ageOf(a) < 24 || ageOf(a) > 64) return null;
+        const [b, c] = others(a, L, 0, 9, b => ageOf(b) >= 24 && ageOf(b) <= 64);
+        if (!c) return null;
+        // Keep the order around the table. Rotate the three places
+        // together to minimise the sum of squared walking distances.
+        const cast = [a, b, c], x = (a.x + b.x + c.x) / 3, z = (a.z + b.z + c.z) / 3;
+        const order = (b.x - a.x) * (c.z - a.z) > (b.z - a.z) * (c.x - a.x) ? -1 : 1;
+        const k = order / Math.sqrt(3);
+        const turn = atan2(a.x - x + k * (c.z - b.z), a.z - z + k * (b.x - c.x));
+        const p = ring(cast, x, z, .85, turn, order) || ring(cast, a.x, a.z, .85, turn, order) ||
+          ring(cast, b.x, b.z, .85, turn, order);
+        return p && { cast, p };
+      },
       *play(s, cast, { p }) {
         cast.forEach((a, i) => put(s, a, ...p[i], 1.7, cast[(i + 1) % 3])); yield there(s);
         const [e, m, y] = [...cast].sort((a, b) => ageOf(b) - ageOf(a)); yield* chat(s, cast, roll(4, 8));
         for (const a of cast) face(a, a === e ? toward(e, y) : toward(a, e), a === e ? y : e);
-        yield .5; say(y, '오늘 잘 먹었습니다!'); act(y, 'bow_deep'); yield .4; act(m, 'bow'); yield 1.4; act(e, 'nod'); say(e, '조심히 들어가세요!'); yield 1.2; act(e, 'wave_small'); act(m, 'bow'); yield .7; act(y, 'bow'); say(y, '네, 내일 뵙겠습니다!'); yield 2;
-        face(m, toward(m, y), y); face(y, toward(y, m), m); yield .3; act(m, 'bow'); act(y, 'bow'); yield 1.7;
-        go(s, e); yield roll(1.6, 2.4); stay(s, y, e); stay(s, m, e); yield .3; act(y, 'bow'); yield .3; act(m, 'nod'); yield 1.8; go(s, m); yield .8;
+        yield .5; say(y, '오늘 잘 먹었습니다!'); act(y, 'bow_deep'); yield .4; act(m, 'bow'); yield 1.4;
+        act(e, 'nod'); say(e, '조심히 들어가세요!'); yield 1.2; pose(e, 'wave_small', 'R');
+        yield .7; act(y, 'nod'); say(y, '네, 내일 뵙겠습니다!'); yield 2;
+        // Follow the first colleague as they leave, then turn to each other.
+        go(s, e); yield roll(.8, 1.3); stay(s, y, e); stay(s, m, e);
+        yield .4; act(y, 'bow'); yield .3; act(m, 'nod'); yield 1.7;
+        face(m, toward(m, y), y); face(y, toward(y, m), m); yield .6;
+        if (ageOf(m) - ageOf(y) < 8) { pose(m, 'wave_small', 'R'); yield .4; act(y, 'nod'); }
+        else { act(y, 'bow'); yield .4; act(m, 'nod'); }
+        yield 1.5; go(s, m); yield .8;
       },
     },
     // two friends, one with the map on the phone, one sure it is the other way
@@ -248,25 +294,70 @@ export function createStreetScenes(o) {
     // friends ask a stranger to take their picture
     photo: {
       cast(a, L) {
-        const m = empty(a) && ageOf(a) >= 15 && others(a, L, 0, 7, b => like(a, b, 9)), g = m?.[0], c = g && others(a, L, 1.5, 11, c => c !== g && grown(c) && ageOf(c) < 65 && empty(c))[0]; if (!c) return null;
-        const u = toward(a, c), sx = cos(u), sz = -sin(u), at = [[a.x + sx * .32, a.z + sz * .32, u], [a.x - sx * .32, a.z - sz * .32, u]], x = a.x + sin(u) * 3, z = a.z + cos(u) * 3, cast = [a, g, c];
-        return clear(g, at[1][0], at[1][1]) && ok(at[0][0], at[0][1], a.y) && clear(c, x, z) && clear(a, x, z) && open(x, z, cast) ? { cast, at, u, x, z } : null;
+        if (!empty(a) || ageOf(a) < 15) return null;
+        const b = others(a, L, .55, 7, b => like(a, b, 9))[0];
+        const c = b && others(a, L, 1.5, 11, c => c !== b && grown(c) && ageOf(c) < 65 && empty(c))[0];
+        if (!c) return null;
+        const u = toward(a, c), p = beside(a, b, u, .68), cast = [a, b, c];
+        const x = a.x + sin(u) * 3, z = a.z + cos(u) * 3;
+        if (!open(p.x, p.z, cast) || !open(x, z, cast) || !misses(b, p.x, p.z, a) ||
+            !misses(b, p.x, p.z, c) || !clear(b, p.x, p.z) || !clear(c, x, z) || !clear(a, x, z)) return null;
+        return { cast, u, x, z, p };
       },
-      *play(s, [a, b, c], { at, u, x, z }) {
-        put(s, b, ...at[1], 0, c); stay(s, a, c); act(a, 'wave_small'); yield .6; stay(s, c, a); say(a, '저, 사진 한 장만 찍어 주실 수 있어요?');
-        put(s, c, x, z, u + PI, 0, a); put(s, a, x - sin(u) * .95, z - cos(u) * .95, u, 1.7, c); yield there(s); act(a, 'give', { need: 'phone' }); yield .5; act(c, 'take'); say(c, '네, 그럼요!'); yield 1.4;
-        put(s, a, ...at[0], 1.8, c); yield there(s); yield .3; act(c, 'photo', { hold: true }); yield .9; act(a, 'v_sign'); act(b, pick(['v_sign', 'smile_hair', 'v_sign']), { side: 'L' }); yield .5; say(c, '하나, 둘, 셋!'); yield 2;
-        if (empty(a) && empty(b)) { act(a, 'big_heart'); act(b, 'big_heart'); yield 2.4; } calm(c); act(c, 'thumb_up'); yield .8;
-        put(s, a, x - sin(u) * .95, z - cos(u) * .95, u, 1.7, c); yield there(s); act(c, 'give', { need: 'phone' }); yield .4; act(a, 'take'); yield 1.3; act(a, 'bow'); act(b, 'bow'); say(a, '감사합니다!'); yield .5; act(c, 'nod'); yield 1.2; go(s, c); map(a); put(s, b, a.x + cos(u) * .5, a.z - sin(u) * .5, u + PI + .9, 0, a); yield 2.6; laugh(b); yield 1.4;
+      *play(s, [a, b, c], { u, x, z, p }) {
+        const ox = a.x, oz = a.z, hx = x - sin(u) * .95, hz = z - cos(u) * .95, q = p.q;
+        // Let the friend clear the line of the handoff first. The
+        // photographer must not walk past the agreed spot during the wave.
+        stay(s, a, c); stay(s, c, a); act(a, 'wave_small');
+        put(s, b, p.x, p.z, toward(p, { x, z }), 0, c);
+        yield .6; say(a, '저, 사진 한 장만 찍어 주실 수 있어요?');
+        if (q * ((b.x - ox) * cos(u) - (b.z - oz) * sin(u)) < .52) yield near(b, .12);
+        put(s, c, x, z, u + PI, 0, a);
+        if (dist(a, c) < 2.7) yield near(c, .24);
+        put(s, a, hx, hz, u, 1.7, c); yield there(s);
+        act(a, 'give', { need: 'phone' }); yield .5; act(c, 'take'); say(c, '네, 그럼요!'); yield 1.4;
+        put(s, a, ox, oz, u, 1.8, c); yield there(s);
+        // Centre both friends in the picture, then turn back to the owner.
+        face(c, u + PI - q * .113, a); yield .3; act(c, 'photo', { hold: true }); yield .9;
+        act(a, 'v_sign', { side: q > 0 ? 'R' : 'L' });
+        pose(b, pick(['v_sign', 'smile_hair', 'v_sign']), q > 0 ? 'L' : 'R');
+        yield .5; say(c, '하나, 둘, 셋!'); yield 2;
+        if (empty(a) && empty(b)) { act(a, 'big_heart'); yield .3; act(b, 'big_heart'); yield 2.1; }
+        calm(c); act(c, 'thumb_up'); face(c, u + PI, a); yield .8;
+        put(s, a, hx, hz, u, 1.7, c); yield there(s);
+        act(c, 'give', { need: 'phone' }); yield .4; act(a, 'take'); yield 1.3;
+        act(a, 'bow'); say(a, '감사합니다!'); yield .25; act(b, 'bow'); yield .25; act(c, 'nod'); yield 1.2; go(s, c);
+        // Review together on the same side. If the return path is blocked
+        // the owner goes back along the line already used for the handoff.
+        const bx = hx + q * cos(u) * .57, bz = hz - q * sin(u) * .57;
+        if (clear(b, bx, bz) && open(bx, bz, s.cast)) put(s, b, bx, bz, u, 0, a);
+        else put(s, a, ox, oz, u, 1.6, b);
+        review(a, b, u, q); yield there(s); yield 1.35; laugh(b); yield 1.4;
       },
     },
     // a picture of the two of them, arm out
     selfie: {
-      cast(a, L) { const b = empty(a) && ageOf(a) >= 14 && ageOf(a) < 45 && others(a, L, 0, 7, b => like(a, b, 7))[0]; if (!b) return null; for (const q of [0, PI, PI / 2, -PI / 2]) { const u = a.yaw + q, x = a.x - cos(u) * .42, z = a.z + sin(u) * .42; if (open(x, z, [a, b]) && clear(b, x, z) && !o.wall(a.x + sin(u) * 1.2, a.z + cos(u) * 1.2)) return { cast: [a, b], u, x, z }; } return null; },
-      *play(s, [a, b], { u, x, z }) {
-        stay(s, a, b); act(a, 'beckon'); say(a, '여기서 한 장 찍자!'); put(s, b, x, z, u, 1.7, a); yield near(b, .5); face(a, u); yield there(s); face(b, u); yield .3;
-        for (let i = 0; i < 3; i++) { act(a, 'selfie', { side: 'L' }); yield .7; act(b, i === 1 ? 'smile_hair' : 'v_sign'); yield 3.4; if (i === 1) { face(a, toward(a, b), b); face(b, toward(b, a), a); map(a); yield 1.8; laugh(b); yield 1.5; calm(a); face(a, u); face(b, u); yield .6; } }
-        face(b, toward(b, a), a); map(a); yield 2.5; nod(b); yield 1; calm(a);
+      cast(a, L) {
+        const b = empty(a) && ageOf(a) >= 14 && ageOf(a) < 45 && others(a, L, .55, 7, b => like(a, b, 7))[0];
+        if (!b) return null;
+        for (const turn of [0, PI / 2, -PI / 2, PI]) {
+          const u = a.yaw + turn, { q, x, z } = beside(a, b, u, .54);
+          if (open(x, z, [a, b]) && misses(b, x, z, a) && clear(b, x, z) && !o.wall(a.x + sin(u) * 1.2, a.z + cos(u) * 1.2))
+            return { cast: [a, b], u, x, z, q };
+        }
+        return null;
+      },
+      *play(s, [a, b], { u, x, z, q }) {
+        const side = q > 0 ? 'L' : 'R', back = u - q * .32;
+        stay(s, a, b); act(a, 'beckon'); say(a, '여기서 한 장 찍자!');
+        put(s, b, x, z, back, 1.7, a); yield near(b, .5); face(a, u); yield there(s); face(b, back); yield .5;
+        for (let i = 0; i < 3; i++) {
+          act(a, 'selfie', { side, arg: { pair: true } }); yield .7; pose(b, i === 1 ? 'smile_hair' : 'v_sign', side); yield 3.4;
+          if (i === 1) {
+            review(a, b, u, q, side); yield 1.8; laugh(b); yield 1.5; calm(a); face(a, u); face(b, back); yield .6;
+          }
+        }
+        review(a, b, u, q, side); yield 2.5; nod(b); yield 1; calm(a);
       },
     },
     // a quarrel: one has had enough and walks off, the other runs after
@@ -481,7 +572,8 @@ export function createStreetScenes(o) {
     const i = live.indexOf(s); if (i < 0) return; live.splice(i, 1); s.undo?.();
     for (const a of s.cast) {
       const st = s.held.get(a); if (st && a.st === st) { a.st = 0; a.wt = 0; }
-      if (cancelled || a.act?.hold) a.act = null;
+      // A reaction may already have taken over this person's hands.
+      if ((cancelled || a.act?.hold) && (!s.poses || !a.act || s.poses.get(a) === a.act)) a.act = null;
       if (cancelled && said.get(a)?.bubble && speechAge(a) !== undefined) a.gm = 0;
       said.delete(a); met.set(a, T);
     }
@@ -492,11 +584,15 @@ export function createStreetScenes(o) {
       const st = s.held.get(a);
       if (a.ab || a.kdT > 0 && !s.loud || a.dgT > 0) return 'hurt'; if (a.hl || a.talkT > 0 || a.specT > 0 || taken && a.npc?.uuid === taken) return 'spoken to';
       if (st ? a.st !== st : a.st) return 'busy';
+      if (st && s.poses && a.act && s.poses.get(a) !== a.act) return 'busy';
     }
     const a = s.cast[0]; return !a ? 'over' : hypot(a.x - px, a.z - pz) > GONE ? 'far' : null;
   };
   function begin(kind, c) {
-    const s = { kind, cast: c.cast, loud: !!SCENES[kind].loud, held: new Map(), w: 0, until: null, at: T, it: null, undo: null };
+    // Incidents can replace poses continuously inside their own update.
+    // Ordinary scenes issue requests only when advancing the script.
+    const loud = !!SCENES[kind].loud;
+    const s = { kind, cast: c.cast, loud, held: new Map(), poses: loud ? null : new Map(), w: 0, until: null, at: T, it: null, undo: null };
     for (const a of c.cast) met.set(a, T); s.it = SCENES[kind].play(s, c.cast, c); live.push(s); last[kind] = T; stats.started++; stats.by[kind] = (stats.by[kind] || 0) + 1; run(s); return s;
   }
   function run(s) {
@@ -504,7 +600,9 @@ export function createStreetScenes(o) {
     for (let i = 0; i < 4; i++) {
       if (s.until) { const r = s.until(); if (r === null || T - s.since > (s.until.long || 14)) return finish(s, 'no way'); if (!r) return; s.until = null; }
       else if (s.w > 0) return;
-      const q = s.it.next(); if (q.done) return finish(s, null);
+      const q = s.it.next();
+      if (s.poses) for (const a of s.cast) if (s.held.get(a)) s.poses.set(a, a.act);
+      if (q.done) return finish(s, null);
       if (typeof q.value === 'function') { s.until = q.value; s.since = T; } else s.w += q.value;
     }
   }

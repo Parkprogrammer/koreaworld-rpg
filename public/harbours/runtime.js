@@ -142,7 +142,7 @@ export function createHarbours({ THREE, scene, boats }) {
   // ── tickets ──
   // Each departure keeps at most one unused fare, including later sailings.
   // Keep the single-ticket diagnostic for clients that inspect the last sale.
-  let ticket = null, busy = false, disposed = false;
+  let ticket = null, busy = null, disposed = false;
   const has = P => P.ticket != null;
   function issue(P) {
     ticket = P.ticket = { l: P.l, e: P.e };
@@ -172,14 +172,14 @@ export function createHarbours({ THREE, scene, boats }) {
   async function buy(P) {
     const st = now(P.l); if (busy) return; if (!goes(P.l, st)) { say(why()); return; }
     if (has(P)) { say(st.open ? '승선권이 있어요. 문을 지나 승선 다리로 배에 타세요.' : '승선권이 있어요. 배가 들어오면 타는 곳 문이 열려요.'); return; }
-    busy = true;
+    const sale = busy = {};
     const F = fareOf(P), to = nm(other(P)), g = G(), owner = g?.st;
     try {
       const q = await wallet(g);
-      if (disposed || G() !== g || g?.st !== owner || has(P) || !pay(q, F.won)) return;
+      if (disposed || busy !== sale || G() !== g || g?.st !== owner || has(P) || !pay(q, F.won)) return;
       issue(P);
       if (F.who) say('{to} 승선권을 샀어요. {who} 요금 {n}원이에요.', { to, who: tr(WHO[F.who]), n: won(F.won) }); else say('{to} 승선권을 샀어요. 타는 곳에서 배에 타세요.', { to });
-    } finally { busy = false; }
+    } finally { if (busy === sale) busy = null; }
   }
 
   // ── on board ──
@@ -354,6 +354,34 @@ export function createHarbours({ THREE, scene, boats }) {
     } });
   };
 
+  // Possession changes the purse in place. Neither game.st nor the
+  // wallet object identifies the passenger after a koop:body event.
+  // Save only unused tickets, including the most recent counter sale.
+  // Keep the player's own return fares and at most the remembered
+  // citizens in god/body.js. Freshly seeded slots never reuse old fares.
+  const awayTickets = new Map();
+  function changeBody({ detail }) {
+    if (disposed) return;
+    const { prev, id, fresh } = detail || {};
+    busy = pending = ride = null;
+    if (jump) { jump = null; shade(0); }
+    const saved = fresh ? null : awayTickets.get(id);
+    awayTickets.delete(id);
+    if (prev != null && prev !== id && ticket) {
+      const unused = ports.filter(has).map(p => [p, p.ticket]);
+      awayTickets.set(prev, { unused, ticket });
+      if (awayTickets.size > 12 + Number(awayTickets.has('me'))) {
+        for (const k of awayTickets.keys()) if (k !== 'me') {
+          awayTickets.delete(k);
+          break;
+        }
+      }
+    }
+    for (const p of ports) p.ticket = null;
+    if (saved) for (const [p, unused] of saved.unused) p.ticket = unused;
+    ticket = saved?.ticket ?? null;
+  }
+
   async function riverPay(amount, label) {
     const g = G(), owner = g?.st, q = await wallet(g);
     return !disposed && G() === g && g?.st === owner && pay(q, amount, label);
@@ -383,8 +411,17 @@ export function createHarbours({ THREE, scene, boats }) {
       landings.update(dt, Pl); river.update(dt, Pl);
       if (any) clock.sync();
     },
-    dispose() { disposed = true; pending = null; ride = jump = null; landings.dispose(); river.dispose(); for (const P of ports) { free(P); if (P.steer) steer(P, null); } mat.dispose(); shade(0); },
+    dispose() {
+      disposed = true;
+      globalThis.removeEventListener?.('koop:body', changeBody);
+      awayTickets.clear();
+      busy = pending = ride = jump = null;
+      landings.dispose(); river.dispose();
+      for (const P of ports) { free(P); if (P.steer) steer(P, null); }
+      mat.dispose(); shade(0);
+    },
   };
+  globalThis.addEventListener?.('koop:body', changeBody);
   if (G()) G().harbours = api;
   return api;
 }

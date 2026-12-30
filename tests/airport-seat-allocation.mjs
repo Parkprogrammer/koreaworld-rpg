@@ -3,6 +3,8 @@ import {seatNear,seats} from '../public/airports/cabin.js';
 import {seatPlan} from '../public/airports/seats.js';
 import {kioskSeat,settleTicket} from '../public/airports/seat-allocation.js';
 import {regionalCheckIn} from '../public/airports/check-in.js';
+import {airports} from '../public/airports/layout.js';
+import {flightRoom,passengerTrip} from '../public/airports/service.js';
 
 // Compare the aisle search to an exhaustive walk of the printed seats.
 // Include the gaps at emergency exits, the exact reach boundary and
@@ -138,4 +140,38 @@ for(const [label,taken,expected] of [
   plan.refresh();
   assert.equal(plan.mine.label,'3A','a full class still allows a belted passenger to sit');
 }
-console.log('[PASS] Kiosk preferences, occupied rows, seat class and manual selection');
+// The stand resolves a ticket before releasing its controls. One passenger
+// snapshot also covers a full class, a late rival and the transfer to the ride.
+const from=airports.find(a=>a.code==='RSU'), terminal=from.terminals[0];
+const run={at:1800000000,slot:1,number:'KO101',dest:airports.find(a=>a.code==='CJU')};
+for(const [ticket,taken,choice,expected,placed] of [
+  ['8A',[],null,'8A','8A'],
+  ['8A',['8A'],null,'8F','8F'],
+  ['1A',['1A','1F','2A','2F'],null,'8C'],
+  ['999Z',[],null,'8C'],
+  [null,[],null,'8C'],
+  ['8A',[],'10B','10B'],
+  ['8A',['10B'],'10B','10E'],
+]){
+  let snapshots=0,disposed=false,position;
+  const notices=[],toast=text=>notices.push(text),time={now:()=>run.at*1000};
+  const st={};
+  const plan=seatPlan(st,flightRoom(from,terminal,run),run,time,toast),spot=seat('8C');
+  if(choice)assert.ok(plan.choose(seat(choice)));
+  st.airCrew={id:'local',passengers(room,visit){
+    snapshots++;
+    for(const label of taken)visit({id:label},seats.indexOf(seat(label))+1,-20);
+  }};
+  plan.dock({place(s){assert.ok(!disposed);position=s.label;},dispose(){disposed=true;}});
+  const assigned=plan.depart(spot,ticket);
+  const ride=passengerTrip(st,from,terminal,run,toast,time,spot,plan);
+  assert.equal(snapshots,1);
+  assert.ok(disposed);
+  assert.equal(position,placed);
+  assert.equal(assigned?.label,placed);
+  assert.equal(ride.seats.mine,seat(expected));
+  assert.equal(st.airTrip.seat,expected);
+  assert.equal(ride.net.x,seats.indexOf(seat(expected))+1);
+  assert.equal(notices.length,choice&&taken.includes(choice)?1:0);
+}
+console.log('[PASS] Kiosk preferences, occupied rows, seat class and single-snapshot departure');

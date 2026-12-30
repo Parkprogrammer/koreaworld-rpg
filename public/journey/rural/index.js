@@ -4,7 +4,7 @@ import { apcs } from './jeju.js';
 import { regions, distance, nearest, source, route, routeEnd, isFair, islandRuns } from './places.js';
 import { goods } from './products.js';
 import { crew, hours } from './crew.js';
-import { clock, daily, iso, marketHours } from './daily.js';
+import { clock, daily, dailyRange, iso, marketHours } from './daily.js';
 import { nearestCentre, quote } from './planner.js';
 import { board, forecast, holding } from './compare-view.js';
 import { piers } from '../islands/piers.js';
@@ -297,8 +297,9 @@ export function mount(root, ctx) {
     weeklyView(ui, parent, t, state, region, crop, env.day);
     forecast(ui, parent, t, state, env, region, crop);
     const week = box(parent, t('지난 7일 단가') + ' / ' + product.kg + ' kg');
-    for (let day = env.day - 6; day <= env.day; day++) {
-      const data = daily(region, crop, day);
+    const prices = dailyRange(region, crop, env.day - 6, 7);
+    for (const [offset, data] of prices.entries()) {
+      const day = env.day - 6 + offset;
       line(week, iso(day).slice(5) + ' / ' + t(data.name) + ' / ' + won(data.price));
     }
     const summary = box(parent, t('지역별 배송 실적'));

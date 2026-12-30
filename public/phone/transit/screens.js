@@ -1,6 +1,6 @@
 import { t } from './labels.js';
 import { listPage, findStops, matchesLine } from './directory.js';
-import { clock, roadDiagram } from './ride.js';
+import { clock, roadDiagram, exitPositions } from './ride.js';
 import { history as historyPage } from './history.js';
 import { areaView } from './network.js';
 import { nextBoarding } from './transfer.js';
@@ -97,20 +97,22 @@ export function screens(ui, state, actions) {
         const next = stop(r.stops[e.index + 1]);
         return row('→', (r.areaName ? nm(r.areaName) + ' ' : '') + String(r.name) + ' → ' + headsign(r, e.index),
           (r.orderEstimated ? t('estimate') + ' / ' : '') + t('next') + ' ' + label(next),
-          e.ended ? t('ended') : time(e), () => { state.selected = e; show('sequence'); });
+          e.ended ? t('ended') : time(e), () => { state.selected = e; show('sequence'); }, 'data-bus-stop');
       }) || note(t('noLine')))) + (entries.every(e => e.ended) ? taxi() : '') + note(t('sim'));
   }
 
   function sequence() {
     const r = pack.routes[selected.route];
     const offsets = planner.offsets(selected.route);
-    const first = selected.index + 1;
+    const exits = exitPositions(pack, r, selected.index);
     const endpoints = label(stop(origin)) + ' → ' + esc(headsign(r, selected.index, true));
     return card(esc(line(r)), m(endpoints) + arr(label(stop(origin)), selected.ended ? t('ended') : time(selected))
       + arr(t('last'), clock(selected.last)) + note(t('sim')))
-      + card(t('exit'), pageOf(r.stops.slice(first), (s, i) =>
-        row('↓', place(stop(s)), esc(stop(s).id), selected.ended ? '' :
-          clock(selected.depart + offsets[first + i] - offsets[selected.index]), () => actions.direct(first + i))));
+      + card(t('exit'), pageOf(exits, i => {
+        const s = stop(r.stops[i]);
+        return row('↓', place(s), esc(s.id), selected.ended ? '' :
+          clock(selected.depart + offsets[i] - offsets[selected.index]), () => actions.direct(i), 'data-bus-stop');
+      }));
   }
 
   function plan() {
