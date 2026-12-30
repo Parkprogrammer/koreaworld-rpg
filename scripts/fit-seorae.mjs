@@ -2,6 +2,7 @@
 // A second pass over a blended bank would deepen the channel and move the paths.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setHanRiverData } from '../src/hanriver.js';
@@ -9,6 +10,7 @@ import { decodeChunk, encodeChunk } from '../src/chunk-format.js';
 import { BRIDGES, WY } from '../public/nature/banpo.js';
 import { editBank, surface } from './lib/han-meter.mjs';
 import { gradeSeorae } from './lib/seorae-grade.mjs';
+import { editSeoulRoads } from './lib/edit-seoul-roads.mjs';
 
 const [action, source, dest, ...extra] = process.argv.slice(2);
 const preview = action === '--preview';
@@ -45,7 +47,8 @@ for (const bridge of BRIDGES) {
 // interior bend between the junctions, estimated from the aerial view.
 const pathFile = new URL('chunks/c_1_13.bin', data);
 const input = readFileSync(pathFile);
-const { tx, tz, buildings, roads } = decodeChunk(Uint8Array.from(input).buffer);
+const seoul = preview ? null : editSeoulRoads();
+const { tx, tz, buildings, roads } = seoul?.tile(1, 13) ?? decodeChunk(Uint8Array.from(input).buffer);
 const pack = () => Buffer.from(encodeChunk(tx, tz, buildings, roads));
 assert(tx === 1 && tz === 13 && input.equals(pack()));
 const strips = roads.filter(({ c, flags, w, pts: p }) => c === 7 && !flags && Math.abs(w - 2.6) < .01 &&
@@ -74,5 +77,16 @@ if (preview) {
   for (const b of banks) writeFileSync(b.file, b.output, { flag: 'wx' });
 }
 if (action === '--write') for (const b of banks) if (!b.done) writeFileSync(b.file, b.output);
-if (action === '--write' && !input.equals(path)) writeFileSync(pathFile, path);
+if (seoul) {
+  // The building index also identifies its road chunk. School field
+  // clearance uses the points of every path, even on an island.
+  const write = action === '--write';
+  const original = structuredClone(seoul.map);
+  seoul.save(write);
+  execFileSync(process.execPath, ['scripts/build-playgrounds.mjs', ...(write ? [] : ['--check'])],
+    { cwd: new URL('../', import.meta.url), stdio: 'inherit' });
+  const current = JSON.parse(readFileSync(new URL('chunks/manifest.json', data)));
+  original.playgroundsMeta.inputSum = current.playgroundsMeta.inputSum;
+  assert.deepEqual(current, original, 'Review unexpected changes to the map or school fields');
+}
 console.log('Seorae channel and footbridge landings', banks.map(b => b.output.length));

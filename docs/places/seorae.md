@@ -38,9 +38,9 @@ The bank profiles, tree positions, rail dimensions and colours are estimates. Th
 
 ## 다시 만들기와 검사 / Rebuild and check
 
-두 타일을 같은 원본에서 꺼냅니다. 아래 명령은 현재 결과와 비교만 합니다. 지형을 다시 만들 때는 첫 번째 검사 명령의 `--check`를 `--write`로 바꾸고 `node scripts/build-han-bank.mjs`를 실행합니다. 높이 타일 두 장과 산책로가 있는 `c_1_13.bin`을 쓰기 전에 함께 검사합니다. 산책로는 양쪽 분기점과 중간점이 알려진 위치일 때만 수정합니다.
+두 타일을 같은 원본에서 꺼냅니다. 아래 명령은 현재 결과와 비교만 합니다. 지형을 다시 만들 때는 첫 번째 검사 명령의 `--check`를 `--write`로 바꾸고 `node scripts/build-han-bank.mjs`를 실행합니다. 높이 타일 두 장과 산책로가 있는 `c_1_13.bin`을 쓰기 전에 함께 검사합니다. 산책로는 양쪽 분기점과 중간점이 알려진 위치일 때만 수정합니다. 건물 배치 색인과 운동장 입력 정보도 함께 검사하거나 갱신합니다.
 
-Use the two original metre grids together. The commands below compare the output with the shipped data. To regenerate it, replace the first `--check` with `--write` and run `node scripts/build-han-bank.mjs`. The fitter checks both source hashes, both destinations and the bend in `c_1_13.bin` before writing. It accepts either the original or the fitted bend. Other road and building records are retained.
+Use the two original metre grids together. The commands below compare the output with the shipped data. To regenerate it, replace the first `--check` with `--write` and run `node scripts/build-han-bank.mjs`. The fitter checks both source hashes, both destinations and the bend in `c_1_13.bin` before writing. It accepts either the original or the fitted bend. Other road and building records are retained. The same command checks or updates the matching building index and school field inputs.
 
 ```sh
 bank=$(mktemp -d)
@@ -64,9 +64,9 @@ After changing terrain or water, run `node scripts/build-bank-heights.mjs --writ
 
 ## 제방 높이가 달라질 때 / Reviewing a new levee
 
-같은 타일에서 올림픽대로나 제방길 높이도 바뀌면 도로 작업을 마친 뒤 서래섬 물길을 내기 전의 타일 두 장을 `bank`에 준비합니다. 같은 버전의 도로 청크를 사용합니다. 아래 명령은 새 폴더에만 결과를 씁니다. 서래1교 아래를 이미 파 놓은 지형에 한 번 더 적용하면 멈춥니다.
+같은 타일에서 올림픽대로나 제방길 높이도 바뀌면 도로 작업을 마친 뒤 서래섬 물길을 내기 전의 타일 두 장을 `bank`에 준비합니다. 같은 버전의 도로 청크를 사용합니다. 아래 명령은 검토용 지형 두 장과 도로 청크를 새 폴더에만 씁니다. 색인과 운동장 목록은 건드리지 않습니다. 서래1교 아래를 이미 파 놓은 지형에 한 번 더 적용하면 멈춥니다.
 
-When a road or levee edit shares these tiles, start from the two grids after the road work and before cutting the channel. Put them in `bank` and use matching road chunks in the checkout. The preview creates a new directory. It stops if the bed under Seorae 1 is already submerged.
+When a road or levee edit shares these tiles, start from the two grids after the road work and before cutting the channel. Put them in `bank` and use matching road chunks in the checkout. The preview writes only the two terrain grids and the road chunk into a new directory. It leaves the index and school fields untouched. It stops if the bed under Seorae 1 is already submerged.
 
 ```sh
 node scripts/fit-seorae.mjs --preview "$bank" "$bank/candidate"
