@@ -1,0 +1,23 @@
+// Signs of Seoul Jungang market, drawn by scripts/markets/jungang-signs.py. The words say what is sold, no shop of the real market is named.
+export default {
+  gate: { at: 0, across: 3, w: 4.8, d: 0.95, view: 'front' },
+  slow: { at: 3, across: 1, w: 2.4, d: 1.6, view: 'front' },
+  under: { at: 4, across: 2, w: 3.4, d: 0.95, view: 'front' },
+  gate2: { at: 6, across: 1, w: 2.9, d: 0.55, view: 'front' },
+  gate3: { at: 7, across: 1, w: 3.2, d: 0.3, view: 'front' },
+  s_dry: { at: 8, across: 2, w: 3.4, d: 0.9, view: 'front' },
+  s_hen: { at: 10, across: 2, w: 3.4, d: 0.9, view: 'front' },
+  s_jok: { at: 12, across: 1, w: 2.6, d: 0.85, view: 'front' },
+  s_rice: { at: 13, across: 1, w: 2.6, d: 0.85, view: 'front' },
+  s_gop: { at: 14, across: 1, w: 2.6, d: 0.85, view: 'front' },
+  s_off: { at: 15, across: 1, w: 2.6, d: 0.85, view: 'front' },
+  h_jok: { at: 16, across: 0.25, w: 0.62, d: 1.55, view: 'front' },
+  h_hen: { at: 16.25, across: 0.25, w: 0.62, d: 1.55, view: 'front' },
+  h_noo: { at: 16.5, across: 0.25, w: 0.62, d: 1.55, view: 'front' },
+  h_gop: { at: 16.75, across: 0.25, w: 0.62, d: 1.55, view: 'front' },
+  r_jok: { at: 17, across: 0.75, w: 0.95, d: 0.95, view: 'front' },
+  r_hen: { at: 17.75, across: 0.75, w: 0.95, d: 0.95, view: 'front' },
+  n05: { at: 18.5, across: 0.375, w: 0.62, d: 1.24, view: 'front' },
+  n06: { at: 18.875, across: 0.375, w: 0.62, d: 1.24, view: 'front' },
+  c_corn: { at: 19.25, across: 0.75, w: 0.6, d: 0.62, view: 'front' },
+};
