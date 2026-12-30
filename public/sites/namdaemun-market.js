@@ -16,6 +16,7 @@ import { paint } from './namdaemun-market-art.js';
 import { paintArcade } from './namdaemun-arcade-art.js';
 import { arcade, marks } from './namdaemun-arcade.js';
 import { shops, USED } from './namdaemun-shops.js';
+import { fronts, SHOPS, SPAN, USED as SHOWN, EDGE, spot as place } from './namdaemun-fronts.js';
 import { BLADES, BLADE_INK as INK } from './namdaemun-words.js';
 import { lettering } from './namdaemun-signs.js';
 import { pack, canPack } from '../markets/relief/pack.js';
@@ -31,7 +32,7 @@ const FACE = ['계산기를 세게 두드리고 있어요.', '물건을 개고 �
 export async function create(kit) {
   const { THREE, st, g, coll } = kit, G = () => globalThis.__game, renderer = () => g.renderer || G()?.renderer, pause = () => new Promise(r => requestAnimationFrame(r)), tr = kit.tr;
   const day = floor(Date.now() / 864e5 + .375), today = kstDate(Date.now()), month = () => G()?.month ?? today.m;
-  let dead = false, mesh = null, words = null, paving = null, busy = false, now = '', wait = 0, unglow = null, unsolid = null, unsight = null, hid = [], s = null, frames = null, finds = [], under = () => null, lamps = [], boards = [];
+  let dead = false, mesh = null, words = null, paving = null, busy = false, now = '', wait = 0, unglow = null, unsolid = null, unsight = null, hid = [], s = null, f = null, flags = null, frames = null, finds = [], under = () => null, lamps = [], boards = [];
   const stalls = [], solids = [], sellers = [], buyers = [];
   const boxes = []; // buildings near the market: walls to stand before
   const inside = (x, z) => { for (const b of boxes) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) { const p = b.pts, n = p.length; let c = false; for (let i = 0, j = n - 2; i < n; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; if (c) return true; } return false; };
@@ -56,9 +57,9 @@ export async function create(kit) {
     const m0 = markets.find(m => m.id === 'namdaemun'); if (m0) for (const k of ['a', 'm', 's']) for (const [la, lo] of m0[k] || []) if (k !== 'a') taken.push([...kit.xz(la, lo), 2]);
     // the hotteok cart with its queue and the ways into the two food alleys (namdaemun-alleys-food.js) stay free
     taken.push([-106.7, 714.7, 3.2], [-109.5, 713.4, 2.6], [-113, 714.2, 2.6], [-95.2, 711.8, 3.4], [-61.5, 869, 4.2]);
-    const goods = await loadGoods(['dry', 'dry2']); if (dead) return true;
-    s = new kit.Shape(THREE, { w: 2048, h: 1760, lit: .375, px: !canPack(renderer()) && globalThis.matchMedia?.('(pointer: coarse)').matches ? .5 : 1 }); const C = await paint(s, pause, OLD); await paintArcade(s, C, pause, ['shoes', 'toys']); await goods.into(s, C, pause, .8, USED); goods.close(); await pause(); if (dead) return true;
-    const letters = lettering(THREE), fill = shops({ THREE, s, C, goods, letters });
+    const goods = await loadGoods(['dry', 'dry2', 'dry3']), art = await fetch(new URL('../markets/fronts/namdaemun.webp', import.meta.url)).then(r => r.blob()).then(b => createImageBitmap(b)).catch(() => null); if (dead) return true;
+    s = new kit.Shape(THREE, { w: 2048, h: 2048, lit: .375, px: !canPack(renderer()) && globalThis.matchMedia?.('(pointer: coarse)').matches ? .5 : 1 }); const C = await paint(s, pause, OLD); await paintArcade(s, C, pause, ['shoes', 'toys']); await goods.into(s, C, pause, .8, [...new Set([...USED, ...SHOWN])]); goods.close(); await pause(); if (dead) return true;
+    const letters = lettering(THREE), fill = shops({ THREE, s, C, goods, letters }); f = new kit.Shape(THREE, { w: 16, h: 16 }); let real = null;
     let t0 = performance.now(); const breathe = async () => { if (performance.now() - t0 > 5) { await pause(); t0 = performance.now(); } };
     const frameI = [], into = a => { s.i = a; }; let shown = 0; const count = () => (frameI.length + shown) / 3; // shown: goods of all stalls
     let rnd = 5; const R = () => (rnd = rnd * 16807 % 2147483647) / 2147483647, pick = a => a[floor(R() * a.length)];
@@ -89,6 +90,15 @@ export async function create(kit) {
       snack(F, d) { box(F, 0, .72, 0, 2.5, .06, d - .06, { color: 0xb7bcbf, top: C.snack }); s.quad(F.P(-1.2, .78, d / 2 - .06), F.P(1.2, .78, d / 2 - .06), F.P(1.2, 1.1, d / 2 - .16), F.P(-1.2, 1.1, d / 2 - .16), { color: 0xb7bcbf, cell: C.pot }); const c = C.b_snack; s.quad(F.P(-.62, .2, d / 2 + .03), F.P(.62, .2, d / 2 + .03), F.P(.62, .58, d / 2 + .03), F.P(-.62, .58, d / 2 + .03), { cell: c, color: 0xffc9b8 }); put(pot, F.P(.95, .95, -.18), .2, .34, .2, { cell: C.pot }); },
     };
     const crates = [];
+    // a shop of the stretch that stands as it is: its own width and depth
+    function shopOf(q, no) {
+      const zc = (q.z[0] + q.z[1]) / 2, w = q.z[1] - q.z[0], [mx, mz] = place(zc, 0), [ux, uz] = place(zc + 1, 0), l = hypot(ux - mx, uz - mz), nx = -q.e * (uz - mz) / l, nz = q.e * (ux - mx) / l;
+      let v = EDGE + .9; const [ax, az] = place(q.z[0] + .3, 0), [bx, bz] = place(q.z[1] - .3, 0), hit = v => [[ax, az], [mx, mz], [bx, bz]].some(([a, b]) => inside(a - nx * v, b - nz * v)); while (v < 5.8 && !hit(v)) v += .1;
+      const D = v - .06 - EDGE + .1, off = EDGE - .1 + D / 2, F = frame(mx - nx * off, mz - nz * off, nx, nz), goods = [], cover = []; F.y = ground(mx - nx * EDGE, mz - nz * EDGE); F.P = (u, h, v) => [F.X(u, v), F.y + h, F.Z(u, v)]; F.e = q.e; F.zc = zc;
+      if (!q.kind) { into(frameI); real.shop(F, q, w / 2, D); solids.push({ x: F.x, z: F.z, w, d: D, yaw: F.yaw, y0: F.y - .4, y1: F.y + 2.5 }); return; }
+      into(goods); real.shop(F, q, w / 2, D); shown += goods.length; into(cover); for (let i = 0; i < 2; i++) for (let j = 0, n = Math.ceil(w / 3.4); j < n; j++) s.quad(F.P(-w / 2 + w * j / n + .03, .02 + i * 1.62, D / 2 - .12), F.P(-w / 2 + w * (j + 1) / n - .03, .02 + i * 1.62, D / 2 - .12), F.P(-w / 2 + w * (j + 1) / n - .03, 1.64 + i * 1.62, D / 2 - .12), F.P(-w / 2 + w * j / n + .03, 1.64 + i * 1.62, D / 2 - .12), { color: [0xb9bdbf, 0xa9b3b8, 0xc4c0b6][no % 3], cell: C.shutter });
+      solids.push({ x: F.x, z: F.z, w, d: D, yaw: F.yaw, y0: F.y - .4, y1: F.y + 2.5 }); stalls.push({ arcade: true, real: true, w, no, kind: q.kind, x: F.x, z: F.z, y: F.y, nx, nz, d: D, centre: false, night: BULK.kinds.includes(q.kind), goods, cover, F, late: hash('late' + no) % 100 < 35, sun: hash('sun' + no) % 100 < 45 });
+    }
     function stall(x, z, nx, nz, kind, no, centre) {
       const d = centre ? 1.4 : .95, F = frame(x, z, nx, nz), goods = [], cover = [], night = BULK.kinds.includes(kind) && !centre, w = 2.6, back = !centre;
       into(frameI);
@@ -109,7 +119,7 @@ export async function create(kit) {
       // boxes and sacks at the side
       if (no % 4 === 0) { const u = 1.62; crates.push([F.X(u, -.1), F.Z(u, -.1)]); crate(F, u, F.G(u, -.1) - F.y, -.1, .5, .4, .42, .2); if (R() < .6) crate(F, u, F.G(u, -.1) - F.y + .4, -.1, .44, .32, .36, -.3); }
       shown += goods.length; into(cover); if (shop) { // a roller shutter
-        const v = d / 2 + .16; for (let i = 0; i < 2; i++) s.quad(F.P(-1.56, .02 + i * 1.35, v), F.P(1.56, .02 + i * 1.35, v), F.P(1.56, 1.37 + i * 1.35, v), F.P(-1.56, 1.37 + i * 1.35, v), { color: [0xb9bdbf, 0xa9b3b8, 0xc4c0b6][no % 3], cell: C.shutter });
+        const v = d / 2 + .16; for (let i = 0; i < 2; i++) s.quad(F.P(-1.56, .02 + i * 1.6, v), F.P(1.56, .02 + i * 1.6, v), F.P(1.56, 1.62 + i * 1.6, v), F.P(-1.56, 1.62 + i * 1.6, v), { color: [0xb9bdbf, 0xa9b3b8, 0xc4c0b6][no % 3], cell: C.shutter });
       } else { // straight down from over the table's edge, drawn in above it
         const h = kind === 'rack' ? 1.95 : 1.12, o = { cell: C.tarp }, a = 1.38, e = d / 2 + .09, p = [[-a, e], [a, e], [a, -e], [-a, -e]], lo = q => F.P(q[0], F.G(...q) - F.y + .06, q[1]), mid = q => F.P(q[0], .8, q[1]), hi = (q, i) => F.P(q[0] * .9, h - .1 * ((i + 1 >> 1) & 1), q[1] * .72), t = C.tarp, m = t[1] + (t[3] - t[1]) * .7;
         for (let i = 0; i < 4; i++) { const k = (i + 1) % 4, A = p[i], B = p[k]; s.quad(lo(A), lo(B), mid(B), mid(A), { cell: [t[0], t[1], t[2], m] }); s.quad(mid(A), mid(B), hi(B, k), hi(A, i), { cell: [t[0], m, t[2], t[3]] }); } s.quad(...p.map(hi), o); }
@@ -130,11 +140,12 @@ export async function create(kit) {
         // middle row: beside the line that the citizens walk on (it lies on the map's way, half a metre to both sides), on the roomier side,
         //   with its face to the lane of three metres and more and a narrow passage behind it
         if (centre && max(W[0], W[1]) < 9.5) {
-          const e = W[0] >= W[1] ? 1 : -1, big = max(W[0], W[1]), cx = x - uz * e * 1.85, cz = z + ux * e * 1.85;
-          if (big - 1.2 - 2.55 > 1.4 && min(W[0], W[1]) - 1.2 + 1.15 >= LANE) { if ((under(cx, cz) ? floor(q / step) % 6 === 2 : no % 6 !== 5) && clear(cx, cz, ux, uz) && apart(cx, cz)) { if (count() < full) stall(cx, cz, uz * e, -ux * e, kindOf(MIX.centre, 2), no, true); } no++; }
+          const e = W[0] >= W[1] ? 1 : -1, big = max(W[0], W[1]), roof = under(x, z), [cx, cz] = roof ? place(z, .75) : [x - uz * e * 1.85, z + ux * e * 1.85];
+          if (big - 1.2 - 2.55 > 1.4 && min(W[0], W[1]) - 1.2 + 1.15 >= LANE) { if ((roof ? floor(q / step) % 6 === 2 && (z < SPAN[0] || z > SPAN[1]) : no % 6 !== 5) && clear(cx, cz, ux, uz) && apart(cx, cz)) { if (count() < full) stall(cx, cz, uz * e, -ux * e, kindOf(MIX.centre, 2), no, true); } no++; }
         }
         for (const i of [0, 1]) if (flat[i]) {
           const e = i ? -1 : 1, nx = uz * e, nz = -ux * e, off = W[i] - .1 - .95 / 2, sx = x - nx * off, sz = z - nz * off, name = zone(x, z);
+          if (under(sx, sz) && sz > SPAN[0] - 1.6 && sz < SPAN[1] + 1.6) continue;
           if (wide - 2.4 < LANE || W[i] < 2.2) continue; const roofed = under(sx, sz), has = roofed || floor(q / step + i * 2) % 9 !== 8;
           const o = has ? (roofed ? [0, .4, -.4, .8, -.8, 1.2, -1.2, 1.6, -1.6] : [0, .4, -.4, .8, -.8]).find(o => clear(sx + ux * o, sz + uz * o, ux, uz) && apart(sx + ux * o, sz + uz * o)) : undefined; if (o !== undefined && count() < full) stall(sx + ux * o, sz + uz * o, nx, nz, kindOf(MIX[name], i), no++, false);
           if (floor(q / step) % 2 === i) plates.push([x - nx * (W[i] - .42), z - nz * (W[i] - .42), nx, nz, name]);
@@ -157,8 +168,9 @@ export async function create(kit) {
       taken.push([x, z, 1.9]);
     }
     for (const [L, a, i, type] of [[MAIN, 22, 0, 0], [MAIN, 57, 1, 2], [MAIN, 146, 0, 0], [MAIN, 152, 1, 1], [MAIN, 188, 0, 2], [MAIN, 232, 1, 0], [CROSS, 52, 1, 1], [CROSS, 84, 0, 0], [CROSS, 118, 0, 2]]) { const [x, z, ux, uz] = along(L, 1, a, a + .5, p => p)[0], W = both(x, z, ux, uz)[i], e = i ? -1 : 1, nx = uz * e, nz = -ux * e, o = W - .75; if (W < 9 && free(x - nx * o, z - nz * o, 1)) await load(x - nx * o, z - nz * o, nx, nz, type); }
+    real = fronts({ THREE, s, f, C, goods, P: roof25.P, y0: roof25.y0 }); for (const q of SHOPS) { await breathe(); if (dead) return true; shopOf(q, no); if (q.kind) no++; }
     await street(MAIN, 3.2, zone, true, FULL[0]); await street(CROSS, 3.7, zone, false, FULL[1]);
-    into(frameI); await roof25.build(stalls, breathe); if (dead) return true;
+    into(frameI); await roof25.build(stalls, breathe, real); real.close(); if (dead) return true;
     // signs in rows over the fronts, and bulbs on wires across the open part of the streets
     into(frameI);
     plates.forEach(([x, z, nx, nz, name], i) => { if (under(x, z)) return; const F = frame(x, z, nx, nz), words = BLADES[name][i % 4], h = 3.8 + (i % 3) * .14, H = words.length * .36 + .2, [bg, ink] = INK[(i * 3) % 5]; stick(F.P(0, h + H - .1, -.4), F.P(0, h + H - .1, .3), .02, 0x55595d); box(F, 0, h, 0, .09, H, .52, { color: bg, cell: C.sign, skip: '' });
@@ -167,14 +179,14 @@ export async function create(kit) {
     for (const x of [ball, pot, lid, bulb]) x.dispose(); fill.close();
     await pause(); if (dead) return true;
     // who stands there: the seller beside the table or behind it, somebody who looks at the goods before it
-    const hitStall = (x, z, m) => stalls.some(q => { const a = x - q.x, b = z - q.z; return abs(a * q.nz - b * q.nx) < 1.3 + m && abs(a * q.nx + b * q.nz) < q.d / 2 + m; }) || crates.some(c => hypot(c[0] - x, c[1] - z) < .5);
-    into(frameI); const stool = a => { const c = [0x2458c8, 0xc8322c, 0x2458c8, 0xe9e7e0][a.id & 3]; s.box(a.x, a.y + .38, a.z, .29, .035, .29, { color: c, yaw: a.yaw }); for (const e of [-1, 1]) { s.box(a.x + e * .12, a.y, a.z, .03, .38, .27, { color: c, skip: 'tb' }); s.box(a.x, a.y + .12, a.z + e * .12, .24, .26, .03, { color: c, skip: 'tb' }); } };
+    const hitStall = (x, z, m) => stalls.some(q => { const a = x - q.x, b = z - q.z; return abs(a * q.nz - b * q.nx) < (q.w || 2.6) / 2 + m && abs(a * q.nx + b * q.nz) < q.d / 2 + m; }) || crates.some(c => hypot(c[0] - x, c[1] - z) < .5);
+    into(frameI); const stool = a => { const c = [0x2458c8, 0xc8322c, 0x2458c8, 0xe9e7e0][a.id & 3]; s.box(a.x, a.y + .38, a.z, .29, .035, .29, { color: c, yaw: a.yaw }); for (const e of [-1, 1]) { s.box(a.x, a.y + .27, a.z + e * .12, .24, .1, .02, { color: c, skip: 'tb' }); s.box(a.x + e * .12, a.y + .27, a.z, .02, .1, .24, { color: c, skip: 'tb' }); for (const k of [-1, 1]) s.box(a.x + e * .12, a.y, a.z + k * .12, .04, .38, .04, { color: c, skip: 'tb' }); } };
     for (const q of stalls) {
       const F = q.F, h = hash('who' + q.no), at = (list, more) => { const p = list.map(([u, v]) => [F.X(u, v), F.Z(u, v), u, v]).find(([x, z]) => !hitStall(x, z, .16) && !inside(x, z) && !coll.hits({ x, z }, .2) && !solids.some(o => hypot(o.x - x, o.z - z) < .45 && o.w < 1.3)); return p && { x: p[0], z: p[1], y: ground(p[0], p[1]), ...more }; };
       // the one who sells: beside the table, or on a plastic stool in front of the shop, as on the pictures; behind a cart
-      const low = !q.centre && !['snack', 'rack'].includes(q.kind) && h % 5 < 2, a = at(q.centre ? [[.4, -1.15], [-.6, -1.15]] : q.arcade ? (h & 1 ? [[-1.2, 1.1], [1.2, 1.1], [0, 1.15]] : [[1.2, 1.1], [-1.2, 1.1], [0, 1.15]]) : low ? [[-1.72, .42], [1.72, .42]] : [[-1.7, .1], [1.7, .1]], { id: q.no, q, kind: q.kind, yaw: F.yaw + (q.centre ? 0 : .3), stool: low });
+      const low = !q.centre && !['snack', 'rack'].includes(q.kind) && h % 5 < 2, a = at(q.centre ? [[.4, -1.15], [-.6, -1.15]] : q.arcade ? ((h & 1 ? [-1, 1, 0] : [1, -1, 0]).map(k => [k * ((q.w || 2.6) / 2 - .1), q.d / 2 + (k ? .63 : .68)])) : low ? [[-1.72, .42], [1.72, .42]] : [[-1.7, .1], [1.7, .1]], { id: q.no, q, kind: q.kind, yaw: F.yaw + (q.centre ? 0 : .3), stool: low });
       if (a) { sellers.push(a); if (low) stool(a); }
-      if (hash('look' + q.no) % 100 < 45) { const u = h % 2 ? .6 : -.6, b = at(q.arcade && !q.centre ? [[h & 1 ? .35 : -.35, 1.25]] : [[u, q.d / 2 + .5], [-u, q.d / 2 + .5]]); if (b) buyers.push({ q, d: 0, g: { id: 'ndk-b' + q.no, uid: 'ndk-b' + q.no, age: 20 + h % 46, sex: h % 5 < 3 ? '여자' : '남자', x: b.x, z: b.z, y: b.y, yaw: F.yaw + PI, mode: 'stand', p: (h % 97) / 97 } }); }
+      if (hash('look' + q.no) % 100 < 45) { const u = h % 2 ? .6 : -.6, b = at(q.arcade && !q.centre ? [[h & 1 ? .35 : -.35, q.d / 2 + .8]] : [[u, q.d / 2 + .5], [-u, q.d / 2 + .5]]); if (b) buyers.push({ q, d: 0, g: { id: 'ndk-b' + q.no, uid: 'ndk-b' + q.no, age: 20 + h % 46, sex: h % 5 < 3 ? '여자' : '남자', x: b.x, z: b.z, y: b.y, yaw: F.yaw + PI, mode: 'stand', p: (h % 97) / 97 } }); }
       delete q.F;
     }
     // the index has room for the fullest hour
@@ -182,11 +194,15 @@ export async function create(kit) {
     s.i = [...frameI]; for (const q of stalls) for (const i of q.goods.length > q.cover.length ? q.goods : q.cover) s.i.push(i);
     const map = await pack(THREE, renderer(), s.day.canvas), emissiveMap = map && await pack(THREE, renderer(), s.lit.canvas); if (dead) { map?.dispose(); emissiveMap?.dispose(); return true; }
     if (map) s.day.canvas.width = s.day.canvas.height = 0; if (emissiveMap) s.lit.canvas.width = s.lit.canvas.height = 0;
+    // daylight falls through the white roof from above, the same on both sides, so walls and goods below it look up a little (the signs do not: their letters would shine)
+    { const q = s; for (let i = 0; i < q.p.length; i += 3) { if (q.n[i + 1] < -.4 || !under(q.p[i], q.p[i + 2])) continue; const a = q.n[i] * .45, b = max(0, q.n[i + 1]) * .45 + .85, c = q.n[i + 2] * .45, l = hypot(a, b, c); q.n[i] = a / l; q.n[i + 1] = b / l; q.n[i + 2] = c / l; } }
     mesh = s.mesh({ ...map && { map }, ...emissiveMap && { emissiveMap }, side: THREE.DoubleSide, alphaTest: .45, roughness: .88 }); mesh.name = 'site-namdaemun-market'; mesh.updateMatrix();
     { const slabs = new THREE.BufferGeometry(), m = mesh.material.clone(); for (const [k, a] of Object.entries(mesh.geometry.attributes)) slabs.setAttribute(k, a); slabs.setIndex(roof25.floor); m.polygonOffset = true; m.polygonOffsetFactor = -2.5; m.polygonOffsetUnits = -8; const f = paving = new THREE.Mesh(slabs, m); f.name = 'site-namdaemun-floor'; f.receiveShadow = true; f.matrixAutoUpdate = false; mesh.add(f); }
+    { let tex = null; if (art) { const c = document.createElement('canvas'); c.width = art.width; c.height = art.height; c.getContext('2d').drawImage(art, 0, 0); tex = await pack(THREE, renderer(), c); if (tex) c.width = c.height = 0; else { tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; } art.close?.(); } if (dead) { tex?.dispose(); return true; }
+      flags = f.mesh({ map: tex, emissiveMap: tex, side: THREE.DoubleSide, alphaTest: .4, roughness: 1 }); flags.castShadow = false; flags.name = 'site-namdaemun-signs'; flags.updateMatrix(); mesh.add(flags); }
     kit.scene.add(mesh); kit.scene.userData.namdaemun = me;
     if (letters) letters.mesh(pause).then(m => { if (!m) return; if (dead) return m.geometry.dispose(); kit.scene.add(words = m); }).catch(e => console.warn('namdaemun letters', e));
-    { const a = kit.glow(mesh.material, 1.15, .22), b = kit.glow(paving.material, 1.15, .1); unglow = () => { a(); b(); }; } unsolid = kit.solid(solids); return true;
+    { const a = kit.glow(mesh.material, 1.15, .4), b = kit.glow(paving.material, 1.15, .1), c = kit.glow(flags.material, .62, .5); unglow = () => { a(); b(); c(); }; } unsolid = kit.solid(solids); return true;
   }
 
   /** goods on the open stalls, covers on the others */
@@ -258,7 +274,7 @@ export async function create(kit) {
       if (mesh) for (const b of boards) if (hypot(b.x - x, b.z - z) < 3) kit.point(out, x, z, { x: b.x, z: b.z, y: b.y, r: 2.4, low: -1, icon: '🗺️', label: '시장 안내도 보기', run: board });
       if (!mesh || z < 625 || z > 970 || x < -185 || x > 25) return;
       const p = state(); let best = null, bd = 2.3;
-      for (const q of stalls) { const vx = x - q.x, vz = z - q.z, v = vx * q.nx + vz * q.nz, u = abs(vx * q.nz - vz * q.nx), d = hypot(max(0, u - 1.2), (q.centre ? abs(v) : v < 0 ? 9 : v) - q.d / 2); if (d < bd && d > -1) { bd = d; best = q; } }
+      for (const q of stalls) { const vx = x - q.x, vz = z - q.z, v = vx * q.nx + vz * q.nz, u = abs(vx * q.nz - vz * q.nx), d = hypot(max(0, u - (q.w || 2.6) / 2 + .1), (q.centre ? abs(v) : v < 0 ? 9 : v) - q.d / 2); if (d < bd && d > -1) { bd = d; best = q; } }
       if (!best || abs(st.pos.y - best.y) > 2.5) return; const q = best, open = isOpen(q, p), h = hours();
       kit.point(out, x, z, { x, z, y: q.y, r: 2.4, low: 0, icon: open ? KINDS[q.kind][0] : '🌙', label: open ? kit.fill('{s} 구경하기', { s: tr(KINDS[q.kind][1]) }) : '천막으로 덮어 둔 가판', run: () => open ? browse(q) : kit.toast(h ? p === 'sun' ? '이 집은 일요일에 쉬어요. 천막을 걷은 집을 찾아보세요.' : p === 'eve' ? '이 집은 저녁 6시에 닫았어요. 길 가운데 노점은 밤 9시 반까지 해요.' : q.night ? '도매는 평일 밤 10시 반, 소매는 아침 9시 반에 열어요.' : '밤이라 천막으로 덮어 두었어요. 아침 9시 반에 열어요.' : '명절이라 오늘은 시장이 쉬어요.') });
     },
@@ -268,6 +284,6 @@ export async function create(kit) {
       hide(); const p = state(); if (p !== now) { now = p; dress(p); } spill(kit.night() > .3);
     },
     get info() { return { boards, stalls, sellers, buyers, state: state(), special: special() }; },
-    dispose() { dead = true; spill(false); for (const o of hid) o.visible = true; hid = []; unglow?.(); unsolid?.(); unsight?.(); if (kit.scene.userData.namdaemun === me) delete kit.scene.userData.namdaemun; paving?.geometry.dispose(); paving?.material.dispose(); paving = null; s?.dispose(); mesh = null; words?.removeFromParent(); words?.geometry.dispose(); words = null; },
+    dispose() { dead = true; spill(false); for (const o of hid) o.visible = true; hid = []; unglow?.(); unsolid?.(); unsight?.(); if (kit.scene.userData.namdaemun === me) delete kit.scene.userData.namdaemun; paving?.geometry.dispose(); paving?.material.dispose(); paving = null; f?.dispose(); flags = null; s?.dispose(); mesh = null; words?.removeFromParent(); words?.geometry.dispose(); words = null; },
   };
 }

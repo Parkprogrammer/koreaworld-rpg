@@ -1215,9 +1215,11 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 
 ### Market goods / 시장 물건
 
-`public/markets/sheets/dry.webp`, `dry2.webp`: pictures of our own 3D models (clothes, hats, bags, shoes, glasses, scarves, soft toys, gift boxes, kitchen goods), CC BY-SA 4.0. `CHROME=path node scripts/market-goods/build.mjs` models, lights and photographs them; the `.js` file beside each sheet holds sizes and a height map for the relief. No photo, brand or logo is used. Goods and prices are made up.
+`public/markets/sheets/dry.webp`, `dry2.webp`, `dry3.webp`: pictures of our own 3D models (trainers, canvas bags, suitcases, sweets, clothes, hats, bags, shoes, glasses, scarves, soft toys, gift boxes, kitchen goods), CC BY-SA 4.0. `CHROME=path node scripts/market-goods/build.mjs` models, lights and photographs them; the `.js` file beside each sheet holds sizes and a height map for the relief. No photo, brand or logo is used. Goods and prices are made up.
 
 직접 만든 3D 물건을 찍은 그림입니다. 상표와 실제 사진은 쓰지 않았고, 물건과 값은 지어낸 것입니다.
+
+`public/markets/fronts/namdaemun.webp`: 119 signs of 28 shop fronts in Namdaemun's covered street, drawn by `scripts/market-goods/fronts.mjs` with open fonts (Nanum Gothic, Noto Sans KR and JP, Song Myung, Kaisei Tokumin, Jua, Do Hyeon, Black Han Sans, Lobster, East Sea Dokdo, Yeon Sung, M PLUS Rounded 1c, Playfair Display, all SIL Open Font License 1.1), CC BY-SA 4.0. Names, layouts and places follow road view of June 2026, which was only looked at. Drawings of people, dishes and marks are our own and simpler; telephone numbers are made so that they are nobody's (exchange 000).
 
 `public/markets/fonts/`: nine Google Fonts cut down to the letters of Namdaemun's signs, SIL Open Font License 1.1 ([copyright lines and licence](../public/markets/fonts/OFL.txt)), made by `scripts/market-goods/fonts.py`.
 

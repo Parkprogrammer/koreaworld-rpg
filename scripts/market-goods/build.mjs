@@ -1,4 +1,4 @@
-// Photographs the 3D goods of models.js into the sheets dry and dry2 that all markets share: public/markets/sheets/NAME.webp and NAME.js.
+// Photographs the 3D goods of models.js into the sheets dry, dry2 and dry3 that all markets share: public/markets/sheets/NAME.webp and NAME.js.
 //   node scripts/market-goods/build.mjs [name ...] [--try DIR]   with names or --try only single pictures go to DIR
 // Needs Playwright's Chromium and sharp. Everything is our own geometry (CC BY-SA 4.0); no photo, brand or logo is used. Goods and prices are made up.
 import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';

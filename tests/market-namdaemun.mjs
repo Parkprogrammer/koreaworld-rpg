@@ -38,9 +38,16 @@ assert.ok(mesh.geometry.index.count / 3 < 125000, `${mesh.geometry.index.count /
 
 // ---- shops under the roof: filled with goods of the shared sheets, the floor lies just over the pavement
 { const floor = mesh.getObjectByName('site-namdaemun-floor'); assert.ok(floor && floor.geometry.index.count > 3000 && floor.geometry.attributes.position === mesh.geometry.attributes.position); const p = floor.geometry.attributes.position; for (const i of floor.geometry.index.array) assert.ok(p.getY(i) > 0 && p.getY(i) < .15, 'floor over the feet'); }
-for (const n of ['dry', 'dry2']) { const t = (await import(`../public/markets/sheets/${n}.js`)).default; for (const [k, q] of Object.entries(t)) assert.ok(q.w > 0 && q.d > 0 && q.up > 0 && Buffer.from(q.h, 'base64').length === 17 * 13, `${n} ${k}`); for (const k of USED) used.delete(k in t ? k : ''); }
+for (const n of ['dry', 'dry2', 'dry3']) { const t = (await import(`../public/markets/sheets/${n}.js`)).default; for (const [k, q] of Object.entries(t)) assert.ok(q.w > 0 && q.d > 0 && q.up > 0 && Buffer.from(q.h, 'base64').length === 17 * 13, `${n} ${k}`); for (const k of USED) used.delete(k in t ? k : ''); }
 assert.equal(used.size, 0, 'goods without a picture: ' + [...used]);
 { const letters = lettering(THREE); assert.equal(letters, null, 'no letters without the letter sheet'); for (const [k, l] of [...Object.entries(BOARDS), ...Object.entries(PRINTS)]) for (const q of l) assert.ok(FACES.includes(q.at(-1)), `${k}: ${q}`); }
+
+// ---- the stretch that stands as it is: every sign has its picture, boards hang on the band and not over each other, shops do not run into each other
+{ const F = await import('../public/sites/namdaemun-fronts.js'), T = (await import('../public/markets/fronts/namdaemun.js')).default, ids = [...F.BOARDS.flatMap(b => [b[0], b[0] + '_']), ...F.POSTS.flatMap(p => p.slice(2)), ...F.SHOPS.flatMap(q => (q.signs || []).map(x => x[0]))];
+  for (const id of ids) assert.ok(T[id]?.w > 0 && T[id].uv.every(v => v >= 0 && v <= 1), 'no picture of the sign ' + id); assert.equal(F.BOARDS.length, 26);
+  for (const e of [1, -1]) { const b = F.BOARDS.filter(q => q[1] === e).map(q => [F.along(q[2]), F.along(q[2]) + T[q[0]].w, q[0]]).sort((a, b) => a[0] - b[0]); b.forEach((q, i) => assert.ok(!i || b[i - 1][1] < q[0] + .06, `${b[i - 1]?.[2]} hangs over ${q[2]}`)); for (const [id, side] of F.BOARDS) if (side === e) assert.ok(T[id].h < F.HIGH - F.LOW + .1, id + ' is higher than the band');
+    const l = F.SHOPS.filter(q => q.e === e).map(q => q.z).sort((a, b) => a[0] - b[0]); l.forEach((q, i) => assert.ok(!i || l[i - 1][1] <= q[0] + .01, `shops meet at ${q[0]}`)); }
+  assert.ok(stalls.filter(q => q.real).length >= 24); const flags = mesh.getObjectByName('site-namdaemun-signs'); assert.ok(flags && flags.geometry.index.count > 300 && !flags.castShadow); }
 
 // ---- the ways: a person walks the main street and the cross street, a middle lane of three metres stays free in each
 const solid = (x, z, r) => extra.some(b => (b.low ?? 0) < 1.8 && x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && (inPoly(x, z, b.pts) || b.pts.some((_, i) => !(i & 1) && (() => { const j = (i + 2) % b.pts.length, u = b.pts[j] - b.pts[i], v = b.pts[j + 1] - b.pts[i + 1], t = Math.max(0, Math.min(1, ((x - b.pts[i]) * u + (z - b.pts[i + 1]) * v) / (u * u + v * v))); return hypot(x - b.pts[i] - u * t, z - b.pts[i + 1] - v * t) < r; })())));
