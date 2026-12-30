@@ -53,8 +53,10 @@ try {
         dispatchEvent(new CustomEvent('koop:act',{detail:{fx:'talk',...d}}));
         return [s.wn||0,chip().classList.contains('ok')];
       };
+      // Loading the wishes can take long enough for the ordinary needs tick.
+      const beforeBreak = life.state.n.soc;
       const pause = send({work:1,slot:1,w:.5});
-      if (life.state.n.soc !== 21) throw Error('keep the rest break during work');
+      if (life.state.n.soc !== beforeBreak + 6) throw Error('keep the rest break during work');
       const wishes = [pause,send({u:n.uuid}),send({u:'neighbour'}),send({u:'another neighbour'})];
       const people = life.state.cnt.talkU, start = people.length;
       const counts = [];
@@ -186,7 +188,10 @@ try {
       actor.x = 1;
       const driver = {...friend,uuid:'driver'};
       S.ride = {m:0,n:driver,ag:{npc:driver,ab:true},boarded:true};
+      const before = chatMap.get(id).length;
+      drawer.openDrawer(id);
       await cheer(false);
+      if (chatMap.get(id).length !== before+4) throw Error('selecting a pedestrian greeted them through the car');
       mark();
       // A driver may offer a lift and speak before anyone gets in.
       S.ride.ag.ab = S.ride.boarded = false;

@@ -349,8 +349,9 @@ export function create(X) {
   let session, lastSession, hadBondButton, lastSpace, waiting, tableReply;
   // A walking guide can have an active agent too. Passengers cannot
   // meet pedestrians, but following directions still leaves us on foot.
-  const onFootWith = (n,a) => !!a && n.uuid !== life?.n?.uuid && !localSelf(n.uuid) && !S.ride?.boarded && !S.ride?.ag?.ab &&
-    !globalThis.__game?.traffic?.riding && !st?.inCar && !st?.bike && (!st?.mode || st.mode === 'walk') && st?.onGround !== false;
+  const onFoot = () => !S.ride?.boarded && !S.ride?.ag?.ab && !globalThis.__game?.traffic?.riding &&
+    !st?.inCar && !st?.bike && (!st?.mode || st.mode === 'walk') && st?.onGround !== false;
+  const onFootWith = (n,a) => !!a && n.uuid !== life?.n?.uuid && !localSelf(n.uuid) && onFoot();
   const canChat = (n,a) => !S.ride?.ag && onFootWith(n,a);
   // Offer a call only from the public stop this person actually occupies.
   // Leave time for a detour on foot and finding one another after arrival.
@@ -1869,6 +1870,9 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     if (invite && invite.friend.uuid === n.uuid) return void sendUtterance(invite.request,false,invite);
     const { journal, book } = memoriesFor(n);
     const cm = chatMap.get(n.uuid), person = journal.recall(n.uuid), now = Date.now();
+    // Looking someone up on the way past should not put a street
+    // greeting in the player's mouth. Keep explicit arrivals and requests.
+    if (!onFoot() && !person?.outing?.fresh && !atMeeting(n)) return render();
     const witness = sawGreeting(person,S.curGu,now) && nearbyAdult(n);
     const guest = S.room && nearbyAdult(n);
     // A table greeting is local to this sitting. Reopening the menu neither
