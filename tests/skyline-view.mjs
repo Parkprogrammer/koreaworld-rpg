@@ -87,6 +87,42 @@ assert.equal(draw.count, mesh.count);
 assert.deepEqual(b, a);
 assert.deepEqual(palette, colors);
 
+// A mask near each end of a visible city should not resend the district
+// between them. Replay only the advertised upload ranges into a mock GPU.
+{
+  const city = new T.Scene(), eye = new T.PerspectiveCamera(73, 2, .25, 24000);
+  const rows = Array.from({length:768}, (_,i) => ({
+    cx:(i<16 ? -1250 : i>=752 ? 1250 : 125) + i%13, cz:20+(i%29)*8,
+    w:7, d:9, h:30+i%11, yaw:.04*(i%6), r:171,g:168,b:179,kind:i%7
+  }));
+  const h = buildHLODMesh(city,encodeHLOD(rows)), page = city.children[0];
+  const attr = page.instanceMatrix, gpu = new Float32Array(attr.array.length);
+  eye.position.set(0,800,3800); eye.lookAt(0,0,0); eye.updateMatrixWorld();
+  const submit = () => {
+    city.onBeforeRender({isWebGPURenderer:true},city,eye);
+    assert.equal(page.count,rows.length);
+    const sent = attr.updateRanges.slice();
+    for (const {start,count} of sent) gpu.set(attr.array.subarray(start,start+count),start);
+    attr.clearUpdateRanges();
+    assert.deepEqual(gpu,h.mesh.instanceMatrix.array);
+    return sent;
+  };
+  h.setChunkMasked(0,0,true);
+  submit();
+  const color = page.instanceColor.version;
+  for (const hide of [true,false]) {
+    h.setChunkMasked(2,0,hide);
+    h.setChunkMasked(-3,0,hide);
+    const r = submit();
+    assert.equal(r.length,2);
+    assert.equal(r[0].count+r[1].count,32*16);
+    assert.equal(page.instanceColor.version,color);
+    assert.equal(submit().length,0);
+  }
+  h.setChunkMasked(0,0,false);
+  submit();
+}
+
 // Several pages of hidden blocks, followed by non-LIFO reuse. Exercise
 // rotated bases in both halves of each page through the actual skyline draw.
 const dense = new T.Scene(), towers = Array.from({length:810}, (_,i) => ({
