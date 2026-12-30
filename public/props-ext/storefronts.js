@@ -21,6 +21,7 @@ export const DISTRICTS = [
   // Myeongdong lies inside the south west corner of the Jongno box, which has no fronts there: the last district that fits counts, up to pad metres outside its box.
   { files: ['myeongdong'], box: [345, 735, 180, 690], pad: 95, tiles: [0, 1, 0, 1] },
   { files: ['sinchon-yonsei', 'sinchon-myeongmul', 'sinchon-south'], box: [-3990, -3040, 720, 1480], tiles: [-8, -7, 1, 2] },
+  { place: 'bucheon', files: ['bucheon-rodeo'], box: [-17470, -17120, 8800, 9110], tiles: [-35, -35, 17, 18] }, // 부천역북부로데오거리
   { files: ['konkuk-food', 'konkuk-rodeo', 'konkuk-lamb'], box: [7690, 8340, 2440, 3200], tiles: [15, 16, 4, 6] }, // round Konkuk Univ. Station: scripts/konkuk/README.md
   { place: 'uijeongbu', files: ['uijeongbu-budae'], box: [6100, 6510, -19900, -19510], tiles: [12, 13, -40, -40] }, // 부대찌개거리
   { files: ['seongsu-station', 'seongsu-yeonmu', 'seongsu-east'], box: [6600, 7285, 2370, 2880], tiles: [13, 14, 4, 5] }, // round Seongsu Station: scripts/seongsu/README.md
