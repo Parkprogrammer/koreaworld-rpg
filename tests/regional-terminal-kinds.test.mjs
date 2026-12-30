@@ -42,7 +42,16 @@ test('terminal signs without mapped hubs distinguish ferries, coaches, airports 
     ['인천여객터미널', 'port'],
     ['월송자동차 여객 터미널', 'coach'],
     ['인천공항 제2여객터미널', null],
-    ['공항화물터미널', null]
+    ['공항화물터미널', null],
+    ['국제크루즈터미널입구', 'port'],
+    ['연안페리터미널', 'port'],
+    ['호계삼거리.디오슈페리움', null],
+    ['수안보 시외버스 정류장(하행선)', 'coach'],
+    ['옥천시외버스공영정류소', 'coach'],
+    ['영광군청 시외버스 승하차', 'coach'],
+    ['건국대(정문.시외방향)', null],
+    ['시내버스정류장', null],
+    ['고속도로입구', null]
   ]) {
     const stop = { name, id: 'start', x: 0, z: 0 };
     const pack = { stops: [stop, { name: '끝', id: 'end', x: 5, z: 5 }], routes: [{ stops: [0, 1] }] };
@@ -50,5 +59,30 @@ test('terminal signs without mapped hubs distinguish ferries, coaches, airports 
       assert.equal(visible(pack, stop, filter, 'board'), kind === filter, name + ' ' + filter);
     }
     assert.ok(visible(pack, stop, null, 'board'), name);
+  }
+});
+
+test('roadside intercity calls and harbour signs keep their own boarding and exit platforms', () => {
+  for (const [area, kind, ids] of [
+    ['kr-chungcheong-danyang', 'coach', ['danyang-K273000038']],
+    ['kr-gyeongnam-changwon', 'coach', ['changwon-BSB514930000', 'changwon-BSB514940000']],
+    ['kr-gyeongnam-jinju', 'coach', ['jinju-JJB381224002', 'jinju-JJB381224003']],
+    ['kr-jeolla-jangseong', 'coach', ['jangseong-KJB916', 'jangseong-KJB921']],
+    ['kr-jeolla-yeosu', 'coach', ['yeosu-GGB325500040']],
+    ['kr-jeolla-gunsan', 'port', ['gunsan-GUB2602870', 'gunsan-GUB2602880']],
+    ['kr-gyeongnam-busan', 'port', ['busan-BSB171170401', 'busan-BSB170970301', 'busan-BSB215480301']],
+    ['kr-gyeonggi-south-hwaseong', null, ['hwaseong-GGB209000241']]
+  ]) {
+    const pack = readArea(area);
+    for (const id of ids) {
+      const stop = pack.stops.find(s => s.id === id);
+      assert.ok(stop, id);
+      for (const role of ['board', 'exit']) {
+        assert.ok(visible(pack, stop, null, role), id + ' ' + role);
+        for (const filter of ['coach', 'port']) {
+          assert.equal(visible(pack, stop, filter, role), kind === filter, id + ' ' + filter + ' ' + role);
+        }
+      }
+    }
   }
 });
