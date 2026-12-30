@@ -1238,7 +1238,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   function closeMenu() { menuActs = null; menu.classList.remove('on'); ind.el.classList.remove('choosing'); }
   function pickAct(i) {
     const m = menuActs?.[i]; closeMenu();
-    if (m) { doAct(m[0], m[1]); input.picked(cur?.act); }
+    if (m) doAct(m[0], m[1]);
   }
 
   // 효과음: 물(샤워), 지글지글(요리), 문 (WebAudio, 소리 파일 0)
@@ -1527,6 +1527,9 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       if (/sit|lie/.test(pose) && friends().some(f => (f.sit || f.lie != null) && hypot(f.x - at.x, f.z - at.z) < .4)) { G.toast?.(tr('다른 사람이 쓰고 있는 자리예요')); return; }
       if (quiet) { dur = 0; opt2 = { fx: opt2.fx === 'sleep' ? null : opt2.fx, steam: opt2.steam }; }
       c.act = { k, pose, at, t: 0, t0: performance.now(), dur, lock: opt2.lock, done: opt2.done, fx: opt2.fx, steam: opt2.steam, label: a[1] }; if (dur) bar.classList.add('on');
+      // Single-action furniture never opens the menu. Capture the approach
+      // here so both direct taps and menu choices wait for release.
+      if (!quiet) input.picked(c.act);
       if (k === 'read') c.act.book = true; // 자리를 잡은 뒤에만 people/player.js에 책을 요청한다
       const mobile = D.body.classList.contains('mb-touch');
       upB.textContent = mobile && dur ? fill(tr(T.stop), { a: tr(a[1]) }) : T.up;

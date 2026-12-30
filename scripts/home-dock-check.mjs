@@ -148,6 +148,13 @@ try {
   assert.equal(await page.evaluate(() => stick(0)), 'nap');
   assert.equal(await page.evaluate(() => stick(-1)), null, 'a fresh movement still stands up');
   await page.evaluate(() => stick(0));
+  // A studio sink has only one action and bypasses the furniture menu.
+  await page.evaluate(() => { move('sink'); stick(-1); });
+  await tap('.ci-prompt');
+  assert.equal(await page.evaluate(() => stick(-1)), 'dishes', 'the approach cannot cancel a direct action');
+  assert.equal(await page.evaluate(() => stick(0)), 'dishes');
+  assert.equal(await page.evaluate(() => stick(-1)), null, 'new movement still interrupts a chore');
+  await page.evaluate(() => stick(0));
   // A visitor sat down after we opened the bed menu. Reject the
   // selection without a page error. The next tap after they leave works.
   await page.evaluate(() => move('bed'));
