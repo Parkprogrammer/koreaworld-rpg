@@ -1,5 +1,5 @@
 # Draws the signs of Seoul Jungang market into a picture sheet of the market kit (1024 x 1024, cells of 256 x 192, see public/markets/kit/sheets.js).
-# The words say what is sold; no real shop, phone number or picture is copied. Typefaces: Google Fonts, Open Font License, only used to draw.
+# The gates, the way down, the banner and the boxes over the aisle carry the words, colours and layout of the real ones, read by eye from city photographs of 2023 and 2025; no picture is copied, no telephone number. Typefaces: Google Fonts, Open Font License, only used to draw.
 #   python3 scripts/markets/jungang-signs.py FONTDIR      (pip install pillow numpy)
 import math, os, random, sys
 import numpy as np
@@ -38,10 +38,6 @@ at_row = lambda at: int(at // 4)
 def board(w, h, bg): return Image.new('RGB', (round(w * 420), round(h * 420)), bg)
 def grad(im, a, b, box=None, vert=False):
     W, H = im.size; x0, y0, x1, y1 = box or (0, 0, 1, 1); w, h = round((x1 - x0) * W), round((y1 - y0) * H); t = np.linspace(0, 1, h if vert else w)[:, None] if vert else np.linspace(0, 1, w)[None]; t = np.broadcast_to(t, (h, w))[..., None]; im.paste(Image.fromarray((np.array(a) * (1 - t) + np.array(b) * t).astype('uint8')), (round(x0 * W), round(y0 * H)))
-def heap(im, src, box, soft=.12):
-    """a render of our own goods let into a board, soft at its left edge"""
-    p = Image.open(f'{here}/jungang.webp').convert('RGB'); n = ORDER.index(src); c = p.crop((n % 4 * 256 + 3, n // 4 * 192 + 3, n % 4 * 256 + 253, n // 4 * 192 + 189)); W, H = im.size; x0, y0, x1, y1 = [round(v * s) for v, s in zip(box, (W, H, W, H))]; w, h = x1 - x0, y1 - y0; k = max(w / c.width, h / c.height); c = c.resize((round(c.width * k), round(c.height * k)), Image.LANCZOS).crop((0, 0, w, h)); m = Image.fromarray((np.clip(np.broadcast_to(np.linspace(0, 1 / soft, w)[None], (h, w)), 0, 1) * 255).astype('uint8')); im.paste(c, (x0, y0), m)
-ORDER = ['chicken', 'giblets', 'feet', 'trotters', 'dryfish', 'flatfish', 'gopchang', 'corn', 'chestnuts', 'beans', 'rice', 'yams', 'greens', 'twist']
 BH, DH, JUA, GUGI, NAN, BRUSH, PEN, SANS, SONG, YEON, STY = [F(n, 40) for n in ('BlackHanSans-Regular', 'DoHyeon-Regular', 'Jua-Regular', 'Gugi-Regular', 'GothicA1-Bold', 'EastSeaDokdo-Regular', 'NanumPenScript-Regular', 'GothicA1-Black', 'SongMyung-Regular', 'YeonSung-Regular', 'Gugi-Regular')]
 clear = lambda w, h, c: Image.new('RGBA', (round(w * 420), round(h * 420)), (*c, 0))
 
@@ -53,43 +49,45 @@ s = board(3.4, .95, (238, 118, 32)); d = ImageDraw.Draw(s); W, H = s.size; grad(
 text(s, (.31, .50), '신당창작아케이드', STY, (62, 32, 16), .54, .36); text(s, (.17, .84), 'SINDANG CREATIVE ARCADE', NAN, (92, 48, 22), .28, .08); text(s, (.845, .40), '신당지하쇼핑센터', NAN, (255, 255, 255), .27, .2); text(s, (.845, .70), '내려가는 곳', DH, (186, 222, 250), .17, .16); put('under', worn(frame(s, (200, 200, 198), .03), .5, .1, 4), 4, 2, 3.4, .95)
 g = clear(2.9, .55, (218, 220, 218)); text(g, (.5, .5), '신당지하상가', NAN, (222, 224, 222, 255), .95, .84, gap=30); put('gate2', worn(g, .5, .1, 5), 6, 1, 2.9, .55)
 s = board(3.2, .3, (40, 42, 45)); text(s, (.5, .5), 'SEOUL CENTRAL MARKET', DH, (232, 230, 220), .9, .56, gap=22); put('gate3', worn(s, .5, .05, 6), 7, 1, 3.2, .3)
-# ---- fascia boards, printed canvas
-s = board(3.4, .9, (250, 248, 242)); d = ImageDraw.Draw(s); W, H = s.size; pts = [(0, H * .72)] + [(x * W / 40, H * (.72 + .07 * math.sin(x / 40 * 4.2 + .4))) for x in range(41)] + [(W, H), (0, H)]; heap(s, 'dryfish', (.70, 0, 1, 1), .3); d.polygon(pts, fill=(196, 32, 48)); text(s, (.39, .37), '반건조 생선', BRUSH, (26, 22, 22), .60, .62, 5, (26, 22, 22)); text(s, (.38, .87), '민어 장대 서대 우럭 조기 가자미 갑오징어', NAN, (255, 250, 240), .66, .13); d.rounded_rectangle((W * .02, H * .12, W * .085, H * .5), 14, outline=(196, 32, 48), width=9); text(s, (.0525, .22), '목포', SONG, (196, 32, 48), .045, .13); text(s, (.0525, .39), '직송', SONG, (196, 32, 48), .045, .13); put('s_dry', worn(frame(s), .45, .16, 7), 8, 2, 3.4, .9)
-s = board(3.4, .9, (252, 206, 30)); d = ImageDraw.Draw(s); W, H = s.size; heap(s, 'chicken', (0, 0, .27, 1), .01); grad(s, (252, 214, 40), (250, 192, 20), (.25, 0, 1, 1)); d.rectangle((W * .25, H * .74, W, H), fill=(26, 74, 44)); text(s, (.55, .40), '생닭 오리', BH, (206, 22, 30), .5, .56, 16, (255, 255, 255)); text(s, (.89, .38), '도매\n소매'.split('\n')[0], DH, (30, 30, 30), .14, .22); text(s, (.89, .60), '소매', DH, (30, 30, 30), .14, .18); text(s, (.62, .87), '닭발 근위 닭다리 볶음탕용 손질해 드립니다', NAN, (252, 240, 200), .66, .13); put('s_hen', worn(frame(s), .55, .14, 8), 10, 2, 3.4, .9)
-def row(at, name, bg, f, s, col, sub, subc, ink=None, stroke=0, strip=None, pic=None, w=2.6, band=None):
-    b = board(w, .85, bg); d = ImageDraw.Draw(b); W, H = b.size; x = .5
-    if band: d.rectangle((0, 0, W, H * .12), fill=band); d.rectangle((0, H * .88, W, H), fill=band)
-    if strip: d.rectangle((0, H * .72, W, H), fill=strip)
-    if pic: heap(b, pic, (.68, 0, 1, .72 if strip else 1), .3); x = .36
-    text(b, (x, .39 if sub else .5), s, f, col, .64 if pic else .86, .5, stroke, ink); sub and text(b, (.5, .86 if strip else .8), sub, NAN, subc, .86, .13 if strip else .11); put(name, worn(frame(b, w=.026), .5, .15, at + 20), at, 1, w, .85)
-row(12, 's_jok', (122, 20, 26), SANS, '왕족발', (252, 222, 92), '앞발 뒷발 미니족 냉채', (255, 238, 210), (60, 6, 8), 14, (70, 10, 14), 'trotters')
-row(13, 's_rice', (246, 242, 232), YEON, '떡 방앗간', (92, 44, 28), '인절미 송편 꿀떡 가래떡 참기름', (246, 236, 214), None, 0, (112, 74, 44), 'rice')
-row(14, 's_gop', (34, 34, 36), JUA, '곱창 막창', (255, 255, 255), '소곱창 돼지곱창 순대 볶음', (244, 170, 60), None, 0, None, None, 2.6, (206, 40, 40))
-row(15, 's_off', (20, 104, 72), DH, '순대 머리고기', (255, 255, 255), '국밥 포장 도매 전국 택배', (20, 70, 48), None, 0, (238, 232, 90))
-# ---- signs that hang out over the aisle
-def hang(at, name, s, bg, col, f, sub=None, subc=None, edge=None, ink=None, stroke=0):
-    b = board(.62, 1.55, bg); d = ImageDraw.Draw(b); W, H = b.size
-    if edge: d.rounded_rectangle((W * .045, H * .018, W * .955, H * .982), 20, outline=edge, width=12)
-    tall(b, .5, s, f, col, .05, .80 if sub else .95, .74, ink, stroke)
-    if sub: text(b, (.5, .885), sub, NAN, subc, .78, .07)
-    put(name, worn(frame(b, w=.012), .4, .08, int(at * 9)), at, .25, .62, 1.55)
-hang(16, 'h_jok', '왕족발', (250, 212, 24), (204, 24, 30), SONG, '포장 배달', (30, 30, 30), (204, 24, 30)); hang(16.25, 'h_hen', '생닭', (206, 26, 32), (255, 240, 90), BH, '도매 소매', (255, 255, 255), (255, 240, 90)); hang(16.5, 'h_noo', '손칼국수', (252, 250, 244), (24, 62, 130), JUA, '콩국수', (200, 40, 40), (24, 62, 130)); hang(16.75, 'h_gop', '곱창', (246, 128, 32), (255, 255, 255), SANS, '야채 순대', (60, 24, 10), None, (120, 30, 10), 16)
-def round_(at, name, s, bg, rim, col, top, f, topc):
-    n = 600; b = Image.new('RGBA', (n, n), (*rim, 0)); d = ImageDraw.Draw(b); d.ellipse((4, 4, n - 4, n - 4), fill=(*rim, 255)); d.ellipse((58, 58, n - 58, n - 58), fill=(*bg, 255)); d.ellipse((74, 74, n - 74, n - 74), outline=(*col, 255), width=6)
-    text(b, (.5, .33), top, NAN, (*topc, 255), .42, .10); text(b, (.5, .55), s, f, (*col, 255), .68, .30, 10, (255, 255, 255, 255))
-    for i in range(34): a = i / 34 * 6.2832; x, y = n / 2 + math.cos(a) * 268, n / 2 + math.sin(a) * 268; d.ellipse((x - 15, y - 15, x + 15, y + 15), fill=(196, 150, 60, 255)); d.ellipse((x - 11, y - 11, x + 11, y + 11), fill=(255, 246, 206, 255))
-    put(name, worn(b, .3, .06, int(at * 7)), at, .75, .95, .95)
-round_(17, 'r_jok', '족발', (252, 216, 30), (26, 60, 150), (208, 24, 30), '옛날 맛 그대로', SANS, (30, 30, 30)); round_(17.75, 'r_hen', '닭집', (252, 250, 240), (20, 110, 62), (20, 92, 52), '아침에 잡은', JUA, (200, 40, 40))
-# number plates of the blocks, the corn seller's card
-def plate(at, n, a, b_):
-    b = board(.62, 1.24, (96, 22, 34)); text(b, (.5, .27), n, NAN, (255, 255, 255), .72, .36); d = ImageDraw.Draw(b); W, H = b.size; d.rectangle((0, H * .52, W, H), fill=(238, 234, 224)); text(b, (.5, .64), a, NAN, (60, 34, 30), .8, .13); text(b, (.5, .84), b_, NAN, (60, 34, 30), .8, .13); put('n' + n, worn(b, .5, .1, int(at * 5)), at, .375, .62, 1.24)
-plate(18.5, '05', '축산 닭', '순대 곱창'); plate(18.875, '06', '족발 건어물', '야채')
+# ---- a banner across the street, as in the city's photograph of March 2025
+s = board(8.0, .95, (238, 236, 232)); s = s.resize((1920, 228)); W, H = s.size; grad(s, (196, 40, 96), (44, 74, 150), (0, .80, 1, 1)); d = ImageDraw.Draw(s)
+text(s, (.185, .27), '2026년', SANS, (44, 44, 50), .12, .30); text(s, (.40, .27), '황학동의 대변신', SANS, (200, 34, 60), .27, .32); text(s, (.665, .27), '을 기대합니다', SANS, (44, 44, 50), .25, .31); text(s, (.5, .60), '신중앙시장 디자인 아케이드, 서울시로부터 154억원 확보 (1차 투자심사, 잠정)', NAN, (54, 54, 60), .62, .17); text(s, (.5, .90), '황학동 주민자치위원회', NAN, (255, 255, 255), .2, .11); put('banner', worn(s, .35, .04, 7), 8, 4, 8.0, .95)
+# ---- round boxes that hang over the aisle, read from the photographs of 2023 and 2025: names, colours, bulbs
+def round_(at, name, lines, bg, rim, band=None, bulbs=False, wide=.75):
+    n = 600; b = Image.new('RGBA', (n, n), (*rim, 0)); d = ImageDraw.Draw(b); d.ellipse((4, 4, n - 4, n - 4), fill=(*rim, 255)); k = 46 if bulbs else 26; d.ellipse((k, k, n - k, n - k), fill=(*bg, 255))
+    if band: q = Image.new('L', (n, n)); e = ImageDraw.Draw(q); e.ellipse((k, k, n - k, n - k), fill=255); e.rectangle((0, 0, n, n * .36), fill=0); e.rectangle((0, n * .64, n, n), fill=0); b.paste((*band, 255), (0, 0), q)
+    for s, y, h, w, f, col in lines: text(b, (.5, y), s, f, (*col, 255), w, h)
+    if bulbs:
+        for i in range(30): a = i / 30 * 6.2832; x, y = n / 2 + math.cos(a) * 274, n / 2 + math.sin(a) * 274; d.ellipse((x - 17, y - 17, x + 17, y + 17), fill=(255, 250, 226, 255))
+    put(name, worn(b, .3, .06, int(at * 7)), at, wide, .95, .95)
+R_, B_, K_, W_ = (206, 26, 32), (24, 44, 140), (34, 34, 38), (250, 250, 246)
+round_(12, 'r_chungnam', [('식당납품', .22, .10, .42, NAN, R_), ('충남닭집', .50, .20, .80, SANS, W_), ('도소매', .78, .12, .34, NAN, R_)], (250, 226, 40), (228, 232, 236), B_)
+round_(12.75, 'r_seonju', [('선주네', .24, .17, .5, JUA, (250, 226, 60)), ('김 밥', .50, .19, .5, SANS, W_), ('떡볶이', .76, .19, .56, SANS, W_)], (212, 34, 36), (226, 60, 50))
+round_(13.5, 'r_kal', [('칼국수', .38, .23, .66, YEON, (150, 60, 30)), ('손만두', .66, .23, .66, YEON, (150, 60, 30))], (250, 196, 44), (120, 84, 40), None, True)
+round_(14.25, 'r_ok', [('옥이네', .36, .24, .68, YEON, (160, 30, 36)), ('먹거리', .66, .24, .68, YEON, (160, 30, 36))], (246, 242, 234), (120, 40, 40))
+round_(15, 'r_yachae', [('야채곱창', .34, .19, .74, DH, (206, 40, 50)), ('냉    면', .60, .20, .66, DH, (30, 80, 180)), ('신당지하쇼핑센터', .80, .07, .5, NAN, (130, 134, 140))], (240, 244, 250), (206, 214, 226))
+round_(16, 'r_yang', [('일품', .16, .11, .2, SONG, (150, 40, 30)), ('양평해장국', .40, .19, .84, BRUSH, K_), ('황금족발', .66, .23, .76, BRUSH, R_)], (250, 206, 30), (70, 130, 210), None, True)
+round_(17.875, 'r_sinbal', [('신발', .5, .34, .7, JUA, R_)], (250, 246, 244), (222, 200, 200), None, False, .625)
+# tall boxes
+def hang(at, name, across, w, cols, edge=None, foot=None):
+    b = board(w, 1.55, cols[0][1]); d = ImageDraw.Draw(b); W, H = b.size; n = len(cols)
+    for i, (s, bg, col, f) in enumerate(cols): d.rectangle((i * W / n, 0, (i + 1) * W / n, H), fill=bg); tall(b, (i + .5) / n, s, f, col, .04, .82 if foot else .96, .78 / n)
+    if '왕' in cols[0][0] and n == 1: i = cols[0][0].index('왕'); y = (.04 + (i + .5) * .78 / len(cols[0][0])) * H; r = W * .25; d.ellipse((W / 2 - r, y - r, W / 2 + r, y + r), fill=(206, 26, 32)); text(b, (.5, y / H), '왕', cols[0][3], (255, 255, 255), .34, .08)
+    if foot: text(b, (.5, .90), foot, NAN, (40, 40, 40), .84, .05)
+    if edge: d.rectangle((0, 0, W - 1, H - 1), outline=edge, width=12)
+    put(name, worn(frame(b, w=.01), .35, .06, int(at * 9)), at, across, w, 1.55)
+hang(16.75, 'h_jang', .25, .62, [('장충동왕족발', (246, 226, 30), (190, 40, 40), DH)], (206, 30, 30), '본관 별관')
+hang(17, 'h_mak', .5, 1.0, [('왕족발', (214, 28, 70), (255, 255, 255), SANS), ('막국수', (244, 248, 246), (30, 160, 100), SANS)])
+n = (430, 860); b = Image.new('RGBA', n, (250, 206, 30, 0)); d = ImageDraw.Draw(b); d.rounded_rectangle((4, 4, 426, 856), 200, fill=(150, 90, 40, 255)); d.rounded_rectangle((26, 26, 404, 834), 180, fill=(250, 206, 30, 255)); [d.ellipse((x - 11, y - 11, x + 11, y + 11), fill=(255, 250, 230, 255)) for i in range(26) for x, y in [(15, 200 + i * 18), (415, 200 + i * 18)]]
+text(b, (.5, .14), '기호네', YEON, (40, 34, 30, 255), .56, .08); text(b, (.5, .245), '연탄', YEON, (40, 34, 30, 255), .4, .08); text(b, (.5, .44), '곱', SANS, (206, 26, 32, 255), .5, .19); text(b, (.5, .67), '창', SANS, (206, 26, 32, 255), .5, .19); tall(b, .13, '야채곱창', NAN, (60, 40, 30, 255), .40, .74, .1); tall(b, .87, '구이곱창', NAN, (60, 40, 30, 255), .40, .74, .1); put('h_giho', worn(b, .3, .06, 71), 17.5, .375, .8, 1.6)
+# the plain plates the market gave its stalls: a drawing in white lines, the name below
+def plate(at, name, s, bg, kind):
+    b = board(.62, .9, bg); d = ImageDraw.Draw(b); W, H = b.size; w = (244, 246, 244); d.rectangle((0, H * .72, W, H), fill=(238, 240, 238)); text(b, (.5, .86), s, NAN, (70, 74, 90), .86, .13)
+    if kind == 'pepper': d.arc((W * .22, -H * .10, W * .86, H * .60), 60, 176, fill=w, width=9); d.arc((W * .34, -H * .12, W * .86, H * .48), 70, 170, fill=w, width=9); d.line((W * .26, H * .24, W * .22, H * .12), fill=w, width=9)
+    else: d.ellipse((W * .30, H * .26, W * .74, H * .56), outline=w, width=9); d.ellipse((W * .24, H * .10, W * .44, H * .28), outline=w, width=9); d.line((W * .46, H * .56, W * .46, H * .66), fill=w, width=9); d.line((W * .58, H * .56, W * .58, H * .66), fill=w, width=9); d.polygon([(W * .24, H * .18), (W * .15, H * .21), (W * .24, H * .23)], fill=w)
+    put(name, worn(b, .4, .08, int(at * 5)), at, .375, .62, .9)
+plate(18.5, 'p_gongju', '공주네야채', (112, 166, 146), 'pepper'); plate(18.875, 'p_jinu', '진우네닭', (140, 130, 166), 'hen')
 b = board(.6, .62, (253, 226, 20)); d = ImageDraw.Draw(b); W, H = b.size; text(b, (.5, .13), '쫀득 쫀득', NAN, (30, 30, 30), .5, .1); text(b, (.5, .41), '찰옥수수', BH, (206, 20, 110), .9, .32, 8, (255, 255, 255)); text(b, (.5, .66), '한 봉지 2개', NAN, (30, 30, 30), .7, .13); text(b, (.5, .86), '3,000', SANS, (206, 24, 30), .62, .17); put('c_corn', worn(b, .25, .05, 90), 19.25, .75, .6, .62)
-# ---- letters on the lime green band over the shops: eight strips of 192 x 64 px, turned a quarter, in the two free cells of the goods sheet
-goods = Image.open(f'{here}/jungang.webp').convert('RGB'); LIME = (143, 174, 46); names = []
-for i, (t, f, bg, ink, edge) in enumerate([('건어물 도매', SANS, LIME, (255, 255, 255), (60, 80, 20)), ('닭 오리 부속', BH, (250, 214, 40), (190, 24, 30), None), ('반찬 나물', JUA, LIME, (40, 30, 20), None), ('참기름 고춧가루', NAN, (250, 250, 244), (170, 30, 30), None), ('수산물', BRUSH, LIME, (255, 255, 255), (50, 70, 20)), ('축산 정육', SONG, (150, 24, 30), (255, 246, 220), None), ('그릇 주방용품', DH, (28, 74, 138), (255, 255, 255), None), ('야채 과일', YEON, LIME, (255, 250, 200), (40, 70, 20))]):
-    b = Image.new('RGB', (960, 320), bg); text(b, (.5, .5), t, f, ink, .9, .66, 12 if edge else 0, edge); b = worn(b if bg == LIME else frame(b, w=.03), .55, .12, 60 + i).convert('RGB').resize((192, 64), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1, 70, 2)); goods.paste(b.rotate(90, expand=True), (512 + i * 64, 768))
-goods.save(f'{here}/jungang.webp', quality=88, method=6)
 sheet.save(f'{here}/jungang-signs.webp', quality=90, method=6)
 q = lambda v: "'%s'" % v if isinstance(v, str) else ('%g' % v)
-open(f'{here}/jungang-signs.js', 'w').write('// Signs of Seoul Jungang market, drawn by scripts/markets/jungang-signs.py. The words say what is sold, no shop of the real market is named.\nexport default {\n' + ''.join("  %s: { %s, view: 'front' },\n" % (n, ', '.join(f'{k}: {q(v)}' for k, v in c.items())) for n, c in out.items()) + '};\n')
+open(f'{here}/jungang-signs.js', 'w').write('// Signs of Seoul Jungang market, drawn by scripts/markets/jungang-signs.py. Gates, banner and the boxes over the aisle.\nexport default {\n' + ''.join("  %s: { %s, view: 'front' },\n" % (n, ', '.join(f'{k}: {q(v)}' for k, v in c.items())) for n, c in out.items()) + '};\n')

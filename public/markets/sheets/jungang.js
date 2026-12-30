@@ -19,12 +19,4 @@ export default {
   glass: { at: 15, w: 1.6, d: 1.2, up: 0, view: 'front' },
   craft: { at: 16, w: 1.6, d: 1.2, up: 0, view: 'front' },
   tank: { at: 17, w: 1.2, d: 0.9, up: 0, view: 'front' },
-  b0: { at: 18, across: 0.25, w: 1.9, d: 0.6, view: 'front' },
-  b1: { at: 18.25, across: 0.25, w: 1.9, d: 0.6, view: 'front' },
-  b2: { at: 18.5, across: 0.25, w: 1.9, d: 0.6, view: 'front' },
-  b3: { at: 18.75, across: 0.25, w: 1.9, d: 0.6, view: 'front' },
-  b4: { at: 19, across: 0.25, w: 1.9, d: 0.6, view: 'front' },
-  b5: { at: 19.25, across: 0.25, w: 1.9, d: 0.6, view: 'front' },
-  b6: { at: 19.5, across: 0.25, w: 1.9, d: 0.6, view: 'front' },
-  b7: { at: 19.75, across: 0.25, w: 1.9, d: 0.6, view: 'front' },
 };

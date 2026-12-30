@@ -2,11 +2,12 @@
 //   the signs that hang out over the aisle, glass counters with chicken, trotters and offal, racks of half dried fish, rice cakes, greens, the corn seller.
 //   Straight steel goes into the shared street box pool (no draw call of its own), all else into the maker of the market kit (kit/build.js), glass into arrays.
 //   Sizes and colours by eye from the photographs named in jungang-plan.js (추정).
-import { BAY, BENCHES, CARTS, chance, CORN, EAVE, FRONTS, HALF, LINE, LONG, leanAt, midX, PLATES, POSTS, SLOW, STAIRS, STALLS, TABLES } from './jungang-plan.js';
+import { BAY, BENCHES, CARTS, chance, CORN, EAVE, FRONTS, GAPS, HALF, LINE, LONG, leanAt, midX, POSTS, SLOW, STAIRS, STALLS, TABLES } from './jungang-plan.js';
+import { ALLEYS, BANNER, FACES, HANGING, NAMES } from './jungang-names.js';
 const { sin, cos, PI, hypot, max, min, abs } = Math;
 export const lin = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
 const WINE = lin(0x742630), RUST = lin(0x5c2026), STEEL = lin(0xb9bec0), DULL = lin(0x8b9193), DARK = lin(0x2b2d30), WHITE = lin(0xe9e8e2), GREY = lin(0xb4b7b6), WOOD = lin(0x8a6238), BLUE = lin(0x2c5a96), RED = lin(0xc3202a), GREEN = lin(0x2e7d46), CREAM = lin(0xd9cfb8);
-const LIME = lin(0x8fae2e), SKIN = lin(0xb3a88f), CLOTH = [lin(0x4a4745), lin(0xc9b797), lin(0x74352f)];
+const LIME = lin(0xa2b63a), SKIN = lin(0xb3a88f), CLOTH = [lin(0x4a4745), lin(0xc9b797), lin(0x74352f)];
 /** height of the roof sheet over the ground, o metres from the middle line (the numbers of laneRoof in ../props-ext/market-arcade-look.js) */
 export const roofAt = o => { o = abs(o); return o < 2.1 ? EAVE + 1.575 : o < HALF ? EAVE + 1.575 * (HALF - o) / (HALF - 2.1) : EAVE - 1.25 - .5 * (o - HALF) / 2.6; };
 
@@ -80,6 +81,40 @@ export function tools(m) {
   return T;
 }
 
+const ALU = lin(0xc9cccb), TIN = lin(0x9da1a1);
+/** A shop below its sign, x at the wall of the house: what is seen inside as a picture 16 cm behind the frame, and a rolled up shutter, sliding doors or the shutter let down */
+function shop(m, name, x, y, z, side, l) {
+  const [inside, front, cloth] = FACES[name] || FACES.bare1, w = l - .24, yaw = side * -PI / 2, r0 = chance(z * 1.7), at = (r, u, f) => [x - side * f, y + u, z + side * r], box = (r, u, f, W, H, D, col, o) => { const p = at(r, u, f); m.box(p[0], p[1], p[2], yaw, W, H, D, col, o); };
+  const pic = (cell, r, u, f, W, H, o) => m.face(at(r - W / 2, u, f), at(r + W / 2, u, f), at(r + W / 2, u + H, f), at(r - W / 2, u + H, f), { cell, ...o }), stripe = r0 < .55 ? 'shutR' : 'shutB', wide = W => max(1, Math.round(W / 3.7));
+  if (front === 'shut') { const n = wide(w); for (let i = 0; i < n; i++) pic(stripe, -w / 2 + w * (i + .5) / n, .02, .10, w / n, 3.2, { lit: .05 }); if (n > 1) box(0, 0, .13, .06, 3.2, .06, TIN); }
+  else {
+    const top = front === 'open' ? 2.78 : 3.16, n = wide(w), warm = chance(z * 2.9), glow = .5 + .3 * chance(z * 4.1), col = warm < .5 ? [1, .92, .8] : warm < .8 ? [.95, .95, .9] : [.84, .9, .92];
+    for (let i = 0; i < n; i++) pic((inside === 'in_store' && chance(z * 8.3) < .5 ? 'in_kitchen' : inside) + (inside !== 'ceramics' && chance(z * 6.7 + i) < .5 ? '_m' : ''), -w / 2 + w * (i + .5) / n, .06, .05, w / n, top - .06, { lit: glow, col }); box(0, 0, .12, w, .07, .18, TIN);
+    if (front === 'open') {
+      for (let i = 0; i < n; i++) pic(stripe, -w / 2 + w * (i + .5) / n, 2.76, .16, w / n, .44, { lit: .05 }); box(0, 2.72, .14, w, .05, .08, TIN); for (const s of [-1, 1]) box(s * (w / 2 - .03), 0, .12, .06, 2.76, .14, TIN); if (n > 1) box(0, 0, .12, .05, 2.76, .06, TIN);
+    } else {
+      const k = max(3, Math.round(w / .85)), a = w / k; for (let i = 0; i <= k; i++) box(-w / 2 + i * a, .07, .12 + .03 * (i & 1), .06, 3.1, .05, ALU); for (const [u, h] of [[.07, .42], [1.02, .05], [2.3, .09], [3.1, .06]]) box(0, u, .12, w, h, .045, ALU);
+      for (let i = 0; i < k; i++) { const q = chance(z + i * 3.1); if (q < .3) pic('po' + (i * 3 + Math.floor(r0 * 40)) % 4, -w / 2 + (i + .5) * a, 1.3 + q, .155, .4, .53, { lit: .1 }); }
+    }
+  }
+  if (cloth) pic(cloth, 0, 2.82, .27, min(w + .1, 3.7), .44, { lit: .06 });
+  if (r0 < .6) pic('no' + ((side > 0 ? 0 : 5) + Math.floor(r0 * 8.3)), -l / 2, 2.35, .30, .26, .29, { lit: .05 });
+  // what stands before the shop, right and left of the way in. Not where a stall and its keeper leave no room (the east side is narrow in places)
+  const o = abs(x - midX(z)); if (front !== 'shut' && inside !== 'in_diner' && (o > 6.9 || !STALLS.some(t => t.side === side && abs(t.z - z) < l / 2 + 2))) for (const s of [-1, 1]) {
+    const W = min(1.25, (w - .9) / 2), r = s * (w / 2 - W / 2 - .02), k = Math.floor(chance(z * 3.7 + s * 5) * 4), f = .5, face = { cell: 'boxes', all: true, tint: [1, 1, 1] }; if (W < .7) continue;
+    if (inside === 'in_grocer' || inside === 'in_butcher') for (let i = 0; i < 2; i++) {
+      const q = r + (i - .5) * W / 2, h = 1 + (k + i) % 3; if (inside === 'in_butcher') { for (let j = 0; j < h + 1; j++) box(q, j * .25, f, W / 2 - .03, .24, .34, WHITE, { cell: 'foam', all: true }); continue; }
+      const c = [BLUE, GREEN, RED, DARK][(k + i * 2) % 4]; for (let j = 0; j < h; j++) box(q, j * .27, f, W / 2 - .03, .26, .38, c.map(v => v * .7), { cell: 'crate', all: true, open: true, tint: c.map(v => v * 1.5) }); m.tray(['radish', 'onion', 'cabbage', 'potato', 'scallion', 'carrot'][(k * 2 + i * 3 + (s > 0 ? 1 : 0)) % 6], ...at(q, h * .27 - .03, f), yaw, { w: W / 2 - .06, d: .36, far: true });
+    } else {
+      box(r, 0, f, W, .68, .46, k & 1 ? STEEL : lin(0x9a9184)); box(r, .68, f, W + .04, .03, .5, k & 1 ? DULL : WOOD);
+      if (k < 2) for (let i = 0; i < 2; i++) { const p = at(r + (i - .5) * W * .5, .71, f), R = min(.23, W * .23); tools(m).turn(...p, [[R * .8, 0], [R, .13], [R + .012, .14]], lin(0x7a3324), { n: 10, top: false }); disc({ m }, ['redchilli', 'beans', 'redchilli', 'chestnuts'][(k + i) % 4], p[0], p[1] + .10, p[2], R * .95, .6); }
+      else box(r, .71, f, W, .5, .34, CREAM, { ...face, cell: ['eggs', 'boxes'][k - 2] });
+      if (chance(z * 9.1 + s) < .5) box(r, .02, f + .26, W * .9, .44, .04, CREAM, { ...face, cell: k & 1 ? 'packs' : 'cartons', all: false });
+    }
+  }
+  // outdoor units stand on the ledge over the band
+  if (chance(z * 5.3) < .45) box((chance(z) - .5) * w * .5, 4.27, .22, .8, .58, .3, lin(0xc9c6b8), { cell: 'ac', tint: [1, 1, 1] });
+}
 /** What always stands: posts, cloth, lamps, lanterns, hanging signs, gate letters, benches, floor letters, stairs */
 export function frame(m, ground) {
   const T = tools(m), G = z => ground(midX(z), z), X = midX;
@@ -96,16 +131,32 @@ export function frame(m, ground) {
     const x = X(z0) + s * HALF, z = z0 - s * HALF * leanAt(z0), y = G(z), pink = z > -20 && z < 40; T.turn(x, y, z, [[.19, 0], [.19, .12], [.15, .14], [.15, 6.2]], GREY, { n: 10, top: false }); if (pink) T.turn(x, y + .35, z, [[.158, 0], [.158, 2.7]], lin(0xb98a86), { n: 10, top: false });
     m.box(x - s * .42, y + 4.15, z, 0, .5, .03, .03, DARK); for (const [u, c] of [[3.82, RED], [3.52, lin(0x24479c)]]) T.turn(x - s * .55, y + u, z, [[.12, 0], [.135, .15], [.12, .3]], c, { n: 6, lit: .5, top: u > 3.7 });
   } });
-  // the lime green band over the shops, one long line with joints, a dark lip under it; dirty cream sheets under the lower roofs
-  for (const side of [-1, 1]) for (const [a, b, off] of FRONTS[side]) for (let k = 0, n = Math.max(1, Math.round((b - a) / 3.4)); k < n; k++) {
-    const l = (b - a) / n, z = a + l * (k + .5), x = X(z) + side * (off - .16), y = G(z), c = LIME.map(v => v * (.86 + .24 * chance(z + side))); m.box(x, y + 3.42, z, side * -PI / 2, l - .015, .62, .1, c); if (chance(z * 3 + side) < .62) { const f = x - side * .07, h = min(.29, l * .16), w = min(1.0, l * .46), q = side; /* the strip lies on its side in the picture */ m.face([f, y + 3.73 + h, z - q * w], [f, y + 3.73 - h, z - q * w], [f, y + 3.73 - h, z + q * w], [f, y + 3.73 + h, z + q * w], { cell: 'b' + Math.floor(chance(z * 5 + side * 2) * 8), lit: .12 }); }
-    m.box(x - side * .02, y + 3.36, z, side * -PI / 2, l, .06, .16, DARK);
-  }
+  // the lime green band over the shops: a cornice that throws a shadow, the panel with the shop's own sign, a dark lip, a pilaster between two shops
+  const edge = LIME.map(v => v * 1.12), under = LIME.map(v => v * .5);
+  for (const side of [-1, 1]) FRONTS[side].forEach(([a, b, off], i) => {
+    const list = NAMES[side][i], sum = list.reduce((s, q) => s + q[1], 0); let z0 = a;
+    for (const [name, part] of list) {
+      const l = (b - a) * part / sum, z = z0 + l / 2, x = X(z) + side * (off - .16), y = G(z), yaw = side * -PI / 2, k = m.cells['f_' + name], f = x - side * .075; z0 += l;
+      m.box(x, y + 3.30, z, yaw, l, .80, .12, LIME); m.face([f, y + 3.31, z - side * l / 2], [f, y + 3.31, z + side * l / 2], [f, y + 4.09, z + side * l / 2], [f, y + 4.09, z - side * l / 2], { cell: 'f_' + name, lit: k.lit || .28 });
+      m.box(x - side * .10, y + 4.10, z, yaw, l + .02, .10, .34, edge); m.box(x - side * .06, y + 4.20, z, yaw, l + .02, .05, .24, LIME); m.box(x - side * .05, y + 3.22, z, yaw, l, .08, .2, under);
+      m.box(x - side * .02, y, z0, yaw, .24, 3.24, .16, LIME.map(v => v * .86)); m.box(x - side * .10, y, z0, yaw, .15, 3.2, .03, LIME.map(v => v * 1.05)); shop(m, name, X(z) + side * off, y, z, side, l);
+      // a tube or two spots over the sign
+      if ((k.lit || 0) < .4 && chance(z * 3) < .7) for (const s of [-.3, .3]) { m.box(x - side * .36, y + 4.05, z + s * l, yaw, .16, .05, .1, WHITE, { lit: .5 }); }
+    }
+  });
+  // over every side street a lintel of the same green with its plate: number, and what is sold there
+  for (const side of [-1, 1]) GAPS[side].forEach(([a, b], i) => {
+    const name = ALLEYS[side][i]; if (!name) return; const z = (a + b) / 2, near = FRONTS[side].filter(f => abs(f[1] - a) < 2.5 || abs(f[0] - b) < 2.5), off = near.reduce((s, f) => s + f[2], 0) / near.length, x = X(z) + side * (off - .2), y = G(z), yaw = side * -PI / 2, l = b - a, c = m.cells['f_' + name], w = min(l - .3, c.w * 1.2), f = x - side * .1;
+    m.box(x, y + 3.55, z, yaw, l + .3, .92, .14, LIME); m.box(x - side * .10, y + 4.47, z, yaw, l + .4, .1, .36, edge); m.box(x - side * .02, y + 3.62, z, yaw, w, .78, .16, WHITE); m.face([f, y + 3.62, z - side * w / 2], [f, y + 3.62, z + side * w / 2], [f, y + 4.4, z + side * w / 2], [f, y + 4.4, z - side * w / 2], { cell: 'f_' + name, lit: .08 });
+  });
   POSTS.slice(1).forEach((z1, i) => { const z0 = POSTS[i], c = SKIN.map(v => v * (.8 + .35 * chance(i))); for (const s of [-1, 1]) { const A = X(z0) + s * (HALF + .02), B = X(z0) + s * (HALF + 2.58), C = X(z1) + s * (HALF + 2.58), D = X(z1) + s * (HALF + .02), u = EAVE - 1.36, v = u - .5, q = [[A, G(z0) + u, z0], [D, G(z1) + u, z1], [C, G(z1) + v, z1], [B, G(z0) + v, z0]]; s > 0 ? T.quad(q[3], q[2], q[1], q[0], c, .2) : T.quad(...q, c, .2); } });
-  // number plates of the blocks on the posts beside the side streets
-  for (const [z, n] of PLATES) for (const s of [-1, 1]) { const p = POSTS.reduce((a, b) => abs(b - z) < abs(a - z) ? b : a); T.twin(n, X(p) + s * (HALF + .5), G(p) + 2.75, p, 0, .62, 1.24, .25); m.box(X(p) + s * (HALF + .3), G(p) + 3.9, p, 0, .4, .04, .04, DARK); }
-  // signs that hang out over the aisle: tall boxes and round ones with bulbs, only where that is sold
-  let n = 0; for (const s of STALLS) { const k = { jok: ['h_jok', 'r_jok'], hen: ['h_hen', 'r_hen'], gop: ['h_gop'], noodle: ['h_noo'] }[s.kind]; if (!k || chance(s.n + 5) < .25) continue; const g = k[n++ % k.length], z = s.z + (chance(s.n) - .5) * 1.6, x = X(z) + s.side * (s.o - .75), y = G(z); if (g[0] === 'r') { T.twin(g, x, y + 3.25, z, 0, .95, .95, .75); T.turn(x, y + 3.72, z, [[.5, 0]], DARK, { top: false }); } else { T.twin(g, x, y + 2.95, z, 0, .62, 1.55, .7); m.box(x, y + 2.95, z, 0, .6, 1.55, .085, DARK); } m.box(x + s.side * .45, y + (g[0] === 'r' ? 4.25 : 4.55), z, 0, .95, .04, .04, DARK); m.box(x, y + (g[0] === 'r' ? 4.2 : 4.5), z, 0, .03, .9, .03, DARK); }
+  // boxes that hang over the aisle, seen from both sides, on a bar from the post side; and the banner across the street
+  for (const [name, z, side, o, up, w, h] of HANGING) {
+    const x = X(z) + side * o, y = G(z) + up, round = name[0] === 'r'; T.twin(name, x, y, z, 0, w, h, .75);
+    if (round) for (let i = 0; i < 20; i++) { const p = k => { const a = k / 20 * 2 * PI; return [x + cos(a) * w * .492, y + h / 2 + sin(a) * h * .492]; }, [a, b] = p(i), [c, d] = p(i + 1); T.quad([a, b, z + .05], [a, b, z - .05], [c, d, z - .05], [c, d, z + .05], lin(0xc9ccca)); }
+    else m.box(x, y, z, 0, w - .02, h, .09, lin(0xb9bcb9)); for (const q of [-.3, .3]) m.box(x + q * w, y + h - (round ? .12 * h : 0), z, 0, .02, 6.1 - up - h + (round ? .12 * h : 0), .02, DARK);
+  }
+  { const { z, w, h, y: up } = BANNER, x = X(z), y = G(z) + up; m.card('banner', x, y, z, 0, { w, h, lit: .06 }); m.card('banner', x, y, z - .012, PI, { w, h, lit: .06 }); for (const s of [-1, 1]) for (const u of [.04, h - .04]) m.box(x + s * (w / 2 + (HALF - w / 2) / 2), y + u, z, 0, HALF - w / 2, .012, .012, WHITE); }
   // letters of the gates
   { const { z, w, lo, hi } = SOUTH, x = X(z), y = G(79); for (const k of [0, 1]) m.card('gate', x, y + 7.3, z + .10 + k * .05, 0, { w: 8.6, h: 1.62, col: k ? undefined : [.35, .3, .3], lit: k * .35 }); for (const k of [0, 1]) m.card('gate2', x + (1 - k) * .05, y + 5.72 + k * .03, z + .11 + k * .05, 0, { w: 8.0, h: 1.3, col: k ? undefined : [.05, .05, .06], lit: k * .35 }); m.card('gate3', x, y + lo - .5, z + .10, 0, { w: 5.2, h: .4, lit: .2 }); for (const s of [-1, 1]) m.card('under', x + s * (w / 2 - 1.0), y + 3.9, z + .10, 0, { w: 1.95, h: .56, lit: .3 }); void hi; }
   { const { z } = NORTH, x = X(z), y = G(-197); for (const k of [0, 1]) m.card('gate', x, y + 7.95, z - .10 - k * .05, PI, { w: 6.9, h: 1.36, col: k ? undefined : [.35, .3, .3], lit: k * .35 }); for (const k of [0, 1]) m.card('gate2', x - (1 - k) * .04, y + 6.93 + k * .02, z - .11 - k * .05, PI, { w: 5.4, h: .85, col: k ? undefined : [.05, .05, .06], lit: k * .35 }); }
@@ -143,10 +194,10 @@ function turnDisc(m, x, y, z, r, col) { const p = i => [x + r * cos(i * PI / 6),
 // ---- stalls
 const UP = { trotters: .42, feet: .45, giblets: .6, gopchang: .7 };
 const KIND = {
-  hen: { trays: ['chicken', 'chicken', 'feet', 'chicken', 'giblets', 'chicken'], back: ['feet', 'giblets', 'chicken', 'chicken', 'feet', 'chicken'], sign: 's_hen' },
-  jok: { trays: ['trotters', 'trotters', 'trotters', 'trotters', 'trotters', 'trotters'], back: ['trotters', 'gopchang', 'trotters', 'trotters', 'trotters', 'giblets'], sign: 's_jok' },
-  off: { trays: ['gopchang', 'giblets', 'gopchang', 'giblets', 'trotters', 'gopchang'], back: ['giblets', 'gopchang', 'trotters', 'giblets', 'gopchang', 'gopchang'], sign: 's_off' },
-  gop: { sign: 's_gop' }, rice: { sign: 's_rice' }, dry: { sign: 's_dry' },
+  hen: { trays: ['chicken', 'chicken', 'feet', 'chicken', 'giblets', 'chicken'], back: ['feet', 'giblets', 'chicken', 'chicken', 'feet', 'chicken'] },
+  jok: { trays: ['trotters', 'trotters', 'trotters', 'trotters', 'trotters', 'trotters'], back: ['trotters', 'gopchang', 'trotters', 'trotters', 'trotters', 'giblets'] },
+  off: { trays: ['gopchang', 'giblets', 'gopchang', 'giblets', 'trotters', 'gopchang'], back: ['giblets', 'gopchang', 'trotters', 'giblets', 'gopchang', 'gopchang'] },
+  gop: { }, rice: { }, dry: { },
 };
 const GREENS = ['spinach', 'scallion', 'radish', 'cabbage', 'redchilli', 'greenchilli', 'carrot', 'onion', 'potato', 'lettuce', 'cucumber', 'mushroom', 'garlic', 'greens', 'sweetpotato', 'tangerine', 'apple', 'persimmon'];
 /** One stall with everything on it. pane(corners): glass or clear vinyl */
@@ -155,8 +206,8 @@ export function stall(T, s, y, pane, { far = false } = {}) {
   const box = (r, u, f, W, H, D, col, o) => { const p = P(r, u, f); m.box(p[0], p[1], p[2], s.yaw, W, H, D, col, o); }, tray = (name, r, u, f, W, D, o) => { const p = P(r, u, f); m.tray(name, p[0], p[1], p[2], s.yaw, { w: W, d: D, far, ...o }); }, card = (name, r, u, f, o) => { const p = P(r, u, f); m.card(name, p[0], p[1], p[2], s.yaw, o); };
   const glass = (...q) => pane(q.map(p => P(...p))), pot = (r, u, f, prof, col, o) => { const p = P(r, u, f); turn(p[0], p[1], p[2], prof, col, o); };
   const lamps = (u, f, k = 5) => { for (let i = 0; i < k; i++) { const p = P(-a + w * (i + .5) / k, u, f); m.box(p[0], p[1] + .06, p[2], 0, .012, .25, .012, DARK); T.ball(...p, .055, [1, .95, .84], 1, 6); } };
-  // four poles, a rail, the board of the shop on it
-  const hood = (sign, h = 2.36, light = .42) => { for (const x of [-a + .03, a - .03]) { box(x, 0, .36, .045, h + .1, .045, DULL); box(x, 0, -.5, .045, h + .1, .045, DULL); box(x, h, -.07, .04, .04, .86, DULL); } box(0, h, .36, w, .04, .04, DULL); box(0, h, -.5, w, .04, .04, DULL); if (sign) { box(0, h, .37, w, .84, .07, DULL); card(sign, 0, h + .01, .41, { w: w - .02, h: .82, lit: light }); } };
+  // four poles and a rail; the name stands on the house behind, as in the photographs
+  const hood = (h = 2.36) => { for (const x of [-a + .03, a - .03]) { box(x, 0, .36, .045, h + .1, .045, DULL); box(x, 0, -.5, .045, h + .1, .045, DULL); box(x, h, -.07, .04, .04, .86, DULL); } box(0, h, .36, w, .04, .04, DULL); box(0, h, -.5, w, .04, .04, DULL); };
   if (!far) clutter(T, P, s, a);
   if (s.kind === 'shut') { tarp(T, P, s, a); return; }
   // clear vinyl let down at the ends against the draught, as on many stalls in winter
@@ -170,30 +221,30 @@ export function stall(T, s, y, pane, { far = false } = {}) {
     for (const x of [-a + .02, a - .02]) { box(x, .74, -.42, .035, .52, .035, STEEL); box(x, 1.24, -.13, .035, .03, .6, STEEL); } box(0, 1.24, .17, w, .03, .035, STEEL); box(0, 1.24, -.42, w, .03, .035, STEEL); box(0, 1.205, .1, w - .1, .03, .05, [1, .97, .92], { lit: 1 });
     glass([-a, .76, .43], [a, .76, .43], [a, 1.25, .18], [-a, 1.25, .18]); glass([-a, 1.265, .18], [a, 1.265, .18], [a, 1.265, -.42], [-a, 1.265, -.42]);
     card('card' + (1 + s.n % 2), -a * .5, 1.27, .1, { w: .24, h: .17, lean: .04 }); card('card2', a * .45, 1.27, .1, { w: .24, h: .17, lean: .04 });
-    box(a - .35, 1.27, -.25, .3, .16, .24, WHITE); card('scale', a - .8, 1.27, -.25, { w: .26, h: .3 }); hood(chance(s.n + 21) < .72 ? K.sign : null); lamps(2.1, .1);
+    box(a - .35, 1.27, -.25, .3, .16, .24, WHITE); card('scale', a - .8, 1.27, -.25, { w: .26, h: .3 }); hood(); lamps(2.1, .1);
     if (r0 < .5) { for (let i = 0; i < 3; i++) glass([-a + i * 1.1, 1.3, .39], [-a + i * 1.1 + 1.0, 1.3, .39], [-a + i * 1.1 + 1.0, 2.34, .37], [-a + i * 1.1, 2.34, .37]); }
   } else if (s.kind === 'dry') {
     // a slatted rack of three steps, blue sheet round its foot
     for (const [f, u] of [[.32, .5], [-.08, .72], [-.48, .94]]) { box(0, u - .05, f, w, .04, .4, WOOD); for (let i = 0; i < 6; i++) { const g = (i + s.n + Math.round(f * 3)) % 3 ? 'dryfish' : 'flatfish'; tray(g, -a + .28 + i * .55, u - .008, f, .54, .4, { tilt: .05, up: 1.4 }); } }
     box(0, 0, .3, w, .45, .36, BLUE, { cell: 'tarp' }); box(0, 0, -.1, w - .02, .67, .4, WOOD); box(0, 0, -.5, w - .02, .89, .4, WOOD); for (const x of [-1.1, 0, 1.0]) card('card' + (1 + abs(Math.round(x + s.n)) % 4), x, .72 + .05, .1, { w: .24, h: .18, lean: .05 });
-    hood(chance(s.n + 21) < .6 ? K.sign : null); lamps(2.05, .1, 4); foam(box, a, s.n);
+    hood(); lamps(2.05, .1, 4); foam(box, a, s.n);
   } else if (s.kind === 'rice') {
     box(0, .72, 0, w, .05, .92, WHITE); for (const x of [-a + .06, a - .06]) for (const f of [-.4, .4]) box(x, 0, f, .05, .72, .05, DULL); box(0, .06, .455, w, .66, .01, lin(0xf0ece0)); box(0, .2, .464, w, .1, .004, lin(0x8a3b2c));
     for (let i = 0; i < 6; i++) { tray('rice', -a + .3 + i * .54, .775, .22, .51, .38, {}); tray(i % 3 === 1 ? 'twist' : 'rice', -a + .3 + i * .54, .84, -.2, .51, .38, {}); } box(0, .77, -.2, w - .1, .07, .42, WHITE);
-    for (const x of [-.8, .7]) card('card2', x, .86, .02, { w: .22, h: .16, lean: .04 }); hood(K.sign); lamps(2.05, .1, 4); glass([-a, .78, .47], [a, .78, .47], [a, 1.1, .47], [-a, 1.1, .47]);
+    for (const x of [-.8, .7]) card('card2', x, .86, .02, { w: .22, h: .16, lean: .04 }); hood(); lamps(2.05, .1, 4); glass([-a, .78, .47], [a, .78, .47], [a, 1.1, .47], [-a, 1.1, .47]);
   } else if (s.kind === 'gop') {
     // two wide pans, a tub of offal, bottles; drum stools stand in front (the player and the guests sit there)
     box(0, .1, -.2, w, .62, .62, STEEL); box(0, .72, -.2, w + .04, .03, .68, DULL); box(0, .68, .28, w, .04, .3, lin(0x9c7a4f)); for (const x of [-1.2, 1.2]) box(x, 0, .28, .05, .68, .05, DULL);
     for (const [x, g] of [[-1.05, 'gopchang'], [-.15, 'gopchang'], [.75, 'giblets']]) { pot(x, .75, -.2, [[.3, 0], [.39, .07], [.4, .08]], DARK, { n: 14, top: false }); const p = P(x, .79, -.2); disc(T, g, ...p, .37, .45); } pot(1.4, .75, -.22, [[.12, 0], [.16, .1]], RED, { n: 10, top: false }); { const p = P(1.4, .83, -.22); disc(T, 'greens', ...p, .15, .5); }
-    for (let i = 0; i < 4; i++) pot(-1.45 + i * .95, .72, .3, [[.026, 0], [.026, .12], [.012, .17]], i % 2 ? RED : lin(0x3a5f2e), { n: 6 }); hood(K.sign); lamps(2.05, .1, 5); for (const r of SEATS) stool(T, P(r, 0, .82), s.n + r);
+    for (let i = 0; i < 4; i++) pot(-1.45 + i * .95, .72, .3, [[.026, 0], [.026, .12], [.012, .17]], i % 2 ? RED : lin(0x3a5f2e), { n: 6 }); hood(); lamps(2.05, .1, 5); for (const r of SEATS) stool(T, P(r, 0, .82), s.n + r);
   } else if (s.kind === 'noodle') {
     box(0, .1, -.2, w, .66, .6, STEEL); box(0, .70, .3, w, .045, .34, lin(0xb98f58)); box(0, .1, .16, w, .6, .02, lin(0xe8e2d2)); for (const [x, r] of [[-1.1, .27], [-.4, .27], [.35, .22]]) { pot(x, .76, -.22, [[r, 0], [r, .34]], STEEL, { n: 14 }); pot(x, 1.1, -.22, [[r + .01, 0], [r * .6, .05]], DULL, { n: 14 }); pot(x, 1.15, -.22, [[.03, 0], [.03, .035]], DARK, { n: 6 }); }
     tray('greens', 1.0, .77, -.2, .42, .34, {}); box(1.42, .76, -.25, .22, .3, .22, WHITE); for (let i = 0; i < 5; i++) pot(-1.3 + i * .62, .745, .34, [[.05, 0], [.085, .055]], WHITE, { n: 10, top: false });
-    hood(null, 2.3); for (let i = 0; i < 2; i++) { const q = P(-a + (i + .5) * w / 2, 0, 0); void q; box(-a + (i + .5) * w / 2, 2.0, .4, w / 2, .36, .012, WHITE, { cell: 'awning' }); } lamps(1.95, .05, 5); for (const r of SEATS) stool(T, P(r, 0, .82), s.n + r);
+    hood(2.3); for (let i = 0; i < 2; i++) { const q = P(-a + (i + .5) * w / 2, 0, 0); void q; box(-a + (i + .5) * w / 2, 2.0, .4, w / 2, .36, .012, WHITE, { cell: 'awning' }); } lamps(1.95, .05, 5); for (const r of SEATS) stool(T, P(r, 0, .82), s.n + r);
   } else {
     // greens: plastic crates on three steps, sacks and boxes beside
     for (const [k, f, u] of [[0, .34, .22], [1, -.06, .44], [2, -.46, .66]]) for (let i = 0; i < 6; i++) { const col = [BLUE, GREEN, RED][(i + k + s.n) % 3], x = -a + .28 + i * .55; box(x, 0, f, .53, u - .02, .38, lin(0x7d5b38)); box(x, u - .02, f, .53, .14, .38, col.map(v => v * .7), { cell: 'crate', all: true, open: true, tint: col.map(v => v * 1.5) }); tray(GREENS[(i * 5 + k * 7 + s.n * 3) % GREENS.length], x, u + .01, f, .5, .35, { up: .75 }); if ((i * 3 + k + s.n) % 5 === 0) card('card' + (1 + (i + k) % 4), x, u + .17, f - .12, { w: .22, h: .165, lean: .03 }); }
-    card('sack', a + .1, 0, -.1, { w: .46, h: .7 }); hood(null, 2.25); lamps(2.0, .1, 4); if (s.n % 2) card('scale', -a - .1, .0, .1, {}); if (r0 < .6) for (let i = 0; i < 3; i++) box(.4 + i * .1, 2.1, -.45, .05, .15, .05, CREAM);
+    card('sack', a + .1, 0, -.1, { w: .46, h: .7 }); hood(2.25); lamps(2.0, .1, 4); if (s.n % 2) card('scale', -a - .1, .0, .1, {}); if (r0 < .6) for (let i = 0; i < 3; i++) box(.4 + i * .1, 2.1, -.45, .05, .15, .05, CREAM);
   }
 }
 /** what stands about between the stalls, by the posts and behind the keeper */

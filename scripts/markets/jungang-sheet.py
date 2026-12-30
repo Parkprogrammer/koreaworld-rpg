@@ -10,7 +10,6 @@ for at, n in enumerate(TOP + list(FRONT)):
     im = Image.open(f'{src}/{n}.png').convert('RGB').resize((256, 192), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1, 60, 2)); sheet.paste(im, (at % 4 * 256, at // 4 * 192))
     if n in FRONT: w, d = FRONT[n]; out[n] = dict(at=at, w=w, d=d, up=0, view='front'); continue
     h = np.array(json.load(open(f'{src}/{n}.json'))); up = float(max(h.max(), .004)); out[n] = dict(at=at, w=.5, d=.375, up=round(up, 3), view='top', h=base64.b64encode(np.round(h / up * 255).astype('uint8').tobytes()).decode())
-for i in range(8): out[f'b{i}'] = dict(at=18 + i / 4, across=.25, w=1.9, d=.6, view='front')  # the letters of jungang-signs.py, which runs after this
 g = np.random.default_rng(4).normal(0, 5, (64, 1024, 1)); sheet.paste(Image.fromarray(np.clip(np.array([188, 190, 190]) + g, 0, 255).astype('uint8')), (0, 960))
 sheet.paste((255, 255, 255), (0, 960, 64, 1024))  # plain boxes take their colour from here
 sheet.save(f'{here}/jungang.webp', quality=86, method=6)

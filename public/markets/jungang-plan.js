@@ -35,7 +35,7 @@ export const TRADE = { hen: 'meat', jok: 'food', gop: 'food', off: 'food', dry: 
 export const CORN = { x: midX(70) - 1.5, z: 70 }, BENCHES = [50, 8, -30, -74, -108, -154].map((z, i) => ({ z, x: midX(z) - 1.1 + (i % 2) * .5 }));
 /** hand carts left in the middle under a blue sheet, as in the photographs */
 export const CARTS = [[63.5, 1.1], [-13, -1.2], [-88, 1.0], [-134, -.9]].map(([z, o]) => ({ z, o }));
-export const SLOW = [58, -22, -100, -180], PLATES = [[36.5, 'n05'], [-39, 'n06'], [-91.5, 'n05'], [-145, 'n06']];
+export const SLOW = [58, -22, -100, -180];
 export const HOURS = { open: 8, shut: 21, night: [18, 23] };
 export const isOpen = h => h >= HOURS.open && h < HOURS.shut;
 /** Tables on the street from 18 to 23 h, every day since 18 September 2026 (go.seoul.co.kr 2026-09-21, biz.heraldcorp.com/article/10868431) */

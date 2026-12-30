@@ -8,10 +8,10 @@ import { maker } from './kit/build.js';
 import { holdFloor } from './floor.js';
 import { merchants, WORK } from './merchants.js';
 import { bars, frame, nightTables, SEATS, stall, steel, tools } from './jungang-build.js';
-import { BENCHES, CARTS, chance, CORN, HALF, isNight, isOpen, LINE, LONG, midX, POSTS, STAIRS, STALLS, TABLES, TRADE } from './jungang-plan.js';
+import { BENCHES, CARTS, chance, CORN, FRONTS, HALF, isNight, isOpen, LINE, LONG, midX, POSTS, STAIRS, STALLS, TABLES, TRADE } from './jungang-plan.js';
 import { eating, FOOD, TAKE } from './jungang-eat.js';
 import { won } from '../visit/market-table.js';
-const { sin, cos, PI, hypot, max, min, abs } = Math, SHEETS = ['jungang', 'jungang-signs', 'raw', 'shop'], NEAR = 62, FINE = 26, AGAIN = 14, KEY = 'market-jungang';
+const { sin, cos, PI, hypot, max, min, abs } = Math, SHEETS = ['jungang', 'jungang-signs', 'raw', 'shop', 'jungang-front1', 'jungang-front2', 'jungang-front3', 'jungang-inside'], NEAR = 62, FINE = 26, AGAIN = 14, KEY = 'market-jungang';
 const LATE = ['gop', 'noodle', 'jok', 'off'], MINE = 1;                 // who cooks until 23 h; the stool kept for the player
 const spotOf = (s, r, f) => [s.x + cos(s.yaw) * r + sin(s.yaw) * f, s.z - sin(s.yaw) * r + cos(s.yaw) * f];
 
@@ -30,7 +30,7 @@ export function create(K) {
     const B = bars(); steel(B, high); pool = boxPool(THREE, K.scene); pool.set(KEY, ...B.arrays()); await new Promise(r => setTimeout(r, 0)); if (dead) return;
     const O = { x: midX(-60), y: high(midX(-60), -60), z: -60 }, m = maker(O, SHEETS); frame(m, high); still = m.mesh(THREE, mat); K.scene.add(still); still.name = 'jungang-still';
     // folding signs, crates and motorbikes of the map keep off the two rows of stalls; the shop fronts of the houses behind stay
-    unhold = holdFloor(K.scene, (x, z, h = 0) => { if (h > 3 || z < -194 || z > 76) return false; const o = abs(x - midX(z)); return o > 3.6 && o < 6.9 && STALLS.some(s => s.side === (x > midX(z) ? 1 : -1) && abs(s.z - z) < 2.1); });
+    unhold = holdFloor(K.scene, (x, z, h = 0) => { const o = abs(x - midX(z)), side = x > midX(z) ? 1 : -1; if (h < 6.2 && FRONTS[side].some(([a, b, off]) => z > a - .6 && z < b + .6 && o > off - 1.8 && o < off + .6)) return true; if (h > 3 || z < -194 || z > 76) return false; return o > 3.6 && o < 6.9 && STALLS.some(s => s.side === side && abs(s.z - z) < 2.1); });
     unblock = solids([
       ...STALLS.map(s => { const q = s.kind === 'gop' || s.kind === 'noodle' ? [0, -.12, 1.0] : [0, 0, 1.0], [x, z] = spotOf(s, 0, q[1]); return box4(x, z, s.yaw, LONG, q[2], high(s.x, s.z) + 1.2); }),
       ...POSTS.flatMap(z => [-1, 1].map(k => { const x = midX(z) + k * HALF; return box4(x, z, 0, .32, .32, high(x, z) + 6); })), ...CARTS.map(c => box4(midX(c.z) + c.o, c.z, 0, 1.1, 2.6, high(midX(c.z), c.z) + 1.1)), ...BENCHES.map(b => box4(b.x + .05, b.z, 0, 1.3, 3.2, high(b.x, b.z) + .45)), box4(CORN.x, CORN.z, 0, 3.4, 1.9, high(CORN.x, CORN.z) + .9),

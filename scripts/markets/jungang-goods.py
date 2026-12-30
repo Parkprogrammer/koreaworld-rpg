@@ -309,5 +309,120 @@ def tank():
     a.hide_render = True; fl = mat('fl', 0x6b5a3c, 0x9a8458, .3, 50, 0, .5, .5); [setattr(ball('fl', .1, fl, (1.3, .8, .12), .1), 'location', (R.uniform(-.45, .45), R.uniform(.12, .4), .03 + i * .012)) for i in range(5)]; bub = mat('bb', 0xeafaff, None, .05); 
     for i in range(150): o = ball('b', R.uniform(.002, .006), bub, seg=8); o.location = (R.choice((-.4, .38)) + R.gauss(0, .025), R.uniform(.1, .3), R.uniform(.03, .86))
     shoot('tank', False)
+def wide(): r = bpy.context.scene.render; r.resolution_x, r.resolution_y = 512, 384
+def goods_box(x, y, z, w, h, d): o = box(x, y, z, w, d, h, mat('b', *R.choice([(0xb98a58, 0xa87a48), (0xc9a26c, 0xb58d58), (0xe6e2d6, 0xd6d0c2), (0xc23a30, 0xa82e28), (0x2c5f9a, 0x244e84), (0xe0b23a, 0xcc9c2c), (0x3f7d4c, 0x34683f)]), .6, 8)); R.random() < .7 and box(x, y - d / 2 - .002, z + h * .28, w * .66, .004, h * .42, mat('l', R.choice((0xf0ede2, 0xe8c23c, 0xc8322a, 0x2a57a0)), None, .5), 0); return o
+def bulbs(*at):
+    e = bpy.data.materials.new('bulb'); e.use_nodes = True; q = e.node_tree.nodes['Principled BSDF']; q.inputs['Emission Color'].default_value = (1, .78, .45, 1); q.inputs['Emission Strength'].default_value = 9
+    for x, y, z in at: ball('bulb', .045, e, (1, 1, 1.25), seg=12).location = (x, y, z); box(x, y, z + .05, .012, .012, 2.6 - z, mat('wire', 0x151515, None, .7), 0); lamp(x, y - .06, z - .04, 10, (1, .77, .48), .12)
+def packet(x, y, z, w, h, m, m2):
+    """a filled plastic packet: fat in the middle, crimped above and below, with a band of print"""
+    o = ball('pk', 1, m, (w / 2, w * .22, h / 2), .1, 14); o.location = (x, y, z + h / 2); o.rotation_euler = (R.uniform(-.1, .1), R.uniform(-.12, .12), R.uniform(-.25, .25)); o.modifiers.new('c', 'CAST').factor = .55; o.modifiers['c'].cast_type = 'CUBOID'; box(x, y - w * .2, z + h * .3, w * .6, .012, h * .3, m2, .003)
+def shop_store(name, seed, cols):
+    # the inside of a wholesaler of dried goods under bare bulbs: dark, narrow, every shelf crammed with packets, jars, tins and cartons, more hanging in front, sacks below
+    global R
+    R = random.Random(seed); front(3.2, .24); bpy.context.scene.world.node_tree.nodes['Background'].inputs[0].default_value = (1, .86, .7, 1); box(0, 1.0, 0, 3.4, .02, 2.5, mat('w', 0x6b5c4a, 0x574a3b, .9, 6), 0); box(0, .4, -.02, 3.4, 1.4, .02, mat('f', 0x5c5750, 0x48443f, .7, 5), 0); steel = mat('s', 0x7d7f7e, None, .5)
+    P = [mat('pp%d' % i, *c, .22, 26, 0, .6) for i, c in enumerate(cols)]; W = [mat('pw%d' % i, h, None, .4) for i, h in enumerate((0xf2ecd8, 0xf0c83c, 0xc62a24, 0x2c56a0, 0x2f8048))]; jar = [(0, 0), (.05, 0), (.054, .02), (.054, .13), (.04, .15), (0, .15)]
+    for x in (-1.6, -.52, .55, 1.6): box(x, .72, 0, .03, .3, 2.3, steel)
+    Z = [.62, .93, 1.22, 1.50, 1.78, 2.06]
+    for z in Z: box(0, .74, z - .018, 3.2, .42, .018, steel)
+    for z in Z:
+        x = -1.58
+        while x < 1.55:
+            k = R.random()
+            if k < .5:
+                w = R.uniform(.09, .17); m = R.choice(P); m2 = R.choice(W)
+                for i in range(R.choice((2, 3, 4))): packet(x + w / 2, .66 + R.uniform(-.06, .06), z + R.choice((0, 0, .03)), w, R.uniform(.17, .25), m, m2); x += w * .82
+            elif k < .72: w = R.uniform(.12, .26); n = R.choice((1, 2, 3)); [goods_box(x + w / 2, .70 + R.uniform(-.05, .05), z + i * .24 / n, w * .96, .24 / n * R.uniform(.75, .95), .24) for i in range(n)]; x += w + .008
+            elif k < .9: m = R.choice(P); [(pot(jar, m, x + .055 + i * .11, .62, z, 1), pot([(0, .15), (.045, .15), (.045, .17), (0, .17)], W[2 - i % 2], x + .055 + i * .11, .62, z, 1)) for i in range(3)]; x += .34
+            else: x += R.uniform(.05, .15)
+    for i in range(17):   # packets on hooks before the shelves
+        x = -1.5 + i * .19; [packet(x, .28, 2.02 - j * .23, .13, .2, R.choice(P), R.choice(W)) for j in range(R.choice((0, 0, 1, 2, 3)))]
+    x = -1.58
+    while x < 1.5:
+        w = R.uniform(.34, .52); k = R.random(); y = R.uniform(.12, .4)
+        if k < .45:
+            m = mat('sack', *R.choice([(0xe4dcc6, 0xcabfa4), (0xd0ab74, 0xb18c58), (0xc8ced4, 0xaab6c2), (0xb8443a, 0x98362e)]), .85, 16)
+            for i in range(R.choice((2, 3, 4))): o = ball('sack', w * .55, m, (1.0, .75, .36), .16); o.location = (x + w / 2 + R.uniform(-.02, .02), y, .09 + i * .155); o.rotation_euler = (0, R.uniform(-.07, .07), R.uniform(-.2, .2))
+        else: [goods_box(x + w / 2 + R.uniform(-.02, .02), y, i * .19, w * .95, .185, .34) for i in range(R.choice((2, 3, 3)))]
+        x += w + .01
+    bulbs((-1.05, .1, 2.1), (.05, .02, 1.98), (1.12, .12, 2.12)); wide(); shoot(name, False)
+@job
+def store(): shop_store('store', 5, [(0xb3231c, 0x7e1712), (0xc98a2e, 0xa3661a), (0xd8c49a, 0xb89c68), (0x4a2a16, 0x6d4526), (0x5c7a30, 0x3f5a20), (0xe6dfc8, 0xc9bf9e), (0xd2562c, 0xa83c1c)])
+@job
+def kitchen(): shop_store('kitchen', 12, [(0xd9b070, 0xb58a4a), (0xe8dcc0, 0xcdbb92), (0x8a5a34, 0x6b4224), (0xc23a28, 0x9c281c), (0xe0c040, 0xc09c24), (0x2f3a30, 0x1c2620), (0xb9c4cc, 0x8f9ba4)])
+@job
+def diner():
+    # the inside of a small eating place or butcher: tiles, a steel counter, a fridge full of bottles, menu strips on the wall, a stove hood
+    front(3.2, .2); g = random.Random(3); box(0, 1.1, 0, 3.4, .02, 1.25, mat('t', 0xe9ece8, 0xdde2de, .2, 4), 0); box(0, 1.1, 1.25, 3.4, .02, 1.3, mat('w', 0xd9b98c, 0xc9a474, .7, 5), 0); box(0, .5, -.02, 3.4, 1.4, .02, mat('f', 0x7a736a, 0x68625a, .6, 5), 0); [lamp(x, .2, 2.32, 6, (1, .86, .66), .45) for x in (-1.1, 0, 1.1)]; grout = mat('gr', 0xb8bcb8, None, .8)
+    for i in range(22): box(-1.65 + i * .15, 1.088, 0, .006, .004, 1.25, grout, 0)
+    for i in range(9): box(0, 1.088, i * .15, 3.4, .004, .006, grout, 0)
+    steel = mat('s', 0xaab0b3, None, .28); box(-.35, .7, 0, 1.7, .5, .86, steel); box(-.35, .68, .86, 1.8, .58, .04, steel); box(-.75, .9, 1.72, .9, .5, .3, steel, .03)
+    for x, k in ((-1.0, 1.5), (-.6, 1.2), (.1, 1.0)): pot([(0, 0), (.13, 0), (.14, .16), (.15, .17), (.14, .18), (.05, .2), (0, .21)], steel, x, .7, .9, k)
+    f = mat('fr', 0x2f3436, None, .3); box(1.05, .85, 0, .8, .5, 1.95, f); box(1.05, .60, .12, .7, .02, 1.6, mat('in', 0xdfe8ea, None, .5), 0); lamp(1.05, .5, 1.8, 3, (.9, .97, 1), .3); box(1.05, .59, 1.76, .72, .02, .16, mat('hd', 0xc62a2a, None, .4), 0)
+    b = [(0, 0), (.032, 0), (.034, .15), (.013, .2), (.013, .24), (0, .24)]
+    for r in range(5):
+        box(1.05, .56, .14 + r * .31, .7, .06, .012, steel)
+        for i in range(9): pot(b, mat('bt', g.choice((0x2f7a3c, 0x2f7a3c, 0x6b3a14, 0xd9d3b8, 0xb52a28)), None, .1), .75 + i * .075, .55, .152 + r * .31, 1)
+    for i in range(9): x = -1.5 + i * .2; box(x, 1.075, 1.36 + (i % 2) * .02, .16, .006, .44, mat('mn', g.choice((0xf2ead2, 0xf4d23c, 0xf6f4ee)), None, .7), 0); [box(x, 1.07, 1.70 - k * .07, .05, .004, .04, mat('ik', g.choice((0x9c1f1c, 0x22222a)), None, .8), 0) for k in range(5)]
+    for x in (-1.45, -1.2): box(x, .3, 0, .22, .22, .44, mat('st', 0xc3241f, None, .35), .02)
+    bulbs((-.9, .3, 2.05), (.4, .3, 2.05)); wide(); shoot('diner', False)
+@job
+def butcher():
+    # meat and chicken: white tiles, a rail with pieces on hooks, a steel cold counter with a glass front under rosy light, a chopping block
+    front(3.2, .28); g = random.Random(6); box(0, 1.1, 0, 3.4, .02, 2.5, mat('t', 0xeef0ee, 0xe2e6e4, .2, 4), 0); box(0, .5, -.02, 3.4, 1.4, .02, mat('f', 0x8e8a82, 0x7a766e, .5, 5), 0); grout = mat('gr', 0xb8bcb8, None, .8)
+    for i in range(17): box(-1.6 + i * .2, 1.088, 0, .006, .004, 2.5, grout, 0)
+    for i in range(12): box(0, 1.088, i * .2, 3.4, .004, .006, grout, 0)
+    [lamp(x, .1, 2.34, 8, (1, .9, .86), .45) for x in (-1.1, 0, 1.1)]; steel = mat('s', 0xb4babc, None, .28); red = mat('m', 0x9c2a26, 0xd99a8c, .35, 9, .15); pale = mat('p', 0xe8c4a4, 0xd9a888, .35, 12, .2); fat = mat('ft', 0xf0dccb, 0xc25a4c, .35, 7, .15)
+    box(-.55, .85, 2.02, 1.9, .04, .04, steel)
+    for i in range(8): x = -1.4 + i * .24; tube('hk', [(x, .83, 2.05), (x, .8, 1.9)], [.006, .006], steel, 6, 1, 0); L = g.uniform(.36, .62); tube('mt', [(x, .8, 1.92), (x + .01, .79, 1.92 - L * .3), (x, .78, 1.92 - L * .7), (x + .01, .79, 1.92 - L)], [.03, .075, .095, .035], [red, fat, pale][g.randrange(3)], 12, .7, 1)
+    box(-.3, .45, 0, 2.3, .6, .42, steel); box(-.3, .46, .42, 2.3, .55, .5, mat('in', 0xf6eeee, None, .5), 0); lamp(-.3, .1, .95, 5, (1, .62, .6), .9); box(-.3, .44, .92, 2.36, .64, .05, steel)
+    for i in range(10):
+        x = -1.33 + i * .23; box(x, .17, .46, .2, .03, .02, mat('w', 0xf4f4f2, None, .4)); m = [red, pale, fat][g.randrange(3)]
+        for k in range(5): o = ball('b', .06, m, (1, .6, .6), .3); o.location = (x + g.uniform(-.05, .05), .14, .5 + k * .06)
+    f = mat('fr', 0xe9ecec, None, .3); box(1.2, .85, 0, .72, .5, 1.95, f); box(1.2, .595, .7, .62, .01, 1.15, mat('dr', 0xd2dadd, None, .3), .01); box(1.2, .595, .1, .62, .01, .5, mat('dr2', 0xd2dadd, None, .3), .01); box(.93, .57, .9, .025, .04, .5, steel)
+    for i in range(3): box(-.9 + i * .5, 1.075, 2.1 + .02 * (i % 2), .34, .006, .2, mat('mn', (0xf4d23c, 0xf6f4ee, 0xc8322a)[i], None, .7), 0)
+    wide(); shoot('butcher', False)
+@job
+def grocer():
+    # vegetables by the crate and the net: stacks of plastic crates and cartons with radish, cabbage, onions, carrots, a scale on a table, a bare bulb
+    front(3.2, .2); g = random.Random(9); box(0, 1.3, 0, 3.4, .02, 2.5, mat('w', 0x8f8674, 0x73695a, .8, 5), 0); box(0, .5, -.02, 3.4, 1.7, .02, mat('f', 0x77756e, 0x66645e, .7, 5), 0); [lamp(x, .0, 2.3, 5, (1, .85, .62), .3) for x in (-1, .1, 1.1)]
+    V = [(mat('ca', 0x9cc06a, 0xdfe8b4, .5, 9), .1, (1, 1, .9)), (mat('ra', 0xf0f0e6, 0xcfe0b0, .4, 5), .075, (1.5, .8, .8)), (mat('on', 0xd9a45a, 0xb8782e, .4, 14), .055, (1, 1, .9)), (mat('ct', 0xe0752c, 0xc25a18, .5, 14), .045, (2.2, .8, .8)), (mat('po', 0xc9a878, 0xa98a5c, .7, 14), .055, (1.2, .9, .9)), (mat('sp', 0x2f6a2c, 0x1f4a1e, .6, 14), .07, (1.4, .9, .7)), (mat('pe', 0xc62a20, 0x9c1f16, .3, 14), .04, (2, .7, .7))]
+    C = [mat('c%d' % i, h, None, .45) for i, h in enumerate((0x2c5fa8, 0x2f7d46, 0xb8322a, 0xc99a5c, 0xd9d5c8))]
+    x = -1.6
+    while x < 1.5:
+        w = g.uniform(.42, .54); n = g.choice((2, 3, 4, 5)); y = .75; z = 0
+        for k in range(n):
+            c = g.choice(C); h = .26; box(x + w / 2, y, z, w * .97, .4, h, c, .01)
+            for q in range(3): box(x + w / 2, y - .203, z + .05 + q * .065, w * .8, .006, .025, mat('dk', 0x1f2420, None, .8), 0)
+            z += h + .008
+        m, r, sc = g.choice(V)
+        for i in range(16): o = ball('v', r, m, sc, .12, 14); o.location = (x + w / 2 + g.uniform(-.17, .17), y + g.uniform(-.17, .1), z + r * .6 + (i > 9) * r * 1.1); o.rotation_euler = (0, g.uniform(-.3, .3), g.uniform(-.6, .6))
+        x += w + .03
+    for i in range(3): o = ball('net', .22, V[2][0] if i % 2 else V[1][0], (1, .7, 1.2), .25, 26, 9); o.location = (-1.1 + i * 1.0, .32, .24)
+    for i in range(7): box(-1.45 + i * .46, 1.28, 1.86, .3, .01, .3, mat('pp', (0xf4d23c, 0xf6f4ee, 0xe8e2d0)[i % 3], None, .8), 0)
+    bulbs((-1.0, .3, 2.0), (.1, .25, 2.08), (1.1, .3, 1.98)); wide(); shoot('grocer', False)
+@job
+def piles():
+    # four stacks that stand before a shop, 1.2 x .6 m each: snack boxes, egg trays, packets, cartons
+    global R
+    R = random.Random(21); s = front(4.8, .5); s.render.resolution_x, s.render.resolution_y = 1024, 128; s.camera.data.ortho_scale = 4.8; s.camera.location = (0, -4, .3); box(0, .3, 0, 4.9, .02, .7, mat('b', 0x2a2622, None, .9), 0); [lamp(x, -.8, 1.3, 9, (1, .88, .7), .4) for x in (-1.8, -.6, .6, 1.8)]
+    x0 = -2.4; red = [mat('r%d' % i, h, None, .35) for i, h in enumerate((0xb3261e, 0xc2452a, 0x9c1f1c))]; lab = [mat('l%d' % i, h, None, .4) for i, h in enumerate((0xf3ead0, 0xf0c640, 0xf7f3e6))]
+    for r in range(5):
+        x = x0
+        while x < x0 + 1.18: w = min(.16, x0 + 1.2 - x); box(x + w / 2, .1 + R.uniform(-.012, .012), r * .118, w * .97, .2, .115, R.choice(red), .003); box(x + w / 2, -.005, r * .118 + .03, w * .7, .004, .05, R.choice(lab), 0); box(x + w / 2, -.005, r * .118 + .088, w * .5, .004, .014, R.choice(lab), 0); x += w
+    x0 = -1.2; tray = mat('tr', 0xb9a888, 0x9f8f70, .9, 30); egg = mat('eg', 0xd9a878, 0xc48f5e, .5, 9)
+    for c in range(4):
+        for r in range(8 if c != 2 else 6):
+            box(x0 + .15 + c * .3, .15, r * .073, .29, .3, .025, tray, .004)
+            for i in range(6): ball('e', .021, egg, (1, 1, 1.3), seg=10).location = (x0 + .04 + c * .3 + i * .045, .03, r * .073 + .045)
+    P = [mat('pp%d' % i, *c, .22, 26, 0, .6) for i, c in enumerate([(0xd8c49a, 0xb89c68), (0xe0b23a, 0xc08a20), (0xb3231c, 0x7e1712), (0x6d7f3a, 0x4a5a24), (0xe9e2cc, 0xcfc4a2)])]
+    for r in range(5):
+        for i in range(9): packet(.07 + i * .132 + R.uniform(-.02, .02), .15 - r * .0 + R.uniform(-.03, .03), r * .105, .15, .2, P[(i // 2 + r) % 5], R.choice(lab + red))
+    x = 1.2
+    while x < 2.38:
+        w = min(R.uniform(.3, .42), 2.4 - x); z = 0
+        while z < .58: h = R.uniform(.16, .24); box(x + w / 2, .15 + R.uniform(-.02, .02), z, w * .98, .3, h, mat('ca', *R.choice([(0xb98a58, 0xa87a48), (0xc9a26c, 0xb58d58), (0xe2dccb, 0xcfc7b2)]), .6, 8), .004); box(x + w / 2, -.003, z + h * .3, w * .55, .004, h * .35, R.choice(red + lab), 0); z += h + .002
+        x += w
+    shoot('piles', False)
 if __name__ == '__main__':
     for n in (only or JOB): JOB[n]()

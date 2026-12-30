@@ -13,7 +13,7 @@ import goods from '../public/markets/sheets/jungang.js';
 import signs from '../public/markets/sheets/jungang-signs.js';
 import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import { buildingQuery } from './helpers/prop-spatial.mjs';
-const SHEETS = ['jungang', 'jungang-signs', 'raw', 'shop'], { abs, hypot } = Math;
+const SHEETS = ['jungang', 'jungang-signs', 'raw', 'shop', 'jungang-front1', 'jungang-front2', 'jungang-front3', 'jungang-inside'], { abs, hypot } = Math;
 
 await Promise.all(SHEETS.map(loadTable));
 { // hours: day 8 to 21, tables on the street 18 to 23, the passage below 7:30 to 24
@@ -30,7 +30,7 @@ await Promise.all(SHEETS.map(loadTable));
   for (const t of P.TABLES) { assert(!inB(t.x, t.z)); const o = t.x - P.midX(t.z); for (const [a, b] of t.seats) { assert(abs(o + a) < 4.5, t.id); for (const [c, z, r] of mid) assert(hypot(o + a - c, t.z + b - z) > r + .3, `${t.id} seat in the bench at ${z}`); } }
 }
 { // shapes of every stall, near and far, and what they weigh; every name on the pictures is there (maker throws on a missing one)
-  const ground = () => 10, m = maker({ x: 3677, y: 10, z: 0 }, SHEETS), T = B.tools(m); B.frame(m, ground); assert(m.triangles < 40000, 'frame ' + m.triangles);
+  const ground = () => 10, m = maker({ x: 3677, y: 10, z: 0 }, SHEETS), T = B.tools(m); B.frame(m, ground); assert(m.triangles < 60000, 'frame ' + m.triangles);
   let most = 0; for (let z = -190; z <= 80; z += 30) { const q = maker({ x: 3677, y: 10, z }, SHEETS), U = B.tools(q); for (const s of P.STALLS) { const d = hypot(s.x - P.midX(z), s.z - z); if (d < 62) B.stall(U, s, 10, () => {}, { far: d > 26 }); } B.nightTables(U, ground); most = Math.max(most, q.triangles); } assert(most < 75000, 'stalls ' + most); void T;
   for (const s of [goods, signs]) for (const k in s) assert(s[k].at >= 0 && s[k].w > 0 && s[k].d > 0, k);
   const g = m.geometry(THREE), a = g.attributes.position.array; for (let i = 0; i < a.length; i++) assert(Number.isFinite(a[i])); g.dispose();
