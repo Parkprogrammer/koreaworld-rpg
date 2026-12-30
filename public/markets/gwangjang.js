@@ -49,9 +49,14 @@ export async function create(K) {
   const gates = GATES.map(gateFrame), spot = new THREE.Vector3(), clear = (x, z) => { const h = y(x, z), c = coll(); if (!Number.isFinite(h) || !c?.push) return Number.isFinite(h); spot.set(x, h + .2, z); c.push(spot, .3, h); return hypot(spot.x - x, spot.z - z) < .03; }; let pick = 0, paths = [];
   const strollers = Array.from({ length: STROLL }, (_, i) => { const id = 'gj-w' + i, q = hash(id); return { id, uid: id, x: 0, z: 0, y: -1e4, floor: 0, yaw: 0, age: 19 + q % 52, sex: (q >>> 8) % 100 < 56 ? '여자' : '남자', p: (q % 100) / 100, mode: 'walk' }; });
 
+  // the ground is only roughly known until the tiles under the lanes are in: wait for them, or gates and stalls sink or float
+  const settled = async () => { const T = () => G()?.streamer, ks = new Set([...BAYS, ...CARTS, ...BEEF, ...gates.map(g => g.at)].map(b => floor(b[0] / 500) + ' ' + floor(b[1] / 500)));
+    while (!dead && !K.signal.aborted && T()?.isChunkLoaded && ![...ks].every(k => T().isChunkLoaded(...k.split(' ').map(Number)))) await new Promise(r => setTimeout(r, 250)); };
+
   async function make() {
     const shapes = await kit(new URL(K.assetUrl?.('models/markets/gwangjang') ?? 'models/markets/gwangjang', document.baseURI).href, K.signal); if (dead || K.signal.aborted) return shapes.image.close();
     const F = await import('./floor.js').catch(() => null); if (dead || K.signal.aborted) return shapes.image.close(); // the shared floor.js keeps signs, motorbikes and boards of the game off our ground
+    await settled(); if (dead || K.signal.aborted) return shapes.image.close();
     mat = paint(THREE, shapes.image, U); const m = field(THREE, shapes, place(shapes, y, !!F?.holdFloor), mat); if (!Number.isFinite(m.position.x + m.position.y + m.position.z)) { m.geometry.dispose(); mat.dispose(); return; }
     const room = walkable(footprints(2, y, gates)); paths = strips((x, z) => room(x, z) && clear(x, z)); mesh = K.show(m); keepOff = F?.holdFloor?.(K.scene, filled); slow = 0;
   }
