@@ -1,4 +1,5 @@
 import { displayTime, remaining } from './connections.js';
+import { alightingGuide } from './transfer-guide.js';
 import { hold, minute, nearest } from './network.js';
 import { localPier, mainlandOptions, matchingExit, visitWindow } from './return-window.js';
 
@@ -20,6 +21,11 @@ export function returnView(sheet, ctx, ui, state, handlers) {
       if (gap) note(t('환승 대기') + ' ' + duration(gap), panel);
       note(clock(line.start) + ' → ' + clock(line.end) + ' / ' +
         t(line.land ? '섬 안 이동' : '추정 운항') + ' / ' + name(line.to), panel);
+      const guide = alightingGuide(line);
+      if (guide) {
+        note(t('연계버스 하차 안내') + ': ' + name(guide.stop), panel);
+        note(t('하선 후 연계버스 정류장으로 이동하세요.'), panel);
+      }
     }
   };
   const now = () => active() && !state.trip;
