@@ -131,6 +131,41 @@ for (const [tx,tz] of [[-5,11],[-4,11],[-4,9],[-3,9],[-3,10]]) {
       }
     }
   }
+  // NGII B223AD000313, 835, 836, 838, 314 in game metres. Read
+  // the material coordinates after the HD overlay has split its faces.
+  function divider(x,z,lanes,slot=1,solid=false) {
+    for (const {pos:p,detail,idx,uv,col} of meshes) for (let i=0;i<idx.length;i+=3) {
+      const a=idx[i], b=idx[i+1], c=idx[i+2], code=detail[a];
+      if (code<10 || Math.round((code-Math.round(code))*32)!==lanes) continue;
+      const y=triHitY(p,a*3,b*3,c*3,x,z);
+      if (!(y>7 && y<17)) continue;
+      const read=k=>triHitY([a,b,c].flatMap(v=>[p[v*3],uv[v*2+k]*5,p[v*3+2]]),0,3,6,x,z);
+      const span=Math.floor(Math.round(code)/16)*.2-1;
+      assert.equal(detail[b],code);
+      assert.equal(detail[c],code);
+      const d=read(0)-span*(slot/lanes-.5);
+      assert.ok(Math.abs(d)<.32,'Seorae divider '+[x,z,d]);
+      if (slot===1) assert.equal(col[a*3]<0,solid,'Seorae solid '+[x,z]);
+      return read(1);
+    }
+    assert.fail('Missing Seorae lane surface '+[x,z]);
+  }
+  for (const [x,z] of [[1040,6658.15],[916,6686.7],[889,6693.94]]) divider(x,z,2);
+  for (const [x,z] of [[838,6719.4],[752,6771.31],[671.3,6820.28],[649.9,6831.13]]) divider(x,z,2,1,true);
+  divider(625,6839.45,3,1,true);
+  divider(625,6835.82,3,2);
+  divider(510,6861.36,3,2);
+  for (const [lanes,points] of [
+    [2,[[1001,6667.14],[1000,6667.38],[999,6667.6]]],
+    [3,[[607,6843.7],[606.2,6843.89],[605,6844.16]]]
+  ]) {
+    let last;
+    for (const [x,z] of points) {
+      const t=divider(x,z,lanes);
+      if (last) assert.ok(Math.abs(t-last.t-Math.hypot(x-last.x,z-last.z))<.05,'dash phase at '+x);
+      last={x,z,t};
+    }
+  }
 }
 globalThis.fetch=fetchPrev;
 assert.ok(measured>0,'HD paint never reached the Han roads');

@@ -46,9 +46,16 @@ The bank profiles, tree positions, rail dimensions and colours are estimates. Th
 
 ## 올림픽대로 지하차도 / Olympic-daero underpass
 
-서래2교 남쪽 지하차도 양쪽에서 진입로가 지상 도로와 만난다. 지상 도로가 잘리는 경계의 여유분만큼 마지막 구간을 늘린다. 끝 10 m에서 지상 도로의 포장 두께를 따라 높이를 맞춘다. 서쪽은 원래 지형에서 중앙과 양쪽이 최대 약 60 cm 차이 난다. 중앙의 종단 경사를 길 가장자리까지 연장하고 도로 밖에서 원래 지형으로 되돌린다. 이 높이와 접속부 폭은 게임 지형에 맞춘 추정치다.
+서래2교 남쪽 지하차도 양쪽에서 진입로가 지상 도로와 만납니다. 지상 도로가 잘리는 경계의 여유분만큼 마지막 구간을 늘립니다. 끝 10 m에서 지상 도로의 포장 두께를 따라 높이를 맞춥니다. 서쪽은 원래 지형에서 중앙과 양쪽이 최대 약 60 cm 차이 납니다. 중앙의 종단 경사를 길 가장자리까지 연장하고 도로 밖에서는 원래 지형으로 돌아갑니다.
 
-On each approach the final span reaches past the cut in the ground road. The last 10 m rise to meet the asphalt layer. At the west end the source terrain drops roughly 60 cm to either side of the centre strip. The metre grid carries the longitudinal grade across the road and blends into the original ground outside it. The joins and elevations are estimates for this terrain.
+올림픽대로 서쪽 방향 두 차로는 지하차도를 지난 뒤 세 차로로 늘어납니다. 정밀도로지도의 1차로와 2차로를 나누는 선을 따라 점선 간격을 재고 진로 변경을 제한하는 구간에서는 실선으로 잇습니다. 차선은 지상과 진입로, 지하차도에서 같은 포장 재질을 씁니다. 벽과 차로 사이의 여유 폭, 합류부와 높이는 기존 게임 지형에 맞춘 추정치입니다.
+
+On each approach the final span reaches past the cut in the ground road. The last 10 m rise to meet the asphalt layer. At the west end the source terrain drops roughly 60 cm to either side of the centre strip. The metre grid carries the longitudinal grade across the road and blends into the original ground outside it.
+
+The two westbound lanes become three beyond the covered section. The first divider provides the distance along the road for the regular dash pattern. A solid line replaces the dashes where lane changes are restricted. Ground, approach and tunnel share one road material. Shoulders, joins and elevations are estimates for this terrain.
+
+- [국토교통부 국토지리정보원 정밀도로지도 / NGII HD Map](https://www.vworld.kr/) (V-World WFS, 공공누리 제1유형 / KOGL Type 1), [data-hdmap](https://github.com/yj-yu/koreaworld-rpg/tree/657649b55caa501460f009686f20dc0753d8617b) A223AD000389 to A223AD000393, B223AD000313, 314, 835, 836 and 838.
+- [동쪽 진입로 / East approach](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/203142/447085), [서쪽 합류부 / West merge](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/203144/447079) (Esri World Imagery).
 
 ## 사진과 지도 / References
 

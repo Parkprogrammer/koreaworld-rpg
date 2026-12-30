@@ -220,6 +220,7 @@ export function mk(I, b, h) {
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const ranges=[];
+  let seorae;
   let pavilion;
   let flares, forks, paint, umyeonNorth, crossings, wallPaint, platforms, below, nodeul, bank, zones, mapoNorth;
   const f = (ch, B, ways, hd, neighbours, dist, nearby, handed) => {
@@ -483,6 +484,20 @@ export function mk(I, b, h) {
         return r.length>1?walk(r,s,...rest):[];
       };
     }
+    seorae=ways && ch.tz===13 && ch.tx>=0 && ch.tx<=2 ? B.seorae=[] : null;
+    if (seorae) {
+      const paint=f.paint;
+      f.paint=(rp,P,r)=>{
+        // Clipping a ground way removes its portal end, not its identity.
+        if (r.c===0 && r.o && r.w>16) {
+          const a=(r.beforeClip || r.pts)[0];
+          const n=near(a,1098.8,6643.8) ? 2 :
+            near(a,668.2,6819.8) || near(a,500,6864.5) ? 3 : 0;
+          if (n) seorae.push([B.p.length/3,rp.length,5,n,false]);
+        }
+        return paint?.(rp,P,r);
+      };
+    }
     if (ways && ch.tx===3 && ch.tz===12) {
       const paint=f.paint, rows=B.jamsu=[];
       f.paint=(rp,P,r)=>{
@@ -596,6 +611,7 @@ export function mk(I, b, h) {
   };
   f.hd = (road, hd, transfers,tiles,flip) => {
     if(nodeul && road)nodeulPaint(road,nodeul);
+    if(road && seorae?.length)seoraePaint(road,seorae);
     if (!road || !hd && !paint && !umyeonNorth && !crossings && !ranges.length) {
       paint=forks=null;
       return;
@@ -1504,6 +1520,93 @@ function openUmyeon(road, deckStart, end) {
 const jamsuMouth = (p,north) => north ? near(p,1818.1,6252.1) : near(p,1864.8,6372.3);
 const jamsuStub = P => near(P[0],1802.1,6211.3) && near(P.at(-1),1824.3,6272.1) ||
   near(P[0],1861.3,6363.3) && near(P.at(-1),1886.6,6430.4);
+// Olympic-daero at Seorae. NGII HD Map via V-World WFS, KOGL Type 1.
+// B223AD000313, 835, 836 and 838, simplified to 14 cm. The divider
+// between lanes 1 and 2 continues through the bore. The shell is
+// deliberately wider than the travel lanes. It includes both shoulders.
+const seoraeStripe = [
+  [1088.23,6645.89],[1071.61,6650.48],[1053.68,6654.99],[926.85,6684.17],
+  [902.79,6689.9],[894.74,6692.09],[889.74,6693.7],[879.8,6697.35],
+  [865.46,6703.77],[857.63,6707.83],[850.13,6712.05],[668.56,6821.86],
+  [656.2,6828.33],[648.69,6831.64],[640.85,6834.68],[629.87,6838.16],
+  [613.98,6842.12],[452.43,6878.31]
+];
+const seoraeBore = p => near(p,839.9,6721.1) || near(p,670.5,6818.8);
+
+// Reuse the normal road material. Duplicate only the boundary row of
+// each run so packed style and lane count never interpolate across it.
+function seoraeFloor(B, P, Y, w, asphalt, bore) {
+  const first=B.p.length;
+  let start=0;
+  const floor=(end,lanes,solid)=>{
+    B.seorae.push([B.p.length/3,end-start+1,2,lanes,solid]);
+    extrude(B,P.slice(start,end+1),Y.slice(start,end+1),[[-w,0],[w,0]],asphalt);
+    start=end;
+  };
+  if (!bore) return floor(P.length-1,2,true);
+  // Split at the projected survey endpoint, between the 2 m sections.
+  P=P.slice();
+  Y=Y.slice();
+  const split=(x,z,lanes)=>{
+    for (let i=start;i<P.length-1;i++) {
+      const [a,b]=P[i], [u,v,l]=dir(P[i],P[i+1]);
+      // Start 2 cm upstream so the survey endpoint belongs to the new run.
+      const t=(x+.02-a)*u+(z-b)*v;
+      if (t<0 || t>l) continue;
+      P.splice(i+1,0,[a+t*u,b+t*v]);
+      Y.splice(i+1,0,Y[i]+(Y[i+1]-Y[i])*t/l);
+      return floor(i+1,lanes,true);
+    }
+  };
+  if (P[0][0]>800) {
+    split(850.13,6712.05,2);
+    floor(P.length-1,2,false);
+  } else {
+    split(627.90,6835.05,2); // B223AD000314, start of the third lane
+    split(613.98,6842.12,3);
+    floor(P.length-1,3,false);
+  }
+  // Both floors share the bore's own end plane. Separate tangents
+  // otherwise leave a wedge of open sky below the road.
+  const q=P[0], [u,v]=dir(q[0]>800 ? bore.P[1] : bore.P.at(-2),q);
+  B.p[first]=q[0]+v*w;
+  B.p[first+2]=q[1]-u*w;
+  B.p[first+3]=q[0]-v*w;
+  B.p[first+5]=q[1]+u*w;
+}
+
+function seoraePaint({pos,detail,uv,col},rows) {
+  // Expressway bit 8, one-way bit 1, 3.7 m or 3.87 m lanes.
+  // The red channel's low bit holds a solid first divider.
+  const tone=TB[4][0][0]**2.2;
+  for (const [start,count,stride,lanes,solid] of rows) {
+    const code=(lanes===2 ? 42 : 63)*16+9+lanes/32;
+    for (let i=start;i<start+count*stride;i+=stride) {
+      const j=(i+stride-1)*3;
+      const x=(pos[i*3]+pos[j])/2, z=(pos[i*3+2]+pos[j+2])/2;
+      let s=0,k=1;
+      for (;k<seoraeStripe.length-1 && x<seoraeStripe[k][0];k++)
+        s+=dir(seoraeStripe[k-1],seoraeStripe[k])[2];
+      const a=seoraeStripe[k-1], [u,v]=dir(a,seoraeStripe[k]);
+      const offset=lanes===3 ? 5.8/3 : 0;
+      // Leave clearance against the north wall at the tightest bend.
+      const centre=max(-4.3,u*(z-a[1])-v*(x-a[0]));
+      // Distance to B223AD000314 widens gradually downstream.
+      const scale=lanes===3 ? (11.6/3)/(3.46+max(0,580-x)*.0075) : 1;
+      const along=s+(x-a[0])*u+(z-a[1])*v;
+      for (let n=i;n<i+stride;n++) {
+        const dx=pos[3*n]-x, dz=pos[3*n+2]-z;
+        detail[n]=code;
+        col[n*3]=solid ? -.25-tone : tone;
+        col[n*3+1]=1;
+        col[n*3+2]=0;
+        uv[n*2]=((centre+u*dz-v*dx)*scale-offset)*.2;
+        uv[n*2+1]=(along+u*dx+v*dz)*.2;
+      }
+    }
+  }
+}
+
 const ichonPortal = p => near(p,-959.7,5187) || near(p,-1037.4,5153.7);
 
 // At Seorae the surface road stops half a metre short (onPart).
@@ -1583,8 +1686,12 @@ function build(items, ch, [B, ways], rg, overpass) {
       const q = Q.slice(i0, i1), h = Hs.slice(i0, i1), H = q.map((p, i) => hood && inHood(i + i0) ? H0 : min(H0, tH(ht(...p) - h[i]))), H6 = H.map(v => v + .6), H26 = H.map(v => max(2.6, v));
       // Where tunnel-detail.js draws a lining, this plain shell stands a little behind it so it never shows through at bends
       const bk = hood ? .25 : 0, w2 = h2 + bk, Hc = H.map(v => v + bk), Hu = H26.map(v => v + bk), up = hood ? [.1, .095, .085] : UPW, ce = hood ? [.055, .052, .047] : CEIL;
-      ext(q, h, [[-w2, 0], [w2, 0]], ASP);
-      for (const o of um ? [-3.275,3.425] : [h2 - EO, EO + .15 - h2]) ext(q, h, [[o - .15, .02], [o, .02]], WHT);
+      const seorae=B.seorae && seoraeBore(P[0]);
+      if (seorae) seoraeFloor(B,q,h,w2,ASP);
+      else {
+        ext(q, h, [[-w2, 0], [w2, 0]], ASP);
+        for (const o of um ? [-3.275,3.425] : [h2 - EO, EO + .15 - h2]) ext(q, h, [[o - .15, .02], [o, .02]], WHT);
+      }
       const open = pair?.open ? pair.side : 0;
       if (open <= 0) { ext(q, h, [[w2, 0], [w2, 2.6]], TILE); ext(q, h, [[w2, 2.6], [w2, Hu]], up); }
       if (open >= 0) { ext(q, h, [[-w2, Hu], [-w2, 2.6]], up); ext(q, h, [[-w2, 2.6], [-w2, 0]], TILE); }
@@ -1598,7 +1705,7 @@ function build(items, ch, [B, ways], rg, overpass) {
       }
       const jamsu=jamsuMouth(P[0],false);
       if (jamsu) ext(q,h,[[-.08,.02],[.08,.02]],[.7,.44,.03]);
-      const L = plen(q), nL = jamsu ? 1 : um || ichonPortal(P[0]) ? 2 : max(1, Math.round((W - (hood ? 2.6 : 1.1)) / 3.5));
+      const L = plen(q), nL = jamsu || seorae ? 1 : um || ichonPortal(P[0]) ? 2 : max(1, Math.round((W - (hood ? 2.6 : 1.1)) / 3.5));
       for (let s = 4; s < L; s += 8) {
         const [x, z, y, ux, uz] = along(q, h, s);
         const hc = H[min(H.length - 1, Math.round(s / L * (H.length - 1)))];
@@ -1785,15 +1892,19 @@ function build(items, ch, [B, ways], rg, overpass) {
           const [x,z]=Q.at(-1), [ux,uz]=dir(Q.at(-2),Q.at(-1));
           ext([Q.at(-1),[x+ux,z+uz]], [H.at(-1),H.at(-1)], [[-hw-.3,0],[hw+.3,0]], ASP);
         }
-        ext(Q, H, [[-hw - .3, 0], [hw + .3, 0]], ASP);
-        for (const o of um ? [-3.275,3.425] : [hw - .35, .15 - hw]) ext(Q, H, [[o - .15, .02], [o, .02]], WHT);
+        const seorae=B.seorae && seoraeBore(P[0]);
+        if (seorae) seoraeFloor(B,Q,H,hw+.3,ASP,mine.find(t=>t.t===4 && seoraeBore(t.P[0])));
+        else {
+          ext(Q, H, [[-hw - .3, 0], [hw + .3, 0]], ASP);
+          for (const o of um ? [-3.275,3.425] : [hw - .35, .15 - hw]) ext(Q, H, [[o - .15, .02], [o, .02]], WHT);
+        }
         const lower=jamsuMouth(P[0],true), jamsu=lower || jamsuMouth(P[0],false);
         if (jamsu) ext(Q,H,[[-.08,.02],[.08,.02]],[.7,.44,.03]);
         // Taper the retaining wall under the southbound viaduct and
         // again where the open ramp fans out into the rotary.
         if (lower) for (let i=0;i<Q.length;i++)
           top[i]=G[i]-H[i]+min(1,max(-.1,(i-2)*.25),max(-.1,(Q.length-i-3)*.33));
-        const nL = jamsu ? 1 : um || ichon ? 2 : max(1, Math.round((w - 1.4) / 3.4)), L = plen(Q);
+        const nL = jamsu || seorae ? 1 : um || ichon ? 2 : max(1, Math.round((w - 1.4) / 3.4)), L = plen(Q);
         for (let k = 1; k < nL; k++) {
           const o = -hw + .35 + (w - .7) * k / nL;
           for (let s = 2; s + 3 < L; s += 8) { const [Q2, H2] = dense([along(Q, H, s), along(Q, H, s + 3)].map(a => [a[0], a[1]]), [along(Q, H, s)[2], along(Q, H, s + 3)[2]], 3); ext(Q2, H2, [[o - .07, .02], [o + .07, .02]], WHT); }
