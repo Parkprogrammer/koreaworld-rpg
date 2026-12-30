@@ -112,8 +112,8 @@ export function checkAcoustics(caves) {
   globalThis.requestIdleCallback = fn => { pending.add(fn); return fn; };
   globalThis.cancelIdleCallback = fn => pending.delete(fn);
   const sound = createCaveSound(R);
-  function warm() {
-    sound.step(.001, s);
+  function warm(player = sound) {
+    player.step(.001, s);
     assert.equal(pending.size, 1);
     for (let i = 0; pending.size && i < 150; i++) {
       const [task] = pending;
@@ -121,7 +121,7 @@ export function checkAcoustics(caves) {
       task();
     }
     assert.equal(pending.size, 0);
-    sound.step(.001, s);
+    player.step(.001, s);
   }
   try {
     sound.step(.1, s);
@@ -182,6 +182,21 @@ export function checkAcoustics(caves) {
     sound.step(.1, s);
     assert.equal(next.live.size, 0);
     assert.equal(next.connected.size, 0);
+
+    const phone = globalThis.__koopAC = audio();
+    const low = createCaveSound(R, true);
+    try {
+      warm(low);
+      assert.equal(phone.starts, 1);
+      for (let i = 0; i < 3; i++) low.step(.1, s, 0, .32);
+      assert.equal(phone.starts, 2);
+      assert.equal(phone.gains, 2);
+      assert.equal(phone.pans, 1); // directional water, centred footsteps
+    } finally {
+      low.stop();
+    }
+    assert.equal(phone.connected.size, 0);
+    assert.equal(pending.size, 0);
   } finally {
     sound.stop();
     globalThis.requestIdleCallback = request;

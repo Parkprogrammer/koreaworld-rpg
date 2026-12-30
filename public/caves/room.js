@@ -56,7 +56,7 @@ export async function enterCave({ K, cave, low, asleep, onStep, near, onLeave })
   if (flight) root.add(flight.mesh);
   const built = await roomShaders(renderer, scene, camera, { guests: [g.getPerson?.()], quit: () => !arrived(), name: L(cave.ko) }).catch(e => (console.warn('[caves] shaders', e), true));
   if (!built || !arrived()) { flight?.dispose(); return abandon(); }
-  const sound = createCaveSound(R);
+  const sound = createCaveSound(R, low);
   material.uniforms.uHead.value = cave.dark ? HEAD.dark : HEAD.lit;
   const kept = { camPitch: s.camPitch, camDist: s.camDist, near: camera.near };
   let segment = 0, crew = null, npc = null, over = false, last = 0, px = 0, pz = 0;

@@ -38,7 +38,7 @@ function runningWater(c, buffer) {
   };
 }
 
-function mixer(c, R) {
+function mixer(c, R, low) {
   const bank = sampleBank(c), playing = new Set(), falls = waterSources(R), target = {};
   let water, dry = 0, last = -1, angle = NaN;
 
@@ -55,7 +55,7 @@ function mixer(c, R) {
   }
   function channel() {
     if (idle.length) return idle.pop();
-    const gain = c.createGain(), stereo = position(c, c.destination);
+    const gain = c.createGain(), stereo = low ? null : position(c, c.destination);
     gain.connect(stereo || c.destination);
     return { gain, stereo };
   }
@@ -120,7 +120,7 @@ function mixer(c, R) {
   };
 }
 
-export function createCaveSound(R) {
+export function createCaveSound(R, low = false) {
   let mix, ended = false, poll = 0, wait = 1, path = 0, side = 1;
   function silence() {
     mix?.stop();
@@ -137,9 +137,9 @@ export function createCaveSound(R) {
       const c = context();
       if (mix && c !== mix.c) silence();
       if (!c) return;
-      mix ||= mixer(c, R);
+      mix ||= mixer(c, R, low);
       if ((poll -= dt) <= 0) {
-        poll = .1;
+        poll = low ? .2 : .1;
         mix.listen(s, yaw);
       }
       mix.startWater();
