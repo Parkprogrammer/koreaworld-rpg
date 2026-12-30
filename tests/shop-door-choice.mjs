@@ -40,7 +40,7 @@ const relief = { tiles: new Map([['2,7', tile]]), updateRooms() {} };
 const streamer = { root: { children: [group] }, relief, mats, committedCount: 1,
   hasTerrainAt: () => true, *roadWaysAround() {}, nearestRoad: () => null };
 let npc;
-const g = globalThis.__game = { scene, camera, st, streamer, THREE, keys: new Set(), hour: 15, weekday: 5,
+const g = globalThis.__game = { scene, camera, st, streamer, THREE, keys: new Set(), hour: 15, clockH: () => g.hour, weekday: 5,
   heightAt: () => 58.04, toXZ: () => [1e5, 1e5], toLL: () => [37.53, 126.99], traffic: () => ({}),
   quests: async () => ({}), npc: () => npc, env: { tod: 'noon' }, toast: text => assert.fail(text) };
 const ci = g.interact = await createCityInteract(g), clock = createShopClock();
@@ -58,6 +58,13 @@ const scan = (x = 1350.24, y = 58.04, z = 3507.34) => {
   ci.update(.2);
   return ci.current?.name;
 };
+await settle(15);
+const first = scene.userData.shopEntrances, landings = scene.userData.shopLandings;
+const entrance = first.get(ground)[0];
+assert.ok(landings.includes(entrance), 'keep the handle and the step back free');
+await settle(15.25);
+assert.notEqual(scene.userData.shopEntrances, first, 'repainted the glass');
+assert.equal(scene.userData.shopLandings, landings, 'stable street layout');
 await settle(15);
 assert.equal(scan(1351.5), upper[3]);
 assert.equal(ci.current.floorY, 62.1);
@@ -115,6 +122,7 @@ g.hour = 8;
 assert.equal(scan(), upper[3], 'closing is effective even before the glass updates');
 await settle(8);
 assert.equal(scene.userData.shopEntrances.get(ground), undefined);
+assert.ok(!scene.userData.shopLandings.some(d => d.x === entrance.x && d.z === entrance.z), 'retire the old landing');
 await settle(15);
 assert.equal(scan(), ground[3], 'reopening');
 assert.equal(scan(1356), undefined, 'outside the existing radius');
@@ -127,4 +135,5 @@ while (st.seat && performance.now() < end) await new Promise(resolve => setTimeo
 assert.equal(scene.userData.doorsInUse.size, 0, 'cancelled before entering');
 fronts.dispose();
 assert.equal(scene.userData.shopEntrances, undefined);
+assert.equal(scene.userData.shopLandings, undefined);
 console.log('Shop selection at the glass, upstairs, during a walk and after closing OK');

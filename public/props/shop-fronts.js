@@ -344,10 +344,12 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
       const n = MAX.map(() => 0), signs = floorSigns();
       // Index only the glass actually drawn. A wide shop can have several
       // doors, and a sign can disappear when its tile is replaced.
-      const entrances = new WeakMap();
+      const entrances = new WeakMap(), landings = [], old = o.scene.userData.shopLandings;
       function entrance(sign, { x, z, yaw }, y) {
+        const nx = Math.sin(yaw), nz = Math.cos(yaw), last = old?.[landings.length];
+        const door = last && last.x === x && last.z === z && last.y === y && last.nx === nx && last.nz === nz ? last : { x, y, z, nx, nz };
+        landings.push(door);
         if (!sign) return;
-        const door = { x, y, z, nx: Math.sin(yaw), nz: Math.cos(yaw) };
         const list = entrances.get(sign);
         if (list) list.push(door); else entrances.set(sign, [door]);
       }
@@ -397,6 +399,8 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
       }
       all.forEach((m, t) => { m.count = n[t]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; if (n[t]) m.computeBoundingSphere(); if (t) m.visible = n[t] > 0 || !m.frustumCulled; });
       o.scene.userData.shopEntrances = entrances;
+      // Repainted glass needs no new pavement layout. Include even unsigned doors.
+      if (old?.length !== landings.length || landings.some((d, i) => d !== old[i])) o.scene.userData.shopLandings = landings;
       for (const hand of o.scene.userData?.doorsInUse?.values() || []) hand.restore?.();
     };
     // Repainting the landing and its leaf in different loops can show
@@ -407,7 +411,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     const api = createStreetProps({
       ...o, geometry: G[0], material: shared, maxCount: 6000, radius: [180, 110], move: 40, target: 'shop', ground: true, col: true,
       compute: function* (ctx) { while (pedF === undefined) yield 'wait'; return yield* placeSteps({ ...ctx, kr: !!o.manifest?.chunks && !o.manifest.chunks[ctx.tx + ',' + ctx.tz], ped: pedF || undefined, pedSlots: pedS }); }, write: () => {}, onRebuild: draw,
-      onDispose: () => { delete o.scene.userData.shopEntrances; changes.delete(align); L.forEach(l => l.dispose()); extra.forEach(m => { o.scene.remove(m); m.dispose(); m.geometry.dispose(); m.material.dispose(); }); },
+      onDispose: () => { delete o.scene.userData.shopEntrances; delete o.scene.userData.shopLandings; changes.delete(align); L.forEach(l => l.dispose()); extra.forEach(m => { o.scene.remove(m); m.dispose(); m.geometry.dispose(); m.material.dispose(); }); },
     });
     const up = api.update;
     api.update = (dt, p) => {

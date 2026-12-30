@@ -27,7 +27,7 @@ import { keepClear } from '../app-ext/keep-clear.js';
 import { createLevelPage } from '../app-ext/prop-levels.js';
 import { LAST, allAtOnce, createHouseGoods, goodsSteps, R as HOME } from './house-goods.js';
 import { districtIndex } from './ground-boxes.js';
-import { keyOf } from '../interact/knock.js';
+import { keyOf, THINGS } from '../interact/knock.js';
 const R = 170, R_LOW = 90, MAX = 1400, PARTS = 8;
 const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
 export const PART = { board: 0, parcels: 1, crates: 2, scooter: 3, bags: 4, moto: 5, xbanner: 6, standpipe: 7, lightbox: 8 };
@@ -61,7 +61,8 @@ export function designOf(cat, name = '', r = 0) {
 //   or the kerb (from 1); shares are estimates
 export function treeClutterOf(seed, h) {
   const r = k => hash(seed, 700 + k), out = [], night = h >= 19 || h < 7, day = h >= 9.5 && h < 21;
-  if (r(1) < (night ? .3 : .14)) out.push([PART.bags, (r(2) - .5) * 1.6, -.25, (r(3) - .5) * .6, Math.floor(r(4) * 4), 0, 0, 1]);
+  // Allow the .47 m front of the heap the same kerb space as a shop's bags.
+  if (r(1) < (night ? .3 : .14)) out.push([PART.bags, (r(2) - .5) * 1.6, -.55, (r(3) - .5) * .6, Math.floor(r(4) * 4), 0, 0, 1]);
   if (h >= 8 && h < 23 && r(5) < .2) out.push([PART.moto, 2.2 + r(6) * 2, -1.05, Math.PI / 2 + (r(7) - .5) * .3, Math.floor(r(8) * 4), 0, 0, 1]);
   if (day && r(9) < .15) out.push([PART.xbanner, (r(10) - .5) * 4, -.5, (r(11) - .5) * .4, 0, Math.floor(r(12) * BANNERS), 0, 3]);
   if (r(13) < .35) out.push([PART.standpipe, (r(14) - .5) * 6, 0, 0, 0, 0, 0, 2]);
@@ -475,6 +476,45 @@ diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.12,vScP.y));}`)
 // Ground radius at any yaw, in PART order. A fallen scooter also needs room for its stem.
 const radius = [.41, .75, .71, .63, .87, 1.05, .32, .31, .36], fallen = 1.3;
 
+// The customer stands .74 m out, then steps back to 1.12 m to pull the
+// door (interact/doorway.js). Leave the whole .95 m opening and body free.
+// Re-index only when actual glass moves. The furthest corner plus even a
+// fallen scooter is within 3 m of the door centre.
+export function shopSpace(doors) {
+  const cells = new Map(), cell = x => Math.floor(x / 8);
+  for (const d of doors || []) {
+    for (let i = cell(d.x - 3); i <= cell(d.x + 3); i++) for (let j = cell(d.z - 3); j <= cell(d.z + 3); j++) {
+      const key = i * 65536 + j, row = cells.get(key);
+      if (row) row.push(d); else cells.set(key, [d]);
+    }
+  }
+  return (x, z, y, part, tipped) => {
+    const row = cells.get(cell(x) * 65536 + cell(z));
+    if (!row) return true;
+    const r = tipped ? fallen : radius[part];
+    for (const d of row) {
+      if (Math.abs(y - d.y) > .8) continue;
+      const dx = x - d.x, dz = z - d.z;
+      const side = Math.max(0, Math.abs(dx * d.nz - dz * d.nx) - .5);
+      const depth = dx * d.nx + dz * d.nz;
+      const end = Math.max(0, -depth, depth - 1.4);
+      if (side * side + end * end < r * r) return false;
+    }
+    return true;
+  };
+}
+
+// The tied cardboard and the bags share one off-centre collision box.
+// Its origin may be on the pavement with a rotated corner in a traffic lane.
+export function bagsFit(coll, x, z, y, yaw) {
+  if (!coll.inTrafficLane) return true;
+  const [left, right, back, front] = THINGS[PART.bags], c = Math.cos(yaw), s = Math.sin(yaw);
+  for (const a of [left, right]) for (const b of [back, front]) {
+    if (coll.inTrafficLane(x + c * a + s * b, z - s * a + c * b, y)) return false;
+  }
+  return true;
+}
+
 // The same entrance circles as the shop windows. Index the actual door, which can be
 // across a tile seam from both its building and the tree that suggested a placement.
 export function porchTest(roofParts) {
@@ -664,7 +704,9 @@ export function createStreetClutter({ THREE }, scene) {
     }
     return false;
   };
-  let metro, local, cell, exitClear;
+  let metro, local, cell, exitClear, landings, shopClear;
+  const fitsStreet = (coll, x, z, y, part, tipped, yaw) => exitClear(x, z, y, part, tipped)
+    && shopClear(x, z, y, part, tipped) && (part !== PART.bags || bagsFit(coll, x, z, y, yaw));
   function rebuild(px, pz, h) {
     const g = G(), coll = g?.streamer?.collider;
     if (!coll?.sidewalkAt) return false;
@@ -702,7 +744,7 @@ export function createStreetClutter({ THREE }, scene) {
           if (from === 2 && (y <= -1e8 || Math.abs(ay - y) > .4)) continue;
           // boards keep 1 m of pavement toward the road (they stand by the door, not on the kerb)
           if (part === PART.board && (door ? isYard(coll, wx + ux, wz + uz, ay) : isPave(coll, wx + ux, wz + uz)) == null) continue;
-          if (y == null || !exitClear(wx, wz, y, part, tipped) || (from !== 2 && crowded(used, wx, wz, part))) continue;
+          if (y == null || !fitsStreet(coll, wx, wz, y, part, tipped, base + yaw) || (from !== 2 && crowded(used, wx, wz, part))) continue;
           if (!LOOSE[part] && keep(coll).stairs(wx, wz, .4)) continue; // vehicles, and fire inlets on the glass of an exit
           if (part === PART.moto && (!fits(coll, wx, wz, y, ux, uz) || onGuide(coll, wx, wz, ux, uz))) continue;
           if (from !== 2) take(used, wx, wz, part);
@@ -766,7 +808,7 @@ export function createStreetClutter({ THREE }, scene) {
         const sw = coll.sidewalkAt(wx, wz), road = coll.kindAt(wx, wz) === 1 && coll.sidewalkAt(wx, wz, 2) <= -1e8;
         // The anchor can be sixteen metres uphill from the sign.
         const y = sw > -1e8 ? sw : g.heightAt(wx, wz);
-        if (Math.abs(y - t.y) > .4 || road || !exitClear(wx, wz, y, part, tipped) || (!onWall && blocked(coll, wx, wz, .35, y))) continue;
+        if (Math.abs(y - t.y) > .4 || road || !fitsStreet(coll, wx, wz, y, part, tipped, base + yaw) || (!onWall && blocked(coll, wx, wz, .35, y))) continue;
         if (!onWall && crowded(used, wx, wz, part)) continue;
         if (part === PART.moto && (!fits(coll, wx, wz, y, ux, uz) || onGuide(coll, wx, wz, ux, uz))) continue;
         if (!onWall) take(used, wx, wz, part);
@@ -796,6 +838,11 @@ export function createStreetClutter({ THREE }, scene) {
     { const h = hourNow(), glow = g?.streetlights?.glow; uScN.value = Number.isFinite(glow) ? Math.min(1, glow) : h >= 18 || h < 6.5 ? 1 : h >= 17.5 ? (h - 17.5) * 2 : 0; } // light boxes go on with the street lamps
     if (!P || !g.streamer?.shopsAt) return;
     const tile = Math.round(P.x / 50) + ',' + Math.round(P.z / 50);
+    if (!shopClear || landings !== scene.userData.shopLandings) {
+      landings = scene.userData.shopLandings;
+      shopClear = shopSpace(landings);
+      key = tried = '';
+    }
     const seoul = scene.userData.mxSeoul?.(), regional = scene.userData.mx;
     if (tile !== cell || metro !== seoul || local !== regional) {
       cell = tile; metro = seoul; local = regional;
