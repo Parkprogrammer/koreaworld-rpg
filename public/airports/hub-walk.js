@@ -206,7 +206,7 @@ export function hubs(field, api) {
     } };
   }
   /** The one thing that can be done here now: { text, run }, or null. */
-  function offer(toast) {
+  function offer(toast, closed) {
     const J = trip(); if (busy || api.ui.open) return null;
     if (crew()) return null;
     const s = spotAt(api.view(on), d, k, y, ['kiosk', 'counter', 'drop']);
@@ -214,9 +214,12 @@ export function hubs(field, api) {
       if (!J.flight) return s.kind === 'drop' ? null : { text: s.kind === 'kiosk' ? '셀프 체크인 하기' : '체크인 하기', line: s.kind === 'kiosk' ? '항공편과 좌석을 고르고 탑승권을 받습니다' : '탑승권을 받고 짐도 함께 부칩니다', run: () => desk(s, toast) };
       if (J.bag === 'with' && s.kind !== 'kiosk') {
         const issued = J.flight;
+        // The pass remains visible for a second after closure. A queued
+        // tap can also arrive before the next walk tick retires it.
+        if (closed) return null;
         if (s.letter !== issued.letter) return { text: '', line: `이 항공편 수하물은 ${issued.letter} 카운터에서 받습니다` };
         return { text: '수하물 부치기', line: `${s.letter} 카운터, ${issued.number}`, run() {
-          if (!on || st.airTrip !== J || J.flight !== issued || J.bag !== 'with' || J.stage || busy ||
+          if (!on || st.airTrip !== J || J.flight !== issued || J.bag !== 'with' || J.stage || busy || issued.at - now() <= SHUT ||
               abs(s.y - y) > 1 || hypot(s.d - d, s.k - k) >= s.r) return;
           handIn(s, toast);
         } };
@@ -335,7 +338,8 @@ export function hubs(field, api) {
       p.x = x; p.z = z; leave(); return;
     }
     // Check expiry first, even on the last frame of the bag drop.
-    stage(dt, toast, v); busy?.step(dt); near = offer(toast); guide(dt);
+    const closed = stage(dt, toast, v);
+    busy?.step(dt); near = offer(toast, closed); guide(dt);
     const [x, z] = on.world(d, k); p.x = x; p.z = z; who.hallEye = true; who.vy = 0;
     const b = doorOf(d, k); if (b && b.t > .2 && mayBoard(b.G)) api.board(on, b.G, who);
     return field.y + y;
@@ -375,7 +379,8 @@ export function hubs(field, api) {
     }
     // Retire the printed pass one second after closure, including during a
     // belt handoff. Its deadline needs no new timetable row each frame.
-    if (J.flight && !J.arrived && J.stage >= 0 && J.flight.at - now() <= SHUT - 1) {
+    const left = J.flight && !J.arrived && J.stage >= 0 ? J.flight.at - now() : Infinity;
+    if (left <= SHUT - 1) {
       if (J.stage >= 1) {
         // Domestic departures from a mixed terminal skip passport control
         // even when the departure expires in the security lane.
@@ -389,6 +394,7 @@ export function hubs(field, api) {
       aimKey = '';
       say(toast, J.stage >= 1 ? '비행기를 놓쳤습니다. 나가서 다음 편으로 다시 체크인하세요. 부친 짐은 돌려받습니다.' : '비행기를 놓쳤습니다. 다음 편으로 다시 체크인하세요.', 'must');
     }
+    return left <= SHUT;
   }
 
   // ---- people ----

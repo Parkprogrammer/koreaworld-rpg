@@ -148,4 +148,27 @@ for (const left of [SHUT, -1]) {
   now = flight.at;
   tick();
 }
+// A suspended tab can deliver a tap before the next walk tick. Even
+// without suspension, the pass survives closure for one more second.
+for (const left of [SHUT, SHUT - .5, -1, SHUT + .001]) {
+  choose(0, 'drop', '14A');
+  const drop = counter(), ticket = walker.trip, printed = passes;
+  view.spots.push({ ...kiosk, d: kiosk.d + 5 }); // route back after expiry
+  now = ticket.flight.at - left;
+  drop();
+  if (left > SHUT) {
+    assert.equal(ticket.bag, 'sent');
+    assert.match(ticket.tag, /^KO\d{6}$/);
+  } else {
+    assert.equal(ticket.bag, 'with', 'a late tap must not put the case on the belt');
+    assert.equal(ticket.tag, null);
+    tick();
+    assert.ok(!walker.offer?.run, 'a closed flight cannot offer another drop');
+  }
+  now = ticket.flight.at + 1;
+  tick(3);
+  assert.equal(walker.trip.flight, null);
+  assert.ok(!view.S.bag);
+  assert.equal(passes, printed);
+}
 console.log('[PASS] Domestic kiosk changes preserve checked luggage and reject delayed actions');

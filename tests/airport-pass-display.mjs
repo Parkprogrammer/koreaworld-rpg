@@ -85,6 +85,23 @@ try {
   assert.ok(read(1).includes(next.number) && read(1).includes('수속 만료'));
   assert.ok(!read(1).includes(pass.label));
   const nextPass = ticket(next);
+  // A server clock correction can reopen the previous gate. The kiosk
+  // keeps the later departure's seat and receipt until that gate closes.
+  const waiting = {...nextPass, tag:'KO321654'};
+  const reopened = flight(closes - .001);
+  read = paint(reopened,{pass:waiting});
+  assert.ok(!read(0).includes('수속 만료') && !read(1).includes('수속 만료'));
+  assert.ok(read(0).includes(next.number) && read(0).includes(next.dest.code));
+  assert.ok(read(0).includes(waiting.label) && read(0).includes('수하물 접수'));
+  assert.ok(read(1).includes(run.number) && read(1).includes('탑승 준비 중'));
+  assert.ok(!read(1).includes(waiting.label) && !read(2).includes(next.number));
+  assert.ok(!rows.some(r=>r.value.includes(waiting.tag)));
+  const paused = texture.version;
+  for(let i=0;i<60;i++)stand.status(reopened,{pass:waiting,open:true,checking:0});
+  assert.equal(texture.version,paused);
+  read = paint(closed,{pass:waiting});
+  assert.ok(read(1).includes(next.number) && read(1).includes(waiting.label));
+  assert.ok(read(0).includes('수하물 접수'));
   for(const elapsed of [closes, departure, period-.1, period]){
     read = paint(flight(elapsed),{pass:nextPass});
     assert.ok(read(1).includes(nextPass.label));

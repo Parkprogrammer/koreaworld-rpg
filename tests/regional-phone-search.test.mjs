@@ -116,3 +116,40 @@ test('terminal alias keeps boarding and alighting platforms separate', () => {
   assert.deepEqual(search('board'), ['s0']);
   assert.deepEqual(search('exit'), ['s1']);
 });
+
+test('short airport names find international airport bays alongside a station or entrance', () => {
+  const stops = ['청주공항역', '청주국제공항', '청주공항입구', '청주국제공항입구',
+    '대구국제공항앞', '대구국제공항건너', '제주국제공항(600번)', '양양국제공항']
+    .map((name, i) => ({ name, id: 's' + i, x: i, z: 0 }));
+  const pack = { id: 'kr-chungcheong-cheongju', stops, routes: [{ stops: [...stops.keys(), 0] }] };
+  const search = (q, filter = '') => findStops(pack, stops[0], q, String, match, filter, 'board').map(([s]) => s.name);
+  assert.deepEqual(search('청주 공항'), ['청주국제공항', '청주공항역', '청주공항입구', '청주국제공항입구']);
+  assert.deepEqual(search('청주공항역'), ['청주공항역']);
+  assert.deepEqual(search('청주공항입구'), ['청주공항입구']);
+  assert.deepEqual(search('청주국제공항'), ['청주국제공항', '청주국제공항입구']);
+  assert.deepEqual(search('대구공항'), ['대구국제공항앞', '대구국제공항건너']);
+  assert.deepEqual(search('제주공항'), ['제주국제공항(600번)']);
+  assert.deepEqual(search('양양공항'), ['양양국제공항']);
+  assert.deepEqual(search('양양공항', 'coach'), []);
+  assert.deepEqual(search('청주공항', 'rail'), ['청주공항역']);
+});
+
+test('airport name expansion keeps exact signs and respects service direction', () => {
+  const stops = ['제주공항', '제주국제공항', '제주국제공항'].map((name, i) =>
+    ({ name, id: 's' + i, x: i, z: 0 }));
+  const pack = { stops, routes: [{ stops: [1, 0, 2] }] };
+  const search = role => findStops(pack, stops[0], '제주공항', String, match, '', role).map(([s]) => s.id);
+  assert.deepEqual(search('board'), ['s0', 's1']);
+  assert.deepEqual(search('exit'), ['s0', 's2']);
+});
+
+test('regional native spelling shortcuts preserve translated labels and Korean platform codes', () => {
+  const stops = ['Airport', '청주 국제 공항', '별관', '시청앞'].map((name, i) =>
+    ({ name, x: i, z: 0, id: i === 2 ? '청주공항' : 's' + i }));
+  const pack = { id: 'kr-chungcheong-cheongju', stops };
+  const names = name => name === 'Airport' ? '청주공항' : name;
+  const query = text => findStops(pack, stops[0], text, names, match).map(([s]) => s.id);
+  assert.deepEqual(query('청주공항'), ['청주공항', 's0', 's1']);
+  assert.deepEqual(query('시청'), ['s3']);
+  assert.deepEqual(query('ㅅㅊ'), ['s3']);
+});

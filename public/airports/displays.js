@@ -95,7 +95,10 @@ export function gateDisplays(T,root,stand,pt,field) {
       run.left=current.left+period;
     }
     const valid=pass && pass.slot===run.slot && pass.number===run.number && pass.to===run.dest.code;
-    const seat=valid?tr('탑승권 좌석')+'  '+pass.label:pass?tr('수속 만료'):'';
+    // Clock sync may reopen an earlier gate. Keep the later ticket on
+    // the scanner, but never attach its seat to the aircraft at the gate.
+    const waiting=pass && pass.slot>run.slot;
+    const seat=valid?tr('탑승권 좌석')+'  '+pass.label:waiting?tr('탑승 준비 중'):pass?tr('수속 만료'):'';
     ctx.fillStyle='#0a1b31';ctx.fillRect(0,0,canvas.width,hub||refresh?canvas.height:576);
     ctx.textBaseline='middle';ctx.textAlign='left';
     for(let row=first;row<3;row++){
@@ -108,9 +111,10 @@ export function gateDisplays(T,root,stand,pt,field) {
     }
     if(pass){
       ctx.fillStyle='#19354c';ctx.fillRect(410,16,338,143);
-      label(valid?run.number+'  '+run.dest.code:seat,426,53,37,valid?'white':amber,304);
-      label(valid?pass.label+(checked?'   ✓ '+tr('수하물 접수'):''):run.number+'  '+run.dest.code,
-        426,122,36,valid?green:'white',304);
+      const held=valid||waiting;
+      label(held?pass.number+'  '+pass.to:seat,426,53,37,held?'white':amber,304);
+      label(held?pass.label+(checked?'   ✓ '+tr('수하물 접수'):''):run.number+'  '+run.dest.code,
+        426,122,36,held?green:'white',304);
     }
     if(!hub){ctx.fillStyle=green;ctx.fillRect(16,174,749*(screened?1:step/10),10);}
     const no=String(run.gate||1).padStart(2,'0'), name=a=>english?a.en:a.name.replace('국제','').replace('공항','');

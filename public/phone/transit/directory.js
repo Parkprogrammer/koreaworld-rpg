@@ -286,6 +286,10 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
   // Build the full directory only for a facility filter or a competing
   // exact stop name/code, not for every village line lookup.
   let index = !line || filter ? indexFor(pack, minute, role) : null;
+  // Short names such as 청주공항 can already match the rail station.
+  // Include the airport bays in the same pass, before limiting by distance.
+  const airport = !line && !filter && q.endsWith('공항') && !q.endsWith('국제공항') &&
+    /^[가-힣]{2,}공항$/.test(q) ? q.slice(0, -2) + '국제공항' : '';
   const nativeId = alias || ((line || pack.id?.startsWith('kr-')) && /[가-힣]/.test(q));
   const hubs = filter || (q && !line) ? hubLinks(pack, index, role) : null;
   // Only stable day flags can keep the nearby-cell hint between queries.
@@ -303,8 +307,11 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
   }
   // Most labels keep their native spelling. Avoid a second name or
   // initials scan when the display translation returns the same string.
+  // Whitespace and initial matching cannot create a missing Hangul
+  // syllable. Translated labels still get their own chance below.
+  const initial = pack.id?.startsWith('kr-') && /^[가-힣]/.test(q) ? q[0] : '';
   const matches = s => {
-    if (match(s, q)) return !alias || !differentDirection(s, q);
+    if ((!initial || s.includes(initial)) && match(s, q)) return !alias || !differentDirection(s, q);
     const display = names(s);
     return display !== s && match(display, q) && (!alias || !differentDirection(display, q));
   };
@@ -343,6 +350,11 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
     // industrial park. Keep its own platforms ahead of those partial hits.
     const named = matches(stop.name);
     if (named && exact(stop.name)) return 3;
+    if (airport && stop.name.includes('항')) {
+      const signName = normalize(stop.name);
+      if (signName === airport) return 2;
+      if (signName.startsWith(airport)) return 1;
+    }
     if (alias && links?.some(alias)) return 2;
     if (named || (checkId && match(String(stop.id), q))) return 1;
     return links?.some(h => (!filter || filter === h.kind) && matches(h.name)) ? 1 : 0;
