@@ -1258,7 +1258,13 @@ export function* landmarkSteps({
       console.warn("Palace details",error);
     });
   }
-  let SR = new Float64Array(0), SX = SR, SZ = SR, SS, sK = 0;
+  const stepRadius = 512, sleepers = [];
+  const area = { r: 0 };
+  let active, scale;
+  function asleep(sleep, x, z, margin = 0) {
+    const r = sleep.r - margin;
+    return r > 0 && (x - sleep.x) ** 2 + (z - sleep.z) ** 2 < r * r;
+  }
   const footprints = [];
   let viewWalls = [];
   // A curved facade and the open space below a canopy already have exact
@@ -1343,6 +1349,8 @@ export function* landmarkSteps({
         return { pts: R([[l,a],[r,a],[r,b],[l,b]]).map(p => p.map(Math.fround)), h: y + h };
       })];
     }
+    entry.sleep = { i: entries.length, r: 0, x: 0, z: 0, sphere: null };
+    sleepers.push(entry.sleep);
     entries.push(entry);
 
     // 배포본은 큰 충돌 외곽(coll, JSON 1500자+)을 data/lm-coll/<id>.json으로 빼 두고 collF = 1을 단다(scripts/pack-chunks-v2.mjs): 가까워지면 loadColl이 받아 만든다
@@ -1540,7 +1548,8 @@ export function* landmarkSteps({
     });
   }
   function loadNear(e) {
-    if (e._li >= 0) SR[e._li] = 0;
+    const sleep = e.sleep;
+    if (sleep.r) { sleep.r = 0; area.r = 0; }
     if (!e.nearPromise) {
       const gen = e.nearGen;
       // A rapid return can start a new load for this same entry. Never install
@@ -1729,13 +1738,22 @@ export function* landmarkSteps({
     const px = pos.x, pz = pos.z, now = performance.now(), k = nk();
     if(khs)khs.survey(px,pz,entries);
     else if(!pendingPalace&&Math.abs(px-400)<1800&&Math.abs(pz+900)<1600)loadPalace();
-    // Idle far entries sleep until the player leaves a circle that keeps them idle (same result, no per-entry object reads)
-    // One with a silhouette keeps its sphere in SS and only looks whether that is in view
-    if (SR.length !== entries.length || k !== sK) { SR = new Float64Array(entries.length); SX = new Float64Array(SR.length); SZ = new Float64Array(SR.length); SS = []; sK = k; }
-    for (let i = 0; i < entries.length; i++) {
-      const r = SR[i];
-      if (r > 0) { const qx = px - SX[i], qz = pz - SZ[i]; if (qx * qx + qz * qz < r * r) { const s = SS[i]; if (s) s.far.visible = s.on && (!frustum || frustum.intersectsSphere(s)); continue; } SR[i] = 0; }
-      const e = entries[i];
+    // Only omit idle landmarks whose sleep circle contains the entire
+    // neighbourhood. In-range silhouettes still follow every camera turn.
+    if (k !== scale) {
+      scale = k;
+      area.r = 0;
+      for (const sleep of sleepers) sleep.r = 0;
+    }
+    const local = asleep(area, px, pz);
+    for (const sleep of local ? active : sleepers) {
+      if (asleep(sleep, px, pz)) {
+        const s = sleep.sphere;
+        if (s) s.far.visible = s.on && (!frustum || frustum.intersectsSphere(s));
+        continue;
+      }
+      sleep.r = 0;
+      const i = sleep.i, e = entries[i];
       const dx = e.x - px, dz = e.z - pz;
       if(khs) khs.update(e,dx,dz);
       else if(!pendingPalace && e.nearLoaded && Math.abs(e.x)<2200 && Math.abs(e.z)<2300) loadPalace();
@@ -1768,9 +1786,9 @@ export function* landmarkSteps({
         const walls = !e.collF ? Infinity : e.collF === 3 ? outer - d :
           e.collF === 2 ? 0 : d - e.nearRadius - 1500;
         const r = Math.min(d - pre, walls, far ? Math.abs(d - e.farRadius) : Infinity) - 1;
-        if (r > 0) { SR[i] = r; SX[i] = px; SZ[i] = pz; e._li = i; }
+        if (r > 0) { sleep.r = r; sleep.x = px; sleep.z = pz; }
         if (!far) continue;
-        const s = SS[i] ??= new THREE.Sphere();
+        const s = sleep.sphere ??= new THREE.Sphere();
         s.center.set(e.x, e.y + e.h * 0.5, e.z); s.radius = e.boundR; s.far = far; s.on = d < e.farRadius;
       }
       // A regional terrain tile can start at zoom 12 or the overview and
@@ -1869,6 +1887,10 @@ export function* landmarkSteps({
       if (e.farMesh) {
         e.farMesh.visible = (isFar || wait) && inView;
       }
+    }
+    if (!local) {
+      area.x = px; area.z = pz; area.r = stepRadius;
+      active = sleepers.filter(sleep => sleep.sphere?.on || !asleep(sleep, px, pz, stepRadius));
     }
     // One grid update for a whole district, including the cached roof.
     if (stale) coll.removeExtra(stale);
