@@ -1,8 +1,8 @@
 # Activity arrivals and sleep / 액티비티 도착과 침대
 
-Before `fefb118d0a86a07df8db961792498ba99787eec2`
+Before `6a4ab3d33aba6e30a37c34d7a6c7d6059990d7b2`
 
-After `40bae2250b400aa29d09488c4076ea464fc55bfd`
+After `ef53483739cc0be730b7532dd5e850f4f5cd77a6`
 
 PC 1280 x 720, mobile 390 x 844. `npm run ui:visual` in Chromium, device scale 1.
 
@@ -123,9 +123,11 @@ The last cabin comparison uses clear weather at 17:59 KST on December 27, 2026. 
 
 ![Stone skipping, instrumented character render / 물수제비 자세](stone-skip-poses.png)
 
+한국어는 `8ffe8565562698f88e65d9418568c40ee0da2309`에서 촬영했습니다. 이후 변경은 영어 사전 한 항목입니다. The Korean captures use the preceding revision. Only the English dictionary changed before the English captures.
+
 ## 나로호와 휴대폰 / Launch and distance
 
-Before `fefb118d0a86a07df8db961792498ba99787eec2`. After `40bae2250b400aa29d09488c4076ea464fc55bfd`. Chromium, 1280 x 720 and 390 x 844, device scale 1, Korean and English, `npm run ui:visual`.
+Before `6a4ab3d33aba6e30a37c34d7a6c7d6059990d7b2`. After `ef53483739cc0be730b7532dd5e850f4f5cd77a6`. Chromium, 1280 x 720 and 390 x 844, device scale 1, Korean and English, `npm run ui:visual`.
 
 - 2026년 12월 27일 17시 59분, 높이 25m의 평탄 지형에서 나로호 기능을 처음 불러올 때 요청을 한 번 차단했다. 기존 화면에는 액티비티용 버튼이 없어 기존 발사 함수를 불렀다. 빈 화면은 이때 재시도할 안내가 없다는 뜻이다. 변경 뒤에는 모바일 손 모양 버튼과 PC의 F 키 처리 함수로 각각 재시도했다. 카운트다운이 시작된 뒤 취소할 수 있었다.
 - 2027년 7월 3일 13시, 가상 잔액 25억원과 죽도해변 12.7km를 표시했다. 영어로 거리가 잘리면 다음 줄로 내린다. 한국어에서는 한 줄에 들어간다. 배경은 게임 장면 대신 단색이며 캐릭터, 실기기, 통신 품질은 이 비교로 확인할 수 없다.
@@ -145,9 +147,9 @@ Before `fefb118d0a86a07df8db961792498ba99787eec2`. After `40bae2250b400aa29d0948
 
 ## 볼링장 결제와 투구 / Paying and rolling at the bowling alley
 
-Before `fefb118d0a86a07df8db961792498ba99787eec2`
+Before `6a4ab3d33aba6e30a37c34d7a6c7d6059990d7b2`
 
-After `40bae2250b400aa29d09488c4076ea464fc55bfd`
+After `ef53483739cc0be730b7532dd5e850f4f5cd77a6`
 
 Chromium, `npm run ui:visual`, 1280 x 720 PC and 390 x 844 touch, device scale 1. July 3, 2027, 13:00 KST.
 
@@ -167,3 +169,33 @@ Chromium, `npm run ui:visual`, 1280 x 720 PC and 390 x 844 touch, device scale 1
 | Lane entry en (mobile) | [before](entry-en/mobile-before.png) | [after](entry-en/mobile-after.png) | [diff](entry-en/mobile-diff.png) |
 | Speed en (pc) | [before](bowl-en/pc-before.png) | [after](bowl-en/pc-after.png) | [diff](bowl-en/pc-diff.png) |
 | Speed en (mobile) | [before](bowl-en/mobile-before.png) | [after](bowl-en/mobile-after.png) | [diff](bowl-en/mobile-diff.png) |
+
+### 갯배, 승마와 한복 대여 / Boarding and hanbok rental
+
+월영교의 달빛 배와 제주 승마는 올라탄 직후 같은 입력으로 내리지 않습니다. 속초 갯배는 뱃삯을 낸 뒤 0.75초가 지나야 귀환표를 살 수 있습니다. 갑판에서 안내가 바뀌는 동안에는 F를 다시 눌러도 차가 나오지 않습니다. 기존에 주인이 없던 요금은 처음 현장을 이용한 시민에게 연결됩니다. 한복점에서는 눈앞의 옷과 요금표가 먼저 선택됩니다. 옷걸이를 떠난 뒤 남은 버튼을 눌러도 요금이 빠지지 않으며 반납 보상은 한 번입니다.
+
+- On a clear Saturday, December 26, 2026, the screen shows the controls 250 ms after acting. We also checked them at one second. Woryeonggyo was at 20:30, Jeju and Sokcho at noon. The starting 100,000 won fell to 72,000 for the boat, 88,000 for the horse and 99,500 for one fare. These screens use a level surface and an outstanding fare at the booth. An input test crosses three times and checks each frame as control returns on the deck and ashore.
+- Sagan-dong was clear at 13:00 KST that day. The first view shows arrival via the phone. We checked the prompt for a winter outfit 1.48 m along the rack. The second view shows a two-hour rental after picking up the seventh set. We used the game controls, a level floor, a simulated wallet and no shop assistant. Separate tests check eight outfits, three prices, a change of body, walking away, a late return and repeated presses.
+
+| Screen | Before | After | Difference |
+|---|---|---|---|
+| Moon boat ko pc | ![Moon boat ko pc before](moon-ko/pc-before.png) | ![Moon boat ko pc after](moon-ko/pc-after.png) | ![Moon boat ko pc diff](moon-ko/pc-diff.png) |
+| Moon boat ko mobile | ![Moon boat ko mobile before](moon-ko/mobile-before.png) | ![Moon boat ko mobile after](moon-ko/mobile-after.png) | ![Moon boat ko mobile diff](moon-ko/mobile-diff.png) |
+| Moon boat en pc | ![Moon boat en pc before](moon-en/pc-before.png) | ![Moon boat en pc after](moon-en/pc-after.png) | ![Moon boat en pc diff](moon-en/pc-diff.png) |
+| Moon boat en mobile | ![Moon boat en mobile before](moon-en/mobile-before.png) | ![Moon boat en mobile after](moon-en/mobile-after.png) | ![Moon boat en mobile diff](moon-en/mobile-diff.png) |
+| Jeju ko pc | ![Jeju ko pc before](horse-ko/pc-before.png) | ![Jeju ko pc after](horse-ko/pc-after.png) | ![Jeju ko pc diff](horse-ko/pc-diff.png) |
+| Jeju ko mobile | ![Jeju ko mobile before](horse-ko/mobile-before.png) | ![Jeju ko mobile after](horse-ko/mobile-after.png) | ![Jeju ko mobile diff](horse-ko/mobile-diff.png) |
+| Jeju en pc | ![Jeju en pc before](horse-en/pc-before.png) | ![Jeju en pc after](horse-en/pc-after.png) | ![Jeju en pc diff](horse-en/pc-diff.png) |
+| Jeju en mobile | ![Jeju en mobile before](horse-en/mobile-before.png) | ![Jeju en mobile after](horse-en/mobile-after.png) | ![Jeju en mobile diff](horse-en/mobile-diff.png) |
+| Ferry ko pc | ![Ferry ko pc before](ferry-ko/pc-before.png) | ![Ferry ko pc after](ferry-ko/pc-after.png) | ![Ferry ko pc diff](ferry-ko/pc-diff.png) |
+| Ferry ko mobile | ![Ferry ko mobile before](ferry-ko/mobile-before.png) | ![Ferry ko mobile after](ferry-ko/mobile-after.png) | ![Ferry ko mobile diff](ferry-ko/mobile-diff.png) |
+| Ferry en pc | ![Ferry en pc before](ferry-en/pc-before.png) | ![Ferry en pc after](ferry-en/pc-after.png) | ![Ferry en pc diff](ferry-en/pc-diff.png) |
+| Ferry en mobile | ![Ferry en mobile before](ferry-en/mobile-before.png) | ![Ferry en mobile after](ferry-en/mobile-after.png) | ![Ferry en mobile diff](ferry-en/mobile-diff.png) |
+| Hanbok ko pc | ![Hanbok ko pc before](hanbok-ko/pc-before.png) | ![Hanbok ko pc after](hanbok-ko/pc-after.png) | ![Hanbok ko pc diff](hanbok-ko/pc-diff.png) |
+| Hanbok ko mobile | ![Hanbok ko mobile before](hanbok-ko/mobile-before.png) | ![Hanbok ko mobile after](hanbok-ko/mobile-after.png) | ![Hanbok ko mobile diff](hanbok-ko/mobile-diff.png) |
+| Hanbok en pc | ![Hanbok en pc before](hanbok-en/pc-before.png) | ![Hanbok en pc after](hanbok-en/pc-after.png) | ![Hanbok en pc diff](hanbok-en/pc-diff.png) |
+| Hanbok en mobile | ![Hanbok en mobile before](hanbok-en/mobile-before.png) | ![Hanbok en mobile after](hanbok-en/mobile-after.png) | ![Hanbok en mobile diff](hanbok-en/mobile-diff.png) |
+| Rate ko pc | ![Rate ko pc before](rate-ko/pc-before.png) | ![Rate ko pc after](rate-ko/pc-after.png) | ![Rate ko pc diff](rate-ko/pc-diff.png) |
+| Rate ko mobile | ![Rate ko mobile before](rate-ko/mobile-before.png) | ![Rate ko mobile after](rate-ko/mobile-after.png) | ![Rate ko mobile diff](rate-ko/mobile-diff.png) |
+| Rate en pc | ![Rate en pc before](rate-en/pc-before.png) | ![Rate en pc after](rate-en/pc-after.png) | ![Rate en pc diff](rate-en/pc-diff.png) |
+| Rate en mobile | ![Rate en mobile before](rate-en/mobile-before.png) | ![Rate en mobile after](rate-en/mobile-after.png) | ![Rate en mobile diff](rate-en/mobile-diff.png) |
