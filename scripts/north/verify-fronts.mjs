@@ -1,0 +1,287 @@
+// Exercise the packed footprints and the actual near worker with terrain.
+// A north storefront is a visual detail, never a business in the KR economy.
+import assert from 'node:assert/strict';
+import { counters } from '../../public/app-ext/north-shops.js';
+import { decodeChunk, encodeChunk, ROOF_PALETTE } from '../../src/chunk-format.js';
+import { WORKER_TABLES } from '../../src/worker-tables.js';
+
+const homes=new URL('../../public/app-ext/north-homes.js',import.meta.url).href;
+const shops=new URL('../../public/app-ext/north-fronts.js',import.meta.url).href;
+const pohang=new URL('../../public/app-ext/north-pohang.js',import.meta.url).href;
+const jangchon=new URL('../../public/app-ext/north-jangchon.js',import.meta.url).href;
+const samjiyon=new URL('../../public/app-ext/north-samjiyon.js',import.meta.url).href;
+const haeju=new URL('../../public/app-ext/north-haeju-hotel.js',import.meta.url).href;
+const jangja=new URL('../../public/app-ext/north-jangja-mooring.js',import.meta.url).href;
+const onjong=new URL('../../public/app-ext/north-onjong-gables.js',import.meta.url).href;
+const insamHall=new URL('../../public/app-ext/north-insam-hall.js',import.meta.url).href;
+const chilboHall=new URL('../../public/app-ext/north-chilbo-hall.js',import.meta.url).href;
+const kowonBlock=new URL('../../public/app-ext/north-kowon-block.js',import.meta.url).href;
+const unhungBlock=new URL('../../public/app-ext/north-unhung-block.js',import.meta.url).href;
+const seafront=new Set(['497,-937','497,-936','498,-936']);
+export function facade(atlas,tx,tz) {
+  if((tx===236 || tx===237) && tz===-940)return samjiyon;
+  if(tx===-69 && tz===-755)return jangja;
+  if(tx===-28 && tz===-364)return onjong;
+  if(tx===-72 && tz===-95)return insamHall;
+  if(tx===483 && (tz===-770||tz===-769))return chilboHall;
+  if(tx===47 && tz===-416)return kowonBlock;
+  if((tx===-200||tx===-199)&&tz===-398)return unhungBlock;
+  if(atlas.fronts.some(([x,z])=>x===tx && z===tz))return shops;
+  if(tx===-225 && tz===-106)return haeju;
+  if(tx===-201 && tz===-316)return jangchon;
+  return seafront.has(tx+','+tz)?pohang:homes;
+}
+
+// Draw the hotel from its own packed record on the local terrain.
+// Adjacent cells must keep their previous wall selection.
+async function verifyHotel(w,atlas,build,tx,tz,url,x,z,height,windows){
+  assert.equal(w.north.walls(tx,tz),url);
+  for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const walls=w.north.walls(tx+i,tz+j);
+    assert.equal(walls,facade(atlas,tx+i,tz+j));
+    assert.notEqual(walls,url);
+  }
+  const {buildings}=decodeChunk((await w.buildChunk(tx,tz)).raw);
+  const match=buildings.filter(({pts})=>Math.hypot(pts[0]-x,pts[1]-z)<.17);
+  assert.equal(match.length,1);
+  const [hotel]=match;
+  assert.ok(hotel.hEst && hotel.h===height && hotel.k===3);
+  const dem=await w.buildTerrain(tx>>1,tz>>1);
+  const raw=encodeChunk(tx,tz,match,[]);
+  const near=await build(raw,dem,url,'near');
+  const mid=await build(raw,dem,url,'mid');
+  assert.deepEqual(near.wall,mid.wall);
+  assert.equal(near.coll.length,1);
+  assert.equal(near.coll[0].win,windows);
+  assert.equal(near.wall.detail.filter(n=>n===7020).length,windows*4);
+  assert.ok(!mid.coll&&!mid.det);
+  console.log('Hotel windows',tx,tz,windows);
+}
+
+// Keep the separate seafront finish on its three actual cells. Compare
+// both LODs and the ordinary worker on the same terrain and coordinates.
+async function verifyPohang(w,build) {
+  const found=[];
+  let cost=0;
+  for(const key of seafront){
+    const [tx,tz]=key.split(',').map(Number);
+    assert.equal(w.north.walls(tx,tz),pohang);
+    const {buildings}=decodeChunk((await w.buildChunk(tx,tz)).raw);
+    const demBuf=await w.buildTerrain(tx>>1,tz>>1);
+    const target=buildings.filter(b=>b.k===1 && b.h>=28 && b.h<=41);
+    const buffer=encodeChunk(tx,tz,target,[]);
+    const near=await build(buffer,demBuf,pohang,'near');
+    const mid=await build(buffer,demBuf,pohang,'mid');
+    const plain=await build(buffer,demBuf,homes,'near');
+    assert.deepEqual(near.wall,mid.wall);
+    assert(!mid.det && !mid.coll);
+    const records=o=>o.coll.map(({pts,k,top})=>({pts,k,top}));
+    assert.deepEqual(records(near),records(plain));
+    for(const mesh of [near.wall,near.det]){
+      for(const a of [mesh.norm,mesh.uv,mesh.pos,mesh.col])assert(a.every(Number.isFinite));
+      assert(mesh.idx.every(i=>i*3<mesh.pos.length));
+    }
+    for(const b of target){
+      if(b.pts.length<8)continue;
+      const one=await build(encodeChunk(tx,tz,[b],[]),demBuf,pohang,'near');
+      if(!one.wall?.detail.includes(7010))continue;
+      assert(b.hEst);
+      assert.equal(one.coll.length,1);
+      found.push(b.h);
+      cost+=(one.wall.idx.length+one.det.idx.length)/3;
+      const roof=one.coll[0].top;
+      let high=0;
+      for(let i=1;i<one.det.pos.length;i+=3)high=Math.max(high,one.det.pos[i]-roof);
+      if(b.h===40.5)assert(high>3.55 && high<3.87,'two screens on the leading roofs');
+    }
+  }
+  assert.deepEqual(found.sort((a,b)=>a-b),
+    [28,31.5,31.5,31.5,31.5,31.5,34.5,34.5,34.5,34.5,37.5,37.5,37.5,40.5,40.5]);
+  assert(cost<19000,'seafront geometry budget');
+  assert.equal(w.north.walls(496,-936),homes);
+  const coast=decodeChunk((await w.buildChunk(497,-935)).raw).buildings;
+  const strip=coast.find(b=>b.pts.some((x,i)=>!(i%2) &&
+    Math.abs(x-248655.312)<.15 && Math.abs(b.pts[i+1]+466974.182)<.15));
+  assert.ok(strip && strip.h===10 && strip.k===0 && strip.pts.length===8,
+    'keep the west strip at the estimated height of its low neighbours');
+  console.log('Pohang Plaza',found.length,'residential volumes',cost,'near triangles');
+}
+
+// One half-kilometre cell in Jangchon. Keep the low outbuildings
+// separate, including the final swapped pair of map identifiers.
+async function verifyJangchon(w,atlas,build){
+  const tx=-201,tz=-316;
+  assert.equal(w.north.walls(tx,tz),jangchon);
+  for(const [x,z] of [[-201,-315],[-202,-316],[-200,-316],[-201,-317]]){
+    assert.equal(w.north.walls(x,z),facade(atlas,x,z));
+    assert.notEqual(w.north.walls(x,z),jangchon);
+  }
+  const {buildings}=decodeChunk((await w.buildChunk(tx,tz)).raw);
+  const dem=await w.buildTerrain(tx>>1,tz>>1);
+  const target=buildings.filter(({pts:[x,z],k,h})=>k===2 && x> -100220 && x< -100098 &&
+    z> -157694 && z< -157498 && [3.5,5,8.5,11.5].includes(h));
+  assert.deepEqual([3.5,5,8.5,11.5].map(h=>target.filter(b=>b.h===h).length),[30,30,11,3]);
+  for(const b of target){
+    assert(b.hEst);
+    assert.equal(b.flags,64+4*(b.h>5?6:11));
+  }
+  const raw=encodeChunk(tx,tz,target,[]);
+  const near=await build(raw,dem,jangchon,'near'),mid=await build(raw,dem,jangchon,'mid');
+  const plain=await build(raw,dem,homes,'near');
+  const records=r=>r.coll.map(({pts,k,top})=>({pts,k,top}));
+  assert.deepEqual(records(near),records(plain));
+  assert(near.coll.every(c=>c.ridge && !c.ridge[7] && c.win));
+  assert.deepEqual(near.wall,mid.wall);
+  assert(!mid.det && !mid.coll);
+  let tris=0,bytes=0;
+  for(const mesh of [near.wall,near.det]){
+    for(const a of [mesh.pos,mesh.norm,mesh.col,mesh.uv,mesh.detail,mesh.idx]){
+      assert(a.every(Number.isFinite));
+      bytes+=a.byteLength;
+    }
+    assert(mesh.idx.every(i=>i*3<mesh.pos.length));
+    tris+=mesh.idx.length/3;
+  }
+  assert(tris<26500 && bytes<2700000,'farm lane geometry budget');
+  const panes=near.wall.detail.filter(v=>v===7020);
+  assert.equal(panes.length,near.coll.reduce((sum,c)=>sum+4*c.win,0));
+  // At arm's length the shader opens the flat facade. The lining should
+  // remain in front of the plaster even on these remote float32 tiles.
+  const {detail,pos,norm,uv}=near.wall;
+  for(let i=0;i<detail.length;i++)if(detail[i]===7020){
+    assert.equal(detail[i-4],5000,'inner pane behind the opening');
+    const j=i*3;
+    const offset=(pos[j]-pos[j-12])*norm[j]+(pos[j+2]-pos[j-10])*norm[j+2];
+    assert(offset>.012 && offset<.055,'lining clear of the glass');
+    const block=Math.floor(uv[i*2+1]/512),row=Math.floor(uv[i*2+1])-block*512-16;
+    assert(block%2===1 && row>=0 && row<=2,'residential night lighting');
+  }
+  for(const h of [3.5,5,8.5,11.5]){
+    const b=target.find(b=>b.h===h);
+    const one=await build(encodeChunk(tx,tz,[b],[]),dem,jangchon,'near');
+    const {pos}=one.det;
+    let peak=-Infinity;
+    for(let i=1;i<pos.length;i+=3)peak=Math.max(peak,pos[i]-one.coll[0].top);
+    assert(h===3.5 ? peak<.12 : peak>1.32 && peak<1.42,'tank above ridge only on dwellings');
+    const remapped=encodeChunk(tx,tz,[{...b,flags:4*3}],[]);
+    const normal=await build(remapped,dem,homes,'near');
+    assert.deepEqual((await build(remapped,dem,jangchon,'near')).wall,normal.wall);
+  }
+  const pin=atlas.places.find(a=>a[0]==='장천리 농장마을');
+  assert.equal(pin[1],'Jangchon-ri Farm Village');
+  const [x,z]=w.north.view(pin[0],-100140.91,-157610.52);
+  assert(Math.hypot(x+100129.2,z+157600.3)<.08,'arrival beside the blue roofs');
+  console.log('Jangchon',near.coll.length,'buildings',tris,'near triangles',bytes,'bytes');
+}
+
+export async function verifyCounters(w,atlas,manifest) {
+  assert.deepEqual(atlas.fronts,counters.map(([tx,tz])=>[tx,tz]));
+  let out,total=0,triangles=0;
+  const types=new Set(),failures=[];
+  const save=globalThis.self;
+  globalThis.self={postMessage(m){out=m;}};
+  try {
+    await import('../../src/chunk-worker.js?northStores');
+    await self.onmessage({data:{type:'init',grid:manifest.grid,tables:WORKER_TABLES,roofPalette:ROOF_PALETTE}});
+    const render=async(buffer,demBuf,walls,lod)=>{
+      out=null;
+      await self.onmessage({data:{type:'build',buffer,demBuf,walls,lod}});
+      assert.equal(out?.type,'built',out?.message);
+      return out;
+    };
+    await verifyHotel(w,atlas,render,-225,-106,haeju,-112141,-52683.4,18,175);
+    await verifyPohang(w,render);
+    await verifyJangchon(w,atlas,render);
+    for(const [tx,tz,rows] of counters) {
+      const walls=w.north.walls(tx,tz);
+      assert.equal(walls,facade(atlas,tx,tz));
+      const result=await w.buildChunk(tx,tz);
+      const {buildings}=decodeChunk(result.raw);
+      const demBuf=await w.buildTerrain(tx>>1,tz>>1);
+      for(const row of rows){
+        const match=buildings.filter(b=>row.slice(0,4).every((v,i)=>v===Math.round(b.pts[i]*10)));
+        assert.equal(match.length,1,'Missing or ambiguous facade '+row);
+        const b=match[0];
+        assert.ok(Math.abs(row[4])*2<=b.pts.length);
+        const buffer=encodeChunk(tx,tz,match,[]);
+        const build=async(walls,lod='near')=>{
+          out=null;
+          await self.onmessage({data:{type:'build',buffer,lod,walls,demBuf}});
+          assert.equal(out.type,'built',out.message);
+          return out;
+        };
+        const plain=await build(homes),shop=await build(shops),mid=await build(shops,'mid');
+        // The moored restaurant replaces this single estimated box.
+        // Its doors, rails and treads load with the quay.
+        if(walls===jangja){
+          assert.deepEqual(row,[-343796,-3774010,-343605,-3773789,4,'meal']);
+          assert.ok(b.hEst&&b.k===1&&b.flags===12&&b.h===16);
+          const boat=await build(walls),far=await build(walls,'mid');
+          assert.deepEqual(boat.wall,far.wall);
+          assert.notDeepEqual(boat.wall.idx,shop.wall.idx);
+          assert.ok(boat.wall.idx.length>3*350);
+          assert.ok(!boat.det&&!far.det&&boat.coll.length===0&&!far.coll);
+          assert.equal(boat.shop,null);
+          // The visible hull goes below water and above the top deck.
+          // Restore the ordinary shop if a measured height arrives.
+          const ys=boat.wall.pos.filter((_,i)=>i%3===1);
+          assert.ok(Math.min(...ys)<276&&Math.max(...ys)>283);
+          const measured=encodeChunk(tx,tz,[{...b,hEst:false}],[]);
+          const a=await render(measured,demBuf,walls,'near');
+          const c=await render(measured,demBuf,shops,'near');
+          assert.deepEqual(a.wall,c.wall);
+          assert.deepEqual(a.coll,c.coll);
+          assert.deepEqual(a.det,c.det);
+        }
+        // Keep testing the standard shop over its ordinary wall below.
+        // On Chongbong Street the actual worker also draws apartments.
+        // Window counts and shop heights can differ from the generic block.
+        if(walls===samjiyon){
+          const near=await build(walls),far=await build(walls,'mid');
+          assert.deepEqual(near.wall,far.wall);
+          assert(!far.det && !far.coll);
+          assert.equal(near.shop,null);
+          assert.ok(near.det.detail.includes(5000),'painted shop on '+row);
+          assert.ok(near.det.detail.includes(6000),'shop window on '+row);
+          const local=structuredClone(near.coll),ordinary=structuredClone(shop.coll);
+          assert.deepEqual(local[0].pts,ordinary[0].pts);
+          assert.equal(local[0].top,ordinary[0].top);
+          assert.deepEqual(local.frontages?.get(local[0].pts),ordinary.frontages?.get(ordinary[0].pts));
+        }
+        assert.equal(shop.shop,null);
+        // A structured clone must preserve the association to this exact
+        // ring even when multiple buildings share an edge or a cell.
+        const coll=structuredClone(shop.coll);
+        if(b.k===1 || b.k===2){
+          assert.equal(coll.frontages?.size,1);
+          const [edge,halfWidth]=coll.frontages.get(coll.find(item=>item.k===b.k).pts);
+          assert.equal(edge,Math.abs(row[4])-1);
+          assert(halfWidth>2 && halfWidth<=5.4);
+        } else assert.equal(coll.frontages,undefined);
+        const {frontages,...records}=shop.coll;
+        assert.deepEqual(records,{...plain.coll});
+        assert.deepEqual(shop.wall,plain.wall);
+        assert(!mid.det);
+        const added=((shop.det?.idx.length||0)-(plain.det?.idx.length||0))/3;
+        if(added<=30)failures.push([row,b.h,b.k]);
+        for(const f of [shop.det?.pos,shop.det?.norm,shop.det?.col])if(f)assert(f.every(Number.isFinite));
+        // Check the actual packed GPU positions, including distant northern
+        // cells where sub-centimetre details can collapse in Float32.
+        const {pos,idx}=shop.det;
+        for(let i=(plain.det?.idx.length||0);i<idx.length;i+=3){
+          const a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3;
+          const x=pos[b]-pos[a],y=pos[b+1]-pos[a+1],z=pos[b+2]-pos[a+2];
+          const u=pos[c]-pos[a],v=pos[c+1]-pos[a+1],w=pos[c+2]-pos[a+2];
+          if(x*v===y*u && y*w===z*v && z*u===x*w)failures.push(['flat',row,i]);
+        }
+        types.add(row[5]);total++;triangles+=added;
+      }
+    }
+  }finally{
+    if(save===undefined)delete globalThis.self;
+    else globalThis.self=save;
+  }
+  console.log('KP storefronts',total,'types',types.size,'extra triangles',triangles);
+  assert.deepEqual(failures,[]);
+  assert.ok(total>160 && types.size>=15);
+}
