@@ -43,9 +43,12 @@ export async function buildBlock(block, footprint) {
   const { id, units, x, z, entry, shops } = block;
   const coll = [], far = [], arcades = [];
   const top = Math.max(...units.map(unit => append(L, block, unit, footprint, coll, far, arcades)));
+  // The skyline uses a separate wall finish for the shaft and each roof step.
+  const walls = units.flatMap(() => [2, 10, 0]);
   if (shops) {
     const pts = move(village, -x, -z);
     shoppingCentre(L, pts, far);
+    walls.push(2);
     coll.push({ pts, h: 28.2 });
   }
   const stats = await exportLeveled({ ...L, everyDevice: true, fineMargin: 88 }, id, { finish: L.finish });
@@ -64,7 +67,7 @@ export async function buildBlock(block, footprint) {
   const groundOffset = a.map((v, i) => cm((v + c[i]) / 2));
   labels(block);
   registerTower({
-    ...block, top, plan, radius, far, groundOffset, coll, walls: [2, 10, 0],
+    ...block, top, plan, radius, far, groundOffset, coll, walls,
     preserveRelief: !block.oldName, groundsByOutline: true, treeRadius: 12,
     notes: 'Original geometry and lighting by scripts/gen-regional-highrises.mjs. ' +
       'Tile plans from OpenStreetMap contributors (ODbL). Entrances, facades, lighting and shop boundaries estimated. ' +
