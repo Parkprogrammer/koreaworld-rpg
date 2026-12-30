@@ -62,7 +62,14 @@ const files = ['tickets.js', 'tickets-core.js'].map(f => 'public/visit/' + f).fi
   let clock = 12, spent = 0, shift = false, rewards = 0;
   const collider = { addExtra() {}, removeExtra() {}, hits: p =>
     Math.hypot(p.x + 57, p.z + 1103) < 2.5 || shift && Math.hypot(p.x - 1449, p.z + 606) < 3.5 };
-  function move(x,z) { st.tpFrom = {}; pos.set(x,0,z); return true; }
+  function move(x,z,prepared=false,options) {
+    st.tpFrom = [pos.x,pos.z,performance.now(),'travel',x,z];
+    pos.set(x,0,z);
+    // The real teleport gives the local trip its new origin before
+    // awaiting scenery. A different trip must still release the hotkey.
+    options?.onMove?.();
+    return true;
+  }
   const game = {
     st, scene, camera:new THREE.PerspectiveCamera(), npc:{ life:{ n:player } },
     hands:createHands({st,keys:new Set(),velVec:new THREE.Vector3()}), streamer:{ collider },
@@ -95,7 +102,16 @@ const files = ['tickets.js', 'tickets-core.js'].map(f => 'public/visit/' + f).fi
       await job;
     };
     const jump = async pin => { assert.ok(await goThing(game,title,pin)); await tick(); return pick(); };
-    const follow = async () => { const a=pick(); assert.equal(a?.icon,'📍'); await press(a); await tick(); return pick(); };
+    const follow = async () => {
+      const a = pick(), trip = st.activityTrip;
+      assert.equal(a?.icon,'📍');
+      const moving = press(a);
+      assert.ok(trip.pending(), 'the palace still owns input immediately after its own move');
+      await moving;
+      assert.ok(st.activityTrip && st.activityTrip !== trip, 'next palace action is attached');
+      await tick();
+      return pick();
+    };
 
     Date.now = () => at('2026-12-24');
     for (const pin of pins) {
