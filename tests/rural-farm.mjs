@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
-import { blank, execute, valid } from '../public/journey/rural/ledger.js';
+import { blank, execute, valid, inspectFarm, workFarm } from '../public/journey/rural/ledger.js';
 import { regions, route } from '../public/journey/rural/places.js';
 import { clock } from '../public/journey/rural/daily.js';
-import { inspect, workFarm } from '../public/journey/rural/farm/cycle.js';
 import { showFarm } from '../public/journey/rural/farm/panel.js';
 
 const env = { ...clock(new Date(2026, 10, 11, 10)), actor: 'driver', mode: 'drive', position: regions.hoengseong };
@@ -66,7 +65,7 @@ assert.equal(sold.points, apply(ordinary, 'handoff', {}, buyer).points);
 assert.equal(send(sold, 'handoff', {}, buyer).error, 'empty');
 assert.equal(valid({ ...sold, farm: { ...sold.farm, energy: -1 } }), false);
 assert.equal(valid({ ...sold, farm: { ...sold.farm, plots: { 'toString/rice': {} } } }), false);
-const tomorrow = inspect(sold.farm, env.day + 1, 'hoengseong', 'corn');
+const tomorrow = inspectFarm(sold.farm, env.day + 1, 'hoengseong', 'corn');
 assert.equal(tomorrow.energy, 20);
 assert.equal(tomorrow.fuel, 0);
 assert.equal(tomorrow.crates, 3);
@@ -74,7 +73,7 @@ assert.equal(workFarm(sold.farm, env.day, 'gimje', 'rice', 'tractor'), null);
 let tested = 0;
 for (const [region, site] of Object.entries(regions)) {
   for (const crop of site.crops) {
-    if (crop === 'beef' || !inspect(undefined, env.day, region, crop)) continue;
+    if (crop === 'beef' || !inspectFarm(undefined, env.day, region, crop)) continue;
     tested++;
     let farm;
     for (let i = 0; i < 4; i++) {
@@ -83,7 +82,7 @@ for (const [region, site] of Object.entries(regions)) {
         assert.equal(Boolean(farm), true);
       }
     }
-    assert.equal(inspect(farm, env.day + 4, region, crop).crates, 12);
+    assert.equal(inspectFarm(farm, env.day + 4, region, crop).crates, 12);
     for (const work of ['till', 'sow', 'water', 'weed']) farm = workFarm(farm, env.day + 4, region, crop, work);
     assert.equal(workFarm(farm, env.day + 4, region, crop, 'pick'), null);
   }

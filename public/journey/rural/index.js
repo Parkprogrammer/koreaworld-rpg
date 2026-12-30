@@ -1,4 +1,3 @@
-import { supports } from './farm/cycle.js';
 import { methodOf, methods, cargoName, permitted, crateKg } from './packing.js';
 import { packingPanel, shippingTerms } from './pack-view.js';
 import { apcs } from './jeju.js';
@@ -9,7 +8,7 @@ import { clock, daily, dailyRange, iso, marketHours } from './daily.js';
 import { nearestCentre, quote } from './planner.js';
 import { board, forecast, holding } from './compare-view.js';
 import { piers } from '../islands/piers.js';
-import { available, radius } from './ledger.js';
+import { available, radius, supportsFarm } from './ledger.js';
 import { handoffPoint } from './fair-handoff.js';
 import { KEY, load, transact } from './store.js';
 import { view, won, km, calendar } from './view.js';
@@ -215,7 +214,7 @@ export function mount(root, ctx) {
       select(panel, '화물 수량', Array.from({ length: max }, (_, i) =>
         [i + 1, (i + 1) + ' × ' + crateKg(crop, pack) + ' kg']), quantity, n => { quantity = Number(n); refresh(); });
     }
-    if (supports(region, crop)) {
+    if (supportsFarm(region, crop)) {
       button(row(producer), t(farmOpen ? '내 농장 닫기' : '내 농장 열기'), () => {
         farmOpen = !farmOpen;
         refresh();

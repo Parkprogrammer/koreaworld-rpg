@@ -1,4 +1,4 @@
-import { inspect } from './cycle.js';
+import { inspectFarm } from '../ledger.js';
 import { regions } from '../places.js';
 
 const labels = {
@@ -13,7 +13,7 @@ const reasons = {
 
 export function showFarm(ui, parent, t, state, env, choice, near, lot, action) {
   const { region, crop } = choice;
-  const f = inspect(state.farm, env.day, region, crop);
+  const f = inspectFarm(state.farm, env.day, region, crop);
   if (!f) return;
   const { box, line, row, button } = ui;
   const pane = box(parent, t(crop === 'beef' ? '한우 사육' : '농작물 경작'));
@@ -26,7 +26,7 @@ export function showFarm(ui, parent, t, state, env, choice, near, lot, action) {
     crop === 'beef' ? { water: '급수통 채우기' } : {};
   const shown = new Set();
   for (const a of f.actions) {
-    const title = t(names[a.id] || labels[a.id]) + ' / ' + t('일손') + ' −' + a.cost +
+    const title = t(names[a.id] || labels[a.id]) + (a.cost ? ' / ' + t('일손') + ' −' + a.cost : '') +
       (a.gain ? ' / ' + t('상자') + ' +' + a.gain : '');
     button(row(pane), title, () => action('farm', { crop, work: a.id }), false, !near || !!a.blocked);
     if (a.blocked && !shown.has(a.blocked)) {

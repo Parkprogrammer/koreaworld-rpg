@@ -13,11 +13,12 @@ const browser = await chromium.launch(chrome ? { executablePath: chrome } :
 try {
   const page = await browser.newPage({ viewport: { width: 300, height: 560 }, hasTouch: true });
   page.setDefaultTimeout(4000);
-  const errors = [];
+  const errors = [], farmRequests = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     assert.equal(url.origin, origin);
+    if (url.pathname.startsWith('/journey/rural/farm/')) farmRequests.push(url.pathname);
     if (url.pathname === '/') return route.fulfill({
       contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><main style="width:260px"></main>',
     });
@@ -185,6 +186,7 @@ try {
     { id: 'islands', intent: { from: 'jeju', to: 'chuja', cargo: true } });
   await page.evaluate(() => window.detach());
   assert.equal(await page.locator('main').innerText(), '');
+  assert.deepEqual(farmRequests, [], 'ordinary shipments must not load optional farm modules');
   assert.deepEqual(errors, []);
   console.log('Rural handset: 260 px, harvest, market settlement, reload, KO/EN, teardown passed.');
 } finally {
