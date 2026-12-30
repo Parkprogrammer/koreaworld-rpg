@@ -4,13 +4,17 @@ import { connections, normalizeTripOptions, prepareNodes, timetable } from './ma
 // A beam bounds the working set even when many markets trade on the same date.
 // This recommends a promising sequence, not a proof of the shortest route.
 const FRONTIER = 72;
+function key(state) {
+  return state.key ??= (state.previous ? key(state.previous) + '/' : '') + state.node.job.id;
+}
+
 function better(a, b) {
   return a.repeated - b.repeated ||
     a.last - b.last ||
     a.transfer - b.transfer ||
     a.distance - b.distance ||
     a.first - b.first ||
-    (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+    (key(a) < key(b) ? -1 : a.key > b.key ? 1 : 0);
 }
 
 function extend(prefix, node, transfer, slot, maxKm) {
@@ -21,7 +25,7 @@ function extend(prefix, node, transfer, slot, maxKm) {
     node,
     slot,
     legTransfer: transfer,
-    key: prefix ? prefix.key + '/' + node.job.id : node.job.id,
+    key: null,
     repeated: (prefix?.repeated ?? 0) + node.repeated,
     first: prefix?.first ?? slot.first,
     last: slot.last,
@@ -60,7 +64,6 @@ function itinerary(best, requested) {
   };
 }
 
-// For long trips, explore the chosen pickup before the regular shortlist.
 export function planDeliveries(routes, options = {}) {
   const settings = normalizeTripOptions(options);
   const nodes = prepareNodes(routes, settings);
@@ -87,6 +90,13 @@ export function planDeliveries(routes, options = {}) {
     return extend(state, node, km, slot, totalKm);
   }
   const links = state => state.last + 1 >= settings.days ? [] : after(state.node);
-  return itinerary(itinerarySearch(starts(), trips, FRONTIER, better, links, advance,
-    startId && trips >= 4), trips);
+  // Later pickups require separate dates.
+  function canExplore(state, depth, best) {
+    if (state.repeated !== best.repeated) return state.repeated < best.repeated;
+    const earliest = state.last + trips - depth;
+    return earliest < best.last || (earliest === best.last && state.transfer <= best.transfer);
+  }
+  const deep = trips >= (startId ? 4 : 3);
+  return itinerary(itinerarySearch(deep ? starts : starts(), trips, FRONTIER,
+    better, links, advance, deep && canExplore), trips);
 }

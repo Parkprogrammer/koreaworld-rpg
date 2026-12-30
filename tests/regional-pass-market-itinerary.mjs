@@ -233,3 +233,38 @@ for (const [start, date, stamped, days, gap, itinerary] of [
   resume.stamp({},0);
   assert.equal(times.length,2);
 }
+
+// Without a fixed origin, a short first transfer can crowd out Hadong.
+// Both five-job plans take twelve days, but the southern chain saves
+// 3.5 km of empty travel within the same mileage allowance.
+{
+  const options = { now: Date.UTC(2027, 0, 25), trips: 5, days: 14, transferKm: 60, totalKm: 180 };
+  const result = planDeliveries(full, options);
+  assert.deepEqual(ids(result), ['hadong', 'gwangyang', 'suncheon', 'nokdong', 'goheung']
+    .map(id => 'cargo-extra-' + id));
+  assert.equal(result.newTrips, 5);
+  assert.equal(result.daysUsed, 12);
+  assert.ok(result.transferKm < 116 && result.totalKm < 175);
+  assert.deepEqual(planDeliveries(full.toReversed(), options), result);
+  const stamped = planDeliveries(full, { ...options, done: [ids(result)[0]] });
+  assert.equal(stamped.newTrips, 5);
+  assert.ok(!ids(stamped).includes(ids(result)[0]));
+  const shorter = planDeliveries(full, { ...options, days: 11 });
+  assert.ok(shorter.daysUsed <= 11);
+}
+
+// All origins compete for the same bounded search. Exhausting it must
+// still allow a later, unvisited origin to win in the regular shortlist.
+{
+  const dense = Array.from({ length: 36 }, (_, i) =>
+    job('dense-' + i, point(127), point(127.01)));
+  const late = job('zz', point(127.01), point(127));
+  const options = { trips: 5, days: 31, done: dense.map(route => route.id) };
+  const routes = dense.concat(late);
+  const result = plan(options, routes);
+  assert.equal(result.complete, true);
+  assert.equal(result.newTrips, 1);
+  assert.ok(ids(result).includes(late.id));
+  assert.equal(new Set(ids(result)).size, 5);
+  assert.deepEqual(plan(options, routes.toReversed()), result);
+}
