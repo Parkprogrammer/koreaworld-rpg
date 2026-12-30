@@ -4,6 +4,7 @@ import { joinedTable } from './joined-ambiguity.mjs';
 import { districtDirectory } from './districts.mjs';
 import { countyLibraryHolds } from './county-library-holds.mjs';
 import { rejectedLibrary } from './library-conflict.mjs';
+import { reviewBoseoksa } from './temple-review.mjs';
 import { rejectedParks } from './park-conflicts.mjs';
 import { loadAreas } from './areas.mjs';
 import { portal } from './portal.mjs';
@@ -116,6 +117,9 @@ function index(partition, kind) {
   return keys.map((key, i) => [...key, files[i]]);
 }
 
+// Run after provider deduplication to preserve the separate tourism listing.
+const sharedTemple = reviewBoseoksa(groups, areas);
+sources.temple = 'wikidata+dataPortal';
 attachIslandStarts(groups.get('island'));
 attachShoreStarts(groups);
 attachGateStarts(groups.get('hamlet'), areas);
@@ -138,6 +142,8 @@ for (const [kind, rows] of groups) {
 }
 const all = [...groups.values()].flat();
 for (const kind of ['park', 'library']) groups.set(kind, groups.get(kind).filter(row => !rejected.has(row)));
+// Both spatial categories are complete. A name search needs just one pin.
+rejected.add(sharedTemple);
 const ko = index(emit => nameLeaves(all, false, emit, rejected));
 const en = index(emit => nameLeaves(all, true, emit, rejected));
 const directoryRows = directory.finish(page);

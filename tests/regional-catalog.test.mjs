@@ -57,6 +57,13 @@ test('every destination has consistent spatial, Hangul and Latin indexes', () =>
     }
   }
   assert.ok(all.size > 100000);
+  // One physical destination is filed under two categories. Require both
+  // spatial rows and exactly the temple row in each name index.
+  const district = catalog.areas.indexOf('충남 금산군');
+  assert.ok(district >= 0);
+  const boseoksa = kind => key(['보석사', 43889, 167728, kind, district]);
+  assert.ok(all.has(boseoksa('temple')));
+  assert.ok(all.has(boseoksa('attraction')));
   for (const [table, latin] of [[catalog.en, true], [catalog.ko, false]]) {
     const remaining = new Set(all);
     let previous = '';
@@ -70,6 +77,8 @@ test('every destination has consistent spatial, Hangul and Latin indexes', () =>
         previous = name;
       }
     }
+    assert.ok(!remaining.has(boseoksa('temple')));
+    assert.ok(remaining.delete(boseoksa('attraction')));
     for (const row of remaining) {
       const name = JSON.parse(row)[0];
       assert.ok(latin ? !compact(romanizeKo(name)) : !/[가-힣]/.test(name));
