@@ -30063,6 +30063,7 @@
   "💨 {name}: 바람이 세서 멈췄습니다. 바람이 잦아들면 다시 다닙니다": "💨 {name}: stopped because of strong wind. It runs again when the wind drops",
   "⚡ {name}: 번개가 쳐서 멈췄습니다": "⚡ {name}: stopped because of lightning",
   "🚡 {name}: 길이 {m}m, {k}인승 {n}대, 편도 {t}분쯤. 오늘은 {a}부터 {b}까지 다닙니다": "🚡 {name}: {m} m long, {n} cabins for {k} people, about {t} min one way. Today from {a} to {b}",
+  "🚡 오늘 이 표로 탈 수 있는 마지막 캐빈이 떠났어요": "🚡 The last cabin for this fare has left for today",
   "🚡 다음 캐빈이 {m}분 뒤에 들어옵니다": "🚡 The next cabin arrives in {m} min",
   "🚡 다음 캐빈이 {s}초 뒤에 들어옵니다": "🚡 The next cabin arrives in {s} s",
   "🚡 출발합니다. 스틱을 앞으로 밀고 있으면 빨리 갑니다": "🚡 Off we go. Hold the stick forward to go faster",

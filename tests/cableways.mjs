@@ -199,6 +199,72 @@ for (const l of D.lines) { const W = await visit('cable-' + l.id, load1(l.id), .
   assert.ok(st.seat && !W.P.destination() && !W.P.tickets.now);
   W.P.dispose();
 }
+// The counter may still be open after today's last usable cabin.
+{
+  const W = await visit('cable-daedunsan', load1('daedunsan'), 36.11704, 127.32978);
+  const { P, G: { st } } = W, won = W.won;
+  W.set(2026, 12, 27, 18 - 1 / 60).run(2);
+  st.activityTrip = { id: 'cable-daedunsan', close: () => true };
+  P.T = P.cycle().stand + 1;
+  const one = () => W.offers().find(o => o.label.includes('편도 표 사기'));
+  assert.equal(P.cycle().next(P.T,0,1).wait,299);
+  await one().run();
+  W.run(2,1 / 90);
+  assert.equal(W.won, won, 'the last cabin has left, do not charge a fare that expires in this queue');
+  assert.ok(!P.tickets.now && !P.waiting && !st.seat);
+  assert.match(W.said.at(-1),/마지막 캐빈/);
+
+  // The player can still catch a cabin on the platform a minute
+  // before closing. Losing it as the wallet loads must not charge.
+  W.set(2026, 12, 27, 18 - 1 / 60).run(.7);
+  P.T = 1;
+  const debit = W.K.pay;
+  W.K.pay = async (price, valid) => {
+    P.T = P.cycle().stand + 1;
+    return valid() && debit(price);
+  };
+  const before = W.said.length;
+  await one().run();
+  assert.equal(W.won, won);
+  assert.equal(W.said.length, before + 1, 'one reason for the cancelled debit');
+  assert.match(W.said.at(-1),/마지막 캐빈/);
+  W.K.pay = debit;
+  P.T = 1;
+  await one().run();
+  assert.ok(st.seat && !P.waiting);
+  assert.equal(won - W.won,13000);
+  P.dispose();
+}
+
+// Same local time, different clocks. A cabin 30 seconds away still
+// fits in an online minute or with the single player clock pinned.
+for (const clock of ['online','pinned','solo']) {
+  const w = await visit('cable-daedunsan', load1('daedunsan'), 36.11704, 127.32978);
+  const { P, G, won } = w, h = 18 - 1 / 60;
+  if (clock === 'online') G.online = {hour:h};
+  if (clock === 'pinned') G.hour = h;
+  w.set(2026, 12, 27, h).run(2);
+  const gate = P.gate(0);
+  w.go(gate.x,gate.z).run(.6);
+  P.T = P.cycle().gap - 30;
+  assert.equal(P.cycle().next(P.T,0,1).wait,30);
+  await w.offers().find(o => o.label.includes('편도 표 사기')).run();
+  if (clock === 'solo') {
+    assert.equal(w.won,won);
+    assert.match(w.said.at(-1),/마지막 캐빈/);
+  } else {
+    assert.equal(won - w.won,13000);
+    w.offers().find(o => o.label.includes('방면 타기')).run();
+    w.run(7,clock === 'online' ? 1 / 3600 : 0);
+    if (clock === 'online') {
+      assert.ok(P.waiting && !G.st.seat, 'no solo queue acceleration in a shared world');
+      w.run(24,1 / 3600);
+    }
+    assert.ok(G.st.seat && !P.waiting);
+  }
+  P.dispose();
+}
+
 // A real cabin can be minutes away. Losing the shortcut cannot drag the
 // next body into that cabin or consume the previous visitor's ticket.
 {
