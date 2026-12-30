@@ -83,6 +83,8 @@ def smooth(rings, mids, col, n, kind, inside=False, par=0):          # a round s
 def fan(c, ring, want, col, kind=PLAIN, par=0, uv=None):
     n = len(ring)
     for k in range(0, n, 2): M.face([c, ring[k], ring[(k + 1) % n], ring[(k + 2) % n]], want, rgb(col), kind, None if uv is None else [uv[0], uv[1][k], uv[1][(k + 1) % n], uv[1][(k + 2) % n]], par)
+BUYERS = []
+TRADE = dict(tteokbokki='food', banchan='food', case='food', gimbap='food', jeon='food', tteok='food', dumpling='food', soup='food', diner='food', grill='food', temple='food', kimchi='food', gim='food', eggs='greens', butcher='meat', boxes='meat', chicken='meat', grain='dried', mill='dried', salt='dried', herb='dried', shoes='goods', bags='goods', bedding='cloth', clothes='cloth')
 LAMPS, GOODS, PEOPLE, SOLID, ROOMS = [], [], [], [], {'kitchen': 0, 'jars': 1, 'clothes': 2, 'soft': 3, 'plastics': 4, 'table': 5, 'herbs': 6, 'fridge': 7}
 
 # how far the houses stand from the middle on both sides, read off the map of the game (metres), by x
@@ -187,6 +189,8 @@ def shop(i, S):
     for q in range(n): f.lamp(-w + W * (q + .5) / n + r.uniform(-.12, .12), F - .22, 2.26 + r.uniform(-.06, .05), .16 + .02 * (i % 2), .52)
     if word: roundsign(f, w - .55, F, word)
     stand(i, f, trade, w, d, F, r); clutter(i, f, trade, w, d, F, random.Random(i * 7 + 1))
+    if trade in ('greens', 'fruit', 'banchan', 'case', 'gimbap', 'jeon', 'fish', 'butcher', 'grain', 'tteok', 'dried', 'clothes', 'dumpling', 'kimchi') and i % 5 != 2:
+        x = random.Random(i).uniform(-w * .5, w * .5); buyer(f, x, 1.32); i % 4 == 1 and buyer(f, x + .62, 1.28)
 def roundsign(f, x, F, word):
     f.tube([(x, F + .12, 3.98), (x, F - .14, 4.18), (x, F - .42, 4.14), (x, F - .5, 4.02)], .014, (.55, .57, .58), 5); c = f.p(x, F - .5, 3.75); n = 14; k = [t / n * 6.2832 for t in range(n)]; X, Y, W, H = SHEET['at']['round-' + word]; r = .27
     for s in (1, -1):
@@ -196,6 +200,8 @@ def roundsign(f, x, F, word):
 
 # ---- what stands in front: counters, crates, cases. The goods themselves are laid on by the game from the shared picture sheets (GOODS)
 def goods(f, name, x, o, h, w, d, tilt=0, **k): p = f.p(x, o, h); q = f.p(x, o - .1, h) - p; GOODS.append(dict(n=name, x=round(float(p[0]), 3), y=round(float(p[1]), 3), z=round(float(p[2]), 3), a=round(math.atan2(q[0], q[2]), 3), w=round(w, 3), d=round(d, 3), t=tilt, **k))
+def buyer(f, x, o, seat=0):          # somebody who looks at the goods, or eats on a stool
+    p = f.p(x, o, 0); q = f.p(x, 2, 0) - f.p(x, 1, 0); BUYERS.append(dict(x=round(float(p[0]), 2), y=round(float(p[1] if seat else ground(p[0], p[2]) + .02), 2), z=round(float(p[2]), 2), yaw=round(math.atan2(q[0], q[2]), 3), **({'seat': seat} if seat else {})))
 def crate(f, x, o, h, w, d, t, col, kind=PLAIN, tilt=0):          # an open box: four sides and a floor, leaning to the street by tilt
     a, b = o - d / 2, o + d / 2; y = lambda q: h + (q - a) * tilt; e = .018
     for A, B, n in (((-w / 2, a), (w / 2, a), (0, -1, 0)), ((w / 2, a), (w / 2, b), (1, 0, 0)), ((w / 2, b), (-w / 2, b), (0, 1, 0)), ((-w / 2, b), (-w / 2, a), (-1, 0, 0))):
@@ -226,7 +232,7 @@ def stand(i, f, trade, w, d, F, r):
     visit = any(side == q and x1 < v < x0 for v, q in VISIT)
     def man(x, o=None, **k):
         if visit: return
-        p = f.p(x, d - .26 if o is None else o, 0); g = ground(p[0], p[2]); q = f.p(x, 1, 0) - f.p(x, 2, 0); PEOPLE.append(dict(id=f'{f.e > 0 and "n" or "s"}{i}{len(who) or ""}', x=round(float(p[0]), 2), y=round(g, 2), z=round(float(p[2]), 2), yaw=round(math.atan2(q[0], q[2]), 3), trade=trade, shop=i, **k)); who.append(1)
+        p = f.p(x, d - .26 if o is None else o, 0); g = max(ground(p[0], p[2]), p[1]); q = f.p(x, 1, 0) - f.p(x, 2, 0); PEOPLE.append(dict(id=f'{f.e > 0 and "n" or "s"}{i}{len(who) or ""}', x=round(float(p[0]), 2), y=round(g, 2), z=round(float(p[2]), 2), yaw=round(math.atan2(q[0], q[2]), 3), trade=TRADE.get(trade, trade), **k)); who.append(1)
     gap = .62 if near else 0          # a narrow place: the merchant stands beside the goods, in the opening
     if trade in ('greens', 'fruit', 'dried', 'eggs', 'salt', 'kimchi', 'soup'):
         a, b = X0, X1 - gap; T = {'greens': ['namul', 'lettuce', 'cabbage', 'pumpkin', 'carrot', 'onion', 'potato', 'chilli', 'radish', 'spring-onion', 'mushroom', 'sprouts'], 'fruit': ['apple', 'mandarin', 'pear', 'persimmon', 'strawberry', 'grape', 'banana', 'tomato'], 'dried': ['anchovy', 'squid', 'pollack', 'laver', 'kelp', 'shrimp-dry', 'nuts', 'jujube'], 'eggs': ['egg', 'tofu', 'fishcake', 'egg', 'laver', 'muk'], 'salt': ['bean', 'salt', 'sesame', 'rice', 'namul-dry', 'chilli-dry'], 'kimchi': ['kimchi', 'jeotgal', 'kimchi-radish', 'garlic', 'jeotgal', 'kimchi'], 'soup': ['muk', 'tofu', 'sikhye', 'tofu', 'muk']}[trade]; n = max(3, round((b - a) / (.62 if trade != 'fruit' else .7))); c = (b - a) / n; k0 = r.randrange(len(T))
@@ -262,7 +268,7 @@ def stand(i, f, trade, w, d, F, r):
             x = a + c * (q + .5)
             if q < 3: p = f.p(x, o0 + .50, h + .05); tub(f, x, o0 + .50, h + .045, .33, .05, (.05, .048, .045), .9, 18); fan(f.p(x, o0 + .5, h + .055), [f.p(x, o0 + .5, h + .055) + np.array([math.cos(t / 14 * 6.2832) * .31, 0, math.sin(t / 14 * 6.2832) * .31]) for t in range(14)], (0, 1, 0), (.035, .03, .028), STEEL); goods(f, ['tteokbokki-soy', 'tteokbokki', 'tteokbokki-soy'][q], x + (.0 if q else -.04), o0 + .5, h + .06, .46, .46, 0, r=1)
             else: crate(f, x, o0 + .45, h + .046, c * .8, .5, .07, (.62, .64, .65), STEEL); goods(f, 'jeon', x, o0 + .45, h + .08, c * .76, .46)
-        for q in range(max(3, int((b - a) / .78))): stool(f, a + .4 + q * .78, o0 - .22)
+        for q in range(max(3, int((b - a) / .78))): stool(f, a + .4 + q * .78, o0 - .22); q in (1, 2, 4) and buyer(f, a + .4 + q * .78, o0 - .22, .47)
         f.tube([(a + .1, o0 + .12, h + .045), (a + .1, o0 + .12, h + .25)], .035, (.72, .10, .06), 7, PLAIN, True); f.tube([(b - .15, o0 + .2, h + .045), (b - .15, o0 + .2, h + .19)], .05, GALV, 8, STEEL, True); solid(a, b, o0, o1, h); tarp(f, a, b, o0, o1, h + .1, (.10, .20, .42)); man(-w * .3, 2.95); man(w * .5, 2.95)
     elif trade == 'fish':
         a, b = X0, X1 - gap; f.box(a, b, o0, o1, -.35, .58, (.55, .57, .58), STEEL, 'b'); n = max(3, round((b - a) / .62)); c = (b - a) / n; T = ['mackerel', 'hairtail', 'croaker', 'squid-fresh', 'clam', 'shrimp']
@@ -447,6 +453,6 @@ print('corners', N, 'triangles', {k: len(v) for k, v in T.items()}, 'lamps', len
 O = np.round((pos.max(axis=0) + pos.min(axis=0)) / 2, 2); STEP = .004; q = np.round((pos - O) / STEP); assert np.abs(q).max() < 32767; pictures = np.isin(kind, [PIC, LIT, BOARD, LETTERS]) | (kind == CLOTH) & (par == 255)
 b1 = lambda v: np.round(np.clip(v, 0, 1) * 255).astype('u1')
 A = [q.astype('<i2'), np.round(np.clip(np.where(pictures[:, None], uv, (uv + 16) / 32), 0, 1) * 65535).astype('<u2'), np.stack([kind.astype('u1'), np.clip(par, 0, 255).astype('u1'), b1((sky * 1.6).clip(0, 1) ** .62), b1((warm / 1.6).clip(0, 1) ** .5)], axis=1), np.round(nor * 127).astype('i1'), b1(col)]
-os.makedirs(OUT, exist_ok=True); idx = np.concatenate([T[k] for k in ('all', 'open', 'shut', 'glass')]).ravel().astype('<u4'); order = {k: len(T[k]) * 3 for k in T}
+os.makedirs(OUT, exist_ok=True); idx = np.concatenate([T[k] for k in ('shut', 'all', 'open', 'glass')]).ravel().astype('<u4'); order = {k: len(T[k]) * 3 for k in T}
 with open(f'{OUT}/tongin.bin', 'wb') as fh: fh.write(idx.tobytes()); [fh.write(a.tobytes()) for a in A]
-json.dump(dict(n=N, o=O.tolist(), step=STEP, idx=[order[k] for k in ('all', 'open', 'shut', 'glass')], rooms=[SHEET['at'].get('room' + str(i), [0, 0, 8, 8]) for i in range(8)], sheet=[SHEET['w'], SHEET['h']], goods=GOODS, people=PEOPLE, solid=SOLID), open(f'{OUT}/tongin.json', 'w'), separators=(',', ':')); print(os.path.getsize(f'{OUT}/tongin.bin') // 1024, 'KB', os.path.getsize(f'{OUT}/tongin.json') // 1024, 'KB')
+json.dump(dict(n=N, o=O.tolist(), step=STEP, idx=[order[k] for k in ('shut', 'all', 'open', 'glass')], rooms=[SHEET['at'].get('room' + str(i), [0, 0, 8, 8]) for i in range(8)], sheet=[SHEET['w'], SHEET['h']], goods=GOODS, people=PEOPLE, buyers=BUYERS, solid=SOLID), open(f'{OUT}/tongin.json', 'w'), separators=(',', ':')); print(os.path.getsize(f'{OUT}/tongin.bin') // 1024, 'KB', os.path.getsize(f'{OUT}/tongin.json') // 1024, 'KB')

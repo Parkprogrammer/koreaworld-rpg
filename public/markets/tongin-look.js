@@ -20,17 +20,17 @@ export function material(THREE, U, d) {
   m.name = 'market-tongin'; m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -6; // over the paving of the street (src/street-surfaces.js)
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uMap: U.map, uNight: U.night, uOpen: U.open, uRooms: { value: rooms } });
-    s.vertexShader = 'attribute vec4 aA;attribute vec3 aC;\nvarying vec4 vC;varying vec2 vQ;varying vec3 vW;varying vec3 vWn;varying float vS;flat varying ivec2 vK;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-      {vK=ivec2(aA.xy+.5);vC=vec4(aC,aA.w/255.);vS=aA.z/255.;vWn=normal;vW=(modelMatrix*vec4(transformed,1.)).xyz;bool pic=vK.x==1||vK.x==2||vK.x==3||vK.x==15||(vK.x==17&&vK.y==255);vQ=pic?uv:uv*32.-16.;}`);
-    s.fragmentShader = HEAD + 'uniform sampler2D uMap;uniform float uNight;uniform float uOpen;uniform vec4 uRooms[8];varying vec4 vC;varying vec2 vQ;varying vec3 vW;varying vec3 vWn;varying float vS;flat varying ivec2 vK;\nfloat tSky;vec3 tGlow;\n' + NOISE + ROOM + s.fragmentShader
+    s.vertexShader = 'attribute vec4 aA;attribute vec3 aC;\nvarying vec4 vC;varying vec2 vQ;varying vec3 vW;varying vec3 vWn;varying float vS;varying float vH;flat varying ivec2 vK;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      {vK=ivec2(aA.xy+.5);vC=vec4(aC,aA.w/255.);vS=aA.z/255.;vH=mix(1.,3.4,step(.5,-normal.y));vWn=normal;vW=(modelMatrix*vec4(transformed,1.)).xyz;bool pic=vK.x==1||vK.x==2||vK.x==3||vK.x==15||(vK.x==17&&vK.y==255);vQ=pic?uv:uv*32.-16.;}`);
+    s.fragmentShader = HEAD + 'uniform sampler2D uMap;uniform float uNight;uniform float uOpen;uniform vec4 uRooms[8];varying vec4 vC;varying vec2 vQ;varying vec3 vW;varying vec3 vWn;varying float vS;varying float vH;flat varying ivec2 vK;\nfloat tSky;vec3 tGlow;\n' + NOISE + ROOM + s.fragmentShader
       .replace('#include <map_fragment>', `
       int K=vK.x;float par=float(vK.y)/255.;vec3 col=vC.rgb*vC.rgb*(.3*vC.rgb+.7),wn=normalize(vWn);vec2 q=vQ,fw=fwidth(q);tSky=vS;tGlow=vec3(0.);float rough=.8,metal=0.,alpha=1.;vec3 bump=vec3(0.);
       float dirt=tN(vW.xz*1.7+vW.y*2.3)*.6+tN(vW.xy*6.+vW.z*5.)*.4;
       if(K==T_PIC||K==T_LIT||K==T_BOARD||K==T_LETTERS||(K==T_CLOTH&&vK.y==255)){vec3 tx=texture2D(uMap,q).rgb;
         if(K==T_LETTERS){alpha=smoothstep(.5-max(fwidth(tx.r),.08),.5+max(fwidth(tx.r),.08),tx.r);if(alpha<.02)discard;col=vec3(.86,.88,.86);tGlow=vec3(.9,.95,1.)*uNight*1.5;rough=.5;}
         else{col=tx;
-          if(K==T_LIT)tGlow=tx*(.10+uNight*1.35*par);
-          if(K==T_BOARD&&par>.5){float y=vW.y*16.,f=fwidth(y),r=fract(y)-.5;bump.y=-sign(r)*smoothstep(.0,.5,abs(r))*.9*tFade(f*1.4);col*=1.-.16*smoothstep(.36,.5,abs(r))*tFade(f*1.4);rough=.42;tGlow=tx*uNight*.10;}
+          if(K==T_LIT)tGlow=tx*(.10+uNight*1.35*par*mix(.12,1.,uOpen));
+          if(K==T_BOARD&&par>.5){float y=vW.y*16.,f=fwidth(y),r=fract(y)-.5;bump.y=-sign(r)*smoothstep(.0,.5,abs(r))*.9*tFade(f*1.4);col*=1.-.16*smoothstep(.36,.5,abs(r))*tFade(f*1.4);rough=.42;tGlow=tx*uNight*.10*uOpen;}
           if(K==T_CLOTH){tGlow=tx*tx*(vS*.30*(1.-uNight));rough=.95;}}}
       else if(K==T_MILK){float x=min(q.x,0.);vec2 g=vec2(abs(fract(vW.x*.5)-.5),0.);col=vec3(.78,.82,.84)*(.93+.07*dirt);float day=1.-uNight;if(wn.y<-.05&&par>.5){float o=abs(q.y),l=min(min(abs(o-1.),abs(o-1.7)),min(abs(o-2.3),abs(o-.42)))-.022,s=min(abs(fract(vW.x*.88)-.5)*1.13,9.)-.014;vec2 w=vec2(fw.y,fwidth(vW.x))+.004;float k=max(1.-smoothstep(0.,w.x,l),(1.-smoothstep(0.,w.y,s))*step(.42,o));col=mix(col*mix(vec3(.80,.90,1.),vec3(1.),step(o,.42)),vec3(.07,.05,.04),k*.92);}
         if(wn.y>.05){col=vec3(.36,.42,.42)*(.8+.3*dirt);day=0.;}tGlow=col*(par*1.75*day*uDay()+uNight*.05);tSky=.8;rough=.35;}
@@ -49,7 +49,7 @@ export function material(THREE, U, d) {
       else if(K==T_CLOTH){float w=tN(q*vec2(3.,2.2))+.5*tN(q*vec2(9.,5.));col*=.74+.34*w;bump=vec3(tN(q*4.)-.5,0.,tN(q*4.+9.)-.5)*.7;rough=.9;}
       else if(K==T_STONE){col*=.85+.25*tN(vW.xz*22.+vW.y*22.);}
       if(K!=T_MILK&&K!=T_GLOW&&K!=T_GLASS&&K!=T_ROOM){col*=.90+.16*dirt;if(K!=T_ASPHALT)col*=mix(.68,1.,1.);}
-      float lamp=vC.a*vC.a*1.6;tGlow+=col*vec3(1.,.70,.40)*lamp*uOpen*mix(1.5,1.6,uNight);
+      float lamp=vC.a*vC.a*1.6;tGlow+=col*vec3(1.,.70,.40)*lamp*uOpen*mix(1.5,4.4,uNight);if(K!=T_MILK)tGlow+=col*vec3(1.,.80,.58)*uOpen*uNight*(.18+.18*smoothstep(4.6,1.,vH));
       diffuseColor=vec4(col,alpha);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=metal;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(dot(bump,bump)>0.){vec3 t=normalize(inverseTransformDirection(normal,viewMatrix)+bump*.45);normal=normalize((viewMatrix*vec4(t,0.)).xyz);}')
@@ -57,5 +57,5 @@ export function material(THREE, U, d) {
       .replace('#include <aomap_fragment>', `float ao=mix(tSky,1.,.10);{vec3 i=reflectedLight.indirectDiffuse;i=mix(i,col*dot(i/max(col,vec3(.02)),vec3(.3,.45,.25))*vec3(1.06,1.,.92),.8);reflectedLight.indirectDiffuse=i*ao*2.9;}reflectedLight.indirectSpecular*=min(1.,ao*1.1);reflectedLight.directDiffuse*=smoothstep(.45,1.,tSky);reflectedLight.directSpecular*=smoothstep(.45,1.,tSky);`)
       .replaceAll('uDay()', '1.');
   };
-  m.customProgramCacheKey = () => 'market-tongin-1'; return m;
+  m.customProgramCacheKey = () => 'market-tongin-2'; return m;
 }
