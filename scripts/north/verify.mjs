@@ -39,6 +39,7 @@ import { songgok } from '../../public/app-ext/north-world.js';
 import { sabong } from '../../public/app-ext/north-world.js';
 import { munak } from '../../public/app-ext/north-world.js';
 import { tongchon } from '../../public/app-ext/north-world.js';
+import { raksan } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1538,6 +1539,7 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...songgok,key:'songgok'},
   {...munak,key:'munak'},
   {...tongchon,key:'tongchon'},
+  {...raksan,key:'raksan'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -1897,6 +1899,30 @@ for(const p of heritage) {
   }
   nearby.addExtra(boxes);
   assert(!nearby.push({x,z},.35,y+.5),'blocked view '+[p.key,x,z,y]);
+  if(p.key==='amrokpark'){
+    assert(Math.abs(yaw+134.862*Math.PI/180)<.001);
+    const [far,near]=counts.get(p.key);
+    assert(far<=3200*3&&near>43000*3&&near<46200*3);
+    assert.ok(crowns.has(p.key)&&grassRanges.has(p.key));
+    const sweep=(...pts)=>crossSite(p,nearby,pts);
+    // The landing faces the wheel. Go round either side of the small ride.
+    await sweep([12.521,30.9,.13],[12.521,22.68,.116],[-39.932,22.68,.122],
+      [-39.932,-22,.122],[-39.932,.634,.14],[28.04,.634,.14]);
+    for(const u of [-13.225,1.925,21.693])
+      await sweep([u,22.68,.122],[u,u>10?-4.36:-22,.122]);
+    await sweep([-13.225,.634,.14],[-7.92,.634,.14],[-7.92,-2.724,.149],
+      [-7.92,.634,.14],[1.925,.634,.14],[1.925,-4.663,.153],[21.615,-4.663,.153]);
+    // Four steps up to the safety rail, with a narrow margin on both sides.
+    const a=5.45*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    for(const u of [-1.37,0,1.37]){
+      const step=(v,h)=>[14.3525+c*u-s*v,-13.9514+s*u+c*v,h];
+      await sweep(step(9.661,.153),step(5.257,.832));
+    }
+    for(const [u,v] of [[14.352,-13.951],[-26.008,-12.597],[-24.338,12.273],[12.716,11.878],[-6.72,-6.162]]){
+      const [x,z]=world(p,u,v);
+      assert(nearby.push({x,z},.35,p.y+1.38),'Fairground barrier '+[u,v]);
+    }
+  }
   if(p.key==='samjiyonHotel'){
     assert.equal(scene.getObjectByName('KP Chongbong lamps')?.count,12);
     assert.equal(scene.getObjectByName('KP Chongbong birches')?.count,20);
@@ -5320,6 +5346,49 @@ for(const p of heritage) {
     if(env===undefined)delete game.env;else game.env=env;
     if(weather===undefined)delete game.weather;else game.weather=weather;
     displayHour=saved;
+  }
+}
+// Raksan. Cancel in flight, revisit and pack away the braids in wet weather.
+{
+  const {x,z}=raksan,pos={x:283160.25,z:-505647.7};
+  const name='KP Raksan lane',game=globalThis.__game;
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const weather=game.weather;
+  try{
+    for(let i=0;i<2;i++){
+      await local.prime(x,z,collider);
+      function update(k,mode='clear'){
+        game.weather={mode};
+        local.update(pos,new Map(),collider,()=>({k}));
+      }
+      update('autumn');
+      const row=scene.getObjectByName(name),sea=scene.getObjectByName('KP Raksan shore');
+      assert.ok(row&&sea);
+      const g=row.geometry,h=sea.geometry,c=g.attributes.color;
+      const fall=c.array.slice(),v=c.version;
+      assert.equal(g.drawRange.count,g.index.count);
+      update('autumn','rain');
+      const wet=g.drawRange.count;
+      assert.ok(wet<g.index.count&&h.drawRange.count===h.index.count);
+      update('autumn','storm');
+      assert.equal(g.drawRange.count,wet);
+      update('autumn','snow');
+      assert.ok(g.drawRange.count<wet&&h.drawRange.count<h.index.count);
+      assert.equal(c.version,v);
+      update('spring');
+      assert.equal(g.drawRange.count,wet);
+      assert.equal(c.version,v+1);
+      update('autumn');
+      assert.equal(g.drawRange.count,g.index.count);
+      assert.deepEqual(c.array,fall);
+      await local.prime(0,0,collider);
+      assert.ok(!row.parent&&!sea.parent&&!scene.getObjectByName(name));
+    }
+  }finally{
+    if(weather===undefined)delete game.weather;else game.weather=weather;
   }
 }
 // Tanchon station. Unload while the apron module is in flight, then
