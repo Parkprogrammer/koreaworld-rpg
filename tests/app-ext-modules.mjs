@@ -1185,6 +1185,38 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-myongsasimni-enamel.js', './north-myongsasimni-finish.js']);
   } else if (f === 'public/app-ext/north-myongsasimni-margin.js') {
     assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-myongsasimni-enamel.js', './north-myongsasimni-finish.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-songgok-block.js') {
+    assert.deepEqual(imps, ['./north-homes.js', './north-rajin-masonry.js']);
+  } else if (f === 'public/app-ext/north-songgok-palette.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js']);
+  } else if (f === 'public/app-ext/north-songgok-trees.js') {
+    assert.deepEqual(imps, ['./north-songgok-palette.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-songgok-grove.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-songgok-palette.js', './north-songgok-trees.js']);
+  } else if (f === 'public/app-ext/north-songgok-orchard.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-park-kit.js', './north-songgok-palette.js', './north-songgok-trees.js', './north-songgok-crew.js', './north-songgok-distance.js', './north-songgok-cases.js', './north-songgok-lorry.js', './north-songgok-grove.js']);
+  } else if (f === 'public/app-ext/north-songgok-cases.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-songgok-palette.js']);
+  } else if (f === 'public/app-ext/north-songgok-distance.js') {
+    assert.deepEqual(imps, ['./north-songgok-palette.js', './north-kimchaek-kit.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-songgok-smock.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-arm-poses.js', './north-songgok-palette.js']);
+  } else if (f === 'public/app-ext/north-songgok-picker.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-pedestrian.js', './north-arm-poses.js', './north-songgok-palette.js', './north-songgok-smock.js', './north-songgok-trees.js']);
+  } else if (f === 'public/app-ext/north-songgok-motion.js') {
+    assert.deepEqual(imps, ['./north-pedestrian.js', './north-songgok-palette.js', './north-songgok-cases.js']);
+  } else if (f === 'public/app-ext/north-songgok-crew.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-pedestrian.js', './north-rigid-skin.js', './north-songgok-picker.js', './north-songgok-motion.js']);
+  } else if (f === 'public/app-ext/north-songgok-axles.js') {
+    assert.deepEqual(imps, ['./north-songgok-palette.js']);
+  } else if (f === 'public/app-ext/north-songgok-bonnet.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-songgok-palette.js']);
+  } else if (f === 'public/app-ext/north-songgok-cab.js') {
+    assert.deepEqual(imps, ['./north-songgok-palette.js', './north-moorings.js', './north-songgok-bonnet.js']);
+  } else if (f === 'public/app-ext/north-songgok-flatbed.js') {
+    assert.deepEqual(imps, ['./north-songgok-palette.js', './north-songgok-bonnet.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-songgok-lorry.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-songgok-axles.js', './north-songgok-cab.js', './north-songgok-flatbed.js']);
   } else if (f === 'public/app-ext/north-apple-picker.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
   } else if (f === 'public/app-ext/north-musan-centre.js') {

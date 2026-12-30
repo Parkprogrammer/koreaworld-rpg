@@ -43,14 +43,16 @@ export function createTurnRules(graph, get, agents = []) {
   async function load(id, entry) {
     try {
       const set = listedTiles || await listed();
-      if (!set.has(id) || tiles.get(id) !== entry) return [];
+      if (!set.has(id) || tiles.get(id) !== entry) {
+        entry.ready = [];
+        return entry.ready;
+      }
       const data = await get(id + '.bin', (request ||= visit()).signal);
-      return tiles.get(id) === entry ? decodeTurns(id, data) : [];
+      entry.ready = tiles.get(id) === entry ? decodeTurns(id, data) : [];
+      return entry.ready;
     } catch {
       if (tiles.get(id) === entry) tiles.delete(id);
       return [];
-    } finally {
-      entry.ready = true;
     }
   }
   // The rules of a tile. An unlisted tile has none. A failed request is forgotten, so the next graph asks again.
@@ -63,7 +65,7 @@ export function createTurnRules(graph, get, agents = []) {
     } else {
       tiles.delete(id); tiles.set(id, entry); // last used
     }
-    return entry.rules;
+    return entry.ready || entry.rules;
   }
   // One signal per visit. Keep it while any pending neighbour is
   // shared with the incoming graph. Detached entries cannot update the cache.
@@ -88,7 +90,7 @@ export function createTurnRules(graph, get, agents = []) {
   function clear() {
     turn++;
     for (const k of own) graph.tb?.delete(k);
-    own = [];
+    own.length = 0;
   }
   return {
     // A new graph outside Seoul: its edges and nodes begin at these indices. Resolves to the number of forbidden turns.
@@ -102,30 +104,75 @@ export function createTurnRules(graph, get, agents = []) {
       const c = v => Math.floor(v / TILE);
       for (let i = c(x0); i <= c(x1); i++) for (let j = c(z0); j <= c(z1); j++) ids.push(i + '_' + j);
       if (loading) prune(ids);
-      const pending = ids.map(rulesOf);
-      // Refresh all four neighbours before evicting: the oldest can still be in range.
-      while (tiles.size > KEEP) tiles.delete(tiles.keys().next().value);
       loading = true;
-      const packs = await Promise.all(pending);
+      const rules = [];
+      let pending;
+      function apply() {
+        pending = null;
+        if (now !== turn) return;
+        // Two tiles can name the same junction. Recheck ways in and out together:
+        // a later tile can invalidate a ban that was safe on its own.
+        let fixed;
+        if (graph.tb?.size > own.length) {
+          const provisional = own.length ? new Set(own) : null;
+          fixed = key => graph.tb.has(key) && !provisional?.has(key);
+        }
+        const { pairs } = resolveTurns(rules, graph, fromEdge, fromNode, fixed);
+        graph.tb ||= new Set();
+        // Only remove restrictions added here, even when another source
+        // already banned the same turn before the first tile arrived.
+        let keep = 0;
+        for (const k of own) {
+          if (pairs.has(k)) own[keep++] = k;
+          else graph.tb.delete(k);
+        }
+        own.length = keep;
+        const before = graph.tb.size;
+        for (const k of pairs) if (!graph.tb.has(k)) {
+          graph.tb.add(k);
+          own.push(k);
+        }
+        if (graph.tb.size > before) chooseAgain(agents, (e, f) => graph.tb.has(e.id * PAIR + f.id));
+      }
+      function collect(pack) {
+        for (const r of pack) {
+          if (r.x >= x0 && r.x <= x1 && r.z >= z0 && r.z <= z1) rules.push(r);
+        }
+      }
+      function receive(pack) {
+        if (now !== turn) return;
+        const before = rules.length;
+        collect(pack);
+        if (rules.length > before) return pending ||= Promise.resolve().then(apply);
+      }
+      // Apply all cached neighbours in one pass. Wait only for uncached tiles.
+      let reads;
+      for (const id of ids) {
+        const pack = rulesOf(id);
+        if (Array.isArray(pack)) collect(pack);
+        else (reads ??= []).push(pack.then(receive));
+      }
+      while (tiles.size > KEEP) tiles.delete(tiles.keys().next().value);
+      if (reads) {
+        if (rules.length) pending = Promise.resolve().then(apply);
+        await Promise.all(reads);
+      } else {
+        // A same-step departure must still cancel an entirely cached visit.
+        await Promise.resolve();
+        if (rules.length) apply();
+      }
       if (now !== turn) return 0;
       loading = false;
       // The last shared neighbour finished. Stop any abandoned reads that
       // were still using its signal, even if the new graph stays for hours.
       if (detached) prune([]);
-      const rules = [];
-      for (const pack of packs) for (const r of pack) {
-        if (r.x >= x0 && r.x <= x1 && r.z >= z0 && r.z <= z1) rules.push(r);
-      }
-      if (!rules.length) return 0;
-      own = [...resolveTurns(rules, graph, fromEdge, fromNode).pairs];
-      graph.tb ||= new Set();
-      for (const k of own) graph.tb.add(k);
-      chooseAgain(agents, (e, f) => graph.tb.has(e.id * PAIR + f.id));
+      else request = null;
       return own.length;
     },
     leave() {
       clear();
       // Retiring and replacing a graph in one step can reuse the same requests.
+      if (!loading && !request) return;
       const retired = turn;
       queueMicrotask(() => { if (retired === turn) prune([]); });
     },

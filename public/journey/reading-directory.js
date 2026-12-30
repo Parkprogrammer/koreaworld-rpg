@@ -1,3 +1,4 @@
+import { routesByLibrary } from './reading-routes.js';
 import { button, element, navigation, openDirectory, select, tr } from './directory-controls.js';
 import { englishSite, provinceLoader } from './heritage-directory-core.js';
 import { initialArea, libraryAreas, libraryFile } from './reading-areas.js';
@@ -39,7 +40,8 @@ function filters(root,dialog,rows,options,en,region) {
   };
   query.placeholder = en?'Library or district':'도서관 이름 또는 시군구';
   query.setAttribute('aria-label',query.placeholder);
-  const areas = new Map(rows.map(r=>[r.area.name,en?r.area.en:r.area.name]));
+  const areas = new Map();
+  for (const {area} of rows) areas.set(area.name,en?area.en:area.name);
   const districts = [...areas].sort((a,b)=>a[1].localeCompare(b[1],en?'en':'ko'));
   const district = select(form,[['',en?'All districts':'모든 시군구'],...districts]);
   const order = select(form,[['near',tr('가까운 순')],['books',en?'Most books':'장서 많은 순'],
@@ -53,20 +55,21 @@ function filters(root,dialog,rows,options,en,region) {
   let busPins, byBus = false, revision = 0;
   const busLabel = en?'Libraries with connecting buses':'연계 버스가 있는 도서관';
   const buses = button(form,busLabel,async()=>{
+    if (!dialog.open || !dialog.contains(form) || buses.disabled) return;
     const current = ++revision;
     buses.disabled = true;
     try {
       if (!busPins) {
         const { pins } = await import('./reading-bus-pins.js');
         if (revision!==current || !dialog.open || !dialog.contains(form)) return;
-        busPins = new Map(pins(region).map(([x,z,id])=>[x+','+z,id]));
+        busPins = routesByLibrary(pins(region));
       }
       buses.textContent = busLabel;
       setBusFilter(!byBus);
     } catch {
       if (revision===current) buses.textContent = tr('다시 시도')+' / '+busLabel;
     } finally {
-      buses.disabled = false;
+      if (revision===current) buses.disabled = false;
     }
   });
   buses.className = 'md-wide';
@@ -79,7 +82,7 @@ function filters(root,dialog,rows,options,en,region) {
     buses.textContent = value ? (en?'Show all libraries':'모든 도서관 보기') : busLabel;
     update();
   }
-  button(form,tr('검색 초기화'),()=>{revision++;form.reset();setBusFilter(false);}).className = 'md-wide';
+  button(form,tr('검색 초기화'),()=>{revision++;buses.disabled=false;form.reset();setBusFilter(false);}).className = 'md-wide';
   const nav = element('div',root,null,'md-bar');
   const prev = button(nav,tr('이전'),()=>{page--;draw();});
   const count = element('output',nav);
@@ -126,7 +129,7 @@ function filters(root,dialog,rows,options,en,region) {
             const { showLibraryBus } = await import('./reading-bus.js');
             if (!dialog.open || !dialog.contains(bus)) return;
             bus.textContent = tr('공공도서관 가는 버스');
-            showLibraryBus(dialog,options,row,busPins.get(row.x+','+row.z),en,lastTrip);
+            showLibraryBus(dialog,options,row,busPins(row),en,lastTrip);
           } catch {
             bus.textContent = tr('다시 시도')+' / '+tr('공공도서관 가는 버스');
           } finally {
@@ -138,16 +141,27 @@ function filters(root,dialog,rows,options,en,region) {
     }
   }
   function update() {
-    matches = selectLibraries(rows,{query:query.value,district:district.value,
+    lastQuery = query.value;
+    matches = selectLibraries(rows,{region,query:query.value,district:district.value,
       seats:Number(seats.value),books:Number(books.value),order:order.value});
-    if (byBus) matches = matches.filter(r=>busPins.has(r.x+','+r.z));
+    if (byBus) matches = matches.filter(r=>busPins(r)!==undefined);
     page = 0;
     draw();
   }
-  query.oninput = district.onchange = order.onchange = seats.onchange = books.onchange = update;
+  // Keep the current cards during IME composition. Browsers can also
+  // send an input event immediately after the committed text.
+  let lastQuery = '';
+  function search() {
+    if (lastQuery !== query.value) update();
+  }
+  query.addEventListener('compositionend',search);
+  query.oninput = event=>{ if (!event.isComposing) search(); };
+  district.onchange = order.onchange = seats.onchange = books.onchange = update;
   draw();
   return ()=>{
     revision++;
+    query.onfocus = null;
+    query.removeEventListener('compositionend',search);
     for (const control of form.querySelectorAll('select,input')) control.onchange = control.oninput = null;
     busPins = null;
     lastTrip.data = lastTrip.row = null;
