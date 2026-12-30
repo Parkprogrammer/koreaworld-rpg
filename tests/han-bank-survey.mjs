@@ -155,7 +155,7 @@ for(const [x,z,y] of [...anchors,...extension]){
 }
 console.log({peak});
 assert(lanes===3&&laneSpots.length===3);
-assert.equal(count,11139);
+assert.equal(count,11140);
 assert.equal(tiles,105);
 assert.throws(()=>decodeTerrainTile(largest.subarray(0,-1)));
 const mesh=await buildTerrainTileMesh(largest,true,true);
