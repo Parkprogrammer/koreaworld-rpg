@@ -119,6 +119,39 @@ function watch(expected){
   g.addEventListener('dispose',()=>disposed[i]++);
   return g;
 }
+// A rider can enter the cabin before the renderer has drawn the body.
+// The first exterior draw may keep the same range, but now owns buffers
+// that the window cut can borrow instead of keeping its private copy.
+{
+  const body=byDistance(prototype.clone(),coarse,build);
+  const group=new T.Group().add(body);
+  const rider=flightView(T,{airRide:{stage:'climb'},camYaw:0,camPitch:0},group,false);
+  rider.apply(camera,new T.Vector3(),.016);
+  const mesh=group.getObjectByName('outer-parts');
+  const first=mesh.geometry;
+  let releases=0;
+  first.addEventListener('dispose',()=>releases++);
+  assert.equal(first.index.count,normal*3);
+  assert.notEqual(first.attributes.position,body.geometry.attributes.position);
+  rider.next();
+  assert.equal(mesh.geometry,first);
+  rider.next();
+  draw(body,coarse.close+1);
+  rider.next();
+  const shared=mesh.geometry;
+  assert.equal(releases,1);
+  for(const key of ['position','normal','color'])
+    assert.equal(shared.attributes[key],body.geometry.attributes[key]);
+  compareIndices(shared,body.geometry,0,coarse.near*3);
+  rider.next();
+  rider.next();
+  draw(body,coarse.close+1);
+  rider.next();
+  assert.equal(mesh.geometry,shared);
+  rider.dispose();
+  assert.equal(releases,1);
+  assert.deepEqual(Object.keys(shared.attributes),[]);
+}
 draw(own,coarse.close+1);
 draw(other,far);
 assert.ok(own.geometry===other.geometry);

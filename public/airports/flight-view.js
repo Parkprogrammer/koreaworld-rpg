@@ -62,7 +62,7 @@ export function flightView(T,st,model,pilot,toast){
   model.add(root);
   // at: 'deck' in the pilot's seat, 'seat' in a passenger seat, 'up' walking about.
   let mode=0,at=pilot?'deck':'seat',seat=null,started=false;
-  let body,glass,wings,screens,display,deck,leaf,wingStart,wingCount;
+  let body,glass,wings,screens,display,deck,leaf,wingStart,wingCount,wingSource;
   let yaw=0,pitch=0,lastYaw=st.camYaw,lastPitch=st.camPitch,lastLook=st.lastMouse;
   let phase=0,sway=0,told=0;
   const plan=(pilot?st.airPilot:st.airRide)?.seats;
@@ -110,6 +110,9 @@ export function flightView(T,st,model,pilot,toast){
       glass=model.getObjectByName('glass');
     }
     const range=body.cabinRange||body.geometry.drawRange;
+    // Before the first exterior draw the cabin needs private vertices.
+    // Reuse the rendered body's buffers even if its LOD didn't change.
+    const source=body.userData.sharedGeo&&range.drawn;
     if(rooms&&!wings) {
       // The exterior has painted windows. Drop the fuselage from this
       // view, retaining the real wings, engines and moving fans.
@@ -124,12 +127,13 @@ export function flightView(T,st,model,pilot,toast){
       wings=new T.Mesh(outerParts(T,body),material);
       wings.name='outer-parts';
       model.add(wings);
-    }else if(rooms&&(wingStart!==range.start||wingCount!==range.count)){
+    }else if(rooms&&(wingStart!==range.start||wingCount!==range.count||wingSource!==source)){
       const previous=wings.geometry;
       wings.geometry=outerParts(T,body);
       previous.dispose();
     }
     if(rooms){
+      wingSource=source;
       wingStart=range.start;
       wingCount=range.count;
     }
