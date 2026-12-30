@@ -77,3 +77,27 @@ test('Sacheon Airport keeps the exact pair of kerbs even when the itinerary is f
   stops[1][3]++;
   assert.equal(legServices(data, rows, from, to, stops, 0)[0].row[2], 98659);
 });
+
+
+test('Cheongju and Gimhae airport searches keep a boardable regional coach ride', async t => {
+  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync(url)));
+  const context = { signal: new AbortController().signal, enN: s => s };
+  for (const [airport, destination] of [
+    ['청주국제공항', '청주고속버스터미널'],
+    ['김해국제공항', '동대구']
+  ]) {
+    const a = data.places[id(airport)], b = data.places[id(destination)];
+    const stops = [
+      [a[0], '시외버스, 추정 위치', 'p', a[1], a[2]],
+      [b[0], '시외버스, 추정 위치', 'p', b[1], b[2]]
+    ];
+    const found = await linkGuide('linkleg', '0', { stops }, context);
+    assert.ok(found.access.results.length, airport + ' search result');
+    const pair = await linkGuide('linkpair', '0', found.access, context);
+    assert.ok(pair.access.services.length, airport + ' boardable service');
+    const saved = await linkGuide('linkadd', '0', pair.access, context);
+    assert.ok(saved.access.stops.length > stops.length, airport + ' boarding pins');
+    assert.equal(saved.access.stops[0][0], airport);
+    assert.equal(saved.access.stops.at(-1)[0], destination);
+  }
+});
