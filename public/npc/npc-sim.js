@@ -4,6 +4,7 @@
 import { createPopulation, decodeCapacity, copySchedule, stateAt, queryLocal, warmLocal, groupOf, ACT, ROLE, NO_CHUNK, ROLE_GROUP, setTerm, setWeekendDow, setLeave, LEAVE_DAY, ROLE_MIX, setShopOff, SHOP_OFF, setKidAcad, KID_ACAD } from './citizen-sim.js';
 import { canPauseForChat, censusTie, sharedHistory } from './citizen-ties.js';
 import { hourSeconds, onlineHour, planOutings, SECONDS_PER_HOUR } from './daily-life.js';
+import { streetStories } from './street-stories.js';
 import { gameNow } from '../lib/game-day.js';
 import { sampleKoPersona } from './ko-personas.js';
 import { isSchoolBreak, dayOfYearMs, kstDate } from '../lib/kr-holidays.js';
@@ -653,6 +654,7 @@ export function create(capBuf, o = {}) {
   // The approach uses a short straight walk. Only reserve it on continuous,
   // unobstructed pavement. Actors further apart can meet as their paths converge.
   const meetings = [];
+  let stories;
   // A short-lived follow-up belongs to this pair, never their display names or actor objects.
   const recent = new Map();
   // Only the local world persists. A network visit has a separate session
@@ -690,6 +692,7 @@ export function create(capBuf, o = {}) {
     // replica ID, and a return to the same room is a new visit.
     const prev = visit++;
     channel = room; instance = community;
+    stories?.reset();
     if (history !== local) history.clear();
     // The feed reports a KST calendar already. Device timestamps are UTC.
     history = nsOn ? sharedHistory(null,0,0) : room !== null ? sharedHistory() : local;
@@ -711,6 +714,7 @@ export function create(capBuf, o = {}) {
     return true;
   }
   function flushStreet() {
+    stories?.flush();
     if (dirtyAt === undefined || raw === undefined) return;
     try {
       // A newer tab or a reset owns the slot now.
@@ -785,7 +789,13 @@ export function create(capBuf, o = {}) {
     if (topic === previous) topic = (topic + 1) % L.c.length;
     if (!follow) m.topic = topic;
     m.first = first;
-    (follow || [L.a[intro], L.b[intro], L.c[topic], L.d[topic]]).forEach((line, j) => {
+    if (!nsOn && channel === null && k !== 'sch' && o.cam && o.toLL) {
+      const day = Math.floor((gameNow() + 9 * 3600000) / 86400000);
+      m.story = (stories ||= streetStories(o)).prepare(first,second,day);
+    }
+    const exchangeLines = m.story ? [L.a[intro], L.b[intro], ...m.story.lines]
+      : follow || [L.a[intro], L.b[intro], L.c[topic], L.d[topic]];
+    exchangeLines.forEach((line, j) => {
       so.say.push({ a: j % 2 ? second : first, s: fill(line, j % 2 ? first : second), t0: so.t + .3 + j * gp, meeting: m });
     });
     so.n[k]++; so.log.push([new Date().toISOString(), (o.hr?.() ?? 12).toFixed(2), a.npc.uuid, a.npc.displayName, b.npc.uuid, b.npc.displayName, k, a.npc.districtShort || '', Math.round(a.x), Math.round(a.z)]);
@@ -869,6 +879,7 @@ export function create(capBuf, o = {}) {
           if (recent.size >= 128) recent.delete(recent.keys().next().value);
           recent.set(m.key, {speaker:m.first.npc.uuid, topic:m.topic, until:so.t + 600});
         }
+        m.story?.complete();
         o.shareNews?.(m.na,m.nb);
         const past = pairHistory(m,'talk');
         if (!m.c && (m.complete || past)) leaveTogether(m,past);
@@ -912,7 +923,7 @@ export function create(capBuf, o = {}) {
     // A familiar corner makes a shared break less awkward. After a real
     // walk, even different errands can start with a few steps together.
     const familiar = m.k === 'fam' || a.activity === 'social_chat' || past?.familiar || past?.talks >= 2;
-    if (!past?.walks && (!familiar || a.activity !== b.activity)) return;
+    if (!m.story?.action && !past?.walks && (!familiar || a.activity !== b.activity)) return;
     if (!samePath(a,b) || !canPauseForChat(a) || !canPauseForChat(b) || a._arc || b._arc) return;
     const s = markLeg(a,b);
     if (!s) return;
