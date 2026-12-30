@@ -74,3 +74,43 @@ assert.equal(firingAt('kiln', 7, Date.now()).phase, firingAt('kiln', 7, Date.now
 const red = heat => glow(heat)[1] / glow(heat)[0];
 assert(red(700) < red(1000) && red(1000) < red(1300) && shine(400) === 0 && shine(1300) === 1);
 console.log('workshops-kr rules: hours, seasons, jars, the round of the kilns [OK]');
+
+// A player's five pots share craft progress with existing work at these halls.
+import { collect, fit, hallFor, halls, initial, limits, patterns, pieceAt, schedule, turn } from '../public/workshops-kr/studio/lesson.js';
+import { readFileSync } from 'node:fs';
+const places = JSON.parse(readFileSync(new URL('../public/data/country/crafts.json', import.meta.url))).places;
+const wheels = places.filter(p => p.at.some(([role]) => role === 'wheel'));
+const kept = {};
+for (const hall of halls) {
+  const place = wheels.find(p => p.name === hall.name);
+  assert.equal(hallFor(place), hall);
+  assert.equal(hallFor({ ...place, ware: null }), undefined);
+  assert(!fit(hall, initial()).ready);
+  assert(fit(hall, hall.shape).ready);
+  for (const [i, n] of hall.shape.entries()) {
+    assert(n >= limits[i][0] && n <= limits[i][1]);
+    const high = hall.shape.with(i, n + 5);
+    assert.deepEqual(fit(hall, high), { worst: i, high: true, ready: false });
+    assert(fit(hall, hall.shape.with(i, n - 4)).ready);
+  }
+  const marks = schedule(hall);
+  assert.equal(marks, KILNS[place.crafts[0]].steps);
+  for (let i = 0; i < marks.length - 1; i++) {
+    const { start, goal, options } = turn(hall, i);
+    assert(options.every(n => n > 0));
+    assert.equal(options.filter(n => start + n === goal).length, 1);
+  }
+  kept[hall.name] = { day: 37 };
+  assert(!collect(kept, hall, initial(), 1, true));
+  assert(!collect(kept, hall, hall.shape, patterns.length, true));
+  assert.equal(pieceAt(kept, hall), null);
+  const draft = [...hall.shape];
+  assert(collect(kept, hall, draft, 1, true));
+  draft[0] = 0;
+  assert.deepEqual(pieceAt(kept, hall).shape, hall.shape);
+  assert(collect(kept, hall, hall.shape, 2, false));
+  assert.equal(kept[hall.name].day, 37);
+  assert.deepEqual(pieceAt(JSON.parse(JSON.stringify(kept)), hall), { shape: hall.shape, pattern: 2, clean: true });
+  assert.equal(pieceAt({ [hall.name]: { vessel: { shape: [null], pattern: -1 } } }, hall), null);
+}
+assert.equal(Object.keys(kept).length, 5);
