@@ -149,6 +149,65 @@ for (const x of [staying, looking, unsure]) {
   assert.equal(x.p.inc, 340);
 }
 
+// A second opinion can be pending longer than a worker remembers the
+// person they meant to ask. Do not leave that search tied to an old ID.
+{
+  const person = worker(0, '판매'), source = worker(1, '사무'), former = worker(2, '사무');
+  const colleague = worker(3, '사무');
+  const lunch = (day, ...guests) => meet([person, ...guests], 24 * day + 12);
+  for (const day of [0, 1, 2, 3]) lunch(day, source);
+  for (const day of [4, 5, 6]) lunch(day, former);
+  assert.equal(person.workChoice.review, former.id);
+  lunch(10, source);
+  const lead = structuredClone(person.workChoice);
+  const [stillKnown, extra] = structuredClone([person, colleague]);
+  for (const day of [11, 12, 13]) meet([stillKnown, extra], 24 * day + 12);
+  assert.ok(relationship(stillKnown, extra.id, 13 * 24 + 12).friend);
+  assert.deepEqual(stillKnown.workChoice, lead, 'keep a remembered adviser');
+  for (let day = 15; day <= 20; day++) lunch(day, worker(day, '판매'));
+  lunch(21, colleague); // Ninth contact displaces the older, weaker tie.
+  assert.equal(relationship(person, former.id, 21 * 24 + 12), null);
+  person.workChoice = readWorkChoice(person.id, packWorkChoice(person));
+  lunch(22, colleague);
+  assert.equal(seeksAdvice(person, colleague, 23 * 24 + 12), false);
+  lunch(23, colleague);
+  const next = 24 * 24 + 12;
+  assert.equal(seeksAdvice(person, colleague, next), true, 'remember the new friend after a real exchange');
+  assert.deepEqual(person.workChoice, { ...lead, review: colleague.id });
+  // Ask the same friend whether the server sees the greeting first or
+  // observes both people only after enough time to talk has passed.
+  for (const seconds of [20, 30, 400]) {
+    const group = structuredClone([person, source, colleague]);
+    const [seeker, , adviser] = group;
+    let conversations = 0;
+    for (let elapsed = 0; elapsed <= 400; elapsed += seconds) {
+      const t = next + elapsed / 3600;
+      for (const m of group) {
+        m.p.stopStart = next;
+        m.p.stopEnd = next + .5;
+        stop(m, t);
+      }
+      const result = runSocialRound(group, { t, onEncounter: considerWork });
+      conversations += result.tieUpdates;
+      if (result.pairs) {
+        assert.equal(seeker.encounter.peer, adviser.id, 'greet the intended adviser at ' + seconds + 's');
+        if (seconds < 400) {
+          assert.equal(conversations, 0);
+          assert.equal(seeker.workChoice.review, adviser.id, 'the hello gives no advice');
+        }
+      }
+    }
+    assert.equal(conversations, 1);
+    assert.deepEqual(seeker.workChoice, { ...lead, review: 'done' });
+  }
+  colleague.p.stopX = 1;
+  lunch(24, source, colleague);
+  assert.equal(person.encounter.peer, colleague.id);
+  assert.deepEqual(person.workChoice, { ...lead, review: 'done' });
+  for (const day of [25, 26, 27]) lunch(day, former);
+  assert.equal(person.workChoice.review, 'done', 'a second opinion remains final');
+}
+
 // No injected lead values. The fourth exchange makes the same suggestion
 // more credible. The fifth can reveal a longer commute or new tension.
 {

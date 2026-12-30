@@ -22,6 +22,8 @@ const songgokBlock=new URL('../../public/app-ext/north-songgok-block.js',import.
 const sabongBlock=new URL('../../public/app-ext/north-sabong-block.js',import.meta.url).href;
 const munakBlock=new URL('../../public/app-ext/north-munak-block.js',import.meta.url).href;
 const tongchonBlock=new URL('../../public/app-ext/north-tongchon-block.js',import.meta.url).href;
+const raksanBlock=new URL('../../public/app-ext/north-raksan-block.js',import.meta.url).href;
+const riverWalls=new URL('../../public/app-ext/north-riverpark-block.js',import.meta.url).href;
 const seafront=new Set(['497,-937','497,-936','498,-936']);
 export function facade(atlas,tx,tz) {
   if((tx===236 || tx===237) && tz===-940)return samjiyon;
@@ -36,6 +38,8 @@ export function facade(atlas,tx,tz) {
   if(tx===487&&tz===-931)return sabongBlock;
   if(tx===-118&&tz===-809)return munakBlock;
   if(tx===161&&tz===-308)return tongchonBlock;
+  if(tx===566&&tz===-1012)return raksanBlock;
+  if(tx===-456&&tz===-565)return riverWalls;
   if(atlas.fronts.some(([x,z])=>x===tx && z===tz))return shops;
   if(tx===-225 && tz===-106)return haeju;
   if(tx===-201 && tz===-316)return jangchon;
@@ -201,6 +205,63 @@ export async function verifyCounters(w,atlas,manifest) {
     };
     await verifyHotel(w,atlas,render,-225,-106,haeju,-112141,-52683.4,18,175);
     await verifyPohang(w,render);
+    {
+      const tx=566,tz=-1012;
+      assert.equal(w.north.walls(tx,tz),raksanBlock);
+      assert.equal(facade(atlas,tx,tz),raksanBlock);
+      const raw=(await w.buildChunk(tx,tz)).raw;
+      const {buildings,roads}=decodeChunk(raw);
+      const house=buildings.find(b=>b.k===2&&b.flags===84&&b.hEst&&
+        b.pts[0]===283209.5&&b.pts[1]===-505715);
+      assert.ok(house);
+      function point(u,v){
+        return roads.some(({pts})=>{
+          for(let i=0;i<pts.length;i+=2){
+            if(Math.hypot(pts[i]-283210-u,pts[i+1]+505700-v)<.05)return true;
+          }
+        });
+      }
+      assert.ok(point(-23.2,-3.3)&&point(24.3,-7.4)&&point(104,-83.7));
+      assert.ok(!point(112.5,-82.6));
+      const dem=await w.buildTerrain(tx>>1,tz>>1);
+      const one=encodeChunk(tx,tz,[house],[]);
+      const near=await render(one,dem,raksanBlock,'near');
+      const mid=await render(one,dem,raksanBlock,'mid');
+      assert.deepEqual(near.wall,mid.wall);
+      assert(!mid.det&&!mid.coll);
+      assert.equal(near.coll.length,1);
+      assert.ok(near.coll[0].win>0&&near.coll[0].proceduralFacade===0);
+      // Tiles and joinery are on the shared lane mesh. The single
+      // building must not allocate a second set in the near worker.
+      assert.ok(!near.det);
+      const pack=near.wall;
+      assert.ok(pack.pos.every(Number.isFinite)&&pack.norm.every(Number.isFinite));
+      assert.ok(pack.idx.length&&pack.idx.every(i=>i*3<pack.pos.length));
+    }
+    {
+      const tx=-456,tz=-565;
+      assert.equal(w.north.walls(tx,tz),riverWalls);
+      assert.equal(facade(atlas,tx,tz),riverWalls);
+      const {buildings}=decodeChunk((await w.buildChunk(tx,tz)).raw);
+      const dem=await w.buildTerrain(tx>>1,tz>>1);
+      for(const [x,z,windows] of [[-227799.8,-282409.91,55],[-227867,-282371.59,20]]){
+        const hall=buildings.find(b=>b.k===2&&b.flags===28&&b.hEst&&
+          Math.hypot(b.pts[0]-x,b.pts[1]-z)<.066);
+        assert.ok(hall);
+        const raw=encodeChunk(tx,tz,[hall],[]);
+        const near=await render(raw,dem,riverWalls,'near');
+        const mid=await render(raw,dem,riverWalls,'mid');
+        assert.deepEqual(near.wall,mid.wall);
+        assert(!mid.det&&!mid.coll);
+        assert.equal(near.coll.length,1);
+        assert.equal(near.coll[0].win,windows);
+        assert.equal(near.coll[0].proceduralFacade,0);
+        for(const pack of [near.wall,near.det]){
+          assert.ok(pack.pos.every(Number.isFinite)&&pack.norm.every(Number.isFinite));
+          assert.ok(pack.idx.length&&pack.idx.every(i=>i*3<pack.pos.length));
+        }
+      }
+    }
     await verifyJangchon(w,atlas,render);
     for(const [tx,tz,rows] of counters) {
       const walls=w.north.walls(tx,tz);
