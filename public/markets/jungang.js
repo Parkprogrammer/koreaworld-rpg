@@ -5,6 +5,7 @@ import { block, crowd, solids } from '../visit/market-table.js';
 import { boxPool } from '../props-ext/box-pool.js';
 import { goodsMaterial } from './kit/sheets.js';
 import { maker } from './kit/build.js';
+import { holdFloor } from './floor.js';
 import { merchants, WORK } from './merchants.js';
 import { bars, frame, nightTables, SEATS, stall, steel, tools } from './jungang-build.js';
 import { BENCHES, CARTS, chance, CORN, HALF, isNight, isOpen, LINE, LONG, midX, POSTS, STAIRS, STALLS, TABLES, TRADE } from './jungang-plan.js';
@@ -17,7 +18,7 @@ const spotOf = (s, r, f) => [s.x + cos(s.yaw) * r + sin(s.yaw) * f, s.z - sin(s.
 export function create(K) {
   const { THREE, L } = K, G = K.G, mat = goodsMaterial(K, SHEETS), men = merchants(K, { prefix: 'jungang', most: 9, calls: null }), folk = crowd(), eat = eating(K, (who, t) => who && men.say(who, t));
   const glass = new THREE.MeshStandardMaterial({ color: 0xeef4f6, transparent: true, opacity: .16, roughness: .08, metalness: 0, side: THREE.DoubleSide, depthWrite: false, name: 'jungang-glass' });
-  let dead = false, still = null, stalls = null, panes = null, unblock = null, untable = null, pool = null, at = null, job = null, slow = 0, shift = '', busy = false, ground = null;
+  let dead = false, still = null, stalls = null, panes = null, unblock = null, unhold = null, untable = null, pool = null, at = null, job = null, slow = 0, shift = '', busy = false, ground = null;
   const y = new Map(), high = (x, z) => ground(x, z), shutNow = (s, h) => s.kind === 'shut' || !(isOpen(h) || isNight(h) && LATE.includes(s.kind));
   const stateOf = h => (isOpen(h) ? 'day' : 'dark') + (isNight(h) ? ' night' : '');
   const box4 = (x, z, yaw, w, d, top) => block([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => [x + cos(yaw) * a + sin(yaw) * b, z - sin(yaw) * a + cos(yaw) * b]), top);
@@ -28,6 +29,8 @@ export function create(K) {
     ground = (x, z) => { const k = Math.round(x * 2) + '/' + Math.round(z * 2); let v = y.get(k); if (v === undefined) { v = K.ground(x, z); if (!Number.isFinite(v)) v = G().heightAt(x, z); y.set(k, v); } return v; };
     const B = bars(); steel(B, high); pool = boxPool(THREE, K.scene); pool.set(KEY, ...B.arrays()); await new Promise(r => setTimeout(r, 0)); if (dead) return;
     const O = { x: midX(-60), y: high(midX(-60), -60), z: -60 }, m = maker(O, SHEETS); frame(m, high); still = m.mesh(THREE, mat); K.scene.add(still); still.name = 'jungang-still';
+    // folding signs, crates and motorbikes of the map keep off the two rows of stalls; the shop fronts of the houses behind stay
+    unhold = holdFloor(K.scene, (x, z, h = 0) => { if (h > 3 || z < -194 || z > 76) return false; const o = abs(x - midX(z)); return o > 3.6 && o < 6.9 && STALLS.some(s => s.side === (x > midX(z) ? 1 : -1) && abs(s.z - z) < 2.1); });
     unblock = solids([
       ...STALLS.map(s => { const q = s.kind === 'gop' || s.kind === 'noodle' ? [0, -.12, 1.0] : [0, 0, 1.0], [x, z] = spotOf(s, 0, q[1]); return box4(x, z, s.yaw, LONG, q[2], high(s.x, s.z) + 1.2); }),
       ...POSTS.flatMap(z => [-1, 1].map(k => { const x = midX(z) + k * HALF; return box4(x, z, 0, .32, .32, high(x, z) + 6); })), ...CARTS.map(c => box4(midX(c.z) + c.o, c.z, 0, 1.1, 2.6, high(midX(c.z), c.z) + 1.1)), ...BENCHES.map(b => box4(b.x + .05, b.z, 0, 1.3, 3.2, high(b.x, b.z) + .45)), box4(CORN.x, CORN.z, 0, 3.4, 1.9, high(CORN.x, CORN.z) + .9),
@@ -96,7 +99,7 @@ export function create(K) {
       men.step(dt, !!stalls && (isOpen(h) || isNight(h))); eat.step(dt);
     },
     dispose() {
-      dead = true; shine(false); job = null; eat.clear(); men.clear(); folk.clear(); unblock?.(); untable?.(); for (const o of [stalls, panes]) if (o) { o.removeFromParent(); o.geometry.dispose(); } if (still) { still.removeFromParent(); still.geometry.dispose(); }
+      dead = true; shine(false); job = null; eat.clear(); men.clear(); folk.clear(); unblock?.(); unhold?.(); untable?.(); for (const o of [stalls, panes]) if (o) { o.removeFromParent(); o.geometry.dispose(); } if (still) { still.removeFromParent(); still.geometry.dispose(); }
       pool?.clear(KEY); pool?.release?.(); glass.dispose(); mat.release(); void job;
     },
   };

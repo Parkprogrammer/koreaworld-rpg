@@ -11,7 +11,7 @@
 //   opening; the traffic graph does not have these streets). The shops along them: ../markets/rows.js. A market that draws its own roof says so with ownRoof() of ../markets/floor.js.
 //   Used by market-arcade-look.js (the roofs), traffic-ext/parked-spots.js and scripts/bake-real-shops.mjs (the ground floors along them are shops wall to wall).
 // How the roofs differ, read by eye from Kakao Map road view inside the markets (Majang 2026-07, Gyeongdong 2025-11, Jungang 2013-03, before its roof is
-//   rebuilt, Tongin 2013-11). Yeongcheon after photos of the city magazine under its roof (2023-09). arch: a barrel vault instead of a folded one. side, crown and steel: colours, linear. slats: a screen of slats between the posts
+//   rebuilt, Tongin 2013-11). Yeongcheon after photos of the city magazine under its roof (2023-09). arch: a barrel vault instead of a folded one. side, crown, wing (the lower awning sheets) and steel: colours, linear. slats: a screen of slats between the posts
 //   over the shop signs, one colour each from the top. The other markets have no road view under their roof and keep the plain milky sheets (추정).
 const GREY = [.2, .22, .23], CLEAR = [.74, .78, .8], RAINBOW = [[.62, .4, .02], [.45, .03, .03], [.03, .2, .07], [.02, .08, .38], GREY];
 export const LOOKS = {
@@ -20,7 +20,7 @@ export const LOOKS = {
   slats: { arch: 1, side: [.66, .61, .5], crown: CLEAR, steel: GREY, slats: [GREY, GREY, GREY, GREY, GREY] },
   cream: { arch: 1, side: [.66, .61, .5], crown: CLEAR, steel: [.12, .13, .14] },
   white: { arch: 1, side: [.68, .71, .72], crown: CLEAR, steel: [.55, .56, .55], slats: RAINBOW },
-  rust: { side: [.52, .48, .4], crown: CLEAR, steel: [.26, .022, .03] },
+  rust: { side: [.52, .48, .4], wing: [.52, .48, .4], crown: CLEAR, steel: [.26, .022, .03] },
   arch: { arch: 1 },
   ribs: { arch: 1, side: [.3, .32, .33], crown: CLEAR, steel: [.2, .21, .22] },
   film: { arch: 1, side: [.74, .75, .73], crown: [.8, .82, .82], steel: [.5, .51, .5] },
