@@ -38,13 +38,23 @@ export function decode(raw, distantOnly = false) {
     const start = o;
     o += v * (3 * 3 + 3 * 2);
     const Index = v < 65536 ? Uint16Array : Uint32Array;
-    const indices = new Index(t * 3), end = o + t * 9;
-    unpackDeltas(raw, o, indices, 3);
-    o = start;
+    const end = o + t * 9;
     let selected, idx, count = v;
-    if (distantOnly && m.near) {
-      const far = indices.subarray(m.near * 3), remap = new Index(v);
-      selected = new Index(v);
+    if (distantOnly && m.near && m.near === t) {
+      // Some moving parts have no distant triangles. Keep the part and
+      // its transform, but skip every stream in this mesh.
+      count = 0;
+      idx = new Uint16Array(0);
+    } else if (distantOnly && m.near) {
+      // Before coordinates are decoded, reuse their scratch space for
+      // both the source indices and the one-based compact vertex IDs.
+      const n = t * 3;
+      const work = new Index(scratch.buffer);
+      const indices = n + v <= work.length ? work.subarray(0, n) : new Index(n);
+      const remap = work.subarray(work.length - v).fill(0);
+      unpackDeltas(raw, o, indices, 3);
+      const far = indices.subarray(m.near * 3);
+      selected = new Index(Math.min(v, far.length));
       count = 0;
       for (let i = 0; i < far.length; i++) {
         const source = far[i];
@@ -55,13 +65,18 @@ export function decode(raw, distantOnly = false) {
         far[i] = remap[source] - 1;
       }
       idx = count < 65536 ? Uint16Array.from(far) : Uint32Array.from(far);
-    } else idx = indices;
+    } else {
+      idx = new Index(t * 3);
+      unpackDeltas(raw, o, idx, 3);
+    }
+    o = start;
+    const vertices = count ? v : 0;
     const pos = new Float32Array(count * 3), norm = new Float32Array(count * 3), col = new Float32Array(count * 3);
     for (let k = 0; k < 3; k++) {
-      const q = ints(v, 3);
+      const q = ints(vertices, 3);
       for (let i = 0; i < count; i++) pos[i * 3 + k] = lo[k] + size[k] * q[selected ? selected[i] : i] / 65535;
     }
-    const a = ints(v, 2), b = ints(v, 2, v), c = ints(v, 2, 2 * v);
+    const a = ints(vertices, 2), b = ints(vertices, 2, vertices), c = ints(vertices, 2, 2 * vertices);
     for (let i = 0; i < count; i++) {
       const source = selected ? selected[i] : i;
       let x = a[source] / 1023, y = b[source] / 1023; const z = 1 - Math.abs(x) - Math.abs(y);
