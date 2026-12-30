@@ -34,13 +34,18 @@ function initialize(worker, pack) {
   // Keep ordinary arrays if a future network outgrows 16-bit stop IDs.
   const transfer = [positions.buffer, shifts.buffer];
   let calls, shared, cursor = 0;
+  // Short rural lists cost less to clone than to describe with another view.
+  const minimum = 16;
+  let size = 0, offset = 0;
   if (pack.stops.length <= 65536) {
     // A short working can share its parent's calls. Only copy a common
     // column if its views cover a continuous range starting at zero.
     shared = pack.routes[0]?.stops.buffer;
     if (!(shared instanceof ArrayBuffer)) shared = null;
     let total = 0, bytes = 0;
-    for (const { stops } of pack.routes) {
+    for (const { stops, departures, previousDepartures } of pack.routes) {
+      if (departures?.length >= minimum) size += departures.length;
+      if (previousDepartures !== departures && previousDepartures?.length >= minimum) size += previousDepartures.length;
       total += stops.length;
       if (!shared) continue;
       if (!(stops instanceof Uint16Array) || stops.buffer !== shared || stops.byteOffset > bytes) shared = null;
@@ -48,6 +53,20 @@ function initialize(worker, pack) {
     }
     calls = shared ? new Uint16Array(shared.slice(0, bytes)) : new Uint16Array(total);
     transfer.push(calls.buffer);
+  }
+  // Long lists share one private buffer. A fallback can still read the
+  // original arrays if a worker stops after taking ownership.
+  const minutes = size ? new Uint16Array(size) : null;
+  if (minutes) transfer.push(minutes.buffer);
+  function timetable(values) {
+    if (!minutes || values.length < minimum) return values;
+    const start = offset;
+    for (let i = 0; i < values.length; i++) {
+      const t = values[i];
+      if (!Number.isInteger(t) || t < 0 || t >= 2880) throw new RangeError('Invalid regional service departures');
+      minutes[offset++] = t;
+    }
+    return minutes.subarray(start, offset);
   }
   const routes = pack.routes.map(route => {
     let stops = route.stops;
@@ -63,12 +82,12 @@ function initialize(worker, pack) {
     // of timings without cloning absent schedules or repeating today's runs.
     const line = { areaId: route.areaId !== pack.id, stops, kind: route.kind };
     if (route.orderEstimated) line.orderEstimated = true;
-    if (route.departures != null) line.departures = route.departures;
+    if (route.departures != null) line.departures = timetable(route.departures);
     if (route.departuresEstimated) line.departuresEstimated = true;
     if (route.offsets != null) line.offsets = route.offsets;
     if (route.offsetsEstimated) line.offsetsEstimated = true;
     if (route.previousDepartures != null && route.previousDepartures !== route.departures) {
-      line.previousDepartures = route.previousDepartures;
+      line.previousDepartures = timetable(route.previousDepartures);
     }
     if (route.previousEstimated != null) line.previousEstimated = route.previousEstimated;
     if (route.nextDepartures != null) line.nextDepartures = route.nextDepartures;

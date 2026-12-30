@@ -72,3 +72,14 @@ test('equal-distance hub candidates across grid cells preserve the original cell
   const hits = findStops(pack, { x: 0, z: 0 }, 'Hillside', s => s, match);
   assert.deepEqual(hits.map(([s]) => s.id), ['k1', 'k3', 'k4', 'k5']);
 });
+
+test('initials preserve overlapping matches, spaces, digits and long repeated prefixes', () => {
+  assert.ok(match('가 가 가 나', 'ㄱㄱㄴ'));
+  assert.ok(match('A-강릉역 2번', 'a-ㄱㄹㅇ2ㅂ'));
+  assert.ok(!match('강릉역', 'ㄱㄹㅇ2'));
+  for (const n of [30, 31, 32, 100]) {
+    const name = '가'.repeat(n + 3) + '나';
+    assert.ok(match(name, 'ㄱ'.repeat(n) + 'ㄴ'));
+    assert.ok(!match(name, 'ㄱ'.repeat(n) + 'ㄷ'));
+  }
+});
