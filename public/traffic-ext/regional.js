@@ -1568,7 +1568,7 @@ export function regionalWays(ways) {
 // lane and signal rules and keep a private scratch object for phase readings.
 export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, agents, laneCount, laneOffset, stopRem, turnOf, usesKerbLane, laneFits, chooseNextEdge, signalPhaseState, throughEnd, unseen, corridorOffset, getData }) {
   const { nodes, edges, lights, edgeBuckets } = graph, _sigOut = {}, survey = getData ? createSignalPacks((f, signal) => getData('data/regional-signals/' + f, signal)) : null;
-  const turns = getData && createTurnRules(graph, f => getData('data/regional-turns/' + f), agents); // 회전 금지 (OSM), graph.tb에 넣는다
+  const turns = getData && createTurnRules(graph, (f, signal) => getData('data/regional-turns/' + f, signal), agents); // 회전 금지 (OSM), graph.tb에 넣는다
   let signals = null; // what the last street graph took from the survey
   // Posted speed limits outside Seoul (speed-survey/packs.js): the module and its tiles are asked for with the first regional graph,
   // which waits for them a second at most. After that the estimate serves and a later arrival rebuilds the graph (late).
