@@ -134,6 +134,8 @@ assert.deepEqual(sharedHistory(ends,start+132).save(start+132),ends);
   assert.deepEqual(old.rows,[[a,b,[],[start+3*D,park,2]]],'no old words, dates of prior talks or topics');
   const loaded = sharedHistory(old,start+11*D);
   old.rows[0][3][2] = 0;
+  assert.ok(loaded.activeAt(start + 30*D));
+  assert.ok(!loaded.activeAt(start + 31*D));
   assert.equal(loaded.recall(b,a,start+11*D,park),null);
   for (const id of [a,b]) {
     assert.equal(loaded.hasFriend(id,start+11*D),true);

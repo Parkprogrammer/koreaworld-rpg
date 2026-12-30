@@ -151,14 +151,16 @@ function consider(m, peer, t, advice) {
   if (t <= m.workChoice?.at) return;
   const prev = activeWorkChoice(m, t);
   if (prev?.stage === 'seek' && prev.peer !== peer.id) {
-    if (preference(m, t) === 'stay' && peer.workSample?.field === prev.field) return;
+    const sameField = peer.workSample?.field === prev.field;
+    if (sameField && preference(m, t) === 'stay') return;
     // A different friend in the field can offer one second opinion. Their
     // commute or change of job cannot invalidate the original opportunity.
     if (prev.review === peer.id) {
-      prev.review = 'done';
+      if (advice > 0 && sameField) prev.review = 'done';
+      else if (advice <= 0 || peer.workSample) delete prev.review;
       return;
     }
-    if (peer.workSample?.field === prev.field) {
+    if (sameField) {
       if (advice > 0 && !prev.review) prev.review = peer.id;
       return;
     }

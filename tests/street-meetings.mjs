@@ -1,11 +1,60 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { interest, describe } from '../public/npc/neighbor-voice.js';
+import { censusTie, tieCandidates } from '../public/npc/citizen-ties.js';
 import { censusCitizen, create } from '../public/npc/npc-sim.js';
 import { censusRow, dayRows, HOME, OUT, LEAVE, WORK } from '../public/npc/population-clock.js';
 import { hashString } from '../public/npc/core.js';
 import { canPauseAlone, pauseAtWaypoint } from '../public/npc/walking.js';
 import { addDays, realKey, setGameDay } from '../public/lib/game-day.js';
+
+// Compare the compact scan against the original double loop. Candidate
+// order matters when the last conversation slot could go to either pair.
+{
+  const roster = Array.from({length:128},(_,i)=>({npc:{sim:{
+    pop:'census',agent:i+1,household_id:i%3 ? 4+(i>>2) : 0,
+    school_id:i%4 ? '' : 's'+(i%12),workplace_id:i%5 ? 0 : 3+i%10,
+    home_building_id:i%2 ? i%30 : i+20
+  }}}));
+  const match = (L,pick,tie) => {
+    const out = [];
+    for (let i=0; i<L.length; i++) for (let j=i+1; j<L.length; j++) {
+      if (pick && (j=pick(i))===L.length) break;
+      const k=tie(L[i].npc.sim,L[j].npc.sim);
+      if (k) out.push([i,j,k]);
+    }
+    return out;
+  };
+  const check = (L,tie) => {
+    const next=tieCandidates(L);
+    assert.ok(next);
+    let tested = 0;
+    const indexed = match(L,next,(a,b)=>{ tested++; return tie(a,b); });
+    assert.deepEqual(indexed,match(L,null,tie));
+    // Only pairs with at least one shared ID, including a possible
+    // duplicate of the same agent, should reach the actual tie check.
+    assert.ok(tested <= indexed.length+1);
+  };
+  check(roster,censusTie);
+  roster.reverse();
+  Object.assign(roster[7].npc.sim,roster[8].npc.sim);
+  check(roster,censusTie);
+  assert.equal(tieCandidates(roster.slice(0,40)),undefined);
+  const feed = roster.map((_,i)=>({npc:{sim:{agent:i>>1,replica:i%2,nsim:true}}}));
+  check(feed,(a,b)=>a.agent===b.agent && (a.replica>>1)===(b.replica>>1));
+  assert.equal(tieCandidates(feed.concat(roster)),undefined);
+  for (const a of roster) a.npc.sim.home_building_id = 1;
+  assert.equal(tieCandidates(roster),undefined);
+}
+
+// Place does not decide intent. A resident's disagreement is never evidence
+// about the player, even if the two also know one another at work.
+for (const q of ['직장 친구랑 싸웠어요?', 'Did you have a fight at work?', '우리 동네에서 다퉜어요?'])
+  assert.equal(interest(q),'strain',q);
+for (const q of ['우리 싸웠어요?', '저랑 다퉜나요?', '우리 둘은 친구예요?', 'Did we have a fight?',
+  'Did you argue with me at work?', 'Are you my friend?']) assert.equal(interest(q),undefined,q);
+assert.equal(interest('친구가 이직을 권했어요?'),'career');
+assert.equal(interest('Did you make a friend here?'),'company');
 
 const raw = fs.readFileSync('public/data/citizens/capacity.bin');
 const sim = create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), { econ: false });
@@ -77,7 +126,11 @@ sim.tick([e, f], .6);
 assert.ok(!e._cp && f.x === 30 && f.st, 'a seated person is not reassigned to a companion');
 const [g, h] = pair(30);
 g._sj = h._sj = 0;
+sim.so.log.length = 5000;
 sim.tick([g, h], .6);
+assert.equal(sim.so.log.length, 5000, 'walks share the same log cap as conversations');
+assert.match(sim.so.log.at(-1)[6], /_walk$/);
+sim.so.log.length = 0;
 assert.equal(g._cp, h);
 sim.tick([g, h], 14);
 assert.equal(sim.so.say.length, 2);

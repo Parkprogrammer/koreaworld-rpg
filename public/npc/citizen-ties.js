@@ -95,6 +95,47 @@ export function censusTie(a, b) {
   return a.home_building_id > 0 && a.home_building_id === b.home_building_id ? 'nb' : 0;
 }
 
+// Skip pairs without a shared census ID or a common server household.
+// Each column links a citizen to the next matching ID in street order.
+// Consume rows from left to right so each column is merged in that same
+// order, even for people who share several IDs. Retain only array offsets.
+const censusKeys = ['household_id','school_id','workplace_id','home_building_id'];
+const serverKeys = ['agent'];
+export function tieCandidates(actors) {
+  const n = actors.length;
+  // Small groups cost less to compare directly.
+  if (n < 64 || n > 1024) return;
+  const a = actors[0].npc.sim, census = a.pop === 'census';
+  if (!census && !a.nsim) return;
+  const fields = census ? censusKeys : serverKeys;
+  const next = new Uint16Array(n*fields.length).fill(n);
+  const heads = new Map();
+  for (let k = 0; k < fields.length; k++) {
+    heads.clear();
+    const key = fields[k];
+    let links = 0;
+    for (let i = n-1; i >= 0; i--) {
+      const p = actors[i].npc.sim;
+      if (!k && (census ? p.pop !== 'census' : !p.nsim || p.pop === 'census')) return;
+      const id = p[key];
+      if (census && (key === 'school_id' ? !id : !(id > 0))) continue;
+      const j = heads.get(id);
+      if (j !== undefined) {
+        // The ordinary pass also handles a densely shared site.
+        if (++links * 4 > 3*n) return;
+        next[k*n+i] = j;
+      }
+      heads.set(id,i);
+    }
+  }
+  return i => {
+    const j = census ? Math.min(next[i],next[n+i],next[2*n+i],next[3*n+i]) : next[i];
+    if (j < n) for (let k = i; k < next.length; k += n)
+      if (next[k] === j) next[k] = next[k-i+j];
+    return j;
+  };
+}
+
 const known = new Set(['fam','sch','cow','colleague','friend']);
 export const tipKind = kind => known.has(kind) ? kind : 'nb';
 
@@ -146,6 +187,9 @@ const pair = (a,b) => a < b ? a + '|' + b : b + '|' + a;
 export function sharedHistory(saved, now, utcOffset = 9) {
   const day = t => Math.floor((t / HOUR + utcOffset) / 24);
   const pairs = new Map(), contacts = new Map();
+  // An upper bound avoids building a visible roster after every link
+  // has expired. Individual lookups still check their actual dates.
+  let latestExpiry = 0;
   // One optional v1 row field [last encounter, square, depth]. A group
   // greeting (0) is recognition, not a private conversation (1 or 2).
   const live = (link,at) => link && at >= link[0] && at - link[0] < (link[2] === 2 ? 4*WEEK : WEEK);
@@ -161,6 +205,7 @@ export function sharedHistory(saved, now, utcOffset = 9) {
     }
   }
   function put(key,events,link) {
+    if (link) latestExpiry = Math.max(latestExpiry,link[0] + (link[2] === 2 ? 4*WEEK : WEEK));
     if (!!link !== !!pairs.get(key)?.link) index(key,!!link);
     pairs.delete(key);
     pairs.set(key,{events,link});
@@ -269,6 +314,7 @@ export function sharedHistory(saved, now, utcOffset = 9) {
     return false;
   }
   return {record,recall,save,introduce,recognize,hasFriend,
-    get hasContacts() { return contacts.size > 0; }, peers:id => contacts.get(id)?.values(),
-    clear() { pairs.clear(); contacts.clear(); }};
+    get hasContacts() { return contacts.size > 0; }, activeAt:at => at < latestExpiry,
+    peers:id => contacts.get(id)?.values(),
+    clear() { pairs.clear(); contacts.clear(); latestExpiry = 0; }};
 }

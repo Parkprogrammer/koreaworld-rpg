@@ -57,6 +57,31 @@ c.observedAt = at(2);
 c.mood = -0.4;
 assert.equal(bonus(), 0);
 
+// An unavailable introducer cannot change anyone's ranking. Even a
+// willing one cannot displace a close friend or speak for a reluctant guest.
+for (const situation of ['far', 'rushed', 'friends', 'declined']) {
+  const legs = [[1, 3], [2, 3]];
+  if (situation === 'friends') legs.push([1, 3], [2, 3], [1, 3], [2, 3]);
+  const ms = await init(legs), day = legs.length;
+  const patches = {
+    far: { 2: { stopX: -338 }, 3: { stopX: -342 } },
+    rushed: { 3: { stopEnd: at(day) + 3 / 60 } },
+    declined: { 2: { stopX: -338 }, 3: { stopX: -340, stopZ: 285 } },
+  };
+  await visit(ms, day, abc, patches[situation]);
+  const [a, b, c] = keys.map(k => ms.hot.get(k));
+  if (situation === 'declined') {
+    a.psyche.traits.openness = a.psyche.traits.agreeableness = 1;
+    b.psyche.traits.openness = b.psyche.traits.agreeableness = 0;
+    b.psyche.lonely = false;
+  }
+  assert.equal(circleScore(ms.hot, a, b, at(day)) > 0, ['friends', 'declined'].includes(situation));
+  const r = choose(ms, day);
+  assert.equal(r.pairs, 1, situation);
+  assert.equal(c.encounter.at, at(day), situation);
+  assert.equal(relationship(a, b.id, at(day)), null, situation);
+}
+
 // Two strained conversations erase both support ties. After cooling off,
 // neither participant is a stranger who could benefit from an introduction.
 {
@@ -93,12 +118,13 @@ assert.equal(bonus(), 0);
   assert.equal(relationship(a, b.id, at(4)).last, at(1));
 }
 
-// The common acquaintance is three cells away. Without an introduction
-// the first person goes to their acquaintance. With it the two strangers
-// choose each other. Only that second history leads to a group tomorrow.
-for (const introduce of [false, true]) {
+// In an idle 40 m square the visitors are at most one 20 m cell apart
+// on each axis. Check both ends of that range and the wider street case.
+// Only the history with an introduction leads to a group tomorrow.
+for (const [dx, dz] of [[0, 0], [1, 1], [3, 0]]) for (const introduce of [false, true]) {
   const ms = await init([[1, 3], [2, 3]]);
-  await visit(ms, 2, abc, { 3: { stopX: -338 } });
+  await visit(ms, 2, abc, { 3: { stopX: -341 + dx, stopZ: 282 + dz } });
+  const before = saveBonds(ms.hot.get(id(3)));
   const r = introduce ? choose(ms, 2) : runSocialRound(ms.hot, {
     t: at(2), maxPairs: 2, seed: 9, eps: 2,
     onEncounter: (a, b, t) => meetNeighbors(ms.hot, a, b, t),
@@ -106,8 +132,13 @@ for (const introduce of [false, true]) {
   assert.equal(r.pairs, 1);
   assert.equal(ms.hot.get(id(1)).encounter.peer, introduce ? id(2) : id(3));
   assert.ok(keys.every(k => !ms.hot.get(k).circle));
+  if (introduce) assert.deepEqual(saveBonds(ms.hot.get(id(3))), before);
   await visit(ms, 3);
   assert.equal(choose(ms, 3).gatherings ?? 0, Number(introduce));
+  if (introduce) {
+    await visit(ms, 4);
+    assert.equal(choose(ms, 4).reunions, 1);
+  }
 }
 
 // Restoring just one member cannot hold a live break open. All three

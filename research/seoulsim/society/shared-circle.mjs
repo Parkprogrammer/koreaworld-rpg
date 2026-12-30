@@ -68,13 +68,16 @@ function host(hot, a, b, t) {
   return best;
 }
 
-export function circleScore(hot, a, b, t) {
+export function circleScore(hot, a, b, t, includeHost = false) {
   if (!a.bonds || !b.bonds) return 0;
   if (includes(a, b.id) && includes(b, a.id) && remembersCircle(a, t) && remembersCircle(b, t)) return 0.10;
-  if (a.ties[b.id] || b.ties[a.id] || !host(hot, a, b, t)) return 0;
+  if (a.ties[b.id] || b.ties[a.id]) return 0;
+  const c = host(hot, a, b, t);
+  if (!c) return 0;
   // A rupture can remove both support ties. Let them reconnect on their
   // own terms while either still remembers the other.
-  return relationship(a, b.id, t) || relationship(b, a.id, t) ? 0 : 0.24;
+  if (relationship(a, b.id, t) || relationship(b, a.id, t)) return 0;
+  return includeHost ? { score: 0.24, via: c.id } : 0.24;
 }
 
 export function meetNeighbors(hot, a, b, t) {

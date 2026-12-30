@@ -733,7 +733,7 @@ export class MindService {
     const res = runSocialRound(this.hot, {
       t: cleanT,
       allowShared: current,
-      circleScore: (a, b, t) => circleScore(this.hot, a, b, t),
+      circleScore: (a, b, t) => circleScore(this.hot, a, b, t, true),
       onEncounter: (a, b, t) => {
         considerWork(a, b, t);
         const group = meetNeighbors(this.hot, a, b, t);

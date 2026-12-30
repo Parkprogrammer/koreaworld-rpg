@@ -265,7 +265,7 @@ export function createNpcManager(
     const ms = new MemoryStream({ maxMemories: 48 }), now = Date.now(), an = n.anchors, h = npkTrait(n)[0], home = homeWords(n);
     for (const [tpl, dt, imp, k] of ui.mi) if (an[k]) addMem(ms, fmtTpl(tpl, [k === 'home' ? home.hl : an[k].label, home.housing_type, n.family_type, n.occupation, h]), now - dt, imp, an[k].lat, an[k].lon, [an[k].label]);
     for (const [u, k] of (n.rel || []).slice(0, 2)) { const o = findNpc(u); o && addMem(ms, fmtTpl(ui.rl[k], [o.displayName, (k === 'c' ? an.work : k === 'n' ? an.home : an.leisure)?.label || an.home.label]), now - 9e5, .7, null, null, ['rel']); }
-    for (const e of saved[n.uuid]?.m || []) addMem(ms, ...e);
+    if (!n.sim?.nsim) for (const e of saved[n.uuid]?.m || []) addMem(ms, ...e);
     if (memMap.size >= 512) memMap.delete(memMap.keys().next().value);
     return memMap.set(n.uuid, ms), ms;
   })();
@@ -416,12 +416,13 @@ export function createNpcManager(
   // 플레이어와의 기억 저장 (localStorage): 시민별 최근 기억 10개, 호감도, 대화 8줄. 최근 40명까지.
   const memKey = KEY + '.mem', saved = ldJ(memKey, {});
   const saveMem = n => {
+    if (n.sim?.nsim) return;
     const ms = memMap.get(n.uuid); if (!ms) return;
-    saved[n.uuid] = { bond: saved[n.uuid]?.bond, walkOffer: saved[n.uuid]?.walkOffer, walkHello: saved[n.uuid]?.walkHello, strollSeen: saved[n.uuid]?.strollSeen, sharedSeen: saved[n.uuid]?.sharedSeen, m: ms.entries.filter(e => e.tags.includes('p')).slice(-10).map(e => [e.text, e.timestamp, e.importance, e.lat, e.lon, e.tags]), a: pAff.get(n.uuid) || 0, c: (chatMap.get(n.uuid) || []).filter(m => !m.visiting).slice(-8).map(({ r, t, g }) => ({ r, t, g })), t: Date.now() };
+    saved[n.uuid] = { bond: saved[n.uuid]?.bond, walkOffer: saved[n.uuid]?.walkOffer, walkHello: saved[n.uuid]?.walkHello, strollSeen: saved[n.uuid]?.strollSeen, sharedSeen: saved[n.uuid]?.sharedSeen, m: ms.entries.filter(e => e.tags.includes('p')).slice(-10).map(e => [e.text, e.timestamp, e.importance, e.lat, e.lon, e.tags]), a: pAff.get(n.uuid) || 0, c: (chatMap.get(n.uuid) || []).slice(-8).map(({ r, t, g }) => ({ r, t, g })), t: Date.now() };
     for (const u of Object.keys(saved).sort((a, b) => saved[b].t - saved[a].t).slice(40)) delete saved[u];
     svJ(memKey, saved);
   };
-  for (const [u, v] of Object.entries(saved)) { pAff.set(u, v.a || 0); chatMap.set(u, (v.c || []).map(m => ({ ...m, o: 1 }))); }
+  for (const [u, v] of Object.entries(saved)) if (!u.startsWith('nsim:')) { pAff.set(u, v.a || 0); chatMap.set(u, (v.c || []).map(m => ({ ...m, o: 1 }))); }
 
   // 서랍 UI와 시민으로 살아보기는 public/npc/npc-ui.js (번들 밖). 불러오기 전에는 그리지 않고, 여는 요청은 불러온 뒤 처리한다.
   let ux = null, uxP = null, cancelUI;
@@ -1158,6 +1159,7 @@ export function createNpcManager(
   }
   addEventListener('koop:act',rememberSupport);
   const seenKey = KEY + '.seen', seen = ldJ(seenKey, {});
+  let visitSeen;
   // 시민들이 기억하는 '나'는 지금 깃든 몸이다 (public/god/body.js). 몸이 바뀌면 호감, 대화, 함께한 기억, 낯익음을 그 몸의 것으로 다시 읽는다.
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
   function changeBody() {
@@ -1197,16 +1199,20 @@ export function createNpcManager(
     for (const k of Object.keys(saved)) delete saved[k]; Object.assign(saved, ldJ(memKey, {}));
     for (const k of Object.keys(seen)) delete seen[k]; Object.assign(seen, ldJ(seenKey, {}));
     for (const k of Object.keys(deeds)) delete deeds[k]; Object.assign(deeds, ldJ(deedKey, {})); for (const k of Object.keys(rep)) delete rep[k]; Object.assign(rep, ldJ(repKey, {})); /* 내가 한 일과 동네 소문도 몸마다 */
-    pAff.clear(); chatMap.clear(); memMap.clear();
-    for (const [u, v] of Object.entries(saved)) { pAff.set(u, v.a || 0); chatMap.set(u, (v.c || []).map(m => ({ ...m, o: 1 }))); }
+    pAff.clear(); chatMap.clear(); memMap.clear(); visitSeen = null;
+    for (const [u, v] of Object.entries(saved)) if (!u.startsWith('nsim:')) { pAff.set(u, v.a || 0); chatMap.set(u, (v.c || []).map(m => ({ ...m, o: 1 }))); }
     restoreFamiliarity();
     wanted.clear(); // 수배는 일을 저지른 몸의 것이다. 다른 몸으로 옮기면 경찰이 쫓을 사람이 아니다 (떠난 몸의 수배 기록은 아직 남기지 않는다)
   }
   addEventListener('koop:body', changeBody);
-  const svSeen = () => { const ks = Object.keys(seen); if (ks.length > 300) for (const u of ks.sort((a, b) => seen[a][1] - seen[b][1]).slice(0, ks.length - 300)) delete seen[u]; svJ(seenKey, seen); };
+  const svSeen = entries => {
+    const ks = Object.keys(entries);
+    if (ks.length > 300) for (const u of ks.sort((a,b) => entries[a][1]-entries[b][1]).slice(0,ks.length-300)) delete entries[u];
+    if (entries === seen) svJ(seenKey, seen);
+  };
   function restoreFamiliarity() {
     const now = Date.now();
-    for (const [u,v] of Object.entries(seen)) if (v[0] >= 3 && !(pAff.get(u) > .1) &&
+    for (const [u,v] of Object.entries(seen)) if (!u.startsWith('nsim:') && v[0] >= 3 && !(pAff.get(u) > .1) &&
         !bondGreeting(saved[u]?.bond,now)?.quiet) pAff.set(u,.12);
   }
   restoreFamiliarity();
@@ -3223,12 +3229,13 @@ export function createNpcManager(
       // 아는 시민(호감 .1 이상이거나 대화한 적 있음)은 길에서 먼저 알아보고 잠깐 서서 손 흔들며 인사한다. 인사마다 호감이 조금 오른다.
       // 단골 얼굴: 대화하지 않아도 20분 넘게 간격을 두고 세 번 마주친 시민은 얼굴을 익혀 먼저 아는 척한다 (seen, localStorage)
       if (!reserved && !a.afterMeet && walking && dp < 4.5 && !(a.chatGap > 0 || a.gw > simT) && !a.bondLeave && a.npc && canStop(a) && sameLevel(a,playerPos)) {
-        a.gw = simT + 90; const u = a.npc.uuid, cm = chatMap.get(u), sn = seen[u] || (seen[u] = [0, 0]), now = Date.now(); let af = pAff.get(u) || 0, fr = 0;
+        const guest = a.npc.sim?.nsim, entries = guest ? visitSeen ??= Object.create(null) : seen;
+        a.gw = simT + 90; const u = a.npc.uuid, cm = chatMap.get(u), sn = entries[u] ||= [0,0], now = Date.now(); let af = pAff.get(u) || 0, fr = 0;
         const dd = deeds[u], dl = dd && now - dd[2] < 2.6e9 &&
           (dd[0] === 'b' && dd[1] === 'sorry' ? apologyGreetings : ui.rc?.d?.[dd[0] === 'h' && !dd[1] ? 'j' : dd[0]]);
-        const bond = saved[u]?.bond;
+        const bond = guest ? ux?.visitBond(u) : saved[u]?.bond;
         const hello = bond && bondGreeting(bond,now,curGu);
-        if (!hello?.quiet && now - sn[1] > 12e5) { sn[0]++; sn[1] = now; svSeen(); if (sn[0] === 3 && af <= .1) { pAff.set(u, af = .12); fr = 1; } }
+        if (!hello?.quiet && now - sn[1] > 12e5) { sn[0]++; sn[1] = now; svSeen(entries); if (sn[0] === 3 && af <= .1) { pAff.set(u, af = .12); fr = 1; } }
         if (hello?.quiet) {
           // Leave room to make amends. No friendly wave or free affinity.
           a.gw = simT + 3;
@@ -4048,8 +4055,9 @@ export function createNpcManager(
         // A new world can reuse the same numeric IDs. Do not carry an
         // answer about a particular visit into a different community.
         leaveCommunity:() => {
-          for (const [id,log] of chatMap) if (id.startsWith('nsim:') && log.some(m => m.visiting))
-            chatMap.set(id,log.filter(m => !m.visiting));
+          visitSeen = null;
+          ux?.leaveCommunity();
+          for (const id of memMap.keys()) if (id.startsWith('nsim:')) memMap.delete(id);
         },
         reunionPicker:weekend => social.journal.reunionPicker(curGu,Date.now(),weekend,saved),
         shareNews:(a,b) => { const at = Date.now(); introduceNeighbour(social.journal,a,b,curGu,at); exchangeNews(social.journal,a,b,at); }, dongs: SEOUL_DONGS, toLL, cam: camera, unseen: (x, z, feet) => ridersUnseen(x, z, feet), ok: swOk, coll, hr: effH, ux: () => ux, ts: onToast }); lastKey = ''; } }); })

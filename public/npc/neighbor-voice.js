@@ -3,10 +3,18 @@
 const fields = { 사무: 'office work', 판매: 'sales', 서비스: 'service work', 단순노무: 'general labor' };
 const factors = { pay: ['월급', 'the pay'], commute: ['출퇴근 시간', 'the commute'], fit: ['적성', 'the fit'] };
 
+// Keep questions about the player separate from another resident's story.
+const pairKo = /(?:(?:우리|저희)(?:는|도|가|끼리)?|너랑 나|나랑 너|(?:^|\s)(?:나|저)(?:랑|와|하고))\s*(?:둘[이은]?\s*)?(?:(?:아직도?|이제|혹시|어제|왜|또)\s*)?(?:친구|사이|싸[웠우운]|다퉜|다투|서먹|갈등|화해)/;
+const pairEn = /\b(?:are we (?:still )?friends|are you (?:still )?my friend)\b/i;
+
 export function interest(text) {
-  if (/(?:우리(?:는|도|가)?|너랑 나|나랑 너)\s*(?:아직\s*|이제\s*)?(?:친구|사이)|\bare we (?:still )?friends\b/i.test(text)) return;
+  if (pairKo.test(text) || pairEn.test(text)) return;
+  // A workplace can simply be where the disagreement happened.
+  if (/갈등|불편한 사람|싸[웠우운]|다퉜|다투|서먹|어색한 사람|화해|\b(?:fights?|fighting|fought|argu\w*|disagree\w*|conflicts?)\b/i.test(text)) {
+    if (/(?:^|[\s,])(?:나|저)(?:랑|와|하고)|\b(?:we|with me|between us|you and I)\b/i.test(text)) return;
+    return 'strain';
+  }
   if (/이직|일자리|직장|직업|구직|취업|무슨 일|어떤 일|\b(?:jobs?|work|career)\b/i.test(text)) return 'career';
-  if (/갈등|불편한 사람|싸웠|다퉜|서먹|어색한 사람|화해|\b(?:fight|argu\w*|disagreed|conflict)\b/i.test(text)) return 'strain';
   if (/친구|이웃|동네 모임|같이 쉬|친한|\b(?:friend\w*|neighbou?r\w*|together)\b/i.test(text)) return 'company';
 }
 

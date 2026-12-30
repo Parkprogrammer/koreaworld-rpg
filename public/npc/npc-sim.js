@@ -2,7 +2,7 @@
 // 전국 표본의 일과는 워커가 계산한다. 주변 사람만 상세 객체로 만든다.
 // 서버 모드, 동기 시험, 자료 로드 실패와 기존 연구 상황판에는 이전 인구 모형을 유지한다.
 import { createPopulation, decodeCapacity, copySchedule, stateAt, queryLocal, warmLocal, groupOf, ACT, ROLE, NO_CHUNK, ROLE_GROUP, setTerm, setWeekendDow, setLeave, LEAVE_DAY, ROLE_MIX, setShopOff, SHOP_OFF, setKidAcad, KID_ACAD } from './citizen-sim.js';
-import { canPauseForChat, censusTie, clearForChat, sharedHistory } from './citizen-ties.js';
+import { canPauseForChat, censusTie, clearForChat, sharedHistory, tieCandidates } from './citizen-ties.js';
 import { hourSeconds, onlineHour, planOutings, SECONDS_PER_HOUR } from './daily-life.js';
 import { gameNow } from '../lib/game-day.js';
 import { sampleKoPersona } from './ko-personas.js';
@@ -788,6 +788,11 @@ export function create(capBuf, o = {}) {
     }
     return true;
   }
+  function logEncounter(a,b,kind) {
+    so.log.push([new Date().toISOString(), (o.hr?.() ?? 12).toFixed(2), a.npc.uuid, a.npc.displayName,
+      b.npc.uuid, b.npc.displayName, kind, a.npc.districtShort || '', Math.round(a.x), Math.round(a.z)]);
+    if (so.log.length > 5000) so.log.shift();
+  }
   function meet(a, b, k, d, key, learned=false, close=false) {
     if (!clearPath(a, b, d)) return false;
     const personal = !nsOn && channel === null && onBreak(a) && onBreak(b);
@@ -834,8 +839,7 @@ export function create(capBuf, o = {}) {
     (follow || [hello?.[0] ?? L.a[intro], hello?.[1] ?? L.b[intro], L.c[topic], L.d[topic]]).forEach((line, j) => {
       so.say.push({ a: j % 2 ? second : first, s: fill(line, j % 2 ? first : second), t0: so.t + .3 + j * gp, meeting: m });
     });
-    so.n[k]++; so.log.push([new Date().toISOString(), (o.hr?.() ?? 12).toFixed(2), a.npc.uuid, a.npc.displayName, b.npc.uuid, b.npc.displayName, k, a.npc.districtShort || '', Math.round(a.x), Math.round(a.z)]);
-    if (so.log.length > 5000) so.log.shift();
+    so.n[k]++; logEncounter(a,b,k);
     // The live card can show a meeting in progress. Undo that provisional
     // count on an interruption or a same-day repeat, even on a reused slot.
     m.cards = [[meetingCard(m.na),m.nb.displayName],[meetingCard(m.nb),m.na.displayName]];
@@ -1150,7 +1154,7 @@ export function create(capBuf, o = {}) {
     // are skipped instead of greeting the wrong copy of a citizen.
     const now = !nsOn && channel === null && (local || saved) ? gameNow() : null;
     const book = now !== null && localBook(now);
-    const visible = book?.hasContacts ? new Map() : null;
+    const visible = book?.hasContacts && book.activeAt(now) ? new Map() : null;
     const L = [];
     for (const a of all) {
       if (a._cp || a._wt) checkWalk(a, all);
@@ -1180,7 +1184,7 @@ export function create(capBuf, o = {}) {
         // distance, but the steps before the next half-second check count.
         walkStep(a._wt,sd*sd);
         so.n[k]++;
-        so.log.push([new Date().toISOString(), (o.hr?.() ?? 12).toFixed(2), a.npc.uuid, a.npc.displayName, b.npc.uuid, b.npc.displayName, k + '_walk', a.npc.districtShort || '', Math.round(a.x), Math.round(a.z)]);
+        logEncounter(a,b,k+'_walk');
         break;
       }
     }
@@ -1243,7 +1247,12 @@ export function create(capBuf, o = {}) {
     let room = (J.maxMeet || 4) - (so.live >> 1);
     const R2 = Math.min(J.meetR || 11, 4.5) ** 2;
     if (visible && room > 0) room = reunions(visible,book,now,room,R2);
+    const candidate = tieCandidates(L);
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      if (candidate) {
+        j = candidate(i);
+        if (j === L.length) break;
+      }
       const a = L[i], b = L[j], k = tie(a.npc.sim, b.npc.sim); if (!k) continue;
       a.npc.ties.push([b.npc.displayName, k]); b.npc.ties.push([a.npc.displayName, k]);
       if (room <= 0 || (a.x - b.x) ** 2 + (a.z - b.z) ** 2 > R2 || !free(a, so.t) || !free(b, so.t)) continue;

@@ -178,6 +178,19 @@ assert.equal(seeksAdvice(seeker, colleague, 206), false);
 seeker.workChoice = readWorkChoice(seeker.id, packWorkChoice(seeker));
 assert.equal(seeksAdvice(seeker, colleague, 228), true);
 assert.equal(seeksAdvice(seeker, close, 228), false);
+// The adviser they intended to ask can no longer confirm this field.
+// A missing profile or a new occupation must not change a prior decision.
+for (const ksco of ['판매', undefined]) {
+  const [person, source] = structuredClone([seeker, colleague]);
+  Object.assign(person.workChoice, {check: 190, value: 60});
+  person.psyche.traits.openness = 0.5;
+  source.p.workSample.ksco = ksco;
+  assert.equal(preference(person, 227), 'stay');
+  meet([person, source], 228);
+  assert.equal(person.encounter.at, 228);
+  assert.equal(preference(person, 228), 'stay', 'no corroboration for a job the friend cannot describe');
+  assert.notEqual(person.workChoice.review, 'done');
+}
 meet([seeker, colleague], 228);
 assert.equal(activeWorkChoice(seeker, 228).peer, close.id);
 assert.equal(activeWorkChoice(seeker, 228).stage, 'seek');
