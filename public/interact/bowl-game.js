@@ -3,18 +3,26 @@
 //   Three presses throw a ball: where to stand and which way the ball should curve, then the moving arrow (direction), then the moving
 //   bar (speed). Keys: A and D or the arrow keys to stand, Q to change the curve, Space or Enter to press, Esc to stop. Touch: the buttons.
 //   The view follows the ball down the lane, as the cameras over real lanes do on the monitor; the small triangle shows the pins left.
-import * as B from './bowl-core.js';
 
 const KEY = 'seoulworld-rpg.ci.bowl', CAM = { back: 2.6, high: 1.5 }, SWING = 2.4 / 57.3, HOOKS = [0, -0.6, -1, 1, 0.6], HOOK_NAME = ['곧게', '왼쪽으로 조금 휘게', '왼쪽으로 크게 휘게', '오른쪽으로 크게 휘게', '오른쪽으로 조금 휘게'];
 const tr = (s, v) => { let t = globalThis.__i18n?.tr?.(s) ?? s; if (v) for (const k in v) t = t.replaceAll(`{${k}}`, v[k]); return t; };
 
-/** opens the game in `host` (the body); o: { sound(name), tone(f, len, vol), done(total, finished) }. Returns close() */
-export function openBowling(host, o = {}) {
-  const D = host.ownerDocument, el = (tag, cls, text, to) => { const e = D.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; to.appendChild(e); return e; };
-  const wrap = el('div', 'ci-game ci-bowl', null, host), cv = el('canvas', null, null, wrap), hud = el('div', 'ci-game-hud', '', wrap), bar = el('div', 'ci-bowl-bar', null, wrap), quit = el('button', 'ci-x', tr('닫기'), wrap);
+// Reserve a usable canvas before the wallet commits. No key listeners,
+// visible controls or animation frames until the player has paid.
+export function prepareBowling(D, rules) {
+  const cv = D.createElement('canvas'), ctx = cv.getContext('2d');
+  if (!ctx) throw new Error('Bowling needs a 2D canvas');
+  return options => openBowling(D, cv, ctx, rules, options);
+}
+
+function openBowling(D, cv, x, B, o) {
+  const el = (tag, cls, text, to) => { const e = D.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; to.appendChild(e); return e; };
+  const wrap = el('div', 'ci-game ci-bowl', null, D.body);
+  wrap.appendChild(cv);
+  const hud = el('div', 'ci-game-hud', '', wrap), bar = el('div', 'ci-bowl-bar', null, wrap), quit = el('button', 'ci-x', tr('닫기'), wrap);
   const left = el('button', null, '◀', bar), curve = el('button', 'ci-bowl-curve', '', bar), go = el('button', 'ci-bowl-go', '', bar), right = el('button', null, '▶', bar);
   left.setAttribute('aria-label', tr('왼쪽으로 서기')); right.setAttribute('aria-label', tr('오른쪽으로 서기'));
-  const x = cv.getContext('2d'), rolls = [], said = new Set(), best = +(() => { try { return localStorage.getItem(KEY); } catch { return 0; } })() || 0;
+  const rolls = [], said = new Set(), best = +(() => { try { return localStorage.getItem(KEY); } catch { return 0; } })() || 0;
   let W = 0, H = 0, raf = 0, last = performance.now(), phase = 'stand', stand = 0.2, hookI = 1, sweepT = 0, aim = 0, power = 0, pins = B.rack(), ball = null, wait = 0, closed = false, note = '', noteT = 0, acc = 0, rumble = 0, timer = 0, camY = 0;
   const fit = () => { const w = cv.clientWidth, h = cv.clientHeight; if (w && h && (w !== W || h !== H)) { W = cv.width = w; H = cv.height = h; } };
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null; observer?.observe(cv); fit();

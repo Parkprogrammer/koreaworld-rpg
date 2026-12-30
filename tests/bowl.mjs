@@ -39,6 +39,90 @@ assert.deepEqual(B.marks({ balls: [10] }), ['X']); assert.deepEqual(B.marks({ ba
 // ---- wired: the alley sells the game, the screen is fetched only then, the list of things to do names it, every word has its English
 const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url), 'utf8')), src = fs.readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
 assert.deepEqual(J.menu.bowl[0].slice(1), [6000, 'bowl']); assert.ok(J.t.bowl.includes('{n}') && J.t.bowlStop.includes('{n}'));
-assert.ok(/fx === 'bowl'\) return bowlGame\(\)/.test(src) && /import\('\.\/bowl-game\.js'\)/.test(src) && !/^import .*bowl/m.test(src), 'loaded on demand');
+assert.ok(/fx === 'bowl'\) return bowlGame\(n,/.test(src) && /import\('\.\/bowl-game\.js'\)/.test(src) && !/^import .*bowl/m.test(src), 'loaded on demand');
 assert.ok(fs.readFileSync(new URL('../public/ui/things-to-do.js', import.meta.url), 'utf8').includes("['볼링',"));
+
+// Run the real shop card and bowling control with a small DOM and a delayed wallet.
+{
+  const nodes = [], notices = [], events = [], timers = [];
+  const node = tag => {
+    const e = {
+      ownerDocument: globalThis.document, style: {}, dataset: {}, children: [],
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      get firstChild() { return this.children[0]; },
+      set innerHTML(s) { for (const child of this.children) child.parentNode = null; this.children = []; },
+      appendChild(child) { this.children.push(child); child.parentNode = this; return child; },
+      append(...children) { children.forEach(c => this.appendChild(c)); },
+      remove() { if (this.parentNode) this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1); this.parentNode = null; },
+      querySelectorAll: () => [], setAttribute() {}, addEventListener() {}, removeEventListener() {},
+      getContext: () => canvas ? {} : null,
+    };
+    nodes.push(e);
+    return e;
+  };
+  const { createCityInteract } = await import('../public/interact/city-interact.js');
+  const doc = globalThis.document = { baseURI: new URL('../public/', import.meta.url).href,
+    createElement: node, addEventListener() {}, removeEventListener() {} };
+  doc.body = node('body');
+  doc.head = node('head');
+  globalThis.window = globalThis;
+  globalThis.__game = { hour: 14 };
+  globalThis.fetch = async () => ({ json: async () => J });
+  globalThis.localStorage = { getItem: () => null, setItem() {} };
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+  globalThis.dispatchEvent = e => { if (e.type === 'koop:act') events.push(e.detail.fx); };
+  globalThis.setTimeout = (f, ms) => { if (ms === 1500) timers.push(f); return { unref() {} }; };
+  let wallet = 12000, life = { n: { uuid: 'a', age: 30 } }, wait, canvas = true;
+  const st = { mode: 'walk', pos: { x: 0, z: 0 } };
+  const account = { stats: () => ({ won: wallet }), addWon(n) { wallet += n; } };
+  const ci = await createCityInteract({ st, npc: () => ({ life }), toXZ: () => [0, 0], toLL: () => [37.5, 127],
+    toast: s => notices.push(s), quests: async () => wait || account });
+  const lane = () => doc.body.children.find(e => e.className?.includes('ci-bowl'));
+  const purchase = async () => {
+    await ci.run({ kind: 'shop', sk: 'sport', name: '우리볼링센터', icon: '🎳', x: 1, z: 0, cat: 4 });
+    nodes.findLast(e => e.className === 'ci-row').onclick();
+    return nodes.findLast(e => e.className === 'ci-confirm').onclick;
+  };
+  const buy = await purchase();
+  await Promise.all([buy(), buy()]);
+  assert.equal(wallet, 6000);
+  assert.ok(lane(), 'one lane available as the payment completes');
+  assert.equal(ci.use(), true);
+  assert.ok(!ci.open, 'another F cannot buy a second game');
+  for (const serve of timers) serve();
+  assert.equal(wallet, 6000);
+  assert.deepEqual(events, ['bowl']);
+  lane().children.find(e => e.className === 'ci-x').onclick();
+  assert.ok(!lane());
+  for (const change of ['close', 'body', 'travel']) {
+    const confirm = await purchase();
+    let resolve;
+    wait = new Promise(r => { resolve = r; });
+    const charging = confirm();
+    await new Promise(resolve => setImmediate(resolve)); // reach the wallet before closing the card
+    if (change === 'body') life = { n: { uuid: 'b', age: 31 } };
+    if (change === 'travel') st.tpFrom = [];
+    if (change === 'close') ci.close();
+    resolve(account);
+    await charging;
+    wait = null;
+    assert.equal(wallet, 6000, change);
+    assert.ok(!lane() && !ci.open, 'discard the old sale after ' + change);
+    ci.close();
+  }
+  canvas = false;
+  await (await purchase())();
+  assert.equal(wallet, 6000);
+  assert.ok(!lane() && ci.open && notices.at(-1) === J.t.shopRetry);
+  canvas = true;
+  await (await purchase())();
+  assert.ok(lane());
+  assert.equal(wallet, 0);
+  assert.deepEqual(events, ['bowl', 'bowl']);
+  lane().children.find(e => e.className === 'ci-x').onclick();
+  await (await purchase())();
+  assert.ok(!lane() && ci.open, 'insufficient funds keep only the shop open');
+  assert.deepEqual(events, ['bowl', 'bowl']);
+}
 console.log('bowl ok');

@@ -821,6 +821,7 @@ export async function createCityInteract(g) {
     const at = kind === 'cafe' ? seatAt : undefined, ticket = at ? inside?.people?.ticket?.(name) : active?.ticket?.(name);
     const card = active && panel.firstChild;
     const label = kind === 'street' && shopName ? fmt(shopName, {s:name}) : shopName;
+    if (fx === 'bowl') return bowlGame(n, icon, name, kind, label);
     const t = inside && !active && kind === inside.c.sk && live(), r = inside;
     if (t) { // over the counter: the rest goes on without the panel
       if (t.busy) return true; if (t.pending) { g.toast(globalThis.__i18n?.tr?.(T.waitMeal) ?? T.waitMeal); return true; }
@@ -965,7 +966,6 @@ export async function createCityInteract(g) {
     work(fx);
     if (fx === 'game' && inside && seatAt) pop('🎮');
     if (fx === 'eat' || fx === 'heal' || fx === 'wash' || fx === 'gift') { pop(fx === 'eat' ? icon : fx === 'heal' ? '💚' : fx === 'wash' ? '✨' : '💐'); g.toast(say); return; }
-    if (fx === 'bowl') return bowlGame();
     if (fx === 'boost' || fx === 'fit') { boostT = 120; st.walkMul = 1.3; pop('⚡'); g.toast(fx === 'fit' ? say : T.boost); return; }
     if (hairdo && inside?.room.kind === 'hair' && inside.room.mirror) { hairDue = { fx: hairdo, shop: inside.c.name }; if (inSalonChair()) hairGo(); else g.toast(I?.tr?.(T.salonSeat) ?? T.salonSeat); return; }
     if (fx === 'wardrobe') { g.toast(say); g.avatar()?.toggleWardrobe?.(true); return; }
@@ -1072,13 +1072,42 @@ export async function createCityInteract(g) {
     };
     sfx('chime'); raf = requestAnimationFrame(loop);
   }
-  // 볼링: 볼링장에서 한 게임을 사면 레인 화면이 열린다(interact/bowl-game.js, 그때만 받는다). 열 프레임을 치고 나면 운동한 효과가 남는다.
-  function bowlGame() {
-    if (stopSong) return; let game = null, gone = false; stopSong = () => { gone = true; game?.close(); };
-    import('./bowl-game.js').then(m => {
-      if (gone) return;
-      game = m.openBowling(D.body, { sound: sfx, tone, done(n, finished) { stopSong = null; if (finished) { boostT = 120; st.walkMul = 1.3; pop('🎳'); } g.toast(fmt(finished ? T.bowl : T.bowlStop, { n })); } });
-    }).catch(() => { stopSong = null; g.toast(T.fit || ''); });
+  // Prepare both the lane and the rules before paying. A second press
+  // can close or replace this card while the network or wallet is slow.
+  let laneFiles, laneRetry = 0;
+  async function bowlGame(n, icon, name, kind, label) {
+    const card = panel.firstChild, owner = g.npc?.()?.life, who = owner?.n?.uuid, arrival = st.tpFrom;
+    const here = () => open && card === panel.firstChild && !stopSong && st.mode === 'walk' &&
+      !g.traffic?.()?.riding && st.tpFrom === arrival && g.npc?.()?.life === owner && owner?.n?.uuid === who &&
+      hypot(st.pos.x - openAt[0], st.pos.z - openAt[1]) <= 5;
+    // show() keeps a failed purchase open. Discard a stale visit instead.
+    if (!here()) return true;
+    let start;
+    try {
+      // The browser may remember a failed request. Refresh only on a manual retry.
+      laneFiles ||= (laneRetry ? Promise.all(['game', 'core'].map(part =>
+        import(new URL('./bowl-' + part + '.js?retry=' + laneRetry, import.meta.url).href))) :
+        Promise.all([import('./bowl-game.js'), import('./bowl-core.js')])).catch(e => {
+          laneFiles = null; laneRetry++; throw e;
+        });
+      const [lane, rules] = await laneFiles;
+      if (!here()) return true;
+      start = lane.prepareBowling(D, rules);
+    } catch {
+      if (!here()) return true;
+      g.toast(T.shopRetry, true);
+      return false;
+    }
+    if (!await pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() }), here, [kind, [name], label])) return !here();
+    const game = start({ sound: sfx, tone, done(n, finished) {
+      stopSong = null;
+      if (finished) { boostT = 120; st.walkMul = 1.3; pop('🎳'); }
+      g.toast(fmt(finished ? T.bowl : T.bowlStop, { n }));
+    } });
+    stopSong = game.close;
+    dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'bowl', icon, k: kind } }));
+    work('bowl');
+    return true;
   }
   // PC방 미니게임: 20초 동안 나타났다 줄어드는 과녁 맞히기(마우스,터치), 최고 기록은 이 기기에 저장
   function aimGame() {
