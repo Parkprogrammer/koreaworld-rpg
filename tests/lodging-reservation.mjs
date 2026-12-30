@@ -10,7 +10,7 @@ for (const nights of [1, 2, 7, 30]) for (const day of [10, 364, 365, 20452]) {
   ok(!reserve(w, now, room, day, 1, rates));
   ok(status(w.stay, now+899) === 'reserved');
   ok(status(w.stay, now+900) === 'arrival');
-  ok(status(w.stay, now+1440) === (nights === 1 ? 'expired' : 'arrival'));
+  ok(status(w.stay, now+1440) === 'expired');
   const clock = () => now+900;
   ok(!await checkIn(w, 'b', clock, yes, yes));
   ok(!await checkIn(w, 'a', clock, yes, () => false));
