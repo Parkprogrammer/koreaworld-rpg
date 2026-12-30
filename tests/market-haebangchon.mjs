@@ -42,13 +42,17 @@ await new Promise(r => setTimeout(r, 20));
 assert.equal(scene.children.length, 2, 'two draws');
 M.test.lane.mesh.material.addEventListener('dispose', () => freed++);
 const { lane, film, way } = M.test, verts = lane.mesh.geometry.attributes.position.count + film.geometry.attributes.position.count;
-assert.ok(lane.triangles + film.geometry.index.count / 3 < 60000, 'triangles ' + lane.triangles); assert.ok(verts < 96000, 'corners ' + verts);
+assert.ok(lane.triangles + film.geometry.index.count / 3 < 126000, 'triangles ' + lane.triangles); assert.ok(verts < 190000, 'corners ' + verts);
 for (const m of scene.children) for (const v of m.geometry.attributes.position.array) assert.ok(Number.isFinite(v));
 // the picture sheet: every cell lies on it, none on another, and the list is the one of the Blender script
 { const { CELL, CW, CH } = await import('../public/markets/haebangchon-cells.js'), l = Object.entries(CELL), py = readFileSync(new URL('../scripts/textures/bake-haebangchon-lane.py', import.meta.url), 'utf8');
   for (const [n, [x, y, w, h]] of l) { assert.ok(x >= 2 && y >= 2 && x + w <= CW - 2 && y + h <= CH - 2, 'cell off the sheet ' + n); for (const [m, [a, b, c, d]] of l) assert.ok(m === n || x >= a + c || a >= x + w || y >= b + d || b >= y + h, `cells ${n} and ${m} overlap`); }
   for (const [, n, x, y, w, h, mw, mh] of py.matchAll(/cell\('(\w+)', (\d+), (\d+), (\d+), (\d+), ([\d.]+|FW), ([\d.]+|FH)\)/g)) assert.deepEqual(CELL[n], [+x, +y, +w, +h, mw === 'FW' ? 3.3 : +mw, mh === 'FH' ? 2.45 : +mh], 'cell of the script ' + n);
   for (const f of ['haebangchon_lane', 'haebangchon_lane_glow']) assert.ok(readFileSync(new URL(`../public/textures/${f}.webp`, import.meta.url)).length > 2e4); }
+// the boards: each shop has one, every letter was cut, telephone numbers can belong to nobody and no drink maker is named
+{ const { SIGNS } = await import('../public/markets/haebangchon-signs.js'), { LETTERS } = await import('../public/markets/haebangchon-letters.js'), { fronts } = await import('../public/markets/haebangchon-plan.js'), { CELL } = await import('../public/markets/haebangchon-cells.js');
+  for (const f of fronts()) assert.ok(f.kind === 'knit' || SIGNS[f.board], 'no board for ' + f.kind); assert.equal(new Set(fronts().map(f => f.board).filter(Boolean)).size, fronts().filter(f => f.board).length, 'each board hangs once in the lane');
+  const all = b => { for (const [t, face, u, v, h] of [...(b.t || []), ...(b.small || [])]) { for (const c of t) assert.ok(c === ' ' || LETTERS[face]?.[c], `letter ${c} of ${t}`); const n = t.match(/\d{3,4}-\d{4}/); if (n) assert.match(t, /000-\d{4}/, t); assert.ok(!/cola|콜라|코카/i.test(t), t); assert.ok(h > 0 && v > 0 && v < Math.max(b.h, .1) && Number.isFinite(u), t); } for (const c of [b.front, b.face, b.body?.[0]]) assert.ok(!c || CELL[c], c); for (const q of [...(b.arms || []), ...(b.more || [])]) all(q); }; Object.values(SIGNS).forEach(all); }
 // one walks round: a body of .27 m stays clear of everything that stands there
 const clear = (x, z, r = .27) => !solids.some(b => !b.low && hypot(Math.max(b.x0 - x, x - b.x1, 0), Math.max(b.z0 - z, z - b.z1, 0)) < r);
 for (let s = 0; s < R.length; s += .4) { const [x, z, ux, uz] = R.at(s), o = way(s), X = x + uz * o, Z = z - ux * o; assert.ok(clear(X, Z) && !house(X, Z), 'the round is blocked at ' + s.toFixed(1)); }
@@ -60,7 +64,7 @@ const tea = list.find(q => q.icon === '🍵'); await tea.run(); assert.deepEqual
 hour = 3; const shut = []; M.near(620, 2367, shut); assert.ok(!shut.some(q => q.icon === '🍵') && shut.some(q => q.icon === '🪑'), 'shut at night, the bench stays');
 hour = 20; M.tick(.1); assert.ok(lights.areaFronts.get('market-haebangchon').length > 20, 'light on the ground'); hour = 1; M.tick(.1); assert.equal(lights.areaFronts.size, 0, 'dark after closing');
 // the shared floor.js, once it is there: the map's boards keep off our fronts, not off the shops of the city, and come back afterwards
-const floor = existsSync(new URL('../public/markets/floor.js', import.meta.url)); if (floor) { assert.equal(__marketFloor(629.4, 2380.8, 3), true); assert.equal(__marketFloor(629.4, 2380.8, 5), false); assert.equal(__marketFloor(620, 2367, 1), false); }
+const floor = existsSync(new URL('../public/markets/floor.js', import.meta.url)); if (floor) { assert.equal(__marketFloor(629.4, 2380.8, 3), true); assert.equal(__marketFloor(629.4, 2380.8, 6), false); assert.equal(__marketFloor(620, 2367, 1), false); }
 hour = 20; M.tick(.1); M.dispose(); if (floor) assert.equal(globalThis.__marketFloor, undefined); M.near(620, 2367, []);
 assert.equal(scene.children.length, 0); assert.equal(solids.length, 0, 'collisions left'); assert.equal(lights.areaFronts.size, 0); assert.ok(!crowd.outdoorVisitors, 'people left'); assert.equal(freed, 1, 'the material of the lane goes too');
 console.log('market-haebangchon ok:', verts, 'corners,', lane.triangles, 'triangles');

@@ -4,6 +4,7 @@
 import { nightOf } from '../places/haebangchon-art.js';
 import { shape, buildFilm } from './haebangchon-cloud.js';
 import { buildLane } from './haebangchon-lane.js';
+import { TAKEN } from './haebangchon-outside.js';
 import { ring, people, walkway, open, fronts, ROOMS, BENCH, MIDDLE } from './haebangchon-plan.js';
 const { hypot, sin, cos, min, atan2, PI } = Math, KEY = 'market-haebangchon';
 const OLD = ['저 지붕이 구름 같지? 비 오면 소리가 참 좋아', '옛날엔 슬레이트 지붕이라 낮에도 캄캄했어', '여긴 피란민들이 판잣집 짓고 시작한 동네야', '젊은 사람들이 와서 골목이 다시 환해졌지'];
@@ -30,7 +31,7 @@ export function createMarket(K, { room, told = {} }) {
   const bench = { id: 'hbc-old', uid: 'hbc-old', age: 78, sex: '남자', x: BENCH[0] + cos(BENCH[2]) * .36, z: BENCH[1] - sin(BENCH[2]) * .36, yaw: BENCH[2], mode: 'sit', seatHeight: .43, p: .4 }; bench.floor = y(bench);
   const mine = new Set(['seat-3-1', 'seat-6-1', 'seat-2-1']); // kept free for the player, with room behind for the camera
   // the city's own awnings, tubs and boards keep off the fronts that stand here now; its shops elsewhere on the lane stay
-  let off = null; import('./floor.js').then(m => { if (dead) return; const own = F.filter(f => f.own).map(f => m.strip([-1, 1].map(s => [f.x + cos(f.yaw) * f.w * .42 * s, f.z - sin(f.yaw) * f.w * .42 * s]), 1.1, 3.6)); off = m.holdFloor(K.g.scene, (x, z, h) => own.some(t => t(x, z, h))); }, () => {});
+  let off = null; import('./floor.js').then(m => { if (dead) return; const own = F.map(f => m.strip([-1, 1].map(s => [f.x + cos(f.yaw) * f.w * .42 * s, f.z - sin(f.yaw) * f.w * .42 * s]), 2, f.i < 24 ? 5 : 9)).concat(TAKEN.map(([a, b, c, d]) => m.strip([[a, b], [c, d]], 1.6, 5.2))); off = m.holdFloor(K.g.scene, (x, z, h) => own.some(t => t(x, z, h))); }, () => {});
   import('./merchants.js').then(m => {
     if (dead) return; M = m; men = m.merchants({ L: K.tr }, { most: K.low ? 4 : 6, seen: 26, prefix: 'haebangchon' });
     men.set(plan.men.map(q => ({ ...q, y: y(q) })));
@@ -77,9 +78,9 @@ export function createMarket(K, { room, told = {} }) {
     near(x, z, out) { if (hypot(x - MIDDLE[0], z - MIDDLE[1]) < 40) for (const q of P) K.prompt(out, q); },
     tick(dt) {
       const p = K.p, d = hypot(p.x - MIDDLE[0], p.z - MIDDLE[1]), h = K.hour(), n = nightOf(K); dark += (n - dark) * min(1, dt);
-      lamps(n > .3 && open(h)); { const e = still.emissiveMap ? (open(h) ? .34 + dark * 1.0 : dark * .12) : 0; if (Math.abs(still.emissiveIntensity - e) > .004) still.emissiveIntensity = e; } m.opacity = .4 - dark * .16; m.emissive.setRGB(.8 + dark * .2, .87 - dark * .2, .92 - dark * .5); m.emissiveIntensity = .2 - dark * .06;
+      lamps(n > .3 && open(h)); { const e = still.emissiveMap ? (open(h) ? .34 + dark * 1.0 : dark * .12) : 0; if (Math.abs(still.emissiveIntensity - e) > .004) still.emissiveIntensity = e, still.color.setScalar(1.35 - dark * .35); } m.opacity = .4 - dark * .16; m.emissive.setRGB(.8 + dark * .2, .87 - dark * .2, .92 - dark * .5); m.emissiveIntensity = .2 - dark * .06;
       if (M && !g.st.home?.active) { men.step(dt, open(h) && d < 70); folk(dt, h, p); }
-      if (!hello && d < 24 && p.y < y(p) + 2) { const s = near(p); if (s) { hello = true; if (!told.hall) K.toast('구름 지붕 아래 신흥시장이에요. 오락실, 편직 공방, 보드게임 다락방이 있어요'); K.reward('market', 20); } }
+      if (!hello && d < 24 && p.y < y(p) + 2) { const s = near(p); if (s) { hello = true; if (!told.hall) K.toast('구름 지붕 아래 신흥시장이에요. 오락실, 편직 공방, 옷장 속 보드게임 방이 있어요'); K.reward('market', 20); } }
     },
     test: { lane, film, H, way, plan, P, solids, get guests() { return guests; }, get men() { return men; } },
     dispose() { dead = true; off?.(); sat?.stop(); lamps(false); men?.clear(); if (M) M.join(coll, guests, false); guests = []; K.unsolid(solids); still.userData.gone = 1; still.map?.dispose(); still.emissiveMap?.dispose(); K.drop(lane.mesh); K.drop(film); },

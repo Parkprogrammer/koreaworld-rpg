@@ -12,9 +12,9 @@ const ROOMS = { arc: { x0: -14.4, x1: -OX, z0: -.6, z1: 7.2, door: [2.2, 4.4] },
 
 /** What each door leads to. in: where one comes in and goes out again */
 const ROOM = {
-  arc: { name: '별세계 오락실', in: { x: -OX - .75, z: 3.3, yaw: -PI / 2 }, light: ['#c98ad8', 7, 9, -11.4, 1.9, 3.2], hello: '오래된 오락기가 아직 돌아가요' },
-  den: { name: '보드게임 다락방', in: { x: OX + .75, z: -3.3, yaw: PI / 2 }, light: ['#ffd9a4', 6, 10, 11.4, 1.9, -3.2], hello: '나무 막대 탑을 쌓는 친구가 있어요' },
-  knit: { name: '해방 요코 편직', in: { x: 0, z: -OZ - .75, yaw: PI }, light: ['#ffe9cc', 6, 10, 0, 1.9, -13.9], hello: '요코 편직기를 직접 밀어 볼 수 있어요' },
+  arc: { name: '콤콤오락실', in: { x: -OX - .75, z: 3.3, yaw: -PI / 2 }, light: ['#c98ad8', 7, 9, -11.4, 1.9, 3.2], hello: '오래된 오락기가 아직 돌아가요' },
+  den: { name: '옷장 속 보드게임 방', in: { x: OX + .75, z: -3.3, yaw: PI / 2 }, light: ['#ffd9a4', 6, 10, 11.4, 1.9, -3.2], hello: '나무 막대 탑을 쌓는 친구가 있어요' },
+  knit: { name: '편직 공장', in: { x: 0, z: -OZ - .75, yaw: PI }, light: ['#ffe9cc', 6, 10, 0, 1.9, -13.9], hello: '요코 편직기를 직접 밀어 볼 수 있어요' },
 };
 
 function build(T, id, K, st) {

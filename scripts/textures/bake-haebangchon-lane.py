@@ -7,7 +7,7 @@ Writes public/textures/haebangchon_lane.webp (day) and haebangchon_lane_glow.web
 CELLS is copied by hand to public/markets/haebangchon-cells.js; tests/market-haebangchon.mjs compares the two.
 
 Everything is modelled here. Photographs and road view of the market were looked at for kinds of boards, doors and walls; none is in the picture.
-Trades, words and layouts are invented, no board copies a real shop. 1953 stands on the market's own board.
+The fronts of neigh, oriole, cueva, studio, hof and hoe follow city photos of 2024 to 2026 and road view of July 2026. The boards over the shops are not pictures: haebangchon-signs.js.
 The rooms come from bake-shop-rooms.py. Metres, a front looks down -Y and stands on z = 0.
 """
 import importlib.util, math, os, random, sys
@@ -23,23 +23,25 @@ def area(p, target, power, size, tint='ffe5c6', height=None):
     if NIGHT and p[1] < -1: return                     # the daylight of the rooms
     lamp(p, target, power, size, tint, height); bpy.context.collection.objects[-1].visible_glossy = False # no pale squares in the panes
 R.area = area
-W, H = 2048, 1536
-FONT = dict(heavy='BlackHanSans-Regular', brush='NanumBrushScript-Regular', dokdo='EastSeaDokdo-Regular', serif='SongMyung-Regular', square='DoHyeon-Regular', round='Jua-Regular', gothic='GothicA1-Bold', pen='NanumPenScript-Regular', old='YeonSung-Regular', latin='PlayfairDisplay', tube='Jua-Regular', kirang='KirangHaerang-Regular')
+W, H = 2048, 2048
+FONT = dict(boldital='Poppins-BoldItalic', bagel='BagelFatOne-Regular', heavy='BlackHanSans-Regular', brush='NanumBrushScript-Regular', dokdo='EastSeaDokdo-Regular', serif='SongMyung-Regular', square='DoHyeon-Regular', round='Jua-Regular', gothic='GothicA1-Bold', pen='NanumPenScript-Regular', old='YeonSung-Regular', latin='PlayfairDisplay', tube='Jua-Regular', kirang='KirangHaerang-Regular')
 FW, FH = 3.3, 2.45                                     # a front in metres
 # name: [x, y, w, h] in pixels from the top left, metres wide, metres high
 CELLS, SIZE = {}, {}
 def cell(n, x, y, w, h, mw, mh): CELLS[n] = [x, y, w, h]; SIZE[n] = (mw, mh)
 for i, n in enumerate(['toast', 'grill', 'hof', 'noodle', 'wine', 'shop', 'arcade', 'den']): cell(n, 4 + i % 4 * 512, 4 + i // 4 * 384, 504, 376, FW, FH)
-for i in range(9): cell('board%d' % i, 4 + i % 4 * 512, 772 + i // 4 * 98, 504, 90, 2.9, .518)
-cell('gate', 516, 968, 640, 104, 3.7, .6); cell('hang', 1164, 968, 344, 200, 1.72, 1.0); cell('neon', 1516, 968, 330, 96, 1.5, .436); cell('flag', 1854, 968, 180, 130, .7, .505)
+for i, n in enumerate(['neigh', 'oriole', 'cueva', 'studio']): cell(n, 4 + i*512, 1540, 504, 376, FW, FH)
+cell('hoe', 4, 772, 392, 291, FW, FH); cell('nbf', 404, 772, 504, 90, 3.2, .571); cell('cuevab', 404, 868, 130, 200, .52, .8); cell('festa', 542, 868, 130, 200, .52, .8); cell('notice', 680, 868, 300, 184, .98, .6); cell('meat', 1000, 826, 320, 238, FW, FH); cell('pane', 1328, 826, 240, 150, 1.6, 1.0); cell('chung', 1650, 772, 392, 291, FW, FH)
+for i, n in enumerate(['lw', 'lc', 'ly', 'lr', 'lt', 'lo']): cell(n, 1000 + i*48, 776, 40, 40, .1, .1)      # plain colours that shine at night: letters read them
 cell('shut', 4, 1072, 330, 246, FW, FH); cell('up', 342, 1080, 300, 220, 3.0, 2.2); cell('pave', 650, 1080, 256, 256, 2.4, 2.4); cell('brick', 914, 1080, 240, 256, 1.5, 1.6)
-cell('plaque', 1162, 1176, 72, 330, .36, 1.65); cell('chalk', 1242, 1176, 130, 200, .52, .8); cell('menu', 1380, 1176, 130, 200, .52, .8); cell('poster', 1516, 1072, 110, 150, .44, .6); cell('poster2', 1634, 1072, 110, 150, .44, .6)
+cell('chalk', 1242, 1176, 130, 200, .52, .8); cell('menu', 1380, 1176, 130, 200, .52, .8)
 cell('ac', 1752, 1106, 160, 116, .82, .595); cell('meter', 1920, 1106, 56, 76, .22, .3); cell('box', 1984, 1106, 52, 76, .2, .29)
 cell('palm', 1516, 1230, 150, 298, .6, 1.19); cell('bush', 1674, 1230, 180, 180, .8, .8); cell('vine', 1862, 1230, 176, 180, .7, .716)
 cell('stripe', 4, 1326, 160, 96, 1.6, .96); cell('red', 172, 1326, 160, 96, 1.6, .96); cell('green', 4, 1430, 160, 96, 1.6, .96); cell('cream', 172, 1430, 160, 96, 1.6, .96)
 cell('duct', 342, 1308, 120, 220, .4, .733); cell('wood', 470, 1344, 170, 184, 1, 1.08); cell('plaster', 650, 1344, 256, 184, 2.4, 1.725); cell('crate', 914, 1344, 120, 90, .44, .33); cell('tin', 1042, 1344, 112, 90, 1, .8)
 cell('slat', 914, 1442, 240, 86, 1.5, .5375); cell('white', 1244, 1386, 52, 60, .1, .1); cell('warm', 1244, 1456, 52, 60, .1, .1); cell('fan', 1306, 1384, 120, 120, .5, .5); cell('fire', 1434, 1384, 76, 144, .22, .417)
-GLOW = {'toast', 'grill', 'hof', 'noodle', 'wine', 'shop', 'arcade', 'den', 'gate', 'hang', 'neon', 'flag', 'up', 'warm', *('board%d' % i for i in range(9))}
+GLOW = {'toast', 'grill', 'hof', 'noodle', 'wine', 'shop', 'arcade', 'den', 'neigh', 'oriole', 'cueva', 'studio', 'hoe', 'meat', 'chung', 'nbf', 'up', 'warm'}
+LIT = dict(lw='fbf6ea', lc='f3dfae', ly='f6c64a', lr='e8402c', lt='4fd8b0', lo='f08a2a')
 CLEAR = {'palm', 'bush', 'vine'}                       # leaves on nothing
 rng = random.Random()
 
@@ -169,19 +171,22 @@ def grill():
     frame(-1.56, .55, .78, 2.32, k, bars=(-1.03, -.5, .02), rails=(1.9,), t=.045); frame(.68, 1.54, .02, 2.32, k, rails=(.5, 1.9), t=.06); block(k, 1.11, .05, .26, .76, .02, .44); handle(.78, 1.12, 'steel:', .5)
     block('plank:7b4a2c', -.5, -.06, .76, 2.2, .26, .05); [lantern(x, .55, 1.95) for x in (-1.2, -.5, .2)]; block('brick:69342a/803f30/7a7268', -.505, -.012, .36, 2.12, .03, .72)
     for i in range(3): bottle(-1.4 + i*.09, -.06, .79, .24, '3f5b35', .032)
-    glassware(-.2, -.1, .79, 4); paper(.3, 1.4, .2, .28, 'f4e3b0', y=.02); word('닭 한 마리', 1.11, 1.55, .085, 'f0e6d0', 'dokdo', .03, .002, .62, bevel=0); word('구이', 1.11, 1.38, .13, 'f0e6d0', 'dokdo', .03, .002, .6, bevel=0)
-def hof():
-    R.dining(); area((0, 1.2, 2.8), (0, 2, .5), 120, 2, 'ff5a38'); wall('metal:5d1c17', [(-1.55, .72, .9, 2.3), (.84, 1.56, 0, 2.3)]); k = 'metal:1d4a35'
-    frame(-1.55, .72, .9, 2.3, k, bars=(-.98, -.42, .16), t=.06, pane=None); frame(.84, 1.56, .02, 2.3, k, rails=(.9,), t=.07); block(k, 1.2, .05, .46, .62, .03, .82); handle(.95, 1.15)
-    block('plank:8a5a34', -.42, -.1, .9, 2.4, .36, .05); [lantern(-1.3 + i*.45, .4, 2.08, .1, '!ffb347*2.4' if i % 2 else '!e23b22*2') for i in range(5)]
-    for i in range(5): x = -1.3 + i*.42; cyl('glass:f6e7b8', x, -.12, .925, .038, .13, .045); cyl('d99a2e', x, -.12, .93, .034, .1, .04); cyl('fbf5e4', x, -.12, 1.03, .042, .028)
-    for i, s in enumerate(['노가리', '먹태', '골뱅이', '쥐포']): block('f2e9d2', -1.22 + i*.36, .3, 1.74, .15, .003, .4); word(s, -1.22 + i*.36, 1.74, .1, 'a82a1c', 'dokdo', .29, .002, stand=True, bevel=0)
-    for z in range(9): block('metal:43140f', -.42, -.012, .06 + z*.095, 2.3, .012, .012)
+    glassware(-.2, -.1, .79, 4); paper(.3, 1.4, .2, .28, 'f4e3b0', y=.02)
+def hof(): # the dried pollack shop: green folding doors, then glass under a paper lattice with the menu in red
+    R.dining(); area((0, 1.2, 2.8), (0, 2, .5), 110, 2, 'ff9a58'); g = 'metal:1c5230'; b = 'wood:2e1a12'; wall(b, [(-1.55, .1, .9, 2.3), (.22, 1.56, 0, 2.3)])
+    frame(-1.55, .1, .9, 2.3, g, bars=(-1.14, -.725, -.31), t=.07, pane=None); [frame(-1.55 + i*.09, -1.36 + i*.09, .95, 2.24, g, t=.04, y=-.04 - i*.03) for i in range(2)]; block('plank:8a5a34', -.725, -.1, .9, 1.7, .36, .05)
+    for i in range(16): block(g, -1.5 + i*.105, -.006, .45, .09, .02, .86)
+    frame(.22, .89, .02, 2.3, b, rails=(.5,), t=.07); frame(.89, 1.56, .02, 2.3, b, rails=(.5,), t=.07); [block('!f3dcae*.55' if NIGHT else 'd9c9a4', x, .07, 1.38, .58, .006, 1.72) for x in (.555, 1.225)]; [block('wood:3a2216', x, .04, .26, .56, .03, .42) for x in (.555, 1.225)]
+    for x in (.555, 1.225): # lattice
+        for q in (-.2, .0, .2): block('8f7a58', x + q, .058, 1.4, .014, .008, 1.66)
+        for i in range(8): block('8f7a58', x + (-.1 if i % 2 else .1), .057, .72 + i*.2, .36, .008, .014)
+    for i, t in enumerate(['노가리', '구운김', '군라면', '빠삭이', '생맥주']): word(t, 1.21, 1.95 - i*.24, .15, 'b0281c', 'brush', .05, .002, .46, bevel=0)
+    [lantern(-1.25 + i*.52, .45, 2.05, .1, '!ffb347*2.4') for i in range(3)]; handle(.84, 1.1, 'metal:1b1b1b', .3)
+    for i in range(3): x = -1.2 + i*.42; cyl('glass:f6e7b8', x, -.12, .925, .038, .13, .045); cyl('d99a2e', x, -.12, .93, .034, .1, .04); cyl('fbf5e4', x, -.12, 1.03, .042, .028)
 def noodle():
     R.canteen(); k = 'steel:b9bcba'; wall('tile:d9dcd2/cfd6cb/a9a69a', [(-1.52, 1.52, .06, 2.32)])
     for i in range(4): x = -1.52 + i*.76; frame(x, x + .76, .06, 1.95, k, rails=(.85,), t=.055, y=.04 + .05*(i in (1, 2))); block('frost:dfe6e2', x + .38, .045 + .05*(i in (1, 2)), .47, .66, .006, .74)
     frame(-1.52, 1.52, 1.95, 2.32, k, bars=(-.76, 0, .76), t=.05)
-    for i, s in enumerate(['손칼국수', '수제비', '왕만두', '콩국수']): x = -1.14 + i*.76; word(s, x, 1.4, .165, 'c02a20' if i % 2 == 0 else '23508a', 'round', .02 + .05*(i in (1, 2)), .001, stand=True, bevel=0)
     handle(-.1, 1.0, 'steel:', .2); handle(.1, 1.0, 'steel:', .2); paper(1.2, .55, .2, .26, 'f6f1e2')
 def wine():
     R.bar(); wall('brick:6f3a2c/8c4a37/857c70', [(-1.5, .5, .95, 2.3), (.72, 1.5, 0, 2.3)]); k = 'wood:33251d'
@@ -194,8 +199,6 @@ def shop():
     R.boutique(); wall('brick:7a4030/98573f/8d8478', [(-1.5, .1, .5, 2.2), (.55, 1.4, 0, 2.2)]); k = 'wood:5b2f22'
     frame(-1.5, .1, .5, 2.2, k, bars=(-.7,), rails=(1.75,), t=.08); block(k, -.7, -.04, .47, 1.75, .18, .07); block(k, .975, .1, 2.13, .9, .1, .14); [block(k, x, .06, 1.1, .1, .16, 2.2) for x in (.55, 1.4)]
     block(k, .42, -.12, 1.08, .05, .5, 2.1); sconce(.33, 1.7); sconce(1.56, 1.7, 7); hangplant(-1.35, -.1, 1.85, .3)
-    # a standing mirror and a rack before the window
-    word('옛날 옷', -.7, 1.97, .13, 'e9cf95', 'serif', .03, .001, .7, bevel=0)
 def arcade():
     R.room('2a2340', '1c1830', '3a3444', '1b1a26', 'c48aff', 60)
     for i in range(5):
@@ -205,52 +208,93 @@ def arcade():
     area((-1, 1, 2.6), (-1, 2.5, 1), 60, 1.5, 'ff4aa8'); area((1.2, 1, 2.6), (1, 2.5, 1), 60, 1.5, '3ac8ff'); k = 'metal:23232b'; wall('tile:2c2f45/353a55/1a1a22', [(-1.5, .56, .5, 2.28), (.68, 1.52, 0, 2.28)])
     frame(-1.5, .56, .5, 2.28, k, bars=(-.47,), t=.06); frame(.68, 1.52, .02, 2.28, k, rails=(.3,), t=.07); handle(.8, 1.1, 'steel:', .5)
     for z, c in ((.44, 'ff5ab8'), (2.36, '4ad8ff')): rod('!' + c + '*9', (-1.55, -.03, z), (.6, -.03, z), .012)
-    word('한 판 100원', -.95, .75, .13, 'ffe27a', 'round', .02, .001, .8, bevel=0); word('오락실', 1.1, 1.62, .15, 'ff8ac8', 'round', .02, .001, .6, bevel=0)
+    pass
 def den():
     R.bookseller(); k = 'metal:2f5a48'; wall('metal:35634f', [(-1.5, .52, .62, 2.26), (.68, 1.5, 0, 2.26)]); frame(-1.5, .52, .62, 2.26, k, bars=(-.83, -.16), rails=(1.85,), t=.07); frame(.68, 1.5, .02, 2.26, 'wood:b0743c', rails=(.75,), t=.1); block('wood:b0743c', 1.09, .05, .4, .62, .03, .62); handle(.8, 1.1)
     for x in (-1.0, -.0): block(k, x, -.012, .32, .82, .02, .4); block('metal:3d7059', x, -.024, .32, .7, .01, .28)
     paper(1.09, 1.5, .26, .34, 'f3e8cc'); [oval('!ffd08a*8', (x, .6, 2.05), (.06, .06, .06)) for x in (-1.1, -.5, .1)]; block('plank:8d5a36', -.49, -.05, .6, 2.1, .2, .04)
     for i in range(6): block(['b0493a', '3d6d86', 'd0a03e', '597d55', '7a5788', 'c27a4a'][i], -1.3 + i*.31, .2, .75, .24, .1, .22)
 
-# ---------------------------------------------------------------- boards: middle at z = h / 2
-BW, BH = 2.9, .518
-def spots(n=3, w=BW, power=5):
-    for i in range(n): x = (i + .5)*w/n - w/2; area((x, -.42, BH + .2), (x, 0, BH*.4), power, .12, 'ffd49a')
-def board0(): block('tile:a8742e/9c6a2a/8c6230', 0, .05, BH/2, BW, .1, BH); block('wood:8a5a30', 0, -.02, .03, BW, .1, .06); block('metal:6f6a62', 0, -.02, BH - .02, BW, .1, .04); word('버터 토스트와 커피', 0, BH*.54, .27, 'f7efdc', 'round', -.012, .012, 2.4); spots()
-def board1(): block('wood:7a4a2a', 0, .04, BH/2, BW, .12, BH); block('!f7ecd2*1.5' if NIGHT else 'f4ead4', 0, -.025, BH/2, BW - .14, .02, BH - .14); word('닭구이와 맥주', .1, BH*.5, .32, '2a1c14', 'brush', -.04, .003, 2.2, bevel=0); cyl_seal(-1.18, BH/2, '구')
-def cyl_seal(x, z, s): block('b02c20', x, -.04, z, .26, .004, .26); word(s, x, z, .19, 'f7ecd2', 'serif', -.045, .002, bevel=0)
-def board2(): block('metal:e6e4da', 0, .04, BH/2, BW, .08, BH); block('metal:b5342a', -1.2, -.003, BH/2, .5, .01, BH); word('원조', -1.2, BH/2, .2, 'f4efe2', 'gothic', -.01, .002, .38, bevel=0); word('손칼국수', .02, BH*.52, .34, '1f4a86', 'heavy', -.004, .002, 1.7, bevel=0); word('만두', 1.14, BH*.3, .12, 'b5342a', 'gothic', -.004, .002, bevel=0); word('수제비', 1.14, BH*.7, .12, 'b5342a', 'gothic', -.004, .002, bevel=0); spots(2, power=2)
-def board3(): block('metal:211f1f', 0, .04, BH/2, BW, .08, BH); word('와인 한 잔', 0, BH*.53, .29, '!ffd9a0*1.6' if NIGHT else 'ecd9ac', 'serif', -.02, .02, 2, gap=1.1); rod('brass', (-1.3, -.01, .07), (1.3, -.01, .07), .004); rod('brass', (-1.3, -.01, BH - .07), (1.3, -.01, BH - .07), .004); spots(2, power=2.5)
-def board4(): folds('cloth:b3261c'); word('노가리와 생맥주', 0, BH*.53, .3, 'f6efe0', 'square', -.05, .002, 2.3, bevel=0); spots()
-def folds(m, w=BW, h=BH, z0=0):
+# ---------------------------------------------------------------- fronts after photos of the market (2024 to 2026)
+def archtop(m, x0, x1, z, rise, top, d=.2, n=26):
+    """fills the wall over an arched opening: the arch starts at z and is rise high"""
+    for i in range(n): x = x0 + (i + .5)*(x1 - x0)/n; q = z + rise*math.sqrt(max(0, 1 - ((x - (x0 + x1)/2)/((x1 - x0)/2))**2)); block(m, x, d/2 + .001, (q + top)/2, (x1 - x0)/n + .002, d, top - q)
+def ribs(m, x0, x1, z, rise, r=.028, y=-.01, n=22):
+    P = [(x0 + (i/n)*(x1 - x0), y, z + rise*math.sqrt(max(0, 1 - (2*i/n - 1)**2))) for i in range(n + 1)]; [rod(m, a, b, r, n=8) for a, b in zip(P, P[1:])]; [rod(m, (x, y, .02), (x, y, z), r, n=8) for x in (x0, x1)]
+def neigh(): # open to the lane under a wooden soffit, a blue grey tiled pillar, black folding doors pushed aside
+    R.cafe(); wall('tile:9fb2ae/8ba39f/b3beb8', [(-1.36, 1.6, 0, 2.3)]); k = 'metal:1d1e1e'; block('wood:b4793f', .12, .16, 2.36, 2.96, .5, .1); block('wood:b4793f', .12, .3, 2.24, 2.96, .1, .14)
+    for i in range(3): frame(-1.36 + i*.1, -1.28 + i*.1 + .1, .03, 2.2, k, t=.035, y=.1 + i*.05); frame(1.3 + i*.1, 1.42 + i*.1, .03, 2.2, k, t=.035, y=.2 - i*.05)
+    block('plank:8f5a30', -.25, .55, .98, 1.5, .5, .05); block('tile:c79a3c/b88a30/d0a650', -.25, .6, .48, 1.42, .36, .95); plates(-.75, .5, 1.0, 7); glassware(-.1, .45, 1.0, 5); paper(.28, 1.12, .18, .24, 'f7f1e2', y=.32)
+    [rod(k, (x, .9, 2.2), (x, .9, 3), .006) or cyl(k, x, .9, 2.02, .12, .16, .03) or oval('!ffd08a*9', (x, .9, 2.0), (.05, .05, .05)) for x in (-.7, .1, .9)]; fern(1.12, .3, .02, .5, 18); hangplant(-1.12, .02, 2.1, .4); block('wood:9a5f33', .1, -.03, .015, 3.0, .24, .03)
+def oriole(): # chestnut wood with arched door and windows, plates on shelves behind
+    R.canteen(); m = 'wood:5a2c1a'; f = 'wood:7a4022'; O = [(-1.5, -.52, .0, 2.2), (-.42, .56, .0, 2.2), (.66, 1.52, .0, 2.2)]; wall(m, O)
+    for a, b, _, hi in O: archtop(m, a, b, 1.78, .4, hi + .02); ribs(f, a + .02, b - .02, 1.76, .39)
+    for a, b in ((-1.48, -.54), (.68, 1.5)): block(f, (a + b)/2, .06, .36, b - a, .06, .7); block('wood:6a3620', (a + b)/2, .02, .36, b - a - .2, .03, .5); block(f, (a + b)/2, .05, .73, b - a, .1, .05); block('glass:e9efe6', (a + b)/2, .08, 1.4, b - a, .004, 1.3); block(f, (a + b)/2, .06, 1.45, .035, .05, 1.42)
+    for s in (-1, 1): block(f, .07 + s*.42, .24, .98, .05, .45, 1.92, s*.0); block('glass:e9efe6', .07 + s*.41, .24, 1.2, .004, .36, 1.2)
+    for z in (1.1, 1.42, 1.74): block('plank:9a6538', .1, 1.5, z, 2.9, .3, .03); [plates(-1.2 + i*.24, 1.45, z + .016, 5 + i*3 % 7) for i in range(11)]
+    block('a81e18', -.92, .04, 1.0, .3, .012, .16); word('OPEN', -.92, 1.0, .07, 'f6efe0', 'gothic', .03, .001, .24, bevel=0); [oval('!ffc98a*9', (x, .9, 2.12), (.06, .06, .06)) for x in (-1, 0, 1)]; sconce(-.47, 1.85, 5); sconce(.61, 1.85, 5); paper(1.1, 1.35, .22, .3, 'f3e6c4', y=.07)
+def cueva(): # brick wall, a black arch, a carved wardrobe that is the door, lanterns
+    R.bookseller(); b = 'brick:a85f38/bd7a4c/8d5130'; wall(b, [(-1.52, -.92, 0, 2.2), (.3, 1.34, 0, 2.2)]); archtop(b, -1.52, -.92, 1.72, .3, 2.22); block('0b0a09', -1.22, .17, 1, .6, .02, 2.0); block('wood:3a1d12', -1.22, .08, .03, .62, .2, .06)
+    w = 'wood:4a2012'; block(w, .82, -.05, 2.22, 1.2, .26, .14); block(w, .82, -.07, 2.32, 1.0, .2, .08); [block(w, x, -.02, 1.08, .09, .22, 2.16) for x in (.27, 1.37)]; [oval(w, (.82 + s*.24, -.1, 2.36), (.2, .04, .07)) for s in (-1, 1)]; oval('brass', (.82, -.13, 2.36), (.05, .03, .05))
+    for s in (-1, 1): # both doors stand open into the room
+        block(w, .82 + s*.47, .33, 1.06, .05, .5, 2.0); block('wood:63301c', .82 + s*.44, .33, 1.5, .02, .36, .8); block('wood:63301c', .82 + s*.44, .33, .5, .02, .36, .6)
+    [block(['3b4d6b', '7a2f2a', 'cbbf9f', '2f3a30', '8a6a3a', '20242c'][i], .52 + i*.12, .75, 1.35, .05, .4, 1.0) for i in range(6)]; rod('brass', (.3, .75, 1.9), (1.34, .75, 1.9), .012)
+    archtop('concrete:c9b496', -.62, -.22, 1.5, .18, 1.72, .02); block('concrete:c9b496', -.42, -.012, 1.12, .46, .03, .06); [block('concrete:c9b496', x, -.012, 1.3, .06, .03, .42) for x in (-.64, -.2)]; block('brick:7d4a2e/8d5a3a/6d3f28', -.42, .0, 1.35, .4, .012, .45)
+    sconce(-.42, 1.95, 7); sconce(.12, 1.9, 7); oval('b5231c', (.12, -.12, 1.62), (.07, .05, .13)); rod('b5231c', (.12, -.12, 1.5), (.12, -.12, 1.25), .02, .035); paper(-1.62, 1.35, .12, .16, 'e9dcbc', rows=3)
+def studio(): # a photo studio behind dark brown panels, its door open on a white room
+    R.room('e9ecef', 'f3f5f7', 'b9b6b0', 'f2f2f0', 'dfe8ff', 260); m = 'wood:5a2e20'; wall(m, [(-1.48, -1.08, .85, 2.0), (-.3, .32, 0, 2.05), (.78, 1.4, .9, 1.75)]); t = 'wood:6c3a29'
+    for x0, x1, z0, z1 in ((-1.55, -1.01, .78, 2.07), (.71, 1.47, .83, 1.82)): [block(t, x, -.012, (z0 + z1)/2, .05, .04, z1 - z0) for x in (x0, x1)]; [block(t, (x0 + x1)/2, -.012, z, x1 - x0 + .05, .04, .05) for z in (z0, z1)]
+    for z0, z1, x0, x1 in ((.15, .68, -1.5, -.45), (.15, .72, .5, 1.5), (1.95, 2.28, .6, 1.5), (.85, 2.0, -.9, -.42)): [block(t, x, -.006, (z0 + z1)/2, .025, .02, z1 - z0) for x in (x0, x1)]; [block(t, (x0 + x1)/2, -.006, z, x1 - x0, .02, .025) for z in (z0, z1)]
+    block('!f4f7ff*2.2', -1.28, .12, 1.72, .38, .02, .22); block('!fff0e4*1.6', -1.28, .12, 1.42, .38, .02, .16); block('b8231d', -1.28, .1, 1.08, .38, .02, .4); block('!e9e4d4*1.1', 1.09, .14, 1.32, .6, .02, .84); block('cloth:20242c', -.18, .3, 1.02, .2, .08, 2.0); block('metal:2a2a2c', .01, .02, 2.03, .66, .1, .05); block('brass', -.62, -.014, 1.68, .12, .01, .07); word('1107', -.62, 1.68, .04, '1d1512', 'gothic', -.022, .001, bevel=0)
+    paper(.0, 0, .01, .01, rows=1); block('d9c79c', .55, -.012, 1.1, .16, .006, .36)
+def hoe(): # the raw fish shop: aluminium doors, blue below, its name in round letters on the glass, a tank
+    R.canteen(); k = 'steel:c4c8c8'; wall('tile:dfe4e2/d3dad8/aab0ae', [(-1.54, 1.54, .04, 2.3)])
+    for i in range(4): x = -1.54 + i*.77; frame(x, x + .77, .04, 1.98, k, rails=(.86,), t=.055, y=.04 + .05*(i in (1, 2))); block('2f6fb4', x + .385, .03 + .05*(i in (1, 2)), .45, .66, .01, .78)
+    frame(-1.54, 1.54, 1.98, 2.3, k, bars=(-.77, 0, .77), t=.05)
+    for s, x, c in (('시', -1.15, '0f3f8c'), ('장', -.385, '0f3f8c'), ('횟', .385, 'a81410'), ('집', 1.15, 'a81410')): word(s, x, 1.42, .4, c, 'round', .015 + .05*(abs(x) < .5), .002, bevel=0)
+    block('steel:', .98, -.24, .3, 1.0, .4, .6); block('!6fc8e8*1.5', .98, -.2, .86, .94, .3, .5); block('glass:bfe6ee', .98, -.42, .86, .98, .01, .52); [block(k, x, -.42, .86, .03, .03, .56) for x in (.49, 1.47)]
+    for i in range(8): # flatfish on the floor of the tank, slim fish above
+        x = .62 + (i*.41 % .74); z = .66 + (i % 2)*.02 if i < 4 else .84 + (i*.17 % .2); e = 1 if i % 2 else -1; c = ['5d5a48', '6e6852', '4c4f45', '77715a', '7f8a90', '8d979b', '6a767d', '98a1a4'][i]
+        oval(c, (x, -.36, z), (.095, .02, .022 if i < 4 else .026)); R.solid(c, [(x + e*.08, -.36, z), (x + e*.135, -.36, z + .03), (x + e*.135, -.36, z - .03)], [(0, 1, 2), (0, 2, 1)]); oval('1a1c1e', (x - e*.07, -.378, z + .008), (.006, .004, .006))
+    for i in range(24): oval('!e8fbff*1.2', (1.38 + rng.uniform(-.03, .03), -.38, .64 + i*.021), (.006, .006, .006))
+    [block('2b62ad', -1.2, -.2, .14 + i*.29, .5, .36, .26) for i in range(2)]; [block('22508f', -1.2, -.385, .14 + i*.29 + j*.07, .46, .01, .02) for i in range(2) for j in (-1, 1)]; handle(-.06, 1.0, 'steel:', .2); handle(.06, 1.0, 'steel:', .2); paper(-1.38, 1.75, .16, .22, 'f6e88a', y=.0)
+def meat(): # the butcher: aluminium doors, a glass case with meat under red light, price slips on the glass
+    R.canteen(); k = 'steel:b4b8b8'; wall('concrete:8f8a82', [(-1.56, 1.56, .04, 2.32)]); area((-.4, .3, 2.2), (-.4, 1.2, .8), 60, 1.2, 'ff8a7a')
+    for a, b in ((-1.56, .1), (.1, .82), (.82, 1.56)): frame(a, b, .04, 1.96, k, rails=(.5,), t=.06)
+    frame(-1.56, 1.56, 1.96, 2.32, k, bars=(-.5, .5), t=.05); block('steel:', -.72, .3, .5, 1.5, .5, .95); block('!ffd9d0*1.6', -.72, .1, 1.36, 1.46, .06, .05); block('glass:e8f2f2', -.72, .06, 1.17, 1.5, .005, .4)
+    for i in range(12): x = -1.36 + i*.116; c = ['a8322e', 'c4504a', '8e2622', 'd98a80'][i % 4]; oval(c, (x, .22, 1.02 + (i % 2)*.02), (.052, .1, .035)); block('f2efe6', x, .12, 1.0, .1, .16, .012)
+    for x, z, w, h, c in ((.46, 1.45, .3, .5, 'd8465a'), (1.2, 1.5, .26, .36, 'f0dc3a'), (1.18, 1.05, .22, .3, 'f4f1e8'), (-1.3, 1.72, .2, .26, 'f4f1e8')): paper(x, z, w, h, c, y=.02, rows=4, ink='7a1f1f' if c != 'd8465a' else 'fff4ea')
+    word('계란', 1.2, .8, .11, 'f6f2e4', 'round', .02, .001, bevel=0); word('한우', .46, .95, .13, 'c22a22', 'heavy', .02, .001, bevel=0); word('돼지', .46, .78, .13, 'c22a22', 'heavy', .02, .001, bevel=0); handle(.76, 1.1, 'steel:', .4)
+def chung(): # the old butcher in the lane: pale green tiles, a white door pushed open on a store of boxes, one large window with cut letters on the glass, clutter behind it
+    R.canteen(); k = 'steel:c9ccc6'; wall('tile:9fd0c8/b4dad2/8a8f86', [(-1.55, -.5, .03, 2.2), (-.1, 1.5, .58, 2.15)]); block('concrete:8d8a80', .7, -.03, .55, 1.72, .14, .07)
+    frame(-1.55, -.5, 1.85, 2.2, 'metal:eceae2', bars=(-1.02,), t=.05); frame(-1.55, -.96, .03, 1.85, 'metal:eceae2', rails=(.62,), t=.06); block('metal:e6e4da', -1.255, .03, .33, .5, .02, .52); block('metal:e9e8e2', -.72, .5, .5, .46, .5, .95); block('3a78a8', -.72, .24, .45, .36, .01, .5)
+    for i in range(7): block(['b98a55', 'c7a06c', 'e6e2d6', '5a7f9a'][i % 4], -.92 + (i % 3)*.17, .62, 1.12 + (i//3)*.2, .16, .3, .17)
+    frame(-.1, 1.5, .58, 2.15, k, t=.06); block('8fb7ac', 1.36, .2, 1.36, .2, .04, 1.4); block('plank:9a7a55', .7, .3, .62, 1.55, .42, .05)
+    for i in range(13): c = ['e8c832', '2f9a5a', 'd8d4c6', 'b98a55', 'c23a2e', '3a78c8'][i*5 % 6]; h = rng.uniform(.07, .22); block(c, .0 + i*.11, .22 + (i % 3)*.07, .65 + h/2, .1, .14, h)
+    for i in range(6): rod('5a4636', (.02 + i*.05, .3, .85), (.02 + i*.05, .3, 1.15 + (i % 2)*.05), .008)
+    word('충남정육점', .7, 1.62, .23, 'e9c98a', 'gothic', .02, .001, 1.2, bevel=0); word('닭팝니다', .7, 1.36, .18, '1fae7a', 'heavy', .02, .001, .8, bevel=0); paper(.62, .86, .26, .19, 'f2f4f6', y=.022, rows=3, ink='2a4a9a'); paper(-1.25, 1.2, .22, .16, 'f4f2ea', y=.02, rows=3, ink='a83a3a')
+    block('metal:f0efe6', -.3, -.05, 1.12, .28, .12, .22); block('d8d4c4', -.3, -.12, 1.13, .2, .004, .1); block('e0a93a', -.3, -.02, 1.7, .06, .01, .36); handle(-1.02, 1.0, 'steel:', .14)
+def pane(): # an old aluminium window of two sashes, grey with dust
+    block('4a5254', 0, .06, .5, 1.6, .02, 1.0); [block(['7d888a', '6b7678'][i], -.4 + i*.8, .04 - i*.01, .5, .76, .01, .92) for i in (0, 1)]; [paper(-.6 + i*.31, .3 + (i*7 % 3)*.05, .2, .14, ['8d9492', '99a09c', '858c8c'][i % 3], y=.024, rows=2, ink='7a8284') for i in range(4)]; k = 'steel:8a8d8c'
+    for a, b, y in ((-.8, .02, .02), (-.02, .8, .0)): [block(k, x, y, .5, .05, .04, 1.0) for x in (a + .025, b - .025)]; [block(k, (a + b)/2, y, z, b - a, .04, .05) for z in (.025, .975)]
+def nbf(): # long yellow tiles, laid flat
+    block('6b531f', 0, .05, .285, 3.3, .06, .7)
+    for j in range(9):
+        for i in range(-8, 9): block('lacquer:' + rng.choice(['c99a35', 'd1a23c', 'c4922d', 'd6ab4a', 'bd8d2c']), i*.215 + (j % 2)*.107, .015 + rng.uniform(-.001, .001), .032 + j*.0655, .209, .03, .0595)
+    if NIGHT: [area((x, -.5, .8), (x, 0, .25), 7, .2, 'ffcf86') for x in (-1.1, 0, 1.1)]
+def cuevab():
+    block('wood:6d4630', 0, .02, .4, .52, .04, .8); block('24292a', 0, -.003, .4, .44, .008, .72); c = 'ded8c6'; word('옷장속동굴', -.03, .68, .07, c, 'pen', -.01, .001, .3, bevel=0); word('카페', -.13, .59, .06, c, 'pen', -.01, .001, bevel=0); word('꾸에바', .0, .46, .14, 'c9b79a', 'pen', -.012, .01, .38); word('마테라', .0, .29, .14, 'c9b79a', 'pen', -.012, .01, .38); word('OPEN', .0, .12, .08, '4f8a76', 'pen', -.01, .001, .28, bevel=0)
+def festa():
+    block('e8b32a', 0, 0, .4, .52, .004, .8); [block(c, 0, -.003 - i*.0005, .1 + i*.03, .52, .002, .06) for i, c in enumerate(['b8501f', 'd4741f', 'e2932a'])]
+    [cyl_y(c, .0, .21, r, -.004 - k*.0006, 0) for k, (c, r) in enumerate((('d4741f', .13), ('e8b32a', .1), ('c23a22', .085)))]; word('신흥시장', 0, .21, .035, 'fbf3e0', 'serif', -.008, .001, bevel=0)
+    word('2026', -.12, .72, .05, 'c23a22', 'latin', -.008, .001, bevel=0); word('SHINHEUNG', -.0, .645, .062, 'c23a22', 'latin', -.008, .001, .42, bevel=0); word('MARKET', -.07, .57, .062, 'c23a22', 'latin', -.008, .001, .29, bevel=0); word('GLOBAL LOCAL FESTA', 0, .505, .03, 'c23a22', 'gothic', -.008, .001, .42, bevel=0); word('10.1 THU - 10.3 SAT', -.03, .455, .03, '3a2a1c', 'gothic', -.008, .001, .36, bevel=0)
+def notice(): block('metal:dfe3e6', 0, .02, .3, .98, .03, .6); word('시장지역은 화재위험이', 0, .49, .075, 'b8322c', 'gothic', -.002, .001, .84, bevel=0); word('높은 곳으로', 0, .365, .075, 'b8322c', 'gothic', -.002, .001, bevel=0); word('사전예방이 최선입니다.', 0, .24, .075, 'b8322c', 'gothic', -.002, .001, .84, bevel=0); word('용산소방서', 0, .1, .085, '2a55a0', 'gothic', -.002, .001, bevel=0)
+for n in LIT: globals()[n] = lambda: None
+
+def folds(m, w=2.9, h=.518, z0=0):
     n = 90; v = []
     for i in range(n + 1): x = -w/2 + w*i/n; y = .01*sin(x*23) + .006*sin(x*51 + 1); v += [(x, y - .01, z0), (x, y*.4, z0 + h)]
     R.solid(m, v, [(2*i, 2*i + 2, 2*i + 3, 2*i + 1) for i in range(n)])
-def board5(): block('2a1a10', 0, .06, BH/2, BW, .06, BH); [block('plank:9a6a42', 0, .04 + .004*(i % 2), .065 + i*.13, BW, .06, .124) for i in range(4)]; word('빈티지 옷', -.1, BH*.53, .32, 'f1e8d3', 'kirang', -.012, .012, 2.0); [oval('steel:', (x, .005, z), (.012, .01, .012)) for x in (-1.38, 1.38) for z in (.07, .45)]; spots()
-def board6(): block('metal:17171f', 0, .04, BH/2, BW, .08, BH); word('별세계 오락실', .12, BH*.5, .36, '!ff3fa4*5', 'tube', -.06, .0, 2.1, bevel=.0065); star(-1.2, BH/2); [rod('!4ad8ff*4', (-1.4, -.02, z), (1.4, -.02, z), .007) for z in (.05, BH - .05)]
-def star(x, z): p = [(x + cos(pi/2 + i*pi/5)*(.15 if i % 2 == 0 else .065), -.05, z + sin(pi/2 + i*pi/5)*(.15 if i % 2 == 0 else .065)) for i in range(10)]; [rod('!ffd84a*5', p[i], p[(i + 1) % 10], .009) for i in range(10)]
-def board7(): block('metal:28513f', 0, .04, BH/2, BW, .08, BH); [block('metal:d9c48a', 0, -.004, z, BW - .1, .008, .012) for z in (.05, BH - .05)]; word('보드게임 다락방', 0, BH*.52, .26, 'f0e2bd', 'old', -.03, .02, 2.2); spots()
-def board8(): block('metal:7fa79a', 0, .04, BH/2, BW, .08, BH); word('해방 요코 편직', 0, BH*.55, .29, 'f7f3e6', 'gothic', -.035, .03, 2.3, bevel=.006); word('1978', 1.25, .08, .07, 'f7f3e6', 'gothic', -.004, .002, bevel=0); spots(2, power=2)
-
-def gate():
-    block('metal:eceae4', 0, .05, .3, 3.7, .1, .6); block('metal:cfccc4', 0, -.01, .585, 3.7, .06, .03); block('metal:cfccc4', 0, -.01, .015, 3.7, .06, .03)
-    for x in (-1.23, 0, 1.23): block('9f9c94', x, -.002, .3, .006, .004, .56)
-    word('신흥시장', 0, .34, .33, 'metal:3d4043', 'serif', -.018, .018, 1.75, gap=1.05, bevel=.004); word('SINHEUNG MARKET', 0, .095, .055, '6f7376', 'gothic', -.012, .012, gap=1.25); area((-1, -.8, 1.1), (-1, 0, .3), 6, .3, 'fff0d8'); area((1, -.8, 1.1), (1, 0, .3), 6, .3, 'fff0d8')
-def arch(m, w, h0, h1, y, d, z=0, n=40): # flat foot, a round top
-    p = [(-w/2, z), *[(-w/2*cos(i*pi/n), z + h0 + (h1 - h0)*sin(i*pi/n)**.75) for i in range(n + 1)], (w/2, z)]; k = len(p)
-    R.solid(m, [(x, y, q) for x, q in p] + [(x, y + d, q) for x, q in p], [tuple(range(k)), *[(i, i + k, (i + 1) % k + k, (i + 1) % k) for i in range(k)]])
-def hang():
-    arch('brass', 1.72, .44, .99, .0, .06); arch('lacquer:8c1712', 1.65, .43, .955, -.012, .02, .0); arch('brass', 1.56, .425, .905, -.017, .01); arch('lacquer:9c1a14', 1.535, .42, .892, -.022, .01)
-    block('brass', 0, -.02, .115, 1.72, .05, .23); block('lacquer:7a120e', 0, -.05, .115, 1.68, .02, .19)
-    g = '!ffd98a*1.7' if NIGHT else 'brass'; word('1953', 0, .79, .115, g, 'latin', -.045, .012); word('신흥시장', 0, .545, .27, g, 'serif', -.05, .02, 1.25, bevel=.003); word('HAEBANGCHON', 0, .315, .085, g, 'latin', -.045, .01, 1.0); word('어서 오세요', 0, .115, .1, g, 'serif', -.075, .01, .8)
-    area((-.5, -.7, 1.3), (-.4, 0, .5), 7, .2, 'ffd9a0'); area((.5, -.7, 1.3), (.4, 0, .5), 7, .2, 'ffd9a0')
-def neon():
-    block('metal:18201c', 0, .05, .218, 1.5, .06, .436)
-    for i, s in enumerate('한잔하자요'):
-        x = -.58 + i*.29
-        for r, k in ((.132, 5), (.112, 3)): [rod('!3dff8a*%d' % k, (x + cos(a*pi/16)*r, -.03, .218 + sin(a*pi/16)*r), (x + cos((a + 1)*pi/16)*r, -.03, .218 + sin((a + 1)*pi/16)*r), .006) for a in range(32)]
-        word(s, x, .218, .13, '!7dffb0*5', 'gothic', -.03, .006, bevel=.001)
-def flag(): block('metal:2f7a52', 0, .04, .2525, .7, .06, .505); block('metal:e9e6da', 0, .005, .42, .62, .01, .012); word('신흥시장', 0, .27, .15, 'f5f1e4', 'serif', -.01, .01, .56); word('SINHEUNG MARKET', 0, .13, .036, 'f5f1e4', 'gothic', -.004, .004)
 def shut():
     block('4a4f4d', 0, .05, 1.2, 3.4, .02, 2.6)
     for i in range(35): z = .035 + i*.07; rod('metal:7f8f8a', (-1.7, .02, z), (1.7, .02, z), .036, n=14)
@@ -273,7 +317,6 @@ def plaster(): flatplane('concrete:d5cdbd', 2.4, 1.725)
 def wood(): flatplane('3a2415', 1, 1.2); [block('wood:a8703f', (i - 2.5)*.18, .01, .54, .177, .05, 1.2) for i in range(6)]
 def tin(): flatplane('metal:e2e0d8', 1, .8)
 def slat(): block('2a2622', 0, .06, .27, 1.6, .02, .7); [block('plank:9a6538', 0, .02, .045 + i*.0896, 1.6, .04, .076) for i in range(6)]
-def plaque(): block('wood:9a5426', 0, .03, .825, .36, .06, 1.65); word('해방촌', 0, 1.13, .26, '1d1512', 'brush', -.004, .004, stand=True, bevel=0); word('골목', 0, .42, .24, '1d1512', 'brush', -.004, .004, stand=True, bevel=0); [oval('steel:', (0, -.003, z), (.014, .01, .014)) for z in (.05, 1.6)]
 def chalk():
     block('wood:7c4e2c', 0, .02, .4, .52, .04, .8); block('2a302c', 0, -.003, .42, .44, .008, .68); c = 'e9e6d8'; word('오늘의 메뉴', 0, .69, .07, 'f0c56a', 'pen', -.01, .001, bevel=0)
     for i, (a, b) in enumerate([('버터 토스트', '6.5'), ('유자차', '4.5'), ('커피', '4.5'), ('생맥주', '5.0'), ('닭구이', '14.0')]): word(a, -.07, .58 - i*.085, .05, c, 'pen', -.01, .001, .24, bevel=0); word(b, .15, .58 - i*.085, .042, c, 'pen', -.01, .001, bevel=0)
@@ -281,8 +324,6 @@ def chalk():
 def menu():
     block('metal:2b2b2b', 0, .02, .4, .52, .04, .8); block('f4efe2', 0, -.003, .4, .46, .008, .74); block('b5342a', 0, -.009, .7, .46, .004, .14); word('술과 안주', 0, .7, .08, 'f6f0e0', 'heavy', -.015, .001, bevel=0)
     for i, (a, b) in enumerate([('노가리', '9'), ('먹태', '16'), ('골뱅이', '19'), ('생맥주', '5'), ('하이볼', '8')]): oval(['b9854a', 'd8b070', 'c87048', 'd99a2e', 'e8d9a0'][i], (-.15, -.012, .57 - i*.1), (.035, .006, .03)); word(a, .0, .57 - i*.1, .045, '2a2420', 'gothic', -.01, .001, .16, bevel=0); word(b, .17, .57 - i*.1, .045, 'b5342a', 'gothic', -.01, .001, bevel=0)
-def poster(): block('d9c9a2', 0, .0, .3, .44, .004, .6); cyl_y('b8452f', 0, .4, .13, -.006, 0); [block('2f4a56', -.15 + i*.075, -.009, .27 + (i % 2)*.02, .06, .003, .1 + (i*7 % 3)*.04) for i in range(5)]; word('골목 음악회', 0, .13, .06, '2b2723', 'serif', -.006, .001, bevel=0); word('토요일 저녁', 0, .06, .03, '2b2723', 'gothic', -.006, .001, bevel=0)
-def poster2(): block('23424f', 0, .0, .3, .44, .004, .6); [cyl_y(['e0b050', 'd86a4a', 'e8dcc0'][i % 3], -.12 + i*.06, .37 + (i % 2)*.05, .06, -.004 - i*.0006, 0) for i in range(5)]; word('동네 벼룩장', 0, .17, .065, 'f0e4c8', 'round', -.006, .001, .36, bevel=0); word('마지막 일요일', 0, .09, .032, 'f0e4c8', 'gothic', -.006, .001, bevel=0)
 def ac():
     block('metal:dcd9ce', 0, .1, .2975, .82, .2, .595); c = (-.14, .2975); cyl_y('26282a', *c, .225, -.002, .01)
     for r in (.06, .1, .14, .18, .215): [rod('c9c6bb', (c[0] + cos(i*pi/18)*r, -.012, c[1] + sin(i*pi/18)*r), (c[0] + cos((i + 1)*pi/18)*r, -.012, c[1] + sin((i + 1)*pi/18)*r), .0035, n=6) for i in range(36)]
@@ -328,7 +369,7 @@ def shoot(name, night, out, fonts, samples):
     global NIGHT
     NIGHT = night; x, y, w, h = CELLS[name]; mw, mh = SIZE[name]; bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); LETTERS.clear(); R.boards.clear(); R.rng.seed(41); rng.seed(sum(map(ord, name)))
     S = bpy.context.scene; S.render.engine = 'CYCLES'; S.cycles.samples = samples; S.cycles.use_denoising = True; S.cycles.max_bounces = 5; S.cycles.transparent_max_bounces = 16; S.cycles.sample_clamp_indirect = 3; S.cycles.caustics_reflective = S.cycles.caustics_refractive = False
-    front = name in ('toast', 'grill', 'hof', 'noodle', 'wine', 'shop', 'arcade', 'den')
+    front = name in FRONTS
     if front or night: S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'
     else: S.view_settings.view_transform = 'Standard'
     S.render.resolution_x, S.render.resolution_y = w*2, h*2; S.render.image_settings.file_format = 'PNG'; S.render.image_settings.color_mode = 'RGBA' if name in CLEAR else 'RGB'; S.render.film_transparent = name in CLEAR
@@ -347,12 +388,13 @@ def shoot(name, night, out, fonts, samples):
     letters(fonts); S.view_settings.exposure = (.2 if front else -.1) if not night else .1
     S.render.filepath = os.path.join(out, name + ('-night' if night else '') + '.png'); bpy.ops.render.render(write_still=True)
 
-FRONTS = ('toast', 'grill', 'hof', 'noodle', 'wine', 'shop', 'arcade', 'den')
+FRONTS = ('toast', 'grill', 'hof', 'noodle', 'wine', 'shop', 'arcade', 'den', 'neigh', 'oriole', 'cueva', 'studio', 'hoe', 'meat', 'chung')
 def pack(out):
     from PIL import Image, ImageEnhance
     import numpy as np
     day, glow = Image.new('RGBA', (W, H), (128, 122, 114, 255)), Image.new('RGB', (W//2, H//2))
     for n, (x, y, w, h) in CELLS.items():
+        if n in LIT: day.paste('#' + LIT[n], (x - 3, y - 3, x + w + 3, y + h + 3)); glow.paste('#' + LIT[n], ((x - 2)//2, (y - 2)//2, (x + w + 2)//2, (y + h + 2)//2)); continue
         p = os.path.join(out, n + '.png')
         if not os.path.exists(p): print('missing', n); continue
         i = Image.open(p).convert('RGBA').resize((w, h), Image.LANCZOS)
