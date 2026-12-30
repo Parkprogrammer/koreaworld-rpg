@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { visit } from './helpers/east-world.mjs';
 import { EAST } from '../public/visit/east/list.js';
+import { THINGS, goThing } from '../public/ui/things-to-do.js';
 import { PLACES } from '../public/visit/places.js';
 import * as F from '../public/visit/east/sail/foil.js';
 import * as R from '../public/visit/east/sail/plan.js';
@@ -91,18 +92,35 @@ const won = w.won; w.go(spot.x + 1, spot.z).set(2026, 6, 10, 20).run(1); assert.
 w.G.weather = { mode: 'clear', liveData: { windSpeedMs: .6, windDirDeg: 90 } }; w.set(2026, 6, 10, 13).run(1); assert.equal(prompt().icon, '⛵'); prompt().run(); assert.ok(/너무 약해/.test(w.said.at(-1))); w.G.weather.liveData.windSpeedMs = 13; w.run(1); assert.equal(prompt().icon, '⛵'); prompt().run(); assert.ok(/너무 세어/.test(w.said.at(-1))); assert.equal(w.won, won);
 // Start from the activity pin without visiting the rental counter. The old visitor's action must not carry over.
 w.G.weather.liveData.windSpeedMs = 5; w.go(bx, bz).run(1);
-w.G.st.activityTrip = { id: P.K.place.id, name: '딩기 요트', close: () => true };
+const [title,, [pin]] = THINGS.flatMap(group => group[1]).find(row => row[0] === '딩기 요트');
+w.G.ensureSearch = async () => ({ visit(row) { w.go(row[3], row[4]); w.G.st.tpFrom = []; return { ok: true }; } });
+w.G.visit = { get: id => id === 'sail' ? P : null };
+assert.ok(await goThing(w.G, title, pin));
+const arrival = w.G.st.activityTrip;
+function press() {
+  const offers = w.offers().map(o => ({ ...o, placeId: 'sail' }));
+  const action = arrival.select(offers) || offers[0];
+  assert.ok(action || w.G.st.seat?.jump || arrival.preparing(), 'no gap for calling a vehicle');
+  return action?.run();
+}
+function step(n) {
+  for (let i = 0; i < n; i++) { w.G.st.seat?.(.05); w.run(.05); }
+}
 const hire = prompt(); assert.ok(hire.quick); assert.match(hire.label, /30,000/);
 w.G.npc = { life: { n: { uuid: 'other' } } }; await hire.run(); assert.equal(w.won, won); w.G.npc = null;
 const depart = prompt(); await Promise.all([depart.run(), depart.run()]);
 assert.equal(w.won, won - R.PRICE); assert.ok(P.me && w.G.st.seat); w.G.st.seat(.05);
 assert.ok(wet(w.pos.x, w.pos.z)); assert.ok(Math.hypot(w.pos.x - x0, w.pos.z - z0) < 2);
-for (let i = 1; i <= 12; i++) {
-  w.G.st.seat(.05); w.run(.05);
-  if (i % 4 === 0) await prompt()?.run();
-}
+for (let i = 0; i < 3; i++) { step(4); await press(); }
 assert.equal(w.won, won - R.PRICE, 'repeated taps cannot return and rehire the boat');
 assert.ok(P.me && w.G.st.seat, 'still aboard after a burst of taps');
+step(11); await press();
+assert.equal(P.me, null, 'a deliberate return works after pushing off');
+step(4); await press(); step(4); await press();
+assert.equal(w.won, won - R.PRICE, 'a repeated landing tap cannot buy another sail');
+step(14); await Promise.all([press(), press()]);
+assert.ok(P.me && w.G.st.seat, 'a second deliberate hire starts');
+assert.equal(w.won, won - 2 * R.PRICE);
 const destination = w.pos.x + 4000; w.go(destination, w.pos.z).run(1);
 assert.equal(w.pos.x, destination, 'a jump before a seat tick is not pulled back onto the pontoon'); assert.equal(P.destination(), null); assert.equal(w.shown.size, 0, 'put away');
 // A shoreline can stream in after the roads at the destination.
