@@ -75,8 +75,8 @@ function build(spec, buses) {
     const at = stops.length;
     stops.push(...bus.stops);
     const board = bus.stops[0];
-    stops[at] = [board[0] + ' · ' + bus.service + ' 승차',
-      board[1] + ' · Board bus ' + bus.numberEn, board[2], board[3]];
+    stops[at] = [board[0] + ', ' + bus.service + ' 승차',
+      board[1] + ', Board bus ' + bus.numberEn, board[2], board[3]];
     awards.set(stops.length - 1, bus.id);
   }
   if (first) {
@@ -84,11 +84,11 @@ function build(spec, buses) {
     const gap = separation(stops.at(-1), from);
     if (gap < 240 || gap > 3000) return null;
   }
-  stops.push([start + ' · ' + ko + ' → ' + end,
-    from[1] + ' · ' + en + ' → ' + to[1], from[2], from[3]]);
+  stops.push([start + ', ' + ko + ' → ' + end,
+    from[1] + ', ' + en + ' → ' + to[1], from[2], from[3]]);
   const board = last.stops[0], gap = separation(to, board);
   if (gap > 3000) return null;
-  if (gap > 240) stops.push([end + ' · 하차', to[1] + ' · Leave train', to[2], to[3]]);
+  if (gap > 240) stops.push([end + ', 하차', to[1] + ', Leave train', to[2], to[3]]);
   ride(last);
   const finish = stops.at(-1);
   const prefix = first ? first.stops[0][0] + ' → ' : '';
@@ -96,9 +96,9 @@ function build(spec, buses) {
   return {
     id: relayPrefix + key, stops, awards, line, from, to,
     area: last.area, areaEn: last.areaEn,
-    name: '철도 연계 · ' + prefix + start + ' → ' + finish[0],
-    en: 'Rail relay · ' + prefixEn + from[1] + ' → ' + finish[1],
-    source: '철도·버스 연계 · 구간별 도장 / Rail and bus · leg stamps · ' +
+    name: '철도 연계, ' + prefix + start + ' → ' + finish[0],
+    en: 'Rail relay, ' + prefixEn + from[1] + ' → ' + finish[1],
+    source: '철도와 버스 연계, 구간별 도장 / Rail and bus, leg stamps, ' +
       [...sources].join(', ') + ', OSM contributors, Wikidata'
   };
 }

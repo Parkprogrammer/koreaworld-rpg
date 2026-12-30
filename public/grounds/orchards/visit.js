@@ -38,16 +38,16 @@ export function summary(rows, day, en) {
   const book = album(rows), season = seasonOf(day), page = book[season];
   const got = page.length === count;
   const name = en ? 'Seogwipo citrus walk' : '서귀포 감귤밭 산책';
-  const title = name + ' · ' + label(season, en) + ' ' + page.length + '/' + count;
+  const title = name + ', ' + label(season, en) + ' ' + page.length + '/' + count;
   const stamps = labelList(book, en);
   let tip = en ? 'On the road, photograph three stops within 16 m. 250 XP each season.'
     : '길 위 세 곳에서 16m 안으로 다가가 촬영하세요. 계절마다 250 XP.';
   if (got) tip = en ? 'Series complete. Revisit for photos or return in a new season.'
     : '사진 세 장을 모았습니다. 다시 촬영하거나 다른 계절에 돌아오세요.';
-  else if (page.length) tip = (en ? 'Next stop within 16 m: ' : '다음 촬영지 16m 이내에서 촬영 · ') +
+  else if (page.length) tip = (en ? 'Next stop within 16 m: ' : '다음 촬영지 16m 이내에서 촬영, ') +
     (en ? VISIT_SITES[page.length].en : VISIT_SITES[page.length].name);
   const last = page.length && observe(VISIT_SITES[page.length - 1], page[page.length - 1][1], en);
-  return { title, tip: [tip, last && last.title, stamps].filter(Boolean).join(' · '), got };
+  return { title, tip: [tip, last && last.title, stamps].filter(Boolean).join(', '), got };
 }
 
 function labelList(book, en) {
@@ -89,6 +89,6 @@ export function shoot(rows, mission, position, day, en) {
   const message = done ? [
     label(season, en) + (en ? ' series complete' : ' 사진 완성'),
     albumSize(book) + '/4', xp && '+' + xp + ' XP', note.detail,
-  ].filter(Boolean).join(' · ') : note.title + ' · ' + note.detail;
+  ].filter(Boolean).join(', ') : note.title + ', ' + note.detail;
   return { rows: book.flat(), xp, message, next: done ? null : target(season, index + 1, en) };
 }
