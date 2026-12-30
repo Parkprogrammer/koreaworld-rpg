@@ -48,7 +48,9 @@ for (const [i, id] of street.entries()) {
   assert.equal(site.h, [72, 15.6, 95][i]);
   assert.ok(en[site.name], id + ' localised name');
   const entry = catalog.find(m => m.id === id);
-  assert.deepEqual(entry.coll.map(c => c.h), [[13, 27, 70], [14.6], [11, 91, 65]][i],
+  const seats = i === 0 ? 8 : 0;
+  assert.equal(entry.coll.length, [3, 1, 3][i] + seats);
+  assert.deepEqual(entry.coll.slice(0, entry.coll.length - seats).map(c => c.h), [[13, 27, 70], [14.6], [11, 91, 65]][i],
     id + ' keep lower roofs and upper wings separate');
   const glb = readFileSync('public/' + entry.glb), stats = inspectGlb(glb);
   assert.ok(Math.abs(stats.max[1] - site.h) < .01 && stats.min[1] <= -5, id);
@@ -61,6 +63,22 @@ for (const [i, id] of street.entries()) {
     id + ' no collapsed corners after clipping to the terrain grid');
   assert.equal(trees.filter(p => p[3] === '지방 랜드마크 ' + site.name).length, 1);
 }
+// The eight tables are in four pairs, clear of both shop fronts. Every
+// collision outline must match visible furniture at both mesh ranges.
+const arcade = await readSurfaces(street[0]);
+const furniture = catalog.find(e => e.id === street[0]).coll.slice(3);
+for (const { pts, h, low } of furniture) {
+  assert.ok(pts.length === 4 && Math.abs(h - low - 1.10) < .005);
+  const [x, z] = [0, 1].map(k => pts.reduce((s, v) => s + v[k], 0) / 4);
+  const [dx, dz] = [0, 1].map(k => (pts[1][k] - pts[0][k]) / 2.08);
+  for (const standard of [true, false]) {
+    const top = d => h + .1 - arcade(x + dx * d, h + .1, z + dz * d, 0, -1, 0, standard);
+    assert.ok(Math.abs(top(0) - (h - .225)) < .012, 'table top');
+    for (const side of [-1, 1])
+      assert.ok(Math.abs(top(.735 * side) - (h - .528)) < .012, 'chair seat');
+  }
+}
+
 // The taller wing stands on seven deep piers. Both mesh levels must
 // leave all six bays open up to the underside of the stone wall.
 const { id: civicId, point } = district.find(site => site.number === 3);
@@ -87,6 +105,7 @@ const all = ids.concat(street);
 // The last four metres into each porch, along the outward normal.
 // Decimetres from the processed ground. Only Y City 101 needs a separate
 // grid for the vector map and elevation-only paths.
+const cafe = district[0].point;
 const paths = [
   [0, [-16330, -8400, 2, 3], [26.65, -22.17], [23.67, -19.38],
     [13.5675, [138, 138, 136, 136, 135, 135]]],
@@ -125,6 +144,10 @@ const paths = [
   // light strings. The terrain and paving may never separate by 3 cm.
   [13, [-16460, -8430, 9, 10], [-28.29, -23.92], [15.27, -33.7], [13.4189, ground.flat()]],
   [13, [-16460, -8430, 9, 10], [13.73, -37.9], [-17.13, -5.15], [13.4189, ground.flat()]],
+  // The door route and the outside aisles on both sides of the tables.
+  [13, [-16460, -8430, 9, 10], cafe([10, 0]), cafe([36.8, 0]), [13.4189, ground.flat()]],
+  [13, [-16460, -8430, 9, 10], cafe([26, -22]), cafe([26, 18]), [13.4189, ground.flat()]],
+  [13, [-16460, -8430, 9, 10], cafe([36.6, -19]), cafe([36.6, 17]), [13.4189, ground.flat()]],
 ];
 for (const [i, box, a, b, ...profiles] of paths) {
   const id = all[i];
@@ -135,4 +158,4 @@ for (const [i, box, a, b, ...profiles] of paths) {
 // Use one catalogue so the stream also evicts the entrances, lawn and
 // shopping street when crossing to the other city.
 await checkBlock(all[0], all, { close: 70000, standard: 22000, bytes: 3300000, trees: 0 });
-console.log('[PASS] Ilsan and Ochang apartment numbers, 16 approaches, two plaza crossings and light maps');
+console.log('[PASS] Ilsan and Ochang apartment numbers, 16 approaches, five plaza crossings and light maps');

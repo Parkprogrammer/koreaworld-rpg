@@ -31815,17 +31815,17 @@
     {
       "path": "models/heroes/goyang-bellacitta.glb",
       "watermarkId": "models/heroes/goyang-bellacitta.glb",
-      "sha256": "8ebbccbe5dc8c1f806aad7ba0b72db3a8ebc54483d3992dfc73efad444705a3e",
-      "bytes": 566736,
+      "sha256": "0618f76d09f96eeec8e4cdb43662cf83412ffae70ee63c8a5b53e09b3d2b463d",
+      "bytes": 619940,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2676,
-      "matchedBits": 2496,
-      "matchRate": 0.932735,
-      "zScore": 44.7709,
-      "tris": 14034,
+      "geomBits": 2873,
+      "matchedBits": 2650,
+      "matchRate": 0.922381,
+      "zScore": 45.2795,
+      "tris": 15378,
       "quantTransforms": [
         {
           "s": [
