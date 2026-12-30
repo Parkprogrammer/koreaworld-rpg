@@ -22,6 +22,8 @@ export const LOOSE = {
 /** boards beside or behind the stall of one shop: [cell, words] in the colours of the real ones. tall: from top to foot, wide: across */
 export const TALL = { 한성상회: ['#c41a22', '#ffffff'], 천호수산: ['#c2181e', '#ffe23a'], 홍성상회: ['#c2181e', '#ffffff'], 호랑이수산: ['#b5161c', '#ffffff'], 장성홍어: ['#c0181e', '#ffe64a'], 완도수산: ['#c0181e', '#ffe64a'], 순천만상회: ['#b91a20', '#ffffff'], 푸른바다: ['#2048a8', '#ffe23a'] };
 export const WIDE = { 경상수산: ['#177a3c', '#ffffff', '제수용품 말린생선 전문', '#ffe64a'], 정읍상회: ['#c0171d', '#ffe64a'], 오성꽃게: ['#c0171d', '#ffe64a'], 나주수산: ['#c41a20', '#ffffff', '대방어 전문', '#ffe64a'], 서울수산: ['#2a1cb4', '#fff04a'], 충남집: ['#17308c', '#ffffff'], 광주수산: ['#1c3f9c', '#ffffff'], 여수오동도: ['#c0171d', '#ffffff'], 오성상회: ['#c0171d', '#ffe64a'], 대원수산: ['#c0171d', '#ffffff'], 쌍둥이네: ['#f4d722', '#c0171d', '킹크랩 대게', '#17308c'] };
+/** upright boards of goods that many stalls have */
+export const HANG = [['킹크랩대게', '#c4161c', '#ffffff'], ['살아있는꽃게', '#f7d81e', '#c4161c'], ['자연산활어', '#f1f2ee', '#16348c'], ['산낙지전복', '#1b3a96', '#ffe23a']];
 /** restaurants upstairs whose names are on photographs or in restaurant guides. Which room is whose is a guess (추정); a big one has two */
 export const EAT = ['청하식당', '유달회식당', '유달회식당', '황금어장', '바다회센타', '바다회센타', '용궁회식당', '충남식당', '충남식당', '거부회양념', '또순이회양념', '해운대식당', '수산회관', '수산회관', '노량진101', '전라도회양념', '용궁회식당', '황금어장'];
 /** numbers in the order of the rows, and with what is on them: { no, name, sure }. '' is a box without a name: only its white tubes */
@@ -38,3 +40,5 @@ export function numbersOf(trade, hash) {
   return out;
 }
 export const NAMES = [...new Set(Object.entries(KNOWN).flatMap(([t, o]) => [...Object.values(o), ...LOOSE[t]].filter(Boolean).map(n => t + '|' + n)))].map(s => s.split('|'));
+/** boards of the restaurants: ground, letters, typeface, number plate where one was read, colour of the strip at the end */
+export const FRONT = { 청하식당: ['#f1efe8', '#1c2a5a', 'black', 1], 유달회식당: ['#f3f1ea', '#a81f22', 'black', 4], 황금어장: ['#14366e', '#ffffff', 'goth', 6], 바다회센타: ['#f6f2e2', '#23262b', 'do', 15], 용궁회식당: ['#0f4c8c', '#ffe64a', 'black'], 충남식당: ['#16181b', '#ffffff', 'goth', 0, '#b9cf3a'], 거부회양념: ['#f4f0e4', '#c0252b', 'jua'], 또순이회양념: ['#1c5f8e', '#ffffff', 'do'], 해운대식당: ['#23262b', '#f4d890', 'brush'], 수산회관: ['#14161a', '#ffffff', 'goth'], 노량진101: ['#f2efe6', '#17348c', 'black'], 전라도회양념: ['#f1efe8', '#1c2a5a', 'black'] };

@@ -18,7 +18,7 @@ export function create(K) {
   const V = buildHall(K.THREE, ground, K.G().renderer?.getContext?.()); V.mesh.position.set(M.CENTRE.x, base, M.CENTRE.z); V.mesh.rotation.y = RY; K.scene.add(V.mesh); V.mesh.visible = true;
   const reg = solidsOf(), body = reg.add(M.solidParts(ground)), stairs = reg.add(M.stairParts());
   reg.move(body, M.CENTRE.x, base, M.CENTRE.z, sin(RY), cos(RY)); reg.move(stairs, M.CENTRE.x, base, M.CENTRE.z, cos(RY), -sin(RY));
-  const folk = createPeople(K, F), meal = createMeal(K, F, V, folk);
+  const folk = createPeople(K, F, V), meal = createMeal(K, F, V, folk);
   const edge = ground(72, 40);
   let dead = false, paying = false, slow = 0, lots = false, sale = null, lot = null, place = '', deal = null, bet = null, called = -1, hum = 0, told = false;
   const clock = () => Date.now() / 1000, menu = (...a) => G().interact?.show?.(...a), money = n => L('{n}원', { n: won(n) });

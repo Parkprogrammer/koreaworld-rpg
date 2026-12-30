@@ -37,9 +37,9 @@ assert.equal(M.placeAt(60, M.F1, 12), 'hall'); assert.equal(M.placeAt(60, M.F2, 
 
 // ---- the signs: every number once, a name that was read stays with its number, every name has its picture, no name is made up
 {
-  const { KNOWN, LOOSE, EAT } = await import('../public/markets/noryangjin-signs.js'), { default: own } = await import('../public/markets/noryangjin/sheet.js');
-  for (const [t, list] of Object.entries(KNOWN)) { const here = M.STALLS.filter(s => s.trade === t), read = new Set([...Object.values(list), ...LOOSE[t], '']); assert.equal(new Set(here.map(M.signNo)).size, here.length, 'numbers are not used twice'); for (const s of here) { assert(read.has(s.name), s.name); assert(!s.name || own['n-' + t + '-' + s.name], 'picture of ' + s.name); if (s.no in list) assert.equal(s.name, list[s.no]); } }
-  assert.equal(M.ROOMS.length, EAT.length); for (const r of M.ROOMS) assert(own['eat-' + r.name], r.name); assert.equal(M.signNo(M.STALLS.find(s => s.trade === 'live')), '001');
+  const { KNOWN, LOOSE, EAT, FRONT } = await import('../public/markets/noryangjin-signs.js'), { default: own } = await import('../public/markets/noryangjin/sheet.js');
+  for (const [t, list] of Object.entries(KNOWN)) { const here = M.STALLS.filter(s => s.trade === t), read = new Set([...Object.values(list), ...LOOSE[t], '']); assert.equal(new Set(here.map(M.signNo)).size, here.length, 'numbers are not used twice'); for (const s of here) { assert(read.has(s.name), s.name); assert(!s.name || own['n-' + t + '-' + s.name], 'picture of ' + s.name); for (const c of s.name) assert(own['g-' + c], 'letter ' + c); if (s.no in list) assert.equal(s.name, list[s.no]); } }
+  assert.equal(M.ROOMS.length, EAT.length); for (const r of M.ROOMS) { assert(own['e-' + r.name], r.name); assert(FRONT[r.name]); }; assert.equal(M.signNo(M.STALLS.find(s => s.trade === 'live')), '001');
 }
 // ---- hours as published by the market; 27 December 2026 is a Sunday
 {
@@ -67,7 +67,7 @@ globalThis.addEventListener ||= () => {}; globalThis.removeEventListener ||= () 
   const px = new Uint8ClampedArray(64).fill(255); for (let i = 0; i < 16; i++) px.set([200, 60, 30], i * 4); const d = pack('dxt', px, 4, 4), e = pack('etc', px, 4, 4); assert.equal(d.length, 8); assert(Math.abs((d[1] >> 3) * 255 / 31 - 200) < 9 && (d[0] & 31) < 6); assert.equal(e.length, 8); assert(Math.abs((e[0] >> 3) * 255 / 31 - 200) < 12);
 }
 {
-  const { buildHall } = await import('../public/markets/noryangjin/hall.js'), V = buildHall(THREE, ground); let most = 0, faces = 0;
+  const { buildHall } = await import('../public/markets/noryangjin/hall.js'), V = buildHall(THREE, ground); let most = 0, faces = 0; V.cast(M.STALLS.map(s => { const [a, b] = M.toWorld(s.x, s.z); return { x: a, z: b, h: s.i, yaw: 0, floorY: M.F1, y: -1e4 }; }), true);
   for (const [x, y, z] of [[63, M.F1, 12], [101, M.F1, 27], [70, M.F1, -12], [5, M.F1, 5], [60, M.F2, 24], [101, M.F2, 12], [49, 0, 42], [-20, 0, 36], ...[-20, -12.2, -4.2, 3.8, 11.8, 19.8].flatMap(z => [36, 48, 60, 72, 84, 116, 128, 136].map(x => [x, M.F1, z]))]) { V.aim(x, y, z, true, true); assert.equal(V.stat.full, 0, 'everything fits'); most = Math.max(most, V.stat.verts); faces = Math.max(faces, V.stat.faces); }
   console.log('largest view', most, 'corners', faces, 'triangles'); assert(most <= 43500 && faces < 30000, `${most} corners, ${faces} triangles`); assert.equal(V.aim(136, M.F1, 19.8, true), false, 'not filled again while standing'); V.dispose();
 }

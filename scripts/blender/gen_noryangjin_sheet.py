@@ -64,7 +64,7 @@ open('public/markets/sheets/seafood.js', 'w').write('// Seafood seen from above,
 W, H = 1024, 0; bag = []; cells = {}
 def add(n, im): bag.append((n, im.convert('RGB')))
 def at(n, im, *_): add(n, im)
-SIGNS = json.loads(subprocess.run(['node', '--input-type=module', '-e', "import * as m from './public/markets/noryangjin-signs.js'; console.log(JSON.stringify({ names: m.NAMES, tall: m.TALL, wide: m.WIDE, eat: [...new Set(m.EAT)] }))"], capture_output=True, text=True, check=True).stdout)
+SIGNS = json.loads(subprocess.run(['node', '--input-type=module', '-e', "import * as m from './public/markets/noryangjin-signs.js'; console.log(JSON.stringify({ names: m.NAMES, tall: m.TALL, wide: m.WIDE, front: m.FRONT, hang: m.HANG.map(h => h[0]) }))"], capture_output=True, text=True, check=True).stdout)
 for n in ('sidemix', 'sidebig', 'sideflat', 'sidecrab'): im = Image.open(f'{SRC}/{n}.png').convert('RGB').resize((256, 118), 1).crop((0, 12, 256, 108)); a = np.asarray(lively(im, 1.35), float); a *= np.linspace(1.25, .82, 96)[:, None, None]; add(n, Image.fromarray(np.clip(a, 0, 255).astype('uint8')))
 # lit panels: one colour a trade, the name in a bold narrow gothic with an edge, spread over the whole width whether it has two letters or five
 TONE = dict(live=('#1c17d6', '#ffee3c', '#0c0a80'), fresh=('#5cc21c', '#c04be0', '#f6fff0'), shell=('#f0790c', '#ffffff', '#3a24c4'), frozen=('#b514b4', '#fbeffc', '#6a0a72'))
@@ -82,16 +82,47 @@ def spread(im, box, s, f, ink, edge=None, ew=1., fill=.93):
     if edge: E = L.filter(ImageFilter.MaxFilter(int(ew * k) * 2 + 1))
     for m, c in ((E, edge), (L, ink)):
         if c: im.paste(Image.new('RGB', (W // k, H // k), c), (int(x0), int(y0)), m.resize((W // k, H // k), 1))
-for i, (t, s) in enumerate(SIGNS['names']):
+for i, (t, s) in enumerate(SIGNS['names']): # as a small picture only for boxes far away
     bg, ink, edge = TONE[t]
     if t == 'live' and i % 7 == 3: ink, edge = '#fbfbd0', '#0c0a80' # some have paler letters
     if t == 'fresh' and i % 3 == 1: ink = '#7a3fe0'
     if t == 'shell' and i % 4 == 2: ink, edge = '#4a30d8', '#ffffff'
-    im = Image.fromarray(glow(85, 34, bg, i).astype('uint8')); spread(im, (6, 4, 79, 30), s, 'black', ink, edge, 1.), add(f'n-{t}-{s}', im)
-for t, ink in (('live', '#f4f6ff'), ('fresh', '#16204a'), ('shell', '#3222b0'), ('frozen', '#ffe98a')):
-    for k in range(4 if t == 'live' else 3): im = Image.fromarray(glow(85, 16, TONE[t][0], k).astype('uint8')); d = ImageDraw.Draw(im); d.line((8, 1, 77, 1), fill='#dfe6ff' if t != 'fresh' else '#f2fff0'); text(im, (7, 4, 78, 15), '010-0000-%04d' % N.integers(1000, 9999), 'bold', ink, 1.25); add(f'p-{t}{k}', im)
+    im = Image.fromarray(glow(44, 18, bg, i).astype('uint8')); spread(im, (3, 2, 41, 16), s, 'black', ink, edge, .6), add(f'n-{t}-{s}', im)
+for t in TONE: add('bg-' + t, Image.fromarray(glow(64, 40, TONE[t][0], 3).astype('uint8'))) # the lit sheet without words
+# letters that stay sharp however close one stands: how far each point is from the edge of the letter, .5 on the edge itself. The shader cuts them out
+def edge_map(a, r): # a: True inside; distance to the edge up to r, by rows and then by columns
+    def to(b): # distance to the nearest True
+        g = np.full(b.shape, 9e3); run = np.full(b.shape[0], 9e3)
+        for x in range(b.shape[1]): run = np.where(b[:, x], 0, run + 1); g[:, x] = run
+        run[:] = 9e3
+        for x in range(b.shape[1] - 1, -1, -1): run = np.where(b[:, x], 0, run + 1); g[:, x] = np.minimum(g[:, x], run)
+        P = np.pad(g, ((r, r), (0, 0)), constant_values=9e3); return np.sqrt(np.min([P[r + k:P.shape[0] - r + k] ** 2 + k * k for k in range(-r, r + 1)], 0))
+    return np.clip(.5 + (to(~a) - to(a)) / (2 * r), 0, 1)
+def outline(L, pad, k): return Image.fromarray((edge_map(np.asarray(L) > 127, pad * k) * 255).astype('uint8')).resize((L.width // k, L.height // k), 4).convert('RGB')
+PAD, TALLNESS, K = 5, 46, 8
+def letter(c, f='black'):
+    h = (TALLNESS - 2 * PAD) * K; q = font(f, h * 1.25); lo, hi = q.getbbox('훌')[1], q.getbbox('훌')[3]; b = q.getbbox(c); w = int(min(1.08, (b[2] - b[0]) / (hi - lo)) * h); hanja = c in '大信'
+    if hanja: w = int(h * 1.02)
+    g = Image.new('L', (w, h), 0)
+    if hanja:
+        d = ImageDraw.Draw(g); t = int(h * .13)
+        for q in {'大': ([(.03, .34), (.97, .34)], [(.5, .02), (.48, .45), (.06, .97)], [(.5, .4), (.96, .97)]), '信': ([(.27, .02), (.04, .5)], [(.19, .3), (.19, .98)], [(.58, .0), (.68, .12)], [(.34, .2), (.99, .2)], [(.42, .36), (.92, .36)], [(.42, .51), (.92, .51)], [(.42, .67), (.92, .67), (.92, .93), (.42, .93), (.42, .67)])}[c]: d.line([(a * w, e * h) for a, e in q], fill=255, width=t, joint='curve')
+    else: a = Image.new('L', (b[2] - b[0] + 8, hi - lo + 8), 0); ImageDraw.Draw(a).text((4 - b[0], 4 - lo), c, font=q, fill=255); g = a.resize((w, h), 1)
+    W = (w // K + 2 * PAD) * K; L = Image.new('L', (W, TALLNESS * K), 0); L.paste(g, ((W - w) // 2, PAD * K)); return outline(L, PAD, K)
+for c in sorted(set(''.join(s for _, s in SIGNS['names'])) | set(''.join([*SIGNS['tall'], *SIGNS['wide'], *SIGNS['hang']])) | set('0123456789-')): add('g-' + c, letter(c))
+def strip(n, s, f, w, h, pad): # a whole line in small letters
+    k = 6; L = Image.new('L', (w * k, h * k), 0); size = h * k
+    while True:
+        q = font(f, size); b = q.getbbox(s)
+        if b[2] - b[0] <= (w - 2 * pad) * k and b[3] - b[1] <= (h - 2 * pad) * k: break
+        size -= 2
+    ImageDraw.Draw(L).text(((w * k - b[2] - b[0]) / 2, (h * k - b[3] - b[1]) / 2), s, font=q, fill=255); add(n, outline(L, pad, k))
+for k in range(5): strip(f'p-{k}', '010-0000-%04d' % N.integers(1000, 9999), 'bold', 168, 24, 3)
+for s, v in SIGNS['wide'].items():
+    if len(v) > 2: strip('w-' + s, v[2], 'black', 168, 24, 3)
+for k, s in (('live', '활어'), ('fresh', '선어'), ('shell', '패류'), ('frozen', '냉동')): strip('h-' + k, s, 'goth', 72, 40, 4)
 im = Image.new('RGB', (64, 40), '#dfe5e8'); d = ImageDraw.Draw(im); [d.line((4, y, 60, y), fill='#ffffff', width=3) or d.line((4, y + 3, 60, y + 3), fill='#a9b2b8') for y in (7, 16, 25, 34)]; [d.rectangle((x, 3, x + 2, 37), fill='#8d979e') for x in (10, 31, 52)]; add('tubes', im) # a box whose sheet was taken off
-for k, s in (('live', '활어'), ('fresh', '선어'), ('shell', '패류'), ('frozen', '냉동'), ('dried', '건어물'), ('salted', '젓갈'), ('knife', '칼'), ('fried', '튀김')): im = Image.new('RGB', (48, 28), '#000000'); text(im, (2, 3, 46, 25), s, 'goth', '#ffffff'); add('t-' + k, im)
+for k, s in (('dried', '건어물'), ('salted', '젓갈'), ('knife', '칼'), ('fried', '튀김')): im = Image.new('RGB', (48, 28), '#000000'); text(im, (2, 3, 46, 25), s, 'goth', '#ffffff'); add('t-' + k, im)
 for c in '0123456789-ABCDE': im = Image.new('RGB', (18, 28), '#000000'); text(im, (1, 3, 17, 25) if c != '-' else (4, 9, 14, 19), c, 'goth', '#ffffff'); add('dash' if c == '-' else 'd' + c if c.isdigit() else 'L' + c, im)
 im = Image.new('RGB', (28, 28), '#000000'); text(im, (1, 2, 27, 26), '남', 'goth', '#ffffff'); add('nam', im); add('plain', Image.new('RGB', (8, 8), '#ffffff'))
 for n in (1, 2, 3): im = Image.new('RGB', (64, 28), '#1d3f78'); text(im, (4, 3, 60, 25), f'남{n}문', 'goth', '#ffffff'); add(f'south{n}', im)
@@ -102,14 +133,6 @@ for i, (a, b) in enumerate([('자연산 광어', '도다리'), ('산낙지', '�
     im = foam(102, 48, False); d = ImageDraw.Draw(im); c = ('#1c3f9c', '#b3262a', '#20242c')[i % 3]; text(im, (5, 2, 97, 30), a, ('pen', 'brush')[i % 2], c, 1, c, .35, R.uniform(-2, 2)); text(im, (22, 29, 80, 46), b, 'pen', '#c23a2c' if i % 3 != 1 else '#1c3f9c', 1, None, 0, R.uniform(-3, 3)); add(f'hand{i}', im.resize((92, 43), 1))
 # printed boards, red with yellow letters and yellow with red ones, tied to the stands
 for i, (s, bg, ink) in enumerate([('살아있는 꽃게', '#b8141c', '#ffe23a'), ('킹크랩 대게', '#f4d722', '#c0141c'), ('도다리 세꼬시', '#c01820', '#ffe64a'), ('산낙지', '#ffdc28', '#1a1a1a'), ('참소라 전복', '#17348c', '#ffffff'), ('대방어', '#c4161c', '#ffffff'), ('동태포 대구포', '#a8d21e', '#c2147a'), ('민어', '#c0141c', '#ffe64a')]): im = Image.new('RGB', (102, 31), bg); spread(im, (5, 4, 97, 27), s.replace(' ', ''), ('black', 'do', 'black', 'black')[i % 4], ink); add(f'red{i}', grain(im, 3, 10))
-def upright(s, bg, ink):
-    im = Image.new('RGB', (30, 132), bg); n = len(s)
-    for k, c in enumerate(s): spread(im, (3, 4 + k * 125 / n, 27, 2 + (k + 1) * 125 / n), c, 'black', ink)
-    return grain(im, 3, 10)
-for i, (s, bg, ink) in enumerate([('킹크랩대게', '#c4161c', '#ffffff'), ('살아있는꽃게', '#f7d81e', '#c4161c'), ('자연산활어', '#f1f2ee', '#16348c'), ('산낙지전복', '#1b3a96', '#ffe23a')]): add(f'tall{i}', upright(s, bg, ink))
-for s, (bg, ink) in SIGNS['tall'].items(): add('tall-' + s, upright(s, bg, ink))
-for s, v in SIGNS['wide'].items(): # the board of the shop itself, tied up behind the work bench
-    im = Image.new('RGB', (128, 44), v[0]); more = len(v) > 2; spread(im, (6, 4, 122, 27 if more else 31), s, 'black', v[1]); text(im, (8, 30, 120, 42) if more else (20, 33, 108, 42), v[2] if more else '010-0000-%04d' % N.integers(1000, 9999), 'black' if more else 'bold', v[3] if more else '#ffffff'); add('wide-' + s, grain(im, 3, 12))
 # boards with round plates of sliced fish under a blue head, on many counters
 dish = lively(Image.open(f'{SRC}/sashimi.png').convert('RGB'), 1.15)
 def plates(w, h, head, words, nx, ny, bg='#eef1ee'):
@@ -119,26 +142,29 @@ def plates(w, h, head, words, nx, ny, bg='#eef1ee'):
     return grain(im, 2, 4)
 add('plates0', plates(96, 112, '#1f5fb4', '제철 모둠회', 2, 3)); add('plates1', plates(160, 64, '#18345f', '포장 모둠회', 4, 1, '#26303c')); add('plates2', plates(96, 112, '#0f7a58', '오늘의 회', 2, 3, '#f6f4ec'))
 # signs of the restaurants upstairs
-LOOK = [('#f1efe8', '#1c2a5a', 'black'), ('#f3f1ea', '#a81f22', 'black'), ('#14366e', '#ffffff', 'goth'), ('#f6f2e2', '#23262b', 'do'), ('#0f4c8c', '#ffe64a', 'black'), ('#1b1d21', '#ffffff', 'goth'), ('#f4f0e4', '#c0252b', 'jua'), ('#1c5f8e', '#ffffff', 'do'), ('#23262b', '#f4d890', 'brush'), ('#14161a', '#ffffff', 'goth'), ('#f2efe6', '#17348c', 'black')]
-for i, s in enumerate(SIGNS['eat']):
-    bg, ink, f = LOOK[i % len(LOOK)]; im = Image.new('RGB', (120, 32), bg)
-    if s == '충남식당': bg = '#16181b'; im = Image.new('RGB', (120, 32), bg); ink = '#ffffff'; d = ImageDraw.Draw(im); d.rectangle((102, 0, 120, 32), fill='#b9cf3a')
-    no = dict(청하식당=1, 유달회식당=4, 황금어장=6, 바다회센타=15).get(s); spread(im, (24 if no else 6, 5, 98 if s == '충남식당' else 116, 27), s, f, ink); d = ImageDraw.Draw(im) # number plates only where one was read
-    if no: d.rectangle((3, 7, 19, 25), fill='#b59a55', outline='#6e5a2a'); text(im, (4, 9, 18, 23), str(no), 'bold', '#1c1710')
-    add('eat-' + s, grain(im, 2, 6))
+for n, v in SIGNS['front'].items(): strip('e-' + n, n, v[2], 150, 36, 4)
 # the same foam boxes after a few trips: tape, a strap, a label, brown marks
 for n, c in (('foamA', '#2f78c8'), ('foamB', '#c8453a')):
     im = foam(72, 32); d = ImageDraw.Draw(im); d.rectangle((0, 7, 72, 11), fill=c) if n == 'foamA' else [d.rectangle((x, 0, x + 2, 32), fill=c) for x in (18, 52)]; d.rectangle((30, 14, 46, 26), fill='#f7f5ea', outline='#9aa0a0'); [d.line((32, y, 44 - y % 5, y), fill='#4a5058') for y in (17, 20, 23)]
     for _ in range(9): x, y = R.random() * 72, R.random() * 32; d.ellipse((x, y, x + R.uniform(1, 5), y + R.uniform(1, 2.5)), fill='#c9c0ac')
     add(n, grain(im, 3, 12))
-im = Image.new('RGB', (64, 96)) # six of them on top of each other, for stacks further off
-for i in range(6):
-    b = grain(foam(64, 16), 3, 8); d = ImageDraw.Draw(b); w = [0, 3, -2, 1, -3, 2][i]
-    if i in (1, 4): d.rectangle((0, 5, 64, 7), fill=('#2f78c8', '#c9a23a')[i > 2])
-    if i in (2, 5): [d.rectangle((x, 0, x + 1, 16), fill='#c8453a') for x in (14, 48)]
-    if i % 2: d.rectangle((26 + w * 3, 6, 36 + w * 3, 13), fill='#f7f5ea', outline='#8a9090')
-    d.line((0, 15, 64, 15), fill='#7e8686'); d.line((0, 14, 64, 14), fill='#b4bab9'); a = np.asarray(b, float) * [.94, 1, .86, .97, .9, 1][i]; im.paste(Image.fromarray(np.clip(a, 0, 255).astype('uint8')), (0, i * 16))
-add('stack', im)
+for n in ('foamC', 'foamD'): # a worn one with a printed side, and one gone yellow
+    im = foam(72, 32); d = ImageDraw.Draw(im)
+    if n == 'foamC': text(im, (8, 12, 64, 25), '수산물', 'goth', '#3565a8'); d.line((8, 28, 64, 28), fill='#3565a8')
+    else: im = Image.fromarray(np.clip(np.asarray(im, float) * [.93, .90, .80], 0, 255).astype('uint8')); d = ImageDraw.Draw(im); d.polygon([(60, 0), (72, 0), (72, 9)], fill='#6d6a5e'); d.rectangle((6, 0, 11, 32), fill='#d8c48a')
+    add(n, grain(im, 4, 16))
+STACKS = [('stack', [0, 1, 2, 3, 4, 5]), ('stack2', [2, 0, 6, 3, 7, 0])]
+for name, kinds in STACKS:
+  im = Image.new('RGB', (64, 96)) # six of them on top of each other, for stacks further off
+  for q, i in enumerate(kinds):
+      b = grain(foam(64, 16), 3, 8); d = ImageDraw.Draw(b); w = [0, 3, -2, 1, -3, 2, 4, -4][i]
+      if i == 6: text(b, (14, 4, 50, 13), '수산물', 'goth', '#3565a8')
+      if i == 7: b = Image.fromarray((np.asarray(b, float) * [.92, .88, .77]).astype('uint8')); d = ImageDraw.Draw(b)
+      if i in (1, 4): d.rectangle((0, 5, 64, 7), fill=('#2f78c8', '#c9a23a')[i > 2])
+      if i in (2, 5): [d.rectangle((x, 0, x + 1, 16), fill='#c8453a') for x in (14, 48)]
+      if i % 2: d.rectangle((26 + w * 3, 6, 36 + w * 3, 13), fill='#f7f5ea', outline='#8a9090')
+      d.line((0, 15, 64, 15), fill='#7e8686'); d.line((0, 14, 64, 14), fill='#b4bab9'); a = np.asarray(b, float) * [.94, 1, .86, .97, .9, 1, 1, .92][i]; im.paste(Image.fromarray(np.clip(a, 0, 255).astype('uint8')), (0, q * 16))
+  add(name, im)
 # small price cards standing in the goods: how it is sold, no made up price
 X0 = Y0 = x = y = 0
 for n, s, e in (('zone-live', '활어 판매장', 'Raw Fish Stores'), ('sale', '경매장', 'Auction Area')): # sky blue lit plates across the aisles
@@ -181,7 +207,7 @@ def lay(order):
             if x + w <= W: t = max(sky[x:x + w]); best = min(best, (t, t * w - sum(sky[x:x + w]), x))
         y, _, x = best; out[n] = [x, y, w, h]; sky[x:x + w] = [y + h] * w
     return max(sky), out
-Z = random.Random(1); H = 1e9; same = [c for c in bag if c[0].startswith('n-')]; other = [c for c in bag if not c[0].startswith('n-')]
+Z = random.Random(1); H = 1e9; same = [c for c in bag if c[0].startswith(('n-', 'g-'))]; other = [c for c in bag if not c[0].startswith(('n-', 'g-'))]; same.sort(key=lambda c: (-c[1].height, c[0]))
 for k in range(160): # the names first, they fill whole rows; the rest in the best of many orders
     f = {id(c): c[1].height * Z.uniform(1, 1 + k * .01) + c[1].width * (k % 4) * .06 for c in other}; got = lay(same + sorted(other, key=lambda c: -f[id(c)]))
     if got[0] < H: H, cells = got
