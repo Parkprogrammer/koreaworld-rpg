@@ -20,8 +20,7 @@ function requireField(ok) {
   if (!ok) throw Error('Invalid regional journey index');
 }
 
-// A separate, opt-in directory contains only area labels, references and
-// rounded start positions. Visiting a county never downloads every itinerary.
+// Route details load only on selection.
 export function decodeAtlas(doc) {
   requireField(doc?.v===1 && Array.isArray(doc.areas) && doc.areas.length>0 && doc.areas.length<=260);
   const areas = new Set();
@@ -68,8 +67,7 @@ export function nearestStarts(area,position,toXZ) {
   })).sort((a,b)=>(a.km??Infinity)-(b.km??Infinity));
 }
 
-// The directory displays one distance per area. Only the selected
-// county needs a sorted copy of the individual route references.
+// Sort only the selected area.
 function nearestKm(area,position,toXZ) {
   let best = null;
   for (const ref of area.routes) {
@@ -104,8 +102,7 @@ export function normalize(text) {
   return text.normalize('NFC').toLowerCase().replace(/[ ,'’-]/gu,'');
 }
 
-// Collapse pasted addresses once per query. Keep district names such as
-// 고성군 distinct by retaining the province in the search term.
+// Keep the province to distinguish both 고성군.
 export function addressToken(word) {
   return word.replace(/^(강원|전북|제주)특별자치도/,'$1')
     .replace(/^(강원|경기|제주)도/,'$1')
@@ -120,6 +117,7 @@ export function searchWords(query) {
 
 export function makeDirectory(areas,{done,favorites,position,toXZ}) {
   const provinces = new Map();
+  let started=0, finished=0, near=false;
   const entries = areas.map(area=>{
     const progress = areaProgress(area,done,favorites);
     const km = nearestKm(area,position,toXZ);
@@ -127,8 +125,9 @@ export function makeDirectory(areas,{done,favorites,position,toXZ}) {
     const key = area.province;
     const group = provinces.get(key)??{count:0,started:0,finished:0};
     group.count++;
-    if (progress.completed) group.started++;
-    if (progress.finished) group.finished++;
+    if (progress.completed) { group.started++; started++; }
+    if (progress.finished) { group.finished++; finished++; }
+    if (km!==null) near=true;
     provinces.set(key,group);
     return {area,progress,km,name};
   });
@@ -150,11 +149,5 @@ export function makeDirectory(areas,{done,favorites,position,toXZ}) {
     const index = Math.max(0,Math.min(Math.trunc(page)||0,pages-1));
     return {total:matches.length,pages,index,items:matches.slice(index*6,index*6+6)};
   }
-  return {
-    provinces,find,
-    count:entries.length,
-    started:entries.filter(e=>e.progress.completed>0).length,
-    finished:entries.filter(e=>e.progress.finished).length,
-    near:entries.some(e=>e.km!==null)
-  };
+  return {provinces,find,count:entries.length,started,finished,near};
 }
