@@ -26,6 +26,8 @@ function runwayRow(a,r,id,labels=airportLabels(a)) {
   return airportRow(a,'활주로 '+id,id+' runway',point(r,reverse?r.length-140:140),yaw,labels);
 }
 
+const passengerTerminal = '여객청사';
+
 export function airportRows() {
   const rows = [];
   for (const a of airports) {
@@ -39,13 +41,13 @@ export function airportRows() {
       // Keep the displayed name, approach and bearing. Only the search key
       // accepts 터미널 as well as 여객청사, including unspaced queries.
       row.key += terminalKeys(short, a.name);
-      if (short !== a.name) row.key += '|' + short + '여객청사';
+      if (short !== a.name) row.key += '|' + short + passengerTerminal;
       // Gimhae's PUS and DOM labels identify buildings, not flight schedules.
       if (a.code === 'PUS' && (t.label === 'PUS' || t.label === 'DOM')) {
         const domestic = t.label === 'DOM';
         const service = domestic ? '국내선' : '국제선';
         const terminal = domestic ? 'domesticterminal' : 'internationalterminal';
-        for (const suffix of ['터미널','청사','여객청사'])
+        for (const suffix of ['터미널','청사',passengerTerminal])
           row.key += terminalKeys(short, a.name, service + suffix);
         row.en += '|gimhae' + terminal + '|pus' + terminal + (domestic ? '' : '|pusintl');
       }
