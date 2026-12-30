@@ -226,6 +226,21 @@ assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), 'bones');
   finish({ addWon(n) { w.won += n; } }); await Promise.resolve();
   assert.equal(w.won, before - 2 * R.PRICE); assert.equal(w.xp, points);
   w.G.npc = null; w.K.pay = pay; restored();
+  // The other vehicle can also drop us off before the next site tick.
+  await goThing(w.G, what, pin);
+  const remaining = w.won;
+  await first().run(); sit(.15);
+  assert.ok(w.P.rider && w.P.ride);
+  w.G.st.seat = null;
+  w.pos.x += 6;
+  const stop = w.pos.clone();
+  w.run(.05);
+  assert.ok(!w.P.rider && !w.P.ride && made.at(-1).gone, 'no orphaned zipline or speed display');
+  assert.deepEqual(w.pos, stop);
+  await goThing(w.G, what, pin);
+  assert.ok(first()?.quick && first().label.includes(R.PRICE.toLocaleString('en-US')), 'show the next fare without charging');
+  assert.equal(w.won, remaining - R.PRICE);
+  assert.equal(w.xp, points);
 }
 // a jump on the map during the ride lets go; nothing runs in the evening
 w.go(w.P.spot.top.x + 1, w.P.spot.top.z); await first().run(); assert.ok(w.P.rider); sit(8); const far = w.pos.x + 900; w.G.st.pos.x = far; w.G.st.seat?.(.05); assert.equal(w.P.rider, null); assert.equal(w.G.st.pos.x, far);

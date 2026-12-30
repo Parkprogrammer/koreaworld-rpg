@@ -218,6 +218,14 @@ for (const [month, day, hour, live] of [[7, 3, 15, false], [12, 30, 3, false], [
   else assert.ok(centre().distanceTo(original) < .001, 'share the single practice hole');
   assert.equal(reads, 1);
   assert.equal(w.won, 1e6 - (live ? Ice.FEE : 0), 'second visit honours the day ticket');
+  const spoon = w.offers()[0], hole = w.P.hole, left = hole.left;
+  const boat = st.seat = () => true;
+  await spoon.run();
+  assert.equal(hole.left, left, 'do not skim ice from another seat');
+  assert.equal(w.offers().length, 0);
+  w.run(.05);
+  assert.ok(!w.P.ride && !w.P.hole && st.seat === boat);
+  st.seat = null;
   w.P.dispose();
 }
 // A festival pass is valid for one day. Closing time, rain or a new day

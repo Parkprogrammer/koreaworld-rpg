@@ -146,7 +146,7 @@ export function createSite(K, site) {
     if (!owner?.()) owner = visitor(K);
     const current = owner, ride = S.ride;
     return () => {
-      if (owner === current && current() && S.on && ride === S.ride && (ride || K.onFoot())) return run();
+      if (owner === current && current() && S.on && ride === S.ride && (ride ? ride.seated : K.onFoot())) return run();
     };
   }
   function collect(x, z, out) {
@@ -179,7 +179,7 @@ export function createSite(K, site) {
   }
   return Object.assign(S, {
     near(x, z, out) {
-      if (!S.on || !(K.onFoot() || S.ride)) return;
+      if (!S.on || !(S.ride ? S.ride.seated : K.onFoot())) return;
       nearby.length = 0;
       collect(x, z, nearby);
       if (nearby.length > 1 && !S.ride && G().interact?.show) {
@@ -195,6 +195,9 @@ export function createSite(K, site) {
     },
     step(dt) {
       if (dead) return; const p = S.P; S.far = Math.hypot(p.x - ax, p.z - az); S.t += dt; S.day = day.step(K.hour(), Date.now());
+      // A passenger transfer can replace the controller without ever
+      // ticking it again. End the activity, leaving the new seat intact.
+      if (S.ride && !S.ride.seated) S.ride.stop();
       S.slow = (tick -= dt) <= 0; if (S.slow) { tick = .5; slow(); }
       if (job) { const end = performance.now() + 2; let r; try { do r = job.next(); while (!r.done && performance.now() < end); } catch (e) { faulty = true; takeDown(); throw e; } if (r.done) { job = T = null; S.on = true; } }
       if (S.on) { site.step(S, dt); for (const slot of people.values()) slot.actor?.step(dt); S.R.flush(); }

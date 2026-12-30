@@ -13,7 +13,7 @@ export function startRide(S, { place, sit = .4, doing = 'hands_lap', arg = null,
   // Keep the distance check for moves which do not set a travel marker.
   const away = () => !current() || st.seat !== hold || st.mode !== 'walk' ||
     Math.hypot(st.pos.x - o.x, st.pos.z - o.z) > 40;
-  const ride = { o, act, stop() { if (S.ride === ride) finish(away()); } };
+  const ride = { o, act, get seated() { return st.seat === hold; }, stop() { if (S.ride === ride) finish(away()); } };
   function finish(interrupted) {
     if (S.ride !== ride) return;
     S.ride = null;

@@ -181,6 +181,22 @@ first().run(); assert.match(w.said.at(-1), /빌려주지 않습니다/); assert.
   assert.equal(w.G.st.costume?.id, 'surf');
   assert.match(w.said.at(-1), /W.*서퍼/);
   w.P.ride.stop();
+  // A passenger can take over the seat without calling the board's
+  // controller again. The new seat and arrival must survive cleanup.
+  await goThing(w.G, name, pin);
+  await first().run();
+  const board = w.G.st.seat;
+  board(.05); w.run(.1);
+  const passenger = w.G.st.seat = () => true;
+  const car = w.pos.clone(); car.x += 12;
+  w.pos.copy(car);
+  w.run(.05);
+  assert.equal(w.G.st.seat, passenger);
+  assert.deepEqual(w.pos, car);
+  assert.ok(!w.P.ride && !w.P.me && !w.G.st.costume, 'release the old suit and board during the transfer');
+  assert.equal(board(.05), false, 'a delayed board tick leaves the new seat alone');
+  assert.equal(w.G.st.seat, passenger);
+  w.G.st.seat = null;
   const { classList } = document.body, saved = classList.contains;
   classList.contains = k => k === 'mb-touch';
   await goThing(w.G, name, pin);
