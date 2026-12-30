@@ -1127,6 +1127,16 @@ Search for **Kowon shop street**. Follow the whitewashed trees to a mint storefr
 
 The trees turn gold in autumn and lose their leaves in winter. A few windows light up in the evening. These exteriors have no shopping interaction. Shop locations and floor counts are estimates. [Reference photographs and layout](NORTH_PHOTOS.md#kowon-shops)
 
+### 고원읍 놀이터와 음료 수레 / Kowon playground and drinks cart
+
+**고원읍 고원상점거리**에서 팔각 창이 있는 상점 오른쪽 골목으로 들어가면 세 줄 미끄럼틀과 그네가 보인다. 동네 아이들이 이용하는 놀이터를 본뜬 배경이다. 골목과 담장 안을 걸어 다닐 수 있다.
+
+국수집 앞 수레에는 체크무늬 상자가 두 개 있고 옆에 꽃무늬 가방이 걸려 있다. 판매원은 봄부터 가을까지 오전 9시부터 오후 6시 전까지 컵에 음료를 담는다. 비나 눈이 내리면 수레를 거둔다. 기기에서 동작 줄이기를 켜면 판매원의 동작이 멎는다. 구매 기능은 없다. [사진과 배치 기준](NORTH_PHOTOS.md#kowon-court)
+
+At **Kowon shop street**, take the passage to the right of the octagonal windows. Walk through the low fence to find a three-lane slide and two swings. The equipment is scenery.
+
+The cart outside the noodle house has two checked boxes and a red floral bag. A vendor serves drinks between 09:00 and 18:00 from spring through autumn, except during rain, storms or snow. Reduced motion holds the pose. There is no purchase interaction. [Photographs and placement](NORTH_PHOTOS.md#kowon-court)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
