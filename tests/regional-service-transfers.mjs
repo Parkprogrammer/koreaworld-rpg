@@ -219,6 +219,40 @@ const line = (stops, departures, offsets, extra = {}) => ({ stops, departures, o
   assert.equal(trip.legs[0].from, 47);
 }
 
+{
+  // Replanning after alighting: another line here can replace a walk
+  // across the road. Keep the later crossing and the same onward run.
+  const bays = [0, 60, 1000, 1100, 3000].map(x => ({ x, z: 0 }));
+  function resume(extra = {}, exit = bays, onward = 650) {
+    const routes = [
+      line([1, 2], [605], [0, 10]),
+      line([0, 2], [620, 639], [0, 7], extra),
+      line([3, 4], [onward], [0, 10])
+    ];
+    return createPlanner({ stops: exit, routes }).plan(0, 4, 600, { transferArrival: 600 });
+  }
+  // 639 would turn the initial five minutes into a 39-minute wait,
+  // exceeding the 33 minutes previously spent at the interchange.
+  assert.deepEqual(resume().legs.map(l => [l.type, l.from, l.to, l.depart, l.arrive]), [
+    ['bus', 0, 2, 620, 627], ['walk', 2, 3, 627, 629], ['bus', 3, 4, 650, 660]
+  ]);
+  for (const extra of [
+    { areaId: 'different' }, { departuresEstimated: true }, { offsetsEstimated: true },
+    { orderEstimated: true }, { departures: [639] }
+  ]) assert.equal(resume(extra).legs[0].type, 'walk');
+  assert.equal(resume({}, [{ ...bays[0], name: '종점(하차전용)' }, ...bays.slice(1)]).legs[0].type, 'walk');
+  assert.equal(resume({}, bays, 630).legs[0].type, 'walk');
+}
+
+{
+  const file = new URL('../public/data/regional-transit/kr-chungcheong-boryeong.json', import.meta.url);
+  const pack = withCalendar(JSON.parse(readFileSync(file)), { yesterday: 6, today: 0, tomorrow: 1 });
+  const trip = createPlanner(pack).plan(584, 345, 903, { transferArrival: 903 });
+  assert.deepEqual(trip.legs.map(l => [l.from, l.to, l.depart, l.arrive]), [
+    [584, 52, 911, 1018], [52, 345, 1200, 1261]
+  ]);
+}
+
 // Reference search enumerates every run of every route in every round,
 // without the production reverse index, binary searches or spatial grid.
 // All fixture points lie on one meridian, so distances are known directly.
