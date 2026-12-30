@@ -50,6 +50,25 @@ assert.equal(first.estimated, true);
 assert.equal(activeWorkChoice(b, 60), null, 'advice need not be reciprocal');
 assert.equal(activeWorkChoice(a, 59), null);
 assert.equal(activeWorkChoice(a, first.until), null);
+
+// Waiting to ask a current worker is different from an ongoing search.
+// Learn about a retirement only when the friend has time to tell us.
+for (const retired of [false, true]) {
+  const [person, source] = structuredClone([a, b]);
+  delete source.p.workSample;
+  source.p.age = 65;
+  if (retired) source.p.job = '은퇴';
+  stop(source, 82);
+  assert.ok(seeksAdvice(person, source, 83));
+  meet([person, source], 84, 2);
+  assert.ok(seeksAdvice(person, source, 84), 'a greeting disclosed no change of job');
+  meet([person, source], 108);
+  assert.equal(person.encounter.at, 108);
+  assert.ok(relationship(person, source.id, 109).friend);
+  assert.equal(seeksAdvice(person, source, 132), !retired, 'stop waiting only after explicit retirement');
+  assert.deepEqual(person.workChoice, retired ? null : first);
+}
+
 assert.equal(meet([b, a], 62).pairs, 0);
 assert.equal(meet([b, a], 84, 2).pairs, 1); // less than two minutes after walking
 assert.deepEqual(a.workChoice, first, 'a greeting did not become a consultation');
@@ -64,6 +83,14 @@ for (const bad of [
 a.workChoice = readWorkChoice(a.id, row);
 meet([b, a], 108);
 const choice = structuredClone(activeWorkChoice(a, 108));
+{
+  const [searcher, source] = structuredClone([a, b]);
+  delete source.p.workSample;
+  Object.assign(source.p, { age: 65, job: '은퇴' });
+  meet([source, searcher], 132);
+  assert.equal(searcher.encounter.at, 132);
+  assert.deepEqual(searcher.workChoice, choice, 'an existing search can continue after retirement');
+}
 assert.equal(choice.stage, 'seek');
 assert.equal(choice.peer, b.id);
 assert.equal(activeWorkChoice(a, choice.until), null);

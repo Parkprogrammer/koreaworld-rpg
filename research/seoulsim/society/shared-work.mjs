@@ -174,6 +174,12 @@ function consider(m, peer, t, advice) {
       return;
     }
   }
+  // A first question needs a current worker. Once the search has
+  // started, the source's retirement does not undo the advice given.
+  if (prev?.stage === 'ask' && prev.peer === peer.id && peer.visit?.retired) {
+    m.workChoice = null;
+    return;
+  }
   if (advice <= 0) {
     if (m.workChoice?.peer === peer.id) m.workChoice = null;
     return;
