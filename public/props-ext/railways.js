@@ -24,6 +24,7 @@ import { createParkedTrains } from './parked-trains.js';
 import { axisOrder, cullAlong } from './axis-cull.js';
 import { mergeSpans, pack, railRuns } from './rail-runs.js';
 import { levelRun, stationLevels } from './station-level.js';
+import { dropTurn, nextTurn } from '../lib/build-turn.js';
 // [BLDG-A] 역 구간 선로 잇기(추정): rw 타일의 지방 일반 선로가 역 안에서 끊긴 곳(동대구: 역 양쪽 160~300 m에서 모든 조각이 끝나 약 380 m 빔, 덮인 역 구간이 OSM
 // 가공에서 빠진 것으로 보임)을 잇는다. 다른 조각과 끝점을 나누지 않는 끝(자유 끝) 두 개가 100~450 m 떨어져 있고, 두 끝의 바깥 방향이 서로 마주 보며(각 끝 방향과
 // 두 끝을 잇는 방향 사이 14도 안, 두 방향 차이 10도 안) 그 가운데가 regional_rail 역 600 m 안이면, 두 끝 방향을 접선으로 한 부드러운 곡선(3차 에르미트, 10 m 간격)을
@@ -485,7 +486,7 @@ if(vHp.x<-560.&&vHp.x>-700.&&vHp.z>1070.&&vHp.z<1572.&&vHp.y<38.75)deckLight(vHp
   let TR = null, trP = null, nBridged = 0, bridgedPts = [];
   // 생성 중이거나 새 타일이 오면 프레임당 한 번만 다음 조각을 만든다.
   const pump = () => { raf = 0; if (!lp || !D) return; api.update(lp[0], lp[1]); if (gen || dirty) kick(); };
-  const kick = () => { if (!dead && !raf) raf = requestAnimationFrame(pump); };
+  const kick = () => { if (!dead && !raf) raf = nextTurn(pump); };
   // 지방 철도 터널(structs/rail-bores): 같은 메시에 그리고, 열차가 다닐 선을 넘긴다
   const bores = createRailBores({ url: new URL('data/rail-tunnels.bin', document.baseURI), heightAt, onReady: () => { dirty = 1; kick(); } });
   // 지방 선로의 둑(structs/rail-bank): 지형이 울퉁불퉁한 곳도 철도다운 경사로 지나가게 흙을 쌓는다
@@ -1315,6 +1316,6 @@ if(vHp.x<-560.&&vHp.x>-700.&&vHp.z>1070.&&vHp.z<1572.&&vHp.y<38.75)deckLight(vHp
         if (bores.moved() || probes.some(([x, z, y]) => Math.abs(gnd(x, z, y) - y) > .5 && Math.abs(gnd(x, z, y) - y) < 200)) { gen = buildGen(px, pz); kick(); }
       }
     },
-    dispose() { dead = true; clearInterval(timer); gen = null; lp = null; cancelAnimationFrame(raf); clear(); bores.close(); banks.close(); parked.dispose(); signs.dispose(); TR?.dispose(); TR = null; mgeo.dispose(); mmat.dispose(); sgeo.dispose(); smat.dispose(); mat.dispose(); lmat.dispose(); D = null; },
+    dispose() { dead = true; clearInterval(timer); gen = null; lp = null; dropTurn(raf); clear(); bores.close(); banks.close(); parked.dispose(); signs.dispose(); TR?.dispose(); TR = null; mgeo.dispose(); mmat.dispose(); sgeo.dispose(); smat.dispose(); mat.dispose(); lmat.dispose(); D = null; },
   };
 }
