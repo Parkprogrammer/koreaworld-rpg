@@ -59892,17 +59892,17 @@
     {
       "path": "models/heroes/s-trenue.glb",
       "watermarkId": "models/heroes/s-trenue.glb",
-      "sha256": "99fb567b3a8701cfa9084cf11cf76b7f4aaf21842d63278d11b73efd6e197691",
-      "bytes": 61800,
+      "sha256": "3ec52fa7885c38d6f37f1a192921f5063829dde84b8fc59aeba81a42e2db280c",
+      "bytes": 62140,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 546,
-      "matchedBits": 546,
-      "matchRate": 1,
-      "zScore": 23.3666,
-      "tris": 3670,
+      "geomBits": 493,
+      "matchedBits": 478,
+      "matchRate": 0.969574,
+      "zScore": 20.8525,
+      "tris": 3080,
       "quantTransforms": [
         {
           "s": [
@@ -59918,14 +59918,14 @@
         },
         {
           "s": [
-            0.002062288373886082,
-            0.002062288373886082,
-            0.002062288373886082
+            0.002254554792948957,
+            0.002254554792948957,
+            0.002254554792948957
           ],
           "t": [
-            -0.023767471313476562,
-            76.77500295639038,
-            -0.024860382080078125
+            -0.025232315063476562,
+            79.0249969959259,
+            -0.02507495880126953
           ]
         }
       ]
