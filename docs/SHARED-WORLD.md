@@ -94,9 +94,13 @@ If the population keeps running while the macro service is unavailable, the back
 <a id="run"></a>
 ## Run
 
-Node 22와 NumPy가 설치된 Python, `flock`을 쓸 수 있는 Linux 또는 WSL에서 아래 두 명령을 각각 별도 터미널에서 실행한다. 첫 번째 명령은 게임, 두 번째는 로컬 공용 월드다. 저장 디렉터리는 월드별로 따로 둔다. 게임 주소에 아래 접속 매개변수를 붙인 뒤 운영자가 확인한 월드 ID와 일치할 때만 `joinCommunity`를 호출한다.
+Node 22와 NumPy, websockets가 설치된 Python, `flock`을 쓸 수 있는 Linux 또는 WSL에서 아래 두 명령을 각각 별도 터미널에서 실행한다. 첫 번째 명령은 게임, 두 번째는 로컬 공용 월드다. 저장 디렉터리는 월드별로 따로 둔다. 게임 주소에 아래 접속 매개변수를 붙인 뒤 운영자가 확인한 월드 ID와 일치할 때만 `joinCommunity`를 호출한다.
 
-Use Node 22, Python with NumPy, a private state directory and the existing Linux or WSL launcher with `flock`. These commands keep the three services on loopback. Serve the game from the exact origin below. Substitute the actual game origin and local port together.
+Use Node 22, Python with NumPy and websockets, a private state directory and the existing Linux or WSL launcher with `flock`. These commands keep the three services on loopback. Serve the game from the exact origin below. Substitute the actual game origin and local port together.
+
+공유 월드는 `--shared-world`로 켠다. 기본 Compose 실행만으로는 켜지지 않는다. 아래 예시는 합성 인구를 쓴다. 별도의 인구 표본을 쓰는 `--personas`에는 PyArrow와 읽기 전용 Parquet 자료가 필요하다. 개별 카드 전체를 읽을 때는 DuckDB도 설치한다. 공유 시민이 직종을 비교할 때는 이미 메모리에 올린 직군만으로 충분하다.
+
+The default Compose launch does not enable `--shared-world`. The example uses synthetic people. For the optional `--personas` path, provide PyArrow and a read-only Parquet source. Install DuckDB to retrieve full individual cards. Occupation comparisons can use the compact column already in memory.
 
 ```bash
 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort

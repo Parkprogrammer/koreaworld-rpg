@@ -863,6 +863,14 @@ export function create(X) {
   async function liveAs(n, quiet, hr, arrival) {
     if (arrival) arrival.life = null;
     if (n && !playable(n)) return;
+    // Server A and server B can both have citizen 44. Slot ownership
+    // includes the world instance, even while waiting for a bill to close.
+    const visitor = n?.sim?.nsim && n;
+    if (visitor) {
+      const uuid = X.visitingId?.(visitor);
+      if (!uuid) return;
+      if (uuid !== n.uuid) n = { ...visitor, streetId:visitor.uuid, uuid };
+    }
     chosen = true;
     tableReply = null;
     const ticket = ++request, L = ui.lv, g = G(), h0 = S.simClockH ?? effH(); // 18차 비평: 피드, 서랍에서 깃들면 시계가 09:18에서 05:45로 되감겼다. 지금 세상 시각을 그대로 쓴다
@@ -871,24 +879,25 @@ export function create(X) {
       n = null;
     }
     // 모듈을 기다리는 동안 다시 고르면 마지막 요청만 저장소와 화면을 바꾼다.
+    const stale = () => ticket !== request || S.disposed || (visitor && n && X.visitingId(visitor) !== n.uuid);
     const body = await BP;
     let cell;
     if (n?.sim?.pop === 'census') {
       const { homeCell } = await import('./population-clock.js');
       cell = homeCell(n.anchors.home,toX,toZ);
     }
-    if (ticket !== request || S.disposed) return;
+    if (stale()) return;
     const checkout = g?.interact?.beforeBody?.();
     if (checkout != null) {
       const ready = await checkout;
-      if (ticket !== request || S.disposed) return;
+      if (stale()) return;
       // 터치에서는 서랍을 닫아야 결제 실패나 서빙 대기 안내가 보인다.
       if (!ready) { if (!quiet && S.open) closeDrawer(); return; }
     }
     keepLife(); // 몸을 바꾸기 전의 자리와 시각
     // 13차 비평: 근무 중에 몸을 떠나면 그 몫이 나의 지갑과 나의 임금 칸으로 갔다. 저장소가 바뀌기 전에 이전 몸 몫으로 넣는다
     const q0 = life?.wk ? await g?.ensureQuests?.()?.catch?.(() => null) : null;
-    if (ticket !== request || S.disposed) return;
+    if (stale()) return;
     if (life?.wk) { payWork(life, life.wk, q0); life.wk = null; }
     if (life) { const nn = g?.life?.state?.n; if (nn) try { const m = ldJ(NEED_KEY, {}) || {}, t = Date.now(); m[life.n.uuid] = { t, n: { soc: nn.soc, ene: nn.ene, fun: nn.fun, hun: nn.hun, hyg: nn.hyg } }; for (const k of Object.keys(m)) if (!(t - m[k].t < 864e5)) delete m[k]; svJ(NEED_KEY, m); } catch {} }
     let r;
@@ -918,7 +927,8 @@ export function create(X) {
     if (!n) return;
     g?.setSkinMode?.('avatar', true);
     // 길에서 보던 그 시민의 몸: 거리 NPC와 같은 부품, 같은 피부, 머리색, 옷 색, 안경 (public/avatar/look.js)
-    const appearance = g?.avatar?.apply(n.profile ?? findAg(n.uuid)?.avatar ?? S.crowd?.find(a => a.npc?.uuid === n.uuid)?.avatar ?? citizenAvatar(n), false);
+    const model = visitor || n;
+    const appearance = g?.avatar?.apply(model.profile ?? findAg(model.uuid)?.avatar ?? S.crowd?.find(a => a.npc?.uuid === model.uuid)?.avatar ?? citizenAvatar(model), false);
     { const me0 = D.getElementById?.('hud-me'); if (me0) { me0.dataset.h = ''; me0.innerHTML = ''; } } // 19차 비평: 몸을 바꾼 뒤 몇 초 동안 앞 사람의 목표가 HUD에 남았다
     life = { n, cell, workplace: censusWorkplace(n, X.detectDistrict), done: new Set(), k: '', dest: () => lx?.dest?.() || null,
       get waypoint() { return lx?.waypoint || null; } }; loadLG(); replan(life); // dest: 자동 생활이 걸어가는 곳 (경유 역 포함, 탐침과 HUD)

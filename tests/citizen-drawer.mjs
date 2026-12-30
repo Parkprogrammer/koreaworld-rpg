@@ -80,8 +80,9 @@ try {
     window.at = at || Date.parse('2026-10-15T12:00:00+09:00');
     Date.now = () => window.at;
     const subjects = [], pAff = new Map();
-    let hold;
+    let hold, community = 'a'.repeat(32);
     const drawer = create({
+      visitingId: n => n.uuid + '@' + community,
       neighborFacts: (n,topic) => {
         if (n !== npc || !neighbours) return;
         if (hold) return hold();
@@ -137,7 +138,21 @@ try {
       await waiting;
       const second = chatMap.get(npc.uuid);
       store.flush();
-      return {log,subjects,closed,introduced,affinity,separate:first !== second,again:second.map(m => m.t),permanent:!!social.journal.recall(npc.uuid) || !!localStorage.getItem('drawer-visit'),
+      // The same visitor number can also be selected as a playable body.
+      // A local witness must remember the right player on a return visit.
+      drawer.leaveCommunity();
+      window.__game = { map:{} };
+      const key = NID[0]+'.deed', slots = [];
+      for (const c of ['a','b','a']) {
+        community = c.repeat(32);
+        await drawer.liveAs(npc,true,12.5);
+        const incident = JSON.parse(localStorage.getItem(key) || '{}')[friend.uuid];
+        slots.push([drawer.life?.n?.uuid,incident?.[0] || null]);
+        if (slots.length === 1) localStorage.setItem(key, JSON.stringify({[friend.uuid]:['w','',window.at]}));
+        await drawer.liveAs(null,true);
+        drawer.leaveCommunity();
+      }
+      return {log,subjects,slots,closed,introduced,affinity,separate:first !== second,again:second.map(m => m.t),permanent:!!social.journal.recall(npc.uuid) || !!localStorage.getItem('drawer-visit'),
         privateLog:JSON.stringify(memory.entries)};
     }
     if (regional) {
@@ -408,6 +423,8 @@ try {
     assert.ok(ok,selector+' covered at '+JSON.stringify(page.viewportSize()));
   };
   const experiences = await page.evaluate(setupDrawer,{neighbours:true});
+  assert.deepEqual(experiences.slots,[['nsim:41:0@'+'a'.repeat(32),null],
+    ['nsim:41:0@'+'b'.repeat(32),null],['nsim:41:0@'+'a'.repeat(32),'w']]);
   assert.deepEqual(experiences.subjects,['company','strain','career']);
   assert.match(experiences.log[0][0],/지금 셋이서/);
   assert.match(experiences.log[1][0],/little space/);
@@ -422,6 +439,7 @@ try {
   console.log('[PASS] A visiting speaker answers from recent experience without writing it into other memories');
   await page.goto(base);
   for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css', 'src/ui/panels.css']) await page.addStyleTag({ path: file });
+  await page.evaluate(() => localStorage.clear());
   const guide = await page.evaluate(setupDrawer);
   const replies = page.locator('#ni-chat .npc-msg:not(.user)');
   await replies.first().waitFor();

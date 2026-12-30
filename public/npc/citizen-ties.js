@@ -162,6 +162,43 @@ export function canApologize(contact, a, p, now) {
     Math.hypot(a.x - p.x, a.z - p.z) <= 4.5);
 }
 
+// A server assigns its own numbers. Keep incidents with those people in
+// this visit only, even if an older save still has an entry for that ID.
+// Other residents retain their usual body-specific, 200-person history.
+export function streetDeeds(read, write) {
+  let local, visit;
+  function reload() {
+    visit = null;
+    local = Object.create(null);
+    for (const [id, row] of Object.entries(read() || {})) {
+      if (!id.startsWith('nsim:') && Array.isArray(row)) local[id] = row;
+    }
+  }
+  reload();
+  const get = id => visit?.[id] || local[id];
+  function set(id, row) {
+    const records = id.startsWith('nsim:') ? visit ??= Object.create(null) : local;
+    const fresh = !records[id];
+    records[id] = row;
+    if (fresh) {
+      const keys = Object.keys(records);
+      if (keys.length > 200) {
+        keys.sort((a,b) => records[a][2] - records[b][2]);
+        for (let i = 0; i < keys.length - 200; i++) delete records[keys[i]];
+      }
+    }
+    if (records === local) write(local);
+  }
+  function note(id, kind, detail = '') {
+    if (!id || typeof id !== 'string') return;
+    const old = get(id), now = Date.now();
+    if (kind === 'b' && old && old[0] !== 'b' && now - old[2] < 6e8) return;
+    set(id,[kind, detail, now]);
+    return now;
+  }
+  return { get, set, note, reload, leaveCommunity() { visit = null; } };
+}
+
 // A bump isn't a way to make a friend. An apology can undo only this loss.
 // Remember it on this exact deed, never over a newer or protected memory.
 export function settleBump(contact, deed, affinity) {

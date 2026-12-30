@@ -510,7 +510,7 @@ export function create(capBuf, o = {}) {
       anchors: { ...(v.anchors || {}), home: { lat: la, lon: lo, label: `${hl} ${known ? '집' : '동네'}` }, work: { lat: wla, lon: wlo, label: away ? `${nm(wd)} ${kid ? '학교' : '일터'}` : `${hl} 동네` } },
     });
     const u = ((r >>> 8) % 1e4) / 1e4; let grp = 4; for (let j = 0, acc = 0; j < 5; j++) if ((acc += ROLE_GROUP[ro][j]) > u) { grp = j; break; }
-    if (!k) origins?.set(npc,feed()?.communityId?.());
+    origins?.set(npc,feed()?.communityId?.() ?? null);
     return { npc, grp, ar: arOf(age, sx === 1, grp), act: a === ACT.TRANSIT ? 'commute_transit' : nsLunch(ro,hour) ? 'lunch_local' : 'errand_shop' };
   }
 
@@ -659,14 +659,36 @@ export function create(capBuf, o = {}) {
   // Only the local world persists. A network visit has a separate session
   // ledger. Never copy a player's journal, a world clock or a room's data.
   const streetKey = 'seoulworld-rpg.street-pairs.v1';
-  let raw, saved, dirtyAt;
+  const kstDay = t => Math.floor((t + 9*3600000) / 86400000);
+  // A local date can be ahead of the device. At real midnight its time
+  // of day wraps, even though the same game date is still being played.
+  // Only trust a clock hint with its original rows. This detects edits
+  // and accidental mismatches, not a deliberately recomputed checksum.
+  function clockCheck(at,day,rows) {
+    const s = JSON.stringify([at,day,rows]);
+    let h = 0;
+    for (let i=0; i<s.length; i++) h = mix(h,s.charCodeAt(i));
+    return h;
+  }
+  let raw, saved, dirtyAt, lastLocal = 0, deviceDay;
   if (!nsOn) try {
     raw = localStorage.getItem(streetKey);
     if (raw !== null) {
       saved = raw.length <= 65536 && JSON.parse(raw);
       if (saved?.version !== 1 || !Array.isArray(saved.rows)) raw = undefined;
+      else if (Array.isArray(saved.clock) && saved.clock.length === 3) {
+        const [at,day,check] = saved.clock;
+        if (Number.isSafeInteger(at) && Number.isSafeInteger(day) && day >= 0 &&
+            kstDay(at) > day && check === clockCheck(at,day,saved.rows)) {
+          lastLocal = at; deviceDay = day;
+        }
+      }
     }
   } catch { raw = undefined; }
+  function localTime(wall = Date.now()) {
+    const at = gameNow(wall);
+    return lastLocal > at && kstDay(wall) > deviceDay && kstDay(at) === kstDay(lastLocal) ? lastLocal : at;
+  }
   // Startup may precede the saved citizen's clock. Leave the local ledger
   // uncommitted until a completed encounter. Rooms always get their own.
   let local, history, preview, previewDay;
@@ -720,7 +742,10 @@ export function create(capBuf, o = {}) {
       if (localStorage.getItem(streetKey) !== raw) return;
       // A room may already have reset gameNow to real time, even before
       // changeWorld runs. Flush only the local ledger on its own timeline.
-      const data = JSON.stringify(local.save(Math.max(gameNow(),dirtyAt)));
+      const snapshot = local.save(Math.max(gameNow(),dirtyAt));
+      if (kstDay(lastLocal) > deviceDay)
+        snapshot.clock = [lastLocal,deviceDay,clockCheck(lastLocal,deviceDay,snapshot.rows)];
+      const data = JSON.stringify(snapshot);
       localStorage.setItem(streetKey,data);
       raw = data; dirtyAt = undefined;
     } catch { /* Still usable in memory. */ }
@@ -732,7 +757,7 @@ export function create(capBuf, o = {}) {
   // that change, and commit to the timeline only on a completed exchange.
   function localBook(now) {
     if (local || !saved) return local;
-    const day = Math.floor((now + 9*3600000) / 86400000);
+    const day = kstDay(now);
     if (previewDay !== day) {
       previewDay = day;
       preview = sharedHistory(saved,now);
@@ -749,7 +774,9 @@ export function create(capBuf, o = {}) {
   function pairHistory(pair,kind) {
     if (!kind && !history && !saved) return;
     const {ua,ub} = pair, stamp = nsOn && feed()?.clock?.(), p = place(pair.a,pair.b);
-    const now = stamp ? Math.round((24*stamp.day + stamp.hour)*3600000) : gameNow();
+    const wall = Date.now();
+    const now = stamp ? Math.round((24*stamp.day + stamp.hour)*3600000) :
+      !nsOn && channel === null ? localTime(wall) : gameNow(wall);
     const ledger = history || localBook(now) || sharedHistory();
     const past = kind !== 'walk' && ledger.recall(ua,ub,now,p,!kind && pair.personal);
     if (!kind) return past;
@@ -774,8 +801,10 @@ export function create(capBuf, o = {}) {
           clearPath(c,listener,Math.hypot(c.x-listener.x,c.z-listener.z)))
         introduced = history.introduce(g.id,listener.npc.uuid,now,place(c,listener));
     }
-    if (history === local && (added || introduced || topic !== undefined && past?.talks && past.topic !== topic))
+    if (history === local && (added || introduced || topic !== undefined && past?.talks && past.topic !== topic)) {
       dirtyAt = Math.max(dirtyAt ?? 0,now);
+      if (now !== lastLocal) { lastLocal = now; deviceDay = kstDay(wall); }
+    }
     return past;
   }
   function clearPath(a, b, d) {
@@ -1152,7 +1181,7 @@ export function create(capBuf, o = {}) {
     paired = false;
     // Only the local half-second scan can see contacts. Ambiguous slots
     // are skipped instead of greeting the wrong copy of a citizen.
-    const now = !nsOn && channel === null && (local || saved) ? gameNow() : null;
+    const now = !nsOn && channel === null && (local || saved) ? localTime() : null;
     const book = now !== null && localBook(now);
     const visible = book?.hasContacts && book.activeAt(now) ? new Map() : null;
     const L = [];
@@ -1316,7 +1345,7 @@ export function create(capBuf, o = {}) {
     if (!nsOn) {
       if (n.sim.nsim || channel !== null || subject !== 'company' || !(local || saved) ||
           globalThis.__game?.online?.inSession || onlineHour() != null) return;
-      const now = gameNow();
+      const now = localTime();
       if (localBook(now)?.hasFriend(n.uuid,now)) return {companion:true};
       return;
     }
@@ -1329,7 +1358,15 @@ export function create(capBuf, o = {}) {
           a.mind?.id === n.uuid && so.all?.some(actor => actor.npc === n)) return a.mind;
     } catch { /* A disconnected resident still has the usual local reply. */ }
   }
-  const api = { retainWalker, neighborFacts, get census() { return censusStats; }, get censusOn() { return censusOn; },
+  // Only the locally possessed copy gets this storage key. The visible
+  // actor and every request to the server keep the numeric replica ID.
+  function visitingId(n) {
+    if (!origins?.has(n)) return;
+    const source = origins.get(n);
+    if (source !== (feed()?.communityId?.() ?? null)) return;
+    return source ? n.uuid + '@' + source : n.uuid;
+  }
+  const api = { retainWalker, neighborFacts, visitingId, get census() { return censusStats; }, get censusOn() { return censusOn; },
     dispose() {
       flushStreet(); globalThis.removeEventListener?.('pagehide',flushStreet);
       preview?.clear(); local?.clear(); history?.clear(); recent.clear(); visit++;

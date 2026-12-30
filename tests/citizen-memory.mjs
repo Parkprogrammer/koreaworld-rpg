@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { citizenMemory, greetingWitness, exchangeNews, confideOnce, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
 import { memoryStorage } from '../public/npc/memory-storage.js';
-import { canApologize, settleBump, introductionTie } from '../public/npc/citizen-ties.js';
+import { fear } from '../public/npc/dread.js';
+import { canApologize, settleBump, introductionTie, streetDeeds } from '../public/npc/citizen-ties.js';
 import { homeWords, recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, promiseWelcome, streetPromise, rumourTurn } from '../public/npc/memory-lines.js';
 import { SocialEngine, stepNeighborGreeting } from '../public/npc/core.js';
 
@@ -600,6 +601,38 @@ assert.equal(j.recall('p0'),undefined);
   assert.equal(silent.line,'');
   assert.ok(book.apply({...silent.event,id,at:now+TTL}));
   assert.equal(approach(now+TTL+1),undefined);
+}
+// A saved resident and visitors with a reused server ID must never share
+// an incident. React within this visit, including after an apology.
+{
+  const guest = 'nsim:44:0', twin = 'nsim:44:1', me = 'street:44';
+  let disk = { [guest]:['x','',Date.now()], [me]:['j','',Date.now()] }, writes = 0;
+  const deeds = streetDeeds(() => structuredClone(disk), d => { disk = structuredClone(d); writes++; });
+  assert.equal(deeds.get(guest),undefined);
+  assert.equal(deeds.get(me)[0],'j');
+  deeds.note(twin,'x');
+  assert.ok(fear(deeds.get(twin),10,10));
+  assert.equal(deeds.note(twin,'b'),undefined);
+  const stamp = deeds.note(guest,'b');
+  const apology = settleBump({ stamp },deeds.get(guest),0);
+  deeds.set(guest,apology.record);
+  assert.equal(deeds.get(guest)[1],'sorry');
+  assert.equal(writes,0);
+  deeds.note(me,'w');
+  assert.deepEqual(Object.keys(disk),[me]);
+  deeds.leaveCommunity();
+  assert.equal(deeds.get(guest),undefined);
+  assert.equal(fear(deeds.get(twin),10,10),0);
+  assert.equal(deeds.get(me)[0],'w');
+  deeds.note(guest,'j');
+  disk = {};
+  deeds.reload();
+  assert.equal(deeds.get(me),undefined);
+  assert.equal(deeds.get(guest),undefined);
+  for (let i = 0; i < 205; i++) deeds.note('nsim:'+i+':0','h');
+  assert.equal(deeds.get('nsim:0:0'),undefined);
+  assert.equal(deeds.get('nsim:204:0')[0],'h');
+  assert.equal(writes,1);
 }
 // Only the affected, nearby pedestrian can receive this check-in, and only once.
 {

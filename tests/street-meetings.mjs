@@ -510,6 +510,8 @@ for (const mode of ['complete','interrupted','expired','other']) {
     };
     stroll();
     const same = replicas(true);
+    assert.equal(server.visitingId(same[0].npc),'nsim:44:0@'+A);
+    assert.equal(server.visitingId(same[1].npc),'nsim:44:1@'+A);
     meet(server,same);
     assert.equal(same[0]._cp,same[1],'on this server a walk can continue on different errands');
     // A served resident can describe a real shared break without a second
@@ -556,6 +558,9 @@ for (const mode of ['complete','interrupted','expired','other']) {
     assert.deepEqual(same.map(a=>[a.x,a.z,a.vi]),coords);
     assert.equal(JSON.stringify([frozen,bystander]),fixed);
     const fresh = replicas(true);
+    assert.equal(server.visitingId(same[0].npc),undefined,'stale actor cannot claim a new body');
+    assert.equal(server.visitingId(fresh[0].npc),'nsim:44:0@'+B);
+    assert.equal(fresh[0].npc.uuid,'nsim:44:0','the mind API always uses the original key');
     meet(server,fresh);
     assert.ok(!fresh[0]._cp,'new server, same citizen numbers');
     stroll();

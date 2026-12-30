@@ -264,6 +264,44 @@ assert.deepEqual(sharedHistory(ends,start+132).save(start+132),ends);
         assert.deepEqual(JSON.parse(stored).rows.map(row => row.slice(0,2)),[['1:0','1:1'],['2:0','2:1']],boot);
       }
     }
+    // KST midnight can move the *time* on an advanced game date backwards.
+    // Finish a real encounter so the room/slot writer owns the snapshot.
+    const realNow = Date.now;
+    try {
+      let wall = Date.parse('2026-12-30T23:50:00+09:00');
+      Date.now = () => wall;
+      setGameDay('2027-01-01',true);
+      const at = gameNow(), friends = sharedHistory();
+      for (const t of [at-D,at]) friends.record(a,b,t,park,'talk',1,true);
+      const original = stored = JSON.stringify(friends.save(at));
+      const late = load();
+      late.talk(1);
+      late.s.dispose();
+      const valid = stored;
+      const npc = {uuid:a,sim:{pop:'census',agent:1079}};
+      async function asks(snapshot,persist=false) {
+        stored = snapshot;
+        const {s,talk} = load();
+        s.tick([{npc}],.1);
+        const reply = await s.neighborFacts(npc,'company');
+        if (persist) talk(2);
+        s.dispose();
+        return !!reply?.companion;
+      }
+      wall -= 60000;
+      assert.equal(await asks(valid),false,'a wall-clock correction is not a new calendar day');
+      wall += 16*60000;
+      assert.ok(gameNow() < at && realKey(gameNow()) === realKey(at));
+      assert.equal(await asks(original),false,'unmarked future rows are still rejected');
+      assert.ok(await asks(valid,true),'same saved game day after real midnight still has the friend');
+      assert.ok(await asks(stored),'another pair can save without erasing that friend');
+      const edited = JSON.parse(valid);
+      edited.rows[0][0] = 'census:2000';
+      edited.rows[0][1] = a;
+      assert.equal(await asks(JSON.stringify(edited)),false,'edited future rows cannot borrow a clock');
+      setGameDay('2026-12-31',true);
+      assert.equal(await asks(valid),false,'a later game date cannot be pulled into a new save');
+    } finally { Date.now = realNow; }
   } finally {
     setGameDay(null,true);
     for (const name of Object.keys(fake)) {
