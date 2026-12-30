@@ -28,7 +28,7 @@ export function openExpedition(dialog, root, options, rail, profiles, back) {
 
   function header(label, home = false) {
     root.replaceChildren();
-    const bar = element('div', root, null, 'md-bar');
+    const bar = element('div', root, null, 'md-bar expedition-header');
     element('strong', bar, label);
     if (home) action(bar, t('수첩으로', 'Station book'), () => back());
     else action(bar, list, showRoutes);

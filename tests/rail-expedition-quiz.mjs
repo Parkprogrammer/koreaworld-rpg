@@ -4,6 +4,7 @@ import { unpackLedger, formatDay } from '../public/journey/rail-ledger-core.js';
 import { question } from '../public/journey/rail-expedition-quiz.js';
 
 const data = JSON.parse(readFileSync(new URL('../public/journey/rail-ledger.json', import.meta.url)));
+const dictionary = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url)));
 const stops = data.rows.map(([name]) => ({ name }));
 const profiles = unpackLedger(data, { stations: stops });
 const route = { id: 'round-trip', stops };
@@ -39,10 +40,14 @@ for (let index = 0; index < stops.length; index++) {
       assert.equal(answer, row[1] === previous ? 'Equal' : row[1] > previous ? 'This stop' : 'Previous quest stop');
     } else if (en.prompt.includes('Which was higher')) {
       kinds.add('flow');
+      assert.deepEqual(ko.choices.map(label => dictionary[label]), en.choices);
       assert.equal(answer, row[1] === row[2] ? 'Equal' : row[1] > row[2] ? 'Boardings' : 'Alightings');
     } else {
       const field = en.prompt.includes('combined') ? 0 : en.prompt.includes('boardings') ? 1 : 2;
       kinds.add(field);
+      assert.equal(dictionary[ko.prompt], en.prompt);
+      assert.match(en.prompt, /^How many mainline (boardings|alightings)/);
+      if (field) assert.equal(dictionary[ko.hint], en.hint);
       assert.equal(answer, count(field ? row[field] : row[1] + row[2]));
       assert.equal(ko.choices[ko.answer], answer + '명');
     }

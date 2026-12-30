@@ -34819,7 +34819,6 @@
 "직전 탐방역 승차 ": "Previous stop boardings: ",
 "직전 탐방역과 이번 역 중 2025년 간선열차 승차 인원이 더 많았던 곳은?": "Which quest stop had more mainline boardings in 2025?",
 ", 이번 역 승차 ": ". This stop: ",
-"승하차 합계": "boardings and alightings combined",
 ". 합계 ": ". Total: ",
 "이 역 수첩의 2025년 통계에 포함된 열차는?": "Which trains does the 2025 station ledger count?",
 "간선여객열차": "Mainline passenger trains",
@@ -34851,14 +34850,13 @@
 "’은 몇 년일까요?": ". Which year?",
 "2025년 간선열차 승차 ": "2025 mainline boardings: ",
 ", 하차 ": ", alightings: ",
-"2025년 이 역의 간선열차 ": "2025 mainline trains: ",
-"는 얼마일까요?": " at this station?",
-"수첩에서 ": "Check the ledger for ",
-" 칸을 보세요.": ".",
 ". 차이는 ": ". Difference: ",
   "2025년 간선열차 승차 {0}, 하차 {1}": "2025 intercity train board {0}, alight {1}",
   "이 역 수첩의 첫 기록인 ‘{0}’은 몇 년일까요?": "What year is the first record in this station book, ‘{0}’?",
   ". 차이는 {0}입니다.": ". The difference is {0}.",
-  "2025년 이 역의 간선열차 {0}는 얼마일까요?": "How many intercity trains did this station have in 2025, {0}?",
-  "수첩에서 {0} 칸을 보세요.": "Look at box {0} in the book."
+  "2025년 이 역의 간선열차 승하차 합계는 얼마일까요?": "How many mainline boardings and alightings combined were recorded here in 2025?",
+  "2025년 이 역에서 간선열차에 탄 사람은 몇 명일까요?": "How many mainline boardings were recorded here in 2025?",
+  "2025년 간선열차를 타고 이 역에 내린 사람은 몇 명일까요?": "How many mainline alightings were recorded here in 2025?",
+  "수첩에서 승차 인원 칸을 보세요.": "Check the ledger for boardings.",
+  "수첩에서 하차 인원 칸을 보세요.": "Check the ledger for alightings."
 }

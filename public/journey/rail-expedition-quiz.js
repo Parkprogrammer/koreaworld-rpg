@@ -77,7 +77,7 @@ export function question(route, index, profiles, english) {
   }
   if (mode === 1) {
     const options = [
-      tr('승차', 'Boardings'), tr('하차', 'Alightings'), tr('같음', 'Equal')
+      tr('승차 인원', 'Boardings'), tr('하차 인원', 'Alightings'), tr('같음', 'Equal')
     ];
     const correct = options.splice(on === off ? 2 : on > off ? 0 : 1, 1)[0];
     return answer(
@@ -106,14 +106,17 @@ export function question(route, index, profiles, english) {
   const value = field ? row[field] : on + off;
   const options = alternatives(value, field, count);
   if (options.length === 2) {
-    const subject = [
-      tr('승하차 합계', 'boardings and alightings combined'),
-      tr('승차 인원', 'boardings'), tr('하차 인원', 'alightings')
+    const prompt = [
+      tr('2025년 이 역의 간선열차 승하차 합계는 얼마일까요?', 'How many mainline boardings and alightings combined were recorded here in 2025?'),
+      tr('2025년 이 역에서 간선열차에 탄 사람은 몇 명일까요?', 'How many mainline boardings were recorded here in 2025?'),
+      tr('2025년 간선열차를 타고 이 역에 내린 사람은 몇 명일까요?', 'How many mainline alightings were recorded here in 2025?')
+    ][field];
+    const hint = [figures,
+      tr('수첩에서 승차 인원 칸을 보세요.', 'Check the ledger for boardings.'),
+      tr('수첩에서 하차 인원 칸을 보세요.', 'Check the ledger for alightings.')
     ][field];
     return answer(
-      tr('2025년 이 역의 간선열차 ' + subject + '는 얼마일까요?', 'How many mainline ' + subject + ' were recorded here in 2025?'),
-      count(value), options,
-      field ? tr('수첩에서 ' + subject + ' 칸을 보세요.', 'Check the ledger for ' + subject + '.') : figures,
+      prompt, count(value), options, hint,
       field ? figures : figures + tr('. 합계 ', '. Total: ') + count(value)
     );
   }

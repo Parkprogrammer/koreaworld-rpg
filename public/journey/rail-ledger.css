@@ -35,6 +35,8 @@
 #rail-ledger time { flex: none; color: #235951; }
 #rail-ledger article button { width: 100%; margin-top: 4px; overflow-wrap: anywhere; }
 
+#rail-ledger .expedition-header strong { min-width: 0; overflow-wrap: anywhere; }
+#rail-ledger .expedition-header button { flex: none; min-width: 44px; }
 #rail-ledger .expedition-open { width: 100%; margin-top: 10px; border-color: #63dacf; }
 #rail-ledger .expedition-badge {
   display: block;
