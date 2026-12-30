@@ -4,7 +4,7 @@ import { createCatchBatch, settleCatchBatch } from './fishery.js';
 import { worth, SEC } from './pay.js';
 
 export const RULE = Object.freeze({
-  stages: ['성장 관리', '성장 관리', '수확', '지역 시장 배송'],
+  stages: ['양식 시작', '성장 관리', '수확', '지역 시장 배송'],
   seconds: [12, 36, 8],
   species: '전복',
   harvestKg: [18, 42],
@@ -78,12 +78,12 @@ export function restoreShift(saved) {
 }
 
 export function create(c, D) {
-  let state = null, stopped = false;
+  let state = null, stopped = false, lastReady = null;
   const me = () => D.me();
   const rest = () => {
     if (!state) {
       const selected = resolveSites(globalThis.__game, me());
-      return { name: '양식장 작업자', line: selected ? '지역 양식 작업을 시작하세요' : 'Verified fishing berth required', x: me().x, z: me().z, acts: selected ? [['start', '양식 시작', start]] : [] };
+      return { name: '양식장 작업자', line: selected ? '지역 양식 작업을 시작하세요' : '지역 양식 작업을 시작하세요', x: me().x, z: me().z, acts: selected ? [['start', '양식 시작', start]] : [] };
     }
     if (state.stage === 3) return { name: '지역 시장 배송', line: tr('{0}kg을 지역 시장으로 직접 운송하세요', state.totalKg) + ' - ' + state.market.name, x: state.market.x, z: state.market.z, acts: [['deliver', '배송 완료', deliver]] };
     return { name: '양식장 작업자', line: tr('{0} 중', RULE.stages[Math.min(state.stage, 3)]), x: state.farm.x, z: state.farm.z };
@@ -91,19 +91,21 @@ export function create(c, D) {
   const start = () => {
     if (stopped || state) return;
     const selected = resolveSites(globalThis.__game, me());
-    if (!selected) { D.say('Verified fishing berth required'); return; }
+    if (!selected) { D.say('지역 양식 작업을 시작하세요'); return; }
     state = startShift({ id: 'aquaculture:' + D.count + ':' + selected.farm.id, farm: selected.farm, market: selected.market, day: Math.floor(Date.now() / 864e5) });
     D.here(); D.show(rest());
   };
   const deliver = () => {
     if (!state) return;
     const sale = deliverShift(state, me());
-    if (!sale) { D.say('Move to the marked seafood market before handing over'); return; }
+    if (!sale) { D.say('지역 시장 배송'); return; }
     state = null; D.done({ base: sale.base, xp: 180, text: sale.text });
   };
   return {
-    rest, start,
+    rest,
     step(dt) {
+      const ready = !!resolveSites(globalThis.__game, me());
+      if (!state && ready !== lastReady) { lastReady = ready; D.show(rest()); }
       if (!state || stopped) return;
       if (state.stage < 3 && Math.hypot(me().x - state.farm.x, me().z - state.farm.z) > RULE.berthReach) return;
       const before = state.stage; advanceShift(state, dt);

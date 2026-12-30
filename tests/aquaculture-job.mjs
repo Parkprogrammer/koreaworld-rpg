@@ -33,6 +33,7 @@ let pos = { x: 12, z: -7 }, panel = null, paid = 0;
 globalThis.__game = game;
 const job = create({}, { me: () => pos, count: 0, here() {}, show: value => { panel = value; }, say() {}, done() { paid++; } });
 assert.equal(panel, null);
+assert.equal(job.start, undefined);
 const idle = job.rest();
 assert.equal(idle.acts.length, 1);
 idle.acts[0][2]();
