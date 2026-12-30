@@ -41,7 +41,7 @@ async function check(title, label, test) {
   assert.ok(row, label);
   st.mode = 'fly'; st.pos.set(NaN, 0, NaN);
   assert.ok(await goThing(game, title, row), label);
-  if (!await test(st.pos.x, st.pos.z)) failures.push(label);
+  if (!await test(st.pos.x, st.pos.z, row)) failures.push(label);
   count++;
 }
 
@@ -144,6 +144,78 @@ for (const label of ['유성온천', '수안보온천', '동래온천', '망상 
     };
     return camp ? offered(1, 20) && offered(8, 20) && !offered(8, 13) : offered(1, 13) && !offered(1, 23);
   });
+}
+
+// App arrivals must still be useful when the selected bath or fire is closed.
+// Keep a nearby unrelated visit candidate in front to exercise real selection.
+{
+  const { createLive } = await import('../public/retreats/live/index.js');
+  const { stand } = await import('../public/retreats/stand.js');
+  const { around } = await import('../public/retreats/theme.js');
+  const env = { THREE, low: true, H: () => 0, free: () => true };
+  const en = JSON.parse(read('i18n/en.json')), messages = [];
+  const live = createLive(env, scene);
+  game.surfaceAt = () => 0;
+  game.toast = text => messages.push(text);
+  const oldCancel = globalThis.cancelAnimationFrame;
+  globalThis.cancelAnimationFrame = () => {};
+  for (const label of ['유성온천', '수안보온천', '동래온천', '망상 캠핑장']) {
+    await check('족욕, 야영데크, 모닥불', label, async (x, z, row) => {
+      const camp = label === '망상 캠핑장';
+      const places = sites.near(x, z, 30).filter(p => label.startsWith(p.name));
+      const pieces = places.flatMap(p => p.pieces);
+      for (const p of pieces) stand(env, { near: { at() {} }, far: { at() {} } }, p, { half: [1, 1], fall: 1 });
+      let provider;
+      const at = (month, hour) => {
+        env.hour = hour;
+        env.dayMs = Date.UTC(2026, month - 1, 10, hour - 9);
+        const { moment, air } = around(env);
+        for (const p of pieces) p.state = stateOf(p, moment, air);
+        live.tick(places, x, z, env);
+      };
+      const pick = () => {
+        const out = [{ kind: 'visit', d: 0, r: 1, label: 'unrelated' }];
+        provider.near(x, z, out);
+        return st.activityTrip.select(out);
+      };
+      game.interact = null;
+      at(8, label === '유성온천' ? 23 : 13);
+      game.interact = { register: p => { provider = p; } };
+      live.tick(places, x, z, env);
+      const info = pick();
+      assert.equal(info.label, camp ? '모닥불 이용 안내' : '지금은 닫힘, 운영 시간 보기');
+      info.run();
+      assert.match(messages.pop(), camp ? /저녁/ : /닫혀/);
+      assert.ok(!st.seat);
+      globalThis.__i18n = { tr: s => en[s] ?? s };
+      assert.equal(pick().label, en[info.label]);
+      pick().run();
+      const reason = messages.pop();
+      assert.match(reason, camp ? /evening/ : /closed/);
+      if (label === '동래온천') assert.match(reason, /10:00 ~ 17:00.*Seollal/);
+      if (label === '수안보온천') assert.match(reason, /December to February.*Tuesdays/);
+      delete globalThis.__i18n;
+      at(1, camp ? 20 : 13);
+      info.run();
+      assert.equal(messages.length, 0);
+      const action = pick();
+      assert.equal(action.label, camp ? '모닥불 쬐기' : '발 담그기');
+      st.tpFrom = [];
+      action.run();
+      assert.ok(!st.seat);
+      assert.ok(await goThing(game, '족욕, 야영데크, 모닥불', row));
+      pick().run();
+      assert.equal(typeof st.seat, 'function');
+      live.close();
+      messages.length = 0;
+      return !st.seat;
+    });
+  }
+  if (oldCancel === undefined) delete globalThis.cancelAnimationFrame;
+  else globalThis.cancelAnimationFrame = oldCancel;
+  delete game.surfaceAt;
+  delete game.toast;
+  delete game.interact;
 }
 
 const sitesOfSky = data('skywatch/sites').sites;
