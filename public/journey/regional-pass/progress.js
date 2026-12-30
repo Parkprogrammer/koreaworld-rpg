@@ -1,18 +1,17 @@
 import { releasePin, setPin } from '../map-pins.js';
 
 export const reach = 120;
-// Allow a short walk from the fast-travel spawn, not the water between pins.
+// Ferry spawn radius, in metres.
 export function atLanding(p,x,z) {
-  if (!p) return false;
-  const dx = x-p[0], dz = z-p[1];
-  return dx*dx + dz*dz <= 20*20;
+  return !!p && (x-p[0])**2 + (z-p[1])**2 <= 20*20;
 }
 
 export function createPass({ saved, save, map, toXZ, toast, english }, onComplete) {
   // Keep the last 500 stamps per catalogue.
   const read = ids => Array.isArray(ids)
     ? ids.filter(id => typeof id === 'string').slice(-500) : [];
-  const done = new Set([...read(saved.passStamps),...read(saved.passOutings)]);
+  const done = new Set(saved.passStamps || saved.passOutings
+    ? [...read(saved.passStamps),...read(saved.passOutings)] : undefined);
   function stamp(category,id) {
     if (done.has(id)) return;
     const key = category==='outings' ? 'passOutings' : 'passStamps';
@@ -41,7 +40,6 @@ export function createPass({ saved, save, map, toXZ, toast, english }, onComplet
       if (!savedPin && m.dest) return;
     }
     savedPin = setPin(m,savedPin,marker,force);
-    // setPin can update in place.
     if (savedPin) marker = savedPin.marker;
   }
   function point(force = false) {
@@ -85,8 +83,7 @@ export function createPass({ saved, save, map, toXZ, toast, english }, onComplet
       return false;
     }
     const {category,route,index,stop:here} = active;
-    // Save a completed bus leg in the same write as the next pin. Leaving
-    // a rail relay early keeps that stamp, never the entire journey.
+    // Stamp the bus leg before advancing the relay.
     if (category === 'bus' && route.awards?.has(index)) {
       stamp(category,route.awards.get(index));
     }
