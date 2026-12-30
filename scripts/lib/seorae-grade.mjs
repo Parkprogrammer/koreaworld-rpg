@@ -244,7 +244,9 @@ function finishPaths(banks, paths) {
     const u = x - 911.9, v = z - 6679.1;
     const s = .184 * u + .983 * v, d = .983 * u - .184 * v;
     const weight = fade((Math.abs(d) - 2.4) / 3) * fade(max((-s - 1.4) / 1.4, (s - .8) / 1.5));
-    p.h += weight * (11.2 - p.h);
+    // Leave 4 cm below the 11.20 m stone floor. Coplanar faces
+    // used to show a small triangle of grass through the threshold.
+    p.h += weight * (11.16 - p.h);
   }
   for (const { tile } of banks) for (const [key, data] of tile.fine) {
     const a = Math.floor(key / 2048) * 50, b = key % 2048 * 50;
@@ -269,6 +271,27 @@ function outlet(before, x, z, y) {
   const centre = before(606.2 - 106.2 * t / westRun, 6840.8 + 23.7 * t / westRun);
   assert(Number.isFinite(centre));
   return y + blend * (centre - y);
+}
+
+// South of the cut the metre grid included parts of a second deck,
+// up to 4.5 m above the pavement. Follow its 12.5 m footprint in the
+// game and the grade of A223AD000985 and A223AD000381. The clearance
+// below the surveyed lanes and the blends on the banks are estimates.
+const viaduct = [
+  [[595.5,6799.3,19.43], [667,6780.72,19.59]],
+  [[931,6711.69,18.50], [960,6704.01,17.96], [1022.4,6687.5,16.64],
+    [1103,6651.62,14.92], [1140.1,6635.1,14.22]],
+];
+function underDeck(x, z, y) {
+  const path = viaduct[x < 800 ? 0 : 1];
+  const start = path[0][0], end = path.at(-1)[0];
+  if (x <= start || x >= end) return y;
+  let k = 1;
+  while (x > path[k][0]) k++;
+  const [a,b,h] = path[k-1], [c,d,g] = path[k];
+  const t = (x-a)/(c-a), across = Math.abs(z-b-t*(d-b)) * (c-a) / Math.hypot(c-a,d-b);
+  const weight = fade((across-7.5)/6.5) * fade(1-min(x-start,end-x)/8);
+  return y + weight * min(0,h+(g-h)*t-.22-y);
 }
 
 export function gradeSeorae(banks) {
@@ -315,7 +338,7 @@ export function gradeSeorae(banks) {
 
   for (const { tile } of banks) for (const [key, grid] of tile.fine) {
     const i = Math.floor(key / 2048), j = key % 2048;
-    const west = i >= 11 && i <= 12 && j >= 136 && j <= 137;
+    const west = i >= 11 && i <= 13 && j >= 135 && j <= 137;
     if (!west && (i < 14 || i > 27 || j < 126 || j > 134)) continue;
     // HBM1 stores another 326 words after its 51 by 51 height field.
     assert.equal(grid.length, 2601 + 326);
@@ -323,7 +346,8 @@ export function gradeSeorae(banks) {
       const a = k % 51, b = Math.floor(k / 51);
       const x = i * 50 + a, z = j * 50 + b;
       cyclePaint(segments, x, z, grid, k);
-      const y = grid[k] * .01, g = west ? outlet(before, x, z, y) : bed(x, z, y);
+      const y = grid[k] * .01;
+      const g = underDeck(x, z, west ? outlet(before, x, z, y) : bed(x, z, y));
       if (Math.abs(g - y) < .005) continue;
       // All exposed edges still meet their original 10 m triangles.
       let side = min(patches.has(key + 1) ? 9 : 50 - b, patches.has(key - 1) ? 9 : b,

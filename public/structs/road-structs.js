@@ -486,6 +486,12 @@ export function mk(I, b, h) {
     }
     seorae=ways && ch.tz===13 && ch.tx>=0 && ch.tx<=2 ? B.seorae=[] : null;
     if (seorae) {
+      // The path turns on the tile boundary. A shared tangent keeps
+      // the two end sections together across the full width.
+      for (const {c,pts:p} of ways) if (c===5 && p.length>1) {
+        if (near(p[0],1001,6653.2)) p.splice(1,0,[1002.5,6653.45]);
+        if (near(p.at(-1),1001,6653.2)) p.splice(-1,0,[999.5,6652.95]);
+      }
       const paint=f.paint;
       f.paint=(rp,P,r)=>{
         // Clipping a ground way removes its portal end, not its identity.
@@ -668,6 +674,13 @@ export function mk(I, b, h) {
     }
     if(hd?.arrows && marks!==hd)marks={...marks,arrows:hd.arrows};
     const cutEnd=road.detail?.length;
+    if (marks && seorae?.length) {
+      // The asphalt already follows B2 through both changes of level.
+      // Leave the survey in the dash calculation for adjoining roads,
+      // but don't stamp a second set of white lines over these rows.
+      const dividers=seorae.map(([start,n,stride])=>({start,end:start+n*stride}));
+      marks={...marks,materialDividers:dividers};
+    }
     if (marks) hdPaint.applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source,below,end);
     if(!forks?.fitted)paint?.clear(road,deckStart,end);
     forks?.apply(road);
@@ -1602,7 +1615,7 @@ function seoraePaint({pos,detail,uv,col},rows) {
         col[n*3+1]=1;
         col[n*3+2]=0;
         uv[n*2]=((centre+u*dz-v*dx)*scale-offset)*.2;
-        uv[n*2+1]=(along+u*dx+v*dz)*.2;
+        uv[n*2+1]=along*.2; // Equal V across a row identifies its transverse edge in hd-paint.
       }
     }
   }
@@ -1613,14 +1626,46 @@ const ichonPortal = p => near(p,-959.7,5187) || near(p,-1037.4,5153.7);
 // At Seorae the surface road stops half a metre short (onPart).
 // Meet its raised asphalt by extending the last span of the cut.
 // Blend the 12 cm freeway overlay over the last five 2 m spans.
+const seoraeLip=.65;
 function seoraeEnd(Q, H, ht) {
   const i = Q.length - 1, p = Q[i];
   if (!near(p,1000,6669.4) && !near(p,606.2,6840.8)) return;
   const [dx, dz] = dir(Q[i - 1], p);
   const rise = ht(...p) + .12 - H[i];
   for (let j = 0; j < 5; j++) H[i - j] += rise * (1 - j / 5);
-  p[0] += dx * .65;
-  p[1] += dz * .65;
+  p[0] += dx * seoraeLip;
+  p[1] += dz * seoraeLip;
+}
+
+// The surface road and the open cut have different shoulder widths.
+// Taper the last few barrier sections to the retaining wall. Only
+// move a run which actually reaches this end of the same road.
+function seoraeWall(p, start, r, run, side) {
+  const a=(r.beforeClip || r.pts)[0], east=near(a,1098.8,6643.8);
+  if (!east && !near(a,668.2,6819.8)) return;
+  const endPoint=east ? [1000,6669.4] : [606.2,6840.8];
+  const ramp=openings?.find(t=>t.t===3 && near(t.P.at(-1),...endPoint));
+  if (!ramp) return;
+  const {P,w}=ramp, q=P.at(-1), [u,v]=dir(P.at(-2),q);
+  const x=q[0]+u*seoraeLip, z=q[1]+v*seoraeLip, y=ht(x,z);
+  const n=run.length, end=east ? n-1 : 0, sign=east ? -1 : 1;
+  const dx=run[end][0]-x, dz=run[end][1]-z;
+  if (abs(u*dx+v*dz)>2.5 || abs(u*dz-v*dx-sign*side*(r.w*.5+.35))>.25) return;
+  // extrude emits a pair of vertices per row for each edge of JB.
+  for (let e=0;e<JB.length-1;e++) for (let j=0;j<2;j++) {
+    const [o,h]=JB[e+j], outer=o*side>0;
+    const d=sign*side*(w*.5+(outer ? .65 : .25));
+    const i=start+(e*n+end)*6+j*3;
+    const tx=x-v*d-p[i], tz=z+u*d-p[i+2];
+    const ty=y+(h || (outer ? -.3 : -.03))-p[i+1];
+    const m=min(7,n-1);
+    for (let k=0;k<m;k++) {
+      const t=k/m, f=1-t*t*(3-2*t), l=i+6*sign*k;
+      p[l]+=tx*f;
+      p[l+1]+=ty*f;
+      p[l+2]+=tz*f;
+    }
+  }
 }
 
 // Road pieces of this chunk inside a tunnel outside Seoul (korea-tunnels.js cutBores), taken out of the ground roads by
@@ -1728,6 +1773,20 @@ function build(items, ch, [B, ways], rg, overpass) {
     for (const [i0, i1] of runs) {
       const q = Q.slice(i0, i1), h = Hs.slice(i0, i1), g = G.slice(i0, i1), cov = g.map((y, i) => y - h[i] >= 3.3);
       const top = g.map((y, i) => cov[i] ? 2.7 : y - h[i] + 1), gl = g.map((y, i) => max(top[i], y - h[i] - .3)), hr = top.map(t => t + .9);
+      if (seorae) {
+        // The ground is cut out beside the entrance. Give the low parapets
+        // an outside face and return the rails to the wall at the roof.
+        for (let i=0;i<q.length;i++) if (!cov[i]) {
+          gl[i]=-.08;
+          top[i]=max(.4,g[i]-h[i]+.22);
+          hr[i]=top[i]+.9;
+        }
+        const last=q.length-1;
+        if (last>=2 && seoraePassage(q) && !cov[last-2]) {
+          top[last-1]=(top[last]+top[last-2])/2;
+          hr[last-1]=top[last-1]+.9;
+        }
+      }
       ext(q, h, [[-h2, 0], [h2, 0]], GR);
       for (let i = 0, c0 = -1; i <= q.length; i++) { if (i < q.length && cov[i]) { if (c0 < 0) c0 = i; } else if (c0 >= 0) { if (i - c0 > 1) ext(q.slice(c0, i), h.slice(c0, i), [[h2, 2.7], [-h2, 2.7]], CEIL); c0 = -1; } }
       for (const sd of [1, -1]) {
@@ -1745,6 +1804,12 @@ function build(items, ch, [B, ways], rg, overpass) {
       }
       for (let i = 0; i < q.length; i++) {
         const [ux, uz] = dir(q[max(0, i - 1)], q[min(q.length - 1, i + 1)]), nx = -uz, nz = ux;
+        if (seorae && !cov[i] && (i===0 || i===q.length-1)) {
+          for (const side of [-1,1]) {
+            const d=(h2+.15)*side;
+            box(B,q[i][0]+nx*d,h[i]-.08,q[i][1]+nz*d,.30,top[i]+.08,.04,conc,nx,nz,-1);
+          }
+        }
         if (cov[i] && i % 6 == 3) box(B, q[i][0], h[i] + 2.55, q[i][1], 1.2, .12, .3, LAMP, ux, uz, -1);
         if (i && cov[i] != cov[i - 1]) { const k = cov[i] ? i : i - 1; box(B, q[k][0], h[k] + 2.7, q[k][1], W + .6, g[k] - h[k] - 2.6, .4, conc, nx, nz, -1); }
         if (!cov[i] && i % 2 == 0) for (const sd of [1, -1]) box(B, q[i][0] + nx * (h2 + .14) * sd, h[i] + top[i], q[i][1] + nz * (h2 + .14) * sd, .06, .9, .06, steel, ux, uz, -1);
@@ -2079,7 +2144,14 @@ export function medianBarriers(B, ways, inCh, joins) {
     for (const sd of [1, -1]) {
       const o = (hw + .35) * sd, run = [];
       // run already follows the road edge. A second offset puts the wall in opposing traffic.
-      const flush = () => { if (run.length > 2) extrude(B, run, run.map(p => ht(...p) - .05), JB, col); run.length = 0; };
+      const flush = () => {
+        if (run.length>2) {
+          const first=B.seorae && B.p.length;
+          extrude(B,run,run.map(p=>ht(...p)-.05),JB,col);
+          if (B.seorae && r.o && r.w>16) seoraeWall(B.p,first,r,run,sd);
+        }
+        run.length=0;
+      };
       for (let i = 0; i < Q.length; i++) {
         const [nx, nz] = segN(Q, i), x = Q[i][0] + nx * o, z = Q[i][1] + nz * o;
         // 나란한 고속도로 차도(반대편 차도, 같은 길 이어진 조각)는 방호벽이 그 차선 안에 들 때만 끊는다
