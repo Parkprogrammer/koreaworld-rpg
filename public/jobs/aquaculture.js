@@ -62,7 +62,7 @@ export function deliverShift(state, position, now = Date.now()) {
   if (!state?.batch || state.finished || state.stage !== 3 || !position ||
       !Number.isFinite(position.x) || !Number.isFinite(position.z) ||
       Math.hypot(position.x - state.market.x, position.z - state.market.z) > RULE.deliveryReach) return null;
-  const sale = settleCatchBatch(state.batch, { base: worth('fish', SEC.fish()) * state.totalKg / 50, buyer: 'regional-market', now });
+  const sale = settleCatchBatch(state.batch, { base: worth('aquaculture', SEC.aquaculture()) * state.totalKg / 50, buyer: 'regional-market', now });
   state.finished = true; state.stage = 4; return sale;
 }
 
