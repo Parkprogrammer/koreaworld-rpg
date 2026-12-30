@@ -879,13 +879,15 @@ export function create(capBuf, o = {}) {
     const subject = second.activity === 'lunch_local' && (hour < 10 || hour >= 16) ? 'meal' : second.activity;
     const during = m.personal && k === 'nb' && !again && (previous == null || hello && previous !== L.c.length) &&
       first.activity !== second.activity && inPlan(second,duration,hour) && L['during_' + subject];
-    if (!follow) m.topic = during ? L.c.length : topic;
     m.first = first;
     // Keep a promised reply or an activity-specific exchange ahead of local news.
     if (!follow && !during && !nsOn && channel === null && k !== 'sch' && o.cam && o.toLL) {
       const picnic = m.personal && inPlan(a,duration+15) && inPlan(b,duration+15);
       m.story = (stories ||= streetStories(o,() => P,dongOf)).prepare(first,second,kstDay(localTime()),k,picnic);
     }
+    // A local story takes the place of the question and answer. Only
+    // remember a family or neighbour topic the pair actually discussed.
+    if (!follow && !m.story) m.topic = during ? L.c.length : topic;
     const pair = m.story?.lines || during;
     (follow || [hello?.[0] ?? L.a[intro], hello?.[1] ?? L.b[intro],
       pair ? pair[0] : L.c[topic], pair ? pair[1] : L.d[topic]]).forEach((line, j) => {

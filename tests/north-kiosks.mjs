@@ -77,6 +77,8 @@ import { createScenery as songgokView } from '../public/app-ext/north-songgok-or
 import { createScenery as chongjinView } from '../public/app-ext/north-chongjin-forecourt.js';
 import { sabong } from '../public/app-ext/north-world.js';
 import { createScenery as sabongView } from '../public/app-ext/north-sabong-stop.js';
+import { munak } from '../public/app-ext/north-world.js';
+import { createScenery as munakView } from '../public/app-ext/north-munak-lane.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -261,6 +263,7 @@ try{
   const stationYard=world.north.sites.find(p=>p.key==='chongjinStation');
   for(const dz of [-166,0,166])points.push([stationYard.x,stationYard.z+dz]);
   points.push([sabong.x,sabong.z],[sabong.x-119,sabong.z-179],[sabong.x+44,sabong.z+16]);
+  points.push([munak.x,munak.z],[munak.x-38,munak.z-59],[munak.x+47,munak.z+64]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -6122,6 +6125,78 @@ try{
     assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
     assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
     console.log('[PASS] Sabong, two platforms, shops, ride and disposal',tris,'triangles',bytes,'bytes',count,'steps');
+  }
+  // Munak. Both lanes, including the turn between the two stands.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='만포 문악동 농로');
+    assert.equal(place?.en,'Munak Farm Lane, Manpo');
+    assert.match(n.walls(-118,-809),/north-munak-block\.js$/);
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X+58745.17852,Z+404328.3336)<.075);
+    assert.ok(Math.cos(Math.atan2(9.91079,10.07764)+yaw)>.999);
+    const {x,z,angle}=munak,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const view=munakView({T,scene,collider,sites:[munak],terrain:n.terrain});
+    await view.ready;
+    const mesh=scene.getObjectByName('KP Munak lane');
+    const crew=scene.getObjectByName('KP Munak pasture');
+    const g=mesh.geometry,h=g.attributes.uv,still=measure(mesh,true,false,true);
+    const moving=measure(crew,false,false,true);
+    const tris=still.tris+moving.tris,bytes=still.bytes+moving.bytes;
+    assert.ok(tris<48000&&bytes<1450000);
+    assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+    const pos={x:X,z:Z},rg=crew.geometry,original=h.array.slice();
+    const season=(k,ms=17)=>{
+      view.watch(()=>({k}));
+      view.frame(ms,pos,12);
+      return g.drawRange.count;
+    };
+    const summer=season('summer'),stock=rg.drawRange.count;
+    assert.ok(crew.visible&&stock<rg.index.count);
+    const winter=season('bare');
+    assert.ok(!crew.visible&&winter<summer);
+    const spring=season('spring');
+    assert.ok(crew.visible&&spring>winter&&spring<summer);
+    assert.equal(season('autumn'),g.index.count);
+    assert.ok(summer<g.index.count&&rg.drawRange.count===rg.index.count);
+    const shirt=crew.skeleton.bones.find(b=>b.name==='chest');
+    const start=shirt.position.clone();
+    view.frame(16000,pos,12);
+    assert.ok(start.distanceTo(shirt.position)>9);
+    const [u,v]=at(shirt.position.x,shirt.position.z);
+    view.frame(16000,{x:u,z:v},12);
+    assert.equal(rg.drawRange.count,stock);
+    view.frame(16000,pos,21);assert.ok(!crew.visible);
+    season('summer',16100);assert.deepEqual(h.array,original);
+    let count=0;
+    function visit(a,b,m,n){
+      const steps=Math.ceil(Math.hypot(m-a,n-b)/.126);
+      let last;
+      for(let i=0;i<=steps;i++){
+        const [x,z]=at(a+(m-a)*i/steps,b+(n-b)*i/steps);
+        const y=view.surface.floor(x,z)??surfaceAt(x,z);
+        assert.ok(!collider.push({x,z},.358,y+.47));
+        assert.ok(!i||Math.abs(last-y)<.225);
+        last=y;count++;
+      }
+    }
+    visit(-6.398,3.382,-6.398,42.61);
+    visit(11.431,7.475,11.431,44.991);
+    visit(-7.231,36.193,11.791,36.193);
+    visit(-12.358,7.476,16.78,7.476);
+    for(let j=-1;j<3;j++)visit(6.752*j,7.49,6.752*j,3.182);
+    // Along the storehouse landing between the two sloping ends.
+    const a=101.563*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a);
+    const step=(x,z)=>[41.636+x*ca-z*sa,26.751+z*ca+x*sa];
+    visit(...step(-16.098,8.73),...step(16.093,8.73));
+    for(const d of [-1.5,-.5,.5,1.5]){
+      const x=d*29.492/4;
+      visit(...step(x,11.82),...step(x,8.184));
+    }
+    view.dispose();view.dispose();
+    assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
+    assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+    console.log('[PASS] Munak lanes, herd, harvest and release',tris,'triangles',bytes,'bytes',count,'steps');
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.
