@@ -142,6 +142,14 @@ function quarterSteps(x,z,X,Z,offsets){
 const step=quarterSteps(...approach.pts.slice(2,6),[-8.7,-5.8,-2.9,0,2.9,5.8,8.7]);
 assert(step<=.025,'Olympic-daero step over 25 cm '+step);
 
+// The wide bend upstream crosses three dry posts just above the
+// cycleway. A dip between the posts used to expose the road from below.
+const bend=decodeChunk(binary('c_-13_6')).roads.find(({c,pts:p})=>
+  c===0 && Math.hypot(p[0]+6255.3,p[1]-3491.7)<.1 && Math.hypot(p[2]+6280.1,p[3]-3472.6)<.1);
+assert(bend && Math.abs(bend.w-20.5)<.01);
+const bendStep=quarterSteps(...bend.pts.slice(0,4),[-.5,-.45,-.4,-.3,0,.3,.4,.45,.5].map(k=>k*bend.w));
+assert(bendStep<=.025,'Olympic-daero upstream bend step over 25 cm '+bendStep);
+
 // Fixed portions of the lower paths at z=3500 and the bend below the
 // highway. Follow each centre in both chunks and sample either side.
 let pathStep=0,sideStep=0;
@@ -159,4 +167,4 @@ for(const [x,z,X,Z,w] of [
   sideStep=Math.max(sideStep,quarterSteps(x,z,X,Z,[-w*.4,w*.4]));
 }
 assert(pathStep<=.03 && sideStep<=.06,'Lower paths step over 25 cm '+[pathStep,sideStep]);
-console.log('West approach, largest rise or drop in 25 cm',{step,pathStep,sideStep});
+console.log('West approach, largest rise or drop in 25 cm',{step,bendStep,pathStep,sideStep});
