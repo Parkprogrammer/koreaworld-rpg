@@ -1,6 +1,6 @@
 # 이웃이 되는 과정 / How neighbours form
 
-[한국어](#한국어) | [English](#english) | [재현 / Replay](#replay) | [공유 월드 / Shared world](SHARED-WORLD.md)
+[한국어](#한국어) | [English](#english) | [재현 / Replay](#replay) | [공유 월드 / Shared world](SHARED-WORLD.md) | [기억과 소문 / Memory and rumours](CITIZEN-MEMORY.md)
 
 ## 한국어
 
