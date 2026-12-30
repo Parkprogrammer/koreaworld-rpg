@@ -40,15 +40,17 @@ const interp=(a,d,t)=>a+(d-a)*t;
 // the service yard. The grade rises towards the freight doors.
 // Stop a cell diagonal short of roads and retained buildings, keeping
 // the first exhibition hall's two sets of ground heights untouched.
+// Leave the outer ends of the parking rows on their original slopes.
+// Lowering the ends alone makes the paint disappear into the ground.
 {
   const entry=36*105+34,cells=[];
   const rows=[
-    [41,41],[40,42],[38,43],[37,43],[35,44],[34,44],[32,45],[31,46],
-    [29,46],[28,47],[26,47],[25,47],[23,47],[22,48],[23,47],[24,47],
-    [25,44],[24,39],[25,37],[26,37],[28,37],[32,36],[32,36],[33,35],
+    [38,43],[37,43],[35,42],[34,44],[32,45],[31,45],[29,46],
+    [28,47],[26,47],[25,47],[23,47],[22,47],[23,47],[24,45],
+    [25,44],[24,39],[25,37],[26,37],[28,37],[33,36],
   ];
   for(const [n,[a,d]] of rows.entries()){
-    const j=n+27;
+    const j=n+29;
     for(let i=a;i<=d;i++){
       if(j===43&&i>=41&&i<=43)continue;
       const k=j*105+i;

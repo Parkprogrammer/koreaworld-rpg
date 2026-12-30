@@ -3,7 +3,38 @@ import {readFileSync} from 'node:fs';
 import {NodeIO} from '@gltf-transform/core';
 import {KHRMeshQuantization} from '@gltf-transform/extensions';
 import {Box3,Matrix4,Vector3} from 'three';
+import {terracePads} from '../src/korea-stream.js';
+import {sampleTri} from '../src/streamer.js';
 import {checkCivic} from './helpers/civic-landmark.mjs';
+
+// The car park keeps its old rows. A five metre stripe takes its height
+// from the higher end, so a dip at both ends can bury the middle.
+function checkParking(){
+  const pads=JSON.parse(readFileSync('public/data/korea-atlas.json')).cfg.pads;
+  const n=105,h=new Float32Array(n*n).fill(5),cover=new Uint8Array(h.length);
+  // Heights at the corners of the bays beside the two loading ramps.
+  h.set([4.6,5],30*n+43);
+  h.set([4.7,5.1],31*n+43);
+  h[32*n+46]=5.5;
+  h.set([5.3,5.6,5.5],33*n+45);
+  h.set([5.3,5.5],34*n+45);
+  h.set([5.2,5.1],40*n+48);
+  h.set([5.5,5.1],41*n+48);
+  h.set([6.2,6],42*n+46);
+  h.set([6.3,6],43*n+46);
+  h[44*n+46]=6;
+  terracePads(190,266,h,cover,new Uint8Array(h.length),pads);
+  const centres=[[418.763,279.516],[436.755,311.943],[439.018,310.88],
+    [463.976,387.542],[441.498,410.252],[443.761,409.189]];
+  for(const [a,b] of centres){
+    const ground=(t,s=0)=>sampleTri(h,n,n,-20,-20,10,
+      a-2.1256*t+4.5257*s,b-4.5257*t-2.1256*s,cover);
+    const top=Math.max(ground(-.5),ground(.5))+.03+.01;
+    for(const side of [-.01,0,.01])for(let i=-50;i<=50;i++)
+      assert.ok(top>ground(i/100,side),`buried parking stripe at ${a},${b}`);
+  }
+}
+checkParking();
 
 const x=190337,z=266367,ry=-146.3*Math.PI/180;
 await checkCivic({
