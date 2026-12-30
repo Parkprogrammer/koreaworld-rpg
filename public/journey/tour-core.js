@@ -86,7 +86,7 @@ export function createTourCore(tours, saved, resolveDistrict) {
   if (!saved.tour || typeof saved.tour !== 'object' || Array.isArray(saved.tour)) saved.tour = {};
   const S = saved.tour;
   const byId = id => tours.find(t => t.id === id) || null;
-  let route, act, paused, savedPaused, revision = 0;
+  let route, act, paused, savedPaused, loading, revision = 0;
 
   // Extra walks unlock after the local circuit, whichever catalogue supplied
   // it. Unlike ordinary tours, these pay once per city, including on import.
@@ -114,6 +114,12 @@ export function createTourCore(tours, saved, resolveDistrict) {
   }
 
   function restore() {
+    // Retry can be tapped while a district pack is still arriving. A
+    // second, failed request must not supersede a successful first one.
+    // An import can replace the record with another lap of the same ID.
+    if (loading && act && !route && S.active === act && (S.paused ?? null) === savedPaused &&
+        loading.done === S.done && permitted(act.id)) return loading.promise;
+    loading = null;
     const token = ++revision;
     if (!S.done || typeof S.done !== 'object' || Array.isArray(S.done)) S.done = {};
     paused = {};
@@ -134,9 +140,13 @@ export function createTourCore(tours, saved, resolveDistrict) {
     if (isDistrict(entry?.id)) {
       // Save-code drafts must preserve the route without requesting data.
       if (!resolveDistrict) return;
-      return resolveDistrict(entry.id).then(assign).catch(() => {
+      const promise = resolveDistrict(entry.id).then(assign).catch(() => {
         // Offline: retain progress for retry, pause or the next load.
+      }).finally(() => {
+        if (token === revision) loading = null;
       });
+      loading = { done: S.done, promise };
+      return promise;
     }
     assign(byId(entry?.id));
   }
@@ -160,6 +170,7 @@ export function createTourCore(tours, saved, resolveDistrict) {
       syncPaused();
     }
     ++revision;
+    loading = null;
     act = S.active = route = null;
   }
   // Cards and dialogs may outlive the state they were rendered from.
