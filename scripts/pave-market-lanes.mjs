@@ -3,9 +3,11 @@
 // under the roof becomes a walking street (class 6) as wide as the roof. The rest of a street that runs on past the roof keeps its
 // class and is added at the end of the list, because road numbers must not shift. A second run changes nothing.
 // Side streets ended in the middle of the market. Now their surface ends at the edge of the floor, and a path (class 7), a hand wide,
-// hidden under the paving, keeps them joined for people on foot. A street that crosses the market stays whole.
+// hidden under the paving, keeps them joined for people on foot. A street that crosses the market stays whole, unless the lane is `whole`.
 // A lane with `was` has its line moved off the line of the map (to the middle between the house fronts): the street goes along with it.
 //   node scripts/pave-market-lanes.mjs [--check]
+// Afterwards, in this order: add-river-paths, build-turn-links, build-playgrounds, build-station-paint --write, bake-real-shops,
+// gen-worker-tables, build-twin-validation, sync-chunk-index --write. Each of them signs or reads the roads of the tiles.
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { decodeChunk, encodeChunk } from '../src/chunk-format.js';
@@ -97,7 +99,7 @@ for (const k of keys) {
     r.pts = roof[0].pts; r.c = WALK; r.w = w; changed++;
   }
   c.roads.push(...more);
-  for (const { id, w, line } of LANES) {
+  for (const { id, w, line, whole } of LANES) {
     const arms = [];
     for (const r of c.roads) for (const back of [false, true]) {
       const p = []; for (let i = 0; i < r.pts.length; i += 2) p.push([r.pts[i], r.pts[i + 1]]);
@@ -108,7 +110,7 @@ for (const k of keys) {
     }
     for (const a of arms) {
       const { r, p, back, u, v } = a;
-      if (r.c < WALK && arms.some(b => b !== a && b.r.c < WALK && Math.hypot(b.p[0][0] - p[0][0], b.p[0][1] - p[0][1]) < 1 && b.u * u + b.v * v < -.9)) continue;
+      if (!whole && r.c < WALK && arms.some(b => b !== a && b.r.c < WALK && Math.hypot(b.p[0][0] - p[0][0], b.p[0][1] - p[0][1]) < 1 && b.u * u + b.v * v < -.9)) continue;
       // walk out to the edge of the floor
       let i = 1, s = 0, l = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]), x, z;
       for (;;) {
