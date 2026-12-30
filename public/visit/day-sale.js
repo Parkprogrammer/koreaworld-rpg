@@ -32,21 +32,29 @@ export function daySale(K, key, date, price, available, message) {
   };
 }
 
-// The scalar fields keep the most recent receipt for old saves. Keep
-// earlier reachable days as inclusive ranges when the clocks disagree.
+// Beach passes store their latest Korean calendar date as YYYY-MM-DD.
+// Keep that field readable by older saves. Only ranges use integer days.
+function dayNumber(date) {
+  if (Number.isSafeInteger(date)) return date;
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
+  return Date.parse(date + 'T00:00:00Z') / 864e5;
+}
+
+// Keep earlier reachable days as inclusive ranges when the clocks disagree.
 export function hasDay(record, key, day) {
   if (record[key] === day) return true;
   const ranges = record[key + 'Days'];
   if (!Array.isArray(ranges)) return false;
+  const n = dayNumber(day);
   for (let i = 0; i < ranges.length; i += 2) {
-    if (day < ranges[i]) return false;
-    if (day <= ranges[i + 1]) return true;
+    if (n < ranges[i]) return false;
+    if (n <= ranges[i + 1]) return true;
   }
   return false;
 }
 
 export function rememberDay(record, key, day) {
-  const previous = record[key], extra = key + 'Days';
+  const previous = dayNumber(record[key]), extra = key + 'Days';
   const today = Math.floor((Date.now() + 9 * 36e5) / 864e5);
   record[key] = day;
   const ranges = Array.isArray(record[extra]) ? record[extra] : [];

@@ -6,6 +6,7 @@ import { frame, read } from '../public/beaches/places.js';
 import { surfSpot } from '../public/beaches/plan.js';
 import { makeKit } from '../public/visit/kit.js';
 import { interruptVisitors } from '../public/lib/visitor.js';
+import { gameDay, nextGameDay, setGameDay } from '../public/lib/game-day.js';
 
 const list = read(JSON.parse(fs.readFileSync(new URL('../public/data/country/beaches.json', import.meta.url))));
 const beach = list.find(b => b.id === 'songjiho');
@@ -338,6 +339,45 @@ try {
     prompts[0].run();
     assert.equal(rental.ride.mode, 'paddle', b.id + ' the first action still takes a wave');
     assert.equal(charges, 1, 'same-day pass starts another ride without paying');
+    // Replay the last metre of a successful ride. Switch from a later
+    // solo day to the real Korean date and back, restoring the saved visit.
+    let awards = 0;
+    K.reward = n => { assert.equal(n, 40); awards++; };
+    const finishWave = () => {
+      Object.assign(rental.ride, { mode: 'up', d: 4, metres: 12 });
+      frames(1);
+      assert.equal(rental.ride.mode, 'out');
+      interruptVisitors(game.st);
+      frames(1);
+      assert(!rental.ride && !game.st.seat);
+      pos.set(at.x, 0, at.z);
+    };
+    finishWave();
+    const first = gameDay();
+    assert.deepEqual([K.kept.board, K.kept.day], [first, first], 'keep ISO dates for older saves');
+    const second = nextGameDay();
+    await ask().run();
+    finishWave();
+    assert.deepEqual([charges, awards], [2, 2]);
+    for (const online of [true, false]) {
+      globalThis.__god.s = JSON.parse(JSON.stringify(globalThis.__god.s));
+      if (online) game.online = { hour: 12 };
+      else delete game.online;
+      assert.equal(gameDay(), online ? first : second);
+      const replay = ask();
+      assert.equal(replay.label, K.L('서핑 시작'), b.id + ' keeps both paid days');
+      await replay.run();
+      finishWave();
+      assert.deepEqual([charges, awards], [2, 2], 'one rental and one first wave per date');
+    }
+    const skipped = nextGameDay();
+    nextGameDay();
+    await ask().run();
+    finishWave();
+    assert.deepEqual([charges, awards], [3, 3]);
+    setGameDay(skipped, true);
+    assert(ask().label.includes(PRICE.toLocaleString()), 'an unvisited day is still unpaid');
+    setGameDay(null, true);
     rental.dispose();
     K.clear();
   }

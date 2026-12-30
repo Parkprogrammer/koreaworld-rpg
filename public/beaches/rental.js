@@ -1,7 +1,7 @@
 // Boards for the player: hire one for the day at the rack, wade in, and ride (board-ride.js). Prompts of the E key only, no panel of its own.
 // Price: shapes/surfing.js (30,000 won for a board with a wetsuit, as of April 2026). Out in daylight only and never under a red flag.
 import { visitor } from '../lib/visitor.js';
-import { daySale, hasDay } from '../visit/day-sale.js';
+import { daySale, hasDay, rememberDay } from '../visit/day-sale.js';
 import { startRide } from '../visit/east/ride.js';
 import { createBoardRide } from './board-ride.js';
 import { surfing } from './calendar.js';
@@ -122,9 +122,9 @@ export function createRental({ K, b, env, place, piece, water, now, board, hide,
 
   const tell = what => TOLD[what] && K.say(TOLD[what]);
   function reward(metres) {
-    const first = K.kept.day !== day();
+    const date = day(), first = !hasDay(K.kept, 'day', date);
     if (first) {
-      K.kept.day = day();
+      rememberDay(K.kept, 'day', date);
       K.save();
       K.reward(40);
     }
