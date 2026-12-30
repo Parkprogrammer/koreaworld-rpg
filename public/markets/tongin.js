@@ -12,7 +12,7 @@ import { LINE } from './tongin-line.js';
 import { block, nightOf, solids, underRoof } from '../visit/market-table.js';
 import { material } from './tongin-look.js';
 import { goods } from './tongin-goods.js';
-import { holdFloor, strip } from './floor.js';
+import { holdFloor, ownRoof, strip } from './floor.js';
 const HERE = new URL('./tongin/', import.meta.url).href, { floor, hypot } = Math;
 /** 7 to 21 h (the city magazine, May 2025), closed on the third Sunday of the month */
 export const openAt = (h, day) => h >= 7 && h < 21 && !(day.getUTCDay() === 0 && floor((day.getUTCDate() - 1) / 7) === 2);
@@ -31,7 +31,7 @@ export function create(K) {
     const both = (x, y) => { const r = new Uint32Array(a + y - x + d.idx[3]); r.set(all.subarray(0, a)); r.set(all.subarray(x, y), a); r.set(all.subarray(a + o + s), a + y - x); return new THREE.BufferAttribute(r, 1); };
     ranges = [both(a + o, a + o + s), both(a, a + o)]; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 130 / d.step); g.setIndex(ranges[1]);
     mesh = new THREE.Mesh(g, material(THREE, U, d)); mesh.name = 'market-tongin'; mesh.position.set(...d.o); mesh.scale.setScalar(d.step); mesh.receiveShadow = true; data = d; K.show(mesh);
-    hold = holdFloor(K.scene, strip(LINE, 5, 5.2)); men.set(d.people); free = solids(d.solid.map(([k, ...q]) => k === 'box' ? block([[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]], K.ground(q[0], q[1]) + q[8]) : block([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [q[0] + a * q[2], q[1] + b * q[2]]), K.ground(q[0], q[1]) + 4)));
+    { const a = holdFloor(K.scene, strip(LINE, 5.5, 5.2)), b = ownRoof(K.scene, ['tongin']); hold = () => { a(); b(); }; } men.set(d.people); free = solids(d.solid.map(([k, ...q]) => k === 'box' ? block([[q[0], q[1]], [q[2], q[3]], [q[4], q[5]], [q[6], q[7]]], K.ground(q[0], q[1]) + q[8]) : block([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [q[0] + a * q[2], q[1] + b * q[2]]), K.ground(q[0], q[1]) + 4)));
     const f = await goods(K, d.goods, { x: d.o[0], y: d.o[1], z: d.o[2] }); if (dead) { f?.geometry.dispose(); f?.material.release(); return; } food = f; if (f) K.scene.add(f);
   }
   return {

@@ -3,13 +3,14 @@ python3 pick.py SHEETS_DIR...   writes public/markets/sheets/tongin1 and tongin2
 import json, os, re, subprocess, sys
 from PIL import Image
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../public/markets/sheets')
-WANT = """raw: spinach lettuce cabbage cucumber carrot onion potato greenchilli radish scallion mushroom garlic apple tangerine pear persimmon
-dried: sprout anchovy laver seaweed pollack drychilli bean jujube
-seafood: mackerel croaker squid
+WANT = """raw: spinach lettuce cabbage cucumber carrot onion potato greenchilli radish scallion apple tangerine
+dried: anchovy laver pollack drychilli bean
+seafood: mackerel
 dry: shoes dresses sleeves2
-dry2: kitchen
-cooked: tteokbokki jeon gimbap mandu japchae kimchi tteok eggroll
-meat: beef pork"""
+dry2: shoesT socksT giftsT
+cooked: tteokbokki kimbap dumpling smalljeon bindae trotters
+sides: kimchi glass-noodle namul-spinach egg-roll ricecake-rolls ricecake-half beef pork
+backs: quilts wares"""
 def table(f):
     js = "import('file://" + os.path.abspath(f) + "').then(m => console.log(JSON.stringify(m.default)))"; return json.loads(subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, check=True).stdout)
 found = {}
