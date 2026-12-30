@@ -25,7 +25,7 @@ import { MemoryStream } from './memory.mjs';
 import { observationKeys, observeVisit, readEncounter } from './shared-plans.mjs';
 import { citizen, readBonds, refreshBonds, saveBonds, validHour } from './shared-ties.mjs';
 import { considerWork, observeWork, packWorkChoice, readWorkChoice } from './shared-work.mjs';
-import { circleScore, meetNeighbors, readCircle } from './shared-circle.mjs';
+import { circleScore, joinLater, meetNeighbors, readCircle } from './shared-circle.mjs';
 import { describe, interest } from '../../../public/npc/neighbor-voice.js';
 import { presentMoment, socialFacts } from './shared-voice.mjs';
 import { RuleBrain, brainFrom } from './llm.mjs';
@@ -746,6 +746,10 @@ export class MindService {
       o.enableNormDiffusion !== false &&
       this.ablation.dialogueOrNorms !== false;
     let gatherings = 0, reunions = 0;
+    const countGroup = group => {
+      if (group) gatherings++;
+      if (group === 'reunion') reunions++;
+    };
     const res = runSocialRound(this.hot, {
       t: cleanT,
       allowShared: current,
@@ -753,9 +757,7 @@ export class MindService {
       circleScore: (a, b, t) => circleScore(this.hot, a, b, t, true),
       onEncounter: (a, b, t) => {
         considerWork(a, b, t);
-        const group = meetNeighbors(this.hot, a, b, t);
-        if (group) gatherings++;
-        if (group === 'reunion') reunions++;
+        countGroup(meetNeighbors(this.hot, a, b, t));
       },
       maxPairs,
       eps,
@@ -767,6 +769,9 @@ export class MindService {
     });
     for (const m of this.hot.values()) {
       if (researchTimer && citizen.test(m.id)) continue;
+      // A longer lunch can turn into a group without replaying the talk.
+      if (current && dialogueEnabled && gatherings < maxPairs && m.visit?.invitation)
+        countGroup(joinLater(this.hot, m, cleanT));
       if (m.psyche) this._applyPsycheCalibration(m.psyche);
       this._compactMind(m, cleanT);
       if (normsEnabled) {

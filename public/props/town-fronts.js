@@ -11,6 +11,7 @@
 // 메시 2개: 단위 상자(틀,셔터,차양, instanceColor)와 가게 앞 면(상가 재질). 서울 청크는 빈 배치
 // 낮,밤 = 상가 재질 발광 > 0.8(shop-fronts와 같은 판정), 바뀌면 같은 배치로 다시 그림
 // [BLDG-D 91] 제주 가게 앞(public/props/jeju-data.js JEJU_BOX 안 건물 변): 차양색 = JEJU_AWN 4색, 틀 앞 바닥에 현무암 받침(칸 폭 − 0.3, 0.5 m, 벽 앞 0.08 m). 추정
+import { uploadTransforms } from '../npc/instance-uploads.js';
 import { cullBoxes } from '../props-ext/view-cull.js';
 import { JEJU_AWN, BASALT, jejuBoxXZ } from './jeju-data.js';
 export const WORDS = ['약국', '철물', '식당', '다방', '이용원', '미용실', '상회', '정육점', '양품점', '문구', '사진관', '방앗간', '농약사', '종묘사', '수선', '전파사'];
@@ -317,7 +318,7 @@ export function make(L) {
     const DENSE_PICK = it => it.t === 2 && it.ph !== 1 || it.t === 0 && (it.st || Math.abs(it.s[1] - 2.5) < 1e-9);
     let hb = -1;
     const hbNow = () => { const h = clockHour(); return h === null ? -1 : Mfloor(h * 4); };
-    const draw = placed => {
+    const draw = (placed, rebuilding = false) => {
       const m = api.mesh;
       let n = 0;
       const faces = [];
@@ -334,7 +335,9 @@ export function make(L) {
         m.setMatrixAt(n, M4.compose(V.set(it.x, it.y, it.z), Q, S.set(...it.s)));
         m.setColorAt(n++, C.setRGB(...it.col));
       }
-      m.count = n; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
+      m.count = n;
+      // The shared placement pass publishes after onRebuild. A clock change redraws on its own.
+      if (n && !rebuilding) uploadTransforms(m, n);
       if (n) m.computeBoundingSphere();
       view?.changed(); // opening hours can swap boxes between placement passes
       drawRooms(faces);
@@ -358,7 +361,7 @@ export function make(L) {
         const a = yield* placeSteps({ ...ctx, mode: 'fullb', cover: o.coverAt, jeju: JB });
         return OZ.length ? a.filter(it => !OZ.some(q => it.x >= q.x0 && it.x <= q.x1 && it.z >= q.z0 && it.z <= q.z1 && pip(it.x, it.z, q.P))) : a;
       }, write: () => {},
-      onRebuild: placed => { draw(placed); places.set('town', placed.filter(it => it.t === 1).map(boardOf)); },
+      onRebuild: placed => { draw(placed, true); places.set('town', placed.filter(it => it.t === 1).map(boardOf)); },
       onDispose: () => { view?.dispose(); places.set('town', []); drawRooms([]); },
     });
     const up = api.update;

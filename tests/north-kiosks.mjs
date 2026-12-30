@@ -84,6 +84,8 @@ import { createScenery as tongchonView } from '../public/app-ext/north-tongchon-
 import { openings as raksanGates } from '../public/app-ext/north-raksan-lines.js';
 import { raksan } from '../public/app-ext/north-world.js';
 import { createScenery as raksanView } from '../public/app-ext/north-raksan-lane.js';
+import { songo } from '../public/app-ext/north-world.js';
+import { createScenery as songoView } from '../public/app-ext/north-songo-yard.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -271,6 +273,7 @@ try{
   points.push([munak.x,munak.z],[munak.x-38,munak.z-59],[munak.x+47,munak.z+64]);
   points.push([tongchon.x,tongchon.z],[tongchon.x-38,tongchon.z-59],[tongchon.x+62,tongchon.z+55]);
   points.push([raksan.x,raksan.z],[raksan.x-38,raksan.z-59],[raksan.x+47,raksan.z+64]);
+  points.push([songo.x,songo.z],[songo.x-81,songo.z-99],[songo.x+81,songo.z+91]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -5006,6 +5009,92 @@ try{
       hourNow=11;
       row.frame(8751,jangja);
       assert.ok(team.visible);
+      // Match a fully frozen lake. The platform and the tea service
+      // are independent of the temporary course and its spectators.
+      const name='KP Jangja winter',weather={lakeIce:.96,mode:'clear'};
+      globalThis.__game.weather=weather;
+      const ice=()=>scene.getObjectByName(name);
+      const shore={x:X,z:Z},surface=()=>foot(...at(-51,105));
+      function winter(ms,h=15,p=shore){
+        row.watch(()=>({k:'bare'}),h,p);
+        return row.frame(ms,p,h);
+      }
+      await winter(9050);
+      assert.ok(!ice()&&surface()==null&&!team.visible);
+      weather.lakeIce=1;
+      await winter(10150);
+      const pack=ice(),iceCost=measure(pack,false,false,true);
+      const {skeleton,geometry:geo}=pack;
+      const side=Math.ceil(Math.sqrt(skeleton.bones.length*4)/4)*4;
+      const memory=iceCost.bytes+side*side*16;
+      assert.ok(memory<1710000&&iceCost.tris>31000&&iceCost.tris<39000);
+      assert.ok(geo.index.array instanceof Uint16Array);
+      assert.ok(Math.abs(surface()-276.047)<.0001);
+      assert.equal(foot(...at(-51,128)),undefined);
+      const fullIce=geo.index.count,track=geo.drawRange.count;
+      assert.ok(track>0&&track<fullIce);
+      const closed=()=>assert.equal(geo.drawRange.count,track);
+      winter(10192,9,ptAt(-29.778,65.982));
+      closed();
+      winter(10242,9,ptAt(-28.104,66.089));
+      closed();
+      winter(10295,8.99);
+      closed();
+      winter(10361,9);
+      assert.equal(geo.drawRange.count,fullIce);
+      assert.equal(collider.extra.length,count+5);
+      function ptAt(u,v){
+        const [x,z]=at(u,v);
+        return {x,z};
+      }
+      for(let i=0;i<345;i++)clear(-30+i*.219,65.156);
+      for(let i=0;i<144;i++)clear(-24.89,62.121+i*.027);
+      const athletes=Array.from({length:6},(_,i)=>[-1,1].map(s=>
+        skeleton.bones.find(b=>b.name===i+'/boot'+s)));
+      const positions=()=>{skeleton.update();return skeleton.boneMatrices.slice();};
+      const tip=new T.Vector3(),heel=new T.Vector3(),ankle=new T.Vector3();
+      let hits=0;
+      for(let j=0;j<341;j++){
+        winter(10401+j*97);
+        for(const pair of athletes){
+          let down=false;
+          for(const shoe of pair){
+            const m=shoe.matrixWorld;
+            tip.set(0,0,.143).applyMatrix4(m);
+            heel.set(0,0,-.133).applyMatrix4(m);
+            assert.ok(Math.min(tip.y,heel.y)>=.04699);
+            if(Math.max(tip.y,heel.y)<.04701){hits++;down=true;}
+            assert.ok(foot(...at(tip.x,tip.z))>276);
+            if(shoe===pair[0])ankle.set(0,.132,0).applyMatrix4(m);
+            else assert.ok(heel.set(0,.132,0).applyMatrix4(m).distanceTo(ankle)>.18);
+          }
+          assert.ok(down);
+        }
+      }
+      assert.ok(hits>2090&&hits<2500);
+      pref.matches=true;
+      winter(45000);
+      const posed=positions();
+      winter(47600);
+      assert.deepEqual(positions(),posed);
+      pref.matches=false;
+      winter(47800,16.49);
+      assert.notDeepEqual(positions(),posed);
+      const lead=athletes[0][0].parent.position,rgba=geo.attributes.color.array;
+      const hidden=()=>rgba.some((v,i)=>i%4===3&&v<65535);
+      winter(47801,16.49,ptAt(lead.x,lead.z));
+      assert.ok(hidden());
+      winter(47807,16.5);
+      closed();
+      assert.equal(collider.extra.length,count);
+      winter(47820);
+      assert.ok(!hidden());
+      weather.mode='rain';
+      winter(47850);
+      assert.ok(!ice()&&surface()==null);
+      assert.equal(collider.extra.length,count);
+      assert.equal(iceCost.getReleased(),2);
+      console.log('[PASS] Jangja skating',hits,'blade contacts',iceCost.tris,'triangles',memory,'bytes');
       let freed=false;
       light.addEventListener('dispose',()=>{freed=true;});
       row.dispose();row.dispose();
@@ -6361,6 +6450,74 @@ try{
     assert.equal(lane.getReleased(),3);assert.equal(coast.getReleased(),2);
     assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
     console.log('[PASS] Raksan road bends, gates, garden, shore and release',tris,'triangles',bytes,'bytes',count,'steps');
+  }
+  // Songo-ri. Cross both streamed cells, the west gate and the north recess.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='신천군 송오리 탈곡마당 (위치 추정)');
+    assert.equal(place?.en,'Songo-ri threshing yard, Sinchon (estimated location)');
+    for(const tz of [-177,-176])assert.match(n.walls(-257,tz),/north-songo-block\.js$/);
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X+128061.33604,Z+87973.812)<.075);
+    assert.ok(Math.cos(Math.atan2(-8.3891,8.4438)+yaw)>.999);
+    const {x,z,angle}=songo,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const view=songoView({T,scene,collider,sites:[songo],terrain:n.terrain});
+    await view.ready;
+    const mesh=scene.getObjectByName('KP Songo yard');
+    const crew=scene.getObjectByName('KP Songo harvest');
+    const g=mesh.geometry,still=measure(mesh,true,false,true);
+    const moving=measure(crew,false,false,true);
+    const tris=still.tris+moving.tris,bytes=still.bytes+moving.bytes;
+    assert.ok(tris<47000&&bytes<1490000);
+    assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+    const pos={x:X,z:Z};
+    const season=(k,ms=17)=>{
+      view.watch(()=>({k}));view.frame(ms,pos,12);
+      return g.drawRange.count;
+    };
+    const summer=season('summer');
+    assert.ok(crew.visible&&summer===g.index.count);
+    const winter=season('bare');
+    assert.ok(!crew.visible&&winter<summer);
+    const spring=season('spring');
+    assert.ok(!crew.visible&&spring>winter&&spring<summer);
+    assert.equal(season('autumn'),summer);
+    const bone=name=>crew.skeleton.bones.find(b=>b.name===name);
+    const rice=bone('0/rice1'),sample=bone('0/hand1');
+    const height=sample.position.y;
+    view.frame(1824,pos,12);
+    assert.ok(sample.position.y>height+.39);
+    const drop=rice.position.y;
+    view.frame(2811,pos,12);
+    assert.ok(drop>rice.position.y+.48);
+    view.frame(2812,pos,21);assert.ok(!crew.visible);
+    const [u,v]=at(-4.852,-4.841);
+    view.frame(2900,{x:u,z:v},12);assert.ok(!crew.visible);
+    season('summer',2999);assert.ok(crew.visible);
+    let count=0;
+    function visit(a,b,m,n){
+      const steps=Math.ceil(Math.hypot(m-a,n-b)/.126);
+      let last;
+      for(let i=0;i<=steps;i++){
+        const [x,z]=at(a+(m-a)*i/steps,b+(n-b)*i/steps);
+        const y=view.surface.floor(x,z)??surfaceAt(x,z);
+        assert.ok(!collider.push({x,z},.358,y+.47));
+        assert.ok(!i||Math.abs(last-y)<.184);
+        last=y;count++;
+      }
+    }
+    visit(-52.645,-3.762,-18.437,-4.093);
+    visit(-2.211,4.74,-4.56,-1.936);
+    visit(-14.858,-1.329,27.259,-1.148);
+    visit(-15.321,-1.712,-15.146,-22.098);
+    visit(-14.229,-16.981,12.619,-17.994);
+    visit(-28.125,-55.421,31.018,-54.988);
+    visit(-28.077,-62.466,-28.079,-51.003);
+    visit(30.764,-62.361,30.765,-51.776);
+    view.dispose();view.dispose();
+    assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
+    assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+    console.log('[PASS] Songo threshing yard, ramp, rice and release',tris,'triangles',bytes,'bytes',count,'steps');
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.

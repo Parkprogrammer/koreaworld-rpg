@@ -1,3 +1,4 @@
+import { uploadTransforms } from '../npc/instance-uploads.js';
 import { bikeKey, dressScooter, scooterPaint, scooterStub, takenBikes } from './parked-scooter.js';
 import { toGeometry } from './shop-alley-kit.js';
 import { levels, patch, tint } from './prop-dress.js';
@@ -331,7 +332,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
       }
       return true;
     };
-    const draw = placed => {
+    const draw = (placed, rebuilding = false) => {
       const n = MAX.map(() => 0), signs = floorSigns();
       night = isNight(); last = placed; bare = bared.rev + garages.rev + coins.rev; hb = hbNow(); sb = shadeKey(); own = globalThis.__storefronts?.rev || 0;
       const dark = dusk(), rate = late();
@@ -363,11 +364,17 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
         m.setMatrixAt(i, M4.compose(V.set(it.x, it.y + lift(it), it.z), Q.setFromAxisAngle(UP, it.yaw), bare ? SC.set(1, it.s[1], 1) : it.s ? SC.set(...it.s) : SC.set(1, 1, 1)));
         m.setColorAt(i, C.setRGB(...(bare ? ONE : it.col)));
       }
-      all.forEach((m, t) => { m.count = n[t]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; if (n[t]) m.computeBoundingSphere(); if (t) m.visible = n[t] > 0 || !m.frustumCulled; });
+      all.forEach((m, t) => {
+        m.count = n[t];
+        // Only the first mesh is published by createStreetProps, and only on a rebuild.
+        if (n[t] && (t || !rebuilding)) uploadTransforms(m, n[t]);
+        if (n[t]) m.computeBoundingSphere();
+        if (t) m.visible = n[t] > 0 || !m.frustumCulled;
+      });
     };
     const api = createStreetProps({
       ...o, geometry: G[0], material: shared, maxCount: 6000, radius: [180, 110], move: 40, target: 'shop', ground: true, col: true,
-      compute: function* (ctx) { while (pedF === undefined) yield 'wait'; return yield* placeSteps({ ...ctx, kr: !!o.manifest?.chunks && !o.manifest.chunks[ctx.tx + ',' + ctx.tz], ped: pedF || undefined, pedSlots: pedS }); }, write: () => {}, onRebuild: draw,
+      compute: function* (ctx) { while (pedF === undefined) yield 'wait'; return yield* placeSteps({ ...ctx, kr: !!o.manifest?.chunks && !o.manifest.chunks[ctx.tx + ',' + ctx.tz], ped: pedF || undefined, pedSlots: pedS }); }, write: () => {}, onRebuild: placed => draw(placed, true),
       onDispose: () => { L.forEach(l => l.dispose()); extra.forEach(m => { o.scene.remove(m); m.dispose(); m.geometry.dispose(); m.material.dispose(); }); },
     });
     const up = api.update;

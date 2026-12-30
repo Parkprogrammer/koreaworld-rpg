@@ -182,8 +182,15 @@ async function runtime(chunks) {
   const counts = () => [layer.mesh.count, (scene.getObjectByName('town-fronts-rooms')?.geometry.index.count || 0) / 6];
   assert.ok(scene.children.length <= 2, 'at most two meshes');
   assert.equal(places.near(p.x, p.z, 600).length, layer.items.filter(it => it.t === 1).length, 'places for the boards handed over');
+  const prefix = () => {
+    const m = layer.mesh;
+    if (m.count) for (const a of [m.instanceMatrix, m.instanceColor])
+      assert.deepEqual(a.updateRanges, m.count < a.count ? [{ start: 0, count: m.count * a.itemSize }] : []);
+  };
+  prefix();
   const day = counts(), dayGlass = layer.items.filter(it => it.ph === 2).length;
   shopMat.emissiveIntensity = 1.15; layer.update(1 / 60, p);
+  prefix();
   const night = counts(), nightShut = layer.items.filter(it => it.ph === 1).length;
   if (night[0]) assert.notEqual(scene.onBeforeRender, before, 'shop boxes use view culling');
   else assert.equal(scene.onBeforeRender, before, 'no hook for an empty district');
