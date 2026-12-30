@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { decodeChunk } from '../../src/chunk-format.js';
 import { LANES, CROSSINGS } from '../../public/props-ext/market-lanes.js';
 const KINDS = {                         // left and right of somebody who walks along the line of market-lanes.js; m: signs with cattle and pigs over the shops
-  'majang-w': { L: 'CCSSSPSSSE....HSCDPSCSPSGSSSSHESWDCPGGGC....', R: 'GEPSSSSSES....WSSWESSWDHSWWSSGCSSSWPHCES....' },
+  'majang-w': { L: 'CCSSSPSSSE....HSCDPSCSPSGSSSSHESWDCPGGGC....', R: 'GEPSSSSSES....WSSESSSWDHSWWSSGCSSSWPHCES....' },
   'majang-e': { L: '..PPHHWGGWWGPPWCCCGPPGGSSSC', R: '...CWWPWGCWCSWCGWWPPPCPCSS.' },
   'majang-ns': { L: 'CCCPWPSCCCWGSSGGCSS..CWDWWCWHWCDCWWMMMMM..SPGCCSPGGPSBBGGWS...HHDSCG', R: '...SSGRSBBBP SSSCPSSSRWWCC..HWWWCGGWSSGSSSWSSS....PWPBBSHCESSHPGGGGGG'.replace(' ', ''), mural: [84, 146] },
 };

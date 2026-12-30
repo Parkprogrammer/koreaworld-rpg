@@ -1,14 +1,14 @@
 // What Majang meat market is drawn with: one list of pieces, two draws. The first holds everything solid, the second the glass and the soft shade under things.
 //   A piece is a box or a round thing: P x y z yaw, S width height depth and the size of its top, C colour and picture, D picture size, tilt and kind (see box()).
-//   Its picture is a field of majang/pictures.webp (meat and rooms rendered from our own models, scripts/markets/majang-pictures.py), its words come from
-//   majang/letters.webp, distance fields that stay sharp from close by. Only what is near enough to be seen is sent to the graphics card (choose()).
+//   Its picture is a field of majang/pictures.webp (meat, rooms and cattle rendered from our own models, scripts/markets/majang-pictures.py). Letters are panes of the
+//   second draw: each reads its shape from majang/letters.webp, distance fields that stay sharp from close by; raised ones have real depth. Only what can be seen is sent.
 //   Behind the shop fronts stands a flat picture that the shader reads as a real room: walls, tables and lamps move behind the door frame as one walks past.
 const { sin, cos, PI, min, max, hypot, round } = Math;
 export const lin = h => [h >> 16, h >> 8, h].map(v => { v = (v & 255) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
 // how a piece is painted
-export const M = { plain: 0, lamp: 1, meat: 2, room: 3, slats: 4, crate: 5, steel: 6, foam: 7, flex: 8, raised: 9, grass: 10, brick: 11, screen: 12, picture: 13, floor: 14, wood: 15, wall: 16, lump: 17, plate: 18, fan: 19, lit: 20 };
-export const PICS = ['none', 'beef', 'pork', 'loose', 'heap', 'offal', 'screen', 'field', 'bright', 'white', 'glazed', 'passage', 'wall'];
-const CAP = 4800, GLASS = 400;
+export const M = { plain: 0, lamp: 1, meat: 2, room: 3, slats: 4, crate: 5, steel: 6, foam: 7, flex: 8, grass: 10, brick: 11, screen: 12, picture: 13, floor: 14, wood: 15, wall: 16, lump: 17, plate: 18, fan: 19, lit: 20 };
+export const PICS = ['none', 'beef', 'pork', 'loose', 'heap', 'offal', 'screen', 'field', 'bright', 'white', 'glazed', 'passage', 'wall', 'herd', 'tree'];
+const CAP = 5200, GLASS = 3200;
 
 /** the pieces of the market. at(): where the next ones stand; box(): one piece; all measures in metres, x right, y up, z towards the lane */
 export function pile() {
@@ -18,10 +18,9 @@ export function pile() {
     solid, clear, get frame() { return F; },
     at(x, y, z, yaw) { F = [x, y, z, yaw]; return H; },
     /** top: size of the top, boxes keep their back. m, mh: metres of the picture across and up. round 1: standing, 2: lying along x. tilt: forward, about the lower back edge */
-    box(col, x, y, z, w, h, d, { kind = M.plain, pic = 'none', top = 1, tilt = 0, round: r = 0, m = w, mh = 0, turn = 0, far = 0, add = 0 } = {}) { return put(solid, x, y, z, turn, [w, h, d, top], [...lin(col), PICS.indexOf(pic)], [m, mh || add, tilt, kind + 32 * r], far); },
-    /** a signboard, its middle at x, y. text, sub: words of the sheet. strip: colour of the lower strip, below 0 none. raised: letters of metal on the board */
-    board(x, y, z, w, h, { text, sub = '', bg = 0xf0f0ea, ink = 0x18181c, strip = -1, raised = false, old = .5, turn = 0, art = false, far = 0, d = .1 }) { return put(solid, x, y - h / 2, z, turn, [w, h, d, 1], [...lin(bg), 0], [H.word(text) + 64 * H.word(sub), ink, strip, (raised ? M.raised : M.flex) + 32 * 3 + 128 * round(old * 15) + (art ? 2048 : 0)], far || 130); },
-    word: () => 0,
+    box(col, x, y, z, w, h, d, { kind = M.plain, pic = 'none', top = 1, tilt = 0, round: r = 0, m = w, mh = 0, turn = 0, far = 0, add = 0, flags = 0 } = {}) { return put(solid, x, y, z, turn, [w, h, d, top], [...lin(col), PICS.indexOf(pic)], [m, mh || add, tilt, kind + 32 * r + 128 * flags], far); },
+    /** one letter, x: its middle, y: its lower edge. cell: where it lies on the sheet, m: metres of one point of the sheet, s: how far it is squeezed. flags 2 raised, 4 lit, 16 white edge */
+    letter(x, y, z, w, h, turn, ink, cell, m, s, flags, deep, far) { const e = deep ? .1 : 0; return put(clear, x + sin(turn) * deep / 2, y - e, z + cos(turn) * deep / 2, turn, [w + 2 * e, h + 2 * e, deep || .003, s], [...lin(ink), m], [cell[0], cell[1], 0, 3 + 128 * flags], far); },
     /** a pane. kind 0 glass, 1 clear sheet hanging, 2 shade on the floor (soft edges) */
     pane(x, y, z, w, h, { tilt = 0, turn = 0, kind = 0, a = .2, col = 0xdfeef0, far = 34 } = {}) { return put(clear, x, y, z, turn, [w, h, .012, 1], [...lin(col), a], [1, 1, tilt, kind], far); },
     shade(x, z, w, d, a = .55) { return put(clear, x, .035, z, 0, [w, .004, d, 1], [0, 0, 0, a], [1, 1, 0, 2], 40); },
@@ -43,13 +42,10 @@ if(gRound>1.5&&gRound<2.5)q=vec3((b.y-.5)*iS.y,b.x*iS.x+iS.x*.5,b.z*iS.z);
 if(gKind==17.)q*=uOpen; {float c=cos(ti),s=sin(ti),z0=q.z+iS.z*.5;q.yz=vec2(c*q.y-s*z0,s*q.y+c*z0-iS.z*.5);}
 vec3 transformed=turnY(q,iP.w)+iP.xyz; vEye=turnY(cameraPosition-uAt-iP.xyz,-iP.w); vIn=q; vRound=gRound; vKind=gKind; vFlag=floor(iD.w/128.); vD=iD; vPic=iC.w; vCol=iC.rgb; vSize=iS.xyz; vTop=up?1.:0.; float hi=transformed.y-iP.y; vLamp=.16*(1.-smoothstep(60.,61.,hi)); vSeed=fract(iP.x*1.37+iP.z*.71);
 vUv2=up?vec2(b.x+.5,.5-b.z):uv; vLen=vec3(up?iS.x:abs(normal.x)>.5?iS.z:iS.x,up?iS.z:iS.y,normal.z);`;
-const FHEAD = `uniform sampler2D uPics,uWords; uniform vec4 uR[13],uL[64]; uniform vec2 uWs; uniform float uNight,uOpen; varying vec3 vCol,vSize,vEye,vIn,vLen; varying vec2 vUv2; varying float vRound,vLamp; flat varying vec4 vD; flat varying float vPic,vKind,vFlag,vSeed,vTop;
+const FHEAD = `uniform sampler2D uPics; uniform vec4 uR[15]; uniform float uNight,uOpen; varying vec3 vCol,vSize,vEye,vIn,vLen; varying vec2 vUv2; varying float vRound,vLamp; flat varying vec4 vD; flat varying float vPic,vKind,vFlag,vSeed,vTop;
 float h21(vec2 p){p=mod(p,251.);p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 vec3 pic(int i,vec2 u,vec2 dx,vec2 dy){vec4 r=uR[i];u=clamp(fract(u),.004,.996);return textureGrad(uPics,r.xy+vec2(u.x,1.-u.y)*r.zw,dx*r.zw*vec2(1.,-1.),dy*r.zw*vec2(1.,-1.)).rgb;}
-// a word: middle c and height h of the letters in metres, at p. x: inside, y: how far from the edge, in metres
-vec2 word(int i,vec2 p,vec2 c,float h,float wide,float soft){vec4 r=uL[i];if(i==0)return vec2(0.,-1.);float inner=r.w*uWs.y-14.,k=min(h/inner,wide/(r.z*uWs.x-14.));vec2 q=(p-c)/k/uWs;q.y=-q.y;q+=.5*r.zw;if(q.x<0.||q.y<0.||q.x>r.z||q.y>r.w)return vec2(0.,-1.);
-float s=(texture2D(uWords,r.xy+q).r-.5)*14.*k;return vec2(smoothstep(-soft,soft,s),s);}
 vec3 rgb24(float v){vec3 c=vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;return pow(c,vec3(2.2));}
 float gRough=.75,gMetal=0.; vec3 gGlow=vec3(0.);`;
 const MAP = `{ vec2 uv0=vUv2; vec3 c=vCol; float k=floor(vKind+.5); int pi=int(vPic+.5); vec2 at=uv0*vLen.xy; float dirt=vn(at*3.+vSeed*40.)*.6+vn(at*11.+vSeed*9.)*.4;
@@ -63,24 +59,20 @@ if(k==14.){ // asphalt: grains, patches, oil, water that runs to the middle, the
   gGlow+=c*vec3(1.,.98,.94)*uOpen*.12*smoothstep(1.2,3.4,v); gGlow+=vec3(1.,.42,.56)*vPic*.02*smoothstep(3.6,1.7,abs(v-2.2)+1.4)*uOpen*(.4+.9*wet)*mix(.6,1.6,uNight); }
 else if(k==3.){ // a room behind the front: the ray meets its walls, floor or back, and the picture is read as the camera of the render saw that point
   vec3 e=vec3(vEye.x,vEye.y,vEye.z),p=vec3(vIn.x,vIn.y,vIn.z),d=normalize(p-e); vec3 lo=vec3(-2.,0.,-3.6),hi=vec3(2.,2.72,0.); p.x*=4./vSize.x; vec3 t=mix((lo-p)/d,(hi-p)/d,step(0.,d)); float f=d.z<-.01?min(min(t.x,t.y),t.z):0.; if(pi==10)f=min(f,.0);
-  vec3 h=p+d*max(f,0.)*.8; float z=4.2/(4.2-h.z); vec2 u=vec2(h.x*z/4.+.5,((h.y-1.6)*z+1.6)/2.58); vec2 g=vec2(p.x/4.+.5,p.y/2.58); vec3 r=pic(pi,clamp(u,.004,.996),dFdx(g),dFdy(g)); float on=mix(.13,1.,uOpen); c=r*.12; gGlow+=r*vCol*on*mix(.62,.72,uNight); gRough=.6; }
-else if(k==8.||k==9.){ // a signboard
-  if(vLen.z<.5||vTop>.5){c=k==9.?c*.5:vec3(.32);gRough=.5;} else { vec2 p=at-vec2(.0,.0),s=vSize.xy; float old=mod(vFlag,16.)/15.,art=step(15.5,vFlag),soft=max(fwidth(at.x),.0012)*.75; int w1=int(mod(vD.x,64.)+.5),w2=int(floor(vD.x/64.)+.5); vec3 ink=rgb24(vD.y); float st=vD.z>=0.?s.y*.24:0.; vec3 base=c; float x0=0.;
-    if(art>.5){float aw=min(s.x*.34,s.y*1.9);x0=aw;if(p.x<aw&&p.y>st)base=pic(vSeed<.5?7:vSeed<.75?1:4,vec2(p.x/aw,(p.y-st)/(s.y-st)),dFdx(at)/aw,dFdy(at)/aw);}
-    float cy=st+(s.y-st)*(w2>0&&st==0.?.6:.5),cx=(x0+s.x)*.5,hh=(s.y-st)*(w2>0&&st==0.?.5:.62),wd=(s.x-x0)*.86; vec2 a=word(w1,p,vec2(cx,cy),hh,wd,soft);
-    if(k==9.){ float sh=word(w1,p+vec2(-.022,.03),vec2(cx,cy),hh,wd,.02).x; base*=1.-.6*sh*(1.-a.x); float rim=smoothstep(.009,.002,a.y); vec3 L=mix(ink,ink*.45,rim*.8)*(.88+.24*smoothstep(-.2,.2,(p.y-cy)/hh)); base=mix(base,L,a.x); gGlow+=ink*a.x*mix(.22,1.5,uNight)*uOpen*(1.-rim*.5)+ink*.12*exp(-max(-a.y,0.)*34.)*(1.-a.x)*mix(.15,1.,uNight)*uOpen*step(-.9,a.y); gRough=.42; }
-    else { base=mix(base,ink,a.x); }
-    if(st>0.)base=mix(rgb24(vD.z),base,smoothstep(-soft,soft,p.y-st)); if(w2>0){vec2 b=st>0.?word(w2,p,vec2(s.x*.5,st*.5),st*.62,s.x*.8,soft):word(w2,p,vec2(cx,s.y*.17),s.y*.17,wd,soft);base=mix(base,st>0.?(dot(base,vec3(.33))>.45?vec3(.05,.05,.07):vec3(.9)):ink,b.x*.95);}
-    // years: the sheet greys, water leaves drips under the upper edge, dust lies along the lower one, the seams of the sheet show
-    float drip=smoothstep(.55,.95,vn(vec2(p.x*9.+vSeed*50.,p.y*.8)))*smoothstep(0.,1.,p.y/s.y),grime=vn(p*vec2(1.7,2.6)+vSeed*30.); vec3 lum=vec3(dot(base,vec3(.3,.6,.1))); base=mix(base,lum*.92+.02,old*.32); base*=1.-old*(.3*drip+.28*grime+.3*smoothstep(.07,0.,p.y)); base*=1.-.1*old*smoothstep(.012,0.,abs(fract(p.x/1.22+vSeed)-.5)*1.22);
-    float e=min(min(p.x,s.x-p.x),min(p.y,s.y-p.y)),bz=max(.016,fwidth(at.x)); float fr=smoothstep(bz,bz*.6,e); base=mix(base,k==9.?base*.5:vec3(.5,.51,.52),fr); c=base; if(k==8.){gRough=.4;gGlow+=base*mix(.05,.46,uNight*uOpen)*(1.-old*.5);} } }
+  vec3 h=p+d*max(f,0.)*.8; float z=4.2/(4.2-h.z); vec2 u=vec2(h.x*z/4.+.5,((h.y-1.6)*z+1.6)/2.58); vec2 g=vec2(p.x/4.+.5,p.y/2.58); if(pi==11){if(g.x<.29)u=g;else u.x=max(u.x,.3);}else if(fract(vSeed*7.)>.5)u.x=1.-u.x; vec3 r=pic(pi,clamp(u,.004,.996),dFdx(g),dFdy(g)); if(pi==11)r*=2.1; r*=mix(vec3(1.),vec3(1.06,.98,.86),step(.6,fract(vSeed*13.))); float on=mix(.13,1.,uOpen); c=r*.12; gGlow+=r*vCol*on*mix(1.05,.74,uNight); gRough=.6; }
+else if(k==8.){ // a signboard: the printed sheet in its frame, the strip for the telephone, years of rain and dust. The letters are drawn on it by the second draw
+  vec2 p=at,s=vSize.xy; float old=mod(vFlag,16.)/15.,soft=max(fwidth(at.x),.0012)*.75; if(vLen.z<.5||vTop>.5){c=mix(c*.5,vec3(.3),.5);gRough=.5;} else { vec3 base=c; float metal=vD.y; if(metal>.5){float w=sin(p.x*78.),px=fwidth(p.x)*78.;base*=mix(.72+.3*w,.8,smoothstep(1.,3.,px));}
+    if(vD.x>0.)base=mix(rgb24(vD.z),base,smoothstep(-soft,soft,p.y-s.y*vD.x));
+    // the sheet greys and yellows, water leaves drips under the upper edge, dust lies along the lower one, seams and the tubes behind it show
+    float drip=smoothstep(.55,.95,vn(vec2(p.x*9.+vSeed*50.,p.y*.8)))*smoothstep(0.,1.,p.y/s.y),grime=vn(p*vec2(1.7,2.6)+vSeed*30.); vec3 lum=vec3(dot(base,vec3(.3,.6,.1))); base=mix(base,lum*vec3(.93,.91,.85)+.015,old*.34); base*=1.-old*(.3*drip+.26*grime+.32*smoothstep(.09,0.,p.y)+.16*smoothstep(.05,0.,s.y-p.y)); base*=1.-.12*old*smoothstep(.012,0.,abs(fract(p.x/1.22+vSeed)-.5)*1.22);
+    float e=min(min(p.x,s.x-p.x),min(p.y,s.y-p.y)),bz=max(.014,fwidth(at.x)); base=mix(base,dot(base,vec3(.33))<.06?base*.6+.02:vec3(.42,.43,.44),smoothstep(bz,bz*.6,e)); c=base; gRough=metal>.5?.38:.42; gMetal=metal*.4; float tube=.82+.18*cos((p.y/s.y-.5)*5.); gGlow+=base*tube*mix(.05,mix(.62,.5,uNight),uOpen)*(1.-old*.4)*step(.05,dot(base,vec3(.33))); } }
 else if(k==2.||k==17.){ // meat, under pink tubes
   vec2 sz=vec2(vD.x,vD.y>0.?vD.y:vLen.y),g=at/sz; if(k==17.)g=(vIn.xz+vec2(0.,vIn.y*.8))/sz; float sh=k==17.?vSeed*3.:floor(vSeed*8.)/8.; if(vTop>.5||k==17.){vec3 r=pic(pi,g+vec2(sh,k==17.?vSeed*7.:0.),dFdx(g),dFdy(g)); if(k==2.)r=mix(vec3(.04,.22,.09)*(.6+.8*dirt),r,uOpen); r=pow(r,vec3(1.,1.32,1.3))*vec3(1.05,.86,.84); c=r*vCol; if(k==17.)c*=.4+.6*smoothstep(0.,.75,vTop+uv0.y); gRough=.55; } else c=vCol*vec3(.35);
-  gGlow+=k==2.?c*vec3(1.2,.62,.86)*.85*uOpen:c*vec3(1.,.93,.9)*.1; }
-else if(k==20.){c*=.9;gGlow+=c*vec3(1.,.42,.66)*.62*uOpen;}
+  gGlow+=k==2.?c*vec3(1.55,.66,1.05)*1.05*uOpen:c*vec3(1.,.93,.9)*.1; }
+else if(k==20.){c*=.9;gGlow+=c*vec3(1.,.36,.66)*1.05*uOpen;}
 else if(k==1.){gGlow+=c*mix(1.5,2.6,uNight)*uOpen;}
 else if(k==12.){vec2 g=uv0;c=vTop<.5&&vLen.z>.5?pic(6,g,dFdx(g),dFdy(g)):vec3(.2);gGlow+=c*mix(.55,.8,uNight)*uOpen*step(.5,vLen.z);gRough=.3;}
-else if(k==13.){vec2 g=vec2(at.x/vD.x,uv0.y);if(vLen.z>.5)c*=pic(pi,g+vec2(vD.y,0.),dFdx(g),dFdy(g));c*=.86+.2*dirt;}
+else if(k==13.){vec2 g=vec2(at.x/vD.x,uv0.y);if(vLen.z>.5){vec3 q=pic(pi,vec2(g.x*(1.-step(1.,vD.x/vSize.x)*0.)+vD.y,g.y),dFdx(g),dFdy(g));float f=vFlag/16.;c*=mix(q,q*.35+vec3(dot(q,vec3(.35,.5,.15)))*.5+vec3(.30,.215,.2),f);gGlow+=c*mix(.03,mix(.5,.34,uNight),uOpen);}else c*=.3;c*=.84+.22*dirt;}
 else if(k==4.){float f=fract(at.y/.075),px=fwidth(at.y)/.075;c*=mix(.62+.5*smoothstep(0.,.25,f)*smoothstep(1.,.7,f),.95,smoothstep(.3,1.,px));c*=.75+.4*dirt;c*=1.-.35*smoothstep(.35,0.,at.y);gRough=.5;gMetal=.25;}
 else if(k==5.){if(vTop<.5){float n=max(1.,floor(vSize.y/.2+.5));vec2 g=vec2(uv0.x*(vLen.x>.45?6.:4.),fract(uv0.y*n));float hole=smoothstep(.12,.2,abs(fract(g.x)-.5)<.36&&g.y>.2&&g.y<.8&&abs(g.y-.5)>.05?1.:0.),far=smoothstep(.4,1.2,fwidth(uv0.x)*6.);c*=mix(1.-.72*hole,.62,far);c*=.75+.3*smoothstep(0.,.1,g.y)*smoothstep(1.,.9,g.y);}else{c*=.28+.72*step(.43,max(abs(uv0.x-.5),abs(uv0.y-.5)));}c*=.8+.25*dirt;gRough=.55;}
 else if(k==6.){c*=.78+.3*dirt;gRough=.34;gMetal=.55;}
@@ -89,19 +81,27 @@ else if(k==10.){float n=vn(at*vec2(150.,60.));c*=.45+n;gGlow+=c*vec3(1.,.7,.75)*
 else if(k==11.){vec2 g=at/vec2(.215,.075);g.x+=.5*mod(floor(g.y),2.);vec2 f=fract(g);float px=max(fwidth(g.x),fwidth(g.y)),j=min(smoothstep(.02,.06,min(f.x,1.-f.x)),smoothstep(.06,.14,min(f.y,1.-f.y)));vec3 b=c*(.75+.5*h21(floor(g)));c=mix(mix(vec3(.3,.29,.27),b,j),c*.9,smoothstep(.4,1.2,px))*(.8+.3*dirt);}
 else if(k==16.){vec2 g=at/vec2(.3,.2),f=fract(g);float px=max(fwidth(g.x),fwidth(g.y)),j=smoothstep(.012,.03,min(min(f.x,1.-f.x)*1.5,min(f.y,1.-f.y)));c*=mix(mix(.55,1.,j),.95,smoothstep(.2,.7,px))*(.78+.3*dirt);c*=1.-.3*smoothstep(.5,0.,at.y);gRough=.35;}
 else if(k==15.){float n=vn(vec2(at.x*2.,at.y*40.));c*=.7+.45*n;gRough=.5;}
-else if(k==18.){vec2 p=at,s=vSize.xy;if(vLen.z>.5&&vTop<.5){vec2 a=word(int(vD.x+.5),p,s*.5,s.y*.8,s.x*.78,max(fwidth(at.x),.001)*.7);c=mix(c,rgb24(vD.y),a.x);}gRough=.4;c*=.85+.2*dirt;}
+else if(k==18.){gRough=.4;c*=.86+.18*dirt;if(vLen.z>.5||abs(vLen.z)<.5)gGlow+=c*mix(.5,.42,uNight)*uOpen;}
 else if(k==19.){vec2 q=(uv0-.5)*2.;float r=length(q),a=atan(q.y,q.x);if(vTop>.5){float w=smoothstep(.35,.2,abs(fract(r*7.)-.5))+smoothstep(.3,.1,abs(fract(a*3.82)-.5));c=mix(vec3(.05,.055,.06)+.12*smoothstep(.3,.7,abs(fract(a*.4775+r*.25)-.5)*2.)*step(r,.86),c,clamp(1.-w,0.,1.)*0.+step(.9,r)+step(r,.16));c+=.1*(1.-clamp(w,0.,1.))*0.+.16*smoothstep(.36,.5,abs(fract(r*7.)-.5))*(1.-smoothstep(.04,.1,fwidth(r)));}gRough=.4;}
 else {c*=.8+.28*dirt;c*=1.-.25*smoothstep(.12,0.,at.y)*(1.-vTop);}
-if(k!=14.&&k!=3.&&k!=8.&&k!=9.&&k!=1.&&k!=12.)gGlow+=c*vec3(1.,.985,.96)*uOpen*vLamp; if(vRound<.5&&k!=14.&&k!=3.&&vTop<.5)c*=.9+.1*uv0.y; diffuseColor.rgb=c; }`;
-const GHEAD = `varying vec3 vN2,vW2; varying vec2 vU2; flat varying vec4 vG; flat varying float vA2; flat varying vec2 vSz;`;
+if(k!=14.&&k!=3.&&k!=8.&&k!=1.&&k!=12.)gGlow+=c*vec3(1.,.985,.96)*uOpen*vLamp; if(vRound<.5&&k!=14.&&k!=3.&&vTop<.5)c*=.9+.1*uv0.y; diffuseColor.rgb=c; }`;
+const LETTER = `varying vec3 vCol,vSize,vIn,vWn,vTo,vEye,vLen; varying vec2 vUv2; flat varying vec4 vD; flat varying float vPic,vSeed,vTop,vFlag,vThin; uniform float uNight,uOpen; uniform sampler2D uWords; uniform vec2 uWs;
+// how far inside a stroke a point of the letter's face is, in metres; outside below 0
+float ink(vec2 p){vec2 c=vec2(mod(vD.x,2048.),floor(vD.x/2048.)),s=vec2(mod(vD.y,256.),floor(vD.y/256.)),q=vec2(p.x/vThin,-p.y)/vPic+s*.5,o=max(max(-q+.5,q-s+.5),0.);q=clamp(q,vec2(.5),s-.5);return ((textureLod(uWords,(c+q)/uWs,0.).r-.5)*2.*PAD-length(o))*vPic;}
+vec4 letter(inout vec3 col,inout vec3 add){ vec2 p=(vUv2-.5)*vSize.xy; float raised=mod(floor(vFlag/2.),2.),lit=mod(floor(vFlag/4.),2.),edge=mod(floor(vFlag/16.),2.),deep=raised*vSize.z,soft=max(length(vec2(dFdx(p.x),dFdy(p.y)))*.6,.0006); float d=ink(p); vec3 c=vCol; float a=smoothstep(-soft,soft,d);
+if(edge>.5){float w=min(.03,vPic*2.4);c=mix(vec3(.86),c,a);a=smoothstep(-soft,soft,d+w);}
+if(deep>0.){ vec3 e=vIn-vEye; vec2 go=-e.xy/min(e.z,-1e-3)*deep; go*=min(1.,.24/max(length(go),1e-4)); float side=0.,h=0.; if(length(go)>soft)for(int i=1;i<=10;i++){float t=float(i)/10.;if(ink(p+go*t)>0.){side=1.;h=t;break;}}
+  vec3 wall=vCol*(lit>.5?.55:.34)*(1.-.45*h); vec2 q=p+go; float sh=lit>.5?0.:.55*smoothstep(-.05,.012,ink(q+vec2(-.018,.035))),halo=lit>.5?exp(min(ink(q),0.)*17.)*mix(.45,.75,uNight)*(dot(vCol,vec3(.33))<.05?2.:1.)*uOpen:0.; vec3 shine=dot(vCol,vec3(.33))<.05?vec3(1.,.62,.12):vCol,under=mix(vec3(0.),shine,lit); float ua=max(sh,halo*.6);
+  float bevel=smoothstep(.0,.012,d); c=mix(c*.78,c,bevel)*(.9+.14*clamp(p.y/vSize.y*2.+.5,0.,1.)); float body=max(a,side); vec3 b=mix(wall,c,a); add=(lit>.5?mix(wall*.35,vCol*mix(1.15,1.35,uNight),a)*uOpen*body+shine*halo*(1.-body):vec3(0.)); float al=mix(ua,1.,body); c=mix(under,b,body); return vec4(c,al); }
+add=c*mix(.03,mix(.5,.42,uNight),uOpen); return vec4(c,a*(.93-.1*vSeed)); }
+`;
 
 /** the two meshes for a list of pieces. choose(x, z) sends what can be seen from there */
-export function meshes(K, H, sheet, pics, words, origin) {
+export function meshes(K, H, sheet, signs, pics, words, origin) {
   const { THREE } = K, uni = v => ({ value: v });
-  const names = Object.keys(sheet.letters).filter(k => k !== 'size' && k !== 'spread'), Lz = sheet.letters.size;
   const part = (r, [w, h]) => r ? [r[0] / w, r[1] / h, r[2] / w, r[3] / h] : [0, 0, 0, 0];      // plain numbers: the bundle has no Vector4
-  const uR = new Float32Array(PICS.flatMap(k => part(sheet.pictures[k], sheet.pictures.size))), uL = new Float32Array(Array.from({ length: 64 }, (_, i) => part(i && sheet.letters[names[i - 1]], Lz)).flat());
-  const U = { uPics: uni(pics), uWords: uni(words), uR: uni(uR), uL: uni(uL), uWs: uni(Lz), uNight: uni(0), uOpen: uni(1), uAt: uni(new THREE.Vector3(...origin)) };
+  const uR = new Float32Array(PICS.flatMap(k => part(sheet.pictures[k], sheet.pictures.size)));
+  const U = { uPics: uni(pics), uWords: uni(words), uR: uni(uR), uWs: uni(signs.size), uNight: uni(0), uOpen: uni(1), uAt: uni(new THREE.Vector3(...origin)) };
   // twelve sides and a lid: a round thing as it is, a box when its corners are pulled out (four sides then have no width)
   const p = [], n = [], u = [], ix = []; const SIDES = 12, a = k => (k + .5) * PI * 2 / SIDES;
   for (let k = 0; k < SIDES; k++) { const i = p.length / 3, A = a(k - 1), B = a(k), m = k * PI * 2 / SIDES; for (const [t, y, s] of [[A, 0, 1], [B, 0, 0], [B, 1, 0], [A, 1, 1]]) { p.push(cos(t), y, sin(t)); n.push(round(cos(m) * 1e3) / 1e3, 0, round(sin(m) * 1e3) / 1e3); u.push(s, y); } ix.push(i, i + 2, i + 1, i, i + 3, i + 2); }
@@ -118,23 +118,23 @@ export function meshes(K, H, sheet, pics, words, origin) {
       for (const q of A) { q.clearUpdateRanges(); q.addUpdateRange(0, k * 4); q.needsUpdate = true; } g.instanceCount = k; return k; } };
   }
   const base = g => { g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(u), 2)); g.setIndex(ix); };
-  const solid = stock(H.solid, CAP, base), clear = stock(H.clear, GLASS, base);
+  // panes and letters: a front and a lid, four triangles
+  const flat = g => { const put = (k, v, n) => g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(v), n)), c = [[-1, 1], [1, 1], [1, -1], [-1, -1]]; put('position', [-.7, 0, .7, .7, 0, .7, .7, 1, .7, -.7, 1, .7, ...c.flatMap(([x, z]) => [x * .7, 1, z * .7])], 3); put('normal', [...Array(4).fill([0, 0, 1]), ...Array(4).fill([0, 1, 0])].flat(), 3); put('uv', [0, 0, 1, 0, 1, 1, 0, 1, ...c.flatMap(([x, z]) => [x / 2 + .5, .5 - z / 2])], 2); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); };
+  const solid = stock(H.solid, CAP, base), clear = stock(H.clear, GLASS, flat);
   const m = new THREE.MeshStandardMaterial({ roughness: .75, metalness: 0, envMapIntensity: .7 });
   m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = 'uniform float uOpen; uniform vec3 uAt;\n' + HEAD + '\n' + s.vertexShader.replace('#include <beginnormal_vertex>', NORMAL).replace('#include <begin_vertex>', BEGIN).replace('#include <project_vertex>', `#include <project_vertex>\n if(gKind==14.){vec4 n2=projectionMatrix*vec4(mvPosition.xyz*.985,1.);gl_Position.z=n2.z/n2.w*gl_Position.w;} // the asphalt lies on the paving of the map: drawn a hand nearer\n`);
     s.fragmentShader = FHEAD + '\n' + s.fragmentShader.replace('#include <map_fragment>', MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gMetal;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=gGlow;'); };
   m.customProgramCacheKey = () => 'majang-solid';
   const gl = new THREE.MeshStandardMaterial({ roughness: .06, metalness: 0, envMapIntensity: 1.3, transparent: true, depthWrite: false });
-  gl.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = 'uniform float uOpen; uniform vec3 uAt;\n' + HEAD.replace('varying float vRound,vLamp;', '') + 'varying vec3 vWn,vTo;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', NORMAL).replace('#include <begin_vertex>', BEGIN.replace('vRound=gRound;', '').replace(/float hi=.*?; vLamp=.*?; /, '') + 'vWn=objectNormal; vTo=cameraPosition-uAt-transformed;');
-    s.fragmentShader = `varying vec3 vCol,vSize,vIn,vWn,vTo; varying vec2 vUv2; flat varying vec4 vD; flat varying float vPic,vSeed,vTop; uniform float uNight,uOpen;\n` + s.fragmentShader
-      .replace('#include <map_fragment>', `float kG=floor(vD.w+.5),alpha; if(kG>1.5){vec2 e=abs(vUv2-.5)*2.;alpha=vPic*smoothstep(1.,.35,e.x)*smoothstep(1.,.35,e.y);diffuseColor.rgb=vec3(0.);} else {float fr=pow(1.-abs(dot(normalize(vWn),normalize(vTo))),4.);vec2 p=vUv2*vSize.xy;
+  gl.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = 'uniform float uOpen; uniform vec3 uAt;\n' + HEAD.replace('varying float vRound,vLamp;', 'flat varying float vThin;') + 'varying vec3 vWn,vTo;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', NORMAL).replace('#include <begin_vertex>', BEGIN.replace('vRound=gRound;', 'vThin=gKind==3.?iS.w:1.;').replace('nTop=mix(1.,iS.w,b.y)', 'nTop=gKind==3.?1.:mix(1.,iS.w,b.y)').replace(/float hi=.*?; vLamp=.*?; /, '') + 'vWn=objectNormal; vTo=cameraPosition-uAt-transformed;');
+    s.fragmentShader = LETTER.replaceAll('PAD', signs.pad.toFixed(1)) + s.fragmentShader
+      .replace('#include <map_fragment>', `float kG=mod(floor(vD.w+.5),32.),alpha; vec3 gInk=vec3(0.),gAdd=vec3(0.); if(kG>2.5){if(vLen.z<.5)discard;vec4 l=letter(gInk,gAdd);diffuseColor.rgb=l.rgb;alpha=l.a;if(alpha<.004)discard;} else if(kG>1.5){vec2 e=abs(vUv2-.5)*2.;alpha=vPic*smoothstep(1.,.35,e.x)*smoothstep(1.,.35,e.y);diffuseColor.rgb=vec3(0.);} else {float fr=pow(1.-abs(dot(normalize(vWn),normalize(vTo))),4.);vec2 p=vUv2*vSize.xy;
 float st=smoothstep(.05,.0,abs(fract(p.x*.42+p.y*.33+vSeed+dot(normalize(vTo).xz,vec2(.7,.3))*1.3)-.5)-.07);float e=min(min(p.x,vSize.x-p.x),min(p.y,vSize.y-p.y));alpha=vPic*(.4+.35*st)+fr*.55+.35*smoothstep(.012,.0,e);
 if(kG>.5){float w=sin(p.x*34.+sin(p.x*7.+vSeed*20.)*2.);alpha=.2+.22*w*w*w*w+.1*step(.93,w);} diffuseColor.rgb=vCol*.55; if(kG<.5)diffuseColor.rgb+=.08*st;} diffuseColor.a=alpha;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=kG>1.5?1.:kG>.5?.3:.06;').replace('#include <opaque_fragment>', 'outgoingLight=kG>1.5?vec3(0.):reflectedLight.indirectDiffuse*1.6+reflectedLight.indirectSpecular*.5;\n#include <opaque_fragment>'); };
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=kG>2.5?.45:kG>1.5?1.:kG>.5?.3:.06;').replace('#include <opaque_fragment>', 'outgoingLight=kG>2.5?reflectedLight.directDiffuse+reflectedLight.indirectDiffuse+reflectedLight.directSpecular*.4+reflectedLight.indirectSpecular*.4+gAdd:kG>1.5?vec3(0.):reflectedLight.indirectDiffuse*1.6+reflectedLight.indirectSpecular*.5;\n#include <opaque_fragment>'); };
   gl.customProgramCacheKey = () => 'majang-clear';
   const show = (s, mat, name, order) => { const o = new THREE.Mesh(s.g, mat); o.name = name; o.position.set(...origin); o.frustumCulled = false; o.receiveShadow = true; o.renderOrder = order; o.raycast = () => {}; return o; };
   return { solid: show(solid, m, 'majang-shops', 0), clear: show(clear, gl, 'majang-glass', 3), U, stats: { solid, clear }, choose(x, z) { solid.choose(x, z); clear.choose(x, z, true); } };
 }
-/** number of a word of the letter sheet */
-export const wordsOf = sheet => { const n = Object.keys(sheet.letters).filter(k => k !== 'size' && k !== 'spread'); return k => k ? n.indexOf(k) + 1 : 0; };
 /** a distance between the ends of a line */
 export const span = (a, b) => hypot(b[0] - a[0], b[1] - a[1]);

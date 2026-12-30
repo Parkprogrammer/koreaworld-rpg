@@ -1,26 +1,35 @@
 // Majang meat market: the plan follows the map, the lanes stay free to walk, nobody stands in a wall, a case or a post, every counter can be reached and has its
-//   merchant, words and pictures exist, and the pieces stay within what the drawing holds.
+//   merchant, letters and pictures exist, and the pieces stay within what the drawing holds.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { decodeChunk } from '../src/chunk-format.js';
 import { FRONTS } from '../public/markets/majang-plan.js';
 import { laying, LINES, POSTS, CASE } from '../public/markets/majang-lay.js';
-import { pile, wordsOf, PICS, M } from '../public/markets/majang-kit.js';
-const { hypot } = Math, T0 = performance.now(), lap = n => process.env.TIMES && console.log(n, Math.round(performance.now() - T0)), read = f => fs.readFileSync(new URL('../' + f, import.meta.url));
+import { pile, PICS, M } from '../public/markets/majang-kit.js';
+import { UP } from '../public/markets/majang-boards.js';
+const { hypot, min, max } = Math, T0 = performance.now(), lap = n => process.env.TIMES && console.log(n, Math.round(performance.now() - T0)), read = f => fs.readFileSync(new URL('../' + f, import.meta.url));
 execFileSync(process.execPath, ['scripts/markets/majang-plan.mjs', '--check'], { cwd: new URL('..', import.meta.url) });
 
-lap("plan"); const sheet = JSON.parse(read('public/markets/majang/sheet.json')), word = wordsOf(sheet), ground = (x, z) => 20 + (x - 5470) * .004 + (z + 350) * .003;
-const run = () => { const H = pile(), g = laying(H, ground, word); let r; do r = g.next(); while (!r.done); return { ...r.value, H }; }, A = run(), B = run();
+lap("plan"); const sheet = JSON.parse(read('public/markets/majang/sheet.json')), signs = JSON.parse(read('public/markets/majang/signs.json')), ground = (x, z) => 20 + (x - 5470) * .004 + (z + 350) * .003;
+const run = () => { const H = pile(), g = laying(H, ground, signs); let r; do r = g.next(); while (!r.done); return { ...r.value, H }; }, A = run(), B = run();
 lap("laid twice"); assert.deepEqual([A.people, A.shops, A.H.solid, A.H.clear], [B.people, B.shops, B.H.solid, B.H.clear], 'the same market for every player');
 
 // ---- drawing
-assert.ok(Object.keys(sheet.letters).length - 2 < 64, 'words fit into six bits'); for (const k of PICS.slice(1)) assert.equal(sheet.pictures[k]?.length, 4, k + ' has a picture');
+for (const k of PICS.slice(1)) assert.equal(sheet.pictures[k]?.length, 4, k + ' has a picture');
 for (const b of [...A.H.solid, ...A.H.clear]) assert.ok([...b.P, ...b.S, ...b.C, ...b.D, b.far].every(Number.isFinite), 'finite numbers');
 const kinds = new Set(Object.values(M)); for (const b of A.H.solid) assert.ok(kinds.has(b.D[3] % 32), 'a known surface');
-const boards = A.H.solid.filter(b => [M.flex, M.raised].includes(b.D[3] % 32)); assert.ok(boards.length > 350, `${boards.length} signboards`); for (const b of boards) assert.ok(b.D[0] % 64 > 0, 'every board says something');
-let most = 0; for (const [x, z] of FRONTS) most = Math.max(most, A.H.solid.filter(b => { const r = b.far > 8e3 ? 260 : b.far; return (b.P[0] - x) ** 2 + (b.P[2] - z) ** 2 < r * r; }).length); assert.ok(most <= 4800, `${most} pieces at once`);
+// ---- signs: every letter has its shape, no telephone number that could be somebody's, boards of one row do not lie over each other, letters stay on their board
+const G = signs.glyphs, texts = signs.boards.flatMap(b => b[9].filter(q => q[0][0] !== '@')); assert.ok(signs.boards.length > 440 && texts.length > 900, 'the real boards'); assert.equal(signs.size[0], 1024); assert.ok(signs.size[1] <= 1280);
+for (const [t, f] of texts) [...t].forEach((c, i) => assert.ok(c === ' ' || G[(f.length === [...t].length ? f[i] : f) + c], `${c} of ${t}`));
+for (const [t] of texts) for (const n of t.match(/\d[\d.)-]{5,}\d/g) || []) assert.match(n, /^(010-0000-|000-)\d{4}$/, t);
+for (const g of Object.values(G)) assert.ok(g[0] + g[2] <= signs.size[0] && g[1] + g[3] <= signs.size[1] && g[2] < 256 && g[3] < 256);
+{ let over = 0; signs.boards.forEach((p, i) => signs.boards.slice(i + 1).forEach(q => { if (p[0] === q[0] && min(p[2], q[2]) - max(p[1], q[1]) > .12 && min(p[4], q[4]) - max(p[3], q[3]) > .3) over++; })); assert.equal(over, 0, 'boards over each other'); }
+const boards = A.hung; assert.ok(boards.length > 420, `${boards.length} boards hang`); for (const [[, y], w, h] of boards) assert.ok(w > .2 && h > .15 && h < 3 && y > 0); assert.ok(UP > 2.7);
+assert.ok(A.H.clear.filter(b => b.D[3] % 32 === 3).length > 6000, 'letters');
+let most = 0; for (const [x, z] of FRONTS) most = Math.max(most, A.H.solid.filter(b => { const r = b.far > 8e3 ? 260 : b.far; return (b.P[0] - x) ** 2 + (b.P[2] - z) ** 2 < r * r; }).length); assert.ok(most <= 5200, `${most} pieces at once`);
 
+{ let n = 0; for (const [x, z] of FRONTS) n = max(n, A.H.clear.filter(b => (b.P[0] - x) ** 2 + (b.P[2] - z) ** 2 < b.far ** 2).length); assert.ok(n <= 3200, `${n} letters and panes at once`); }
 lap('drawn');
 // ---- walking
 const root = JSON.parse(read('public/chunks/manifest.json')), houses = ['10,-1', '11,-1'].flatMap(k => { const b = read('public/chunks/' + root.chunks[k].file); return decodeChunk(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)).buildings.map(q => q.pts); });
