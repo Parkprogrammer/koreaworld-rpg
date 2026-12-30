@@ -86,6 +86,8 @@ import { raksan } from '../public/app-ext/north-world.js';
 import { createScenery as raksanView } from '../public/app-ext/north-raksan-lane.js';
 import { songo } from '../public/app-ext/north-world.js';
 import { createScenery as songoView } from '../public/app-ext/north-songo-yard.js';
+import { jongju } from '../public/app-ext/north-world.js';
+import { createScenery as jongjuView } from '../public/app-ext/north-jongju-yard.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -274,6 +276,7 @@ try{
   points.push([tongchon.x,tongchon.z],[tongchon.x-38,tongchon.z-59],[tongchon.x+62,tongchon.z+55]);
   points.push([raksan.x,raksan.z],[raksan.x-38,raksan.z-59],[raksan.x+47,raksan.z+64]);
   points.push([songo.x,songo.z],[songo.x-81,songo.z-99],[songo.x+81,songo.z+91]);
+  points.push([jongju.x,jongju.z],[jongju.x-81,jongju.z-99],[jongju.x+81,jongju.z+91]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -6432,6 +6435,89 @@ try{
     assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
     assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
     console.log('[PASS] Songo threshing yard, ramp, rice and release',tris,'triangles',bytes,'bytes',count,'steps');
+  }
+  // Jongju. Keep the steps, end lines and east passage open.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='정주청년체육관');
+    assert.equal(place?.en,'Jongju Youth Gymnasium');
+    assert.match(n.walls(-313,-471),/north-jongju-block\.js$/);
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X+156166.66416,Z+235500.54381)<.075);
+    assert.ok(Math.cos(Math.atan2(33.196,3.982)+yaw)>.999);
+    const {x,z,angle}=jongju,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const view=jongjuView({T,scene,collider,sites:[jongju],terrain:n.terrain});
+    await view.ready;
+    const mesh=scene.getObjectByName('KP Jongju gym courtyard');
+    const crew=scene.getObjectByName('KP Jongju badminton');
+    const g=mesh.geometry,still=measure(mesh,true,false,true);
+    const moving=measure(crew,false,false,true);
+    const tris=still.tris+moving.tris,bytes=still.bytes+moving.bytes;
+    assert.ok(tris<30000&&bytes<1010000);
+    assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+    const pos={x:X,z:Z};
+    const season=(k,ms=17)=>{
+      view.watch(()=>({k}));view.frame(ms,pos,12);
+      return g.drawRange.count;
+    };
+    const summer=season('summer');
+    assert.ok(crew.visible&&summer===g.index.count);
+    const winter=season('bare');
+    assert.ok(!crew.visible&&winter<summer);
+    const spring=season('spring');
+    assert.ok(crew.visible&&spring===summer);
+    assert.equal(season('autumn'),summer);
+    const bone=name=>crew.skeleton.bones.find(b=>b.name===name);
+    const bird=bone('shuttle'),point=new T.Vector3();
+    for(const [j,t]of [0,1559,2730,3622,5295,6763,7757,9119].entries()){
+      view.frame(t,pos,12);
+      const racket=bone(j%2+'/racket');
+      point.set(0,.462,.015).applyMatrix4(racket.matrixWorld);
+      assert.ok(point.distanceTo(bird.position)<.002);
+    }
+    let crosses=0,previous;
+    for(let t=0;t<10182;t+=33){
+      view.frame(t,pos,12);
+      const {x,y,z}=bird.position;
+      assert.ok(Math.abs(x-23.08)<6.7&&Math.abs(z-49.503)<2.59&&y>.61&&y<5.47);
+      if((x-23.08)*(previous-23.08)<0){
+        assert.ok(y>1.68);
+        crosses++;
+      }
+      previous=x;
+    }
+    assert.equal(crosses,8);
+    view.frame(11025,pos,21);assert.ok(!crew.visible);
+    const [u,v]=at(18.55,49.05);
+    view.frame(12000,{x:u,z:v},12);assert.ok(!crew.visible);
+    season('summer',12608);assert.ok(crew.visible);
+    const [a,b]=at(23.08,49.503);
+    const height=view.surface.floor(a,b);
+    assert.ok(Math.abs(height-jongju.y-.027)<.001&&collider.push({x:a,z:b},.364,height+.46));
+    let count=0;
+    function visit(a,b,m,n){
+      const steps=Math.ceil(Math.hypot(m-a,n-b)/.126);
+      let last;
+      for(let i=0;i<=steps;i++){
+        const [x,z]=at(a+(m-a)*i/steps,b+(n-b)*i/steps);
+        const y=view.surface.floor(x,z)??surfaceAt(x,z);
+        assert.ok(!collider.push({x,z},.358,y+.47));
+        assert.ok(!i||Math.abs(last-y)<.184);
+        last=y;count++;
+      }
+    }
+    visit(11.496,66.207,1.042,49.553);
+    visit(.405,50.95,.405,39.827);
+    visit(-4.542,49.66,-4.542,39.866);
+    visit(-31.371,48.797,11.258,48.891);
+    visit(13.326,55.111,12.764,41.21);
+    visit(23.112,43.42,23.143,11.97);
+    visit(20.722,55.761,33.471,55.76);
+    visit(32.1,54.562,32.265,43.225);
+    view.dispose();view.dispose();
+    assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
+    assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+    console.log('[PASS] Jongju gym steps, eight racket contacts, shuttle clearance and release',tris,'triangles',bytes,'bytes',count,'steps');
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.

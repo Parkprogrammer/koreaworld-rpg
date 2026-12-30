@@ -1541,6 +1541,17 @@ Three OpenStreetMap outlines east of the houses in [Songo-ri](https://www.openst
 
 The [Songo farm photograph](https://www.news1.kr/photos/8122502) informed the sack seams and stacks, straw hat, clothes and foreground bundles. [Wheat and barley harvesting](https://www.news1.kr/photos/6718940) informed the summer scene. The [regional photographs](https://www.joongang.co.kr/article/25016825) show a blue trailer with unequal wheels and upright sheaves at other farms. The image locations and use of these buildings are unconfirmed. The workers are fictional. Their movements, hours, equipment and the shed finishes are interpretations. No photographs or satellite images ship with the game.
 
+<a id="jongju"></a>
+### 정주청년체육관 / Jongju Youth Gymnasium
+
+[빈 대학교의 정주 사진](https://dnk.univie.ac.at/200413/north-koreas-cities/jeongju/)에는 버드나무 사이로 체육관의 세로 기둥 여섯 개가 지붕선 위로 솟아 있다. [라이너 도어멜스의 정주 조사](https://dnk.univie.ac.at/fileadmin/user_upload/p_koreanologie/North_Korean_Cities/Jeongju/06_Jongju_W14.Korr_01.pdf)와 [지도상의 건물 윤곽](https://www.openstreetmap.org/way/220786862)을 대조했다. 2025년과 2026년의 센티널 2호 영상에서 철길과 물길, 건물 주변의 빈터를 살폈다. 출입구 방향과 높이, 사진에 가려진 벽과 지붕, 계단과 명판은 추정이다.
+
+[북한 배드민턴 동호인 사진](https://exploredprk.com/articles/a-badminton-loving-couple-reclaims-their-youth/)과 [무산군의 야외 경기 기사](https://www.dailynk.com/english/north-korea-students-badminton-boom-musan/)를 참고했다. 정주에서 찍은 사진은 아니다. 두 주민은 가상 인물이며 코트와 경기 시간은 게임에서 정했다.
+
+The [University of Vienna gallery](https://dnk.univie.ac.at/200413/north-koreas-cities/jeongju/) shows six fins extending above the roof and willows flanking the entrance. We compared [Rainer Dormels on Jongju](https://dnk.univie.ac.at/fileadmin/user_upload/p_koreanologie/North_Korean_Cities/Jeongju/06_Jongju_W14.Korr_01.pdf) with the [mapped outline](https://www.openstreetmap.org/way/220786862) and the railway, river and open ground in 2025 and 2026 Sentinel-2 imagery. The entrance orientation, heights, unseen walls, roof, lettering and steps are estimates.
+
+[Club photographs](https://exploredprk.com/articles/a-badminton-loving-couple-reclaims-their-youth/) informed the contrasting shirts. A [report from Musan](https://www.dailynk.com/english/north-korea-students-badminton-boom-musan/) describes outdoor badminton elsewhere in the country. The two players, court and hours are fictional. No photographs or satellite images ship with the game.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
