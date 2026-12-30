@@ -46,7 +46,7 @@ ok(reserve(w, 0, room, 0, 2, [1]));
 ok(await checkIn(w, 'a', () => 900, yes, yes));
 ok(finish(w, 901, 'a', 'checkout'));
 
-for(const [site, types] of Object.entries({"yp-dragon":{"triple":3,"deluxeTwin":2,"deluxeFamilyTwin":3,"superiorTwin":2,"superiorDouble":2,"superiorFamilyTwin":3},"hh-0102":{"deluxe":4,"royal":7},"hh-0701":{"deluxeHotel":4,"platinum":4},"hh-0801":{"deluxeJazzHotel":2,"platinum":4},"hh-0901":{"deluxeCinemaHotel":2,"deluxeOceanHotel":4}}) for(const [id,capacity] of Object.entries(types)) {
+for(const [site, types] of Object.entries({"yp-dragon":{"triple":3,"deluxeTwin":2,"deluxeFamilyTwin":3,"superiorTwin":2,"superiorDouble":2,"superiorFamilyTwin":3},"hh-0102":{"deluxe":4,"royal":7},"hh-0701":{"deluxeHotel":4,"platinum":4},"hh-0801":{"deluxeJazzHotel":2,"platinum":4},"hh-0901":{"deluxeCinemaHotel":2,"deluxeOceanHotel":4}})) for(const [id,capacity] of Object.entries(types)) {
  const unit={...room,site,id,capacity};
  const x={};
  ok(!reserve(x, 0, unit, 1, capacity+1,[1]));

@@ -523,7 +523,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   }
   if (kind === 'conv') ST[5] = ['#276354', '#275978', '#9d432a'][variant];
   const old = (kind === 'rest' || kind === 'cafe') && isOld(kind, sk, name, opt.shop, fit.seed);
-  const built = (old ? kind === 'rest' ? oldRest : dabang : ROOMS[kind])?.({ THREE, name, sk, fit, variant, opt, menu });
+  const built = (old ? kind === 'rest' ? oldRest : dabang : kind === 'guestroom' ? opt.shop?.guestRoom : ROOMS[kind])?.({ THREE, name, sk, fit, variant, opt, menu });
   if (built) { ST[0] = built.W; ST[1] = built.D; ST[5] = built.c1; }
   const W = ST[0], Dp = ST[1], H = built ? built.H : kind === 'kara' ? 2.8 : 3.2;
   // 실제 체인 상호가 같아도 그 브랜드 색과 실내 디자인(트레이드 드레스)은 흉내 내지 않고 업종 기본 색만 씁니다.
