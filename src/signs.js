@@ -788,7 +788,21 @@ export function* planSignsGen(shops, ctx) {
     }
   }
   if (packed) ctx.rooms(packed, open);
-  return yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, ctx.plain);
+  const plans = yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, ctx.plain);
+  // The two-storey glazed front on Gunam-ro carries one white wordmark.
+  // Match the surveyed face only, leaving names on the map untouched.
+  for (const it of plans) {
+    if (it[8] !== '오설록 해운대점' || it[6] !== 1) continue;
+    const f = it[0];
+    if (Mabs(f[0] - 192606.7) > .5 || Mabs(f[1] - 266906.6) > .5 ||
+        Mabs(f[10] - 7.04) > .2 || f[5] - f[2] < 7.1) continue;
+    it[1] = f[10] / 2; it[2] = 1.64; it[3] = .6;
+    it[4] = f[2] + 6.16; it[5] = f[2] + 6.76;
+    it[8] = 'OSULLOC'; it[10] = ['#282d32', '#ffffff'];
+    it[12] = it[13] = 0;
+    return plans.filter(p => p[0] !== f || p[6] !== 5 || p[8] !== '오설록 해운대점');
+  }
+  return plans;
 }
 
 function bladeBottom(f, y, h) {
@@ -1004,6 +1018,7 @@ const leaning = name => (mix(name) >>> 11) % (/폰|통신|모터스|카센|타�
 function signStyle(it) {
   const [f, , , , , , fl, cat, name] = it, br = it[10] || BRAND_STYLE[name];
   // 건물 명판: 짙은 석재,금속 판에 황동 글자, 밤에도 거의 안 빛남
+  if (name === 'OSULLOC' && it[10] && fl === 1) return { style: 'bar', face: '#ffffff' };
   if (fl === 7) return { style: 'halo', bg: '#45484d', face: '#ead7a0', accent: '#45484d' };
   if (fl === 6) return { style: 'bar', face: br ? (parseInt(br[0].slice(1, 3), 16) > 200 ? br[1] : br[0]) : '#f8f6f0' };
   if (br) return { style: 'panel', bg: br[0], face: br[1], accent: br[1], sp: br[2] };
