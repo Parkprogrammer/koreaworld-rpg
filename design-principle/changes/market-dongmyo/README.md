@@ -7,6 +7,7 @@ The three shop pairs (`shops-row`, `shops-north`, `shops-south`): left is this b
 | 사진 / Picture | 무엇 / What |
 | --- | --- |
 | `street-n`, `street-m`, `wall`, `above` | 종로58길, 동묘 담장 앞의 옷더미와 맞은편 노점 / heaps under the shrine wall and stalls across the street |
+| `market-day`, `market-day-heaps` | 장날의 담장 앞. 끊기지 않는 옷더미, 옷걸이, 구경하는 사람 / a market day under the wall: heaps without a gap, rails, people looking |
 | `shops-corner`, `shops-row`, `shops-north`, `shops-south` | 종로58길 가게들의 실제 간판과 앞면(로드뷰 2026-07-27을 보고 새로 그림) / the real shops of the street and their boards, drawn anew from road view |
 | `shops-night` | 저녁, 셔터를 내린 가게 / evening, shutters down |
 | `folk-shed` | 풍물시장 맞은편 진영단열 건물과 길 이름판 / the shed across from the market and the sign of the street |

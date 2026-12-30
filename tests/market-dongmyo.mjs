@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import * as C from '../public/markets/dongmyo-core.js';
-import { S, STALLS, HEAPS } from '../public/markets/dongmyo-street.js';
+import { S, STALLS, HEAPS, FILLS, BROWSERS } from '../public/markets/dongmyo-street.js';
 import { F, GATE, PARASOLS, TENTS, GROUND } from '../public/markets/dongmyo-folk.js';
 import * as H from '../public/markets/dongmyo-hall.js';
 import { shopping } from '../public/markets/dongmyo-play.js';
@@ -38,13 +38,18 @@ import { buildingQuery } from './helpers/prop-spatial.mjs';
 { // the way: under the wall a pavement of a person's width stays free, four metres of the asphalt between heaps and stalls, and the folk street keeps two cars apart
   for (const q of STALLS) assert(q.d - .9 - (HEAPS[0].d + 1) > 2.4, q.id);
   const apart = (list, gap) => { const l = [...list].sort((a, b) => a.s - b.s); for (let i = 1; i < l.length; i++) assert(l[i].s - l[i].w / 2 - l[i - 1].s - l[i - 1].w / 2 > gap, l[i].id); };
-  apart(STALLS, .2); apart(HEAPS, .2); apart(PARASOLS, .2); apart(TENTS, .2);
+  apart([...STALLS, ...FILLS], -.02); apart(HEAPS, -.02);
+  { // a market day: goods along the whole wall, one gap of a person's width now and then, and people who look at them without standing in them
+    const l = [...HEAPS].sort((a, b) => a.s - b.s), gaps = l.slice(1).map((q, i) => q.s - q.w / 2 - l[i].s - l[i].w / 2); assert(gaps.every(g => g < 1.1), 'no bare stretch under the wall'); assert(gaps.filter(g => g > .8).length >= 5, 'ways through to the pavement');
+    assert(BROWSERS.length > 90 && new Set(BROWSERS.map(b => b.id)).size === BROWSERS.length); const at = b => [b.q.s + b.side * b.a, b.q.d + b.side * b.out];
+    for (const b of BROWSERS) { const d = at(b)[1]; assert(d > 4 && d < 7.2, b.id + ' stands on the road between the rows'); } const mid = Math.max(...BROWSERS.filter(b => b.side > 0).map(b => at(b)[1])), far = Math.min(...BROWSERS.filter(b => b.side < 0).map(b => at(b)[1])); assert(far - mid > 1.8, 'the way between the backs');
+  } apart(PARASOLS, .2); apart(TENTS, .2);
   for (const q of PARASOLS) assert(Math.abs(q.s - GATE.s) > q.w / 2 + 3, 'free before the gate'); for (const q of [...PARASOLS, ...TENTS, ...GROUND]) assert(Math.abs(q.d) - 1 > 2.5, q.id);
 }
 { // no stall inside a building of the map
   const read = await createRealChunkReader(), at = {}, inB = (x, z) => { const k = Math.floor(x / 500) + '_' + Math.floor(z / 500); at[k] ||= buildingQuery(read(...k.split('_').map(Number))?.coll || [], .05); return at[k](x, z); };
   const test = (fr, q, deep) => { for (const a of [-q.w / 2, 0, q.w / 2]) for (const b of [-deep, deep]) { const [x, z] = fr.P(q.s + a, q.d + b); assert(!inB(x, z), `${q.id} ${x.toFixed(1)},${z.toFixed(1)}`); } };
-  for (const q of [...STALLS, ...HEAPS]) test(S, q, .5); for (const q of [...PARASOLS, ...TENTS, ...GROUND]) test(F, q, .5); assert(!inB(...F.P(GATE.s, GATE.d))); assert(inB(...F.P(GATE.s, -20)) || inB(...F.P(GATE.s, -30)), 'the hall stands behind its gate');
+  for (const q of [...STALLS, ...FILLS, ...HEAPS]) test(S, q, .5); for (const q of [...PARASOLS, ...TENTS, ...GROUND]) test(F, q, .5); assert(!inB(...F.P(GATE.s, GATE.d))); assert(inB(...F.P(GATE.s, -20)) || inB(...F.P(GATE.s, -30)), 'the hall stands behind its gate');
 }
 { // the hall: walk from the door over a grid of 25 cm on both floors, stairs included
   assert.equal(H.STALLS.length, 72); assert.equal(new Set(H.STALLS.map(q => q.n)).size, 72); assert.deepEqual([...new Set(H.STALLS.map(q => q.zone))].sort(), [1, 2, 3, 4, 5, 6]); // red is the food court upstairs

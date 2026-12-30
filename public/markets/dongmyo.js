@@ -13,7 +13,7 @@ const { hypot, max } = Math, G = () => globalThis.__game;
 const REACH = 190;
 const DOOR = F.P(GATE.s, GATE.d);
 export function create(K) {
-  const night = { value: 0 }, men = merchants(K, { most: 10, calls: ['골라 골라, 무조건 천 원!', '구경하고 가세요, 싸요 싸!', '이거 진짜 옛날 물건이에요!'] }), play = shopping(K, men);
+  const night = { value: 0 }, men = merchants(K, { most: G().mobile?.lowSpecActive ? 10 : 14, calls: ['골라 골라, 무조건 천 원!', '구경하고 가세요, 싸요 싸!', '이거 진짜 옛날 물건이에요!'] }), play = shopping(K, men);
   const SITES = [{ at: S.P(48, 5), make: () => street(K, { night }) }, { at: F.P(70, 0), make: () => folk(K, { night }) }]; let live = null, on = null, wait = 0, probe = [], free = null;
   // pavements come with the tiles of the map: when the ground under the stalls has changed since they were put up, they are put up again
   const moved = () => probe.some(([x, z, y]) => Math.abs(K.ground(x, z) - y) > .04);
