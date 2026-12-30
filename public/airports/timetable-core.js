@@ -13,7 +13,7 @@ const weekend=day=>((day+4)%7+7)%7%6===0;
 function valid(a,i,mask) {
   const min=a[i], no=a[i+2], days=a[i+3];
   return Number.isInteger(min) && min>=0 && min<1440 && (!i || min>=a[i-4]) &&
-    Number.isInteger(a[i+1]) && Number.isInteger(no) && no>=0 &&
+    Number.isInteger(a[i+1]) && Number.isInteger(no) && no>0 && no<10000 &&
     Number.isInteger(days) && days>0 && days<=mask;
 }
 
