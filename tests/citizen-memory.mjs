@@ -352,6 +352,28 @@ store.dispose();
 for(let i=0;i<10000;i++) j.apply({type:'talk',id:'p'+i,at:i+1,place:'Seoul'});
 assert.equal(j.snapshot().people.length,MAX_PEOPLE);
 assert.equal(j.recall('p0'),undefined);
+// A local walk and a community visit can have the same agent number.
+// Only the local promise survives a reload or leaving the community.
+{
+  const at = Date.parse('2026-12-30T13:00:00+09:00'), local = 'sim:56576', guest = 'nsim:884:0';
+  const home = citizenMemory(), away = home.forCitizen({uuid:guest,sim:{nsim:true}});
+  const keep = (journal,id) => {
+    journal.apply({type:'talk',id,place,at:at-TTL-90000});
+    for (const [action,t] of [['offer',at-TTL-2],['agree',at-TTL-1],['answer',at-1]])
+      journal.apply({type:'promise',action,id,place,at:t});
+    return journal.recall(id)?.promise?.phase;
+  };
+  assert.equal(keep(home,guest),undefined);
+  assert.equal(keep(home,local),'kept');
+  assert.equal(keep(away,guest),'kept');
+  assert.equal(away.recall(local),undefined);
+  const saved = citizenMemory(home.snapshot());
+  assert.equal(saved.recall(local).promise.phase,'kept');
+  assert.equal(saved.recall(guest),undefined);
+  home.leaveCommunity();
+  assert.equal(home.forCitizen({uuid:guest,sim:{nsim:true}}).recall(guest),undefined);
+  assert.equal(home.recall(local).promise.phase,'kept');
+}
 // Cross midnight in Korea, even across a year boundary. Use the actual event
 // and dialogue adapters without waiting for a wall clock or a rendering tick.
 {
