@@ -1,5 +1,6 @@
 // Buying at a stall: what it offers today, what it costs after a bargain, and what is in the bag. Pure rules but for keep().
 //   The bargain is that of public/journey/haggle-core.js (Shift+H beside a stall): the share it took off holds at every stall of that market for the rest of the day.
+import { dishes } from './meals.js';
 import { CROPS } from '../countryside/roadside/crops.js';
 import { displayCrops } from './harvest.js';
 import { shortCounty } from './regions.js';
@@ -15,12 +16,12 @@ export const cutOf = (bargain, name, day) => (bargain?.market === name && bargai
 
 // County specialties from regions.js. Promote only what is in season.
 const SPECIALTIES = {
-  sauce: { 순창: '고추장', 예천: '참기름' },
-  garlic: { 창녕: '양파', 무안: '양파', 의성: '마늘', 남해: '마늘', 단양: '마늘' },
-  herbs: { 정선: '황기' },
-  greens: { 해남: '배추', 진도: '대파', 고양: '열무' },
-  cakes: { 의령: '망개떡' },
-  baskets: { 담양: '대나무' },
+  sauce: { 순창: '고추장 한 통', 예천: '참기름 한 병' },
+  garlic: { 창녕: '양파 한 망', 무안: '양파 한 망', 의성: '마늘 반 접', 남해: '마늘 반 접', 단양: '마늘 반 접' },
+  herbs: { 정선: '황기 한 봉지' },
+  greens: { 해남: '배추 한 포기', 진도: '대파 한 단', 고양: '열무 한 단' },
+  cakes: { 의령: '망개떡 한 팩' },
+  baskets: { 담양: '대나무 소쿠리' },
 };
 
 // A local harvest can precede general availability (Jeju tangerines in October).
@@ -31,6 +32,10 @@ export function offers({ kind, seed }, market, month) {
   const all = goodsOf(kind, month);
   const from = seed % all.length;
   const list = all.slice(from).concat(all.slice(0, from));
+  if (kind === 'soup' && market.now) {
+    const meals = dishes(market, seed);
+    return meals.concat(list.filter(g => !meals.some(m => m.name === g.name)));
+  }
   if (kind === 'fruit' && market.now) {
     const crops = displayCrops(market, month, market.now.day, seed);
     const first = [];
@@ -45,7 +50,7 @@ export function offers({ kind, seed }, market, month) {
   }
   const local = SPECIALTIES[kind]?.[shortCounty(market.county)];
   if (local) {
-    const i = list.findIndex(g => g.name.startsWith(local));
+    const i = list.findIndex(g => g.name === local);
     if (i > 0) list.unshift(list.splice(i, 1)[0]);
   }
   return list;

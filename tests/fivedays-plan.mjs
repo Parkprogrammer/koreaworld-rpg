@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { BIRDS_FROM, dateKey, dayOf, hoursOf, isClosed, isGreat, isMarketDay, isShut, phaseAt, turnout } from '../public/fivedays/calendar.js';
 import { ROUND, roundAt } from '../public/fivedays/bang.js';
+import { MENUS, BROTH } from '../public/fivedays/meals-data.js';
+import { dishes } from '../public/fivedays/meals.js';
 import { CROPS } from '../public/countryside/roadside/crops.js';
 import { displayCrops } from '../public/fivedays/harvest.js';
 import { GOODS, goodsOf, onSale } from '../public/fivedays/goods.js';
@@ -131,6 +133,30 @@ assert.equal(stock('무안군', 4, 1, 'garlic'), '깐 마늘 한 봉지');
 assert.equal(stock('예천군', 1, 1, 'sauce'), '참기름 한 병');
 assert.equal(stock('의령군', 2, 1, 'cakes'), '망개떡 한 팩');
 assert.equal(stock('고양시 덕양구', 6, 1, 'greens'), '열무 한 단');
+
+// Same county name, different provinces. District suffixes on a city
+// must not lose the city's dishes. No quote means the usual market menu.
+const kitchen = (sido, county, number = 0) => ({ sido, county, now: { number } });
+assert.equal(dishes(kitchen('강원', '고성군'), 0)[0].price, 8000);
+assert.equal(dishes(kitchen('경남', '고성군'), 0)[0].name, '갈비탕');
+assert.deepEqual(dishes(kitchen('충남', '천안시 동남구'), 3), dishes(kitchen('충남', '천안시'), 3));
+assert.deepEqual(offers({ kind: 'soup', seed: 0 }, kitchen('', ''), 1), goodsOf('soup', 1));
+for (const [place, rows] of Object.entries(MENUS)) {
+  const [sido, county] = place.split(' ');
+  const rotation = new Set();
+  for (let i = 0; i < rows.length; i += 2) {
+    const town = kitchen(sido, county, i / 2 * 5);
+    const items = offers({ kind: 'soup', seed: 0 }, town, 1);
+    assert.equal(items[0].name, rows[i]);
+    assert.equal(items[0].price, rows[i + 1]);
+    assert(BROTH[items[0].name] && items[0].price % 100 === 0);
+    assert.equal(new Set(items.map(g => g.name)).size, items.length);
+    assert(items.filter(g => g.source === 'district').length <= 3);
+    for (const base of goodsOf('soup', 1)) assert(items.some(g => g.name === base.name));
+    rotation.add(items[0].name);
+  }
+  assert.equal(rotation.size * 2, rows.length, place);
+}
 
 // the bargain of the journey takes the same share off here, on the same day and at the same market
 const deal = createHaggle({}).haggle('홍성전통시장', '2026-12-26');
