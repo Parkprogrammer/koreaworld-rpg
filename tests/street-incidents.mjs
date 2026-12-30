@@ -124,6 +124,31 @@ delete globalThis.__koopAfterCrash;
 }
 // The escort waits at six metres. Put the helper in the return path and
 // exercise the same turn and braking rules as a street meeting in npc.js.
+// A child pauses while the adult continues. Neither the parent nor
+// the approaching helper has a mark yet. Keep all three out of chance
+// conversations. Speaking to one of them directly still interrupts.
+{
+  const a = walker(0, 7, 1, 7), g = walker(.7, 7, 1, 35), h = walker(4, 7, 1, 38);
+  a.npc.guardianUuid = g.npc.uuid; g._escort = true;
+  const all = [a, g, h], other = walker(5, 7, 1, 24);
+  const scenes = createStreetScenes({ ok: () => true, wall: () => false, rand: () => .24 });
+  scenes.install(incidentScenes);
+  scenes.step(0, .05, all, 0, 0, 14);
+  assert.equal(scenes.forChat(all), all);
+  for (const p of [a, g]) for (const key of ['talkT', 'specT', 'hl']) {
+    p[key] = 1;
+    assert.ok(!scenes.start('child'));
+    p[key] = 0;
+  }
+  assert.ok(scenes.start('child'));
+  assert.ok(a.st && !g.st && !h.st);
+  assert.deepEqual(scenes.forChat([g, other, h, a]), [other]);
+  assert.ok(!scenes.start('phone'), 'the helper is still part of the reunion');
+  scenes.step(.05, .05, all, 0, 0, 14, g.npc.uuid);
+  assert.equal(scenes.stats.why, 'spoken to');
+  assert.equal(scenes.forChat(all), all);
+  assert.equal(scenes.start('phone')?.cast[0], h);
+}
 for (const hz of [10, 30, 120]) for (const change of ['none', 'signal', 'bag', 'cross', 'kerb', 'replace', 'interrupted']) {
   const a = walker(0, 7, 1, 7), g = walker(.7, 7, 1, 35), h = walker(4, 7, 1, 38);
   const all = [a, h, g], dt = 1 / hz;

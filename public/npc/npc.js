@@ -400,7 +400,7 @@ export function createNpcManager(
       if (a.npc?.npc_id && !a.ab && !nearby.includes(a)) nearby.push(a);
       if (nearby.length === 4) break;
     }
-    const actors = nearby.length ? nearby.concat(pair ? active.filter(a => !nearby.includes(a)) : active) : active;
+    const actors = scenes.forChat(nearby.length ? nearby.concat(pair ? active.filter(a => !nearby.includes(a)) : active) : active);
     if (actors.length < 2) return [];
     const { encounters } = social.stepSocialTick({ ...mkO(28, [actors, socClk, effH(), effW(), maxDistM, cooldownSec, getMem, 1, 1]), wallNow: at });
     for (const e of encounters) {

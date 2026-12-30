@@ -704,13 +704,14 @@ export function createStreetScenes(o) {
     }
     stats[cancelled ? 'cancelled' : 'ended']++; if (cancelled) stats.why = cancelled;
   }
+  const busy = a => a.hl || a.talkT > 0 || a.specT > 0;
   const upset = (s, taken) => {
     if (s.valid && !s.valid()) return 'gone';
     // A pooled walker may have changed identity while the owner was free.
     if (s.owner && (s.cast[1]?.npc !== s.owner || s.cast[0]?.npc !== s.finder)) return 'gone';
     for (const a of s.cast) {
       const st = s.held.get(a);
-      if (a.ab || a.kdT > 0 && !s.loud || a.dgT > 0) return 'hurt'; if (a.hl || a.talkT > 0 || a.specT > 0 || taken && a.npc?.uuid === taken) return 'spoken to';
+      if (a.ab || a.kdT > 0 && !s.loud || a.dgT > 0) return 'hurt'; if (busy(a) || taken && a.npc?.uuid === taken) return 'spoken to';
       if (st ? a.st !== st : a.st) return 'busy';
       if (st && s.poses && a.act && s.poses.get(a) !== a.act) return 'busy';
     }
@@ -783,7 +784,7 @@ export function createStreetScenes(o) {
         if (!o.hidden?.(a.x, a.z, a.y)) { L[i] = L[0]; L[0] = a; }
       }
     }
-    for (const a of L) { if (budget <= 0) return null; const c = SCENES[kind].cast(a, L, all); if (c && c.cast.every(b => b)) return begin(kind, c); }
+    for (const a of L) { if (budget <= 0) return null; const c = SCENES[kind].cast(a, L, all); if (c && c.cast.every(b => b && !busy(b) && !holds(b))) return begin(kind, c); }
     if (request?.far && SCENES[kind].far) { budget = 400; const c = SCENES[kind].far((...how) => bring(all, ...how), all, (...how) => single(all, ...how)); if (c) return begin(kind, c); }          // nobody in view fits: out of sight, and heard first
     return null;
   }
@@ -874,5 +875,10 @@ export function createStreetScenes(o) {
       sum -= w[kind]; w[kind] = 0;
     }
   }
-  return { step, fallen, live, stats, buying, install, leave, speechAge, get fast() { return fast > 0; }, start: (kind, any = true, far = false) => (SCENES[kind] ? cast(kind, P, { any, far }) : null), cancel(why = 'stopped') { for (const s of [...live]) finish(s, why); }, holds: a => live.some(s => s.cast.includes(a)) };
+  // Chance encounters should not take a turn from a scene already
+  // underway. Some participants are following their own paths until
+  // their cue, so a.st alone does not identify them.
+  const holds = a => live.some(s => s.cast.includes(a));
+  const forChat = people => live.length ? people.filter(a => !holds(a)) : people;
+  return { step, fallen, live, stats, buying, install, leave, speechAge, forChat, get fast() { return fast > 0; }, start: (kind, any = true, far = false) => (SCENES[kind] ? cast(kind, P, { any, far }) : null), cancel(why = 'stopped') { for (const s of [...live]) finish(s, why); }, holds };
 }
