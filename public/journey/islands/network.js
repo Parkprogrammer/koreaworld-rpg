@@ -163,43 +163,43 @@ export function next(leg, time) {
   return { start: base + departure, end: base + departure + leg.minutes };
 }
 
-// Earliest arrival through a time-dependent network. Service is FIFO and
-// one interval between arrivals and transfers is sufficient at every pier.
+// An earlier arrival at a transfer is not always a better journey. A
+// slower direct boat may catch the same onward service as two fast hops.
+// Expand all routes with n legs before extending any route with n + 1.
+// A new layer only needs ports reached strictly earlier than all shorter
+// paths. Service is FIFO, so a discarded arrival can never win downstream.
 function search(origin, time, target, exitOnly, summary) {
-  if (!graph.has(origin) || !Number.isFinite(time)) return [];
+  if (!graph.has(origin) || !Number.isFinite(time) || origin === target) return [];
   const start = { to: origin, end: time, legs: summary ? 0 : [] };
   const trips = new Map([[origin, start]]);
-  // Only unsettled piers compete for the next arrival. Update a better
-  // route in place to retain discovery order when arrival times tie.
-  const pending = new Set([start]);
-  while (pending.size) {
-    let current;
-    for (const p of pending) {
-      if (!current || current.end > p.end) current = p;
-    }
-    // Once settled, the requested return trip cannot be improved.
-    if (current.to === target) return current.to === origin ? [] : [current];
-    pending.delete(current);
-    // The first mainland port ends a recovery trip. Do not let another
-    // crossing displace a valid exit when searching for mainland ports.
-    if (exitOnly && !piers[current.to].island) continue;
+  const queue = [start];
+  let limit = Infinity;
+  for (let i = 0; i < queue.length; i++) {
+    const current = queue[i];
+    // An older layer must still be expanded if a longer path has already
+    // improved its arrival. Its shorter prefix may save a change later.
+    const ready = current.end + (current === start ? 0 : 15);
+    if (ready >= limit || (exitOnly && !piers[current.to].island)) continue;
+    const count = (summary ? current.legs : current.legs.length) + 1;
     for (const e of edges(current.to)) {
       const prior = trips.get(e.to);
-      if (prior && prior.end <= current.end) continue;
-      const slot = next(e, current.end + (current.to !== origin ? 15 : 0));
-      if (prior && prior.end <= slot.end) continue;
-      const legs = summary ? current.legs + 1 : [...current.legs, { ...e, ...slot }];
-      if (prior) {
+      if (prior && prior.end <= ready + e.minutes) continue;
+      const slot = next(e, ready);
+      if (slot.end >= limit || (prior && prior.end <= slot.end)) continue;
+      const legs = summary ? count : [...current.legs, { ...e, ...slot }];
+      if (e.to === target) limit = slot.end;
+      if (prior && (summary ? prior.legs : prior.legs.length) === count) {
+        // This layer has not started yet. Reuse its queue entry.
         prior.end = slot.end;
         prior.legs = legs;
       } else {
         const trip = { to: e.to, end: slot.end, legs };
         trips.set(e.to, trip);
-        pending.add(trip);
+        queue.push(trip);
       }
     }
   }
-  if (target !== undefined) return [];
+  if (target !== undefined) return trips.has(target) ? [trips.get(target)] : [];
   trips.delete(origin);
   if (summary) return trips.values();
   return [...trips.values()].sort((a, b) => a.end - b.end);
