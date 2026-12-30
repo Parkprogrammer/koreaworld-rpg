@@ -31,7 +31,7 @@ export function joinSheets(lists, packed) {
 }
 
 const VERT = ['#include <common>\nattribute float aLit;varying float vLit;', '#include <begin_vertex>\nvLit=aLit;'];
-const FRAG = ['#include <common>\nvarying float vLit;uniform float uShop;', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vLit*uShop;'];
+const FRAG = ['#include <common>\nvarying float vLit;uniform float uShop;', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vLit*(.7+2.6*vLit*vLit)*uShop;'];
 /** One material for the goods of the sheets named. Shared and counted: release() when the market closes. `await material.ready` before maker(). */
 export function goodsMaterial(K, names) {
   const key = names.join(); let e = held.get(key);

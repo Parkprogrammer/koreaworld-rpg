@@ -4,6 +4,18 @@
 import { CELL, GRID, spot, tableOf } from './sheets.js';
 const [NX, NY] = GRID, SIDE = 1024, { sin, cos, max, min, round } = Math;
 
+/** One geometry of several packed parts, all measured from the same origin */
+export function geometryOf(THREE, parts) {
+  let n = 0, m = 0; for (const p of parts) { n += p.n; m += p.index.length; }
+  const g = new THREE.BufferGeometry(), index = n > 65535 ? new Uint32Array(m) : new Uint16Array(m);
+  for (const [k, size, Kind] of [['position', 3, Float32Array], ['normal', 4, Int8Array], ['color', 4, Uint8Array], ['uv', 2, Uint16Array], ['aLit', 4, Uint8Array]]) {
+    const a = new Kind(n * size); let o = 0; for (const p of parts) { a.set(p[k], o); o += p[k].length; }
+    g.setAttribute(k, new THREE.BufferAttribute(a, size, size !== 3));
+  }
+  let v = 0, o = 0; for (const p of parts) { const I = p.index; for (let i = 0; i < I.length; i++) index[o + i] = I[i] + v; o += I.length; v += p.n; }
+  g.setIndex(new THREE.BufferAttribute(index, 1)); g.computeBoundingSphere(); return g;
+}
+
 export function maker(O, names) {
   const P = [], N = [], C = [], U = [], L = [], I = [], cells = {};
   names.forEach((s, i) => { const t = tableOf(s); if (!t) throw new Error('market sheet ' + s + ' is not loaded: await material.ready first'); for (const k in t) cells[k] ??= { ...t[k], sheet: i }; });
@@ -50,13 +62,13 @@ export function maker(O, names) {
     get triangles() { return I.length / 3; },
     /** Plain lists, metres from the origin given to maker() */
     arrays: () => ({ position: new Float32Array(P), normal: new Float32Array(N), color: new Float32Array(C), uv: new Float32Array(U), lit: new Float32Array(L), index: I.slice() }),
-    /** 28 bytes a point */
-    geometry(THREE) {
-      const g = new THREE.BufferGeometry(), n = P.length / 3, A = new Int8Array(n * 4), B = new Uint8Array(n * 4), T = new Uint16Array(n * 2), E = new Uint8Array(n * 4);
+    /** The same, small: 28 bytes a point */
+    packed() {
+      const n = P.length / 3, A = new Int8Array(n * 4), B = new Uint8Array(n * 4), T = new Uint16Array(n * 2), E = new Uint8Array(n * 4);
       for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { A[i * 4 + k] = round(N[i * 3 + k] * 127); B[i * 4 + k] = round(min(1, C[i * 3 + k]) * 255); } B[i * 4 + 3] = 255; T[i * 2] = round(U[i * 2] * 65535); T[i * 2 + 1] = round(U[i * 2 + 1] * 65535); E[i * 4] = round(min(1, L[i]) * 255); }
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(A, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(B, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(T, 2, true)); g.setAttribute('aLit', new THREE.BufferAttribute(E, 4, true));
-      g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(I) : new Uint16Array(I), 1)); g.computeBoundingSphere(); return g;
+      return { n, position: new Float32Array(P), normal: A, color: B, uv: T, aLit: E, index: Uint32Array.from(I) };
     },
+    geometry: THREE => geometryOf(THREE, [api.packed()]),
     mesh(THREE, material) { const m = new THREE.Mesh(api.geometry(THREE), material); m.name = 'market-goods'; m.position.set(O.x, O.y, O.z); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); return m; },
   };
   return api;

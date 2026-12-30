@@ -15,4 +15,5 @@ export default {
   "card2": {"at": 12, "w": 0.26, "d": 0.19, "view": "front"},
   "card3": {"at": 13, "w": 0.26, "d": 0.19, "view": "front"},
   "card4": {"at": 14, "w": 0.26, "d": 0.19, "view": "front"},
+  "slats": {"at": 15, "w": 1.6, "d": 1.2, "view": "front"},
 };
