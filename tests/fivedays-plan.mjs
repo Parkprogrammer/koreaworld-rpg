@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { BIRDS_FROM, dateKey, dayOf, hoursOf, isClosed, isGreat, isMarketDay, isShut, phaseAt, turnout } from '../public/fivedays/calendar.js';
 import { ROUND, roundAt } from '../public/fivedays/bang.js';
+import { CROPS } from '../public/countryside/roadside/crops.js';
+import { displayCrops } from '../public/fivedays/harvest.js';
 import { GOODS, goodsOf, onSale } from '../public/fivedays/goods.js';
 import { ALWAYS, FEW, KINDS } from '../public/fivedays/kinds.js';
 import { hasLorry, kindsOf, stateOf, tradersOf } from '../public/fivedays/plan.js';
@@ -99,6 +101,37 @@ assert.equal(priceOf(3000, .07), 2800);
 assert.equal(priceOf(3000), 3000);
 const trader = { kind: 'fish', seed: 12, no: 3 };
 assert.equal(new Set(offers(trader, hongseong, 12).map(g => g.name)).size, goodsOf('fish', 12).length);
+// A stall's sign, first item and bag must agree, also outside the
+// usual national selling season. Use a fixed seed for overlapping crops.
+function stock(county, month, date, kind = 'fruit', sido = '전남') {
+  const now = dayOf(Date.UTC(2026, month - 1, date, 1));
+  const place = { county, sido, now };
+  const list = offers({ seed: 3, kind }, place, month);
+  const keys = new Set(list.map(g => g.name));
+  assert.equal(keys.size, list.length);
+  for (const g of goodsOf(kind, month)) assert(keys.has(g.name));
+  if (kind === 'fruit') {
+    const display = displayCrops(place, month, now.day, 3);
+    for (const crop of display) assert(list.some(g => g.name.split(' ')[0] === CROPS[crop].name), crop);
+    assert.equal(list[0].name.split(' ')[0], CROPS[display[0]].name);
+  }
+  return list[0].name;
+}
+for (let m = 1; m <= 12; m++) stock('홍성군', m, 15);
+for (const [county, month, date, name] of [
+  ['논산시', 1, 8, '딸기'], ['성주군', 4, 1, '참외 한 바구니'], ['곡성군', 6, 9, '멜론'],
+  ['홍천군', 7, 1, '찰옥수수'], ['의성군', 7, 1, '자두'], ['영동군', 9, 15, '포도 한 상자'],
+  ['고흥군', 11, 6, '유자'], ['서귀포시', 10, 20, '감귤 한 봉지'],
+]) assert.equal(stock(county, month, date), name, county);
+assert.equal(stock('서귀포시', 10, 19), '사과 세 개');
+assert.equal(stock('고성군', 7, 10, 'fruit', '경남'), '찰옥수수');
+assert.equal(stock('고성군', 7, 10, 'fruit', '강원'), '복숭아 한 바구니');
+assert.equal(stock('무안군', 5, 1, 'garlic'), '양파 한 망');
+assert.equal(stock('무안군', 4, 1, 'garlic'), '깐 마늘 한 봉지');
+assert.equal(stock('예천군', 1, 1, 'sauce'), '참기름 한 병');
+assert.equal(stock('의령군', 2, 1, 'cakes'), '망개떡 한 팩');
+assert.equal(stock('고양시 덕양구', 6, 1, 'greens'), '열무 한 단');
+
 // the bargain of the journey takes the same share off here, on the same day and at the same market
 const deal = createHaggle({}).haggle('홍성전통시장', '2026-12-26');
 const bargain = { market: '홍성전통시장', day: '2026-12-26', share: deal.cut / deal.price };
