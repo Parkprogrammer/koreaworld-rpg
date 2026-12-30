@@ -165,11 +165,15 @@ assert.ok(has('저장된 여정이 있어요.'));
 assert.ok(!has('귀항 경로 저장'));
 button('배편으로 돌아가기')();
 for (const to of ['seong', 'jeju', 'wando']) {
-  await button(to === 'jeju' ? '섬 안 빠른 이동' : '승선 후 빠른 이동')();
+  const land = to === 'jeju';
+  assert.ok(has(land ? '이동 후 섬과 항구를 다시 열어 도착을 확인하세요.' : '이동 후 섬과 항구를 다시 열어 하선하세요.'));
+  await button(land ? '섬 안 빠른 이동' : '승선 후 빠른 이동')();
   assert.equal(book().current().trip.to, to);
   show();
   assert.ok(!has('육지로 가는 길'));
-  button('하선하고 방문 기록')();
+  assert.equal(has('승선 취소'), !land);
+  assert.equal(has('하선하고 방문 기록'), !land);
+  button(land ? '현재 선착장 방문 확인' : '하선하고 방문 기록')();
   assert.deepEqual(arrivals.at(-1), ['islands', to]);
 }
 assert.equal(book().current().plan, null);

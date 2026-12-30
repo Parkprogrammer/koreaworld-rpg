@@ -47,6 +47,111 @@ function phone() {
   return { root, trip, click, book, notices, open: intent => mount(root, { ...ctx, intent }) };
 }
 
+test('a missing game time leaves a usable refresh action on Cheongsando', () => {
+  const { trip, root, click, book, open } = phone();
+  trip.date = new Date(NaN);
+  const dispose = open();
+  assert.ok(root.find('게임 시각을 확인하세요.'));
+  assert.ok(!root.find('승선 후 빠른 이동'));
+  trip.date = new Date(2026, 2, 1, 11);
+  click('위치와 시간 새로고침');
+  assert.ok(root.find('승선 후 빠른 이동'));
+  assert.equal(book.current().revision, 0);
+  dispose();
+});
+
+for (const outcome of ['actor change', 'closed phone', 'new revision', 'wrong shore']) {
+  test('emergency return to Wando with ' + outcome, async () => {
+    const { trip, root, click, book, open } = phone();
+    const dispose = open();
+    click('배송 맡기');
+    const saved = book.current();
+    assert.equal(saved.parcel.to, 'wando');
+    click('육지로 긴급 복귀');
+    const pending = click('복귀 확정');
+    assert.equal(root.attrs.get('aria-busy'), 'true');
+    if (outcome === 'actor change') trip.actor = 'visitor';
+    if (outcome === 'closed phone') dispose();
+    if (outcome === 'new revision') book.apply({ type: 'returnParcel' }, { at: Date.now() });
+    const before = book.current();
+    trip.pos = outcome === 'wrong shore' ? piers.mokpo : piers.wando;
+    trip.finish(true);
+    await pending;
+    if (outcome === 'closed phone') {
+      assert.equal(book.current().home, 'wando');
+      assert.equal(book.current().parcel, null);
+      assert.equal(root.children.length, 0);
+    } else {
+      assert.deepEqual(book.current(), before);
+    }
+    if (outcome === 'actor change') assert.equal(openBook('visitor', localStorage).current().revision, 0);
+    if (outcome === 'new revision') assert.ok(!root.find('의뢰 반납'));
+    if (outcome !== 'closed phone') dispose();
+    assert.equal(root.attrs.has('aria-busy'), false);
+  });
+}
+
+test('a retired Cheongsando panel cannot discard the next parcel or route', () => {
+  const { root, click, book, open } = phone();
+  const dispose = open();
+  click('배송 맡기');
+  const returnFirst = root.find('의뢰 반납').onclick;
+  const eraseFirst = root.find('여정 지우기').onclick;
+  returnFirst();
+  click('여정 지우기');
+  click('배송 맡기');
+  const next = book.current();
+  assert.equal(next.parcel.to, 'wando');
+  assert.deepEqual(next.plan.stops, ['cheong', 'wando']);
+  returnFirst();
+  assert.deepEqual(book.current(), next);
+  eraseFirst();
+  assert.deepEqual(book.current(), next);
+  click('의뢰 반납');
+  assert.equal(book.current().parcel, null);
+  dispose();
+});
+
+test('cancelling a prior crossing cannot cancel a later boarding', async () => {
+  const { root, trip, click, book, open } = phone();
+  const dispose = open();
+  const board = async () => {
+    const move = click('승선 후 빠른 이동');
+    trip.finish(true);
+    await move;
+    click('위치와 시간 새로고침');
+  };
+  await board();
+  const cancel = root.find('승선 취소').onclick;
+  cancel();
+  await board();
+  const next = book.current();
+  assert.deepEqual(next.trip, { from: 'cheong', to: 'wando' });
+  cancel();
+  assert.deepEqual(book.current(), next);
+  trip.pos = piers.wando;
+  click('위치와 시간 새로고침');
+  click('하선하고 방문 기록');
+  assert.equal(book.current().home, 'wando');
+  dispose();
+});
+
+test('an unfinished overland leg uses the saved piers even without an itinerary', () => {
+  const { root, trip, click, book, notices, open } = phone();
+  trip.pos = piers.jeju;
+  book.apply({ type: 'board', to: 'seong' },
+    { at: trip.date.getTime(), position: trip.pos, mode: 'foot' });
+  assert.equal(book.current().plan, null);
+  const dispose = open({ from: 'wando', to: 'cheong' });
+  assert.ok(root.find('도착 선착장 반경 180m 안에서 방문을 확인하세요.'));
+  assert.ok(!root.find('현재 선착장 방문 확인'));
+  assert.ok(!root.find('승선 취소'));
+  click('여정 지우기');
+  assert.equal(book.current().trip, null);
+  assert.equal(notices.at(-1), '여정을 지웠어요.');
+  dispose();
+});
+
 const freight = { from: 'jeju', to: 'cheong', cargo: true };
 
 test('changing to the current pier never assigns Jeju freight to a Gopado crossing', () => {
@@ -117,95 +222,5 @@ test('a stale local save restores freight accepted in a second panel', () => {
   assert.deepEqual(book.current(), saved);
   assert.ok(root.find('산지 화물 운송 중'));
   assert.ok(!root.find('배송 맡기'));
-  dispose();
-});
-
-test('a missing game time leaves a usable refresh action on Cheongsando', () => {
-  const { trip, root, click, book, open } = phone();
-  trip.date = new Date(NaN);
-  const dispose = open();
-  assert.ok(root.find('게임 시각을 확인하세요.'));
-  assert.ok(!root.find('승선 후 빠른 이동'));
-  trip.date = new Date(2026, 2, 1, 11);
-  click('위치와 시간 새로고침');
-  assert.ok(root.find('승선 후 빠른 이동'));
-  assert.equal(book.current().revision, 0);
-  dispose();
-});
-
-for (const outcome of ['actor change', 'closed phone', 'new revision', 'wrong shore']) {
-  test('emergency return to Wando with ' + outcome, async () => {
-    const { trip, root, click, book, open } = phone();
-    const dispose = open();
-    click('배송 맡기');
-    const saved = book.current();
-    assert.equal(saved.parcel.to, 'wando');
-    click('육지로 긴급 복귀');
-    const pending = click('복귀 확정');
-    assert.equal(root.attrs.get('aria-busy'), 'true');
-    if (outcome === 'actor change') trip.actor = 'visitor';
-    if (outcome === 'closed phone') dispose();
-    if (outcome === 'new revision') book.apply({ type: 'returnParcel' }, { at: Date.now() });
-    const before = book.current();
-    trip.pos = outcome === 'wrong shore' ? piers.mokpo : piers.wando;
-    trip.finish(true);
-    await pending;
-    if (outcome === 'closed phone') {
-      assert.equal(book.current().home, 'wando');
-      assert.equal(book.current().parcel, null);
-      assert.equal(root.children.length, 0);
-    } else {
-      assert.deepEqual(book.current(), before);
-    }
-    if (outcome === 'actor change') assert.equal(openBook('visitor', localStorage).current().revision, 0);
-    if (outcome === 'new revision') assert.ok(!root.find('의뢰 반납'));
-    if (outcome !== 'closed phone') dispose();
-    assert.equal(root.attrs.has('aria-busy'), false);
-  });
-}
-
-
-test('a retired Cheongsando panel cannot discard the next parcel or route', () => {
-  const { root, click, book, open } = phone();
-  const dispose = open();
-  click('배송 맡기');
-  const returnFirst = root.find('의뢰 반납').onclick;
-  const eraseFirst = root.find('여정 지우기').onclick;
-  returnFirst();
-  click('여정 지우기');
-  click('배송 맡기');
-  const next = book.current();
-  assert.equal(next.parcel.to, 'wando');
-  assert.deepEqual(next.plan.stops, ['cheong', 'wando']);
-  returnFirst();
-  assert.deepEqual(book.current(), next);
-  eraseFirst();
-  assert.deepEqual(book.current(), next);
-  click('의뢰 반납');
-  assert.equal(book.current().parcel, null);
-  dispose();
-});
-
-test('cancelling a prior crossing cannot cancel a later boarding', async () => {
-  const { root, trip, click, book, open } = phone();
-  const dispose = open();
-  const board = async () => {
-    const move = click('승선 후 빠른 이동');
-    trip.finish(true);
-    await move;
-    click('위치와 시간 새로고침');
-  };
-  await board();
-  const cancel = root.find('승선 취소').onclick;
-  cancel();
-  await board();
-  const next = book.current();
-  assert.deepEqual(next.trip, { from: 'cheong', to: 'wando' });
-  cancel();
-  assert.deepEqual(book.current(), next);
-  trip.pos = piers.wando;
-  click('위치와 시간 새로고침');
-  click('하선하고 방문 기록');
-  assert.equal(book.current().home, 'wando');
   dispose();
 });
