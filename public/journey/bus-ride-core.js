@@ -41,6 +41,16 @@ function announcedRepeat(r, out, edge, index, distance) {
   return false;
 }
 
+// A loop can cross a platform road before serving it. Follow the same
+// linked visits as bus-service, without building a second stop index.
+function serves(calls, edge, index) {
+  if (!calls.get) return calls.has(edge);
+  let call = calls.get(edge);
+  if (!call || call.k == null) return !!call;
+  while (call.k < index && call.nextVisit) call = call.nextVisit;
+  return call.k === index;
+}
+
 // r: traffic.riding 의 { seq, calls, i, e, s, loop }: 노선 가장자리 차례, 지금 가장자리의 차례 번호, 지금 가장자리, 가장자리 위 거리(m), 끝 다음 이어질 차례(-1: 끝이 종점).
 // calls: 실제 노선이면 이 노선이 서는 길들. 다른 노선만 서는 정류장은 그냥 지나간다.
 // ahead: 실제 노선이면 bus-service.js가 센 앞 정류장들(길이 아직 안 온 먼 곳까지)
@@ -57,7 +67,7 @@ export function nextStops(r, n = NEXT_N, withRoute = false) {
   for (let k = 0; k <= S.length && out.length < n; k++) {
     const e = S[i];
     // 지금 가장자리의 정류장은 아직 앞에 있을 때만(2 m 넘게 남음)
-    if (e && e.stopS >= 0 && e.sn && (!r.calls || r.calls.has(e)) && !(k === 0 && e.stopS <= s0 + 2) && !seen.has(e)) {
+    if (e && e.stopS >= 0 && e.sn && (!r.calls || serves(r.calls, e, i)) && !(k === 0 && e.stopS <= s0 + 2) && !seen.has(e)) {
       seen.add(e);
       const name = r.calls ? e.sn : stopName(e.sn); // 실제 노선은 공식 정류장 이름 그대로
       const d = Math.max(0, Math.round(acc + e.stopS));
@@ -122,7 +132,7 @@ export function dropState(stop, r, trip, ahead) {
   if (!bus?.active || bus.spawnN !== trip.spawn || bus.off || bus.respawn ||
       !r?.seq || r.e?.dead || stop.edge.stopS !== stop.at || stop.edge.sn !== stop.raw ||
       bus.edge !== r.e) return 'lost';
-  if (sameKerb(stop,r.e)) {
+  if (sameKerb(stop,r.e) && (!r.calls || r.seq[r.i] !== r.e || serves(r.calls, r.e, r.i))) {
     if (r.s > stop.at + 2) return 'lost';
     if (Math.abs(stop.at - r.s) <= 2) {
       if (bus.doorAt != null && bus.motion[2] > 0 && Math.abs(bus.motion[1]) < .3) return 'open';
