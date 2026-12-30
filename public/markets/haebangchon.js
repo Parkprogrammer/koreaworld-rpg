@@ -29,6 +29,8 @@ export function createMarket(K, { room, told = {} }) {
   let M = null, men = null, dead = false, wait = 0, guests = [];
   const bench = { id: 'hbc-old', uid: 'hbc-old', age: 78, sex: '남자', x: BENCH[0] + cos(BENCH[2]) * .36, z: BENCH[1] - sin(BENCH[2]) * .36, yaw: BENCH[2], mode: 'sit', seatHeight: .43, p: .4 }; bench.floor = y(bench);
   const mine = new Set(['seat-3-1', 'seat-6-1', 'seat-2-1']); // kept free for the player, with room behind for the camera
+  // the city's own awnings, tubs and boards keep off the fronts that stand here now; its shops elsewhere on the lane stay
+  let off = null; import('./floor.js').then(m => { if (dead) return; const own = F.filter(f => f.own).map(f => m.strip([-1, 1].map(s => [f.x + cos(f.yaw) * f.w * .42 * s, f.z - sin(f.yaw) * f.w * .42 * s]), 1.1, 3.6)); off = m.holdFloor(K.g.scene, (x, z, h) => own.some(t => t(x, z, h))); }, () => {});
   import('./merchants.js').then(m => {
     if (dead) return; M = m; men = m.merchants({ L: K.tr }, { most: K.low ? 4 : 6, seen: 26, prefix: 'haebangchon' });
     men.set(plan.men.map(q => ({ ...q, y: y(q) })));
@@ -80,7 +82,7 @@ export function createMarket(K, { room, told = {} }) {
       if (!hello && d < 24 && p.y < y(p) + 2) { const s = near(p); if (s) { hello = true; if (!told.hall) K.toast('구름 지붕 아래 신흥시장이에요. 오락실, 편직 공방, 보드게임 다락방이 있어요'); K.reward('market', 20); } }
     },
     test: { lane, film, H, way, plan, P, solids, get guests() { return guests; }, get men() { return men; } },
-    dispose() { dead = true; sat?.stop(); lamps(false); men?.clear(); if (M) M.join(coll, guests, false); guests = []; K.unsolid(solids); still.userData.gone = 1; still.map?.dispose(); still.emissiveMap?.dispose(); K.drop(lane.mesh); K.drop(film); },
+    dispose() { dead = true; off?.(); sat?.stop(); lamps(false); men?.clear(); if (M) M.join(coll, guests, false); guests = []; K.unsolid(solids); still.userData.gone = 1; still.map?.dispose(); still.emissiveMap?.dispose(); K.drop(lane.mesh); K.drop(film); },
   };
   /** inside the ring, not merely beside the block */
   function near(p) { for (let s = 0; s < R.length; s += 2) { const q = R.at(s); if (hypot(q[0] - p.x, q[1] - p.z) < 2.2) return true; } return false; }
