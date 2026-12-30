@@ -1,41 +1,144 @@
-// Sounds of a cave, made on the spot: single drops with the echo of the hall they fall in, and the rush of a fall or a stream (public/waterworks/sound.js).
-import { createRoar } from '../waterworks/sound.js';
-import { fallsOf } from './water.js';
-import { partAt } from './rock.js';
+// One mixer for the current visit. The game owns the context and its mute switch.
+import { chamber, dripInterval, footing, waterAt, waterSources } from './acoustics.js';
+import { sampleBank } from './samples.js';
 
-const context = () => { const c = globalThis.__koopAC; return globalThis.__koopSfx?.on && c?.state === 'running' ? c : null; };
+const context = () => {
+  const c = globalThis.__koopAC;
+  return globalThis.__koopSfx?.on && !globalThis.document?.hidden && c?.state === 'running' ? c : null;
+};
 
-/** One drop into water: a short rising tone and its echoes. room: height of the hall in metres */
-export function drop(room, loud = .06) {
-  const c = context();
-  if (!c) return false;
-  const f = 700 + Math.random() * 900, late = Math.min(.42, .05 + room * .014), dull = c.createBiquadFilter();
-  dull.type = 'lowpass'; dull.frequency.value = 5200; dull.connect(c.destination);
-  for (let i = 0; i < 4; i++) {
-    const t = c.currentTime + i * late * (1 + i * .13), o = c.createOscillator(), g = c.createGain();
-    o.frequency.setValueAtTime(f, t);
-    o.frequency.exponentialRampToValueAtTime(f * 1.9, t + .045);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(loud * .42 ** i, t + .004);
-    g.gain.exponentialRampToValueAtTime(.0002, t + .11 + room * .004);
-    o.connect(g).connect(dull); o.start(t); o.stop(t + .2 + room * .004);
-    o.onended = () => { g.disconnect(); if (i === 3) dull.disconnect(); };
+function position(c, output) {
+  if (!c.createStereoPanner) return null;
+  const p = c.createStereoPanner();
+  p.connect(output);
+  return p;
+}
+
+function runningWater(c, buffer) {
+  const source = c.createBufferSource(), filter = c.createBiquadFilter(), gain = c.createGain();
+  const stereo = position(c, c.destination);
+  source.buffer = buffer;
+  source.loop = true;
+  filter.type = 'lowpass';
+  gain.gain.value = 0;
+  source.connect(filter).connect(gain).connect(stereo || c.destination);
+  source.start();
+  let level = 0, cutoff = 0, pan = 0;
+  return {
+    adjust(target) {
+      if (level !== target.level) gain.gain.setTargetAtTime(level = target.level, c.currentTime, .065);
+      if (cutoff !== target.cutoff) filter.frequency.setTargetAtTime(cutoff = target.cutoff, c.currentTime, .08);
+      if (stereo && pan !== target.pan) stereo.pan.setTargetAtTime(pan = target.pan, c.currentTime, .055);
+    },
+    stop() {
+      source.stop();
+      source.disconnect(); filter.disconnect(); gain.disconnect(); stereo?.disconnect();
+    },
+  };
+}
+
+function mixer(c, R) {
+  const bank = sampleBank(c), playing = new Set(), falls = waterSources(R), target = {};
+  let water, dry = 0, last = -1, angle = NaN;
+
+  function play(kind, s, pan, volume, rate) {
+    if (playing.size >= 5) return;
+    const buffer = bank.get(kind, chamber(R, s));
+    if (!buffer) return;
+    const source = c.createBufferSource(), gain = c.createGain(), stereo = position(c, c.destination);
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    gain.gain.value = volume;
+    if (stereo) stereo.pan.value = pan;
+    source.connect(gain).connect(stereo || c.destination);
+    source.onended = () => {
+      source.onended = null;
+      playing.delete(source);
+      source.disconnect(); gain.disconnect(); stereo?.disconnect();
+    };
+    playing.add(source);
+    source.start();
   }
-  return true;
+
+  return {
+    c, play,
+    startWater() {
+      if (target.level && !water) {
+        const loop = bank.get('water', 0);
+        if (loop) {
+          water = runningWater(c, loop);
+          water.adjust(target);
+        }
+      }
+    },
+    listen(s, yaw) {
+      // Reuse the loop across short gaps. Fade before releasing it on dry land.
+      if (last !== s || angle !== yaw) {
+        last = s; angle = yaw;
+        waterAt(R, falls, s, yaw, target);
+        bank.prepare(footing(R, s), chamber(R, s), target.level > 0);
+        if (target.level) dry = 0;
+        water?.adjust(target);
+      }
+      if (water && !target.level && ++dry >= 5) {
+        water.stop();
+        water = null;
+      }
+    },
+    stop() {
+      bank.stop();
+      water?.stop();
+      for (const source of playing) {
+        source.stop();
+        source.onended();
+      }
+    },
+  };
 }
 
 export function createCaveSound(R) {
-  const roar = createRoar(), falls = fallsOf(R), dry = R.cave.rock === 'mine' ? 3 : 1;
-  let wait = 1;
+  let mix, ended = false, poll = 0, wait = 1, path = 0, side = 1;
+  function silence() {
+    mix?.stop();
+    mix = null;
+    poll = path = 0;
+    wait = 1;
+  }
+  // A hidden tab may stop ticking before control() can observe the change.
+  const hidden = () => { if (globalThis.document?.hidden) silence(); };
+  globalThis.document?.addEventListener?.('visibilitychange', hidden);
   return {
-    step(dt, s) {
-      if ((wait -= dt) > 0) return;
-      wait = (.5 + Math.random() * 2.6) * dry;
-      drop(R.h(s), .025 + .05 * Math.random());
-      const k = partAt(R, s).k, near = falls.reduce((a, f) => Math.min(a, Math.abs(f.at - s)), 1e9);
-      if (near < 70) roar.set(.25 + .06 * (falls[0].h || 2), near * 4);
-      else roar.set(k === 'river' ? .06 : 0, 40);
+    step(dt, s, yaw = 0, distance = 0) {
+      if (ended) return;
+      const c = context();
+      if (mix && c !== mix.c) silence();
+      if (!c) return;
+      mix ||= mixer(c, R);
+      if ((poll -= dt) <= 0) {
+        poll = .1;
+        mix.listen(s, yaw);
+      }
+      mix.startWater();
+      if ((wait -= dt) <= 0) {
+        wait = dripInterval(R, s, Math.random());
+        mix.play('drop', s, Math.random() * 1.5 - .75, .074, .88 + .54 * Math.random());
+      }
+      // Only the movement made by control() counts, never a warp or a room rebase.
+      if (distance > 0 && dt > 0) {
+        const fast = distance > dt * 3;
+        path += distance;
+        const stride = fast ? .94 : .69;
+        if (path >= stride) {
+          path %= stride;
+          side *= -1;
+          mix.play(footing(R, s), s, side * .13, fast ? .17 : .12, 1 + .035 * side);
+        }
+      }
     },
-    stop: () => roar.stop(),
+    stop() {
+      ended = true;
+      globalThis.document?.removeEventListener?.('visibilitychange', hidden);
+      silence();
+    },
   };
 }

@@ -90,7 +90,7 @@ export async function enterCave({ K, cave, low, asleep, onStep, near, onLeave })
     if (k !== segment) shift(k);
     place();
     crew?.step(dt, c.s);
-    sound.step(dt, c.s);
+    sound.step(dt, c.s, s.camYaw, hypot(c.x - x, c.z - z));
     flight?.step(dt, c.s, asleep);
     onStep(room, dt);
     return true;

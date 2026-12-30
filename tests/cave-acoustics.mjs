@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import { planRoute } from '../public/caves/route.js';
+import { chamber, footing, waterAt, waterSources } from '../public/caves/acoustics.js';
+import { impulse, waterBuffer } from '../public/caves/samples.js';
+import { createCaveSound } from '../public/caves/sound.js';
+
+function audio() {
+  const live = new Set(), connected = new Set();
+  let writes = 0, bytes = 0, starts = 0;
+  const param = () => ({ setTargetAtTime(v) { assert(Number.isFinite(v)); writes++; } });
+  const node = () => ({
+    connect(next) { connected.add(this); return next; },
+    disconnect() { connected.delete(this); },
+  });
+  return {
+    state: 'running', currentTime: 0, live, connected, destination: {},
+    get writes() { return writes; }, get bytes() { return bytes; }, get starts() { return starts; },
+    createBuffer(ch, n, rate) {
+      assert.equal(ch, 1);
+      assert.equal(rate, 12000);
+      const a = new Float32Array(n);
+      bytes += a.byteLength;
+      return { getChannelData: () => a };
+    },
+    createBufferSource: () => ({
+      ...node(), playbackRate: param(),
+      start() { live.add(this); starts++; },
+      stop() { live.delete(this); },
+    }),
+    createGain: () => ({ ...node(), gain: param() }),
+    createStereoPanner: () => ({ ...node(), pan: param() }),
+    createBiquadFilter: () => ({ ...node(), frequency: param() }),
+  };
+}
+
+function finish(job) {
+  let r;
+  do r = job.next(); while (!r.done);
+  return r.value;
+}
+
+function samples() {
+  const c = audio(), loop = finish(waterBuffer(c)).getChannelData(0);
+  assert.deepEqual(loop, finish(waterBuffer(audio())).getChannelData(0));
+  assert(Math.abs(loop[0] - loop.at(-1)) < .35);
+  for (const kind of ['drop', 'gravel', 'deck', 'stair']) {
+    let length = 0;
+    for (const room of [0, 1, 2]) {
+      const a = finish(impulse(c, kind, room)).getChannelData(0);
+      assert(a.length > length);
+      length = a.length;
+      assert(a.every(v => Math.abs(v) < 1));
+      assert(a.some(v => Math.abs(v) > .1));
+      assert.equal(Math.abs(a[0]), 0);
+      assert(Math.abs(a.at(-1)) < .001);
+    }
+  }
+  assert(c.bytes < 256 * 1024);
+}
+
+export function checkAcoustics(caves) {
+  samples();
+  const surfaces = new Set(), halls = new Set();
+  for (const cave of caves) {
+    const R = planRoute(cave), falls = waterSources(R);
+    for (let s = 0; s < R.L; s += 2) {
+      surfaces.add(footing(R, s));
+      halls.add(chamber(R, s));
+      const yaw = R.yaw(s), a = waterAt(R, falls, s, yaw, {}), b = waterAt(R, falls, s, yaw + Math.PI, {});
+      assert(a.level >= 0 && a.level <= .29 && a.cutoff > 0);
+      assert(Math.abs(a.pan) <= .81 && Math.abs(a.pan + b.pan) < 1e-9);
+    }
+    for (const f of falls) {
+      assert(waterAt(R, falls, f.at, 0, {}).level > .1);
+    }
+  }
+  assert.deepEqual(surfaces, new Set(['deck', 'gravel', 'stair']));
+  assert.deepEqual(halls, new Set([0, 1, 2]));
+
+  const R = planRoute(caves.find(c => c.id === 'daegeum')), s = waterSources(R)[0].at;
+  const saved = [globalThis.__koopAC, globalThis.__koopSfx, globalThis.document];
+  const doc = new EventTarget(), c = audio();
+  globalThis.document = doc;
+  globalThis.__koopAC = c;
+  globalThis.__koopSfx = { on: false };
+  const pending = new Set();
+  const request = globalThis.requestIdleCallback, cancel = globalThis.cancelIdleCallback;
+  globalThis.requestIdleCallback = fn => { pending.add(fn); return fn; };
+  globalThis.cancelIdleCallback = fn => pending.delete(fn);
+  const sound = createCaveSound(R);
+  function warm() {
+    sound.step(.001, s);
+    assert.equal(pending.size, 1);
+    for (let i = 0; pending.size && i < 150; i++) {
+      const [task] = pending;
+      pending.delete(task);
+      task();
+    }
+    assert.equal(pending.size, 0);
+    sound.step(.001, s);
+  }
+  try {
+    sound.step(.1, s);
+    assert.equal(c.bytes, 0);
+    globalThis.__koopSfx.on = true;
+    warm();
+    assert.equal(c.live.size, 1);
+    const writes = c.writes;
+    for (let i = 0; i < 4; i++) sound.step(.1, s);
+    assert.equal(c.writes, writes);
+    assert.equal(c.starts, 1);
+    sound.step(.1, s, 0, .32);
+    sound.step(.1, s, 0, .32);
+    assert.equal(c.starts, 1);
+    sound.step(.1, s, 0, .32);
+    assert.equal(c.starts, 2);
+    doc.hidden = true;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(c.connected.size, 0);
+    assert.equal(c.live.size, 0);
+    doc.hidden = false;
+    warm();
+    const next = globalThis.__koopAC = audio();
+    warm();
+    assert.equal(c.live.size, 0);
+    assert.equal(next.live.size, 1);
+    for (let i = 0; i < 100; i++) sound.step(.1, s, 0, .36);
+    assert(next.live.size <= 6);
+    globalThis.__koopSfx.on = false;
+    sound.step(.01, s);
+    assert.equal(next.connected.size, 0);
+    globalThis.__koopSfx.on = true;
+    sound.step(.1, s);
+    sound.stop();
+    assert.equal(pending.size, 0);
+    sound.step(.1, s);
+    assert.equal(next.live.size, 0);
+    assert.equal(next.connected.size, 0);
+  } finally {
+    sound.stop();
+    globalThis.requestIdleCallback = request;
+    globalThis.cancelIdleCallback = cancel;
+    [globalThis.__koopAC, globalThis.__koopSfx, globalThis.document] = saved;
+  }
+}

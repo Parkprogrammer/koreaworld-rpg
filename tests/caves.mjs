@@ -1,5 +1,6 @@
 // Caves outside Seoul: every fact names its source, the plan adds up to the published figures, gates stand on the map, and the days of rest follow their rules.
 import assert from 'node:assert/strict';
+import { checkAcoustics } from './cave-acoustics.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { PLACES } from '../public/caves/places.js';
@@ -93,4 +94,5 @@ for (const c of baked) {
   }
 }
 for (const s of ['rest', 'flood', 'early', 'late', 'shut']) assert(en[closedText(s, [101, 1231, 9, 18])[0]]);
+checkAcoustics(baked);
 console.log(`caves: ${baked.length}, ${sum(baked, 'open')} m of trail`);
