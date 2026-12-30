@@ -66,6 +66,7 @@
 .regional-directory small { display: block; color: #c9d8e4; margin: 3px 0; }
 .regional-directory .md-actions button { flex: 1; }
 .regional-directory .md-actions button:first-child { background: #11635f; }
+#museum-directory .md-actions + button { margin-top: 8px; }
 dialog.regional-directory article { overflow-wrap: anywhere; }
 dialog.regional-directory .md-search::placeholder { color: #bbccde; opacity: 1; }
 dialog.regional-directory label:has(:disabled) { opacity: .6; cursor: default; }

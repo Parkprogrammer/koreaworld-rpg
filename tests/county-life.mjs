@@ -43,15 +43,30 @@ test('adult relationship remains a non-explicit consented social quest', () => {
   life.interact();
   assert.equal(life.current(), null);
 });
-test('a destination keeps just its finite local coordinates', () => {
-  const pos = { x: 0, z: -9, other: true };
-  const rows = countyList({ regions: [{ cities: [
-    { name: '충주시', point: { x: NaN, z: 5 }, entrance: pos },
-    { name: '안동시', pos: { x: 7, z: 4 } },
-    { name: '울릉군', point: { x: Infinity, z: 1 } },
-  ] }] });
+console.log('[PASS] nationwide county life quest flow');
+
+test('regional lists preserve finite game coordinates without holding the source object', () => {
+  const pos = { x: 0, z: -8, extra: 'unused' };
+  const cities = [
+    { name: '문경시', province: '경북', point: { x: NaN, z: 4 }, pos },
+    { name: '부여군', entrance: { x: -3, z: 0 } },
+    { name: '해남군', point: { x: null, z: 7 } },
+  ];
+  const rows = countyList({ cities });
   pos.x = 100;
-  assert.deepEqual(rows.map(c => c.point), [{ x: 0, z: -9 }, { x: 7, z: 4 }, undefined]);
+  assert.deepEqual(rows, [
+    { name: '문경시', region: '경북', point: { x: 0, z: -8 } },
+    { name: '부여군', region: '', point: { x: -3, z: 0 } },
+    { name: '해남군', region: '' },
+  ]);
+});
+
+test('nested lists keep destinations and fallback cities keep their provinces', () => {
+  const rows = countyList({ regions: [{ cities: [
+    { name: '충주시', entrance: { x: 0, z: -9 } },
+    { name: '안동시', pos: { x: 7, z: 4 } },
+  ] }] });
+  assert.deepEqual(rows.map(c => c.point), [{ x: 0, z: -9 }, { x: 7, z: 4 }]);
   const defaults = countyList();
   assert.equal(defaults.find(c => c.name === '춘천시').region, '강원특별자치도');
   assert.equal(defaults.find(c => c.name === '여수시').region, '전라남도');

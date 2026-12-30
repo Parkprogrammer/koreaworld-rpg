@@ -55,7 +55,9 @@ export function seatPlan(st,room,run,time,toast){
     // assigns the pilot remotely so both clients don't switch seats together.
     const stamp=st.airPilot?.seats===plan?-121:net.z;
     if(!earlier(rival.stamp,rival.peer.id,stamp,crew.id)){occupied.delete(mine);return;}
-    if(ground)release();
+    // A network update can beat the first movement frame after departure.
+    // Resolve that bid as in flight even if the stand is still attached.
+    if(ground && time.now()<run.at*1000)release();
     else {
       // Respect the selected class and seat kind. If the class is full,
       // a belted passenger still needs the nearest available seat.

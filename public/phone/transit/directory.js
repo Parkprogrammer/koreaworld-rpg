@@ -110,6 +110,9 @@ function category(stop, filter, hubs) {
   const { name } = stop;
   if (filter === 'rail') {
     if (!name.includes('역')) return null;
+    // A former station or a destination on a directional sign is not
+    // itself a rail transfer. A mapped station nearby can still qualify.
+    if (/^(?:(?:\(구\)|옛)[가-힣]+역|[^역]*역\s*방[면향])/.test(name)) return null;
     if (stationToken.test(name)) return 'rail';
     if (stationPair.test(name) && !/지역|구역|방역|해역|광역|무역|권역|유역|방면|^\(구\)|\(구[가-힣]{2,}역\)/.test(name)) return 'rail';
     // Keep bare bay numbers tied to a nearby station. A named gate,
@@ -274,6 +277,17 @@ function alternateSign(q) {
   return q.slice(0, start) + other[part[1]] + q.slice(start + part[1].length);
 }
 
+function alternateRank(value, alternate) {
+  const name = normalize(value);
+  if (name === alternate) return 2;
+  const start = name.indexOf(alternate);
+  if (start < 0) return 0;
+  const tail = name.slice(start + alternate.length);
+  if (alternate.endsWith('초교') && tail.startsWith('육')) return 0;
+  if (alternate.endsWith('apt') && /^[a-z]/.test(tail)) return 0;
+  return 1;
+}
+
 // Match platform codes, initials, local scripts and the displayed name.
 // Keep results bounded even for a one-character search on a small screen.
 export function findStops(pack, origin, query, names, match, filter, use, minute = 0, includeLine = false) {
@@ -313,6 +327,13 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
     const display = names(s);
     return display !== s && normalize(display) === q;
   };
+  // Save only matching signs already approved by the facility and role
+  // filters. Most searches need no extra list or second pass.
+  const spelling = filter && !line && alternateSign(q);
+  // A Hangul syllable survives case folding and whitespace removal.
+  // Skip normalizing unrelated platform signs on a failed lookup.
+  const syllable = spelling && /[가-힣]/.exec(spelling)?.[0];
+  let variants;
   const hits = closest(pack.stops, origin, (stop, position) => {
     if (role && index && !(index.flags[position] & role)) return false;
     const outside = nearby && !(nearby[position] & NEAR_HUB);
@@ -345,7 +366,9 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
     if (named && exact(stop.name)) return 3;
     if (alias && links?.some(alias)) return 2;
     if (named || (checkId && match(String(stop.id), q))) return 1;
-    return links?.some(h => (!filter || filter === h.kind) && matches(h.name)) ? 1 : 0;
+    if (links?.some(h => (!filter || filter === h.kind) && matches(h.name))) return 1;
+    if (spelling && (!syllable || stop.name.includes(syllable)) && alternateRank(stop.name, spelling)) (variants ??= []).push(stop);
+    return 0;
   }, 14);
   // Keep existing place results for e.g. 용두마을. A few public labels
   // (안좌두리, 동곡순환) have no corresponding sign or hub. An empty
@@ -362,20 +385,14 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
       return found;
     }
   }
-  // An exact service, platform code or existing place result takes priority.
-  // Do not search alternate spellings in IDs, routes or transfer links.
-  if (!hits.length && !line && !filter) {
-    const alternate = alternateSign(q);
+  // Exact service, platform code and place results take priority.
+  // Never expand a spelling in an ID, route name or facility link.
+  if (!hits.length && !line) {
+    if (variants) return closest(variants, origin, stop => alternateRank(stop.name, spelling), 14);
+    const alternate = !filter && alternateSign(q);
     if (alternate) return closest(pack.stops, origin, (stop, position) => {
       if (role && !(index.flags[position] & role)) return 0;
-      const name = normalize(stop.name);
-      if (name === alternate) return 2;
-      const start = name.indexOf(alternate);
-      if (start < 0) return 0;
-      const tail = name.slice(start + alternate.length);
-      if (alternate.endsWith('초교') && tail.startsWith('육')) return 0;
-      if (alternate.endsWith('apt') && /^[a-z]/.test(tail)) return 0;
-      return 1;
+      return alternateRank(stop.name, alternate);
     }, 14);
   }
   // Carry only a short label to the board. Never keep the per-stop flags

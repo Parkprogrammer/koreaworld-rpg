@@ -24,11 +24,11 @@ const listOf = data => {
     const n = textOf(x);
     if (n && /(?:시|군|구)$/.test(n) && !found.some(v => v.name === n)) {
       const county = { name: n, region: textOf(x.region ?? x.province ?? x.do) };
-      // Keep only a valid game-space position, never the input object.
       for (const p of [x.point, x.entrance, x.pos]) {
-        if (!Number.isFinite(p?.x) || !Number.isFinite(p.z)) continue;
-        county.point = { x: p.x, z: p.z };
-        break;
+        if (Number.isFinite(p?.x) && Number.isFinite(p?.z)) {
+          county.point = { x: p.x, z: p.z };
+          break;
+        }
       }
       found.push(county);
     }
@@ -85,7 +85,7 @@ export function createCountyLife({ g, data, toast, onLabel }) {
   const finish = () => {
     const got = points(state.kind);
     state.reward += got; state.chain += 1; state.stage = 'idle'; state.adult = state.adult || state.kind === 'romance' || state.kind === 'family';
-    save(); say(toast, `${target?.name || state.county}에서 ${label(state.kind)} 완료, 지역생활 포인트 +${got}`);
+    save(); say(toast, `${label(state.kind)} 완료, ${target?.name || state.county}, +${got} 지역생활 포인트`);
     g?.reward?.({ type: 'county-life', points: got, county: state.county, chain: state.chain });
     target = null;
   };
@@ -103,7 +103,7 @@ export function createCountyLife({ g, data, toast, onLabel }) {
   const step = dt => {
     if (!state || state.stage === 'idle') return;
     if (state.day !== day()) { state.day = day(); state.stage = 'travel'; save(); }
-    if (state.stage === 'travel') { state.stage = 'meet'; save(); say(toast, `${state.county}에 도착했습니다. 동행 NPC와 상호작용하세요.`); }
+    if (state.stage === 'travel') { state.stage = 'meet'; save(); say(toast, `${state.county} 도착, 동행 NPC와 상호작용하세요.`); }
     else if (state.stage === 'meet' && dt > 0 && g?.countyLifeAutoMeet) interact();
   };
   const restore = () => { const saved = safeRead(); if (saved?.version === 1) { state = saved; refresh(); say(toast, `${state.county || '시군 생활'} 저장본을 복원했습니다.`); return true; } return false; };

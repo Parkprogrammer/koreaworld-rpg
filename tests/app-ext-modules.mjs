@@ -1413,7 +1413,11 @@ for (const f of walk('public/app-ext')) {
       'district/scoped-units.js': ['../indexing.js'],
       'district/query.js': ['../abort.js', './scoped-units.js', '../indexing.js', '../lookup.js', '../place.js', './directory.js'],
       'district/directory.js': ['../abort.js', '../lookup.js', '../indexing.js'],
-      'district/guide.js': ['../place.js', './directory.js', './park-bus-guide.js', './rural-guide.js'],
+      'district/guide.js': ['../place.js', './directory.js', './park-bus-guide.js', './rural-guide.js', './village-guide.js'],
+      'district/village-guide.js': ['../../../lib/kr-holidays.js', '../lookup.js', './village-index.js', './village-service.js', './rural-service.js', './village-view.js'],
+      'district/village-index.js': [],
+      'district/village-service.js': [],
+      'district/village-view.js': ['./village-index.js', './rural-service.js'],
       'district/rural-guide.js': ['../abort.js', '../../../lib/kr-holidays.js', '../lookup.js', './rural-index.js', './rural-service.js', './rural-view.js'],
       'district/rural-index.js': [],
       'district/rural-service.js': [],
@@ -1424,10 +1428,10 @@ for (const f of walk('public/app-ext')) {
     };
     const file = f.slice('public/app-ext/regional/'.length);
     assert.deepEqual(imps, edges[file], f);
-    // Neither directory should fetch its schedule until its own control is used.
+    // Load the selected directory only after its control is used.
     if (file === 'district/guide.js') {
-      assert.deepEqual(imps.slice(staticCount), ['./park-bus-guide.js', './rural-guide.js'], f);
-    } else if (file.startsWith('district/rural-') || file.startsWith('district/park-bus-')) {
+      assert.deepEqual(imps.slice(staticCount), ['./park-bus-guide.js', './rural-guide.js', './village-guide.js'], f);
+    } else if (/^district\/(rural|village|park-bus)-/.test(file)) {
       assert.equal(staticCount, imps.length, f);
     }
     for (const spec of imps) assert.ok(fs.existsSync(new URL(spec, new URL('../' + f, import.meta.url))));
