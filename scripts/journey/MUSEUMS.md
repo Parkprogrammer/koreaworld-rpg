@@ -45,6 +45,27 @@ district from the SGIS boundary must agree with the map. Exclude shared
 pins. Keep Gwangju separate from Gwangju City in Gyeonggi and distinguish
 the boroughs of Gwangju from the counties of Jeonnam.
 
+## 전시관 주변 국가유산 / Heritage near museums
+
+9개 도에서 전시관을 고르고 주변 국가유산을 열면 같은 시군 안에서 직선거리 200 m 초과,
+5 km 이내인 곳을 찾습니다. 처음에는 유형마다 가장 가까운 한 곳을 보여줍니다.
+유형을 고르면 그 유형의 나머지 장소도 가까운 순으로 세 곳씩 볼 수 있습니다.
+발견 지점을 선택하면 게임에서 발견 기록을 남길 수 있는 곳만 표시합니다.
+실제 보행 거리나 입장 가능 여부는 확인하지 않습니다.
+
+134개 시군의 전시관 516곳에서 국가유산 연결 2,662건을 확인했습니다.
+이 중 67개 군의 전시관이 155곳입니다. 한 유산이 여러 전시관과 연결될 수 있습니다.
+
+In the nine provincial directories, open nearby heritage from a museum card.
+Results stay in the same municipality, over 200 m and up to 5 km away in a straight line.
+The first view shows the nearest example of each type. Select a type for all its matches,
+three per page in distance order. The discovery filter keeps only sites with an in-game
+discovery record available. Walking distance and admission are unverified.
+
+The current data connects 516 venues across 134 municipalities to nearby heritage,
+including 155 venues in 67 counties. The 2,662 links count each museum and site pair once.
+A site may appear for multiple museums.
+
 ## 자료 및 검증 / Sources and checks
 
 - [전국박물관미술관정보표준데이터 / Museum register](https://www.data.go.kr/data/15017323/standard.do),
@@ -111,7 +132,6 @@ node tests/museum-metros.mjs
 node tests/museum-facilities.mjs
 node tests/museum-pin-review.mjs
 node tests/museum-heritage.mjs
-node tests/museum-metros.mjs
 node scripts/regional-access/culture-build.mjs --check
 node tests/relay-culture.mjs
 ```
