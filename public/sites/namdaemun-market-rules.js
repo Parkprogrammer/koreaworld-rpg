@@ -28,10 +28,15 @@ export const KINDS = {
   glasses: ['👓', '안경', ['안경줄', 5000], ['돋보기', 10000], ['선글라스', 15000]],
   dolls: ['🎎', '한복 인형과 기념품', ['복주머니', 3000], ['부채', 5000], ['한복 인형', 15000]],
   camera: ['📷', '카메라', ['카메라 끈', 15000], ['필름 한 통', 18000], ['중고 필름 카메라', 120000]],
+  shoes: ['👞', '구두', ['구두 깔창', 3000], ['단화', 25000], ['가죽 구두', 45000]],
+  snack: ['🍢', '떡볶이와 어묵', ['떡볶이 한 접시', 5000], ['어묵 꼬치와 국물', 1500], ['모둠 튀김', 5000]],
+  toys: ['🪀', '장난감', ['말랑이 장난감', 2000], ['비눗방울 총', 5000], ['나무 블록', 12000]],
   scarf: ['🧣', '스카프', ['손수건', 2000], ['꽃무늬 스카프', 10000], ['겨울 목도리', 12000]],
 };
 /** sold only in its season: [kind, first month, last month, good, won] */
 export const SEASON = [['socks', 11, 2, '털장갑', 5000], ['socks', 6, 8, '팔토시', 3000], ['hats', 6, 8, '밀짚모자', 8000], ['heap', 6, 8, '냉장고 바지', 5000], ['scarf', 11, 2, '넥워머', 6000]];
+/** eaten at the counter, so never in the bag, and nobody haggles over a plate */
+export const EATEN = ['snack'];
 export const goodsOf = (kind, month) => [...KINDS[kind].slice(2), ...SEASON.filter(([k, a, b]) => k === kind && (a <= b ? month >= a && month <= b : month >= a || month <= b)).map(r => [r[3], r[4]])];
 /** wholesale at night: only children's clothes and racks, five of a kind at 6/10 of the price, no haggling */
 export const BULK = { kinds: ['kids', 'rack'], n: 5, rate: .6 };
