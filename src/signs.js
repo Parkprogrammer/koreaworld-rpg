@@ -789,20 +789,10 @@ export function* planSignsGen(shops, ctx) {
   // The windows of a shop wall are equal parts of it. A board belongs over its own window: shops that share one stand side by side in it,
   // and none runs across the pillar into the next shop. Modelled buildings and brands keep what was fitted to them.
   const bays = f => Mmax(1, uv && Mrd(uv[f[18] * 2 + 2]) - Mrd(uv[f[18] * 2]) || Mrd(f[10] / 4.5)), walls = new Map();
-  const fronts = new Map(), street = [];
   for (let i = fixed; i < placed.length; i++) {
-    const it = placed[i], f = it[0], fl = it[6], name = it[8], plain = fl === 1 && ctx.plain?.(f[11]);
-    // Only a continuous ground-floor wall shares brackets. Window bays,
-    // upper floors and measured mounts have their own clearance.
-    const shared = fl === 1 && !f[12] && f[19] === undefined && f[20] === undefined;
-    if (shared && !plain) putG(fronts, f, it);
-    // Fit known models first. Without a model index, every frontage
-    // keeps the place of its first tenant, including single boards.
-    else if (ctx.plain) street.push(it);
-    else fronts.set(it, [it]);
-    if (fl === 1 && f[12] && !f[11].glassLobby && f[19] === undefined && f[20] === undefined && !BRAND_STYLE[name] && plain) putG(walls, f, it);
+    const it = placed[i], f = it[0], fl = it[6], name = it[8];
+    if (fl === 1 && f[12] && !f[11].glassLobby && f[19] === undefined && f[20] === undefined && !BRAND_STYLE[name] && ctx.plain?.(f[11])) putG(walls, f, placed[i]);
   }
-  fronts.set(null, street);
   for (const [f, all] of walls) overWindows(f, all, bays(f), hitB);
 
   // Elsewhere a shop's board runs over most of its window (estimate), whatever the length of the name. Landmark walls and brands keep their size.
@@ -869,7 +859,7 @@ export function* planSignsGen(shops, ctx) {
     }
   }
   if (packed) ctx.rooms(packed, open, occupants);
-  const plan = yield* addSecondarySigns(placed, fronts, plq, pip, hitB, maxN, fixed, officeGlass, ctx.plain);
+  const plans = yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, ctx.plain);
   // Keep the original blade positions and budget. Move only a clear
   // board, with its final letter height and the neighbour's tray known.
   for (const [it, centre] of fitted) {
@@ -879,13 +869,26 @@ export function* planSignsGen(shops, ctx) {
       const x = f[0] + f[8] * (t + d), z = f[1] + f[9] * (t + d);
       return ctx.outsideModel?.(x, z) === false || hitB(x + f[6] * .25, z + f[7] * .25, f[11], lo);
     })) continue;
-    if (plan.some(q => q !== it && q[0] === f && Mabs(q[1] - t) < q[2] + w + .05 && q[4] < hi + .05 && q[5] > lo - .05)) continue;
+    if (plans.some(q => q !== it && q[0] === f && Mabs(q[1] - t) < q[2] + w + .05 && q[4] < hi + .05 && q[5] > lo - .05)) continue;
     // Aligning the board to a new window grid must not move the tenant
     // across the 7 m interaction limit or reorder doors on the same wall.
     if (f[11].shopHead != null && it[4] !== lo) it.entryY = it[4];
     it[4] = lo; it[5] = hi;
   }
-  return plan;
+  // The two-storey glazed front on Gunam-ro carries one white wordmark.
+  // Match the surveyed face only, leaving names on the map untouched.
+  for (const it of plans) {
+    if (it[8] !== '오설록 해운대점' || it[6] !== 1) continue;
+    const f = it[0];
+    if (Mabs(f[0] - 192606.7) > .5 || Mabs(f[1] - 266906.6) > .5 ||
+        Mabs(f[10] - 7.04) > .2 || f[5] - f[2] < 7.1) continue;
+    it[1] = f[10] / 2; it[2] = 1.64; it[3] = .6;
+    it[4] = f[2] + 6.16; it[5] = f[2] + 6.76;
+    it[8] = 'OSULLOC'; it[10] = ['#282d32', '#ffffff'];
+    it[12] = it[13] = 0;
+    return plans.filter(p => p[0] !== f || p[6] !== 5 || p[8] !== '오설록 해운대점');
+  }
+  return plans;
 }
 
 function bladeBottom(f, y, h) {
@@ -908,7 +911,7 @@ export function shopFrontInfo(it, x, z) {
   return row;
 }
 
-function* addSecondarySigns(placed, fronts, plq, pip, hitB, maxN, fixed, officeGlass, plain) {
+function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, plain) {
   // 3.5) 건물 명판(fl 7): 1층 출입구 위 높이(바닥 +2.3m)에 작게. 상가 없는 벽 우선, 같은 벽 1층 간판과 겹치지 않게
   const extra = [];
   for (const [sc, name] of plq) {
@@ -929,17 +932,26 @@ function* addSecondarySigns(placed, fronts, plq, pip, hitB, maxN, fixed, officeG
   // 4) 돌출 세로 간판(fl 5): 실제 서울 골목처럼 가게 옆 2층 높이 외벽에 직각으로 매단 세로 판. 상호가 실제 상가 자료일 때만
   // 돌출,꼭대기 간판은 벽 간판 상한(maxN) 밖 별도 몫(maxN의 1/4): 상가가 많은 청크에서도 실제 서울처럼 세로 간판이 남게
   const vMax = Mmin((placed.length * .4) | 0, (maxN * .22) | 0);
-  // The measured signs are outside this list. Never reorder the room slots.
-  let end = extra.length + vMax, seen = 0;
-  blades: for (const tenants of fronts.values()) for (const row of tenants) {
-    if (extra.length >= end) break blades;
-    if (!(seen++ & 63)) yield;
-    const f = row[0], yT = row[5], fl = row[6], cat = row[7], name = row[8];
+  // Ssamzigil has a fitted gallery. Keep tenants on its street face
+  // together when allocating the limited number of projecting signs.
+  // Their source records occur in two groups separated by other blocks.
+  let candidates = placed;
+  if (placed.length > vMax && Mabs(placed[0][0][0] - 601.6) < 550 && Mabs(placed[0][0][1] + 865.4) < 550) {
+    const gallery = placed.find(it => Mabs(it[0][0] - 601.6) < .02 && Mabs(it[0][1] + 865.4) < .02);
+    if (gallery) {
+      const rest = placed.slice(fixed);
+      candidates = placed.slice(0, fixed).concat(rest.filter(it => it[0] === gallery[0]), rest.filter(it => it[0] !== gallery[0]));
+    }
+  }
+  // No inferred vertical or rooftop copies for known placements.
+  for (let i = fixed, e0 = extra.length; i < placed.length && extra.length - e0 < vMax; i++) {
+    if (!(i & 63)) yield;
+    const row = candidates[i], f = row[0], yT = row[5], fl = row[6], cat = row[7], name = row[8];
     const t = row[11][0], hw = row[11][1], n = signLength(name);
     // A small square or round box beside the board, 3 m or more over the pavement and within 1 m of the wall (Seoul's sign rules).
     // Five shops in eight have one (estimate), and then no tall blade. Modelled buildings (see glassRule) keep the blades fitted to them.
     if (fl === 1 && f[12] && (pharmacy(cat, name) || POLE.test(name) || (hashStr(name) >>> 9) % 8 < 5) && !f[11].glassLobby && f[19] === undefined && faced && !BRAND_STYLE[name] && (tradeOf(name) || n > 1 && n < 9) && plain?.(f[11])) {
-      const vs = f[16] || (f[16] = []), s = [.56, .66, .76, .82][(hashStr(name) >>> 5) % 4], y0 = Mmax(f[3] + .12, f[2] + 3.1, row[5] + .06);
+      const b = row, vs = f[16] || (f[16] = []), s = [.56, .66, .76, .82][(hashStr(name) >>> 5) % 4], y0 = Mmax(f[3] + .12, f[2] + 3.1, b[5] + .06);
       for (const te of [t + hw - .1, t - hw + .1]) {
         const x = f[0] + f[8] * te, z = f[1] + f[9] * te;
         if (te < .64 || te > f[10] - .64 || f[5] < y0 + s + .5 || vs.some(v => Mabs(v - te) < 1.2) || hitB(x + f[6] * 1.1, z + f[7] * 1.1, f[11], y0) || !pip(x - f[6] * .18, z - f[7] * .18, f[11].pts)) continue;
@@ -949,7 +961,7 @@ function* addSecondarySigns(placed, fronts, plq, pip, hitB, maxN, fixed, officeG
       continue;
     }
     if (n < 2 || n > 7 || /[A-Za-z0-9]{3}| /.test(name) || (hashStr(name) & 3) === 3) continue;
-    if (officeGlass(f)) { end--; continue; } // its share does not go to other walls
+    if (officeGlass(f)) { e0--; continue; } // its share does not go to other walls
     const L = f[10], vs = f[16] || (f[16] = []), vc = f[17] || (f[17] = []);
     let vh = n * blade(f, name)[0] + .3, y0 = bladeBottom(f, (fl >= 2 ? yT : f[3]) + (cutBlade(f) ? .25 + (hashStr(name) >>> 20) % 5 * .2 : .45), vh), y1 = y0 + vh;
     // 실제 서울 상가 건물처럼 위층 세입자 세로 간판은 같은 모서리 기둥에 층층이 쌓음
@@ -1113,6 +1125,7 @@ const leaning = name => (mix(name) >>> 11) % (/폰|통신|모터스|카센|타�
 function signStyle(it) {
   const [f, , , , , , fl, cat, name] = it, br = it[10] || BRAND_STYLE[name];
   // 건물 명판: 짙은 석재,금속 판에 황동 글자, 밤에도 거의 안 빛남
+  if (name === 'OSULLOC' && it[10] && fl === 1) return { style: 'bar', face: '#ffffff' };
   if (fl === 7) return { style: 'halo', bg: '#45484d', face: '#ead7a0', accent: '#45484d' };
   if (fl === 6) return { style: 'bar', face: br ? (parseInt(br[0].slice(1, 3), 16) > 200 ? br[1] : br[0]) : '#f8f6f0' };
   if (br) return { style: 'panel', bg: br[0], face: br[1], accent: br[1], sp: br[2] };

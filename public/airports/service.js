@@ -337,7 +337,9 @@ export function passengerTrip(st,field,t,run,toast,time=clock,spot,booking,bagTa
   // avatar crossing hundreds of network cells at cruising speed.
   const room=flightRoom(field,t,run);
   const seats=booking??seatPlan(st,room,run,time,toast), net=seats.net;
-  seats.depart(spot||{x:.4,z:17});
+  // The boarding stand already settled a transferred plan against its
+  // departure snapshot. Only a new in-flight plan needs an initial seat.
+  if(!booking)seats.depart(spot||{x:.4,z:17});
   const route=itinerary(field,t,run.dest,run),ticket=st.tpFrom;
   // Only a boarding passenger transfers a bag. Hub check-in already owns
   // its pass. Regional walk-ups must not inherit an earlier trip's tag.

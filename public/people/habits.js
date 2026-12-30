@@ -106,7 +106,11 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         // is a new request; `hold` keeps it up until a.act changes, `two` says that it takes both hands.
         // `at` gives the place in the world that the hands go to.
         const wish = c.act; if (wish?.at) (wish.arg ||= {}).point = near(wish.at());
-        if (wish?.hold) keep('act', wish.name, wish.two ? 'both' : wish.side || 'R', { need: wish.need, colour: wish.colour, arg: wish.arg });
+        if (wish?.hold) {
+          const options = { need: wish.need, colour: wish.colour, arg: wish.arg };
+          if (wish.two && wish.side) options.side = wish.side;
+          keep('act', wish.name, wish.two ? 'both' : wish.side || 'R', options);
+        }
         else if (wish && wish !== asked) { const side = wish.side || pick() || 'R'; acts.start(wish.name, { key: 'act', side, need: wish.need, arg: wish.arg, t: 0 }); if (wish.two) free.L = free.R = false; else free[side] = false; }
         asked = wish;
         // telephones; put away while somebody plays a part in a scene

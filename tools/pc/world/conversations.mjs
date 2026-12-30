@@ -274,6 +274,19 @@ export function installConversations({origin,budget,cues}) {
               s.held.get(asker)===asker.st && s.held.get(guide)===guide.st && paired(asker,guide,1.65))
             cast.get(guide).asker=asker;
         }
+        // Face the phone being held up in this scene, even when a
+        // selfie mark is just a point in space. A bystander cannot
+        // become the photographer when either actor leaves view.
+        if ((s.kind==='photo' || s.kind==='selfie') && s.held) {
+          const [owner,friend,camera]=s.cast,self=s.kind==='selfie',lens=self?owner:camera;
+          if (lens?.act?.name===s.kind && available(lens)===2 && paired(owner,friend,1) &&
+              s.cast.every(a=>a.st?.scene===s.kind && s.held.get(a)===a.st) &&
+              (self || (owner.st.peer===camera && friend.st.peer===camera &&
+                paired(owner,camera,4.5) && paired(friend,camera,4.5)))) {
+            const a=cast.get(owner),b=cast.get(friend);
+            a.lens=b.lens=lens;a.partner=friend;b.partner=owner;
+          }
+        }
         let speaker,age=Infinity;
         for (const a of s.cast) {
           const elapsed=scenes.speechAge(a);
@@ -447,7 +460,7 @@ export function installConversations({origin,budget,cues}) {
             // Between taking the shot and giving the phone back, keep
             // holding it and signal with the other hand.
             if (name==='photo' || name==='selfie' || name==='text')
-              last.holding=st.scene==='selfie'?-1:1;
+              last.holding=st.scene==='selfie'?(act.side?side:last.holding || -1):1;
             if (last.holding && name==='thumb_up') side=-1;
           }
           // The photographer borrows the phone, then gives it back. Both
@@ -656,6 +669,25 @@ export function installConversations({origin,budget,cues}) {
           if (friendly) {
             if (name==='high_five' || name==='wave' || name==='wave_small' || name==='hug' ||
                 name==='v_sign' || name==='big_heart' || name==='thumb_up') joy=.34*envelope(s,cues[name][1],.3);
+            if (row.lens && !a.gaitMode && !row.partner.gaitMode) {
+              // Estimated phone centre at arm's length. Turn the eyes
+              // before smiling. Look across as the hearts go up, then
+              // back at the lens in time for the second picture.
+              const lens=row.lens,self=st.scene==='selfie',shot=t-requests.get(lens.act);
+              const dx=self?(lens.act.side==='L'?.25:-.25):0,dz=self?.49:.41;
+              const x=lens.x-a.x+dx*Math.cos(lens.yaw)+dz*Math.sin(lens.yaw);
+              const z=lens.z-a.z-dx*Math.sin(lens.yaw)+dz*Math.cos(lens.yaw);
+              const aim=Math.atan2(x,z)-a.yaw,angle=Math.atan2(Math.sin(aim),Math.cos(aim));
+              const k=rise((shot-.22-seed*.18)/.48);
+              if (Math.abs(angle)<1.1) {
+                const across=name==='big_heart'?beat(s,.02+seed*.2,.97):0;
+                const b=row.partner;
+                const sign=(b.x-a.x)*Math.cos(a.yaw)>(b.z-a.z)*Math.sin(a.yaw)?1:-1;
+                yaw+=(clamp(angle+sign*.39*across,-.72,.72)-face[1]-yaw)*k;
+                joy=Math.max(joy,.42*rise((shot-.47-seed*.37)/.58));
+                brow=Math.max(brow,.22*beat(shot,.35+seed*.31,.82));
+              }
+            }
             if (name==='laugh') joy=.48*envelope(s,cues.laugh[1],.36);
             else if (other?.name==='laugh') joy=Math.max(joy,.4*beat(heard,.18+seed*.17,1.65));
           }

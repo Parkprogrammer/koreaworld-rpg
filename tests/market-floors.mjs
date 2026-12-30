@@ -66,3 +66,13 @@ for (const { id, w, line } of LANES) {
   // one street crosses Mangwon market
   assert.ok(all - paved - open <= (id === 'mangwon' ? 5 : 0), id + ' has asphalt or a kerb in its floor');
 }
+
+// The same urban path renderer crosses the east square of Seoul Station.
+// The granite already drawn there needs no extra ribbon. Keep the two
+// drop-off lanes, the short pedestrian link between them and its far end.
+const station = await near(-2, 2);
+for (const [x,z] of [[-566,1312],[-561,1299],[-549,1298.6],[-536,1298.3],[-531,1298]]) {
+  assert.equal(top(station,x,z), null, 'footpath over station paving at ' + [x,z]);
+}
+for (const x of [-527.4, -519.7]) assert.equal(top(station,x,1298), 0, 'station pickup road');
+for (const x of [-524, -507]) assert.ok(top(station,x,1298) > 0, 'station crossing');

@@ -256,7 +256,31 @@ export function mk(I, b, h) {
     const cycle = new Map((ways || []).filter(r => r.c === 7 && r.w > 2.95 && r.w < 3.15).flatMap(r => r.pts.map(p => [p, r.w])));
     const cycleWidth = P => cycle.size && cycle.get(P.find(p => cycle.has(p)));
     const walks = (P, dy, u) => u ? u === 2 ? [] : [Object.assign(P, { p: ROYAL })] : besideRoad(P, nearby, dist, dy, forks?.marks?.station?.corridor, estate.has(P[0]));
-    f.fw = ways && nearby ? (P, dy, u) => !u && cycleWidth(P) ? [Object.assign(P, { p: [ASPHALT, .25 + cycleWidth(P) / 50] })] : walks(P, dy, u) : undefined;
+    f.fw = ways && nearby ? (P, dy, u) => {
+      if (!u && cycleWidth(P)) return [Object.assign(P, { p: [ASPHALT, .25 + cycleWidth(P) / 50] })];
+      // Seoul Station east square. The building apron and granite ground
+      // already cover these three walking links. A second, softer footpath
+      // at a slightly different height broke through them in triangles.
+      // Match both ends and trim only the paint, never the pedestrian graph.
+      if (ch.tx === -2 && ch.tz === 2 && !u && dy?.[0] == null) {
+        const a = P[0], b = P.at(-1);
+        if (near(a,-561.3,1299) && near(b,-569.4,1321.5)) return [];
+        if (near(a,-536,1298.3)) {
+          if (near(b,-561.3,1299)) return [];
+          if (near(b,-499.2,1297.4)) {
+            const i = P.findIndex(p => p[0] >= -530);
+            if (i > 0) {
+              // Western edge of the 5.2 m drop-off lane centred at -527.4.
+              const [x,z] = P[i-1], [x1,z1] = P[i];
+              const end = P.slice(i);
+              if (x1 > -530) end.unshift([-530, z + (z1-z)*(-530-x)/(x1-x)]);
+              return [end];
+            }
+          }
+        }
+      }
+      return walks(P, dy, u);
+    } : undefined;
     // OSM 226702950. The old Sorae bridge carries the path above
     // the sea. Keep its route and both dry approaches in roadSegs.
     if (f.fw && ch.tx===-43 && ch.tz===37) {
