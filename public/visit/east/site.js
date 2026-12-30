@@ -108,10 +108,13 @@ export function createSite(K, site) {
     const st = G().streamer, f = Math.floor, r = site.r; if (!st?.collider?.extra || !st.roadsOfChunk) return false;
     for (let a = f((ax - r) / 500); a <= f((ax + r) / 500); a++) for (let b = f((az - r) / 500); b <= f((az + r) / 500); b++) {
       if (st.roadsOfChunk(a, b, true) !== null) continue;
-      // Lite can keep a neighbour at mid detail after travel. Only an
-      // explicit arrival can use it, with local roads and terrain ready.
+      // A lite client may never promote all four tiles at a corner.
+      // Stations also build for a walker on the approach. This does
+      // not enable a remote fare or the app's quick boarding prompt.
+      if (!globalThis.__koopLean || !K.onFoot()) return false;
       const trip = G().st.activityTrip, { x, z } = S.P;
-      if (!globalThis.__koopLean || trip?.id !== K.place.id || !trip.close() || !K.onFoot() ||
+      const walkIn = site.walkIn && S.far <= r;
+      if ((!walkIn && (trip?.id !== K.place.id || !trip.close())) ||
         st.roadsOfChunk(f(x / 500), f(z / 500), true) === null || !st.groundReady?.(x, z) ||
         !st.isChunkLoaded?.(a, b) || !st.groundReady?.(a * 500 + 250, b * 500 + 250)) return false;
     }

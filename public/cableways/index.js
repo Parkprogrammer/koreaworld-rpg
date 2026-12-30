@@ -30,7 +30,7 @@ export function create(K, line) {
   let built = 0;
   const S = createSite(K, {
     choice: '케이블카 승차권 선택', keepOffer: true,
-    at, r: 60, seen: O.length + 2600, phase: () => version,
+    at, r: 60, walkIn: true, seen: O.length + 2600, phase: () => version,
     *build(S, shapes) {
       built = version;
       O.plan(); C ||= createCycle(line, O.legs.map(l => l.length)); if (!T) T = Date.now() / 1000; yield;

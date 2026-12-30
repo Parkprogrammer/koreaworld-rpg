@@ -2,7 +2,7 @@
 // planned towers, and a ride in a world without a page.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { visit, wet, inBuilding } from './helpers/east-world.mjs';
+import { visit, wet, inBuilding, onRoad } from './helpers/east-world.mjs';
 import { near } from '../scripts/lib/korea-cells.mjs';
 import { xz } from '../public/visit/places.js';
 import { CABLEWAYS } from '../public/cableways/list.js';
@@ -224,6 +224,56 @@ for (const l of D.lines) { const W = await visit('cable-' + l.id, load1(l.id), .
   W.G.npc.life.n.uuid = 'a'; W.offers()[0].run();
   assert.ok(st.seat); assert.equal(W.P.tickets.now.left, 1); assert.equal(won - W.won, 16000);
   W.P.dispose();
+}
+// On the smallest streaming radius some stations straddle four chunks.
+// A walk from outside the district gets no forced near tiles from a jump.
+{
+  const low = read('streamer-shaders.json').ui.lods.low, was = globalThis.__koopLean;
+  try {
+    for (const [id, i] of [['samaksan', 0], ['imjingak', 0], ['yeosu', 1], ['jebudo', 0]]) {
+      const w = await visit('cable-' + id, load1(id), ...line(id).ends[i].at);
+      const { G, P, pos } = w, { streamer } = G, { x, z } = pos;
+      const dist = (a, b) => Math.hypot(a * 500 + 250 - pos.x, b * 500 + 250 - pos.z);
+      let present = false, ground = false, local = false, foot = false;
+      // The Samaksan road reaches out of its own tile and retains near detail.
+      const near = (a, b) => dist(a, b) <= low.nearR * .62 || id === 'samaksan' && a === 126 && b === -67;
+      streamer.roadsOfChunk = (a, b) => local && near(a, b) ? [] : null;
+      streamer.isChunkLoaded = (a, b) => present && dist(a, b) <= low.midR * .62;
+      streamer.groundReady = () => ground;
+      w.K.onFoot = () => foot;
+      globalThis.__koopLean = 2;
+      w.set(2027, 6, 1, 12).run(1);
+      assert.ok(!P.on);
+      foot = true; local = true; ground = true;
+      w.run(.7); assert.ok(!P.on, 'missing adjacent tile');
+      present = true; ground = false;
+      w.run(.7); assert.ok(!P.on, 'missing ground');
+      ground = true; local = false;
+      w.run(.7); assert.ok(!P.on, 'no local roads');
+      local = true; foot = false;
+      w.run(.7); assert.ok(!P.on, 'not on foot');
+      foot = true; globalThis.__koopLean = 0;
+      w.run(.7); assert.ok(!P.on, 'ordinary detail still waits');
+      globalThis.__koopLean = 2;
+      w.go(x + 100, z).run(.7); assert.ok(!P.on, 'no early build from afar');
+      w.go(x, z).run(3);
+      assert.ok(P.on, id + ' opens to a walker');
+      assert.ok(!w.offers().length, 'no remote sale');
+      const gate = P.gate(i);
+      assert.ok(!wet(gate.x, gate.z) && !inBuilding(gate.x, gate.z, .3) && !onRoad(gate.x, gate.z), id + ' dry gate');
+      w.go(gate.x, gate.z).run(.8);
+      const first = w.offers()[0], balance = w.won;
+      assert.ok(first && !first.quick && first.label.includes('왕복 표 사기'), id);
+      await first.run();
+      assert.ok(P.tickets.now && !P.waiting && !P.me, 'ordinary fare, no automatic boarding');
+      assert.equal(balance - w.won, line(id).fare[0]);
+      P.dispose();
+      assert.equal(w.shown.size, 0);
+    }
+  } finally {
+    if (was === undefined) delete globalThis.__koopLean;
+    else globalThis.__koopLean = was;
+  }
 }
 // A visit can wake on one side of the bay and still be waiting for its
 // first near road tile when we pick the app pin on the opposite shore.
