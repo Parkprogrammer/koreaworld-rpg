@@ -1,4 +1,5 @@
 // Shopping streets outside Seoul whose walls and shop fronts follow the real street. Files: data/<name>/<area>.json (walls), data/<name>/fronts/<name>-<area>.json (fronts).
+import * as jeongja from '../jeongja/areas.mjs';
 import * as dongseongno from '../dongseongno/areas.mjs';
 import * as seomyeon from '../seomyeon/areas.mjs';
 import * as ingye from '../ingye/areas.mjs';
@@ -8,3 +9,5 @@ export function placeOf(x, z) {
   for (const [name, p] of Object.entries(PLACES)) { const area = p.areaOf(x, z); if (area) return { name, area }; }
   return null;
 }
+
+PLACES.jeongja = jeongja;
