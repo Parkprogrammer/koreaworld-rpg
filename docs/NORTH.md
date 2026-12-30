@@ -1065,6 +1065,12 @@ Search for **Morning at Hyoksin Station, Pyongyang**. Look up from the pavement 
 
 On dry mornings outside winter, twelve people wave small red flags from 06:45 to 08:45. Look for short sleeves and white shoes in summer. The gestures and hours are an interpretation of the [street photographs](NORTH_PHOTOS.md#hyoksin-morning). The walk ends at the inner doors.
 
+### 강계 장자강의 겨울 빙판 / Winter skating on the Jangja River in Kanggye
+
+**강계 장자강 선착장 (위치 추정)**에서 인풍원을 등지고 식당 배 옆으로 난 넓은 계단을 내려간다. 나무에 잎이 없고 강 표면에 얼음이 가득 찬 날만 코스가 열린다. 비가 오면 치운다. 게임 시각 오전 9시부터 오후 4시 30분 전까지 난간에 서서 안쪽과 바깥쪽 선수의 보폭과 기울기를 비교할 수 있다. 기기에서 동작 줄이기를 켜면 자세가 멈춘다. [위치와 계절의 근거](NORTH_PHOTOS.md#jangja-skating)
+
+At **Jangja River Landing, Kanggye (approximate location)**, take the steps down beside the restaurant boat. When the trees are bare and the river surface is covered in ice, look for two small pennants. Rain clears the course. From 09:00 until 16:30 game time, watch the six skaters from the rail. Compare their stride and lean on the inner and outer curves. Reduced motion holds the poses still. [Evidence for the season and location](NORTH_PHOTOS.md#jangja-skating)
+
 ### 강계 장자강 선착장 (위치 추정) / Jangja River Landing, Kanggye (approximate location)
 
 **강계 장자강 선착장 (위치 추정)**을 검색하면 인풍원 아래의 강변 산책로가 나온다. 벤치 옆 난간이 끊긴 곳에서 계단을 내려가면 강에 뜬 식당이 보인다. 다리 두 곳 중 한 곳으로 들어가 맞은편 창가까지 걸어가 보자.

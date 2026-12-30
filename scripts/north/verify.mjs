@@ -4842,6 +4842,45 @@ for(const p of heritage) {
   displayHour=saved;
 }
 
+// Loading the quay alone never creates ice. A cold day adds a floor
+// under the skaters. Thawing and evicting the tile both remove it.
+{
+  const game=globalThis.__game,saved=displayHour,weather=game.weather;
+  const name='KP Jangja winter',current=()=>scene.getObjectByName(name);
+  const [x,z]=world(jangja,-24.9,64.11),pos={x,z};
+  const step=()=>local.deck(...world(jangja,-51,105));
+  try{
+    game.weather={lakeIce:1,mode:'clear'};
+    displayHour=15;
+    for(let i=0;i<2;i++){
+      await local.prime(x,z,collider);
+      local.update(pos,new Map(),collider,()=>({k:'summer'}));
+      local.vehicles.frame(50,pos);
+      assert.ok(!current()&&step()==null);
+      local.update(pos,new Map(),collider,()=>({k:'bare'}));
+      local.vehicles.frame(170,pos);
+      // The scene, including its floor, arrives after the winter import.
+      const end=performance.now()+8000;
+      while(!current()&&performance.now()<end)await new Promise(r=>setTimeout(r,16));
+      local.vehicles.frame(405,pos);
+      const ice=current();
+      assert.ok(ice&&Math.abs(step()-276.047)<.0001);
+      assert.equal(ice.geometry.drawRange.count,ice.geometry.index.count);
+      if(i===0){
+        game.weather.lakeIce=.76;
+        local.vehicles.frame(1671,pos);
+        assert.ok(!ice.parent&&!current()&&step()==null);
+        game.weather.lakeIce=1;
+      }
+      await local.prime(0,0,collider);
+      assert.ok(!ice.parent&&!current()&&step()==null);
+    }
+  }finally{
+    if(weather===undefined)delete game.weather;else game.weather=weather;
+    displayHour=saved;
+  }
+}
+
 // Reload the landing, including its treads and hours.
 {
   const {x,z,angle}=jangja,r=angle*Math.PI/180;
