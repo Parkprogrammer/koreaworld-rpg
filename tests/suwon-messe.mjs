@@ -11,9 +11,14 @@ tiles.around(x,z);
 const roads=tiles.segsNear(x,z,203);
 assert.ok(roads.length>0);
 const pads=JSON.parse(readFileSync('public/data/korea-atlas.json')).cfg.pads;
+const bench=26*105+71,verge=new Set();
 const entry=27*105+72,forecourt=new Set(),other=new Set();
 for(const [tx,tz,p,cells]of pads){
   if(tx!==1||tz!==33)continue;
+  if(p===bench){
+    for(const [offset]of cells)verge.add(p+offset);
+    continue;
+  }
   for(const [offset]of [[0],...cells])(p===entry?forecourt:other).add(p+offset);
 }
 assert.equal(forecourt.size,177);
@@ -22,6 +27,36 @@ for(const k of forecourt){
   const a=1000+(k%105-2)*10,d=33000+(Math.floor(k/105)-2)*10;
   for(const [u,v,s,t,w]of roads)
     assert.ok(tiles.segP(a,d,u,v,s,t)[0]>w+Math.SQRT2*10,'terrain vertex influences road');
+}
+// The separate cut at the roadside is closer to the kerb. It can
+// lower the outer shoulder draped over it, but none of the affected
+// triangles reaches the centre line, even on a diagonal.
+const bank=[[78,25,1],[79,27,2.1],[79,28,3.5]];
+assert.ok(forecourt.has(bench));
+assert.deepEqual(verge,new Set(bank.map(([i,j])=>j*105+i)),'clipped corner');
+for(const k of verge){
+  assert.ok(!forecourt.has(k)&&!other.has(k));
+  const a=1000+(k%105-2)*10,d=33000+(Math.floor(k/105)-2)*10;
+  for(const [u,v,s,t,w]of roads){
+    const gap=tiles.segP(a,d,u,v,s,t)[0];
+    assert.ok(gap>w+9&&gap>Math.SQRT2*10+2,'verge reaches centre line');
+  }
+}
+// Repeat the cut on the steep bank, low ground and missing DEM.
+// The datum must come from the level apron on both passes.
+for(const [rise,offline]of [[7,false],[.1,false],[7,true]]){
+  const ground=new Float64Array(105*105).fill(35+rise);
+  const cover=new Uint8Array(ground.length),mask=new Uint8Array(ground.length);
+  ground[entry]=35;
+  mask.fill(offline?1:0);
+  for(let pass=0;pass<2;pass++){
+    terracePads(1,33,ground,cover,mask,pads);
+    for(const [i,j,h]of bank){
+      const expected=35+(offline?rise:Math.min(rise,h));
+      assert.ok(Math.abs(ground[105*j+i]-expected)<.001,'verge elevation at '+[i,j]);
+    }
+    assert.equal(ground[28*105+80],35+rise,'adjacent bank');
+  }
 }
 for(const [base,offline]of [[35,false],[35.3,false],[40.2,true]]){
   const ground=new Float64Array(105*105).fill(base);

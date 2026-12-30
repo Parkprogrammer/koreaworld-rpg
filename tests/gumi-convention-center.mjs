@@ -41,7 +41,7 @@ await checkCivic({
   entry:toLocal(-4,43,ry),hidden:[8],clearance:24,pathClearance:18,
   meshClearance:15,excludeYards:true,
   clearWalk:[[-9.929,39.21,'정문'],[-49.392,7.914,'서문'],[49.624,7.914,'동문']],
-  check({wall,walk,roof,sight,dayBelow,nightBelow}){
+  check({wall,walk,roof,sight,dayBelow,nightBelow,nightAt}){
     // Check the visible surface under the canopy, including both
     // turns, the dark door mats and the break at the drainage grate.
     if(dayBelow){
@@ -184,6 +184,23 @@ await checkCivic({
           const edge=t+.377/2;
           path.push([u,edge-.042,y],[u,edge+.042,y-.16]);
           if(roof)roof(u,t,y,.016,y+.344);
+          if(nightAt&&(i===0||i===5||i===10)){
+            // Approach the recessed light from below. Walk back down
+            // and check that the same tread has a visible outer edge.
+            const side=u<0?[-60.414,-54.333]:[45.891,50.866];
+            const middle=nightBelow(u,t,y,.016,y+.344);
+            for(const x of side){
+              const lamp=nightAt(x,edge+.227,y-.078,x,edge,.02);
+              assert.ok(lamp[0]>215&&lamp[1]>159&&lamp[2]<153,'step light at '+[x,edge]);
+              const lip=nightBelow(x,edge-.023,y+.008,.006,y+.367);
+              assert.ok(lip[0]>57&&lip[0]>lip[1]&&lip[1]>lip[2],'lit stair edge');
+              assert.ok(middle[0]<.7*lip[0],'keep the middle of the tread darker');
+              if(i===10&&j<3){
+                const rest=nightBelow(x,edge+.51,y-.16,.016,y+.33);
+                assert.ok(rest[0]>55&&rest[1]>rest[2],'light on the next landing');
+              }
+            }
+          }
         }
       }
       walk([...path,[u,36.021,deck],[u,42.783,deck]]);

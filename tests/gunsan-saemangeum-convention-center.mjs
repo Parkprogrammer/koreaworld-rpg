@@ -35,7 +35,7 @@ await checkCivic({
   h:19.774,dem:2.6,fallback:4.1,hidden:[4,4],clearance:17,pathClearance:10,
   meshClearance:10,excludeYards:true,
   clearWalk:[[-7.416,38.547,'본관 현관'],[48.278,14.614,'연결 통로'],[50.611,55.874,'전시관 현관']],
-  check({wall,walk,roof,sight,nightBelow}){
+  check({wall,walk,roof,sight,nightBelow,nightImage}){
     wall(-11.038,45.393,plaza+.519,true);
     wall(-7.416,45.393,plaza+.519,false);
     wall(-45.438,13.71,2.478,false);
@@ -89,6 +89,26 @@ await checkCivic({
       assert.ok(r>g&&g>b&&b>23,'light on the apron below lamp '+i);
     }
     if(nightBelow){
+      // The plaza is seen at a grazing angle from the car park.
+      // Check both sides of the paving joints. A dark centre pixel
+      // can still pick up a window from a neighbouring mip texel.
+      const {data,width,height}=nightImage;
+      for(const u of [-18.73,-18.66,3.83,3.91])for(const v of [45.61,57.69,71.14,71.22]){
+        const {uv}=roof(u,v,plaza,.018,1.613);
+        for(const size of [1,2,4,8,16]){
+          // Each bilinear tap covers a block of source pixels.
+          // Check all four blocks at this level.
+          const x=Math.floor(uv.x*width/size-.5)*size;
+          const y=Math.floor(uv.y*height/size-.5)*size;
+          assert.ok(x>=0&&y>=0&&x+2*size<=width&&y+2*size<=height);
+          let peak=0;
+          for(let j=y;j<y+size*2;j++)for(let i=x;i<x+size*2;i++){
+            const p=4*(j*width+i);
+            peak=Math.max(peak,data[p],data[p+1],data[p+2]);
+          }
+          assert.ok(peak<=3,'light on unlit brick at '+[u,v]+' scale '+size);
+        }
+      }
       const [a,,c]=nightBelow(-45.665,13.717,deck,.013,1.613);
       assert.ok(a>c&&c>41,'light under the side door');
       for(const u of [40.847,45.56,50.273,54.986]){

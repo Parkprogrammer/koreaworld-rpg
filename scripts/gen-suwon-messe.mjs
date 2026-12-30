@@ -50,7 +50,13 @@ const low=6.493,course=8.118,eave=17.615;
       cells.push([k-entry,round(h*10)]);
     }
   }
-  writeLandmarkPads([[1,33,entry,cells]]);
+  // Three high terrain samples project through the foot of the
+  // clipped corner. Taper the verge up towards the station. Only
+  // lower elevated samples where a tile has data. Keep lower ground
+  // and the offline map as they were. The bench is 20 cm above entry.
+  const bench=26*105+71;
+  const verge=[[25*105+78-bench,8],[27*105+79-bench,19],[28*105+79-bench,33]];
+  writeLandmarkPads([[1,33,entry,cells],[1,33,bench,verge,1,[],[],null,[],1]]);
 }
 
 // A narrow lobby behind the long wall. The horizontal blinds on

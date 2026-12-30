@@ -82,8 +82,9 @@ for(let i=0;i<14;i++){
 }
 
 function plates(f,a,d,y,h,cols,rows,t=.118){
-  for(let j=0;j<rows;j+=8)for(let i=0;i<cols;i+=8){
-    const p=min(8,cols-i),q=min(8,rows-j);
+  // The six rows above the stair lighting repeat up the wall.
+  for(let j=0;j<rows;j+=6)for(let i=0;i<cols;i+=8){
+    const p=min(8,cols-i),q=min(6,rows-j);
     const u=a+(d-a)*i/cols,v=y+(h-y)*j/rows;
     const panelW=(d-a)*p/cols,panelH=(h-y)*q/rows;
     paint(panel(f,u,u+panelW,v,v+panelH,t),minAlloy,minAlloy+p*32-1,37,36+q*18);
@@ -891,19 +892,51 @@ const stairs=[[-60.716,-54.031],[45.643,51.114]];
 const flights=4,treads=11,rise=(stage-deck)/(flights*treads);
 const step=.377,rest=1.694,head=13.165;
 const bottom=head+flights*treads*step+(flights-1)*rest;
+// Use the space below the six courses of alloy. A pair of recessed
+// lights at the ends of three risers per flight throws light onto
+// the treads below. Continue that wash across each landing. Keep a
+// separate, paler strip along the nosing for the descent.
+const run=treads*step+rest;
+const markers=[0,5,10];
+for(let j=-3;j<=36;j++)for(let i=-3;i<=78;i++){
+  const s=min(1,max(0,i/75)),v=j*run/33;
+  const side=min(s,1-s)*6.1;
+  const fall=exp(-1.37*side**2);
+  let power=0;
+  for(const k of markers){
+    const d=v-(k+1)*step,r=(d-.36)/(d>0?.97:.48);
+    power+=exp(-r*r);
+  }
+  const spill=(.19+.81*fall)*(.24+.76*power);
+  const warm=(scale,ambient)=>[121,88,51].map(n=>ambient+n*spill*scale);
+  const tone=3*cos(5.83*floor(v/step))+(i%13===0?-21:i%13===1?3:0);
+  setPixel(8+i,151+j,[183,181,173].map(n=>n+tone),warm(.88,6));
+  setPixel(93+i,151+j,[230,227,219],warm(1.19,18));
+  // Two vertical sections. The upper one has a recessed light. A
+  // narrow rim surrounds its diffuser, just inside each handrail.
+  const offset=abs(side-.285),y=abs(j-8);
+  const frame=offset<.165&&y<5;
+  const light=offset<.122&&y<3;
+  const face=light?[234,217,184]:frame?[70,69,68]:[119,124,134];
+  const glow=light?[247,194,111]:[78,53,34].map(n=>
+    6+fall*n*(j<19?.72:.17));
+  setPixel(178+i,151+j,face,glow);
+}
 const slope=(a,d,v,w,h,y,c)=>grade(a,d,v,w,[h,h,y,y],c);
 for(const [a,d]of stairs){
   for(let j=0;j<flights;j++){
     const v=head+j*(treads*step+rest),h=stage-j*treads*rise;
     const w=v+treads*step,y=h-rise*treads;
+    const row=s=>151+33*(s-v)/run;
     for(let i=0;i<treads;i++){
       const p=v+i*step,q=p+step,t=h-i*rise;
-      grade(a,d,p,q,t,i%2===0?0xb6b4ac:0xbcb9b1);
-      const f=front(a,d,q);
-      quad(panel(f,0,f.L,t-rise-.012,t),rim);
-      quad(up(a,d,q-.048,q,t+.008),pearl);
+      grade(a,d,p,q,t,(A,D,C,B)=>paint([D,C,B,A],8,83,row(p),row(q)));
+      const f=front(a,d,q),start=markers.includes(i)?153:173;
+      paint(panel(f,0,f.L,t-rise-.012,t),178,253,start,start+12);
+      paint(up(a,d,q-.048,q,t+.008),93,168,row(q-.048),row(q));
     }
-    if(j<flights-1)grade(a,d,w,w+rest,y,stone);
+    if(j<flights-1)grade(a,d,w,w+rest,y,(A,D,C,B)=>
+      paint([D,C,B,A],8,83,row(w),184));
     for(const u of [a-.087,d+.087]){
       const t=v-.071,r=w+.038;
       const y0=h+.106,y1=y+.139;

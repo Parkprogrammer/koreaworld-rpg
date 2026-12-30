@@ -419,11 +419,18 @@ for(let j=0;j<=122;j++)for(let i=0;i<=503;i++){
 }
 // Repeating joints in the open part of the square. The temporary
 // booths are absent here, so the diagonal approach remains free.
+// The camera skims the ground outside the entrance. Give the brick
+// field an unlit border so the lower mip levels do not sample the
+// illuminated glazing beside it. Keep the same noise sequence for
+// the stone apron and the planted beds that follow.
+for(let y=204;y<=275;y++)for(let x=292;x<512;x++)
+  setPixel(x,y,[177,117,89],[1,1,1]);
 for(let j=0;j<56;j++)for(let i=0;i<196;i++){
-  const a=(i+7*(floor(j/7)%2))%14,d=j%7;
-  const shade=4*sin(floor(i/14)*8.723+floor(j/7)*3.721)+rng()*5;
-  const t=(a===0||d===0?-18:a===1||d===1?5:0)+shade;
-  const c=(i===0||j===0)?[159,132,112]:[177,117,89];
+  const row=floor((j-5)/3),col=i-8+2*(row&1);
+  const a=col%4,d=(j+1)%3;
+  const shade=4*sin(floor(col/4)*8.723+row*3.721)+rng()*5;
+  const t=(a===0||d===0?-17:a===1||d===1?6:0)+shade;
+  const c=(i===8||j===5||i===187||j===52)?[159,132,112]:[177,117,89];
   setPixel(306+i,211+j,c.map(q=>q+t),[1,1,1]);
 }
 // The covered link is much cooler than the side door to the hotel.
@@ -456,10 +463,18 @@ for(let j=0;j<V.length-1;j++)for(let i=0;i<U.length-1;i++){
   const paving=v>=28.272&&w<=44.691&&a>=U[1]&&d<=U[6];
   const c=v<28.272?concrete:i%2===0?terra:0xb97d5d;
   const levels=rect(a,d,v,w).map(([u,t])=>at(u,t));
-  // The stripes cross the whole frontage. Only the coplanar courses
-  // can use the other diagonal for this unbroken texture.
+  // The stripes and brick are on planar courses. Both can use the
+  // other diagonal to keep the texture running across the frontage.
   const stripes=(A,D,C,B)=>paint([D,C,B,A],tileX(a),tileX(d),tileY(v),tileY(w));
-  const brick=(A,D,C,B)=>paint([A,D,C,B],306,501,211,266);
+  const brick=(A,D,C,B)=>{
+    // Match the courses across the full width. Each repeat runs
+    // from one pair of paving joints to the next.
+    const start=v<V[12]?V[10]:v<V[14]?V[12]:V[14];
+    const depth=start===V[10]?V[12]-V[10]:V[14]-V[12];
+    const s=u=>314+179*(u-U[1])/(U[8]-U[1]);
+    const t=z=>216+47*(z-start)/depth;
+    paint([D,C,B,A],s(a),s(d),t(v),t(w));
+  };
   const plaza=a>=U[1]&&d<=U[8]&&v>=V[10]&&w<=V[15];
   const strip=v===V[5]&&strips.find(f=>a>=f.a&&d<=f.d);
   if(strip){
