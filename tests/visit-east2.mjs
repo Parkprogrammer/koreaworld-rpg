@@ -104,6 +104,37 @@ function checkGrip(w) {
     p.dispose();
   }
 }
+// A nearby walker can load the booth before the river tile. Arriving
+// from the phone must still allow a single, correctly priced start.
+for (const ready of [true, false]) {
+  const [, lat, lon, , load] = EAST.find(e => e[0] === 'icefish');
+  const w = await visit('icefish', load, lat, lon), cover = w.G.coverAt;
+  w.G.coverAt = () => 0;
+  w.set(2027, 1, 10, 12).run(3);
+  const booth = w.mesh();
+  assert.ok(booth);
+  w.run(2);
+  assert.ok(w.mesh() === booth, 'no repeated field search while passing the booth');
+  if (ready) w.G.coverAt = cover;
+  const { THINGS, goThing } = await import('../public/ui/things-to-do.js');
+  const [title, , [pin]] = THINGS.flatMap(g => g[1]).find(t => t[0] === '얼음낚시');
+  w.G.ensureSearch = async () => ({ visit: row => { w.go(row[3], row[4]); return { ok: true }; } });
+  assert.ok(await goThing(w.G, title, pin));
+  w.run(3);
+  const start = w.offers().find(o => o.quick), field = w.mesh();
+  assert.ok(start, 'arriving at a cached booth offers fishing');
+  assert.equal(start.label.includes(Ice.FEE.toLocaleString()), ready);
+  assert.equal(start.label.includes('무료'), !ready);
+  assert.equal(w.won, 1e6);
+  w.run(2);
+  assert.ok(field && field !== booth && field === w.mesh(), 'rebuild exactly once on arrival');
+  await Promise.all([start.run(), start.run()]);
+  assert.ok(w.P.ride && w.P.hole);
+  assert.equal(w.won, 1e6 - (ready ? Ice.FEE : 0));
+  assert.equal(w.K.kept.ticket, ready ? w.P.day.n : undefined);
+  w.P.dispose();
+  assert.equal(w.shown.size, 0);
+}
 // Start from the same app button a player sees, with no visit to the kiosk.
 for (const [month, day, hour, live] of [[7, 3, 15, false], [12, 30, 3, false], [1, 10, 23, false], [1, 10, 10, true]]) {
   const w = await open('icefish', 2027, month, day, hour);

@@ -46,7 +46,14 @@ export function create(K) {
   const booth = () => ({ x: X(g.x + 1.4), z: Z(g.z) });
   let practice = null;
   const S = createSite(K, {
-    at, r: 90, seen: 420, phase: S => festival(S) ? 'festival' : selected() ? 'practice' : 'off',
+    at, r: 90, seen: 420,
+    phase(S) {
+      if (!festival(S)) return selected() ? 'practice' : 'off';
+      // A walker can load the booth before the river tile. Retry the field
+      // on app arrival, never on a timer. Keep a valid festival in place.
+      if (S.on && !season && !!practice !== selected()) return 'refresh';
+      return 'festival';
+    },
     *build(S, T) {
       const lay = R.layField((x, z) => G().coverAt(x, z) === 3); season = !!lay && R.inSeason(S.day); yield; if (lay) Object.assign(F, lay);
       // the ticket booth stands on the bank, a tongue of ice leads from there to the field
