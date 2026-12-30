@@ -11,7 +11,7 @@
 //   opening; the traffic graph does not have these streets). The shops along them: ../markets/rows.js. A market that draws its own roof says so with ownRoof() of ../markets/floor.js.
 //   Used by market-arcade-look.js (the roofs), traffic-ext/parked-spots.js and scripts/bake-real-shops.mjs (the ground floors along them are shops wall to wall).
 // How the roofs differ, read by eye from Kakao Map road view inside the markets (Majang 2026-07, Gyeongdong 2025-11, Jungang 2013-03, before its roof is
-//   rebuilt, Tongin 2013-11). Yeongcheon after photos of the city magazine under its roof (2023-09). arch: a barrel vault instead of a folded one. side, crown and steel: colours, linear. slats: a screen of slats between the posts
+//   rebuilt, Tongin 2013-11). Yeongcheon after a photo of the city magazine under its roof (2025-04). arch: a barrel vault instead of a folded one. side, crown and steel: colours, linear. slats: a screen of slats between the posts
 //   over the shop signs, one colour each from the top. The other markets have no road view under their roof and keep the plain milky sheets (추정).
 const GREY = [.2, .22, .23], CLEAR = [.74, .78, .8], RAINBOW = [[.62, .4, .02], [.45, .03, .03], [.03, .2, .07], [.02, .08, .38], GREY];
 export const LOOKS = {
@@ -24,12 +24,12 @@ export const LOOKS = {
   arch: { arch: 1 },
   ribs: { arch: 1, side: [.3, .32, .33], crown: CLEAR, steel: [.2, .21, .22] },
   film: { arch: 1, side: [.74, .75, .73], crown: [.8, .82, .82], steel: [.5, .51, .5] },
-  olive: { arch: 1, side: [.23, .19, .11], crown: CLEAR, steel: [.3, .32, .32] },
+  amber: { arch: 1, side: [.80, .66, .36], crown: [.86, .40, .07], steel: [.3, .32, .32] },
 };
 export const LANES = [
   { id: 'mangwon', w: 8.4, eave: 6, open: [37, 57, 77, 101, 134, 154, 178, 216.4], line: [[-6374, 1006.5], [-6364.8, 1041.3], [-6359.4, 1061.6], [-6348.3, 1104], [-6334.7, 1155.7], [-6329, 1178.2], [-6319.4, 1216.1], [-6311.4, 1247.4]] },
   { id: 'tongin', look: 'arch', w: 5.6, eave: 5.2, was: [[-630, -1587], [-682.3, -1575.8], [-703.4, -1573.4], [-757.2, -1565.9], [-772.1, -1574.7], [-794.4, -1575.7], [-817.6, -1576.8]], line: [[-630, -1588.28], [-651.4, -1584.6], [-668.4, -1581.3], [-690.75, -1578.1], [-715, -1575.25], [-734.75, -1572.9], [-750.4, -1570.25], [-756.5, -1570.6], [-763, -1573.9], [-772.5, -1579.4], [-779, -1580.7], [-800, -1581.3], [-821, -1581.7]] },
-  { id: 'yeongcheon', look: 'olive', whole: 1, w: 9.6, eave: 4.8, open: [], was: [[-1539.8, -509.2], [-1535.2, -504.4], [-1514.9, -486], [-1505, -477], [-1478.1, -452.5], [-1439.4, -417.3], [-1410.2, -389.9], [-1402.9, -385], [-1380.6, -361], [-1367.1, -353.9]], line: [[-1540, -520.5], [-1520.2, -500.8], [-1500.4, -480.2], [-1480.2, -460.3], [-1458.3, -439.3], [-1440.6, -421.9], [-1420.8, -402.8], [-1401.7, -384.2], [-1381.1, -368], [-1362.6, -353.3]] },
+  { id: 'yeongcheon', look: 'amber', whole: 1, w: 9.6, eave: 4.8, open: [], was: [[-1539.8, -509.2], [-1535.2, -504.4], [-1514.9, -486], [-1505, -477], [-1478.1, -452.5], [-1439.4, -417.3], [-1410.2, -389.9], [-1402.9, -385], [-1380.6, -361], [-1367.1, -353.9]], line: [[-1540, -520.5], [-1520.2, -500.8], [-1500.4, -480.2], [-1480.2, -460.3], [-1458.3, -439.3], [-1440.6, -421.9], [-1420.8, -402.8], [-1401.7, -384.2], [-1381.1, -368], [-1362.6, -353.3]] },
   { id: 'mangwon-worldcup', w: 7, eave: 5.8, open: [0, 21, 42, 61, 100, 135], line: [[-6432.1, 848], [-6421.5, 866.2], [-6411.9, 883.2], [-6402.7, 899.8], [-6401.4, 902.5], [-6391.1, 938.6], [-6382.6, 972.8], [-6378.9, 987]] },
   { id: 'gyeongdong-n', look: 'orange', w: 5.6, eave: 5, open: [29], line: [[5394.2, -1664], [5393.2, -1634.6], [5392.9, -1627.7], [5392.5, -1620.8], [5392.6, -1613.9], [5392.9, -1607], [5392.6, -1600.1], [5391.1, -1593.3], [5390.9, -1590]] },
   { id: 'gyeongdong-ns', w: 7, eave: 5.6, open: [], line: [[5390.6, -1582.8], [5385.3, -1481.7]] },
