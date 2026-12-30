@@ -146,7 +146,11 @@ export function boarding(field,stands,ready,detach,time=clock) {
       if(!st.onGround || st.bike || Math.abs(p.y-field.y)>.65)return;
       for(const stand of stands) {
         const {t}=stand, [d,k]=local(t,oldX,oldZ);
-        if(stand.hub || stand.wrecked || Math.abs(d-t.door)>2.35 || k<19 || k>25)continue;
+        // The outdoor collider can slide a walker around either glass edge
+        // after they pass the front of the door. Cover the full vestibule
+        // but only take over inside the walkable opening behind the glass.
+        if(stand.hub || stand.wrecked || k<17.8 || k>25 ||
+           (k<19.8 ? Math.abs(d-t.door)>=2.2 : Math.abs(d-t.door)>2.65))continue;
         inside=stand; passenger=st; ticket=st.tpFrom;
         break;
       }
