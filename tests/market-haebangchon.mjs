@@ -1,4 +1,5 @@
 // The lane of Sinheung Market (public/markets/haebangchon*.js): one can walk round it and in at both ends, nothing stands inside a house, it opens and shuts, one pays once, nothing stays behind.
+import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
@@ -32,7 +33,7 @@ const scene = new THREE.Scene(), solids = [], paid = [], won = [], crowd = { out
 let hour = 20, night = 1, held = null;
 let freed = 0;
 const st = { pos: { x: 630, y: 80, z: 2360 }, camYaw: 0 };
-const K = { THREE, g: { st, env: {}, streetlights: lights }, low: false, closed: false, p: st.pos, coll: () => crowd, tr: t => t, ground: () => 80, hour: () => hour, dark: () => night, say() {}, toast() {}, cue() {}, prompt: (out, q) => { if (!q.ok || q.ok()) out.push(q); },
+const K = { THREE, g: { st, scene, env: {}, streetlights: lights }, low: false, closed: false, p: st.pos, coll: () => crowd, tr: t => t, ground: () => 80, hour: () => hour, dark: () => night, say() {}, toast() {}, cue() {}, prompt: (out, q) => { if (!q.ok || q.ok()) out.push(q); },
   add: m => (scene.add(m), m), drop: m => { m.removeFromParent(); m.geometry.dispose(); for (const q of [].concat(m.material)) q.dispose(); }, solid: l => (solids.push(...l), l), unsolid: l => { for (const b of l) solids.splice(solids.indexOf(b), 1); },
   pay: async n => { paid.push(n); return true; }, reward: (...a) => { won.push(a[0]); }, hold: (at, o) => (held = { at, on: true, stop() { held.on = false; o.onStop?.(); } }) };
 globalThis.__game = { camera: new THREE.PerspectiveCamera(), st, streamer: { collider: crowd } };
@@ -58,7 +59,9 @@ for (const q of list.filter(q => q.id)) q.run(); assert.deepEqual(rooms.sort(), 
 const tea = list.find(q => q.icon === '🍵'); await tea.run(); assert.deepEqual(paid, [4500]); const now = []; M.near(620, 2367, now); assert.ok(!now.some(q => q.icon === '🍵'), 'no second cup while seated'); held.stop();
 hour = 3; const shut = []; M.near(620, 2367, shut); assert.ok(!shut.some(q => q.icon === '🍵') && shut.some(q => q.icon === '🪑'), 'shut at night, the bench stays');
 hour = 20; M.tick(.1); assert.ok(lights.areaFronts.get('market-haebangchon').length > 20, 'light on the ground'); hour = 1; M.tick(.1); assert.equal(lights.areaFronts.size, 0, 'dark after closing');
-hour = 20; M.tick(.1); M.dispose(); M.near(620, 2367, []);
+// the shared floor.js, once it is there: the map's boards keep off our fronts, not off the shops of the city, and come back afterwards
+const floor = existsSync(new URL('../public/markets/floor.js', import.meta.url)); if (floor) { assert.equal(__marketFloor(629.4, 2380.8, 3), true); assert.equal(__marketFloor(629.4, 2380.8, 5), false); assert.equal(__marketFloor(620, 2367, 1), false); }
+hour = 20; M.tick(.1); M.dispose(); if (floor) assert.equal(globalThis.__marketFloor, undefined); M.near(620, 2367, []);
 assert.equal(scene.children.length, 0); assert.equal(solids.length, 0, 'collisions left'); assert.equal(lights.areaFronts.size, 0); assert.ok(!crowd.outdoorVisitors, 'people left'); assert.equal(freed, 1, 'the material of the lane goes too');
 console.log('market-haebangchon ok:', verts, 'corners,', lane.triangles, 'triangles');
 process.exit(0);
