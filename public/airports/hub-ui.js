@@ -19,6 +19,8 @@ const CSS = `.hub-desk{box-sizing:border-box;margin:auto;padding:0;width:min(560
 const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
 export const placeName = (d, english = en()) => english ? d.en : (d.name || '').replace('국제공항', '').replace('공항', '');
 
+const stripe = ['', ' 0h1v46h-1Z', ' 0h2v46h-2Z', ' 0h3v46h-3Z', ' 0h4v46h-4Z'];
+
 export function hubUi() {
   let dialog = null, styled = false, lineKey = '', act = null;
   const usable = () => typeof document !== 'undefined' && !!document.body?.append && !!document.head;
@@ -53,9 +55,24 @@ export function hubUi() {
     const top = make('div', 'top'); top.append(make('b', '', placeName(f)), make('span', '', f.code)); body.append(top);
     const dl = make('dl'), put = (k, v, c) => { const w = make('div', c); w.append(make('dt', '', tr(k)), make('dd', '', v)); dl.append(w); };
     put('탑승구', String(f.gate), 'gate'); put('좌석', J.seat || '-', 'gate'); put('편명', f.number, ''); put('출발 시각', f.time); const wait = Math.ceil((f.at - 150 - now) / 60); put('탑승 시작', wait > 0 ? en() ? `in ${wait} min` : `${wait}분 뒤` : tr('지금')); put('수하물', J.bag === 'sent' ? tr('부침') : J.bag === 'with' ? en() ? `Counter ${f.letter}` : `${f.letter} 카운터` : tr('들고 탐')); body.append(dl);
-    let x = 0, bars = '', seed = f.slot + f.gate * 31; while (x < 400) { seed = seed * 16807 % 2147483647; const w = 1 + seed % 4; bars += `<rect x="${x}" width="${w}" height="46"/>`; x += w + 1 + (seed >> 5) % 4; } const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 400 46'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true'); svg.innerHTML = bars; body.append(svg);
+    // Draw the same bars in one path instead of creating a DOM node per stripe.
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    const stripes = document.createElementNS(ns, 'path');
+    let bars = '', seed = f.slot + f.gate * 31;
+    for (let x = 0; x < 400;) {
+      seed = seed * 16807 % 2147483647;
+      const w = 1 + seed % 4;
+      bars += 'M' + x + stripe[w];
+      x += w + 1 + (seed >> 5) % 4;
+    }
+    svg.setAttribute('viewBox', '0 0 400 46');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    stripes.setAttribute('d', bars);
+    svg.append(stripes);
+    body.append(svg);
     body.append(make('p', '', tr(J.bag === 'with' ? '바닥의 화살표를 따라 수하물을 부친 뒤 출국장으로 가세요.' : J.stage >= 3 ? '바닥의 화살표를 따라 탑승구로 가세요.' : plan.passports && f.abroad ? '바닥의 화살표를 따라 보안검색과 출국심사를 지나 탑승구로 가세요.' : '바닥의 화살표를 따라 보안검색을 지나 탑승구로 가세요.')));
-    const transferText=transferNotice(J.transfer||f.transfer, en());
+    const transferText=transferNotice(J.transfer||f.transfer, en(), now);
     if(transferText) body.append(make('p', '', tr(transferText)));
     body.append(make('p', '', cabinSafetyBriefing('boarding', en()).join(' ')));
     const go = make('button', 'go', tr('닫기')); go.onclick = () => d.close(); foot.append(go); go.focus();

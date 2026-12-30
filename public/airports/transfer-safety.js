@@ -54,21 +54,22 @@ export function cabinSafetyBriefing(stage='boarding',english=false){
   return common;
 }
 
-export function transferGuidance(pass,english=false){
+export function transferGuidance(pass,english=false,now=0){
   if(!pass)return null;
-  const status=transferPassStatus(pass,0);
+  const status=transferPassStatus(pass,now);
   const gate=pass.gate==null?'':text(` ${pass.gate}번 게이트`,` gate ${pass.gate}`,english);
-  const steps=[
+  const help=text('시간이 부족하면 공항 안내 데스크에서 도움을 요청하세요.','If time is short, ask the airport information desk for help.',english);
+  const steps=status==='expired'?[help]:[
     text('도착 후 환승 표지와 보안검색 안내를 따라가세요.','After arrival, follow the transfer signs and security instructions.',english),
     text(`다음 항공편 ${pass.onward}편(${pass.to})${gate}을 확인하세요.`,`Check onward flight ${pass.onward} to ${pass.to}${gate}.`,english),
-    text('시간이 부족하면 공항 안내 데스크에서 도움을 요청하세요.','If time is short, ask the airport information desk for help.',english),
+    help,
   ];
   return {status,title:text('환승 안내','Transfer guidance',english),steps};
 }
 
-export function transferNotice(transfer,english=false){
+export function transferNotice(transfer,english=false,now=0){
   if(!transfer)return null;
   const p=transfer.kind==='air-transfer'?transfer:transfer.pass||transfer;
-  const guidance=transferGuidance(p,english);
+  const guidance=transferGuidance(p,english,now);
   return guidance?guidance.steps.join(' '):null;
 }
