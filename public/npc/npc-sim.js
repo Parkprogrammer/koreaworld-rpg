@@ -870,8 +870,8 @@ export function create(capBuf, o = {}) {
     // about their current break. Remember one topic code for any activity.
     // All meals share lunch_local. Use the same lunch window as npc-story.
     const subject = second.activity === 'lunch_local' && (hour < 10 || hour >= 16) ? 'meal' : second.activity;
-    const during = m.personal && L.during && !again && (previous == null || hello && previous !== L.c.length) &&
-      first.activity !== second.activity && inPlan(second,duration,hour) && L.during[subject];
+    const during = m.personal && k === 'nb' && !again && (previous == null || hello && previous !== L.c.length) &&
+      first.activity !== second.activity && inPlan(second,duration,hour) && L['during_' + subject];
     if (!follow) m.topic = during ? L.c.length : topic;
     m.first = first;
     (follow || [hello?.[0] ?? L.a[intro], hello?.[1] ?? L.b[intro],

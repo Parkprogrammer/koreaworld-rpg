@@ -759,6 +759,9 @@ for (const mode of ['complete','interrupted','expired','other']) {
     assert.notDeepEqual(againSunday.slice(0,2),withoutMemory.slice(0,2));
     assert.notEqual(againSunday[2],completed[2],'remember the last subject after a day and a reload');
 
+    // The social.v1 reader iterates all fields in a speaker group as lists.
+    for (const group of Object.values(J.lines)) assert.ok(Object.values(group).every(Array.isArray));
+
     // Same building, same two voices, different reasons for being out.
     // Only the listener's current, confirmed break can supply the reply.
     hour = 12;
@@ -772,7 +775,7 @@ for (const mode of ['complete','interrupted','expired','other']) {
       const lines = meet(play, both).map(q => q.s);
       assert.equal(lines.join(' ').includes(answer), current, act);
       assert.ok(!lines.join('').includes('애들'), 'an address is not a family history');
-      if (current) assert.deepEqual(lines.slice(2), J.lines.nb.during[act]);
+      if (current) assert.deepEqual(lines.slice(2), J.lines.nb['during_' + act]);
       play.dispose();
       assert.ok(!rawSave || !rawSave.includes(act));
     }
@@ -790,7 +793,7 @@ for (const mode of ['complete','interrupted','expired','other']) {
       const lines = meet(play, both).map(q => q.s);
       const lunch = h >= 10 && h < 16;
       assert.equal(lines[2], lunch ? '점심시간이세요?' : '식사하러 나오셨어요?', 'meal at ' + h);
-      assert.deepEqual(lines.slice(2), lunch ? J.lines.nb.during.lunch_local : J.lines.nb.during.meal);
+      assert.deepEqual(lines.slice(2), lunch ? J.lines.nb.during_lunch_local : J.lines.nb.during_meal);
       play.dispose();
     }
 
