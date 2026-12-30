@@ -642,6 +642,14 @@ the matching doors, glazing and pools of light.
 보도에 비치는 빛은 추정입니다. 사진을 텍스처로 사용하지 않았습니다.
 위 제작 스크립트에는 실내를 그려 한 장으로 묶는 방법과 외벽 재질이 들어 있습니다.
 
+`haebangchon_lane.webp` (2048 by 1536) and its night light `haebangchon_lane_glow.webp` hold the lane of Sinheung Market:
+eight shop fronts with their rooms, twelve signs, walls, paving, cloth, plants and fittings, all modelled in Blender.
+Goods stand in for shop names, and layouts and prices are estimates. No photos are inside.
+Rebuild with [the lane generator](../scripts/textures/bake-haebangchon-lane.py); its fonts are open licence (OFL) Google Fonts.
+
+해방촌 신흥시장 골목의 그림 두 장입니다. 방 안까지 만든 가게 앞면 8종, 간판 12종, 벽, 바닥, 천, 화분, 설비를 블렌더로 제작했습니다.
+상호 대신 파는 것을 적었고 배치와 값은 추정입니다. 사진은 쓰지 않았습니다. 글꼴은 공개 라이선스(OFL)입니다.
+
 The [glass reflection builder](../scripts/textures/build-glass-street.mjs) uses game tiles
 `c_2_-2` and `c_2_-1` in Jongno to draw `glass_rough.webp`. Its three channels encode daylight,
 roughness and night light. The reflected windows and lighting are estimates.

@@ -1,5 +1,4 @@
 // Pictures of Haebangchon: one sheet for the stairs and the roof terrace (haebangchon-stairs.js, -roof.js), one for the play rooms of the market (-market.js).
-//   The lower half of the first sheet belongs to the lane of the market (public/markets/haebangchon*.js).
 //   Everything is drawn here: the painted steps, the map, shop names and posters are invented. A cell is [x, y, w, h] in pixels from the top left.
 import { sheet } from './shapes.js';
 const { sin, cos, PI, max, min } = Math;
@@ -18,20 +17,13 @@ function word(g, t, x, y, px, c, o = {}) { g.fillStyle = c; g.font = `${o.w || 7
 /** specks, stains and scratches of age */
 function wear(g, w, h, n, r, dark = '40,34,28', k = .1) { for (let i = 0; i < n; i++) { const x = r() * w, y = r() * h, s = r(); g.fillStyle = s > .5 ? `rgba(${dark},${k * r()})` : `rgba(240,234,222,${k * r()})`; g.fillRect(x, y, 1 + r() * 3, 1 + r() * 2); } for (let i = 0; i < n / 40; i++) { const x = r() * w, L = h * (.2 + r() * .5); g.fillStyle = `rgba(${dark},${k * .22})`; g.fillRect(x, r() * h * .5, 1 + r() * 3, L); } }
 
-// ---------------------------------------------------------------- outdoors, 1024 x 896: above the stairs and the terrace, below and in the gaps the lane of the market
-export const OW = 1024, OH = 896;
+// ---------------------------------------------------------------- outdoors, 1024 x 512: the stairs and the terrace
+export const OW = 1024, OH = 512;
 export const C = {
   mur0: [8, 8, 150, 236], mur1: [166, 8, 150, 236], mur2: [324, 8, 150, 236],
   map: [484, 8, 256, 176], lift: [748, 8, 268, 40], liftSmall: [748, 52, 130, 30], stairs: [886, 52, 130, 30], roof: [748, 88, 268, 44], num: [748, 138, 268, 46],
   conc: [8, 256, 118, 60], concLit: [134, 256, 118, 60], wall: [8, 324, 180, 120], deck: [196, 324, 120, 120], half: [260, 256, 120, 60], halfLit: [388, 256, 120, 60],
   gate: [324, 324, 116, 150], leaf: [516, 192, 90, 90], dry: [612, 192, 70, 90], kale: [688, 192, 70, 70], glass: [764, 192, 24, 24], lamp: [796, 192, 24, 24], warm: [828, 192, 24, 24], panel: [856, 192, 60, 84], hazard: [920, 192, 96, 24], cloth: [764, 224, 60, 50], menu: [448, 324, 90, 150], menuLit: [546, 324, 90, 150], red: [828, 224, 20, 20],
-};
-const lot = (i, j) => [4 + i * 256, 516 + j * 188, 248, 184], board = (i, j) => [516 + i * 256, 704 + j * 46, 248, 44];
-/** The lane: six fronts of 3.3 x 2.45 m, name boards of 2.6 x .46 m, paving, upper floors, the big boards at the gates */
-export const L = {
-  toast: lot(0, 0), grill: lot(1, 0), noodle: lot(2, 0), wine: lot(3, 0), shop: lot(0, 1), shut: lot(1, 1),
-  boards: [board(0, 0), board(1, 0), board(0, 1), board(1, 1), board(0, 2), board(1, 2), board(0, 3), board(1, 3), [644, 282, 248, 44]],
-  pave: [648, 332, 112, 112], up: [768, 332, 180, 112], gate: [648, 450, 328, 52], hang: [8, 450, 150, 56], open: [900, 282, 100, 44], stripe: [956, 332, 48, 48], menu: [166, 450, 76, 58],
 };
 const cellNum = i => [C.num[0] + i % 6 * 44, C.num[1] + (i / 6 | 0) * 23, 42, 22]; // 10, 20 ... 100, 108
 export { cellNum };
@@ -100,52 +92,13 @@ function outdoors(g, W, H, glow) {
   const board = c => cell(c, (g, w, h) => { R(g, glow ? '#0b0906' : '#2c302d', 0, 0, w, h); const k = glow && c !== C.menuLit ? '#1c1812' : '#efe6d2'; word(g, '옥상 달빛', w / 2, 20, 17, glow && c !== C.menuLit ? '#1c1812' : '#f0c987'); ['유자차  6.0', '뱅쇼  8.0', '생맥주  7.0', '군고구마  5.0'].forEach((t, i) => word(g, t, w / 2, 52 + i * 22, 12, k)); word(g, '노을 6시', w / 2, 138, 11, k); });
   board(C.menu); board(C.menuLit);
 }
-// ---- the lane of the market: warm rooms behind glass, one of every kind; names of the boards are plain words for what is sold
-const NAMES = [['버터 토스트와 커피', '#e8dfc8', '#7a3d22'], ['닭구이와 맥주', '#2d2a27', '#ffd98a'], ['손칼국수', '#efe9da', '#26394a'], ['와인 한 잔', '#4a2427', '#f3dcb8'], ['노가리와 생맥주', '#c43a2c', '#fff3dc'], ['빈티지 옷', '#d9b24c', '#3a2a1c'], ['별세계 오락실', '#1c1e2a', '#ff9ad0'], ['보드게임 다락방', '#4a3422', '#f0d49a'], ['해방 요코 편직', '#d2cab6', '#7c2f25']];
-function lane(g, glow, r) {
-  const cell = (c, f) => into(g, c, f);
-  if (!glow) for (const k in ROOM) cell(L[k], (g, w, h) => { R(g, '#5a4636', 0, 0, w, h); });
-  if (!glow) {
-    cell(L.shut, (g, w, h) => { shutter(g, w, h, r, '#7f8c8a', ['', ''], '#fff', 34); for (let i = 0; i < 3; i++) { g.strokeStyle = ['#d9822b', '#d8c04a', '#3f7f8a'][i]; g.lineWidth = 9; g.beginPath(); g.arc(70 + i * 52, 104 - i % 2 * 22, 26, .3 + i, 4.6 + i); g.stroke(); } });
-    cell(L.pave, (g, w, h) => { R(g, '#74716c', 0, 0, w, h); for (let y = 0; y < 4; y++) for (let x = -1; x < 2; x++) { const v = r() * 16; R(g, `rgb(${142 + v},${140 + v},${134 + v})`, (x + (y % 2) / 2) * 56 + .7, y * 28 + .7, 54.6, 26.6); } wear(g, w, h, 520, r, '52,48,42', .16); });
-    cell(L.stripe, (g, w, h) => { for (let i = 0; i < 6; i++) R(g, i % 2 ? '#efe9dc' : '#34383a', i * 8, 0, 8, h); });
-  }
-  cell(L.up, (g, w, h) => { // two windows of an upper floor in old brick
-    if (!glow) { R(g, '#6d5a50', 0, 0, w, h); for (let y = 0; y < 32; y++) for (let x = -1; x < 20; x++) { const v = r(); R(g, `rgb(${98 + v * 34},${50 + v * 20},${40 + v * 14})`, (x + (y % 2) / 2) * 9 + .4, y * 3.5 + .4, 8.4, 2.9); } wear(g, w, h, 500, r, '50,34,26', .2); }
-    for (const [x, on] of [[20, 1], [106, 0]]) { if (!glow) { R(g, '#e4e2db', x, 26, 54, 58); R(g, on ? '#d3b47c' : '#53636b', x + 4, 30, 46, 50); R(g, '#a89c8c', x - 3, 84, 60, 4); } else if (on) R(g, '#c9954e', x + 4, 30, 46, 50); R(g, glow ? '#000' : '#e4e2db', x + 25, 26, 4, 58); }
-  });
-  NAMES.forEach(([t, bg, fg], i) => cell(L.boards[i], (g, w, h) => { R(g, glow ? mixDark(bg) : bg, 0, 0, w, h); if (!glow) { R(g, 'rgba(0,0,0,.22)', 0, h - 3, w, 3); wear(g, w, h, 90, r); } word(g, t, w / 2, h / 2 + 1, 27, fg, { max: w - 20, w: 800 }); }));
-  cell(L.gate, (g, w, h) => { R(g, glow ? '#3d3a34' : '#e9e6de', 0, 0, w, h); if (!glow) wear(g, w, h, 200, r, '90,80,66', .14); word(g, '신흥시장', w / 2, h / 2 + 1, 35, glow ? '#15130f' : '#33363a', { w: 800 }); });
-  cell(L.hang, (g, w, h) => { R(g, glow ? '#5e1710' : '#8e2018', 0, 0, w, h); g.strokeStyle = '#f0d9a0'; g.lineWidth = 2; g.strokeRect(3.5, 3.5, w - 7, h - 7); word(g, '해방촌', w / 2, 14, 12, '#f6e3b0'); word(g, '신흥시장', w / 2, 35, 27, '#fff4d6', { w: 800 }); });
-  cell(L.open, (g, w, h) => { R(g, glow ? '#000' : '#15181a', 0, 0, w, h); for (let i = 0; i < 4; i++) { g.strokeStyle = '#4dff8e'; g.lineWidth = 3; g.beginPath(); g.arc(14 + i * 24, h / 2, 10.5, 0, 7); g.stroke(); word(g, '한잔하자'[i], 14 + i * 24, h / 2 + 1, 13, '#8dffb6'); } });
-  cell(L.menu, (g, w, h) => { R(g, glow ? '#0b0a08' : '#2b302c', 0, 0, w, h); if (!glow) ['오늘의 차림', '토스트 6.5', '생맥주 5.0', '커피 4.5'].forEach((t, i) => word(g, t, w / 2, 10 + i * 13, i ? 9.5 : 10.5, i ? '#efe6d2' : '#f0c987')); });
-}
-// The rooms behind the glass: the city's own pictures of shop rooms (textures/shop_rooms_albedo.webp, docs/ASSETS.md), three in a row, 288 x 160 each. [column, row, frame, foot, bars]
-const ROOM = { toast: [2, 3, '#cbbfa4', '#b3a68a', 0], grill: [1, 0, '#26241f', '#5e2a20', 1], noodle: [2, 2, '#6b4a2e', '#5a3c24', 0], wine: [0, 4, '#34443a', '#2c3a32', 0], shop: [0, 2, '#7d3a2e', '#6c3226', 1] };
-/** Paints the rooms into both pictures once their file is there. Without it the fronts stay dark behind plain glass */
-export function roomsInto(sheets, image) {
-  for (const [t, k, glow] of [[sheets.map, 1, false], [sheets.glow, .5, true]]) {
-    const g = t.image?.getContext?.('2d'); if (!g) continue; g.setTransform(k, 0, 0, k, 0, 0); const r = rnd(37);
-    for (const n in ROOM) into(g, L[n], (g, w, h) => {
-      const [i, j, frame, foot, bars] = ROOM[n], F = glow ? '#000' : frame, door = n === 'wine' || n === 'noodle' ? 12 : w - 84;
-      g.drawImage(image, i * 288 + 24, j * 160 + 6, 240, 148, 0, 0, w, h); if (glow) R(g, 'rgba(24,8,0,.3)', 0, 0, w, h);
-      else { const q = g.createLinearGradient(0, 0, w * .7, h); q.addColorStop(0, 'rgba(214,228,238,.2)'); q.addColorStop(.35, 'rgba(214,228,238,.03)'); q.addColorStop(.5, 'rgba(214,228,238,.13)'); q.addColorStop(.62, 'rgba(214,228,238,.02)'); g.fillStyle = q; g.fillRect(0, 0, w, h); }
-      const low = 34; if (door > 50) { R(g, glow ? '#000' : foot, 0, h - low, door, low); if (!glow) R(g, 'rgba(255,255,255,.12)', 0, h - low, door, 2); } else { R(g, glow ? '#000' : foot, door + 72, h - low, w, low); if (!glow) R(g, 'rgba(255,255,255,.12)', door + 72, h - low, w, 2); }
-      R(g, F, 0, 0, w, 9); R(g, F, 0, 0, 7, h); R(g, F, w - 7, 0, 7, h); R(g, F, 0, 34, w, 4); for (const x of [door - 3, door + 70]) R(g, F, x, 0, 6, h); R(g, F, door, h - 14, 72, 14); // frame, light over the door, the door
-      const a = door > 50 ? 7 : door + 76, b = door > 50 ? door : w - 7, m = bars ? 4 : 2; for (let q = 1; q < m; q++) R(g, F, a + (b - a) * q / m - 1.5, 34, 3, h - low - 34);
-      if (!glow) { R(g, '#c9b98f', door > 50 ? door + 7 : door + 62, h * .48, 3, 30); wear(g, w, h, 160, r); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, 0, w, 3); }
-    });
-    g.setTransform(1, 0, 0, 1, 0, 0); t.needsUpdate = true;
-  }
-}
-const mixDark = c => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * .3).toString(16).padStart(2, '0')).join('');
 /** { map, glow }: two pictures with the same cells */
 export function streetSheets(THREE) {
-  const glow = sheet(THREE, OW / 2, OH / 2, (g, w, h) => { g.scale(.5, .5); outdoors(g, OW, OH, true); lane(g, true, rnd(911)); g.setTransform(1, 0, 0, 1, 0, 0); }); // its corner is painted white by sheet(): plain parts must not glow
+  const glow = sheet(THREE, OW / 2, OH / 2, (g, w, h) => { g.scale(.5, .5); outdoors(g, OW, OH, true); g.setTransform(1, 0, 0, 1, 0, 0); }); // its corner is painted white by sheet(): plain parts must not glow
   const c = glow.image?.getContext?.('2d'); if (c) { c.setTransform(.5, 0, 0, .5, 0, 0); c.fillStyle = '#000'; c.fillRect(0, OH - 12, 12, 12); }
-  const map = sheet(THREE, OW, OH, (g, w, h) => { outdoors(g, w, h, false); lane(g, false, rnd(911)); });
+  const map = sheet(THREE, OW, OH, (g, w, h) => { outdoors(g, w, h, false); });
   // the light of the lane's lamps on the painted steps, the concrete and the deck: no light of its own out here
-  if (c && map.image) for (const [q, a] of [[C.mur0, .3], [C.mur1, .3], [C.mur2, .42], [C.conc, .2], [C.deck, .5], [L.up, .1]]) { c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(...q); c.globalAlpha = a; c.drawImage(map.image, ...q, ...q); c.globalAlpha = a * .5; c.fillStyle = 'rgba(255,170,80,.35)'; c.fillRect(...q); }
+  if (c && map.image) for (const [q, a] of [[C.mur0, .3], [C.mur1, .3], [C.mur2, .42], [C.conc, .2], [C.deck, .5]]) { c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(...q); c.globalAlpha = a; c.drawImage(map.image, ...q, ...q); c.globalAlpha = a * .5; c.fillStyle = 'rgba(255,170,80,.35)'; c.fillRect(...q); }
   return { map, glow };
 }
 

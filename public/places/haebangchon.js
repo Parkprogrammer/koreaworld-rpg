@@ -124,7 +124,7 @@ export async function create(K) {
     const d = hypot(K.p.x - GATE.x, K.p.z - GATE.z);
     if (lane && d > 230) { lane.dispose(); lane = null; } else if (!lane && !laneWait && d < 170 && (laneT -= dt) < 0) {
       laneT = 1; if (![[620, 2334], [620, 2367], [636, 2368]].every(q => Number.isFinite(coll.roofAt(...q, 1e5)))) return; // its houses are not in yet
-      laneWait = true; import('../markets/haebangchon.js').then(m => { if (!K.closed) lane = m.createMarket(K, { still: mats.still, room: enterRoom, told }); }).catch(e => { laneT = 30; console.warn('[haebangchon]', e); }).finally(() => { laneWait = false; });
+      laneWait = true; import('../markets/haebangchon.js').then(m => { if (!K.closed) lane = m.createMarket(K, { room: enterRoom, told }); }).catch(e => { laneT = 30; console.warn('[haebangchon]', e); }).finally(() => { laneWait = false; });
     }
     lane?.tick(dt);
   };

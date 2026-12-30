@@ -1,7 +1,7 @@
 // The lane of Sinheung Market (신흥시장, Haebangchon) in the city itself, under "Cloud", its roof of clear film: shop fronts, merchants, guests at the tables, warm bulbs at night,
 //   and the doors of three play rooms (places/haebangchon-market.js). places/haebangchon.js loads this file when somebody comes near and drops it when they leave.
-//   Two draws: the solid lane (shares the material and picture sheet of the steps of Haebangchon) and the film. Plan, sources and estimates: haebangchon-plan.js.
-import { nightOf, roomsInto } from '../places/haebangchon-art.js';
+//   Two draws: the solid lane (its picture sheet is made in Blender) and the film. Plan, sources and estimates: haebangchon-plan.js.
+import { nightOf } from '../places/haebangchon-art.js';
 import { shape, buildFilm } from './haebangchon-cloud.js';
 import { buildLane } from './haebangchon-lane.js';
 import { ring, people, walkway, open, fronts, ROOMS, BENCH, MIDDLE } from './haebangchon-plan.js';
@@ -9,11 +9,20 @@ const { hypot, sin, cos, min, atan2, PI } = Math, KEY = 'market-haebangchon';
 const OLD = ['저 지붕이 구름 같지? 비 오면 소리가 참 좋아', '옛날엔 슬레이트 지붕이라 낮에도 캄캄했어', '여긴 피란민들이 판잣집 짓고 시작한 동네야', '젊은 사람들이 와서 골목이 다시 환해졌지'];
 const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h ^ h >>> 13) >>> 0; };
 
-export function createMarket(K, { still, room, told = {} }) {
-  const T = K.THREE, H = shape((x, z) => K.ground(x, z)), lane = buildLane(K, still, H), film = buildFilm(T, H), R = ring(), F = fronts();
+/** the picture sheet of the lane and what shines on it at night */
+function skin(K) {
+  const T = K.THREE, m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .78, alphaTest: .45, emissive: '#ffffff', emissiveIntensity: 0 });
+  if (typeof Image !== 'undefined') for (const [name, key] of [['haebangchon_lane.webp', 'map'], ['haebangchon_lane_glow.webp', 'emissiveMap']]) {
+    const pic = new Image(); pic.crossOrigin = 'anonymous'; pic.onload = () => { if (K.closed || m.userData.gone) return; const t = new T.Texture(pic); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; m[key] = t; m.needsUpdate = true; };
+    pic.src = K.g.assetUrl?.('textures/' + name) || 'textures/' + name;
+  }
+  return m;
+}
+
+export function createMarket(K, { room, told = {} }) {
+  const T = K.THREE, H = shape((x, z) => K.ground(x, z)), still = skin(K), lane = buildLane(K, still, H), film = buildFilm(T, H), R = ring(), F = fronts();
   lane.mesh.userData.place = film.userData.place = 'haebangchon'; K.add(lane.mesh); K.add(film);
   const solids = K.solid(lane.solids), way = walkway(lane.solids), plan = people(), coll = K.coll();
-  if (!told.rooms && typeof Image !== 'undefined') { told.rooms = true; const pic = new Image(); pic.crossOrigin = 'anonymous'; pic.onload = () => { if (!K.closed) roomsInto({ map: still.map, glow: still.emissiveMap }, pic); }; pic.src = K.g.assetUrl?.('textures/shop_rooms_albedo.webp') || 'textures/shop_rooms_albedo.webp'; }
   const y = q => K.ground(q.x, q.z);
 
   // ---- people. merchants.js of all markets keeps the one list of the crowd; without it nobody stands here
@@ -66,12 +75,12 @@ export function createMarket(K, { still, room, told = {} }) {
     near(x, z, out) { if (hypot(x - MIDDLE[0], z - MIDDLE[1]) < 40) for (const q of P) K.prompt(out, q); },
     tick(dt) {
       const p = K.p, d = hypot(p.x - MIDDLE[0], p.z - MIDDLE[1]), h = K.hour(), n = nightOf(K); dark += (n - dark) * min(1, dt);
-      lamps(n > .3 && open(h)); m.opacity = .4 - dark * .16; m.emissive.setRGB(.8 + dark * .2, .87 - dark * .2, .92 - dark * .5); m.emissiveIntensity = .2 - dark * .06;
+      lamps(n > .3 && open(h)); { const e = still.emissiveMap ? (open(h) ? .34 + dark * 1.0 : dark * .12) : 0; if (Math.abs(still.emissiveIntensity - e) > .004) still.emissiveIntensity = e; } m.opacity = .4 - dark * .16; m.emissive.setRGB(.8 + dark * .2, .87 - dark * .2, .92 - dark * .5); m.emissiveIntensity = .2 - dark * .06;
       if (M && !g.st.home?.active) { men.step(dt, open(h) && d < 70); folk(dt, h, p); }
       if (!hello && d < 24 && p.y < y(p) + 2) { const s = near(p); if (s) { hello = true; if (!told.hall) K.toast('구름 지붕 아래 신흥시장이에요. 오락실, 편직 공방, 보드게임 다락방이 있어요'); K.reward('market', 20); } }
     },
     test: { lane, film, H, way, plan, P, solids, get guests() { return guests; }, get men() { return men; } },
-    dispose() { dead = true; sat?.stop(); lamps(false); men?.clear(); if (M) M.join(coll, guests, false); guests = []; K.unsolid(solids); lane.mesh.material = []; K.drop(lane.mesh); K.drop(film); /* the material of the lane belongs to the steps, too */ },
+    dispose() { dead = true; sat?.stop(); lamps(false); men?.clear(); if (M) M.join(coll, guests, false); guests = []; K.unsolid(solids); still.userData.gone = 1; still.map?.dispose(); still.emissiveMap?.dispose(); K.drop(lane.mesh); K.drop(film); },
   };
   /** inside the ring, not merely beside the block */
   function near(p) { for (let s = 0; s < R.length; s += 2) { const q = R.at(s); if (hypot(q[0] - p.x, q[1] - p.z) < 2.2) return true; } return false; }
