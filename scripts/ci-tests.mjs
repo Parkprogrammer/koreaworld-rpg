@@ -940,7 +940,10 @@ const owners = [
   [/^(?:scripts\/(?:gen-lct|lib\/haeundae\/lct(?:-[a-z]+)?)\.mjs|public\/models\/heroes\/(?:busan-bifc|haeundae-lct(?:-a|-b|-mall)?)\.glb)$/, ['busan-landmarks', 'haeundae-beach']],
   [/^(?:scripts\/(?:gen-haeundae-hotels|lib\/haeundae\/(?:hotel-glass|westin|grand-josun|paradise|pale-de-cz))\.mjs|(?:public\/models\/heroes|scripts\/regional-landmarks\/bespoke)\/haeundae-(?:westin-josun|grand-josun|paradise-busan|pale-de-cz)\.(?:glb|json))$/, ['haeundae-beach', 'bespoke-landmarks', 'bespoke-terraces']],
   [/^(?:scripts\/(?:gen-marine-city|lib\/marine-city\/[^/]+|lib\/leveled-glass)\.mjs|(?:public\/models\/heroes|scripts\/regional-landmarks\/bespoke)\/busan-(?:ipark-(?:[123]|retail|office)|park-hyatt|zenith-10[123]|marine-city-xi|hanwha-haeundae)\.(?:glb|json))$/, ['marine-city']],
-  [/^tests\/lib\/landmark-block\.mjs$/, ['marine-city', 'haeundae-beach']],
+  [/^(?:scripts\/(?:gen-songdo-residences|lib\/songdo-central-park|lib\/songdo\/(?:entrances|residences|windows)|lib\/leveled-glass)\.mjs|public\/models\/heroes\/songdo-(?:artwin|first-world|central-[12])-[a-z]+\.glb)$/, ['songdo-residences', 'songdo-waterfront']],
+  [/^(?:scripts\/(?:gen-songdo-hotels|lib\/songdo\/(?:hotel-sites|hotel-kit|sheraton|holiday-inn|central-park-hotel|bridge-hotel))\.mjs|(?:public\/models\/heroes|scripts\/regional-landmarks\/bespoke)\/songdo-(?:sheraton|holiday-inn|central-park-hotel|bridge-hotel)\.(?:glb|json))$/, ['songdo-waterfront']],
+  [/^scripts\/regional-landmarks\/bespoke\/songdo-(?:sheraton|holiday-inn|central-park-hotel|bridge-hotel)\.json$/, ['grounds-points-data']],
+  [/^tests\/lib\/landmark-block\.mjs$/, ['songdo-waterfront', 'marine-city', 'haeundae-beach']],
   [/^scripts\/regional-landmarks\/bespoke\/busan-(?:ipark-(?:office|retail)|marine-city-xi|hanwha-haeundae)\.json$/, ['grounds-points-data']],
   [/^(?:public\/models\/heroes\/[^/]+\.glb|scripts\/regional-landmarks\/reusable\/[^/]+\.json)$/, ['leveled-landmarks']],
   // Box yaw is absolute. Compare each corner with its GLB before a rotated

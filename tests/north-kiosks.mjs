@@ -43,6 +43,9 @@ import { hyoksin } from '../public/app-ext/north-world.js';
 import { createScenery as morning } from '../public/app-ext/north-hyoksin-apron.js';
 import { jangja } from '../public/app-ext/north-world.js';
 import { createScenery as landing } from '../public/app-ext/north-jangja-quay.js';
+import { onjong } from '../public/app-ext/north-world.js';
+import { createScenery as yangdokRow } from '../public/app-ext/north-onjong-lane.js';
+import { plots as onjongPlots,wing as onjongWing } from '../public/app-ext/north-onjong-plots.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -215,6 +218,7 @@ try{
   points.push([pujon.x,pujon.z],[pujon.x-90,pujon.z-20],[pujon.x+80,pujon.z+60]);
   points.push([hyoksin.x,hyoksin.z],[hyoksin.x-90,hyoksin.z-20],[hyoksin.x+80,hyoksin.z+60]);
   points.push([jangja.x,jangja.z],[jangja.x-90,jangja.z-20],[jangja.x+80,jangja.z+60]);
+  points.push([onjong.x,onjong.z],[onjong.x-90,onjong.z-20],[onjong.x+80,onjong.z+60]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -4957,6 +4961,101 @@ try{
       assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
       assert.equal(foot(X,Z),undefined);
       console.log('[PASS] Jangja stairs, tea, hours, seasons and release',tris,'triangles',bytes,'bytes');
+    }finally{
+      if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+  }
+  // The two stairs of each Yangdok house should meet their own
+  // landing, including the three rows next to the raised sidewalk.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='양덕 온정리 붉은지붕길 (위치 추정)');
+    assert.equal(place?.en,'Red Roof Lane, Onjong-ri, Yangdok (approximate location)');
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X+13880.893,Z+181756.305)<.08);
+    assert.ok(Math.cos(Math.atan2(2.563,10.296)+yaw)>.999);
+    const {x,z}=onjong;
+    const pos={x:X,z:Z},weather={mode:'clear'};
+    const old=globalThis.__game,media=globalThis.matchMedia,pref={matches:false};
+    globalThis.__game={weather,clockH:()=>12};
+    globalThis.matchMedia=()=>pref;
+    try{
+      const row=yangdokRow({T,scene,collider,sites:[onjong],terrain:n.terrain});
+      await row.ready;
+      const still=scene.getObjectByName('KP Onjong lane'),team=scene.getObjectByName('KP Onjong welcome');
+      assert.ok(still&&team&&!team.visible);
+      const bed=measure(still,true,false,true),move=measure(team,false,false,true);
+      const light=still.material.emissiveMap;
+      const tris=bed.tris+move.tris,bytes=bed.bytes+move.bytes+light.image.data.byteLength;
+      assert.ok(tris<=42500&&bytes<1490000);
+      const g=still.geometry,foot=row.surface.floor;
+      const count=collider.extra.length;
+      const step=(ms,k='summer',hour=12,p=pos)=>{
+        row.watch(()=>({k}),hour,p);row.frame(ms,p,hour);
+      };
+      function clear(x,z){
+        const h=foot(x,z)??surfaceAt(x,z);
+        assert.ok(h>=surfaceAt(x,z)-.016);
+        assert.ok(!collider.push({x,z},.379,h+.453),[x,z].join(','));
+        return h;
+      }
+      clear(X,Z);
+      assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+      for(const p of onjongPlots)for(const s of [-1,1]){
+        const {x:u,z:v,y}=onjongWing(p,s);
+        const a=p.angle*Math.PI/180,c=Math.cos(a),r=Math.sin(a);
+        const at=q=>clear(p.x+c*u-r*q,p.z+r*u+c*q);
+        let last=at(v+1.19);
+        assert.ok(Math.abs(last-y)<.005);
+        for(let q=v+1.31;q<15.233;q+=.122){
+          const h=at(q);
+          assert.ok(Math.abs(h-last)<.19);
+          last=h;
+        }
+      }
+      assert.equal(team.skeleton.bones.length,39);
+      const bones=Object.fromEntries(team.skeleton.bones.map(b=>[b.name,b]));
+      const point=(id,...p)=>new T.Vector3(...p).applyMatrix4(bones[id].matrixWorld);
+      step(3317);
+      const full=g.drawRange.count;
+      assert.ok(team.visible&&full===g.index.count);
+      assert.equal(collider.extra.length,count+3);
+      for(const d of [-1,1])for(const i of [0,1,2]){
+        const cuff=point(i+'/cuff'+d,0,-.282,0);
+        assert.ok(cuff.distanceTo(point(i+'/hand'+d))<.001);
+      }
+      const held=point('0/hand-1');
+      pref.matches=true;
+      step(4256);
+      const wrist=point('0/hand-1');
+      step(7124);
+      assert.ok(held.distanceTo(wrist)>.016&&wrist.equals(point('0/hand-1')));
+      pref.matches=false;
+      weather.mode='rain';
+      step(7298);
+      const damp=g.drawRange.count;
+      assert.ok(!team.visible&&damp<full&&collider.extra.length===count);
+      weather.mode='clear';
+      step(7421,'bare');
+      assert.ok(!team.visible&&g.drawRange.count<damp);
+      step(7537,'summer',9);
+      assert.ok(team.visible);
+      step(7643,'summer',16);
+      assert.ok(!team.visible);
+      step(7942,'spring',19);
+      assert.ok(!team.visible&&still.material.emissiveIntensity>0);
+      step(8107,'summer',13,{x:x-146,z});
+      assert.ok(!team.visible&&collider.extra.length===count);
+      step(8233,'summer',13);
+      assert.ok(team.visible);
+      let freed=false;
+      light.addEventListener('dispose',()=>{freed=true;});
+      row.dispose();row.dispose();
+      assert.ok(freed);
+      assert.equal(bed.getReleased(),3);assert.equal(move.getReleased(),2);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(X,Z),undefined);
+      console.log('[PASS] Yangdok stairs, welcome, seasons and release',tris,'triangles',bytes,'bytes');
     }finally{
       if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
       if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
