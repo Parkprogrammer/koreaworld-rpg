@@ -149,3 +149,28 @@ for (const studio of studios) {
     }
   }
 }
+
+// One stop per hall. Opening hours come from the same calendar as the workers.
+import { guideTo, tourStops } from '../public/workshops-kr/studio/tour.js';
+const startHall = wheels[0];
+const tourAt = (hour, saved = {}) => tourStops(places, startHall, startHall, at('2026-10-14', hour), saved);
+const dayStops = tourAt(11);
+assert.equal(dayStops.length, halls.length + studios.length);
+assert.equal(new Set(dayStops.map(s => s.name)).size, dayStops.length);
+assert(dayStops.every(s => s.open && !s.done));
+assert(tourAt(23).every(s => !s.open));
+assert(dayStops.at(-1).here);
+assert(dayStops.slice(1, -1).every((s, i) => s.distance >= dayStops[i].distance));
+assert.equal(tourAt(11, kept).filter(s => s.done).length, halls.length);
+assert(places.every(p => !p.pieces));
+const destinations = [];
+let present = true;
+const routeKit = { G: () => ({ phone: async () => ({ setNav: p => destinations.push(p) }) }), L: name => name };
+assert(!await guideTo(routeKit, dayStops.at(-1), () => true));
+const late = guideTo(routeKit, dayStops[0], () => present);
+present = false;
+assert(!await late);
+assert.equal(destinations.length, 0);
+const firstStop = dayStops[0];
+assert(await guideTo(routeKit, firstStop, () => true));
+assert.deepEqual(destinations, [{ name: firstStop.name, x: firstStop.x, z: firstStop.z, route: true }]);

@@ -19,7 +19,7 @@ const READ = 2.6;
 const providerFor = createProviders();
 const burns = p => p.spot && ((p.role === 'kiln' || p.role === 'tunnel') && p.state.startsWith('fire') || p.role === 'forge' && p.state === 'fire');
 
-export function createLive(env, scene) {
+export function createLive(env, scene, all = []) {
   let live = null;
   let pieces = [];
   let moment = null;
@@ -46,7 +46,7 @@ export function createLive(env, scene) {
       pending = valid;
       try {
         const { startStudio } = weaving ? await import('../studio/textiles.js') : await import('../studio/view.js');
-        if (pending === valid && valid()) studio = startStudio(K, p.place, valid, TOLD[p.place.crafts[0]]);
+        if (pending === valid && valid()) studio = startStudio(K, p.place, valid, TOLD[p.place.crafts[0]], () => ({ places: all, moment }));
       } catch {
         if (valid()) K.say('공방을 열지 못했어요. 다시 시도해 주세요.');
       } finally {

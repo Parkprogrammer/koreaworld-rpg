@@ -1,12 +1,14 @@
+import { craftTrip } from './trip.js';
 import { panel } from './panel.js';
 import { collect, fit, hallFor, halls, initial, limits, patterns, pieceAt, schedule, tools, turn } from './lesson.js';
 import { paint } from './paint.js';
 
-export function startStudio(K, place, valid, words) {
+export function startStudio(K, place, valid, words, context) {
   const hall = hallFor(place);
   if (!hall || !valid()) return;
   const { L, kept } = K;
-  const { el, row, body, button, note, reset, handle } = panel(K, hall, valid, '도자기 공방');
+  const ui = panel(K, hall, valid, '도자기 공방');
+  const { el, row, body, button, note, reset, handle } = ui;
   const preview = (parent, h, piece, small = false) => {
     const canvas = el(parent, 'canvas', '', 'display:block;margin:auto;width:' + (small ? '76px' : 'min(100%,224px)'));
     canvas.setAttribute('aria-label', L(h.title));
@@ -20,6 +22,7 @@ export function startStudio(K, place, valid, words) {
     note(L('연습 가마에서는 시간을 줄여 그릇 빚기와 불 조절을 체험해요.'));
     button(body, L('그릇 빚기'), shapePot, true);
     button(body, L('다섯 고장 작품장'), gallery, true);
+    if (context) button(body, L('공예 여행'), () => craftTrip(K, place, context, ui, home), true);
   };
   const gallery = () => {
     const count = halls.filter(h => pieceAt(kept, h)).length;

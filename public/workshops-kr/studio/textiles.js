@@ -1,3 +1,4 @@
+import { craftTrip } from './trip.js';
 import { panel } from './panel.js';
 import { studios, studioFor, threads, fibres, colours, swatch, threadAt, pass, undo, keepCloth, clothAt } from './weave.js';
 
@@ -27,11 +28,12 @@ function draw(canvas, studio, rows) {
   }
 }
 
-export function startStudio(K, place, valid, words) {
+export function startStudio(K, place, valid, words, context) {
   const studio = studioFor(place);
   if (!studio || !valid()) return;
   const { L, kept } = K;
-  const { el, row, body, button, note, reset, handle } = panel(K, studio, valid, '베틀 체험');
+  const ui = panel(K, studio, valid, '베틀 체험');
+  const { el, row, body, button, note, reset, handle } = ui;
   const sample = (parent, s, rows, small = false) => {
     const canvas = el(parent, 'canvas', '', small ? 'width:84px' : 'width:min(100%,280px);display:block;margin:auto');
     canvas.width = 384;
@@ -49,6 +51,7 @@ export function startStudio(K, place, valid, words) {
     button(body, L('본보기 따라 짜기'), () => weave(false), true);
     if (saved) button(body, L('내 무늬 짜기'), () => weave(true), true);
     button(body, L('직물 모음'), gallery, true);
+    if (context) button(body, L('공예 여행'), () => craftTrip(K, place, context, ui, home), true);
   }
   function gallery() {
     const count = studios.filter(s => clothAt(kept, s)).length;
