@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3596,
-  "layer2Assets": 3491,
+  "totalAssets": 3597,
+  "layer2Assets": 3492,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -77705,6 +77705,35 @@
       "matchRate": 1,
       "zScore": 12.6491,
       "tris": 260
+    },
+    {
+      "path": "models/markets/gwangjang.glb",
+      "watermarkId": "models/markets/gwangjang.glb",
+      "sha256": "855e4051388dbaf1b75db7b68ce7ee961eee493e371b03893b957d6ec865a1a3",
+      "bytes": 858300,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3320,
+      "matchedBits": 3204,
+      "matchRate": 0.96506,
+      "zScore": 53.593,
+      "tris": 55795,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0003333333333333333,
+            0.0003333333333333333,
+            0.0003333333333333333
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/parcel-locker-far.glb",
