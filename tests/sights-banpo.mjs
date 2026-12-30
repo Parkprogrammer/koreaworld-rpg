@@ -204,6 +204,20 @@ function checkBaskets(mesh, open, name, spans) {
     return h[2601 + (i >> 3)] >> (2 * (i & 7)) & 3;
   }
 
+  // No second strip of asphalt in the grass by the retaining wall
+  // or under the adjacent viaduct, on both sides of x = 1000.
+  for (const [x, z] of [[890,6688], [912,6683], [924,6680], [940,6702],
+    [977,6690], [999,6684], [1000,6684], [1001,6683], [1022,6675], [1040,6669]]) {
+    assert.notEqual(paint(x, z), 1, 'road paint outside wall at ' + [x, z]);
+  }
+  // At the skewed mouth a single high corner can pierce the stone
+  // floor even if the centre of the path has the right height.
+  for (const s of [0, .25, .5]) for (let i = -17; i <= 17; i++) {
+    const d = i / 10, x = 911.9 + .184 * s + .983 * d, z = 6679.1 + .983 * s - .184 * d;
+    const gap = 11.2 - H(x, z);
+    assert(gap > .02 && gap < .08, 'grass at the tunnel threshold ' + [x, z, gap]);
+  }
+
   // The two paths cross at the west bend and are only metres apart
   // east of it. Check the full width, on both sides of the tile boundary.
   let count = 0;

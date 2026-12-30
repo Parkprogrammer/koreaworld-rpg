@@ -54,6 +54,8 @@ The bank profiles, tree positions, rail dimensions and colours are estimates. Th
 
 그 남쪽의 높이 격자에는 고가도로 노면보다 최대 약 4.5 m 높은 부분이 있었습니다. 게임의 너비 12.5 m 상판을 따라 정밀도로지도 A2의 종단 경사를 참고해 그 아래의 지형을 낮췄습니다. 폭과 상판 아래의 여유 높이는 추정치입니다. 두 높이 타일에 미리 반영하므로 플레이 중에 지형을 다시 깎지 않습니다.
 
+정밀도로지도 B2의 B223AD001637과 B223AD000831은 남쪽 고가도로의 가운데 차선입니다. 그 선과 북쪽 옹벽을 따라 지형에 중복된 아스팔트 색을 걷어냈습니다. 1 m 격자의 대각선이 도로 밖으로 튀어나오던 곳입니다. 남쪽 상판은 게임의 기존 폭을 유지하므로 실제 4차로 폭과 차이가 있습니다. 서래섬나들목의 북쪽 입구에서는 지형 삼각형의 높은 쪽 꼭짓점도 보행면 아래에 놓이도록 맞췄습니다. 자전거길 가장자리와 입구 사이의 약 2.4 m는 입구의 돌바닥을 연장했습니다. 두 길의 게임 내 위치를 기준으로 추정한 연결부입니다. 지하 벽에는 양쪽 입구 중 더 가까운 쪽까지 천장이 이어지는 거리를 저장합니다. 카메라에서 벽까지의 시선이 천장을 통과하는 경우에만 벽을 가려서, 노면 그리기에 쓰는 깊이 보정 때문에 벽이 도로 위에 비치는 현상을 줄입니다.
+
 동쪽 진입로 아래로 서래섬나들목이 지납니다. 차량 진입로와 보행로의 높이를 따로 잡고 중앙분리대 아래도 천장이 이어지게 했습니다. 강 쪽 출구와 자전거길을 잇는 4 m 구간은 출구 폭 전체에 걸쳐 단차를 줄였습니다. 차량 진입로는 국토지리정보원 A2 링크의 높이와 기존 지하차도 양 끝을 참고했습니다. 보행 통로의 바닥 높이, 경사와 난간은 추정치입니다.
 
 On each approach the final span reaches past the cut in the ground road. The last 10 m rise to meet the asphalt layer. At the west end the source terrain drops roughly 60 cm to either side of the centre strip. The metre grid carries the longitudinal grade across the road and blends into the original ground outside it.
@@ -63,6 +65,8 @@ The two westbound lanes become three beyond the covered section. The first divid
 White dividers fitted to B2 are drawn once by the road material. Stamping another stripe could mask both triangles of a quad even when the stripe covered only one. The eastern approach uses the game's usual 3 m strokes and 5 m gaps. The barriers taper to the retaining wall sections. The upper park path takes the same tangent on both sides of the tile boundary.
 
 To the south, parts of the ground grid rose up to about 4.5 m above an elevated road. Both height tiles now keep the ground below the game's 12.5 m deck, following the grade of the A2 links. The width and the clearance beneath the road are estimates. The game reads the finished tiles.
+
+Ground paint projected from above formed steps outside the wall and the adjoining deck. The bake removes that tint along the retaining wall and the southern deck, using B2 lines B223AD001637 and B223AD000831 as the centre of the latter. This deck keeps its existing width in the game. The four lanes on the survey occupy a wider strip. At the north entrance of the underpass, the high corner of the last ground triangle now clears the pedestrian floor. An estimated 2.4 m stone apron joins the mouth to the edge of the cycleway. The surveyed routes in the game set its position and grade. For each covered wall the mesh records the distance beneath the roof to the nearer portal. A steep line of sight that crosses the roof hides the wall before the slope bias of the road material can bring it through the asphalt.
 
 Seoraeseom underpass runs below the eastern approach. The road rises from the existing bore toward NGII A2 link heights. The pedestrian floor dips slightly to keep the roof continuous below the median. The four metre path to the cycleway meets the full width of the north landing. The gradients, pedestrian floor heights and railings are estimates.
 

@@ -1335,7 +1335,7 @@ function dense(P, Y, step) {
 
 // 워커 extrude와 같은 정점 규약(B.v(x, y, z, 법선, 색, det, u, v), B.q)으로 점마다 높이 Y를 받는 판
 const segN = (P, i) => { const [ux, uz] = dir(P[i ? i - 1 : 0], P[i + 1 < P.length ? i + 1 : i]); return [-uz, ux]; };
-function extrude(B, P, Y, prof, col) {
+function extrude(B, P, Y, prof, col, codes) {
   for (let e = 0; e + 1 < prof.length; e++) {
     // 높이(ya, yb)는 수 또는 점마다의 배열 (옹벽 윗선처럼 땅을 따라가는 단면)
     const [oa, ya] = prof[e], [ob, yb] = prof[e + 1], [ny, n0] = dir([oa, ya.at ? ya[0] : ya], [ob, yb.at ? yb[0] : yb]), no = -n0;
@@ -1343,7 +1343,7 @@ function extrude(B, P, Y, prof, col) {
     for (let i = 0; i < P.length; i++) {
       if (i) arc += dir(P[i - 1], P[i])[2];
       const [nx, nz] = segN(P, i), [px, pz] = P[i], fnx = nx * no, fnz = nz * no, k = .72 + .16 * ny + .1 * abs(fnx), sh = col.map(v => v * k);
-      const V = (o, y, u) => B.v(px + nx * o, Y[i] + (y.at ? y[i] : y), pz + nz * o, fnx, ny, fnz, sh, -1, u, arc);
+      const V = (o, y, u) => B.v(px + nx * o, Y[i] + (y.at ? y[i] : y), pz + nz * o, fnx, ny, fnz, sh, codes ? codes[i] : -1, u, arc);
       const va = V(oa, ya, 0), vb = V(ob, yb, 1);
       if (prev >= 0) B.q(prev, prev + 1, vb, va);
       prev = va;
@@ -1788,11 +1788,40 @@ function build(items, ch, [B, ways], rg, overpass) {
         }
       }
       ext(q, h, [[-h2, 0], [h2, 0]], GR);
-      for (let i = 0, c0 = -1; i <= q.length; i++) { if (i < q.length && cov[i]) { if (c0 < 0) c0 = i; } else if (c0 >= 0) { if (i - c0 > 1) ext(q.slice(c0, i), h.slice(c0, i), [[h2, 2.7], [-h2, 2.7]], CEIL); c0 = -1; } }
+      if (seorae && seoraePassage(q)) {
+        // The cycleway crosses the mouth at a slight angle. Reuse the
+        // last row of the floor and tuck the apron under the path edge.
+        const first=B.p.length/3-2, shade=GR.map(v=>v*.88), arc=plen(q)+2.45;
+        const end=(x,z,u)=>B.v(x,ht(x,z)+TB[5][7]-.015,z,0,1,0,shade,-1,u,arc);
+        const left=end(909.7,6677.06,0), right=end(913.2,6676.25,1);
+        B.q(first,first+1,right,left);
+        // Return both sides to the grass.
+        for (const [i,j] of [[first,left],[right,first+1]]) {
+          const a=i*3, b=j*3, p=B.p;
+          ext([[p[a],p[a+2]],[p[b],p[b+2]]],[p[a+1],p[b+1]],[[0,-.1],[0,0]],GR);
+        }
+      }
+      const wall = seorae ? q.map(() => -1) : null;
+      for (let i = 0, start = -1; i <= q.length; i++) {
+        if (cov[i]) {
+          if (start < 0) start = i;
+          continue;
+        }
+        if (start < 0) continue;
+        if (i - start > 1) {
+          ext(q.slice(start, i), h.slice(start, i), [[h2, 2.7], [-h2, 2.7]], CEIL);
+          // Distance inside the roof from either open end. Keep the
+          // original masonry code at the portals, steps and floor.
+          if (wall) for (let k = start + 1; k < i - 1; k++) {
+            wall[k] -= min(48, dir(q[k],q[start])[2], dir(q[k],q[i-1])[2]) / 128;
+          }
+        }
+        start = -1;
+      }
       for (const sd of [1, -1]) {
         const o = h2 * sd, f = v => sd > 0 ? v : v.slice().reverse();
-        ext(q, h, f([[o, 0], [o, top]]), TILE);
-        ext(q, h, f([[o, top], [o + .3 * sd, top], [o + .3 * sd, gl]]), conc);
+        ext(q, h, f([[o, 0], [o, top]]), TILE, wall);
+        ext(q, h, f([[o, top], [o + .3 * sd, top], [o + .3 * sd, gl]]), conc, wall);
         // Only the two open ends need handrails at Seorae. Continuing
         // them above the ceiling puts steel bars through Olympic-daero.
         const rail = (p, y, r) => ext(p, y, f([[o + .08 * sd, r], [o + .2 * sd, r]]), steel);

@@ -116,15 +116,30 @@ function profile({ pts: p, w }, fromX, fromZ, heights) {
   return { parts, w };
 }
 
+// Projected asphalt from the elevated lanes appears on the grass as
+// one-metre steps. Follow the B2 centre divider (B223AD001637, 831)
+// and allow a metre beyond the outer lines for the last tinted cell.
+// On the northern approach only clear the strip next to the cut wall.
+// The road surfaces, markings and barriers have their own meshes.
+function belowRoad(x, z) {
+  if (x < 840 || x > 1140) return false;
+  if (x <= 1000 && Math.abs(z - verge(x)) <= 6) return true;
+  const centre = x < 945 ? 6708.3 + (945 - x) * .265 :
+    x < 1030 ? 6708.3 - (x - 945) * .334 : 6679.91 - (x - 1030) * .391;
+  return Math.abs(z - centre) <= 9.5;
+}
+
 // The metre grid also paints a cycle lane from N1L_A003. Here it
 // wandered up the bank between the two paths. Keep a narrow underlay
 // beneath the rendered lane, allowing for interpolation across 1 m cells.
-// Leave the road and footway materials and all elevations alone.
-function cyclePaint(segments, x, z, grid, i) {
-  if (x < 851 || x > 1152 || z < 6570 || z > 6695) return;
+function surfacePaint(segments, x, z, grid, i) {
   const word = 2601 + (i >> 3), shift = (i & 7) * 2;
   const old = grid[word] >> shift & 3;
-  if (old === 1 || old === 2) return;
+  if (old === 1) {
+    if (belowRoad(x, z)) grid[word] &= ~(3 << shift);
+    return;
+  }
+  if (old === 2 || x < 851 || x > 1152 || z < 6570 || z > 6695) return;
   let d = Infinity;
   for (const p of segments) {
     const u = x - p.x, v = z - p.z;
@@ -243,9 +258,11 @@ function finishPaths(banks, paths) {
     if (!p.free || held.has(x * 10000 + z)) continue;
     const u = x - 911.9, v = z - 6679.1;
     const s = .184 * u + .983 * v, d = .983 * u - .184 * v;
-    const weight = fade((Math.abs(d) - 2.4) / 3) * fade(max((-s - 1.4) / 1.4, (s - .8) / 1.5));
-    // Leave 4 cm below the 11.20 m stone floor. Coplanar faces
-    // used to show a small triangle of grass through the threshold.
+    // Keep the last triangle below the 11.20 m floor. Its uphill
+    // corner (913,6680) reaches 1.09 m into the angled entrance.
+    // Keep the old slope outside the walls and the road support.
+    const reach = .8 + .32 * fade((Math.abs(d) - 1) / .8);
+    const weight = fade((Math.abs(d) - 2.4) / 3) * fade(max((-s - 1.4) / 1.4, (s - reach) / (2.3 - reach)));
     p.h += weight * (11.16 - p.h);
   }
   for (const { tile } of banks) for (const [key, data] of tile.fine) {
@@ -345,7 +362,7 @@ export function gradeSeorae(banks) {
     for (let k = 0; k < 51 * 51; k++) {
       const a = k % 51, b = Math.floor(k / 51);
       const x = i * 50 + a, z = j * 50 + b;
-      cyclePaint(segments, x, z, grid, k);
+      surfacePaint(segments, x, z, grid, k);
       const y = grid[k] * .01;
       const g = underDeck(x, z, west ? outlet(before, x, z, y) : bed(x, z, y));
       if (Math.abs(g - y) < .005) continue;
