@@ -1331,6 +1331,17 @@ The long wall of Inpung Health Complex and the river outline set the axes of the
 - The window seats, runner and counter draw on a different restaurant boat in Pyongyang. A separate photograph informed the pink outfit. The flights of steps, gangways, wheelhouse, stern, room plan and tea service are artistic choices.
 - Copernicus Sentinel-2 L2A tile 51TYF from 12 August and 22 November 2025 and 16 September and 8 October 2026 shows the bend of the river and the direction of the built-up area. At 10 m it cannot locate the berth or resolve the steps.
 
+<a id="onjong-lane"></a>
+### 양덕 온정리 붉은지붕길 / Red Roof Lane in Yangdok
+
+[금수강산 2020년 1월호 10, 11쪽](https://kkfonline.com/wp-content/uploads/2020/11/Kumsugangsan-Juche-109-1.pdf#page=9)은 온정리와 삼계리 일대의 새집들이를 다룬다. 산자락 공동주택의 붉은 교차 지붕, 흰 박공 테두리, 둥근 장식, 돌출된 계단실과 층마다 포개진 베란다를 참고했다. [조선 2019년 12월호 20, 21쪽](https://kkfonline.com/wp-content/uploads/2020/08/Dpr-Korea-Juche-108-12.pdf#page=13) 위쪽의 이사 행렬에서는 꽃줄을 두른 녹색 화물차, 짐칸의 장롱, 흰 머릿수건과 색동 소매를 살폈다. 두 화보의 촬영 장소가 같다고 보지 않았다.
+
+[길](https://www.openstreetmap.org/way/1227795812)을 따라선 [다섯 동](https://www.openstreetmap.org/way/1227795819)과 길 건너편의 건물은 © OpenStreetMap contributors 자료에서 골랐다. 게임 안에서 높이를 추정한 윤곽 여덟 개만 바꾼다. 지붕군의 방향은 Copernicus Sentinel-2 L2A 52SCJ의 2025년 7월 12일, 11월 12일, 2026년 5월 31일, 10월 6일 영상과 대조했다. 열 미터 해상도로는 현관이나 울타리 위치를 정할 수 없다. 집마다 다른 높이와 색, 담장, 행사 위치와 시간은 추정이다.
+
+[The January 2020 album, pp. 10 and 11](https://kkfonline.com/wp-content/uploads/2020/11/Kumsugangsan-Juche-109-1.pdf#page=9) names Onjong-ri and Samgye-ri. The stepped blocks informed the pink render, cream trim, twin gables and balcony stacks. The upper photographs on [pp. 20 and 21 of the December 2019 album](https://kkfonline.com/wp-content/uploads/2020/08/Dpr-Korea-Juche-108-12.pdf#page=13) show families moving house, furniture in open trucks, garlands, white head wraps and coloured cuffs. The photographs cover several villages.
+
+The five blocks along the slope are OSM ways 1227795819 through 1227795823. The other three are [1227795814](https://www.openstreetmap.org/way/1227795814), [1227795818](https://www.openstreetmap.org/way/1227795818) and [1227795832](https://www.openstreetmap.org/way/1227795832). Four dates of Copernicus Sentinel-2 imagery were used to compare the direction and extent of the roof groups. The facades, individual yards and moving day are interpretations. The game draws the textures and models locally.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
