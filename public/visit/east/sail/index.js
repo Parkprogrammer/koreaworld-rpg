@@ -18,7 +18,7 @@ const POINT = ['바람 정면 (돛이 펄럭임)', '클로즈 홀드', '빔 리�
 export async function create(K) {
   const { G } = K, at = K.xz(...R.SITE.at), name = R.SITE.name, down = k => k.some(c => G().keys?.has(c)), wet = (x, z) => G().coverAt(x, z) === 3, F = { x: 0, z: 0, ox: 0, oz: 1, yaw: 0, y: 0 }, wind = { x: 0, z: 0, speed: 0 }, marks = [];
   const radius = 3, info = '딩기 요트 안내 보기', ticket = '딩기 요트 빌려 나가기 ({won}원)', price = { won: R.PRICE.toLocaleString('en-US') };
-  let spot = null, me = null, gauge = null, shown = 0, told = -99, lean = 0, base = [4, 200];
+  let ashore = -Infinity, spot = null, me = null, gauge = null, shown = 0, told = -99, lean = 0, base = [4, 200];
   const world = (u, v) => [F.x + F.ox * u - F.oz * v, F.z + F.oz * u + F.ox * v], sea = (x, z) => G().heightAt(x, z);
   /** where the water lies from the slip, the waterline before it, and marks out on open water */
   function frame() {
@@ -33,9 +33,9 @@ export async function create(K) {
     return true;
   }
   const S = createSite(K, {
-    at, r: 120, seen: 1000,
+    at, r: 120, seen: 1000, ready: frame,
     *build(S, T) {
-      if (!frame()) return; const p = S.clear(...world(-7, 4), 1.4, 30); spot = { x: p[0], z: p[1] }; yield;
+      const p = S.clear(...world(-7, 4), 1.4, 30); spot = { x: p[0], z: p[1] }; yield;
       board(T, BOARD); pontoon(T, PIER, LONG); flag(T, FLAG); yield; hull(T, HULL); sail(T, SAIL); rudder(T, RUDDER); vane(T, VANE); yield; for (let i = 0; i < NM; i++) mark(T, MARKS + i); yield;
       S.mesh(COUNT, F.x, F.y, F.z, { reach: R.REACH + 150 }); S.R.put(BOARD, spot.x - F.x, S.ground(spot.x, spot.z) - F.y, spot.z - F.z, F.yaw + PI); S.R.put(PIER, 0, 0, 0, F.yaw);
       S.R.hide(HULL, 4); S.R.hide(MARKS, NM);
@@ -56,17 +56,20 @@ export async function create(K) {
     },
     leave() { me = null; gauge?.remove(); gauge = null; spot = null; },
   });
-  const ready = () => S.on && !me && spot && K.onFoot();
+  // The same button rents, docks and rents again. Finish pushing off or
+  // stepping ashore before it can reverse a single burst of taps.
+  const ready = () => S.on && !me && spot && !S.settling && K.onFoot();
   const near = direct => ready() && (direct ? direct() : hypot(S.P.x - spot.x, S.P.z - spot.z) < radius);
   const speed = () => { const w = G().weather?.liveData; return w?.windSpeedMs > 0 || (w?.live && w.windSpeedMs === 0) ? +w.windSpeedMs : base[0]; };
   const how = () => R.state(K.hour(), speed(), S.wind || G().weather?.mode === 'storm');
   S.guide?.(() => ready() ? { x: spot.x, z: spot.z, r: radius, label: how() === 'on' ? K.L(ticket, price) : K.L(info) } : null);
   function canDock(r) {
     const [x, z] = world(LONG + 6, 0);
-    return me === r && S.ride === r.ride && G().st.mode === 'walk' && !moved(r.ride.o) && hypot(r.b.x - x, r.b.z - z) < 30 && abs(r.b.u) < 2;
+    return me === r && r.b.t >= 1 && S.ride === r.ride && G().st.mode === 'walk' && !moved(r.ride.o) && hypot(r.b.x - x, r.b.z - z) < 30 && abs(r.b.u) < 2;
   }
   const say = (text, slots, gap = 0) => { if (S.t - told < gap) return; told = S.t; K.say(text, slots); };
   S.direct?.(offer => {
+    if (!ready()) return;
     const trip = G().st.activityTrip, current = visitor(K);
     choices(offer, () => trip === G().st.activityTrip && current() && S.quick());
   });
@@ -108,6 +111,7 @@ export async function create(K) {
       },
       leave(o, interrupted) {
         if (me !== r) return; me = null; gauge?.remove(); gauge = null; S.R?.hide(HULL, 4); if (interrupted || r.gone || moved(o)) return;
+        ashore = S.t;
         // The floating pier is visual only. Step ashore on the dry end, never into unwalkable water.
         const [px, pz] = S.clear(...world(-2, 0), .45, 8);
         const { x, z } = S.free(px, pz) ? { x: px, z: pz } : spot;
@@ -126,5 +130,5 @@ export async function create(K) {
     rigged(Rg, HULL, b.x - F.x, y, b.z - F.z, b.yaw, b.u, b.heel, b.boom, b.helm, b.awa, flap);
     if ((shown -= dt) <= 0 && gauge) { shown = .3; const p = K.L(POINT[R.point(b.twa)]); gauge.textContent = K.L('{kn}노트, 바람 초속 {w}m', { kn: (max(0, b.u) * 1.944).toFixed(1), w: wind.speed.toFixed(1) }) + '  ' + p; }
   }
-  return S.expose({ F, spot: () => spot, marks, air: wind, get me() { return me; }, go });
+  return S.expose({ F, spot: () => spot, marks, air: wind, get settling() { return S.t - ashore < 1; }, get me() { return me; }, go });
 }

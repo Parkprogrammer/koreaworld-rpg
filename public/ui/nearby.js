@@ -24,6 +24,7 @@ export function nearbyActions(game, doc = document) {
   const flight=game.st.airRide;
   if(flight?.canExit)out.push({id:'airliner',target:flight,d:0,icon:'hand',text:local('비행기에서 내리기'),run:()=>flight.leave()});
   if (game.st.metro || flight) return out;
+  if (game.st.activityTrip?.pending?.()) return out;
   const gate=game.streamer?.collider?.airport;
   if (gate?.inside) {
     const target=gate.cabin(game.st);

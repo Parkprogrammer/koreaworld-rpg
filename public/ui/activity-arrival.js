@@ -46,7 +46,16 @@ export function arrive(g, id, name, at, shop) {
   const sight = id === 'pedalo' || id === 'picnic' || id === 'seoulham';
   const entrance = !id || id === 'rides';
   let until = !shop && id !== 'swim' && id !== 'naro' ? performance.now() + 15000 : 0;
+  // The previous offer disappears as soon as it is accepted. Its action
+  // still owns input while a payment or the local jump is in flight.
+  function pending() {
+    if (moving) return st.activityTrip === trip && same() && st.mode === 'walk' && !st.seat;
+    if (entrance || shop || !trip.close()) return false;
+    const site = g.visit?.get?.(id);
+    return !!(site?.busy || site?.settling);
+  }
   function preparing() {
+    if (pending()) return true;
     if (!until || !trip.close() || performance.now() >= until || distance(st.pos, start) > 1) return false;
     if (entrance) return true;
     if (sight) return !g.scene?.userData?.sights?.destination?.(id);
@@ -59,7 +68,7 @@ export function arrive(g, id, name, at, shop) {
       run() { if (preparing()) g.toast?.(tr('장소를 불러오고 있어요. 동작이 뜨면 다시 눌러 주세요.')); } };
   }
   const trip = st.activityTrip = {
-    id, name, waypoint: null, preparing,
+    id, name, waypoint: null, preparing, pending,
     // Leaving the arrival area gives back the regular on-site controls.
     close: () => !moving && !left && alive() && !st.seat && distance(st.pos, start) < 24,
     select(out) {

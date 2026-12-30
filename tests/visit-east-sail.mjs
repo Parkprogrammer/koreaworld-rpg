@@ -68,7 +68,9 @@ const m = P.me; assert.ok(m && w.G.st.seat, 'aboard'); assert.equal(w.won, 1e6 -
 // a reach out and a reach back: the sheet trimmed by W and S, the tiller by A and D
 const keys = (b, want) => { const err = Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw)), t = err * 4 - b.r * 2, ideal = Math.max(8, Math.abs(b.awa) / R.RAD - 22); return new Set([...(t > .15 ? ['KeyA'] : t < -.15 ? ['KeyD'] : []), ...(b.sheet > ideal + 2 ? ['KeyW'] : b.sheet < ideal - 2 ? ['KeyS'] : [])]); };
 const sail = (secs, want, until) => { for (let t = 0; t < secs && w.G.st.seat && !until?.(); t += .05) { w.G.keys = keys(m.b, want()); w.G.st.seat(.05); w.run(.05); assert.ok(wet(m.b.x, m.b.z), 'on the water'); } w.G.keys = new Set(); };
-const dock = prompt(); assert.equal(dock.icon, '🛟');
+assert.equal(prompt(), undefined, 'a repeated boarding tap cannot send the boat straight back');
+for (let i = 0; i < 21; i++) { w.G.st.seat(.05); w.run(.05); }
+const dock = prompt(); assert.equal(dock.icon, '🛟', 'a slow boat can dock after pushing off');
 const out = m.b.yaw, x0 = m.b.x, z0 = m.b.z; sail(60, () => out); const gone = Math.hypot(m.b.x - x0, m.b.z - z0); assert.ok(gone > 60 && m.b.far >= gone - 1 && m.b.top > 1.2, `${gone.toFixed(0)} m out, top ${m.b.top.toFixed(2)}`);
 dock.run(); assert.equal(P.me, m, 'a stale tap cannot dock at sea');
 assert.ok(!w.offers().some(o => o.icon === '🛟'), 'no landing far from the pontoon'); assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), 'bones');
@@ -76,6 +78,12 @@ const home = () => Math.atan2(x0 - m.b.x, z0 - m.b.z); sail(240, home, () => Mat
 for (let t = 0; t < 30 && Math.abs(m.b.u) >= 2; t += .05) { w.G.keys = new Set(['KeyS']); w.G.st.seat(.05); w.run(.05); } w.G.keys = new Set();
 { const o = prompt(); assert.equal(o.icon, '🛟'); assert.ok(o, 'landing offered'); o.run(); } assert.equal(w.G.st.seat, null); assert.equal(P.me, null); assert.ok(/폰툰에 배를 댔습니다/.test(w.said.at(-1)), w.said.at(-1));
 assert.ok(!wet(w.pos.x, w.pos.z), 'back on the dry end of the pontoon');
+w.G.st.activityTrip = { id: P.K.place.id, close: () => true };
+w.run(.25);
+assert.ok(P.settling, 'F is still reserved during the landing');
+assert.equal(prompt(), undefined, 'a second dock tap cannot rehire the boat');
+w.run(.85);
+w.G.st.activityTrip = null;
 assert.deepEqual(P.destination(), rack);
 // a jump on the map lets go of the boat; no boat in the evening, in a calm or in a gale
 w.go(spot.x + 1, spot.z); await prompt().run(); dock.run(); assert.ok(P.me, 'an old tap cannot end the next sail'); const far = w.pos.x + 2000; w.G.st.pos.x = far; w.G.st.seat?.(.05); assert.equal(P.me, null); assert.equal(w.G.st.pos.x, far);
@@ -89,6 +97,22 @@ w.G.npc = { life: { n: { uuid: 'other' } } }; await hire.run(); assert.equal(w.w
 const depart = prompt(); await Promise.all([depart.run(), depart.run()]);
 assert.equal(w.won, won - R.PRICE); assert.ok(P.me && w.G.st.seat); w.G.st.seat(.05);
 assert.ok(wet(w.pos.x, w.pos.z)); assert.ok(Math.hypot(w.pos.x - x0, w.pos.z - z0) < 2);
+for (let i = 1; i <= 12; i++) {
+  w.G.st.seat(.05); w.run(.05);
+  if (i % 4 === 0) await prompt()?.run();
+}
+assert.equal(w.won, won - R.PRICE, 'repeated taps cannot return and rehire the boat');
+assert.ok(P.me && w.G.st.seat, 'still aboard after a burst of taps');
 const destination = w.pos.x + 4000; w.go(destination, w.pos.z).run(1);
-assert.equal(w.pos.x, destination, 'a jump before a seat tick is not pulled back onto the pontoon'); assert.equal(P.destination(), null); assert.equal(w.shown.size, 0, 'put away'); P.dispose();
+assert.equal(w.pos.x, destination, 'a jump before a seat tick is not pulled back onto the pontoon'); assert.equal(P.destination(), null); assert.equal(w.shown.size, 0, 'put away');
+// A shoreline can stream in after the roads at the destination.
+w.go(bx, bz);
+const cover = w.G.coverAt;
+w.G.coverAt = () => 0;
+w.run(.6);
+assert.equal(P.on, false); assert.equal(w.mesh(), undefined);
+w.G.coverAt = cover;
+w.run(2);
+assert.ok(P.on && w.mesh(), 'retry when the sea arrives without unloading the site');
+P.dispose();
 console.log('visit-east-sail ok:', tri, 'triangles');

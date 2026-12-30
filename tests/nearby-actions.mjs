@@ -1,6 +1,8 @@
 // Validate the outdoor actions independently of WebGL and OS touch synthesis.
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
+import { arrive } from '../public/ui/activity-arrival.js';
+import { createSite } from '../public/visit/east/site.js';
 import { startRide } from '../public/visit/east/ride.js';
 import { interruptVisitors } from '../public/lib/visitor.js';
 import { mountNearby, nearbyActions } from '../public/ui/nearby.js';
@@ -114,6 +116,35 @@ assert.deepEqual(read().map(a => a.id), ['npc']);
   assert.equal(pulls, 1, 'the next fishing prompt still works');
   seat.stop();
   assert.equal(hud.use(), false, 'vehicle shortcut returns on foot');
+  // E clears the current offer immediately. While the wallet is loading a
+  // second press must not switch to a car or the next person in the scan.
+  const site = createSite({ G: () => g, place: { id: 'zip' }, onFoot: () => true }, { at: [pos.x, pos.z] });
+  site.on = true;
+  g.visit = { get: id => id === 'zip' && site };
+  const trip = arrive(g, 'zip', 'Zip', pos);
+  trip.select([{ quick: true, d: 0, r: 1, placeId: 'zip' }]);
+  assert.equal(trip.preparing(), false);
+  let finish;
+  const pending = site.act(() => new Promise(resolve => { finish = resolve; }));
+  assert.ok(hud.use(), 'hold F while the transaction owns the action');
+  assert.ok(trip.preparing(), 'do not switch to the carjacking shortcut while waiting');
+  offer(false); sign.style.display = 'block';
+  hud.update(.16);
+  assert.ok(hud.use()); assert.equal(paid, 1, 'a fresh scan cannot take another payment');
+  person.uuid = 'someone else';
+  assert.ok(!trip.preparing(), 'another visitor is not locked');
+  finish(); await pending;
+  clear(); hud.update(.16);
+  assert.equal(hud.use(), false);
+  // A local jump can replace tpFrom before the new terrain is ready.
+  const move = arrive(g, 'zip', 'Zip', pos);
+  const target = { x: pos.x + 20, z: pos.z, r: 2, label: 'counter' };
+  g.visit.get = () => ({ destination: () => target });
+  g.teleport = () => new Promise(resolve => { st.tpFrom = []; finish = resolve; });
+  const jump = move.select([]).run();
+  assert.ok(hud.use(), 'F cannot call a car during the move to the sign');
+  finish(false); await jump;
+  assert.equal(hud.use(), false, 'a failed move releases control');
   g.st.activityTrip = { preparing: () => true };
   assert.ok(hud.use(), 'an early press cannot call a car before the activity prompt appears');
   g.st.activityTrip = null;
