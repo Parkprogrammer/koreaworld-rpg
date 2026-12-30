@@ -1,0 +1,146 @@
+// Cell-level hints can miss a rural destination whose nearest stop is across a
+// boundary. Search offline using actual boarding and alighting calls.
+// Only the interchange coordinates ship. The game still checks both legs.
+import { readFileSync } from 'node:fs';
+import { joinTiles } from '../../public/traffic-ext/bus-net.js';
+import { REGIONS, WALK, transferPlanner, planTiles } from '../../public/app-ext/regional/access/local-cells.js';
+import { cell, pageFor } from '../../public/app-ext/regional/access/local-hubs.js';
+import { findLocal } from '../../public/app-ext/regional/access/local-search.js';
+import { findTransfer } from '../../public/app-ext/regional/access/local-transfer.js';
+import { separation } from '../../public/app-ext/regional/access/plan.js';
+
+const root = new URL('../../public/', import.meta.url);
+const read = name => JSON.parse(readFileSync(new URL(name, root)));
+const pin = (x, z) => ['Stop', '', 'p', x, z];
+
+// Index calls once by walk-sized squares. Split at a missing call or
+// turnaround, allowing the terminus itself on both sides.
+function callsBySquare(tile) {
+  const squares = new Map();
+  for (const region of REGIONS) {
+    const files = read('bus/' + region + '/index.json');
+    const routes = joinTiles(files.map(key => tile('bus/' + region + '/t_' + key + '.json')));
+    for (const { stops, turn } of routes.values()) {
+      let leg = [];
+      for (let i = 0; i < stops.length; i++) {
+        const { x, z, name, i: index } = stops[i];
+        if (!name) { leg = []; continue; }
+        if (i && index !== stops[i - 1].i + 1) leg = [];
+        const point = pin(Math.round(x), Math.round(z));
+        const key = Math.floor(point[3] / WALK) + '/' + Math.floor(point[4] / WALK);
+        if (!squares.has(key)) squares.set(key, []);
+        const square = squares.get(key);
+        square.push({ leg, index: leg.length });
+        leg.push(point);
+        if (turn > 0 && index === turn) {
+          leg = [point];
+          square.push({ leg, index: 0 });
+        }
+      }
+    }
+  }
+  return squares;
+}
+
+// For each service keep the nearest outer walk that can reach the
+// interchange. Match the same platform, with no guessed street crossing.
+function reachable(squares, endpoint, step) {
+  const x = Math.floor(endpoint[3] / WALK), z = Math.floor(endpoint[4] / WALK);
+  const result = new Map();
+  for (let u = x - 1; u <= x + 1; u++) for (let v = z - 1; v <= z + 1; v++) {
+    const calls = squares.get(u + '/' + v);
+    if (!calls) continue;
+    for (const { leg, index } of calls) {
+      const distance = separation(leg[index], endpoint);
+      if (distance > WALK) continue;
+      for (let j = index + step; j >= 0 && j < leg.length; j += step) {
+        const point = leg[j], key = point[3] + '/' + point[4];
+        const prev = result.get(key);
+        if (!prev || distance < prev.distance) result.set(key, { point, distance });
+      }
+    }
+  }
+  return result;
+}
+
+export async function stationHubs(pages) {
+  const data = read('app-ext/regional-index.json');
+  const places = kind => data.nearby[kind].flatMap(box =>
+    read('korea/regional-pages/' + box.at(-1) + '.json')).map(([, x, z]) => pin(x, z));
+  const stations = places('rail');
+  const grid = read('app-ext/regional/bus-cells.json');
+  const tiles = new Map();
+  function tile(path) {
+    if (!tiles.has(path)) tiles.set(path, read(path));
+    return tiles.get(path);
+  }
+  const squares = callsBySquare(tile);
+  const context = { signal: new AbortController().signal, assetUrl: path => path, readTile: tile };
+  async function add(start, end) {
+    const origin = cell(start[3], start[4]), target = cell(end[3], end[4]);
+    const page = pages[pageFor(origin)];
+    const [points, groups] = page.cells[origin] ?? [[], []];
+    const ids = groups.find(([ends]) => ends.includes(target))?.[1] ?? [];
+    const plan = transferPlanner(grid, start, end);
+    if ((await findLocal(start, end, context, planTiles(grid, start, end))).rides.length) return;
+    for (const id of ids) {
+      const centre = pin(points[2 * id], points[2 * id + 1]);
+      if ((await findTransfer(start, centre, end, context, plan)).pairs.length) return;
+    }
+    const left = reachable(squares, start, 1), right = reachable(squares, end, -1);
+    const options = [];
+    for (const [key, { point, distance }] of left) {
+      const other = right.get(key);
+      if (other && distance + other.distance < separation(start, end)) {
+        options.push({ point, walk: distance + other.distance });
+      }
+    }
+    for (const { point } of options.sort((a, b) => a.walk - b.walk)) {
+      const result = await findTransfer(start, point, end, context, plan);
+      if (!result.pairs.some(p => !p.gap && p.first.to[0] === p.second.from[0])) continue;
+      const links = page.stationLinks ??= [];
+      links.push(start[3], start[4], end[3], end[4], point[3], point[4]);
+      return;
+    }
+  }
+  const seen = new Set();
+  const kinds = ['village', 'hamlet', 'market', 'traditional', 'fishery', 'civic',
+    'touristinfo', 'forest', 'heritage', 'temple', 'museum', 'attraction', 'waterfall'];
+  for (const kind of kinds) for (const place of places(kind)) {
+    const key = place[3] + '/' + place[4];
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const station = stations.reduce((a, b) => separation(a, place) <= separation(b, place) ? a : b);
+    const distance = separation(station, place);
+    if (distance <= WALK || distance > 30000) continue;
+    await add(place, station);
+    await add(station, place);
+  }
+}
+
+// Rebuild just these links against the committed hub pages. An update to
+// the underlying stop network still goes through the full hubs.mjs bake.
+if (process.argv[1] === import.meta.filename) {
+  const { writeFileSync } = await import('node:fs');
+  const { PAGES, LIMIT } = await import('../../public/app-ext/regional/access/local-hubs.js');
+  const path = id => new URL('korea/bus-hubs/' + id + '.json', root);
+  const pages = Array.from({ length: PAGES }, (_, id) => {
+    const page = read(path(id));
+    delete page.stationLinks;
+    return page;
+  });
+  await stationHubs(pages);
+  const output = pages.map((page, id) => {
+    const text = JSON.stringify(page) + '\n';
+    if (Buffer.byteLength(text) > LIMIT) throw Error('Oversize hub page ' + id);
+    return text;
+  });
+  let links = 0;
+  for (const [id, text] of output.entries()) {
+    links += (pages[id].stationLinks?.length ?? 0) / 6;
+    if (readFileSync(path(id), 'utf8').replaceAll('\r\n', '\n') === text) continue;
+    if (process.argv.includes('--check')) throw Error('Stale station hints ' + id);
+    writeFileSync(path(id), text);
+  }
+  console.log('Directed station connections', links);
+}
