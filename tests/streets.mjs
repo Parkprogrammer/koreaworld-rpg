@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { AREAS, BUILT, streetAt } from '../scripts/streets/areas.mjs';
-import { outputs, row, wallsOf } from '../scripts/streets/build.mjs';
+import { modelsOver, outputs, row, wallsOf } from '../scripts/streets/build.mjs';
 import { areaOf, check, src } from '../scripts/snu-station/fronts.mjs';
 import { buildingsOf, centre } from '../scripts/snu-station/build.mjs';
 import { DISTRICTS, around, createStorefronts } from '../public/props-ext/storefronts.js';
@@ -50,6 +50,7 @@ for (const k of BUILT) {
   if (there(`data/streets/${k}/heights.json`)) for (const r of json(`data/streets/${k}/heights.json`).rows) {
     const [chunk, i] = r.id.split('/'), h = buildingsOf(chunk)[+i].h;
     assert.ok(Math.abs(h - r.to) < .06, `${k} ${r.id}: ${h} m on the map, ${r.to} m in the list. Run node scripts/streets/build.mjs --heights`);
+    assert.deepEqual(modelsOver(...centre(buildingsOf(chunk)[+i].pts)), [], `${k} ${r.id}: a landmark model stands here, leave its base low`);
     assert.ok(r.est && r.source, `${k} ${r.id}: a height needs its source and the mark of an estimate`);
   }
   if (fs.existsSync(src(k))) { const j = JSON.parse(fs.readFileSync(src(k), 'utf8')); walls = j.walls; assert.deepEqual(check(k, j), []); for (const w of walls) { assert.match(w.note, /^(road view of Kakao Map|estimate)/, `${k} ${w.at}`); if (w.note !== 'estimate') looked++; } }

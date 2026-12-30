@@ -122,7 +122,7 @@ export async function localBoards(p, load, radius = LOCAL_RADIUS) {
 }
 
 export function hubType(name) {
-  if (/여객선|선착장|페리|항구|항여객|항구입구|연안부두/.test(name)) return 'port';
+  if (/여객선|선착장|페리(?!움)|크루즈\s*터미널|도선장|항구|항여객|항구입구|연안부두/.test(name)) return 'port';
   if (/터미널|정류소.*시외|버스공용|버스공동|버스정류장.*시외/.test(name)) return 'coach';
   if (/기차역|철도역|역(앞|광장|입구|후문|동문|서문|환승|[.(\s]|$)/.test(name) && !/지역|구역|방역|해역/.test(name)) return 'rail';
   return null;
