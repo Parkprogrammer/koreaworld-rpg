@@ -1,17 +1,16 @@
 // Models of Garak Market (가락시장) and Garak Mall (가락몰), drawn with garak-kit.js: forklift, electric flat cart, auction cart, parasols, meat case,
 //   live fish tank, ice table, dried goods shelf, hanging signs. Shapes and colours follow press photos of 2018 to 2022 and road view of June 2026.
-//   No maker's name and no real shop: boards carry the goods alone. Which counter sells what is an estimate (추정).
+//   No maker's name. The boards of the shops with their real names: garak-signs.js. Which counter sells what is an estimate (추정).
 import { L } from './garak-goods.js';
 import { MESH } from './garak-kit.js';
+import { meatBoard, fishBoard, dryBoard } from './garak-signs.js';
 const { sin, cos, PI, min, max, floor, abs, sqrt } = Math, rnd = (a, b = 0) => { const v = sin(a * 127.1 + b * 311.7) * 43758.5453; return v - floor(v); };
 const STEEL = 0xb4babc, DARK = 0x24282a, RUBBER = 0x1d1e1f, WHITE = 0xe9ebe8;
 
 /** the words of all boards: [word, face of the game's signs] */
 export const WORDS = [
-  ...['축산1길', '수산1길', '건어물1길', '한우 직판', '돼지고기 도매', '한우 암소 전문', '국내산 암퇘지', '정육 도매', '꽃등심 안심 채끝', '갈비 불고기 국거리', '삼겹살 목살 앞다리', '양념육 돈가스', '비상구', '소화전'].map((w, i) => [w, i < 3 ? 9 : [2, 2, 9, 9, 1, 9, 9, 9, 9, 9][i - 3]]),
-  ...['활어 회', '제철 수산', '산낙지 전복', '조개 젓갈', '선어 도매', '오징어 문어', '모둠회 포장'].map((w, i) => [w, [2, 9, 1, 9, 2, 9, 9][i]]), ...['광어', '우럭', '아나고', '한치', '도다리', '농어', '멍게', '생굴', '고등어', '갈치', '바지락', '꼬막'].map(w => [w, 2]),
-  ...['건어물 도매', '멸치 다시마', '김 미역', '황태 북어', '견과 건과', '채소 도매', '나물 버섯'].map((w, i) => [w, [2, 9, 9, 1, 9, 2, 9][i]]), ...['3,000', '5,000', '7,000', '10,000', '2,500'].map(w => [w, 13]),
-  ...['안전제일', '지게차 조심', '금연', '경매장', '하역장', '질서 있는 하역'].map(w => [w, 9]), ...Array.from({ length: 40 }, (_, i) => [String(i + 1), 0]), ...['A', 'B', 'C'].map(w => [w, 0]),
+  ...['축산물', '수산물', '건어물', '비상구', '소화전'].map(w => [w, 9]), ...['광어', '우럭', '아나고', '한치', '도다리', '농어', '멍게', '생굴', '고등어', '갈치', '바지락', '꼬막'].map(w => [w, 2]), ...['3,000', '5,000', '7,000', '10,000', '2,500'].map(w => [w, 13]),
+  ...['금연'].map(w => [w, 9]), ...Array.from({ length: 40 }, (_, i) => [String(i + 1), 0]), ...['A', 'B', 'C'].map(w => [w, 0]),
 ];
 
 export function forklift(K, col = 0xc8501e, no = '3') {   // its front is +z; the driver sits at 0, .62, -.1
@@ -66,13 +65,8 @@ export function auctionCart(K) {
 // ---- the shops of Garak Mall: 4.4 m wide, the front to +z, the back wall 3 m behind
 const price = (K, ink, x, y, z, q) => { K.paint({ d: .1 }).on(x, y, z, (q - .5) * .3, k => { k.quad([[-.085, 0, 0], [.085, 0, 0], [.085, .12, -.03], [-.085, .12, -.03]], q < .3 ? 0xf4d94a : 0xf4f2ea, { back: true }); k.text(ink, ['3,000', '5,000', '7,000', '10,000', '2,500'][floor(q * 5)], 0, .062, -.01, .075, 0x1c1c1c); }); };
 const hang = (K, ink, letter, no, col, y = 3.05) => { K.paint({ d: .15 }).on(1.7, y, 1.15, PI / 2, k => { k.block(col, 0, 0, 0, .92, .4, .07, .02).tube([[-.36, .4, 0], [-.36, 1.5, 0]], .008, DARK, 4).tube([[.36, .4, 0], [.36, 1.5, 0]], .008, DARK, 4); for (const b of [0, PI]) k.on(0, 0, 0, b, m => { m.text(ink, letter, -.24, .2, .037, .24, WHITE); m.text(ink, no, .16, .2, .037, .4, WHITE); }); }); };
-function fascia(K, ink, word, { col, tone, y = 2.62, h = .74, edge = 0x2a2d2f, z = .12, deep = .3, lit = 2 }) {
-  K.paint({ d: .25 }).block(edge, 0, y - .05, z - deep / 2, 4.5, h + .1, deep, .02); K.paint({ d: .15, g: lit }).quad([[-2.16, y, z + .006], [2.16, y, z + .006], [2.16, y + h, z + .006], [-2.16, y + h, z + .006]], col); K.paint({ g: 2, d: 0 });
-  K.text(ink, word, .12, y + h * .47, z + .045, h * .86, tone, { wide: 3.9 });
-}
-const RED = [[0x8f1420, 0xffffff], [0x1d1c1d, 0xf6d98a], [0xb51f26, 0xfff3c4], [0x2a1a18, 0xffffff], [0xe9e4da, 0xa3161f]];
 
-export function butcher(K, ink, i, no, q) {
+export function butcher(K, ink, i, no, q, name) {
   const w = 4.3, C = [0xd9dcdb, 0xc9cdcd, 0xe6e4df][i % 3]; K.paint({ d: .3 }).block(0x3a3d3f, 0, 0, -.05, w, .12, .86, .01).block(C, 0, .12, 0, w, .6, .98, .03).block(STEEL, 0, .72, 0, w + .02, .06, 1.02, .02);
   for (const x of [-1.43, 0, 1.43]) { K.block(0xb9bfc0, x, .2, .485, 1.3, .3, .03, .01); for (let k = 0; k < 5; k++) K.quad([[x - .5, .25 + k * .046, .503], [x + .5, .25 + k * .046, .503], [x + .5, .268 + k * .046, .503], [x - .5, .268 + k * .046, .503]], 0x33383a); }
   // the slogan along the front, the meat on its trays, the light over it
@@ -87,7 +81,7 @@ export function butcher(K, ink, i, no, q) {
   K.block(0xaeb4b5, 0, 0, -2.45, 3.4, .86, .7, .02, { top: 0xe8e3d6 }).block(0xf0ead8, -.6, .86, -2.4, .7, .05, .45, .01).block(0xc9cfd0, 1.75, 0, -2.6, .75, 2.0, .7, .02).tube([[1.45, .7, -2.22], [1.45, 1.5, -2.22]], .014, 0x7d8385, 5);
   K.tube([[-1.9, 2.05, -2.1], [1.2, 2.05, -2.1]], .018, STEEL, 5, true); for (let k = 0; k < 4; k++) if (rnd(k, i + 40) < .75) { const x = -1.6 + k * .75, l = .6 + rnd(k, i) * .35; K.paint({ l: L.marble, d: 0, g: 2 }).sheet(6, 5, (u, v) => { const a = u * 2 * PI, r = (1 - abs(2 * v - 1) ** 5) ** .4 * (.42 + .1 * v + .05 * sin(v * 9 + k)); return [x + cos(a) * r * .3, 1.96 - v * l, -2.1 + sin(a) * r * .14]; }, k % 2 ? 0xe3b3aa : 0xb0484a, { flip: true, uv: [2, 2] }).paint({ d: 0 }).tube([[x, 2.05, -2.1], [x, 1.93, -2.1]], .007, STEEL, 4); }
   K.paint({ l: L.marble, g: 2, d: 0 }).quad([[-2.1, 1.25, -2.9], [-.7, 1.25, -2.9], [-.7, 1.95, -2.9], [-2.1, 1.95, -2.9]], 0xe08a8a, { uv: [0, 0, 2, 1] });
-  const [bg, fg] = RED[(i * 3 + floor(q * 5)) % 5]; fascia(K, ink, ['한우 직판', '정육 도매', '돼지고기 도매', '한우 암소 전문', '국내산 암퇘지', '양념육 돈가스', '갈비 불고기 국거리'][no * 3 % 7], { col: bg, tone: fg });
+  meatBoard(K, ink, name, q);
   K.paint({ l: MESH, d: 0 }).quad([[-2.2, 3.45, .1], [2.2, 3.45, .1], [2.2, 4.3, .1], [-2.2, 4.3, .1]], 0x6d7476, { back: true, uv: [0, 0, 55, 11] }); K.paint({ g: 3, d: 0 }).tube([[-2.1, 2.54, .1], [2.1, 2.54, .1]], .018, 0xffb3cb, 5, true); hang(K, ink, 'A', no, 0xb7141f);
 }
 
@@ -106,7 +100,7 @@ const SEA = ['광어', '우럭', '아나고', '한치', '도다리', '농어', '
 const CATCH = ['mackerel', 'hairtail', 'clam', 'clam'], FISH = ['mackerel', 'croaker', 'bream', 'hairtail', 'squid', 'octopus', 'shrimp', 'oyster', 'scallop', 'abalone', 'squirt', 'bluecrab', 'salmon'];
 const DRY = ['anchovy', 'laver', 'seaweed', 'pollack', 'jujube', 'walnut', 'drychilli', 'bean', 'redbean', 'anchovy'], GREEN = ['spinach', 'garlic', 'potato', 'onion', 'cucumber', 'radish', 'lettuce', 'carrot', 'mushroom', 'greenchilli'];
 
-export function fishmonger(K, ink, i, no, q) {
+export function fishmonger(K, ink, i, no, q, name) {
   const live = i % 3 !== 1; let k = 0; if (live) { for (const x of [-1.45, 0, 1.45]) tank(K, ink, x, .18, 1.38, .82, .28, .36, rnd(i, x + 3), SEA[(i * 5 + k++) % 6]); for (const x of [-1.05, 1.05]) tank(K, ink, x, -.68, 2.0, .74, .72, .42, rnd(i, x + 9), SEA[(i * 5 + k++) % 6]); }
   else { // the ice table: steel, a yellow sheet hanging over the edge, boxes of fish on crushed ice
     K.paint({ d: .35 }).quad([[-2.1, .74, .55], [2.1, .74, .55], [2.1, .98, -.7], [-2.1, .98, -.7]], 0xc7a02c); K.sheet(24, 2, (u, v) => [(u - .5) * 4.2, .74 - v * (.2 + .05 * sin(u * 21)), .56 + v * .03 * sin(u * 60)], 0xc7a02c, { flip: true, back: true }); for (const x of [-2, 0, 2]) for (const z of [-.6, .42]) K.tube([[x, 0, z], [x, .8, z]], .025, STEEL, 5); K.block(0xaab1b3, 0, .22, -.1, 4, .03, 1.05, .008);
@@ -115,16 +109,16 @@ export function fishmonger(K, ink, i, no, q) {
   }
   K.paint({ d: .5 }).tube([[1.9, 0, .95], [1.9, .52, .95]], [.2, .25], 0x2a62b0, 12).tube([[1.9, .5, .95], [1.9, .54, .95]], .26, 0x2a62b0, 12).paint({ d: 0, g: 0 }).block(0x31474d, 1.9, .4, .95, .3, .02, .3, .005); K.paint({ d: .3 }).block(0xaab1b3, 0, 0, -2.5, 4, .84, .6, .02).block(0xdfe4e4, -.9, .84, -2.5, .9, .05, .45, .01).block(0xeef1ef, .9, .84, -2.55, .66, .28, .46, .02).block(0xeef1ef, .92, 1.13, -2.55, .66, .28, .46, .02);
   // blue ribbed eaves leaning out over the counter, the board on it, clear bulbs on their wires
-  const n = 88; K.paint({ d: .3, g: 2 }).sheet(n, 1, (u, v) => [(u - .5) * 4.5, 2.5 + v * .95, .85 - v * .75 + (Math.round(u * n) & 2 ? .035 : 0)], [0x5aa7cf, 0x4b93c4, 0x7bbbd8][i % 3]); K.quad([[-2.25, 2.5, .85], [-2.25, 2.5, .1], [2.25, 2.5, .1], [2.25, 2.5, .85]], 0x9fb9c4); const [bg, fg] = [[0xf0c81f, 0xb3141c], [0xf3f4f0, 0x1f4f9e], [0x1f59a8, 0xffffff], [0x2c86b0, 0xfff27a]][(i + floor(q * 9)) % 4];
-  K.on(0, 0, .52, 0, m => fascia(m, ink, ['활어 회', '산낙지 전복', '선어 도매', '오징어 문어', '제철 수산', '조개 젓갈', '모둠회 포장'][no * 3 % 7], { col: bg, tone: fg, y: 2.72, h: .62, deep: .1, edge: 0xc9ced0 })); for (const x of [-1.5, -.1, 1.3]) bulb(K, x, 2.12, .5); hang(K, ink, 'B', no, 0x1f59a8, 3.2);
+  const n = 88; K.paint({ d: .3, g: 2 }).sheet(n, 1, (u, v) => [(u - .5) * 4.5, 2.5 + v * .95, .85 - v * .75 + (Math.round(u * n) & 2 ? .035 : 0)], [0x5aa7cf, 0x4b93c4, 0x7bbbd8][i % 3]); K.quad([[-2.25, 2.5, .85], [-2.25, 2.5, .1], [2.25, 2.5, .1], [2.25, 2.5, .85]], 0x9fb9c4);
+  fishBoard(K, ink, name, q, i); for (const x of [-1.5, -.1, 1.3]) bulb(K, x, 2.12, .5);
 }
 
-export function grocer(K, ink, i, no, q, green) {
+export function grocer(K, ink, i, no, q, name, green) {
   const W = green ? 0x2f7a4d : 0x8a6a45; K.paint({ d: .4 }); for (let r = 0; r < 3; r++) { K.block(green ? 0x3f8a5b : 0xa07c52, 0, 0, .32 - r * .42, 4.3, .4 + r * .2, .42, .012); for (let k = 0; k < 6; k++) { const x = -1.8 + k * .72, y = .4 + r * .2, z = .32 - r * .42, m = rnd(k + i * 7, r + (green ? 5 : 0));
       K.paint({ d: .25 }).block(green ? [0x2f8a5b, 0xb8372c, 0x2f5fa3][k % 3] : m < .5 ? 0xe9e6dc : 0xb99868, x, y, z, .64, .1, .38, .015); K.tray((green ? GREEN : DRY)[floor(m * 10)], x, y + .055, z, .61, .355, { tilt: .05, lit: .3, up: green ? 1.3 : 2.2 }); if (rnd(k, r + i) < .6) price(K, ink, x, y + .1, z + .19, rnd(k, r)); } }
   K.paint({ d: .3 }).block(0x9a7850, 0, 0, -2.7, 4.2, 2.3, .4, .01); for (let r = 0; r < 4; r++) for (let k = 0; k < 9; k++) { const m = rnd(k, r * 3 + i); K.paint({ l: green ? (m < .5 ? L.carton : L.lettuce) : m < .75 ? L.dried : L.carton, d: .15 }).block(green ? 0xffffff : [0xffffff, 0xd9b37c, 0x5b6a50, 0xf4ead0][floor(m * 4)], -1.86 + k * .465, .3 + r * .52, -2.44, .4, .24 + m * .2, .24, .02); }
   if (!green) { K.paint({ d: .2 }).tube([[-2, 2.2, .3], [2, 2.2, .3]], .014, STEEL, 5, true); for (let k = 0; k < 9; k++) { const x = -1.8 + k * .45, l = .42 + rnd(k, i) * .2; K.paint({ l: L.dried, d: .1 }).sheet(3, 4, (u, v) => { const g = sin(v * PI) * .5 + .5; return [x + (u - .5) * .2 * g, 2.18 - v * l, .3 + .03 * sin(u * PI)]; }, [0xe6cf9c, 0xd8b06a, 0xb98a55][k % 3], { back: true, flip: true }); } }
-  const [bg, fg] = green ? [[0x1f6b3c, 0xffffff], [0xf1efe2, 0x1f6b3c]][i % 2] : [[0x5b3a1e, 0xf5dfa0], [0xf1ecdc, 0x7a2a16], [0xa62b1c, 0xfff0c0], [0x274a3a, 0xffffff]][(i + floor(q * 9)) % 4]; fascia(K, ink, green ? ['채소 도매', '나물 버섯'][i % 2] : ['건어물 도매', '멸치 다시마', '김 미역', '황태 북어', '견과 건과'][(i + floor(q * 5)) % 5], { col: bg, tone: fg, edge: W }); K.paint({ g: 3, d: 0 }).tube([[-2.1, 2.54, .1], [2.1, 2.54, .1]], .018, 0xfff1d8, 5, true); hang(K, ink, 'C', no, green ? 0x1f6b3c : 0x7a4a1f);
+  dryBoard(K, ink, name, q, i, green); K.paint({ g: 3, d: 0 }).tube([[-2.1, 2.54, .1], [2.1, 2.54, .1]], .018, 0xfff1d8, 5, true); 
 }
 /** the name of a lane on a board that hangs over it, to be read from both ends; the lane runs along the plan's s */
 export function laneBoard(K, ink, word, col, tone, w = 1.9) { for (const a of [-.7, .7]) K.paint({ d: .1 }).tube([[a, .55, 0], [a, 1.6, 0]], .01, DARK, 4); K.paint({ d: .1, g: 2 }).block(tone, 0, 0, 0, w, .55, .05, .015); for (const b of [0, PI]) K.on(0, 0, 0, b, k => { k.quad([[-w / 2 + .04, .04, .027], [w / 2 - .04, .04, .027], [w / 2 - .04, .51, .027], [-w / 2 + .04, .51, .027]], col); k.text(ink, word, 0, .275, .032, .44, tone, { wide: w - .2 }); }); }

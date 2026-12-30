@@ -8,8 +8,12 @@ import { kit, ink, build } from './garak-kit.js';
 import { fresh } from './garak-fresh.js';
 import { dress } from './garak-dress.js';
 import { forklift, FORK, WORDS } from './garak-models.js';
+import { quaySide, DOCK_WORDS } from './garak-dock.js';
+import { southRow, hallSigns, LETTERS, ROW_WORDS, HALL_WORDS, MALL_WORDS } from './garak-signs.js';
 import { lotAt, nextSale, saleAt, score, LOT } from './garak-auction.js';
 import { merchants } from './merchants.js';
+import { holdFloor, strip } from './floor.js';
+import { ROW, HOUSES } from '../structs/garak-row.js';
 import { nightOf } from '../visit/market-table.js';
 const { hypot, min, max, abs, floor, PI } = Math, won = n => n.toLocaleString('ko-KR'), cue = (n, g, x, z, o) => globalThis.__koopSfx?.cue?.(n, g, x, z, o);
 const within = (h, [a, b]) => a <= b ? h >= a && h < b || b === 24 && a === 0 : h >= a || h < b;
@@ -23,9 +27,9 @@ export async function create(K) {
   DRIVES.forEach((_, i) => { H.at(0, 0, 0, 0, i); if (i !== 1) { H.box(0xb98f5c, 0, .13, 1.44, 1.1, .15, 1.1, { side: PIC.pallet, top: PIC.slats, m: 1.1, mh: .15 }); for (let j = 0; j < 4; j++) for (const a of [-1, 1]) for (const b of [-1, 1]) H.box(i ? 0xe9d9c0 : 0xffffff, a * .265, .28 + j * .3, 1.44 + b * .265, .52, .295, .52, { side: i ? PIC.carton : PIC.lettuce, top: PIC.tape, m: .52, mh: .295, turn: (j * 7 + a + b * 2) % 5 * .012 }); } });
   const goods = stock(K, H.list, art.map, origin, DRIVES.length); K.show(goods.mesh); K.show(goods.bags);
   // ---- what is no box: canvas, glass, pipes, vehicles, words (garak-kit.js)
-  const words = await slices(ink(K.THREE, WORDS), K.signal); if (!words) return null; FORK.ink = words; const D = kit(yard, toWorld, SOUTH, origin);
+  const words = await slices(ink(K.THREE, [...WORDS, ...LETTERS([...ROW_WORDS, ...HALL_WORDS, ...MALL_WORDS, ...DOCK_WORDS])]), K.signal); if (!words) return null; FORK.ink = words; const D = kit(yard, toWorld, SOUTH, origin);
   DRIVES.forEach((_, i) => { D.place('drive' + i, 0, 0, 1e4).at(0, 0, 0, 0, i); forklift(D, [0xc8501e, 0xc99418, 0xc8501e][i], String(i + 1)); D.stain(0, .3, 1.9, 3.6, 0x0b0c0d, .5); });
-  if (await slices(dress(D, words, plan.carts), K.signal) === null) return null; const fit = build(K.THREE, D, goods.U, words.map, origin, DRIVES.length); K.show(fit.mesh);
+  if (await slices(dress(D, words, plan.carts), K.signal) === null || await slices(southRow(D, words), K.signal) === null || await slices(hallSigns(D, words), K.signal) === null || await slices(quaySide(D, words), K.signal) === null) return null; const fit = build(K.THREE, D, goods.U, words.map, origin, DRIVES.length); K.show(fit.mesh);
   // ---- heaps of vegetables, fruit, fish: they come when the shared pictures are here, the market opens without waiting for them
   const heaps = fresh(K, origin); let food = null;
   heaps.material.ready.then(() => slices(heaps.make([...H.trays, ...D.trays]), K.signal)).then(f => { if (!f || dead) return; food = f; K.show(f.mesh); f.pick(P().x, P().z); }).catch(e => console.warn('[garak] heaps', e));
@@ -34,6 +38,8 @@ export async function create(K) {
   DRIVES.forEach((_, i) => rows.push({ id: 'driver-' + i, x: 0, z: 0, y: -1e4, yaw: 0, trade: 'greens', seat: .5, sex: '남자', age: 34 + i * 9, col: [0x2e6b46, 0x25406e, 0xa8432a][i], hours: [0, 24], drive: i, work: ['till'] }));
   men.set(rows); for (const q of men.list) if (/^(buyer|bidder|driver|dock|hall)-/.test(q.key)) q.duty = undefined;   // their own clothes, no apron
   const info = new Map(rows.map(r => [r.id, r])), drivers = DRIVES.map((_, i) => men.by('driver-' + i));
+  // the made-up shop fronts of the map stay off the south lane: the real ones stand there
+  const off = holdFloor(K.scene || G().scene, strip([toWorld(HOUSES[0][0] - 1, ROW.door), toWorld(HOUSES.at(-1)[1] + 1, ROW.door)], 8.5, 9));
   // ---- solid things
   const solids = plan.solids.map(([a, b, c, d, top]) => { const p = [[a, c], [b, c], [b, d], [a, d]].map(q => toWorld(...q)), X = p.map(q => q[0]), Z = p.map(q => q[1]); return { pts: new Float32Array(p.flat()), x0: min(...X), x1: max(...X), z0: min(...Z), z1: max(...Z), top: yard(a) + top }; });
   const coll = () => G().streamer?.collider; coll()?.addExtra?.(solids);
@@ -98,6 +104,6 @@ export async function create(K) {
         if (hypot(p.x - lx, p.z - lz) > 6) { lx = p.x; lz = p.z; goods.choose(lx, lz); fit.pick(lx, lz); food?.pick(lx, lz); }
       }
     },
-    dispose() { dead = true; coll()?.removeExtra?.(solids); light(false); men.clear(); art.map.dispose(); words.map.dispose(); K.clear(); heaps.release(); },
+    dispose() { dead = true; off(); coll()?.removeExtra?.(solids); light(false); men.clear(); art.map.dispose(); words.map.dispose(); K.clear(); heaps.release(); },
   };
 }

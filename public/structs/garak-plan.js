@@ -2,6 +2,7 @@
 //   (public/markets/garak.js). Local metres: s runs east along the halls, t south across them, from the middle of the big produce hall.
 // Outlines: the map (OSM and Overture, ODbL) and an aerial picture. Heights, posts and the plan of the auction floor are estimates (추정)
 //   read off road view of June 2026.
+import { PILLARS, QUAY, STEP, WAYS } from './garak-dock.js';
 export const O = [11903.4, 8065], U = [.92932, -.36928];
 export const toLocal = (x, z) => { const a = x - O[0], b = z - O[1]; return [a * U[0] + b * U[1], b * U[0] - a * U[1]]; };
 export const toWorld = (s, t) => [O[0] + s * U[0] - t * U[1], O[1] + s * U[1] + t * U[0]];
@@ -23,11 +24,11 @@ export const rowOf = t => ROWS.find(r => t > r.t0 - 3 && t < r.t1 + 3);
 export const BAYS = ROWS.flatMap(row => { let i = 0; return row.runs.flatMap(e => e.slice(1).map((s1, k) => ({ row, i: ++i, s0: e[k], s1, first: !k, last: k === e.length - 2 }))); });
 
 /** the big produce hall: an open dock all round, rows of stores inside, the auction floor behind the south dock */
-export const HALL = { s0: -217, s1: 217, t0: -98, t1: 98, soffit: 5.6, top: 8.2, dock: 13, bay: 12.4, floor: { s0: -31, s1: 43.4, t0: 30, t1: 85 } };
-/** stores: solid blocks between the docks, [s0, s1, t0, t1]. Two lanes run through from north to south. */
-export const STORES = (() => { const { s0, s1, t0, t1, dock, floor: f } = HALL, a = t0 + dock, b = t1 - dock, W = s0 + dock, E = s1 - dock;
-  return [[W, -118, a, b], [-110, f.s0, a, b], [f.s0, f.s1, a, f.t0], [f.s1, 122, a, b], [130, E, a, b]]; })();
-export const COLUMNS = (() => { const out = [], { s0, s1, t0, t1, bay, dock } = HALL; for (let i = 0; i <= 35; i++) { const s = s0 + .7 + i * (s1 - s0 - 1.4) / 35; for (const [t, n] of [[t0 + .7, 1], [t1 - .7, 2]]) out.push([s, t, i + 1, n]); }
+export const HALL = { s0: -217, s1: 217, t0: -98, t1: 98, soffit: 5.6, top: 8.2, quay: 7, bay: 12.4, floor: { s0: -31, s1: 43.4, t0: 30, t1: 85 } };
+/** stores: solid blocks between the docks, [s0, s1, t0, t1]. Three lanes run through, the middle one over the auction floor. */
+export const STORES = (() => { const { s0, s1, t0, t1, quay, floor: f } = HALL, a = t0 + quay, b = t1 - quay, W = s0 + 6, E = s1 - 6, [u, v, w] = WAYS;
+  return [[W, u[0], a, b], [u[1], f.s0, a, b], [f.s0, v[0], a, f.t0], [v[1], f.s1, a, f.t0], [f.s1, w[0], a, b], [w[1], E, a, b], [f.s0, -21.5, f.t1, b], [18, f.s1, f.t1, b]]; })();
+export const COLUMNS = (() => { const out = [], { s0, s1, t0, t1 } = HALL; for (const d of [0, 1]) for (const [s, no] of PILLARS[d]) out.push([s, d ? -QUAY - STEP + .45 : QUAY + STEP - .45, no, d ? 1 : 2]);
   for (let i = 1; i <= 15; i++) { const t = t0 + .7 + i * (t1 - t0 - 1.4) / 16; out.push([s0 + .7, t, i, 0], [s1 - .7, t, i, 0]); }
   const f = HALL.floor; for (let i = 1; i < 6; i++) for (const t of [f.t0 + 18, f.t0 + 37]) out.push([f.s0 + i * (f.s1 - f.s0) / 6, t, 0, 0]); return out; })();
 

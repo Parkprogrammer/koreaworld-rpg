@@ -2,9 +2,11 @@
 //   lots on the auction floor, counters in Garak Mall, the merchants, what is solid, the lamps. Pure numbers from the plan, the same for every player.
 //   Follows road view and press photos (kinds of goods, stacks, carts, parasols); which bay sells what and every exact spot are estimates (추정).
 import { ROWS, BAYS, HALL, MALL } from '../structs/garak-plan.js';
+import { WAYS, PILLARS, SOUTH_DOORS, NORTH_DOORS } from '../structs/garak-dock.js';
 import { L } from './garak-goods.js';
+import { ROW, AWNINGS } from '../structs/garak-row.js';
 import { UMBRELLAS, PARKED } from './garak-dress.js';
-const { PI, floor, max, abs } = Math, rnd = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - floor(v); };
+const { PI, floor, max, min, abs } = Math, rnd = (a, b = 0) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - floor(v); };
 const TAN = 0xf0e2cc, WOOD = 0xb98f5c, LIME = 0x9fc23c, RED = 0xb8423a, BLUE = 0x2f62a8, STEEL = 0xb9bec0, FORK = 0xe0701c, CART = 0xe3b81e, WHITE = 0xffffff, LAMP = 0xfff6e2;
 export const FLOOR = HALL.floor, EVE = 5.2;
 /** Prices by the piece or bag as a buyer of one bag pays them (추정, rounded from the retail level of 2026) */
@@ -24,7 +26,7 @@ function load(H, x, z, w, d, kind, h, q) {
   const cart = (side, m, mh, col = WHITE) => { const hh = max(1, Math.round(h / mh)) * mh; box(H, { side, top: L.tape, m, mh, made: { cell: [m, mh, m * .8], gap: q > .45 ? .45 : .06 } }, col, x, y, z, W, hh, D); };
   const sack = (side, m, col = WHITE) => { const made = { cell: [.56, .21, .37], bag: 1, gap: .22 }; box(H, { side, m, taper: .94, made }, col, x, y, z, W, h, D); box(H, { side, m, taper: .72, made: { ...made, skip: 1 } }, col, x, y + h, z, W * .9, .22, D * .9); };
   const open = (side, m, col) => { box(H, { side: L.crate, top: side, m: .56, mh: .32, made: { cell: [.56, .32, .37], gap: q > .5 ? .2 : 0 } }, col, x, y, z, W, floor(h / .32) * .32, D); box(H, { side, m, taper: .7 }, WHITE, x, y + floor(h / .32) * .32 - .02, z, W * .93, .1, D * .95); };
-  ({ lettuce: () => cart(L.lettuce, .44, .27), carton: () => cart(L.carton, .52, .33, TAN), apples: () => cart(L.apples, .46, .3), cabbage: () => sack(L.cabnet, .95), cabbages: () => sack(L.cabbage, .95), onion: () => sack(L.redonion, .5), garlic: () => sack(L.garlic, .6), potato: () => open(L.potato, .7, 0x4a6fae), radish: () => sack(L.radish, .8), greens: () => open(L.greens, .7, 0x3f8f52), cucumber: () => open(L.cucumber, .6, 0x4f9a48), tomato: () => open(L.tomato, .7, 0xb8483a), melon: () => { box(H, { side: L.carton, m: 1.1, mh: .8 }, TAN, x, y, z, W, .72, D); box(H, { side: L.melon, m: 1, taper: .75 }, WHITE, x, y + .66, z, W * .95, .2, D * .95); }, foam: () => cart(L.foam, .6, .3), tangerine: () => open(L.tangerine, .6, 0xe08a2a) })[kind]();
+  ({ lettuce: () => cart(L.lettuce, .44, .27), carton: () => cart(L.carton, .52, .33, [TAN, TAN, 0xffd35c, 0xf6b08a, 0xffffff][floor(q * 41) % 5]), apples: () => cart(L.apples, .46, .3, [WHITE, 0xffd98a, 0xf08a6a][floor(q * 31) % 3]), cabbage: () => sack(L.cabnet, .95), cabbages: () => sack(L.cabbage, .95), onion: () => sack(L.redonion, .5), garlic: () => sack(L.garlic, .6), potato: () => open(L.potato, .7, 0x4a6fae), radish: () => sack(L.radish, .8), greens: () => open(L.greens, .7, 0x3f8f52), cucumber: () => open(L.cucumber, .6, 0x4f9a48), tomato: () => open(L.tomato, .7, 0xb8483a), melon: () => { box(H, { side: L.carton, m: 1.1, mh: .8 }, TAN, x, y, z, W, .72, D); box(H, { side: L.melon, m: 1, taper: .75 }, WHITE, x, y + .66, z, W * .95, .2, D * .95); }, foam: () => cart(L.foam, .6, .3), tangerine: () => open(L.tangerine, .6, 0xe08a2a) })[kind]();
 }
 const KIND = { F: ['lettuce', 'lettuce', 'greens', 'carton', 'cabbage', 'lettuce', 'radish', 'onion', 'cucumber'], A: ['cabbage', 'radish', 'cabbages', 'onion', 'carton', 'potato', 'garlic'], B: ['carton', 'apples', 'tangerine', 'melon', 'carton', 'apples', 'tomato'], C: ['lettuce', 'lettuce', 'carton', 'cucumber', 'greens', 'onion', 'tomato', 'potato', 'lettuce'], H: ['lettuce', 'carton', 'lettuce', 'cabbage', 'onion', 'melon', 'apples', 'radish', 'tomato'] };
 const pick = (k, q) => KIND[k][floor(q * KIND[k].length)];
@@ -72,20 +74,37 @@ export function* laying(H) {
     who('stand-' + n, m + (rnd(n, 5) - .5) * 2, t - 1.25, 0, line, { hours: [21, 19] }); if (rnd(n, 21) < .55) who('buyer-' + n, m + (rnd(n, 22) - .5) * (w - 2), t + 1.45, PI, 'goods', { hours: [6, 19], duty: 'guest', col: undefined, work: [null, null, 'till'] }); shops.push({ id: 'stand-' + n, s: m, t: t + 1.6, line, w: w / 2 });
     H.at(m, row.t1 + 4.3, 0, 2.72).box(LAMP, 0, 0, 0, 1.3, .09, .14, { glow: 1 }); lights.push([m, row.t1 + 4, .7, 1.7]);
   }
-  // ---- the dock of the big hall: pallets between the columns, a lane for the forklifts behind them
-  const { s0, s1, t0, t1, bay, dock } = HALL, f = HALL.floor;
-  for (const [side, T] of [[0, t0 + 2.6], [1, t1 - 2.6]]) for (let i = 0; i < 35; i++) {
-    const a = s0 + .7 + i * bay * .997, q = rnd(i, side + 20); if (i === 0 || i === 34) continue; if ([8, 27, ...side ? [15, 18] : []].includes(i)) { lamp(a + 6, side ? t1 - 8 : t0 + 8, HALL.soffit - .5, 2.2, .6, 1.8); continue; }          // the ways in
-    if (rnd(i, side) < .16) { if (i % 2) park(a + 6, T, PI / 2, q); continue; }
-    const from = a + 1.2, k = 5 + floor(q * 4); let top = 0; for (let j = 0; j < k; j++) for (const r of [0, 1]) { if (rnd(i * 9 + j, side * 3 + r) < .12) continue; const h = .8 + rnd(i + j * 3, r + side) * 1.2; H.at(from + .6 + j * 1.24, T + (r - .5) * 1.24); load(H, 0, 0, 1.12, 1.12, pick('H', rnd(i, side * 5 + (r ? 2 : 1))), h, rnd(j, i)); top = max(top, h + .3); }
-    if (top) solid(from, from + k * 1.24, T - 1.22, T + 1.22, top); if (i % 2) who(`dock-${side}-${i}`, from + 2, T + (side ? -1.9 : 1.9), side ? 0 : PI, 'greens', { hours: [18, 11], col: [0x2e6b46, 0x25406e, 0x7a3b52][i % 3], work: ['shelve', 'shelve', null, 'till'] });
-    lamp(a + 6, side ? t1 - 8 : t0 + 8, HALL.soffit - .5, i % 2 ? 2.2 : 0, .6, 1.8);
+  // ---- the wholesalers' row on the south lane: under each awning pallets of onions, potatoes, cabbages, stacks of bare pallets, a counter of greens, a cart; the door stays free
+  for (const [n, [s1, s0]] of AWNINGS.entries()) {
+    if (n % 6 === 5) yield; const k = max(1, Math.round((s1 - s0 - .7) / 1.32)), W = (s1 - s0 - .7) / k, door = floor(rnd(n, 111) * k), line = floor(rnd(n, 112) * 6);
+    for (let i = 0; i < k; i++) { const s = s0 + .35 + W * (i + .5), q = rnd(n * 13 + i, 113), t = ROW.door - .78; if (abs(i - door) < 1 || k > 5 && i === (door + 3) % k) continue;
+      if (q < .2) { const h = 4 + floor(q * 55); H.at(s, t - .5); const c = [0xa9c53a, 0x9c2f45, 0x2f6f58, 0x2f62a8]; for (let j = 0; j < h; j++) H.at(s + (rnd(j, q * 9) - .5) * .07, t - .5, (rnd(j, q) - .5) * .09, j * .15).box(c[floor(rnd(floor(j / 3), n + i) * 3.4)], 0, 0, 0, 1.1, .15, 1.1, { side: L.pallet, top: L.slats, m: 1.1, mh: .15 }); solid(s - .57, s + .57, t - 1.07, t + .07, h * .15); }
+      else if (q < .86) { const kinds = [['onion', 'garlic', 'onion'], ['radish', 'cabbage', 'radish'], ['potato', 'carton', 'potato'], ['lettuce', 'greens', 'lettuce'], ['carton', 'foam', 'cucumber'], ['cabbage', 'cabbages', 'carton']][line], two = q > .45; let top = 0; for (const e of two ? [0, 1] : [0]) { const h = (e ? .35 : .75) + rnd(i + e, n + 114) * (e ? .5 : .95); H.at(s, t - e * 1.2); load(H, 0, 0, 1.12, 1.12, kinds[floor(rnd(i, n + e) * 3)], h, rnd(i + n, e)); top = max(top, h + .3); } solid(s - .58, s + .58, t - (two ? 1.78 : .58), t + .58, top); }
+      else { H.at(s, t - .7, PI); stand(H, 1.12, 'greens', rnd(n, i)); solid(s - .58, s + .58, t - 1.42, t, .9); } }
+    if (s1 - s0 > 3 && n % 2 === 0) { const s = s0 + .35 + W * (door + .5); who('row-' + n, s, ROW.door - .75, PI, 'greens', { hours: [20, 17], sex: rnd(n, 115) < .6 ? '남자' : '여자', age: 38 + floor(rnd(n, 116) * 28), col: [0x2b3440, 0x25406e, 0x5a3a3a, 0x3d4a3a][n % 4], work: ['shelve', 'till', null, 'shelve'] }); }
+    if (rnd(n, 117) < .5) { const s = s0 + (s1 - s0) * (.2 + rnd(n, 118) * .6); park(s, 185.9, PI * (rnd(n, 119) < .5 ? .5 : 1.5) + (rnd(n, 120) - .5) * .2, rnd(n, 121)); }
   }
+  // ---- the dock of the big hall: what stands along its edge and out on the lane, cell by cell between the ways through; a lane for the forklifts behind; against the wall more goods.
+  //   The kinds by part of the hall after road view: red onion nets and vegetable boxes in the west of the south side, fruit cartons in the middle and east, melons at the north-west corner
+  const { s0, s1, t0, t1 } = HALL, f = HALL.floor;
+  const EDGE = (side, s) => side ? s < -55 ? ['onion', 'onion', 'carton', 'onion', 'tomato', 'onion'] : s < 57 ? ['carton', 'apples', 'lettuce', 'foam', 'melon', 'carton'] : ['carton', 'lettuce', 'apples', 'foam', 'cabbage', 'potato'] : s < -100 ? ['melon', 'foam', 'apples', 'carton', 'tomato'] : ['carton', 'foam', 'apples', 'lettuce', 'cucumber'];
+  const pallets = (s, t, k, q) => { const L2 = [LIME, LIME, 0xa8303c, 0xa8303c, WOOD, 0x2f6fb0]; for (let j = 0; j < k; j++) H.at(s + (rnd(j, q * 9) - .5) * .06, t + (rnd(j, q * 7 + 2) - .5) * .06, (rnd(j, q) - .5) * .07, j * .15).box(L2[floor((q * 6 + (rnd(j >> 2, q) < .3 ? 2 : 0)) % 6)], 0, 0, 0, 1.12, .15, 1.12, { side: L.pallet, top: L.slats, m: 1.12, mh: .15 }); };
+  solid(7.4, 13.8, -100, -97.8, 2.3);
+  for (const side of [0, 1]) { const n = side ? 1 : -1, T = side ? t1 : t0; for (let i = 0; i < 104; i++) {
+    const s = -206 + i * 4, q = rnd(i, side + 20), way = WAYS.some(w => s > w[0] - 3.2 && s < w[1] + 3.2), door = (side ? SOUTH_DOORS : NORTH_DOORS).some(d => s + 1.9 > d[0] && s - 1.9 < d[1]), park_ = PARKED.some(p => abs(p[0] - s) < 3.2 && abs(p[1] - (T + n * 4)) < 4);
+    if (i % 5 === 2) lamp(s, T - n * 3, HALL.soffit - .5, i % 10 === 2 ? 2 : 0, .5, 1.2);
+    if (way || !side && s > 5 && s < 16) continue;
+    // the outer line: goods on pallets one to three deep, empty pallets in high stacks, a cart between
+    if (!park_) { if (q < (side ? .55 : .42)) { const k = 3, deep = 1 + floor(rnd(i, side + 3) * 2.4), kind = EDGE(side, s)[floor(rnd(i >> 1, side + 5) * 5.99) % EDGE(side, s).length]; let top = 0; for (let j = 0; j < k; j++) for (let r = 0; r < deep; r++) { if (rnd(i * 9 + j, side * 3 + r) < .12) continue; const h = .55 + rnd(i + j * 3, r + side) * 1.35 * (r + 1 === deep && deep > 1 ? .6 : 1); H.at(s - 1.24 + j * 1.24, T + n * (.4 + r * 1.24), (rnd(j, i) - .5) * .06); load(H, 0, 0, 1.12, 1.12, kind, h, rnd(j, i)); top = max(top, h + .3); } if (top) { const a = T - n * .25, b = T + n * (.4 + deep * 1.24 - .6); solid(s - 1.86, s + 1.86, min(a, b), max(a, b), top); } }
+      else if (q < .82) { const k = 1 + floor(rnd(i, 7) * 2.6), y = 5 + floor(rnd(i, 8) * 11); for (let j = 0; j < k; j++) pallets(s - (k - 1) * .61 + j * 1.22, T + n * .5, y - floor(rnd(j, i) * 4), rnd(j + i, side + 9)); const w = k * .61; solid(s - w, s + w, T + n * .5 - .6, T + n * .5 + .6, y * .15); }
+      else if (q < .9) park(s, T + n * .9, rnd(i, 4) * .6 - .3, rnd(i, 14)); }
+    // against the wall, never before a door
+    if (!door && !(side && s > -21.5 && s < 18) && rnd(i, side + 40) < .62) { const c = T - n * 6.25, kind = EDGE(side, s)[floor(rnd(i, side + 41) * 5)], h = .9 + rnd(i, side + 42) * 1.1; if (PILLARS[1 - side].some(p => abs(p[0] - s) < 1.7)) continue; for (let j = 0; j < 2; j++) if (rnd(i, j + side * 2 + 50) < .3) pallets(s - .62 + j * 1.24, c, 4 + floor(rnd(i, j) * 9), rnd(j, i)); else { H.at(s - .62 + j * 1.24, c); load(H, 0, 0, 1.12, 1.0, kind, h, rnd(j, i + 3)); } solid(s - 1.25, s + 1.25, c - .58, c + .58, h + .3); }
+    if (i % 3 === 0 && !park_) who(`dock-${side}-${i}`, s + .4, T - n * 1.15, side ? 0 : PI, 'greens', { hours: [18, 11], col: [0x2e6b46, 0x25406e, 0x7a3b52][i % 3], work: ['shelve', 'shelve', null, 'till'] });
+  } yield; }
   for (const s of [s0 + .7, s1 - .7]) for (let i = 1; i < 16; i++) { const t = t0 + .7 + i * (t1 - t0 - 1.4) / 16; if (i % 3 === 0) { H.at(s + (s < 0 ? 4 : -4), t); load(H, 0, 0, 1.12, 2.3, pick('H', rnd(i, 44)), 1.3, rnd(i, 45)); solid(s + (s < 0 ? 3.4 : -4.6), s + (s < 0 ? 4.6 : -3.4), t - 1.2, t + 1.2, 1.7); } if (i % 4 === 1) lamp(s + (s < 0 ? 6 : -6), t, HALL.soffit - .5, 2.2, .6, 1.8); }
   // floodlights over the edge of the roof and along the shop roofs across the lane
-  for (let i = 0; i < 18; i++) { const s = s0 + 12 + i * 24.2; for (const [t, turn, y] of [[t0 - .25, PI, HALL.top - .9], [t1 + .25, 0, HALL.top - .9], [186.6, PI, 4.5]]) { if (y < 5 && s > 206) continue; H.at(s, t, turn, y).box(0x3a3f42, 0, 0, 0, .7, .42, .16).box(0xf4faff, 0, .04, .1, .6, .34, .04, { glow: 1 }); lights.push([s, t + (turn ? -5 : 5), .9, 2.8]); } }
-  // plates with the number of the dock on its columns
-  for (let i = 0; i <= 35; i++) for (const [T, turn, d] of [[t0 + .7, PI, 1], [t1 - .7, 0, 1]]) { const n = String(i + 1), s = s0 + .7 + i * (s1 - s0 - 1.4) / 35; H.at(s, T + (turn ? -.37 : .37), turn, 3.1).box(0x1f6b42, 0, 0, 0, .66, .5, .03); [...n].forEach((c, k) => H.box(WHITE, (k - (n.length - 1) / 2) * .26, .02, .03, .34, .46, .02, { side: L.digits, cell: +c })); }
+  for (let i = 0; i < 18; i++) { const s = s0 + 12 + i * 24.2; for (const [t, turn, y] of [[t0 - .25, PI, HALL.top - .9], [t1 + .25, 0, HALL.top - .9], [193.8, PI, 5.42]]) { if (t > 190 && s > 206) continue; H.at(s, t, turn, y).box(0x3a3f42, 0, 0, 0, .7, .42, .16).box(0xf4faff, 0, .04, .1, .6, .34, .04, { glow: 1 }); lights.push([s, t + (t > 190 ? -10 : turn ? -5 : 5), .9, 2.8]); } }
   yield;
   // ---- the auction floor: lots in lines between yellow marks, the auction cart in front of them
   const lots = []; for (let i = 0; i < 9; i++) for (const [a, b] of [[f.t0 + 3, f.t0 + 24], [f.t0 + 29, f.t0 + 50]]) {
@@ -113,4 +132,4 @@ export function* laying(H) {
   return { people, solids, lights, shops, auction: A, lots, carts };
 }
 /** the way of the forklift through the south dock and of the one in the north dock: [s, t] points, driven up and down */
-export const DRIVES = [[[-60, 89.3], [150, 89.3]], [[-190, 89.3], [-75, 89.3]], [[-150, -89.3], [120, -89.3]]];
+export const DRIVES = [[[-60, 94.6], [72, 94.6]], [[-204, 94.6], [-118, 94.6]], [[-100, -94.6], [100, -94.6]]];
