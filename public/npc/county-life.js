@@ -14,8 +14,17 @@ const listOf = data => {
     if (Array.isArray(x)) return x.forEach(v => visit(v, depth + 1));
     if (typeof x !== 'object') return;
     const n = textOf(x);
-    if (n && /(?:시|군|구)$/.test(n) && !found.some(v => v.name === n)) found.push({ name: n, region: textOf(x.region ?? x.province ?? x.do) });
-    for (const [k, v] of Object.entries(x)) if (/county|district|region|city|군|시|구/i.test(k)) visit(v, depth + 1);
+    if (n && /(?:시|군|구)$/.test(n) && !found.some(v => v.name === n)) {
+      const county = { name: n, region: textOf(x.region ?? x.province ?? x.do) };
+      for (const p of [x.point, x.entrance, x.pos]) {
+        if (Number.isFinite(p?.x) && Number.isFinite(p?.z)) {
+          county.point = { x: p.x, z: p.z };
+          break;
+        }
+      }
+      found.push(county);
+    }
+    for (const [k, v] of Object.entries(x)) if (/count(?:y|ies)|district|region|cit(?:y|ies)|군|시|구/i.test(k)) visit(v, depth + 1);
   };
   visit(data);
   const out = found.length ? found : FALLBACK.map((name, i) => ({ name, region: REGIONS[8 + (i % 9)] }));
