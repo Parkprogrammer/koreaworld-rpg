@@ -1,6 +1,6 @@
 # 차에서 지나칠 때의 인사 / Greeting a pedestrian from a car
 
-Before `3b24aff9f59b99842cfd535833609af869ee69a4`
+Before `23dd7f0538412bf6b9e8e6c3db73cd74114d6799`
 
 After `ce4d926f2e78adfbeac1aad376364273647a84ed`
 
