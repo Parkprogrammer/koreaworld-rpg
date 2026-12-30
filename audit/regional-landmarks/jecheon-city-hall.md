@@ -25,13 +25,13 @@ Reddish frames interrupt the tiled walls, with blinds at different heights on ea
 
 The beds and paths looked alike from above. Uneven paving stones and clusters of leaves on the screens now separate them. Six of the twelve lights under the entrance roofs faced upwards. All twelve now face down at their original positions. We checked the light on the metal grate and tactile paving.
 
-처음에는 두 횡단보도 아래가 회색 바닥으로 이어져 주차장과 진입로를 구분하기 어려웠다. 양쪽에 녹지를 두고 가장자리를 돌아 내려오는 차로와 그 사이의 넓은 보행 공간을 구분했다. 횡단보도 옆에는 파란 주차면과 빗금 친 승하차 공간을 그렸다. 차선과 구획의 폭은 게임 속 경사에 맞춰 조정했다.
+처음에는 두 횡단보도 아래가 회색 바닥으로 이어져 주차장과 진입로를 구분하기 어려웠다. 양쪽에 녹지를 두고 가장자리를 돌아 내려오는 차로와 그 사이의 넓은 보행 공간을 구분했다. 횡단보도 옆에는 파란 주차면과 빗금 친 승하차 공간을 그렸다. 차선과 구획의 폭은 게임 속 경사에 맞춰 조정했다. 경사 아래에서는 잔디가 길을 가로지르지 않게 두 차로를 이었다. 연석과 차선의 꼭짓점은 기존 보행면의 높이에 맞췄다.
 
-The two crossings once ended on an uninterrupted grey slope. Curving lanes now run around grass verges on either side of a broad paved approach. A blue parking bay and a striped transfer aisle sit beside each crossing. Lane and bay widths are estimates fitted to the slope in the game.
+The two crossings once ended on an uninterrupted grey slope. Curving lanes now run around grass verges on either side of a broad paved approach. A blue parking bay and a striped transfer aisle sit beside each crossing. Lane and bay widths are estimates fitted to the slope in the game. The two lanes join at the foot of the slope, where grass once cut across the drive. The kerbs and lane markings follow the original walking surface.
 
 ## 재생성 / Reproduction
 
-GLB 1,189,532 bytes, 19,737 triangles, 2 draws.
+GLB 1,197,260 bytes, 19,809 triangles, 2 draws.
 
 ```sh
 node scripts/gen-jecheon-city-hall.mjs

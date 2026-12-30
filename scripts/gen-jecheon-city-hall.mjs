@@ -76,7 +76,8 @@ function opening(f,a,d,y,h,i,j,t=.049){
   const col=i%16,row=j%9;
   // The two blue bays sample the end of rows 0 and 1. The entrance
   // mats use the gap between the two sets of windows in row 7.
-  if(row===8||row<2&&col>=12||row===7&&col>=10&&col<14)
+  // The first two samples of row 6 carry the drive colours.
+  if(row===8||row<2&&col>=12||row===6&&col<2||row===7&&col>=10&&col<14)
     throw Error('Window overlaps paving texture');
   paint(panel(f,a,d,y,h,t),col*32+1,col*32+30,209+row*32,238+row*32);
 }
@@ -335,9 +336,24 @@ const westCourt=litCourt(wing,apron,2,-33.691,-8.774,1);
 const laneU=u=>3+505*(u-U[1])/(U[7]-U[1]);
 const laneV=v=>466+42*(v-V[6])/(V[7]-V[6]);
 const asphalt=mulberry32(469363126);
+const guide=21.662,turn=.754;
+const stripColour=[[119,125,129],[122,141,83],[202,198,182],[232,184,67],[179,173,149]];
 function lowerColour(u,v){
   const x=abs(u-1),edge=22.641-.329*v-.056*v*v,offset=x-edge;
-  const kerb=[202,198,182],yellow=[232,184,67],white=[235,231,219];
+  const [road,grass,kerb,yellow,apron]=stripColour,white=[235,231,219];
+  // The two lanes meet below the crossings. Carry the asphalt down
+  // the grass bank to the point where it meets the game terrain.
+  const t=V[7]-V[6]-v;
+  const outer=v<6.025?offset-8.085:x-turn*t-guide;
+  if(outer>1.202)return grass;
+  if(outer>.676)return kerb;
+  if(abs(outer)<.209)return yellow;
+  if(v>11.087){
+    const tip=x-2.605*t;
+    if(tip<7.622)return apron;
+    if(tip<8.348)return kerb;
+    if(tip>8.926&&tip<9.521)return yellow;
+  }
   if(v<11.44&&abs(offset)<.304)return kerb;
   if(offset<0&&v<11.087){
     if(v>10.628||abs(x-8.084)<.173)return kerb;
@@ -346,16 +362,15 @@ function lowerColour(u,v){
     if(abs(x-7.413)<.156&&v%1.436<.785)return white;
     if(abs(x-5.422)<.167&&v>1.465)return yellow;
     if(v<1.523&&abs(u-main)<2.441)return [188,184,173];
-    return [179,173,149];
+    return apron;
   }
   if(abs(offset-.873)<.168&&v<11.721)return yellow;
   if(offset>1.716&&offset<6.187&&v>8.431&&v<11.903&&floor((offset-1.716)/.681)%2===0)return white;
-  if(abs(offset-8.085)<.182&&v<10.772)return yellow;
   if(v<6.416&&v>1.152){
     const h=v-1.152,l=offset-4.101;
     if(abs(l)<.228&&h<4.515||h>3.119&&abs(l)<(5.267-h)*.463)return white;
   }
-  return [119,125,129];
+  return road;
 }
 // Sample the curved lines more finely than the asphalt grain.
 for(let j=0;j<=42;j++)for(let i=0;i<=505;i++){
@@ -373,6 +388,44 @@ for(let j=0;j<=42;j++)for(let i=0;i<=505;i++){
 function lowerLot(A,D,C,B){
   if(!b.pushQuad(BUCKET.WATER,A,D,C,B,0xffffff))throw Error('Empty parking panel');
   for(const [u,,v]of [A,D,C,B])skin.uv.push((laneU(u)+.5)/512,(laneV(v)+.5)/512);
+}
+// On the last slope the two drives converge. Cut both sides of
+// each strip out of the original triangles, carrying their heights
+// to every new edge. Thin kerbs stay sharp even when seen head on.
+function cut(poly,distance){
+  const inside=[],outside=[];
+  for(let i=0;i<poly.length;i++){
+    const p=poly[i],q=poly[(i+1)%poly.length],a=distance(p),d=distance(q);
+    if(a<=0)inside.push(p);
+    if(a>=0)outside.push(p);
+    if(a*d<0){
+      const w=a/(a-d),r=p.map((v,k)=>v+w*(q[k]-v));
+      inside.push(r);
+      outside.push(r);
+    }
+  }
+  return [inside,outside];
+}
+for(const [k,c]of stripColour.entries()){
+  for(let i=0;i<12;i++)for(let j=0;j<16;j++)setPixel(k*12+i,408+j,c,[2,2,1]);
+}
+function footOfDrive(A,D,C,B){
+  for(const tri of [[A,D,C],[A,C,B]])for(const sign of [-1,1]){
+    let poly=cut(tri,p=>sign*(1-p[0]))[0];
+    // From the outer grass verge in to the tip of the paved apron.
+    for(const [slope,width,colour]of [
+      [turn,guide+1.202,1],[turn,guide+.676,2],[turn,guide+.209,0],[turn,guide-.209,3],
+      [2.605,9.521,0],[2.605,8.926,3],[2.605,8.348,0],[2.605,7.622,2],[0,0,4],
+    ]){
+      const [rest,piece]=cut(poly,p=>sign*(p[0]-1)+slope*(p[2]-V[7])-width);
+      for(let i=2;i<piece.length;i++){
+        if(!b.pushTri(BUCKET.WATER,piece[0],piece[i-1],piece[i],0xffffff))throw Error('Empty drive strip');
+        for(let t=0;t<3;t++)skin.uv.push((colour*12+6)/512,416/512);
+      }
+      poly=rest;
+      if(poly.length<3)break;
+    }
+  }
 }
 // One wide parking space and a striped transfer aisle fill the
 // width of two ordinary bays. A white wheel and seat distinguish
@@ -394,11 +447,12 @@ for(let i=0;i<112;i++)for(let j=0;j<56;j++){
 }
 for(let j=0;j<V.length-1;j++)for(let i=0;i<U.length-1;i++){
   const a=levels[j],d=levels[j+1];
-  const c=!i||i===U.length-2||j<2||j===7?bank:
+  const c=!i||i===U.length-2||j<2?bank:
     j>=5?drive:i===3&&j<4?0xa29c92:paving;
   const court=i===2?westCourt:i===4?lobby:null;
-  grade(U[i],U[i+1],V[j],V[j+1],[a[i],a[i+1],d[i+1],d[i]],
-    j===6&&i>0&&i<7?lowerLot:court&&(j===3||j===4)?court.panel:c);
+  let finish=court&&(j===3||j===4)?court.panel:c;
+  if(i>0&&i<7&&j>=6)finish=j===6?lowerLot:footOfDrive;
+  grade(U[i],U[i+1],V[j],V[j+1],[a[i],a[i+1],d[i+1],d[i]],finish);
 }
 for(const [a,d,v]of [[-33.691,-8.774,14.245],[-8.616,-5.929,7.122],
   [-5.749,12.32,11.977],[12.375,28.262,7.071]]){

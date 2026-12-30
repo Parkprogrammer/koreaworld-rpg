@@ -47,6 +47,11 @@ await checkCivic({
         const [r,g,b]=dayBelow(u,35.427,h,.011);
         assert.ok(g>r+8&&r>b+32,'grass below the retaining wall at '+u);
       }
+      // Each arm continues over the last break in the slope.
+      for(const [u,v,h]of [[-10.142,45.578,-1.914],[13.781,45.638,-2.525]]){
+        const [r,g,b]=dayBelow(u,v,h,.011);
+        assert.ok(r>96&&b>g&&g>r,'drive below the crossing at '+u);
+      }
       // The west drive used to pick up light from the entrance mat.
       const drive=[-22.314,40.683,-.186,.011];
       const [r,g,b]=dayBelow(...drive);
