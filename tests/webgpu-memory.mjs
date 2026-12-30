@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { plainCore } from '../scripts/three-plain-rows.mjs';
 import { restingCore } from '../scripts/vite-three-lean.mjs';
 import { askKinds } from '../scripts/vite-webgpu.mjs';
 import { launch } from './helpers/webgpu-browser.mjs';
@@ -55,7 +56,7 @@ const server = http.createServer((q, r) => {
   if (rel.endsWith('.webp')) { r.setHeader('content-type', 'image/webp'); return void fs.createReadStream(file).pipe(r); }
   r.setHeader('content-type', 'text/javascript');
   // As the build ships them.
-  const change = rel.endsWith('/three.core.js') ? restingCore : rel.endsWith('/three.webgpu.js') ? askKinds : null;
+  const change = rel.endsWith('/three.core.js') ? code => plainCore(restingCore(code)) : rel.endsWith('/three.webgpu.js') ? askKinds : null;
   if (change) return void r.end(change(fs.readFileSync(file, 'utf8')));
   fs.createReadStream(file).pipe(r);
 });
