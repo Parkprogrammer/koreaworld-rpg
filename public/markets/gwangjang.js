@@ -1,18 +1,19 @@
 // Gwangjang Market round the food lane of ../visit/gwangjang.js: the gates, goods and boards in front of the shops, raw beef counters in the east lane,
 // covers over the stalls at night, a merchant at every stand and guests at the counters. Where things stand, hours, prices: gwangjang-plan.js. Shapes: gwangjang-kit.js.
 // To do: look at what a merchant shows and buy it, sit down at a raw beef counter and eat with chopsticks, queue for a twisted doughnut and eat it while walking.
-//   One mesh, a second small one only while something is in the hand. The merchants belong to the street crowd (merchants.js).
+//   One mesh, one more for the letters of the signs (gwangjang-signs.js, kit/signs.js), a second small one only while something is in the hand. The merchants belong to the street crowd (merchants.js).
 import { visitor } from '../lib/visitor.js';
 import { gameWeekday } from '../lib/game-day.js';
 import { takeSeat, hand, chopsticks, solids, block, nightOf, smooth, cue, won } from '../visit/market-table.js';
 import { BAYS, CARTS, BEEF, TRADES, FOOD, YUKHOE, DONUT, GATES, gateFrame, stateOf, showing, out, front, chance, strips, stroll, roofs, filled } from './gwangjang-plan.js';
 import { kit, paint, field, place } from './gwangjang-kit.js';
+import { written } from './gwangjang-signs.js';
 import { merchants, join, hash } from './merchants.js';
 
 const { sin, cos, PI, hypot, max, min, abs, floor } = Math;
 const TOP = .76, HB = .43, ZS = .98, ZP = .36, SEATS = [-1.55, -.75, .05, .85, 1.65], MINE = 2; // the counters for raw beef: seats along them, the middle one is free for the player
 const STROLL = 180; // people walking up and down in the two lanes at the busiest (추정)
-const LINE = 'market-gwangjang-lanes', DOUGH = BAYS.findIndex(b => b[4] === 'donut' && abs(b[0] - 1986.9) < .1); // the stand with the queue, near the north gate
+const LINE = 'market-gwangjang-lanes', DOUGH = BAYS.findIndex(b => b[4] === 'donut' && abs(b[0] - 1979) < .1); // the stand with the queue, near the north gate
 
 /** what one must walk round: goods of the open bays, pots, counters, posts of the gates. state as stateOf() */
 export function footprints(state, y, gates) {
@@ -44,7 +45,7 @@ export function guests(state, y) {
 
 export async function create(K) {
   const { THREE, L, G } = K, U = { n: { value: 0 }, d: { value: 1 }, o: { value: 1 } }, low = !!G.env?.isLow || (globalThis.matchMedia?.('(pointer: coarse)').matches ?? false), men = merchants(K, { prefix: 'gj', most: low ? 6 : 10 });
-  let dead = false, mesh = null, keepOff = null, mat = null, state = -1, unblock = null, people = [], slow = 0, lit = false, seat = null, meal = null, snack = null, busy = false, H = null, chop = null, S = null, looked = null;
+  let dead = false, mesh = null, keepOff = null, mat = null, state = -1, unblock = null, people = [], slow = 0, lit = false, signs = null, seat = null, meal = null, snack = null, busy = false, H = null, chop = null, S = null, looked = null;
   const y = (x, z) => K.ground(x, z), coll = () => G().streamer?.collider, P = () => G().st.pos;
   const gates = GATES.map(gateFrame), spot = new THREE.Vector3(), clear = (x, z) => { const h = y(x, z), c = coll(); if (!Number.isFinite(h) || !c?.push) return Number.isFinite(h); spot.set(x, h + .2, z); c.push(spot, .3, h); return hypot(spot.x - x, spot.z - z) < .03; }; let pick = 0, paths = [];
   const strollers = Array.from({ length: STROLL }, (_, i) => { const id = 'gj-w' + i, q = hash(id); return { id, uid: id, x: 0, z: 0, y: -1e4, floor: 0, yaw: 0, age: 19 + q % 52, sex: (q >>> 8) % 100 < 56 ? '여자' : '남자', p: (q % 100) / 100, mode: 'walk' }; });
@@ -58,7 +59,7 @@ export async function create(K) {
     const F = await import('./floor.js').catch(() => null); if (dead || K.signal.aborted) return shapes.image.close(); // the shared floor.js keeps signs, motorbikes and boards of the game off our ground
     await settled(); if (dead || K.signal.aborted) return shapes.image.close();
     mat = paint(THREE, shapes.image, U); const m = field(THREE, shapes, place(shapes, y, !!F?.holdFloor), mat); if (!Number.isFinite(m.position.x + m.position.y + m.position.z)) { m.geometry.dispose(); mat.dispose(); return; }
-    const room = walkable(footprints(2, y, gates)); paths = strips((x, z) => room(x, z) && clear(x, z)); mesh = K.show(m); keepOff = F?.holdFloor?.(K.scene, filled); slow = 0;
+    const room = walkable(footprints(2, y, gates)); paths = strips((x, z) => room(x, z) && clear(x, z)); mesh = K.show(m); const Q = await import('./kit/signs.js').catch(() => null); if (dead || K.signal.aborted) return; signs = Q?.boards(K, written(y, F?.holdFloor ? undefined : i => BAYS[i][5])); keepOff = F?.holdFloor?.(K.scene, filled); slow = 0;
   }
   const now = () => stateOf(K.hour(), G().weekday ?? gameWeekday());
   function turn(to) {
@@ -182,6 +183,6 @@ export async function create(K) {
       }
       H.end();
     },
-    dispose() { dead = true; keepOff?.(); drop(); lamps(false); seat?.c.end(); unblock?.(); const c = coll(); if (c) { join(c, people, false); join(c, strollers, false); } men.clear(); mesh = null; },
+    dispose() { dead = true; signs?.dispose(); keepOff?.(); drop(); lamps(false); seat?.c.end(); unblock?.(); const c = coll(); if (c) { join(c, people, false); join(c, strollers, false); } men.clear(); mesh = null; },
   };
 }

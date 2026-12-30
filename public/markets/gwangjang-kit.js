@@ -4,7 +4,8 @@
 //   kit(url, signal) -> { data, parts, image }      field(THREE, kit, items, material) -> mesh with userData.state(n)
 //   item: { k: shape, x, y, z, yaw, sx, sy, sz, tint, far, on } far: metres from which it is left out, on: bits of the hours it is there (1 shut, 2 food only, 4 all open)
 // Fourth number of the colours: under .5 how glossy, over .5 how much it shines by itself.
-import { BAYS, CARTS, BEEF, STALLS, GATES, WEST, FOOD, front, gateFrame, roofs, out, chance } from './gwangjang-plan.js';
+import { hung, FOOT, HIGH, DEEP, WAVES, DISC } from './gwangjang-signs.js';
+import { BAYS, CARTS, BEEF, STALLS, GATES, FOOD, front, gateFrame, roofs, out, chance } from './gwangjang-plan.js';
 const { floor, PI } = Math;
 export async function kit(url, signal) {
   const [glb, pic] = await Promise.all(['.glb', '.webp'].map(async e => { const r = await fetch(url + e, { signal }); if (!r.ok) throw new Error(`${url + e}: ${r.status}`); return e === '.glb' ? r.arrayBuffer() : r.blob(); }));
@@ -53,7 +54,7 @@ export function field(THREE, K, items, material) {
     const p = K.parts[e.k]; if (!p) throw new Error('no shape ' + e.k); const c = cos(e.yaw), s = sin(e.yaw), u = p.unit, sx = e.sx ?? 1, sy = e.sy ?? 1, sz = e.sz ?? 1; M.set([c * sx * u, 0, -s * sx * u, 0, 0, sy * u, 0, 0, s * sz * u, 0, c * sz * u, 0, e.x - O[0], e.y - O[1], e.z - O[2], 1], i * 16);
     const X = p.c[0] * sx, Z = p.c[2] * sz; balls.set([e.x - O[0] + c * X + s * Z, e.y - O[1] + p.c[1] * sy, e.z - O[2] - s * X + c * Z, p.r * Math.max(sx, sy, sz)], i * 4); far[i] = e.far ?? 150; on[i] = e.on ?? 7; start[i] = p.start * K.index.BYTES_PER_ELEMENT; count[i] = p.count;
   });
-  const places = new THREE.DataTexture(M, 4, n, 1023, 1015), order = new THREE.DataTexture(new Uint32Array(n), n, 1, 1029, 1014); places.needsUpdate = order.needsUpdate = true; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
+  const places = new THREE.DataTexture(M, 4, n, 1023, 1015), order = new THREE.DataTexture(new Uint32Array(n), n, 1, 1029, 1014); const paints = new THREE.DataTexture(new Uint8Array(items.flatMap(({ tint: c = 0xffffff }) => [c >> 16, c >> 8 & 255, c & 255, 255])), n, 1, 1023, 1009); places.needsUpdate = order.needsUpdate = paints.needsUpdate = true; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
   const F = new THREE.Frustum(), V = new THREE.Matrix4(), S = new THREE.Sphere(new THREE.Vector3(), 1), eye = new THREE.Vector3(); let bit = 4;
   const list = camera => {
     F.setFromProjectionMatrix(V.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); eye.setFromMatrixPosition(camera.matrixWorld).sub(mesh.position); const ids = order.image.data; let k = 0, changed = false;
@@ -63,27 +64,33 @@ export function field(THREE, K, items, material) {
     }
     mesh._multiDrawCount = k; if (changed) order.needsUpdate = true;
   };
-  const mesh = Object.assign(new THREE.Mesh(g, material), { name: 'market-gwangjang', isBatchedMesh: true, frustumCulled: false, raycast() {}, _matricesTexture: places, _indirectTexture: order, _colorsTexture: null, _multiDrawStarts: new Int32Array(n), _multiDrawCounts: new Int32Array(n), _multiDrawCount: 0, onBeforeRender: (r, s, camera) => list(camera) });
-  mesh.position.set(...O); mesh.receiveShadow = true; mesh.userData.state = s => { bit = 1 << s; }; g.addEventListener('dispose', () => { places.dispose(); order.dispose(); }); return mesh;
+  const mesh = Object.assign(new THREE.Mesh(g, material), { name: 'market-gwangjang', isBatchedMesh: true, frustumCulled: false, raycast() {}, _matricesTexture: places, _indirectTexture: order, _colorsTexture: paints, _multiDrawStarts: new Int32Array(n), _multiDrawCounts: new Int32Array(n), _multiDrawCount: 0, onBeforeRender: (r, s, camera) => list(camera) });
+  mesh.position.set(...O); mesh.receiveShadow = true; mesh.userData.state = s => { bit = 1 << s; }; g.addEventListener('dispose', () => { places.dispose(); order.dispose(); paints.dispose(); }); return mesh;
 }
 
 // ---- what of it stands where (gwangjang-plan.js), y: height of the ground
-const KIND = { silk: 3 };
+// no two shops keep their shelves alike: older lamps, faded paint, newer white ones
+const WEAR = [0xffffff, 0xf3e6d2, 0xe2ebf2, 0xffffff, 0xe9dcc6, 0xd9dcd8, 0xfff4e4];
+const KIND = { silk: 3 }, tint = c => parseInt(c.slice(1), 16);
 /** alone: the boards the game makes up for these shops are gone (floor.js), so every shop has one of ours */
 export function place(K, y, alone = false) {
-  const list = [], put = (k, f, a, h, b, more) => { const [x, z] = out(f, a, b); list.push({ k, x, y: y(f[0], f[1]) + h, z, yaw: f[2], ...more }); }, names = Object.keys(K.parts), of = (kind, trade) => names.filter(n => n.replace(/\d+$/, '') === kind + '_' + trade); let last = '';
+  const list = [], put = (k, f, a, h, b, more) => { const [x, z] = out(f, a, b); list.push({ k, x, y: y(f[0], f[1]) + h, z, yaw: f[2], ...more }); }; 
   BAYS.forEach((b, i) => {
-    const t = b[4], food = FOOD.has(t), sx = b[3] / 4.3, f = front(b), on = food ? 6 : 4, tall = { sx, far: 260 };
-    if (f.deep > .5) put(t + (i + floor(chance(i, 9) * 3)) % (KIND[t] || 1), b, 0, 0, .02, { sx, on, far: 70 }); else if (f.deep) put(t + (t === 'silk' ? i % 2 : 0) + '_flat', b, 0, 0, .02, { sx, on, far: 60 });
-    if (f.deep) put('shutter', b, 0, 0, .02, { sx, on: 7 - on, far: 120 });
-    if (!b[5] && !alone) return; // the game's own board of that shop hangs here
-    const B = of('band', t); let n = B[floor(chance(i, 3) * B.length)]; if (n === last && B.length > 1) n = B[(B.indexOf(n) + 1) % B.length]; last = n; put(n, b, 0, 2.70, .02, tall); put('fascia', b, 0, 3.64, .02, { ...tall, far: 160 });
-    const R = of('round', t); if (i % 5 !== 3) put(R[floor(chance(i, 5) * R.length)], b, b[3] * (chance(i, 6) - .5) * .5, 3.92 + (i % 2) * .16, .05, { far: 150, sx: .92 + .16 * chance(i, 7) });
+    const t = b[4], food = FOOD.has(t), sx = b[3] / 4.3, f = front(b), on = food ? 6 : 4, wear = WEAR[floor(chance(i, 12) * WEAR.length)];
+    if (f.deep > .5) put(t + (i + floor(chance(i, 9) * 3)) % (KIND[t] || 1), b, 0, 0, .02, { sx, on, far: 70, tint: wear }); else if (f.deep) put(t + (t === 'silk' ? i % 2 : 0) + '_flat', b, 0, 0, .02, { sx, on, far: 60, tint: wear });
+    if (f.deep) put('shutter', b, 0, 0, .02, { sx, on: 7 - on, far: 120, tint: wear });
   });
+  // over the shops: their signs (gwangjang-signs.js; the letters are written by kit/signs.js), and here what is not a letter: louvres, discs, ripples, pictures of the food
+  for (const { s, at, W, bays, disc, u } of hung()) {
+    if (!alone && !bays.some(i => BAYS[i][5])) continue; // the game's own board of that shop hangs here
+    const o = s[4], sx = W / 4.3; put('fascia', at, 0, FOOT + HIGH, .02, { sx, far: 160 });
+    if (o.w) put('waves', at, o.w * (W / 2 - WAVES / 2 - .02), FOOT, .02 + DEEP + .008, { far: 90 }); if (o.pic) put('fruits', at, W / 2 - .48, FOOT, .02 + DEEP + .008, { far: 90 });
+    if (disc) { const form = disc[0], d = { far: 150 }, ring = form === 'ring'; put('disc', at, u, DISC, .02, d); put(ring ? 'disc_ring' : form === 'top' ? 'disc_top' : 'disc_full', at, u, DISC, .02, { ...d, tint: tint(disc[1]) }); if (form === 'bulb') put('disc_bulbs', at, u, DISC, .02, { far: 90 }); }
+    for (const i of bays) if (FOOD.has(BAYS[i][4])) { const b = BAYS[i], v = front(b); put('dishes', b, 0, FOOT - .47, .02, { sx: b[3] / 4.3, on: 6, far: 70 }); if (v.staffed && i % 3 !== 1) put('menu' + (b[4] === 'pancake' ? 0 : b[4] === 'yukhoe' ? 1 : 2), b, (i % 2 ? 1 : -1) * (b[3] / 2 - .3), .72, .1, { far: 70 }); }
+  }
   CARTS.forEach((c, i) => { put('stall' + [0, 1, 2, 0, 2, 1, 1][i % 7], [c[0], c[1], c[2] + (i % 2 ? PI : 0)], 0, 0, 0, { on: 6, far: 120 }); put('cover0', c, 0, 0, 0, { on: 1, far: 120 }); });
   BEEF.forEach(b => put('beefbar', b, 0, 0, 0, { far: 120 })); STALLS.forEach((s, i) => put('canopy', [s[0], s[1], s[2]], 0, 0, 0, { far: 140 }));
-  roofs().forEach((q, i) => { put('roof', q, 0, 0, 0, { sz: q[3] / 8.2, far: 400 }); if (i % 2) put('post', q, 2.3, 0, (i % 4 > 1 ? 1 : -1) * (q[3] / 2 - .22), { far: 160 }); if (i % 6 === 2) put('exit', [q[0], q[1], q[2] + PI / 2], 0, 3.98, 0, { far: 90 }); });
+  roofs().forEach((q, i) => { put('roof', q, 0, 0, 0, { sz: q[3] / 8.2, far: 400 }); if (i % 2 && !(q[0] > 2033 && q[0] < 2051 && q[1] < -424)) put('post', q, 2.3, 0, (i % 4 > 1 ? 1 : -1) * (q[3] / 2 - .22), { far: 160 }); if (i % 6 === 2) put('exit', [q[0], q[1], q[2] + PI / 2], 0, 3.98, 0, { far: 90 }); });
   GATES.map(gateFrame).forEach((g, i) => { const G = GATES[i], sx = g.wide / 13; put('gate_' + G.form, g.at, 0, 0, 0, { sx, far: 500 }); for (const e of [-1, 1]) put('plate' + ['북1문', '북2문', '동문', '남1문', '남2문', '남3문'].indexOf(G.name), g.at, e * (g.wide / 2 - .1), 3.0, .36, { far: 120 }); if (G.banner || i === 2) put('gate_cloth', g.at, 0, G.form === 'b' ? 4.95 : 4.5, .3, { sx: sx * .95, far: 220 }); });
-  { const w = gateFrame(WEST); for (const [k, h, n] of [['band_vintage0', 3.1, 0], ['band_silk0', 4.05, 0]]) put(k, w.at, n, h, 0, { sx: w.wide / 4.3, far: 200 }); }
   return list;
 }

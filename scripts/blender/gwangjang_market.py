@@ -266,8 +266,9 @@ def stall_shut(seed=0):
 W0 = 4.3; X0, X1 = -W0 / 2 + .16, W0 / 2 - 1.1
 def shell(k, back, deep, light=True, wall=0xffffff):
     """the open front: wall behind the goods up to 2.5 m, posts, ceiling edge with a tube light"""
-    L, D = X1 - X0, .72 if deep else .26; k.quad((X0, 0, .03), (X1, 0, .03), (X1, .72, .03), (X0, .72, .03), T('dark'), 0xffffff); [k.quad((X0, a, .04), (X1, a, .04), (X1, b, .04), (X0, b, .04), back, wall, glow(.14)) for a, b in (((.62, 1.57), (1.57, 2.52)) if back == T('packs') else ((.62, 2.52),))]
-    if deep: [k.quad((X1, a, .03), (W0 / 2 - .1, a, .03), (W0 / 2 - .1, a + 1.2, .03), (X1, a + 1.2, .03), T('packs', b, 0, b + .42, 1), 0xe6e0d6, glow(.16)) for a, b in ((.12, .5), (1.32, .06))]
+    L, D = X1 - X0, .72 if deep else .26; k.quad((X0, 0, .03), (X1, 0, .03), (X1, .72, .03), (X0, .72, .03), T('dark'), 0xffffff); n = 4 if back == T('tiles') else 1; [k.quad((X0 + L * i / n, a, .04), (X0 + L * (i + 1) / n, a, .04), (X0 + L * (i + 1) / n, b, .04), (X0 + L * i / n, b, .04), back, wall, glow(.14)) for a, b in (((.62, 1.57), (1.57, 2.52)) if back in (T('packs'), T('tiles')) else ((.62, 2.52),)) for i in range(n)]
+    own = next((n for n in ('silks', 'rolls', 'quilts', 'gowns', 'buttons', 'shirts', 'drapes') if back == T(n)), None)  # the strip behind the merchant: more of the same cloth, white tiles in kitchens, bottles and boxes elsewhere
+    if deep: [k.quad((X1, a, .03), (W0 / 2 - .1, a, .03), (W0 / 2 - .1, a + h, .03), (X1, a + h, .03), t, 0xe6e0d6, glow(.16)) for a, h, t in ([(.12, 2.4, T({'gowns': 'silks', 'shirts': 'rail', 'drapes': 'rolls'}.get(own, own), .02, 0, .32, 1))] if own else [(.12, 1.2, T('tiles')), (1.32, 1.2, T('tiles'))] if back in (T('dark'), T('tiles')) else [(.12, 1.2, T('packs', .5, 0, .92, 1)), (1.32, 1.2, T('packs', .06, 0, .48, 1))])]
     for x in ((X0 - .05, W0 / 2 - .06) if deep else (X0 - .05, X1 + .05)): k.box(x, 0, .07, .07, 2.62, .14, 0xa9adaf, .3, skip='bk')
     x1 = W0 / 2 - .02 if deep else X1 + .08; k.box((X0 - .08 + x1) / 2, 2.52, D * .36, x1 - X0 + .08, .10, D * .72, 0xd9dbd9, PAINT, skip='k')
     if light: k.box((X0 + X1) / 2, 2.485, D * .52, 1.25, .035, .06, 0xf6faff, glow(1), skip='t')
@@ -374,14 +375,14 @@ def goods(back, sheet, deep, cells, rows=3, up=.05, crate=0xb08a56, front='wood'
 
 def dried(deep): k = goods(T('packs'), 'nuts', deep, (4, 2), 3, .10); return k
 def candy(deep):
-    k = goods(T('packs'), 'snacks', deep, (3, 2), 3, .12, 0xd8d2c4, 'card')
+    k = goods(T('snacks'), 'snacks', deep, (3, 2), 3, .12, 0xd8d2c4, 'card')
     if deep: k.box((X0 + X1) / 2, 1.03, .17, X1 - X0, .03, .3, 0xd8d2c4, CLOTH, skip='k'); [k.heap(X0 + .4 + i * .7, 1.06, .16, .66, .24, .2, T('snacks', .1 + i * .2, .2, .35 + i * .2, .8), 5, 3, i) for i in range(4)]
     return k
 def banchan(deep):
-    k = goods(T('packs'), 'banchan', deep, (4, 2), 2, .045, 0xc6cacd, 'steel')
+    k = goods(T('tiles'), 'banchan', deep, (4, 2), 2, .045, 0xc6cacd, 'steel')
     if deep: k.box((X0 + X1) / 2, .79, .18, X1 - X0, .03, .3, 0xc6cacd, STEEL, skip='k'); [bowls(k, X0 + .2 + i * .3, .82, .2, 5 + i % 4 * 2) for i in range(4)]; [bottle(k, X0 + 1.5 + i * .12, .82, .2, 0x7a2a14, 0xf2d21e, .24) for i in range(8)]
     return k
-def fruit(deep): return goods(T('packs'), 'fruit', deep, (3, 2), 3, .12, 0x2f6a3a, 'card')
+def fruit(deep): return goods(T('tiles'), 'fruit', deep, (3, 2), 3, .12, 0x2f6a3a, 'card')
 
 
 def trim(deep):
@@ -460,17 +461,38 @@ def beefbar():
 
 
 # ---------------------------------------------------------------- over the shops
-def band(n):
-    """a long board of printed sheet in an aluminium frame, lit from inside, leaning forward; grey ribbed sheet and a slatted vent above it. Foot of the board at y 0"""
-    k = Kit(); t = T('band_' + n); w, h, d = W0 + .02, .9, .16; k.push(0, 0, .03, 0, .10); k.quad((-w / 2, 0, d), (w / 2, 0, d), (w / 2, h, d), (-w / 2, h, d), t, 0xffffff, glow(.30))
-    k.box(0, -.02, d / 2, w, .02, d + .02, 0x8d9194, .3, skip='k'); k.box(0, h, d / 2, w, .03, d + .02, 0x9a9ea1, .3, skip='kb'); [k.quad(*[(e * w / 2, y, z) for y, z in (((0, 0), (0, d), (h, d), (h, 0)) if e < 0 else ((0, d), (0, 0), (h, 0), (h, d)))], WHITE, 0x74787b, .3) for e in (-1, 1)]; k.pop(); return k
 def fascia():
     k = Kit(); w = W0 + .02; k.quad((-w / 2, 0, .06), (w / 2, 0, .06), (w / 2, .42, .06), (-w / 2, .42, .06), T('louvre', 0, 0, 1, 1), 0xffffff, .2); [k.quad((-w / 2 + i * w / 3, .42, .09), (-w / 2 + (i + 1) * w / 3, .42, .09), (-w / 2 + (i + 1) * w / 3, 1.25, .09), (-w / 2 + i * w / 3, 1.25, .09), T('ribbed'), 0xffffff, .2) for i in range(3)]; k.box(0, .40, .075, w, .03, .09, 0x7d8284, .3, skip='k'); k.tube([(-w / 2, .52, .13), (0, .5, .13), (w / 2, .52, .13)], .016, 0x3a3c3e, PAINT, 4); return k
-def round_(n):
-    """a round light box on an arm, read from along the lane. The arm starts at the wall (z 0), the middle of the box is .62 m out"""
-    k = Kit(); t = T('round_' + n); r = .31; k.bar((0, .0, 0), (0, .0, .32), .016, 0x55585a); k.bar((0, .22, 0), (0, .12, .36), .010, 0x55585a); N = 18
-    for e in (-1, 1): k.push(0, 0, .62, e * pi / 2).push(0, 0, 0, 0, pi / 2).disc(r * .97, .07, t, N, m=glow(.38)).pop().pop()
-    k.push(0, 0, .62, 0, 0, pi / 2); k.push(0, -.075, 0).lathe([(r, 0), (r, .15)], 0xd9dcde, .3, N); k.pop(); k.pop(); return k
+def disc_body(top=None, r=.33):
+    """a round light box on an arm, read from along the lane. The arm starts at the wall (z 0), the middle of the box is .65 m out. Its faces are separate shapes: white here, coloured in full or down to a white lip"""
+    k = Kit(); k.bar((0, .0, 0), (0, .0, .32), .016, 0x55585a); k.bar((0, .22, 0), (0, .12, .36), .010, 0x55585a); N = 20; k.push(0, 0, .65, 0, 0, pi / 2); k.push(0, -.075, 0).lathe([(r * .97, 0), (r, .012), (r, .138), (r * .97, .15)], 0xd9dcde, .3, N); k.pop(); k.pop(); segment(k, r * .97, .0755, -1, 0xffffff); return k
+def segment(k, r, d, low, col, N=20):
+    """both faces of the disc: the part above `low` (in shares of the radius)"""
+    a0 = math.asin(low); A = [a0 + (pi - 2 * a0) * i / N for i in range(N + 1)] if low > -1 else [2 * pi * i / N for i in range(N)]
+    for e in (-1, 1): P = [(e * d, r * sin(a), .65 - e * r * cos(a)) for a in A]; k.add(P, [tuple(range(len(P)))], [((WHITE[0] + WHITE[2]) / 2, (WHITE[1] + WHITE[3]) / 2)] * len(P), col, glow(.42))
+    return k
+def disc_top(): return segment(Kit(), .312, .078, -.42, 0xffffff)
+def disc_full(): return segment(Kit(), .295, .078, -1, 0xffffff)
+def disc_ring():
+    k = Kit()
+    for e in (-1, 1):
+        for i in range(20): a, b = [2 * pi * (i + j) / 20 for j in (0, 1)]; p = lambda r, a: (e * .078, r * sin(a), .65 - e * r * cos(a)); k.quad(p(.312, a), p(.312, b), p(.275, b), p(.275, a), WHITE, 0xffffff, glow(.42))
+    return k
+def disc_bulbs():
+    k = Kit()
+    for i in range(22):
+        a = 2 * pi * i / 22
+        for e in (-1, 1): y, z = .345 * sin(a), .65 - e * .345 * cos(a); k.quad((e * .06, y - .017, z + e * .017), (e * .06, y - .017, z - e * .017), (e * .06, y + .017, z - e * .017), (e * .06, y + .017, z + e * .017), WHITE, 0xfff2cc, glow(1))
+    return k
+def waves_():
+    k = Kit(); k.quad((-.25, .015, 0), (.25, .015, 0), (.25, 1.085, 0), (-.25, 1.085, 0), T('waves'), 0xffffff, glow(.22)); return k
+def dishes():
+    """framed pictures of the food under the board"""
+    k = Kit(); w = W0 * .92; k.quad((-w / 2, 0, .07), (w / 2, 0, .07), (w / 2, .44, .07), (-w / 2, .44, .07), T('dishes'), 0xffffff, glow(.28)); k.box(0, -.02, .035, w + .02, .02, .09, 0x6b6f72, .3, skip='k'); return k
+def menu(i):
+    k = Kit(); k.box(0, 0, .02, .50, 1.44, .03, 0xe8e8e4, PAINT, skip='kf'); k.quad((-.25, 0, .036), (.25, 0, .036), (.25, 1.44, .036), (-.25, 1.44, .036), T(f'menu{i}'), 0xffffff, glow(.24)); return k
+def fruits():
+    k = Kit(); k.quad((-.45, .015, 0), (.45, .015, 0), (.45, 1.085, 0), (-.45, 1.085, 0), T('fruit', .1, 0, .5, 1), 0xffffff, glow(.25)); return k
 def rolls_(k, x, y, z, w, n, d=.044):
     """small gimbap stacked lengthwise, cut ends to the lane: n layers, each a little further back, every end 4.4 cm"""
     m = round(w / d / 8)
@@ -582,10 +604,7 @@ for d in (1, 0):
     SHAPES |= {'silk0' + e: lambda d=d: silk(d), 'silk1' + e: lambda d=d: hanbok(d), 'fabric0' + e: lambda d=d: fabric(d), 'bedding0' + e: lambda d=d: bedding(d), 'curtain0' + e: lambda d=d: curtain(d), 'vintage0' + e: lambda d=d: vintage(d)}
     for f in (dried, candy, banchan, fruit, trim, yukhoe, pancake, gimbap, donut): SHAPES[f.__name__ + '0' + e] = lambda f=f, d=d: f(d)
 SHAPES |= {'silk2': lambda: hanbok(1, 1)}
-for n in ('vintage', 'fruit', 'trim', 'yukhoe', 'pancake', 'donut'): del SHAPES[n + '0_flat']  # no shop with so little room in front sells these
-for n in A['at']:
-    if n.startswith('band_'): SHAPES[n] = lambda n=n: band(n[5:])
-    if n.startswith('round_'): SHAPES[n] = lambda n=n: round_(n[6:])
+SHAPES |= {'disc': disc_body, 'disc_top': disc_top, 'disc_full': disc_full, 'disc_ring': disc_ring, 'disc_bulbs': disc_bulbs, 'waves': waves_, 'dishes': dishes, 'fruits': fruits} | {f'menu{i}': (lambda i=i: menu(i)) for i in range(3)}
 
 
 def shade(k, dist=.35, samples=24):
@@ -611,7 +630,7 @@ J = dict(asset=dict(version='2.0', generator='KO-OP scripts/blender/gwangjang_ma
 blob = b''; tv = tt = 0
 for name, f in SHAPES.items():
     if ONLY and not any(name.startswith(o) for o in ONLY): continue
-    k = f(); v, I = pack(k, shade(k, .9 if 'roof' in name or 'gate' in name else .35, 8 if name.startswith(('band', 'round')) else 24)); a = len(J['accessors']); raw = v.tobytes(); idx = I.tobytes(); idx += b'\0' * (-len(idx) % 4); n = len(v)
+    k = f(); v, I = pack(k, shade(k, .9 if 'roof' in name or 'gate' in name else .35, 8 if name.startswith(('disc', 'waves', 'menu')) else 24)); a = len(J['accessors']); raw = v.tobytes(); idx = I.tobytes(); idx += b'\0' * (-len(idx) % 4); n = len(v)
     J['bufferViews'] += [dict(buffer=0, byteOffset=len(blob), byteLength=len(raw), byteStride=20, target=34962), dict(buffer=0, byteOffset=len(blob) + len(raw), byteLength=I.nbytes, target=34963)]; blob += raw + idx; bv = len(J['bufferViews']) - 2; p = v['p']
     J['accessors'] += [dict(bufferView=bv, byteOffset=0, componentType=5122, count=n, type='VEC3', min=p.min(0).tolist(), max=p.max(0).tolist()), dict(bufferView=bv, byteOffset=8, componentType=5120, normalized=True, count=n, type='VEC3'), dict(bufferView=bv, byteOffset=12, componentType=5123, normalized=True, count=n, type='VEC2'), dict(bufferView=bv, byteOffset=16, componentType=5121, normalized=True, count=n, type='VEC4'), dict(bufferView=bv + 1, componentType=5123, count=I.size, type='SCALAR')]
     J['meshes'].append(dict(name=name, primitives=[dict(attributes=dict(POSITION=a, NORMAL=a + 1, TEXCOORD_0=a + 2, COLOR_0=a + 3), indices=a + 4, material=0)])); J['nodes'].append(dict(name=name, mesh=len(J['meshes']) - 1, scale=[UNIT] * 3)); J['scenes'][0]['nodes'].append(len(J['nodes']) - 1); tv += n; tt += len(I); print(f'{name:16} {n:6} points {len(I):6} triangles', flush=True)

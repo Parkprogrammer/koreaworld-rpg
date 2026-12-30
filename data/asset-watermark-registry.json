@@ -77709,17 +77709,17 @@
     {
       "path": "models/markets/gwangjang.glb",
       "watermarkId": "models/markets/gwangjang.glb",
-      "sha256": "855e4051388dbaf1b75db7b68ce7ee961eee493e371b03893b957d6ec865a1a3",
-      "bytes": 858300,
+      "sha256": "36de8ef679e518303e3239606749cdff930f22628bb2c7a546b01349603ea52c",
+      "bytes": 811052,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 3320,
-      "matchedBits": 3204,
-      "matchRate": 0.96506,
-      "zScore": 53.593,
-      "tris": 55795,
+      "geomBits": 3393,
+      "matchedBits": 3280,
+      "matchRate": 0.966696,
+      "zScore": 54.3696,
+      "tris": 55745,
       "quantTransforms": [
         {
           "s": [

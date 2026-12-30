@@ -1,9 +1,9 @@
-"""The picture sheet of Gwangjang Market: rendered goods (gwangjang_pictures.py), boards, round signs, menus, cloth and surfaces on 2048 x 1024 points.
+"""The picture sheet of Gwangjang Market: rendered goods (gwangjang_pictures.py), menus, stall plates, cloth and surfaces on 2048 x 1024 points.
 
   python scripts/blender/gwangjang_sheet.py PICTURES_DIR FONT_DIR OUT.webp PLACES.json      (pip install pillow numpy)
 
 FONT_DIR: BlackHanSans, Jua, DoHyeon, EastSeaDokdo, YeonSung, BagelFatOne, GothicA1, NanumPenScript, SongMyung, NanumMyeongjo, Gugi (SIL OFL 1.1,
-https://github.com/google/fonts/tree/main/ofl). Boards name goods only: no shop, no brand, no telephone number. Which board hangs where is an estimate.
+https://github.com/google/fonts/tree/main/ofl). The boards of the shops are not here: public/markets/gwangjang-signs.js. Prices are estimates.
 """
 import json, math, random, sys
 import numpy as np
@@ -62,69 +62,26 @@ def grad(w, h, a, b, across=False):
     a, b = [np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], float) for c in (a, b)]; t = np.linspace(0, 1, w if across else h); t = t[None, :, None] if across else t[:, None, None]; return Image.fromarray(np.broadcast_to(a + (b - a) * t, (h, w, 3)).astype('uint8').copy())
 
 
-# ---------------------------------------------------------------- long boards. (words, second line, face, ground, ground 2, ink, outline, outline 2, picture, side of it, more)
-BW, BH = 292, 60
-BANDS = [
-    ('yukhoe0', '육회 육사시미', '당일 도축 한우  포장됩니다', 'heavy', '#c81e1e', '#a81216', '#ffffff', None, None, 'beef', 1, {}),
-    ('yukhoe1', '육회 탕탕이', '산낙지  간 천엽', 'brush', '#f7f3ea', '#efe8d8', '#b3151b', None, None, 'beef', -1, {'k': 1.35}),
-    ('yukhoe2', '한우 육회', '육회비빔밥  육회물회', 'old', '#1d1b1c', '#2a2624', '#e9c676', None, None, 'beef', 1, {'round': 1}),
-    ('yukhoe3', '육회골목', '원조 육회', 'wave', '#8a1418', '#6d0e12', '#fff3d8', None, None, None, 0, {}),
-    ('pancake0', '녹두빈대떡', '맷돌로 갈아 부칩니다', 'round', '#d8231c', '#c01a16', '#fff4d4', '#7a0c0c', None, 'cakes', 1, {}),
-    ('pancake1', '원조 빈대떡', '고기완자  해물파전  막걸리', 'brush', '#f2c21a', '#eab40e', '#3a1a0c', None, None, 'cakes', -1, {'k': 1.3}),
-    ('pancake2', '빈대떡 모둠전', 'Mung Bean Pancake', 'square', '#1c5a3c', '#16492f', '#ffffff', None, None, 'cakes', 1, {'round': 1}),
-    ('gimbap0', '꼬마김밥', '떡볶이  순대  어묵', 'fat', '#d9261e', '#c41c18', '#ffffff', '#5e0d0b', None, 'gimbap', 1, {}),
-    ('gimbap1', '손칼국수 손만두', '잔치국수  비빔냉면  수제비', 'square', '#12513a', '#0f4330', '#ffffff', None, None, 'noodle', -1, {}),
-    ('gimbap2', '김밥 떡볶이', '포장 주문 환영', 'heavy', '#f6f4ee', '#ebe7dc', '#cf2a1a', None, None, 'gimbap', -1, {}),
-    ('banchan0', '반찬 젓갈', '김치  장아찌  게장', 'square', '#14614a', '#0f4d3a', '#fff6cf', None, None, 'banchan', 1, {}),
-    ('banchan1', '전통 젓갈 김치', '전국 택배 됩니다', 'black', '#f4f2ea', '#e8e4d8', '#9c1b16', None, None, 'banchan', -1, {}),
-    ('dried0', '건어물 견과류', '김  멸치  황태  다시마', 'black', '#f4f4f0', '#e6e7e4', '#1a3f86', None, None, 'nuts', 1, {}),
-    ('dried1', '돌김 멸치 황태', '도매  소매', 'heavy', '#1b3f7c', '#153265', '#ffffff', None, None, 'nuts', -1, {}),
-    ('candy0', '전병 한과 약과', '수제 전통 과자', 'wave', '#5e3a1e', '#4a2c16', '#f8e6bd', None, None, 'snacks', 1, {}),
-    ('candy1', '사탕 견과류', '젤리  강정  옛날과자', 'round', '#1f6fae', '#195c93', '#ffffff', '#0e355a', None, 'snacks', -1, {}),
-    ('fruit0', '과일 생과일주스', '제철 과일  선물세트', 'square', '#0f6a58', '#0b5647', '#ffffff', None, None, 'fruit', 1, {}),
-    ('silk0', '주단 한복', '혼수  예단  맞춤', 'serif', '#5a2350', '#471a3f', '#f6e9ee', None, None, None, 0, {'line': '#c9a45c'}),
-    ('silk1', '한복 맞춤 대여', '돌  결혼  회갑', 'wave', '#f8f2ec', '#efe5dd', '#a23258', None, None, 'gowns', 1, {}),
-    ('silk2', '비단 주단', '생활한복  수의', 'old', '#1f2f55', '#182544', '#e6cf96', None, None, None, 0, {'line': '#e6cf96'}),
-    ('silk3', '아동 한복', '백일  돌잔치  명절', 'round', '#f4d9de', '#efc9d2', '#8e2b52', '#ffffff', None, 'gowns', -1, {}),
-    ('fabric0', '원단 도매', '면  마  모직  니트', 'black', '#f6f6f3', '#e9eae7', '#20539a', None, None, None, 0, {'bar': '#20539a'}),
-    ('fabric1', '광목 린넨 자연섬유', '재단  소매 환영', 'bold', '#d9ceb6', '#cbbfa4', '#4a3524', None, None, 'rolls', 1, {}),
-    ('fabric2', '양장지 포목', '도매  소매', 'heavy', '#2b2d30', '#212326', '#f1f1ee', None, None, None, 0, {}),
-    ('bedding0', '이불 침구', '차렵이불  베개  요', 'heavy', '#f7f5f0', '#ebe7df', '#b0212b', None, None, 'quilts', 1, {}),
-    ('bedding1', '누비이불 예단', '맞춤 제작', 'serif', '#7d2338', '#661a2c', '#fbeee6', None, None, None, 0, {}),
-    ('curtain0', '커텐 블라인드', '맞춤 시공  출장 견적', 'square', '#4f9a2c', '#418423', '#ffffff', '#24500f', None, 'drapes', 1, {}),
-    ('vintage0', '수입구제', '의류  신발  가방', 'heavy', '#b5201c', '#9c1815', '#ffdf3a', '#1a1210', None, None, 0, {}),
-    ('vintage1', '빈티지 구제', 'VINTAGE', 'tech', '#1a1a1c', '#121214', '#f2f0ea', None, None, 'shirts', 1, {}),
-    ('vintage2', '구제 청바지', '셔츠  자켓  원피스', 'square', '#f0c418', '#e4b60e', '#1b1a18', None, None, None, 0, {}),
-    ('trim0', '단추 레이스', '지퍼  리본  부자재', 'bold', '#f5f3ee', '#e8e5dd', '#2d3568', None, None, 'buttons', -1, {}),
-]
-for name, t, sub, face, a, b, ink, e1, e2, ph, side, o in BANDS:
-    w, h = BW * S, BH * S; im = grad(w, h, a, b); x0, x1 = 0, w
-    if ph:
-        pw = w * .3
-        if o.get('round'): photo(im, ph, w - h * 1.06, w - 4, side, 1.1, round_=True); x1 = w - h
-        elif side > 0: photo(im, ph, w - pw, w, 1); x1 = w - pw * .84
-        else: photo(im, ph, 0, pw, -1); x0 = pw * .84
-    if o.get('bar'): ImageDraw.Draw(im).rectangle((0, h * .8, w, h), fill=o['bar'])
-    if o.get('line'): ImageDraw.Draw(im).rectangle((h * .07, h * .07, w - h * .07, h * .93), outline=o['line'], width=3)
-    c = (x0 + x1) / 2; words(im, t, c, h * .40, h * .5 * o.get('k', 1), (x1 - x0) * .9, face, ink, e1, h * .03 if e1 else 0)
-    words(im, sub, c, h * (.895 if o.get('bar') else .82), h * .15, (x1 - x0) * .86, 'bold', '#ffffff' if o.get('bar') else ink)
-    frame(im, '#8d9194' if R.random() < .6 else '#4c4f52', S * 1.3); tiles['band_' + name] = age(im, R.choice([.5, .8, 1.1, 1.5])).resize((BW, BH), Image.LANCZOS)
-# the long yellow board of the doughnut stand with its red end panel
-w, h = 420 * S, 64 * S; im = grad(w, h, '#f8cf1e', '#f3c312'); ImageDraw.Draw(im).rectangle((w * .74, 0, w, h), fill='#cf1f1c'); words(im, '찹쌀꽈배기', w * .37, h * .38, h * .5, w * .66, 'fat', '#d8281c', '#ffffff', h * .03, '#2a0d08', h * .02)
-words(im, '갓 튀긴 찹쌀도너츠  팥도너츠  핫도그', w * .37, h * .84, h * .14, w * .6, 'bold', '#3a1a0c'); ImageDraw.Draw(im).ellipse((w * .755, h * .1, w * .865, h * .9), fill='#ffffff', outline='#f3c312', width=5); words(im, '매일 아침', w * .81, h * .38, h * .15, w * .09, 'round', '#b3151b'); words(im, '직접 반죽', w * .81, h * .6, h * .15, w * .09, 'round', '#b3151b')
-q = pic('donut').resize((int(w * .115), int(h * .76)), Image.LANCZOS); im.paste(q, (int(w * .875), int(h * .12))); frame(im, '#9b8a50', S * 1.3); tiles['band_donut0'] = age(im, .7).resize((420, 64), Image.LANCZOS)
-
-# ---------------------------------------------------------------- round light boxes, 2 lines
-RD = 72
-ROUNDS = [('yukhoe', '육회', '전문', '#ffffff', '#b3151b', '#b3151b', 'heavy'), ('yukhoe', '육회', '탕탕이', '#b81a1c', '#ffffff', '#ffffff', 'round'), ('pancake', '녹두', '빈대떡', '#ffffff', '#1c1a18', '#cf2a1a', 'brush'), ('pancake', '빈대떡', '', '#f2c21a', '#3a1a0c', '#3a1a0c', 'round'),
-          ('gimbap', '꼬마', '김밥', '#ffffff', '#1c5a3c', '#1c5a3c', 'fat'), ('gimbap', '손칼', '국수', '#14523a', '#ffffff', '#ffffff', 'square'), ('donut', '찹쌀', '꽈배기', '#ffffff', '#c3201c', '#f3c312', 'fat'), ('banchan', '반찬', '젓갈', '#176048', '#fff3c8', '#fff3c8', 'square'),
-          ('dried', '건어물', '', '#ffffff', '#1b3f7c', '#1b3f7c', 'black'), ('candy', '한과', '약과', '#5e3a1e', '#f8e6bd', '#f8e6bd', 'wave'), ('fruit', '과일', '', '#ffffff', '#2b7a34', '#2b7a34', 'round'), ('silk', '한복', '', '#ffffff', '#a23258', '#a23258', 'wave'), ('silk', '주단', '비단', '#3f2350', '#f0dfc0', '#e6cf96', 'serif'),
-          ('fabric', '원단', '', '#1f4f94', '#ffffff', '#ffffff', 'black'), ('bedding', '이불', '예단', '#ffffff', '#b0212b', '#b0212b', 'square'), ('curtain', '커텐', '', '#4f9a2c', '#ffffff', '#ffffff', 'square'), ('vintage', '수입', '구제', '#1a1a1c', '#ffd93a', '#ffd93a', 'heavy'), ('trim', '단추', '레이스', '#ffffff', '#2d3568', '#2d3568', 'bold')]
-for i, (k, t, u, bg, ink, rim, face) in enumerate(ROUNDS):
-    z = RD * S; im = Image.new('RGB', (z, z), bg); d = ImageDraw.Draw(im); d.ellipse((z * .06, z * .06, z * .94, z * .94), outline=rim, width=int(z * .035)); K = 1.25 if face in ('brush', 'wave') else 1
-    if u: words(im, t, z / 2, z * .36, z * .25 * K, z * .66, face, ink); words(im, u, z / 2, z * .65, z * .25 * K, z * .7, face, ink)
-    else: words(im, t, z / 2, z * .5, z * .32 * K, z * .74, face, ink)
-    tiles[f'round_{k}{sum(1 for r in ROUNDS[:i] if r[0] == k)}'] = age(im, .7, False).resize((RD, RD), Image.LANCZOS)
+# ---------------------------------------------------------------- what the boards of the shops (public/markets/gwangjang-signs.js, letters of the game's own sheet) take from here
+def waves(w, h):
+    """the five-coloured ripples printed at the end of many boards"""
+    im = Image.new('RGB', (w * S, h * S), '#f1efe8'); d = ImageDraw.Draw(im); C = ['#2f63a8', '#e9b92c', '#3d8f52', '#cf3f35', '#f1efe8', '#5e94bf', '#e2782f']
+    for i in range(-14, 30):
+        p = [(x, (i * .062 + .05 * math.sin(x / w / S * 5.4 + i * .19) + .10 * x / w / S) * h * S) for x in range(0, w * S + 6, 6)]; d.line(p, C[i % 7], int(h * S * .036))
+    return im
+tiles['waves'] = age(waves(84, 168), .8).resize((84, 168), Image.LANCZOS)
+im = Image.new('RGB', (380 * S, 44 * S), '#e9e7e0'); d = ImageDraw.Draw(im)
+for i, n in enumerate(['cakes', 'beef', 'noodle', 'gimbap', 'cakes', 'banchan', 'beef', 'noodle']):  # the row of dishes under the boards of the food shops
+    z = 40 * S; a = pic(n); q = min(a.size) * .8; a = a.crop((int((a.width - q) / 2), int((a.height - q) / 2), int((a.width + q) / 2), int((a.height + q) / 2))).resize((z, z), Image.LANCZOS); m = Image.new('L', (z, z), 0); ImageDraw.Draw(m).ellipse((z * .09, z * .09, z * .91, z * .91), fill=255); x = int((i + .5) * 380 * S / 8 - z / 2); d.rectangle((x - 3 * S, 0, x + z + 2 * S, 44 * S), fill=['#2b2a28', '#f4f2ec'][i % 2 if i != 5 else 0]); d.ellipse((x + z * .04, 2 * S + z * .04, x + z * .96, 2 * S + z * .96), fill='#ffffff'); im.paste(a, (x, 2 * S), m)
+tiles['dishes'] = age(im, .5).resize((380, 44), Image.LANCZOS)
+def menu(name, title, bg, head, rows):
+    """a tall printed menu that hangs beside the counter"""
+    w, h = 64 * S, 184 * S; im = Image.new('RGB', (w, h), bg); d = ImageDraw.Draw(im); d.rectangle((0, 0, w, h * .15), fill=head); words(im, title, w / 2, h * .075, h * .06, w * .84, 'heavy', '#ffffff'); r = h * .84 / len(rows)
+    for i, (n, t, won) in enumerate(rows):
+        y = h * .155 + i * r; a = pic(n); k = max(w * .9 / a.width, r * .6 / a.height); a = a.resize((int(a.width * k), int(a.height * k)), Image.LANCZOS); im.paste(a.crop((0, int((a.height - r * .6) / 2), int(w * .9), int((a.height + r * .6) / 2))), (int(w * .05), int(y))); words(im, t, w * .36, y + r * .77, r * .19, w * .58, 'black', '#231a14'); words(im, won, w * .81, y + r * .77, r * .17, w * .3, 'black', head)
+    tiles[name] = age(im, .6).resize((64, 184), Image.LANCZOS)
+menu('menu0', '빈대떡', '#f8dd3e', '#b8201c', [('cakes', '녹두빈대떡', '6,000'), ('griddle', '모둠전', '15,000'), ('beef', '육회', '20,000'), ('noodle', '잔치국수', '6,000')]); menu('menu1', '육회', '#fbfaf5', '#8f1a1e', [('beef', '육회', '20,000'), ('cakes', '육회빈대떡', '28,000'), ('noodle', '육회물회', '15,000'), ('gimbap', '꼬마김밥', '3,000')])
+menu('menu2', '분식', '#fdf6e0', '#1c6a44', [('gimbap', '꼬마김밥', '3,000'), ('noodle', '손칼국수', '7,000'), ('donut', '찹쌀도너츠', '1,500'), ('cakes', '부침개', '5,000')])
 
 # ---------------------------------------------------------------- plates that hang over the stalls, sheets of paper, printed cloths
 def plate(name, lines, bg, ink, w, h, face='square', n=1.0, border=True, sizes=None, ph=None):
@@ -134,8 +91,8 @@ def plate(name, lines, bg, ink, w, h, face='square', n=1.0, border=True, sizes=N
     row = (hh - top) / len(lines)
     for i, t in enumerate(lines): words(im, t, w * S / 2, top + row * (i + .5), row * (.72 if not sizes else sizes[i]), w * S * .86, face, ink)
     tiles[name] = age(im, n, False).resize((w, h), Image.LANCZOS)
-plate('hang0', ['쌀  밥', '보리밥'], '#0f4a32', '#f4f6f0', 88, 60); plate('hang1', ['손칼국수', '칼만두', '냉면'], '#0f3f2c', '#f4f6f0', 88, 78); plate('hang2', ['녹두', '빈대떡'], '#ffffff', '#b3151b', 88, 60, 'heavy'); plate('hang3', ['순대', '떡볶이'], '#ffffff', '#12513a', 88, 60, 'square')
-plate('hang4', ['잔치국수', '수제비'], '#12513a', '#ffffff', 88, 60, 'black'); plate('hang5', ['비빔밥'], '#f3c61c', '#1d1a17', 88, 34, 'heavy'); plate('hang6', ['모둠회', '산낙지'], '#1b3f7c', '#ffffff', 88, 60, 'square'); plate('hang7', ['마약김밥'.replace('마약', '꼬마')], '#c81e1e', '#ffffff', 88, 34, 'round')
+plate('hang0', ['강원도 원조', '손칼국수'], '#0f4a32', '#f4f6f0', 112, 60, 'black'); plate('hang1', ['광장 수라간', '손칼국수', '칼만두 냉면'], '#0f3f2c', '#f4f6f0', 104, 84, 'black'); plate('hang2', ['녹두', '빈대떡'], '#ffffff', '#b3151b', 88, 60, 'heavy'); plate('hang3', ['순대', '떡볶이'], '#ffffff', '#12513a', 88, 60, 'square')
+plate('hang4', ['고향손칼국수', '칼만두'], '#12513a', '#ffffff', 88, 60, 'black'); plate('hang5', ['비빔밥'], '#f3c61c', '#1d1a17', 88, 34, 'heavy'); plate('hang6', ['모둠회', '산낙지'], '#1b3f7c', '#ffffff', 88, 60, 'square'); plate('hang7', ['마약김밥'.replace('마약', '꼬마')], '#c81e1e', '#ffffff', 88, 34, 'round')
 plate('cloth0', ['비빔냉면', 'Spicy Cold Noodles', '7,000'], '#fbf9f4', '#8f1a16', 96, 120, 'heavy', .5, False, [.62, .3, .5], 'noodle'); plate('cloth1', ['육회', 'Raw Beef', '20,000'], '#fbf9f4', '#8f1a16', 96, 120, 'heavy', .5, False, [.66, .3, .5], 'beef'); plate('cloth2', ['빈대떡', 'Mung Bean Pancake', '6,000'], '#fdf6da', '#6a2a10', 96, 120, 'heavy', .5, False, [.62, .3, .5], 'cakes')
 plate('cloth3', ['꼬마김밥', 'Mini Gimbap', '3,000'], '#fbf9f4', '#1c5a3c', 96, 120, 'heavy', .5, False, [.62, .3, .5], 'gimbap')
 def paper(name, title, rows, w=70, h=94, face='pen', bg='#f7f4ea', ink='#1d1b22', head='#b3151b'):
@@ -155,7 +112,7 @@ w, h = 380, 54; im = grad(w * S, h * S, '#f7f2f6', '#ece4ec'); words(im, '광장
 im = Image.new('RGB', (256 * S, 30 * S), '#8b9297'); words(im, 'Kwangjang Market', 128 * S, 15 * S, 19 * S, 230 * S, 'bold', '#f2f3f3'); tiles['latin'] = im.resize((256, 30), Image.LANCZOS)
 
 # ---------------------------------------------------------------- rendered goods
-for n, w, h in [('silks', 384, 288), ('rolls', 352, 264), ('gowns', 384, 288), ('quilts', 352, 264), ('drapes', 224, 168), ('shirts', 352, 220), ('rail', 352, 176), ('buttons', 224, 168), ('packs', 256, 128), ('banchan', 288, 125), ('nuts', 288, 125), ('snacks', 280, 140), ('fruit', 224, 97), ('griddle', 256, 128), ('donut', 160, 120), ('gimbap', 176, 132), ('beef', 120, 90)]: k = .9 if w > 200 else 1; tiles[n] = pic(n).resize((round(w * k), round(h * k)), Image.LANCZOS)
+for n, w, h in [('silks', 384, 288), ('rolls', 352, 264), ('gowns', 384, 288), ('quilts', 352, 264), ('drapes', 224, 168), ('shirts', 352, 220), ('rail', 352, 176), ('buttons', 224, 168), ('packs', 256, 128), ('banchan', 288, 125), ('nuts', 288, 125), ('snacks', 280, 140), ('fruit', 224, 97), ('griddle', 256, 128), ('donut', 160, 120), ('gimbap', 176, 132), ('beef', 120, 90)]: k = 1.27 if w > 200 else 1.3; tiles[n] = pic(n).resize((round(w * k), round(h * k)), Image.LANCZOS)
 
 # ---------------------------------------------------------------- surfaces and cloth
 def surf(name, w, h, col, f):

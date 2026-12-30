@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { BAYS, CARTS, BEEF, STALLS, GATES, TRADES, room, FOOD, YUKHOE, DONUT, stateOf, showing, out, front, gateFrame, strips, stroll } from '../public/markets/gwangjang-plan.js';
 import { join as shapes, place } from '../public/markets/gwangjang-kit.js';
+import { SIGNS, hung, written } from '../public/markets/gwangjang-signs.js';
 import { MeshoptDecoder } from '../public/lib/meshopt_decoder.js';
 import { create, walkable, footprints, staff, guests } from '../public/markets/gwangjang.js';
 import { makeKit } from '../public/visit/kit.js';
@@ -40,8 +41,16 @@ const manned = BAYS.filter(b => front(b).staffed), at2 = n => staff(n, flat).fil
 const glb = readFileSync(new URL('../public/models/markets/gwangjang.glb', import.meta.url)), webp = readFileSync(new URL('../public/models/markets/gwangjang.webp', import.meta.url));
 { await MeshoptDecoder.ready; const n = glb.readUInt32LE(12), k = shapes(JSON.parse(glb.subarray(20, 20 + n)), glb.subarray(28 + n), MeshoptDecoder); assert.ok(k.points < 65536 && k.index instanceof Uint16Array); assert.ok(k.index.every(i => i < k.points)); assert.ok(glb.length + webp.length < 1.4e6, 'download');
   const items = place(k, flat); assert.ok(items.length > 700); for (const e of items) { assert.ok(k.parts[e.k], e.k); assert.ok([e.x, e.y, e.z, e.yaw].every(Number.isFinite), e.k); }
-  for (const [name, p] of Object.entries(k.parts)) { assert.ok(p.count > 0 && p.count % 3 === 0, name); if (/^(silk|fabric|bedding|curtain|vintage|dried|candy|banchan|fruit|trim|yukhoe|pancake|gimbap|donut)\d/.test(name)) assert.ok(p.max[2] < (name.endsWith('_flat') ? .5 : 1.1) && p.min[0] > -2.4 && p.max[0] < 2.4, name + ' stays in front of its shop'); if (name.startsWith('band_')) assert.ok(p.max[0] - p.min[0] < 4.4, name); }
-  for (const b of BAYS) if (b[5]) assert.ok(items.some(e => e.k.startsWith('band_') && Math.hypot(e.x - b[0], e.z - b[1]) < .1), 'a board over ' + b.slice(0, 2)); }
+  for (const [name, p] of Object.entries(k.parts)) { assert.ok(p.count > 0 && p.count % 3 === 0, name); if (/^(silk|fabric|bedding|curtain|vintage|dried|candy|banchan|fruit|trim|yukhoe|pancake|gimbap|donut)\d/.test(name)) assert.ok(p.max[2] < (name.endsWith('_flat') ? .5 : 1.1) && p.min[0] > -2.4 && p.max[0] < 2.4, name + ' stays in front of its shop'); }
+  }
+
+// ---- signs: one over every shop, real names, nobody's telephone number, everything written stays on its board and is no bigger than the board
+{ const S = hung(), seen = new Map(); for (const q of S) for (const i of q.bays) { assert.ok(!seen.has(i), `two signs over bay ${i}`); seen.set(i, q.s[1]); } assert.equal(seen.size, BAYS.length, 'a sign over every shop');
+  assert.ok(new Set(seen.values()).size > 170, 'names'); assert.ok(SIGNS.filter(s => s[4].seen).length > 40, 'read in pictures');
+  const all = written(flat); assert.deepEqual(all, written(flat)); assert.ok(all.every(e => [e.x, e.y, e.z, e.yaw, e.w].every(Number.isFinite)));
+  for (const e of all) for (const [kind, ...p] of e.parts) { const text = kind === 'print' || kind === 'raise', [u, v, w, h] = text ? p.slice(1) : p; assert.ok(['box', 'band', 'print', 'raise'].includes(kind) && p.every(x => x !== undefined && !Number.isNaN(x)), kind);
+    if (text) { for (const n of p[0].match(/\d{3,4}-\d{4}/g) || []) assert.match(n, /^000-/, p[0]); assert.ok(!/01\d-|02-/.test(p[0])); }
+    assert.ok(Math.abs(u) + w / 2 < e.w / 2 + .03 && Math.abs(v) + h / 2 < e.h / 2 + .03, `${p[0]} leaves its board ${e.w} x ${e.h}: ${[u, v, w, h]}`); } }
 
 // ---- buying, sitting, eating
 const old = [globalThis.__game, globalThis.__god, globalThis.document, globalThis.setTimeout, globalThis.fetch, globalThis.createImageBitmap], canvas = new Proxy({ measureText: () => ({ width: 10 }) }, { get: (o, k) => o[k] ?? (() => ({})) });
