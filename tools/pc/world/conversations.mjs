@@ -6,7 +6,7 @@ export const actions=['talk_hand','talk_both','wave_small','wave','point','give'
   'think','laugh','surprise','v_sign','hips','cheer','high_five','reach','beckon',
   'thumb_up','shrug','big_heart','smile_hair','hug','tears',
   'phone','photo','selfie','text','call','touch','pick_up','bow','bow_deep','lean_knees',
-  'watch','stretch','flyer','snack'];
+  'watch','stretch','flyer','snack','map_point'];
 // Keep the paper in one grip. The offer parameter moves that same
 // arm out towards the passer and back between offers.
 export const cues=Object.fromEntries(actions.map((name,i)=>[name,[i+1,name==='flyer'?0:GESTURES[name].seconds]]));
@@ -36,7 +36,7 @@ export function installConversations({origin,budget,cues}) {
   // Respect the original hand assignments in people/habits.js. A briefcase
   // or cane leaves the left hand free, a cup or shopping bag the right.
   const both=new Set(['talk_both','give','take','think','surprise','hips','cheer',
-    'shrug','big_heart','hug','tears','photo','selfie','text','bow','bow_deep','lean_knees','stretch','flyer'].map(name=>cues[name][0]));
+    'shrug','big_heart','hug','tears','photo','selfie','text','bow','bow_deep','lean_knees','stretch','flyer','map_point'].map(name=>cues[name][0]));
   const replies=new Set(['take','give','wave_small','shake_head']);
   const available=a=>{
     if (a.hH || a.hih && a.st?.scene!=='window' || a.strl || a.soloCanopy || a.sharedCanopy || a.passGrip ||
@@ -273,6 +273,16 @@ export function installConversations({origin,budget,cues}) {
           if (asker?.st?.scene==='ask' && guide?.st?.scene==='ask' &&
               s.held.get(asker)===asker.st && s.held.get(guide)===guide.st && paired(asker,guide,1.65))
             cast.get(guide).asker=asker;
+        }
+        // A direction mark can be a point in space. Only the two people
+        // comparing the map can respond to each other's hands.
+        if (s.kind==='way' && s.held) {
+          const [a,b]=s.cast;
+          if (a?.act?.name==='map_point' && available(a)===2 && paired(a,b,1.4) &&
+              a.st?.scene==='way' && b.st?.scene==='way' && s.held.get(a)===a.st && s.held.get(b)===b.st) {
+            cast.get(a).mapFriend=b;
+            cast.get(b).mapOwner=a;
+          }
         }
         // Face the phone being held up in this scene, even when a
         // selfie mark is just a point in space. A bystander cannot
@@ -525,6 +535,23 @@ export function installConversations({origin,budget,cues}) {
               last.holding=give===(when<.67)?side:0;
               move(give?'give':'take',when,1,1.36);
             }
+          } else if (name==='map_point' && st.scene==='way' && Number.isFinite(act.arg?.age)) {
+            // The local arm solver accepts six seconds. Pass two seconds
+            // of this long pose per unit. Never restart it on re-entry.
+            const at=act.arg.age,up=envelope(at-1.2,6.9,.55);
+            hand=cues.map_point[0];elapsed=clamp(at*.5,0,6);strength=rise(at/.34);
+            bend=.168*(1-up)*strength;
+            yaw+=(-side*.55-face[1]-yaw)*(1-up)*strength;
+            const b=row.mapFriend;
+            if (b && !a.gaitMode && !b.gaitMode) {
+              const d=Math.atan2(b.x-a.x,b.z-a.z)-a.yaw;
+              const angle=Math.atan2(Math.sin(d),Math.cos(d));
+              if (Math.abs(angle)<2.7) {
+                const k=beat(at,3.45+.21*seed,2.66);
+                yaw+=(clamp(angle,-.7,.7)-face[1]-yaw)*k;
+              }
+              brow=.26*beat(at,4.9+seed*.25,.92);
+            }
           } else if (name==='phone' || name==='text' || name==='call' || name==='photo' || name==='selfie') {
             side=last.holding || (act.side==='L'?-1:1);
             if (act.hold) {
@@ -589,6 +616,18 @@ export function installConversations({origin,budget,cues}) {
             const glance=Math.atan2(dx,dz)-a.yaw;
             yaw+=((clamp(Math.atan2(Math.sin(glance),Math.cos(glance)),-.92,.92)-face[1])-yaw)*k;
             bend=.152*k;brow=.14*beat(heard,.4,.7);
+          }
+          if (row.mapOwner && !a.gaitMode && !row.mapOwner.gaitMode) {
+            const owner=row.mapOwner,at=owner.act.arg?.age;
+            if (Number.isFinite(at) && (!name || name==='point' && s>2.2)) {
+              const read=(envelope(at-.12,1.95,.39)+rise((at-7.68)/.69))*rise((1.52-Math.abs(turnTo))/.49);
+              bend=.162*read;
+              brow=Math.max(brow,.2*beat(at,.27+.22*seed,.83));
+              // Follow the pointing hand just before the feet turn.
+              const d=owner.st.yaw-a.yaw,angle=Math.atan2(Math.sin(d),Math.cos(d));
+              const k=beat(at,2.12+seed*.28,1.32);
+              yaw+=(clamp(angle,-.73,.73)-face[1]-yaw)*k;
+            }
           }
           if (st.scene==='ask') {
             // The passer notices the raised screen. The owner looks
@@ -687,6 +726,18 @@ export function installConversations({origin,budget,cues}) {
                 joy=Math.max(joy,.42*rise((shot-.47-seed*.37)/.58));
                 brow=Math.max(brow,.22*beat(shot,.35+seed*.31,.82));
               }
+            }
+            // Notice the returning wave, then meet the friend's eyes.
+            // Aim near the palm without following each flick of the wrist.
+            if (st.scene==='seeoff' && other?.name==='wave' && peer.st?.scene==='seeoff' &&
+                peer.st.peer===a && !a.gaitMode && !peer.gaitMode && Math.abs(turnTo)<1 && paired(a,peer,8)) {
+              const k=beat(heard,.13+.21*seed,1.36),dx=other.side==='L'?.35:-.35;
+              const x=peer.x-a.x+dx*Math.cos(peer.yaw)+.26*Math.sin(peer.yaw);
+              const z=peer.z-a.z-dx*Math.sin(peer.yaw)+.26*Math.cos(peer.yaw);
+              const d=Math.atan2(x,z)-a.yaw;
+              yaw+=(clamp(Math.atan2(Math.sin(d),Math.cos(d)),-.66,.66)-face[1]-yaw)*k;
+              brow=Math.max(brow,.27*k);
+              joy=Math.max(joy,.39*beat(heard,.36+.23*seed,1.82));
             }
             if (name==='laugh') joy=.48*envelope(s,cues.laugh[1],.36);
             else if (other?.name==='laugh') joy=Math.max(joy,.4*beat(heard,.18+seed*.17,1.65));

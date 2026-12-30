@@ -335,7 +335,8 @@ try {
     advance();assert.ok(scenes.start(kind==='seniors'?'friend':kind),kind);
     const spoken=new Set();
     const moves=new Set();
-    let nod=false,contact=false,raised=false,farewell=false,answered=false,turned=false;
+    let nod=false,contact=false,raised=false,farewell=false,answered=false,turned=false,noticed=false;
+    let firstWave;
     for (let i=0;i<(kind==='seniors'?850:700) && scenes.live.length;i++) {
       const f=advance();
       if (quiet) assert.ok(!roster.some(a=>a.gm>so.t),'faces do not expose a hidden line');
@@ -385,8 +386,10 @@ try {
           }
         }
         const i=a.st?0:1;
-        if (!!a.st!==!!b.st && byIndex(f,i)?.[1]===cues.wave[0] && byIndex(f,i)[4]>.6) farewell=true;
+        if (!!a.st!==!!b.st && byIndex(f,i)?.[1]===cues.wave[0] && byIndex(f,i)[4]>.6) { farewell=true;firstWave ??= i; }
         if (farewell && f.gestures?.filter(r=>r[1]===cues.wave[0] && r[4]>.4).length===2) answered=true;
+        if (answered && a.st && b.st && byIndex(f,firstWave)?.[5]>.1 &&
+            f.faces.find(row=>row[0]===firstWave)[1]>.22) noticed=true;
       }
       if (f.faces.some(face=>face[2]>.6)) nod=true;
       if (kind==='quarrel') assert.ok(f.faces.every(face=>face[3]<=0),'no smiling at an argument');
@@ -394,7 +397,7 @@ try {
     assert.ok(!scenes.live.length);
     if (kind==='friend') assert.ok(raised && contact && moves.has(cues.wave_small[0]),'raised wave, contact and smaller farewell');
     else if (kind==='seniors') assert.ok(raised && contact && nod,'wave, hold both hands, then bow');
-    else if (kind==='seeoff') assert.ok(contact && turned && farewell && answered,'embrace, wave to the departing person and receive a wave back');
+    else if (kind==='seeoff') assert.ok(contact && turned && farewell && answered && noticed,'embrace, wave and look up at the returning hand');
     else assert.ok(nod,kind+' includes a nod or bow');
     assert.ok(moves.has(cues[kind==='ask'?'point':kind==='quarrel'?'talk_both':'wave'][0]),kind);
     assert.equal(spoken.size,kind==='seeoff'?2:kind==='ask'||kind==='quarrel'?3:4,kind+' complete exchange');
@@ -524,7 +527,7 @@ try {
   }
   // Let the game's original street director choose all roles, requests,
   // targets and timings. Only the approach walk is advanced to its mark.
-  for (const [kind,loaded,flip] of [['photo'],['selfie'],['selfie',null,true],['way'],['dropped'],['phone'],
+  for (const [kind,loaded,flip] of [['photo'],['selfie'],['selfie',null,true],['way'],['way',null,true],['way',[-1,1]],['dropped'],['phone'],
     ['dropped',[-1,1]],['dropped',[1,-1]],['dropped',[-1,-1]],['dropped',[0,1]]]) {
     const scenes=createStreetScenes({ok:()=>true,wall:()=>false,rand:()=>.92});
     const roster=[actor(54,-2),actor(55,-1)];
@@ -533,7 +536,12 @@ try {
       roster[0].yaw=0;
       if (flip) roster[1].x=-3;
     }
-    if (kind==='selfie' || kind==='photo') game.npc.scenes=scenes;
+    if (kind==='selfie' || kind==='photo' || kind==='way') game.npc.scenes=scenes;
+    if (kind==='way') {
+      roster[0].yaw=0;
+      if (flip) roster[1].x=-3;
+      if (loaded) { roster[0].carry={w:.1};roster[1].sbg=1; }
+    }
     // The photographer was looking at a screen on the way here.
     // habits.js suspends that walk style until the scene ends.
     if (kind==='photo') roster[2].wsPh=true;
@@ -566,9 +574,31 @@ try {
     const offered=new Set(),actions=new Set();
     const owners=[];
     let reading=false,freeThumb=false,framed=false,glance=false,back=false;
+    let mapFrames=0,answer=false;
     const sign=flip?-1:1;
     for (let i=0;i<650 && scenes.live.length;i++) {
       const f=advance(),list=f.gestures||[];
+      if (kind==='way' && roster[0].act?.hold) {
+        const [owner]=roster,age=owner.act.arg?.age;
+        const a=byIndex(f,0),b=byIndex(f,1);
+        if (loaded) {
+          if (a?.[1]===cues.phone[0]) { assert.equal(a[2],-1);mapFrames++; }
+        } else if (age>.35) {
+          assert.equal(a?.[1],cues.map_point[0]);
+          assert.equal(a[2],-sign,'hold the map on the side of the companion');
+          assert.ok(Math.abs(a[3]*2-Math.min(age,12))<.01);
+          mapFrames++;
+          if (age>.84 && age<1.34)
+            reading ||= f.faces[1][2]>.64 && f.faces[0][2]>.64 && sign*f.faces[0][1]>.35;
+          if (age>2.3 && age<3.2) glance ||= Math.abs(f.faces[1][1])>.27;
+          if (age>8.55) back ||= f.faces[1][2]>.64 && f.faces[0][2]>.64;
+        }
+        if (b?.[1]===cues.point[0] && b[4]>.48) {
+          if (loaded) assert.equal(b[2],1);
+          else assert.ok(age>4.4);
+          answer=true;
+        }
+      }
       if (kind!=='way' && scenes.live.length) {
         const devices=list.filter(g=>g.length===9 || g[1]===cues.call[0] || g[1]===cues.photo[0] ||
           g[1]===cues.text[0] || g[1]===cues.selfie[0] || g[1]===cues.pick_up[0] ||
@@ -637,7 +667,13 @@ try {
       assert.ok(framed,'both friends smile and look at the raised phone');
       for (const key of ['selfie','text','v_sign']) assert.ok(actions.has(cues[key][0]),key);
     }
-    if (kind==='way') for (const key of ['text','point','shrug']) assert.ok(actions.has(cues[key][0]),key);
+    if (kind==='way') {
+      assert.ok(answer && mapFrames>180,'keep the phone up through the reply');
+      if (!loaded) {
+        assert.ok(reading && glance && back,'follow the hand, then look back at the map');
+        for (const key of ['map_point','point','shrug']) assert.ok(actions.has(cues[key][0]),key);
+      }
+    }
     if (kind==='phone') assert.ok(owners.length===1 && actions.has(cues.call[0]));
     assert.equal(sample(18).gestures,undefined,'no held object after a street scene');
     delete game.npc.scenes;

@@ -20,11 +20,13 @@ function walker(x, z, dir, age, more = {}) {
 function move(a, dt) {
   const x0 = a.x, z0 = a.z; if (a.wt > 0) a.wt -= dt;
   if (a.st && a.wt > 0) {
-    const s = a.st, r = hypot(s.x - a.x, s.z - a.z), speed = s.v || a.spd, meeting = s.scene === 'ask' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye';
+    const s = a.st, r = hypot(s.x - a.x, s.z - a.z), speed = s.v || a.spd, meeting = s.scene === 'ask' || s.scene === 'way' || s.scene === 'friend' || s.scene === 'seeoff' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye';
     if (r > (meeting ? .0001 : min(.05, speed * dt))) {
       const lx = (s.x - a.x) / r, lz = (s.z - a.z) / r;
-      const step = meeting ? meetStride(a, lx, lz, r, speed, dt) :
-        min(r, speed * dt) * (s.go && r < .8 ? 1 : turnStride(a, lx, lz, dt));
+      const hold = s.go && r < .8;
+      const step = hold ? min(r, speed * dt) : meeting ? meetStride(a, lx, lz, r, speed, dt) :
+        min(r, speed * dt) * turnStride(a, lx, lz, dt);
+      if (hold && meeting) turnStride(a, sin(s.yaw), cos(s.yaw), dt);
       a.x += lx * step; a.z += lz * step; a.wt += dt; a.gaitMode = 1;
     } else {
       a.x = s.x; a.z = s.z;
@@ -43,6 +45,84 @@ function world(h, o = {}) {
   return w;
 }
 const crowd = (n, ages) => Array.from({ length: n }, (_, i) => walker(-3.5 + rand() * 7, (i & 1 ? 1 : -1) * (16 + rand() * 12), rand() < .5 ? 1 : -1, ages[i % ages.length]));
+
+// One screen throughout the disagreement. The second friend points
+// after the first has had time to lower the arm and turn to listen.
+for (const hz of [10, 30, 120]) for (const bag of [false, true]) {
+  const all = [walker(-2, 8, 1, 28), walker(2, 8, -1, 27)];
+  if (bag) for (const p of all) p.carry = {w:.09};
+  const scenes = createStreetScenes({ ok:pave, wall:()=>false, rand });
+  scenes.step(0, 0, all, 0, 0, 15);
+  const scene = scenes.start('way'), [a, b] = scene.cast;
+  let phone, reply = false;
+  for (let i = 1; i < hz * 24 && scenes.live.includes(scene); i++) {
+    scenes.step(i / hz, 1 / hz, all, 0, 0, 15);
+    if (!scenes.live.includes(scene)) break;
+    for (const p of all) {
+      const yaw = p.yaw;
+      move(p, 1 / hz);
+      const d = p.yaw - yaw;
+      assert.ok(Math.abs(atan2(sin(d), cos(d))) * hz <= 5.201);
+    }
+    if (a.act?.hold) {
+      phone ||= a.act;
+      assert.equal(a.act, phone);
+      assert.equal(phone.name, bag ? 'text' : 'map_point');
+      if (bag) assert.equal(phone.side, 'L');
+      else if (phone.arg.age > .8 && phone.arg.age < 1.25) {
+        const d = b.x - a.x, e = b.z - a.z, sign = phone.side === 'L' ? 1 : -1;
+        assert.ok(Math.abs(Math.hypot(d, e) - .72) < .01);
+        assert.ok(sign * (d * cos(a.yaw) - e * sin(a.yaw)) > .68);
+        assert.ok(cos(b.yaw - a.yaw) > .45, 'read the screen together');
+      }
+    }
+    if (!reply && b.act?.name === 'point') {
+      assert.ok(phone && a.act === phone);
+      if (bag) assert.equal(b.act.side, 'L');
+      else assert.ok(phone.arg.age > 4.3 && phone.arg.age < 6);
+      reply = true;
+    }
+  }
+  assert.ok(reply && scenes.stats.ended === 1 && !a.act?.hold);
+}
+
+// A near shop behind the pair is no reason to reach across the
+// other person's face. Use a place ahead. Only step off together
+// when the pavement and both walkers' next legs allow it.
+for (const hz of [10, 30, 120]) for (const stop of ['none', 'kerb', 'passer', 'split']) {
+  const all = [walker(-1, 8, 1, 26), walker(1, 8, stop === 'split' ? -1 : 1, 28)];
+  let asked = 0, held, start, joined = 0;
+  const target = { kind: 'exit', x: 4, z: 23 };
+  const scenes = createStreetScenes({ rand: () => .8, wall: () => false,
+    ok: (x, z) => pave(x, z) && (stop !== 'kerb' || x < 0 || z < 8.5),
+    directions: () => { asked++; return [{ kind:'cv', x:0, z:7 }, target]; } });
+  scenes.step(0, 0, all, 0, 0, 15);
+  const scene = scenes.start('way'), [a, b] = scene.cast;
+  for (let i = 1; i < hz * 25 && scenes.live.includes(scene); i++) {
+    scenes.step(i/hz, 1/hz, all, 0, 0, 15);
+    if (!scenes.live.includes(scene)) break;
+    for (const p of [a, b]) move(p, 1/hz);
+    if (a.act?.name === 'map_point') {
+      if (!held) {
+        held = a.act; start = [a.z, b.z];
+        if (stop === 'passer') all.push(walker(0, 9.15, -1, 55, { wt: 70 }));
+      }
+      if (held.arg.age > 2.6 && held.arg.age < 3.1)
+        assert.ok(Math.abs(a.st.yaw - atan2(target.x - a.x, target.z - a.z)) < .02);
+    }
+    if (held && a.z > start[0] + .1) {
+      assert.ok(!a.act?.hold && b.st);
+      assert.ok(hypot(a.x-b.x, a.z-b.z) > .6);
+      assert.ok(Math.abs(a.z-b.z) < .14);
+      joined = min(a.z-start[0], b.z-start[1]);
+    }
+  }
+  assert.ok(held && asked === 1 && scenes.stats.ended === 1);
+  if (stop === 'none') assert.ok(joined > 1.25 && joined < 2.3);
+  else assert.equal(joined, 0, stop);
+  assert.equal(a._tz, LONG);
+  assert.equal(b._tz, stop === 'split' ? -LONG : LONG);
+}
 
 // Ask once, let both people turn to the actual location and make
 // sure even a fast client walks the final centimetres to the mark.
@@ -236,20 +316,89 @@ for (const kind of ['friend', 'seeoff']) for (const blocked of [false, true]) fo
   const [a,b] = s.cast;
   for (let i = 1; i <= 40 * hz && scenes.live.includes(s); i++) {
     scenes.step(i / hz, 1 / hz, all, 0, 0, 15);
-    for (const p of all) assert.ok(move(p, 1 / hz) < 3.9);
+    for (const p of all) {
+      const yaw = p.yaw;
+      assert.ok(move(p, 1 / hz) < 3.9);
+      const d = p.yaw - yaw;
+      assert.ok(Math.abs(atan2(sin(d), cos(d))) * hz <= 5.201);
+    }
     const gap = hypot(a.x - b.x, a.z - b.z);
     if (gap < 1.2 && a.st && b.st) approaching = true;
     if (a.act?.name === 'hug' && b.act?.name === 'hug' && a.st && b.st) {
       assert.ok(!blocked && gap > .32 && gap < .54, kind + ' hug at ' + gap);
       together = true;
     } else if (a.st && b.st) {
-      if (together && a.st.go === -1 && b.st.go === -1) backing = true;
+      if (together && a.st.go === -1 && b.st.go === -1) {
+        for (const p of all) assert.ok(cos(p.st.yaw - p.yaw) > .97, 'keep facing the friend on the way back');
+        backing = true;
+      }
       if (a.act?.name === 'bow' || a.act?.name === 'wave_small') other = true;
       if (together && gap > .85) apart = true;
     }
   }
   assert.ok(blocked ? other && !together : together && apart && backing, kind + ' greeting at ' + hz + ' Hz');
   assert.ok(!scenes.live.includes(s));
+}
+
+// A shopping bag and a cup fill opposite hands. Leave a full hand
+// alone during the conversation and on the way out as well.
+for (const load of [0,1,2]) {
+  const all = [walker(-3, 7, 1, 27), walker(3, 7, 1, 27)];
+  all[0].carry = { w:.1 };
+  if (load > 0) all[0].sbg = 1;
+  all[1].sbg = 1;
+  if (load > 1) all[1].carry = { w:.1 };
+  const scenes = createStreetScenes({ ok:pave, wall:()=>false, rand:()=>.24 });
+  scenes.step(0, 0, all, 0, 0, 15);
+  const s = scenes.start('friend');
+  let paired = false, bye = false;
+  for (let i=1; i<450 && scenes.live.includes(s); i++) {
+    scenes.step(i/10, .1, all, 0, 0, 15);
+    for (const p of all) {
+      move(p, .1);
+      const a = p.act;
+      if (!a) continue;
+      assert.ok(!a.two && a.name !== 'hug');
+      if (a.name === 'nod') continue;
+      assert.equal(a.side, p.carry ? 'L' : 'R', a.name);
+      assert.ok(!(p.carry && p.sbg));
+      if (a.name === 'high_five') paired = true;
+      if (a.name === 'wave_small') bye = true;
+    }
+  }
+  assert.equal(paired, load === 0);
+  assert.equal(bye, load < 2);
+  assert.equal(scenes.stats.ended, 1);
+}
+
+// Each walker originally had to walk through the other to get home.
+// Leave a lane, wave once and only reclaim a free walker for the reply.
+for (const busy of ['free', 'crossing', 'signal', 'gesture']) {
+  const all = [walker(0, 7, 1, 26), walker(0, 11, -1, 27)];
+  const scenes = createStreetScenes({ ok:pave, wall:()=>false, rand:()=>.25 });
+  scenes.step(0, 0, all, 0, 0, 21);
+  const s = scenes.start('seeoff'), [a, b] = s.cast, waves = new Set();
+  let left = false, reply = false;
+  const other = { name:'call', hold:true };
+  for (let i = 1; i < 900 && scenes.live.includes(s); i++) {
+    scenes.step(i / 30, 1 / 30, all, 0, 0, 21);
+    if (!scenes.live.includes(s)) break;
+    for (const p of all) move(p, 1 / 30);
+    if (!b.st && !left) {
+      left = true;
+      if (busy === 'crossing') b._crossWalk = true;
+      if (busy === 'signal') b.xg = 1;
+      if (busy === 'gesture') b.act = other;
+    }
+    if (left) {
+      assert.ok(hypot(a.x - b.x, a.z - b.z) > .5);
+      if (a.act?.name === 'wave') waves.add(a.act);
+      if (b.st) reply = true;
+    }
+  }
+  assert.ok(left && waves.size === 1 && scenes.stats.ended === 1);
+  assert.equal(reply, busy === 'free');
+  if (busy === 'gesture') assert.equal(b.act, other);
 }
 
 // every scene, one at a time

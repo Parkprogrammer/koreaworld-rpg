@@ -3385,7 +3385,7 @@ export function createNpcManager(
         // Come to rest in front of a passer just as for a friend.
         // At high frame rates even 5 cm can be several steps.
         const s = a.st, r2 = d2(s.x, s.z, a.x, a.z);
-        const meeting = s.peer && (!s.scene || s.scene === 'ask' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye');
+        const meeting = s.peer && (!s.scene || s.scene === 'ask' || s.scene === 'way' || s.scene === 'friend' || s.scene === 'seeoff' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye');
         const stride = (s.v || a.spd) * dt;
         if (r2 > (meeting ? .0001 : s.scene ? min(.05, stride) : .15)) {
           let stp = min(r2, stride); lx = (s.x - a.x) / r2; lz = (s.z - a.z) / r2;
@@ -3393,9 +3393,16 @@ export function createNpcManager(
           const sv = r2 > .9 && a._walk && flow.steer(a, lx, lz, a.spd, dt);
           if (sv && (sv.fx * lx + sv.fz * lz) > .3 && swOk(a.x + sv.fx * stp, a.z + sv.fz * stp, 1)) { lx = sv.fx; lz = sv.fz; }
           // street-scenes.js: they turn before they set off, and keep their heading beside somebody they walk with (s.go)
-          if (meeting) stp = meetStride(a, lx, lz, r2, s.v || a.spd, dt);
-          if (s.go && r2 < .8) { a.x += lx * stp; a.z += lz * stp; lx = sin(s.yaw); lz = cos(s.yaw); lk = 6; }
-          else { if (!meeting) { if (s.scene) stp *= turnStride(a, lx, lz, dt); else lk = 6; } a.x += lx * stp; a.z += lz * stp; }
+          if (s.go && r2 < .8) {
+            a.x += lx * stp; a.z += lz * stp; lx = sin(s.yaw); lz = cos(s.yaw);
+            if (meeting) turnStride(a, lx, lz, dt); else lk = 6;
+          }
+          else {
+            if (meeting) stp = meetStride(a, lx, lz, r2, s.v || a.spd, dt);
+            else if (s.scene) stp *= turnStride(a, lx, lz, dt);
+            else lk = 6;
+            a.x += lx * stp; a.z += lz * stp;
+          }
           mv = true; a.wt += dt;
         }
         else {

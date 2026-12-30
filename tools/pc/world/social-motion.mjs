@@ -124,6 +124,7 @@ function solver(bank,rig,fitted) {
     // angle through the start of the transition to reviewing the shot.
     const opts={side:side<0?'L':'R',w:prior?1:w};
     if (name==='selfie') opts.arg={pair:true};
+    if (name==='map_point') opts.arg={age:t*2};
     if (prior) {
       // Solve both poses from the same step. A wave leans the spine,
       // which would otherwise displace the target of the reaching arm.
