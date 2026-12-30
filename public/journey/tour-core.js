@@ -119,8 +119,9 @@ export function createTourCore(tours, saved, resolveDistrict) {
     // An import can replace the record with another lap of the same ID.
     if (loading && act && !route && S.active === act && (S.paused ?? null) === savedPaused &&
         loading.done === S.done && permitted(act.id)) return loading.promise;
-    loading = null;
     const token = ++revision;
+    loading?.controller.abort();
+    loading = null;
     if (!S.done || typeof S.done !== 'object' || Array.isArray(S.done)) S.done = {};
     paused = {};
     if (S.paused && typeof S.paused === 'object' && !Array.isArray(S.paused)) {
@@ -140,12 +141,13 @@ export function createTourCore(tours, saved, resolveDistrict) {
     if (isDistrict(entry?.id)) {
       // Save-code drafts must preserve the route without requesting data.
       if (!resolveDistrict) return;
-      const promise = resolveDistrict(entry.id).then(assign).catch(() => {
+      const controller = new AbortController();
+      const promise = resolveDistrict(entry.id, controller.signal).then(assign).catch(() => {
         // Offline: retain progress for retry, pause or the next load.
       }).finally(() => {
         if (token === revision) loading = null;
       });
-      loading = { done: S.done, promise };
+      loading = { done: S.done, promise, controller };
       return promise;
     }
     assign(byId(entry?.id));
@@ -170,6 +172,7 @@ export function createTourCore(tours, saved, resolveDistrict) {
       syncPaused();
     }
     ++revision;
+    loading?.controller.abort();
     loading = null;
     act = S.active = route = null;
   }
@@ -202,8 +205,17 @@ export function createTourCore(tours, saved, resolveDistrict) {
   function step(x, z, now = Date.now()) {
     const t = active(); if (!t) return null;
     if (!permitted(t.id)) { stop(); return null; }
-    const i = t.stops.findIndex((s, j) => !act.got.includes(j) && Math.hypot(s.x - x, s.z - z) < REACH_M);
-    if (i < 0) return null;
+    // Most polls are between stops. Skip the circular test outside
+    // its bounding square, retaining exact edge and stop-order semantics.
+    let i = 0;
+    for (; i < t.stops.length; i++) {
+      const s = t.stops[i];
+      const dx = s.x - x;
+      if (Math.abs(dx) >= REACH_M) continue;
+      const dz = s.z - z;
+      if (Math.abs(dz) < REACH_M && !act.got.includes(i) && Math.hypot(dx, dz) < REACH_M) break;
+    }
+    if (i === t.stops.length) return null;
     act.got.push(i);
     const done = act.got.length === t.stops.length;
     if (done) { S.done[t.id] = now; act = S.active = route = null; }
