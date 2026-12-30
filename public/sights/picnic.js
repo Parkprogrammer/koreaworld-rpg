@@ -470,6 +470,9 @@ export async function create(ctx) {
       }
       if (!ctx.foot) return;
       if (flight.mesh) { const f = flight.f.f; return f && cand(out, P.x, P.z, 3, '🪁', flight.f.dip ? tr('줄 당기기!') : tr('연 거두기 (줄 {m}m, {t}초)', { m: round(f.line), t: floor(f.t) }), () => { if (flight.f.dip) { if (flight.f.pull(performance.now())?.ok) { flight.pull = 1; flight.hush = performance.now() + 1200; cue('suit_air', .25, undefined, undefined, { rate: 1.3 }); } } else if (!(performance.now() < flight.hush)) kiteDown('land'); }); }
+      // Returning from a distant lawn can beat the next shop poll.
+      // Restore the rack before the first press can spread a mat here.
+      if (!shop && hold === 'set' && counter?.packedAt && hypot(counter.rx - x, counter.rz - z) < 2.9) look();
       const trip = shop && !set && !hold && ctx.arrival?.('picnic', shop.x, shop.z);
       if (trip && R.rentOpen(ctx.hour)) {
         const label = tr('돗자리 대여 {n}원 (보증금 {d}원 포함)', { n: won(R.SETS.table.won + R.DEPOSIT), d: won(R.DEPOSIT) });

@@ -81,11 +81,12 @@ assert.equal(m.tick, undefined, 'idle: no work per frame'); assert.ok(D.SHOPS.le
   ms += 2000;
   const scan = () => st.activityTrip?.select(cands());
   go(...xz(37.529120, 126.933379));
-  go(st.pos.x, st.pos.z + 45); D.look();
+  go(st.pos.x, st.pos.z + 112); D.look();
+  st.yaw = .3;
   open = false;
   assert.equal(scan(), undefined);
   assert.equal(st.activityTrip === guide, true, 'keep the rental while looking for grass');
-  open = true; st.yaw = .3;
+  open = true; st.yaw = 0;
   await scan().run();
   scan(); play(3);
   const spot = D.set.at;
@@ -102,14 +103,22 @@ assert.equal(m.tick, undefined, 'idle: no work per frame'); assert.ok(D.SHOPS.le
   go(packed.x, packed.z + 1.01);
   assert.equal(scan(), undefined);
   assert.ok(cands().some(c => /펴기/.test(c.label)), 'choose another patch instead');
-  for (const d of [50, 125, 40]) {
+  for (const d of [50, 40, 125]) {
     go(counter.x, counter.z + d); D.look();
     assert.equal(scan(), undefined, 'the route does not buy, jump or return remotely');
     assert.deepEqual(guide.waypoint, rack, 'guide to the actual rack even when it is out of view');
   }
   assert.equal(won, balance - R.SETS.table.won - R.DEPOSIT);
   await walk.run(); // stale, cannot move the player once they have walked away
-  go(packed.x, packed.z);
+  go(packed.x, packed.z); D.look();
+  assert.equal(D.shop, null, 'the rental rack is outside its drawing range');
+  for (const fail of [async () => false, async () => { throw Error('ground'); }]) {
+    game.teleport = fail;
+    await scan().run();
+    assert.equal(scan()?.label, walk.label, 'a refused move at the mat leaves a retry');
+    assert.deepEqual(guide.waypoint, rack);
+    assert.equal(won, balance - R.SETS.table.won - R.DEPOSIT);
+  }
   let trips = 0;
   game.teleport = async (x, z, prepared, { onMove }) => {
     ++trips; st.tpFrom = [st.pos.x, st.pos.z]; go(x, z); onMove(); return true;
@@ -120,7 +129,7 @@ assert.equal(m.tick, undefined, 'idle: no work per frame'); assert.ok(D.SHOPS.le
   assert.deepEqual([st.pos.x, st.pos.z], [rack.x, rack.z]);
   assert.equal(won, balance - R.SETS.table.won - R.DEPOSIT, 'the jump cannot refund');
   const back = scan();
-  assert.match(back.label, /반납/);
+  assert.match(back?.label ?? '', /반납/, 'the first scan at the rack, before the next shop poll');
   await back.run(); await back.run(); scan();
   assert.equal(won, balance - R.SETS.table.won, 'refund only once');
   assert.equal(st.activityTrip, null, 'release the marker after returning the mat');

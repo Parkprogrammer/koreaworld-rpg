@@ -150,8 +150,8 @@ export function arrive(g, id, name, at, shop) {
       // A newly packed mat gets a shortcut back to its rack. Taking a
       // step leaves the marker and restores the normal spread action.
       const packed = trip.picnicCounter?.packedAt;
-      const canJump = () => packed ? packed === trip.picnicCounter?.packedAt && !moving && alive() &&
-        !st.seat && distance(st.pos, packed) < 1 : trip.close();
+      const atMat = () => packed && packed === trip.picnicCounter?.packedAt && alive() && !st.seat && distance(st.pos, packed) < 1;
+      const canJump = () => packed ? !moving && atMat() : trip.close();
       if (!canJump()) return;
       // A press moves to the actual entrance. Payment and play still
       // require the live action at the new location.
@@ -170,12 +170,13 @@ export function arrive(g, id, name, at, shop) {
               signal: moving.signal,
               onMove() { if (same()) owner = visitor(context); },
             });
+            if (ok === false && atMat()) { g.toast?.(tr(failure), true); return; }
             if (ok === false || !alive() || st.seat || distance(st.pos, now) > 12) return clear();
             if (id === 'swim') clear();
             else if (!packed) arrive(g, id, name, now, shop);
           } catch {
             if (alive() && !st.seat) g.toast?.(tr(failure), true);
-            clear();
+            if (!atMat()) clear();
           } finally { moving = null; }
         },
       };
