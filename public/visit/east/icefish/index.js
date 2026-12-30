@@ -173,6 +173,7 @@ export function create(K) {
     if (S.ride || !K.onFoot() || !trial && (!live() || !paidToday())) return;
     const p = S.P, a = Math.atan2(X(q[0]) - p.x, Z(q[1]) - p.z), x = X(q[0]) - sin(a) * SEAT_BACK, z = Z(q[1]) - cos(a) * SEAT_BACK;
     const top = practice?.top ?? F.top, current = visitor(K);
+    const bank = S.quick() ? { x: p.x, z: p.z, trip: G().st.activityTrip } : null;
     const pose = { height: .46, pitch: 0, poseRide(o) { if (S.ride?.act.arg === o.arg) holdRod(o); } };
     hole = R.createHole();
     seat = { hole: q, yaw: a, pose, top, trial, current, day: S.day.n };
@@ -182,8 +183,15 @@ export function create(K) {
         if (!current()) return false;
         o.x = x; o.z = z; o.y = y0 + top; o.yaw = a;
       },
-      leave() {
-        if (practice && current() && Math.hypot(p.x - x, p.z - z) < 2) p.set(booth().x, S.ground(booth().x, booth().z), booth().z);
+      leave(_, interrupted) {
+        // The streamed river can move the platform and booth far from the app's arrival.
+        // Return a practising angler to that bank so a second cast needs no new trip.
+        if (!interrupted && bank && seat?.trial && bank.trip === G().st.activityTrip &&
+            current() && Math.hypot(p.x - x, p.z - z) < 2) {
+          const [bx, bz] = S.clear(bank.x, bank.z, .45, 8);
+          const land = S.free(bx, bz) ? { x: bx, z: bz } : booth();
+          p.set(land.x, S.ground(land.x, land.z), land.z);
+        }
         hole = seat = null;
       },
     })) { hole = seat = null; return; }
@@ -209,5 +217,5 @@ export function create(K) {
     });
   }
   function about() { const a = dateOf(R.nextFirst(S.day)), b = dateOf(a.n + 22); K.say('❄️ 얼음나라화천 산천어축제 {y}년 1월 {a}일~{b}일, 9시~18시, 밤낚시 21시까지. 얼음낚시 {w}원', { y: a.y, a: a.d, b: b.d, w: R.FEE.toLocaleString() }); }
-  return S.expose({ field: F, gate: g, get hole() { return hole; }, free });
+  return S.expose({ field: F, gate: g, get hole() { return hole; }, freeHole: free });
 }

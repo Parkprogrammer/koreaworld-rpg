@@ -70,11 +70,12 @@ function flight(G, a) {
   };
 }
 
-export function createSkipThrow(G) {
+export function createSkipThrow(G, interrupted) {
   let a = null;
   function drop() { if (G.st.doing === a.job) G.st.doing = null; }
-  function cancel() {
-    if (!a) return;
+  function cancel(keepFlight = false) {
+    if (!a || keepFlight && a.fly) return;
+    if (!a.result) interrupted?.(a.start);
     drop(); globalThis.cancelAnimationFrame?.(a.frame);
     for (const obj of [a.stone, a.ring]) if (obj) {
       obj.removeFromParent(); obj.geometry.dispose(); obj.material.dispose(); obj.dispose?.();
@@ -85,13 +86,22 @@ export function createSkipThrow(G) {
     return (st.mode === 'walk' || st.mode === 'run') && !st.seat && !st.bike && !st.inTalk && !st.hands?.length &&
       st.onGround !== false && !st.swimP && !G.traffic?.riding && Math.hypot(G.velVec?.x || 0, G.velVec?.z || 0) < .6;
   }
+  function holding(st) {
+    return st.doing === a.job && G.getPerson() === a.host && Math.hypot(st.pos.x - a.x, st.pos.z - a.z) < .4;
+  }
+  function ready() {
+    const st = G?.st;
+    if (!st || !free(st)) return false;
+    // A second press belongs to the same hand, even between animation frames.
+    return a && !a.result ? holding(st) : !st.doing || st.doing === a?.job;
+  }
   function inHand() {
     a.index.getWorldPosition(a.stone.position).lerp(a.thumb.getWorldPosition(a.tmp), .35);
   }
   function frame() {
     if (!a) return;
     const now = Date.now(), st = G.st;
-    const active = st.doing === a.job && free(st) && G.getPerson() === a.host && Math.hypot(st.pos.x - a.x, st.pos.z - a.z) < .4;
+    const active = free(st) && holding(st);
     if (!a.fly) {
       if (!active || now > (a.result ? a.strike + 1000 : a.start + 1000 * WIND_MAX_S)) return cancel();
       inHand();
@@ -135,5 +145,5 @@ export function createSkipThrow(G) {
     inHand(); G.scene.add(stone);
     cast.frame = requestAnimationFrame(frame);
   }
-  return { press, cancel };
+  return { press, cancel, ready };
 }

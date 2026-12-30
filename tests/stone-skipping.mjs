@@ -111,6 +111,19 @@ assert.equal(card.title, '🏆 물수제비 (최고 10번)'); assert.equal(card.
   }
   const clean = () => { assert.equal(scene.children.length, 0); assert.equal(frames.size, 0); };
   const pinch = () => index.getWorldPosition(new THREE.Vector3()).lerp(thumb.getWorldPosition(new THREE.Vector3()), .35);
+  // A visit seat or another gesture can take the hands before the next nearby scan.
+  const throws = () => JSON.parse(mem.get([...mem.keys()].find(k => mem.get(k).includes('"skips"')))).skips.throws;
+  const beforeBlocked = throws();
+  for (const key of ['seat', 'bike', 'inTalk', 'doing', 'swimP', 'hands']) {
+    G.st[key] = key === 'hands' ? ['umbrella'] : {};
+    assert.equal(cd.checkSkip(px, pz), false, key);
+    assert.equal(cd.skipNow(), null, key);
+    T += 600;
+    assert.equal(cd.skipNow(), null, key);
+    delete G.st[key];
+    clean();
+  }
+  assert.equal(throws(), beforeBlocked);
   cd.checkSkip(px, pz); clean();
   T += 5000; assert.ok(cd.skipNow().wind); assert.equal(G.st.doing.over, true);
   const stone = scene.getObjectByName('journey-skip-stone'), load = step(600);
@@ -138,6 +151,10 @@ assert.equal(card.title, '🏆 물수제비 (최고 10번)'); assert.equal(card.
   step(215); assert.equal(rings.count, 1); assert.equal(G.st.doing, null, 'locomotion resumes during skips');
   let disposed = 0;
   for (const item of [stone.geometry, stone.material, rings.geometry, rings.material]) item.addEventListener('dispose', () => disposed++);
+  G.velVec.x = 1;
+  assert.equal(cd.checkSkip(px, pz), false);
+  assert.equal(scene.getObjectByName('journey-skip-ripples'), rings, 'walking after release keeps airborne skips');
+  G.velVec.x = 0;
   step(4200); clean(); assert.equal(disposed, 4); assert.equal(waterQueries, 1);
 
   cd.skipNow(); const other = G.st.doing = { do: 'reach' }; step(20); clean();
@@ -145,7 +162,24 @@ assert.equal(card.title, '🏆 물수제비 (최고 10번)'); assert.equal(card.
   T += 6100; cd.skipNow(); assert.equal(G.st.doing, other); clean();
   G.st.doing = null; T += 6100; cd.skipNow(); G.velVec.x = 2; step(25); clean();
   assert.equal(G.st.doing, null);
-  G.velVec.x = 0; T += 6100; cd.skipNow(); step(6100); clean();
+  G.velVec.x = 0;
+  const interrupted = throws();
+  T += 575; assert.ok(cd.skipNow().wind, 'walking cancels the windup before a second press can score');
+  G.st.seat = () => true;
+  T += 600;
+  assert.equal(cd.skipNow(), null, 'taking a seat between presses cancels release');
+  G.st.seat = null;
+  assert.equal(throws(), interrupted);
+  clean();
+  cd.skipNow();
+  const person = G.getPerson;
+  G.getPerson = () => new THREE.Group();
+  T += 600;
+  assert.equal(cd.skipNow(), null, 'a different body cannot release the old hand before the next frame');
+  assert.equal(throws(), interrupted);
+  G.getPerson = person;
+  clean();
+  T += 6100; cd.skipNow(); step(6100); clean();
   cd.skipNow(); G.st.mode = 'drive'; cd.checkSkip(px, pz); clean(); assert.equal(G.st.doing, null);
   G.st.mode = 'walk';
   // A target that moves forward does not mean the pebble actually leaves

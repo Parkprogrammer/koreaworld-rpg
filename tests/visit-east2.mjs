@@ -107,6 +107,11 @@ function checkGrip(w) {
 // Start from the same app button a player sees, with no visit to the kiosk.
 for (const [month, day, hour, live] of [[7, 3, 15, false], [12, 30, 3, false], [1, 10, 23, false], [1, 10, 10, true]]) {
   const w = await open('icefish', 2027, month, day, hour);
+  if (month === 7) {
+    // The streamed river picked a platform near (64680, -59882), well away from the app pin.
+    // Reproduce that displacement with a local water patch rather than changing the map.
+    w.G.coverAt = (x, z) => Math.abs(x - 64680) < 40 && Math.abs(z + 59882) < 40 ? 3 : 0;
+  }
   const { THINGS, goThing } = await import('../public/ui/things-to-do.js');
   const [what, , [pin]] = THINGS.flatMap(g => g[1]).find(t => t[0] === '얼음낚시');
   w.G.ensureSearch = async () => ({ visit: row => { w.go(row[3], row[4]); return { ok: true }; } });
@@ -119,6 +124,7 @@ for (const [month, day, hour, live] of [[7, 3, 15, false], [12, 30, 3, false], [
   assert.equal(w.won, 1e6, 'a jump never buys a ticket');
   await Promise.all([first.run(), first.run()]);
   assert(w.P.ride && w.P.hole, 'one tap seats the player, even in the off season');
+  if (month === 7) assert.ok(Math.abs(w.P.field.z - w.pos.z) > 100, 'exercise a separate bank and platform');
   assert.equal(w.won, 1e6 - (live ? Ice.FEE : 0));
   assert.equal(w.K.kept.voucher, live ? Ice.BACK : undefined);
   assert.equal(w.K.kept.ticket, live ? w.P.day.n : undefined);
@@ -137,6 +143,22 @@ for (const [month, day, hour, live] of [[7, 3, 15, false], [12, 30, 3, false], [
   assert.deepEqual([w.P.day.y, w.P.day.m, w.P.day.d], [2027, month, day]);
   if (!live) assert.equal(w.xp || 0, 0);
   w.G.keys.clear();
+  if (!live) {
+    // Getting up used to put the player at a booth 136 m from the pin.
+    // Let the site unload if it wants to, then try again without reopening the app.
+    w.run(2);
+    const actions = w.offers(), again = st.activityTrip?.select(actions);
+    assert.ok(again?.quick && again.label === first.label, 'practice stays available on the bank after standing up');
+    assert(w.G.coverAt(w.pos.x, w.pos.z) !== 3 && !onRoad(w.pos.x, w.pos.z) &&
+      !inBuilding(w.pos.x, w.pos.z, .3), 'dry and clear');
+    await again.run();
+    w.sit(.85);
+    assert(w.P.hole && w.P.ride && w.won === 1e6 && !w.K.kept.ticket, 'second practice is still free');
+    const away = w.pos.clone(); away.x += 800;
+    w.go(away.x, away.z);
+    w.P.ride.stop();
+    assert.equal(w.pos.x, away.x, 'unloading after travel leaves the new position alone');
+  }
   await goThing(w.G, what, pin);
   w.run(2);
   assert(w.offers()[0].quick);
