@@ -12,7 +12,7 @@ export function neighbor(cell,d) {
 }
 
 export function flow(board) {
-  const wet = new Set([0]);
+  const wet = new Set().add(0);
   for (const cell of wet) {
     for (let d=0; d<4; d++) {
       if (!(board[cell] & (1 << d))) continue;
@@ -26,22 +26,30 @@ export function flow(board) {
 export function puzzle(district, row) {
   // Stable even if the directory order or language changes.
   let state = 7;
-  for (const char of [district,...row].join('/')) state = (Math.imul(state,31)+char.codePointAt(0)) >>> 0;
+  for (const char of district + '/' + row.join('/')) state = (Math.imul(state,31)+char.codePointAt(0)) >>> 0;
   const pick = n => {
     state = (Math.imul(state,1664525)+1013904223) >>> 0;
     return Math.floor(state / 4294967296 * n);
   };
   const target = Array(size).fill(0);
+  // Each undirected edge enters the frontier at most once. Store the
+  // source and two direction bits together; the destination is implicit.
   const candidates = [];
   function add(cell) {
     for (let d=0; d<4; d++) {
       const next = neighbor(cell,d);
-      if (next >= 0 && next !== 0 && !target[next]) candidates.push([cell,d,next]);
+      if (next > 0 && !target[next]) candidates.push((cell << 2) | d);
     }
   }
   add(0);
   while (candidates.length) {
-    const [[cell,d,next]] = candidates.splice(pick(candidates.length),1);
+    const index = pick(candidates.length);
+    const edge = candidates[index];
+    // Preserve index order for the next seeded pick, including stale edges.
+    for (let i=index+1; i<candidates.length; i++) candidates[i-1] = candidates[i];
+    candidates.pop();
+    const cell = edge >>> 2, d = edge & 3;
+    const next = neighbor(cell,d);
     if (target[next]) continue;
     target[cell] |= 1 << d;
     target[next] = 1 << (d ^ 2);
@@ -80,10 +88,13 @@ export function createRound(district,row) {
   }
   return {
     rotate:cell => rotate(cell),
-    help:() => rotate(board.findIndex((mask,i) => mask !== target[i]),true),
+    help() {
+      for (let i=1; i<size; i++) if (board[i] !== target[i]) return rotate(i,true);
+      return false;
+    },
     reset() {
       moves = hints = 0;
-      board.splice(0,size,...start);
+      for (let i=0; i<size; i++) board[i] = start[i];
       wet = flow(board);
     },
     get wet() { return wet; },
