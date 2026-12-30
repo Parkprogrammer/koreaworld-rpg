@@ -202,14 +202,14 @@ for (const hz of [10, 30, 60]) {
   lasts('owner-take', 'owner-bow', 1.3);
   assert.ok(!scenes.live.includes(s));
 
-  // The owner is still walking when the finder catches up. Both must
-  // stop close enough to pass the phone without a jump or a long reach.
+  // The owner starts out walking. Both must stop close enough to
+  // pass the phone without a jump or a long reach.
   const walkers = [walker(.2, 5, 1, 30), walker(0, 10, 1, 42)];
   scenes.step(41, dt, walkers, 0, 0, 15);
   const lost = scenes.start('dropped');
   assert.ok(lost);
   const [finder, receiver] = lost.cast;
-  let gap;
+  let gap, heard;
   for (let i = 1; i <= 25 * hz && scenes.live.includes(lost); i++) {
     scenes.step(41 + i * dt, dt, walkers, 0, 0, 15);
     for (const a of walkers) {
@@ -218,17 +218,26 @@ for (const hz of [10, 30, 60]) {
       const turn = a.yaw - old;
       assert.ok(Math.abs(atan2(sin(turn), cos(turn))) * hz <= 5.201);
     }
+    if (finder.st?.follow && receiver.st) {
+      if (!heard) {
+        heard = hypot(finder.x - receiver.x, finder.z - receiver.z);
+        assert.ok(receiver.st.z > receiver.z, 'finish a step before turning');
+      }
+      assert.equal(finder.st.returnTo, receiver.npc);
+      assert.equal(receiver.st.peer, finder);
+    }
     if (finder.act?.name === 'give' && receiver.st)
       assert.ok(cos(receiver.st.yaw - receiver.yaw) > .9, 'the owner has turned before the handoff');
     if (finder.act?.name === 'give' && receiver.act?.name === 'take')
       gap = hypot(finder.x - receiver.x, finder.z - receiver.z);
   }
+  assert.ok(heard > 2 && heard <= 7.2, 'stop and turn on hearing the caller before they catch up');
   assert.ok(gap > .7 && gap < 1.09, `${hz} Hz: lost phone out of reach, ${gap} m`);
   assert.ok(!scenes.live.includes(lost));
 
   // The owner starts to cross or finds another task during the chase.
   // Neither person should be called back to an old handoff.
-  for (const cross of [true, false]) {
+  for (const change of ['cross', 'action', 'replace', 'waiting']) {
     const pair = [walker(.2, 5, 1, 30), walker(0, 10, 1, 42)];
     const scenes = createStreetScenes({ ok: pave, wall: () => false, rand: () => .92 });
     const start = 0, action = { name:'watch', hold:true };
@@ -239,16 +248,17 @@ for (const hz of [10, 30, 60]) {
     let switched = false;
     for (let j = 1; j < 18 * hz && scenes.live.includes(interrupted); j++) {
       scenes.step(start + j * dt, dt, pair, 0, 0, 15);
-      assert.ok(!owner.st);
-      if (!switched && caller.st?.follow) {
-        if (cross) owner._crossWalk = true;
-        else owner.act = action;
+      if (change !== 'waiting' || switched) assert.ok(!owner.st);
+      if (!switched && caller.st?.follow && (change !== 'waiting' || owner.st)) {
+        if (change === 'cross') owner._crossWalk = true;
+        else if (change === 'action') owner.act = action;
+        else owner.npc = { ...owner.npc, uuid:'replacement' };
         switched = true;
       }
       for (const p of pair) move(p, dt);
     }
     assert.ok(switched && !scenes.live.includes(interrupted) && !caller.st);
-    if (!cross) assert.equal(owner.act, action);
+    if (change === 'action') assert.equal(owner.act, action);
   }
 }
 

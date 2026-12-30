@@ -98,13 +98,26 @@ export function createStreetScenes(o) {
   const near = (a, r = 1.2) => () => { const g = a.st; return !g || dist(a, g) < r; };
   // follow somebody who walks on: the goal moves with them. Gives up at a wall or a kerb.
   const after = (s, a, b, gap, v) => () => {
-    if (!free(b, T) || b.act) return null;
+    const waiting = s.held.get(b);
+    if (b.act || (waiting ? b.st !== waiting || b.xg || b._crossWalk : !free(b, T))) return null;
     const d = dist(a, b); if (d < gap + .25) return true; const k = (d - gap) / d, st = a.st; if (!st) return null;
     st.x = a.x + (b.x - a.x) * k; st.z = a.z + (b.z - a.z) * k; st.yaw = toward(a, b);
     // Match the walker's pace as we catch up. Braking to a stop at
     // each new mark leaves the follower just outside arm's reach.
-    st.follow = true; st.v = min(v, (b.spd || 0) + 1.8 * (d - gap));
-    if ((s.look = (s.look || 0) - D) <= 0) { s.look = .25; const e = min(1.4, d) / d; if (!clear(a, a.x + (b.x - a.x) * e, a.z + (b.z - a.z) * e)) return null; }
+    st.follow = true; st.v = min(v, (waiting ? 0 : b.spd || 0) + 1.8 * (d - gap));
+    if ((s.look = (s.look || 0) - D) <= 0) {
+      s.look = .25;
+      const e = min(1.4, d) / d;
+      if (!clear(a, a.x + (b.x - a.x) * e, a.z + (b.z - a.z) * e)) return null;
+      // The owner hears the call and waits on the open pavement.
+      // Allow a short reaction time. Never call someone off a crossing.
+      if (!waiting && s.kind === 'dropped' && T - s.since >= .45 && d <= 7 &&
+          !b._arc && abs(a.y - b.y) < .2 && open(b.x, b.z, s.cast) && clear(a, b.x, b.z)) {
+        // Leave one braking step for meetStride before turning around.
+        const r = min(.6, b.spd * b.spd / 5), x = b.x + sin(b.yaw) * r, z = b.z + cos(b.yaw) * r;
+        if (clear(b, x, z) && open(x, z, s.cast)) put(s, b, x, z, atan2(a.x - x, a.z - z), b.spd, a);
+      }
+    }
     return d > 24 ? null : false;
   };
   // Step into a hug from the conversation marks. Check the short paths
@@ -468,11 +481,15 @@ export function createStreetScenes(o) {
     dropped: {
       cast: (a, L) => { const b = day(ageOf(a), 14, 60) && others(a, L, 3, 9, b => { const u = toward(a, b); return cos(u - b.yaw) > .8 && cos(u - a.yaw) > .5 && b.gaitMode === 1; })[0]; return b && clear(a, b.x, b.z) ? { cast: [a, b] } : null; },
       *play(s, [a, b]) {
+        s.finder = a.npc; s.owner = b.npc;
         const x = a.x + sin(a.yaw) * .5, z = a.z + cos(a.yaw) * .5; s.held.set(b, null); put(s, a, ok(x, z, a.y) ? x : a.x, ok(x, z, a.y) ? z : a.z, toward(a, b), 0, b); yield there(s); const low = { x: a.x + sin(a.yaw) * .4, y: (a.y ?? 0) + .03, z: a.z + cos(a.yaw) * .4 }, arg = { k: 0 }; let t = 0; a.act = { name: 'pick_up', hold: true, arg, at: () => low };
-        yield () => { t += D; arg.k = min(1, t / .7, max(0, (2.1 - t) / .6)); return t > 2.1; }; act(a, 'surprise'); yield .7;
+        yield () => { t += D; arg.k = min(1, t / .7, max(0, (2.1 - t) / .6)); return t > 2.1; };
+        a.st.returnTo = b.npc;
+        act(a, 'surprise'); yield .7;
         // after() allows a quarter metre for the last step. Finish within arm's reach.
         say(a, '저기요! 이거 떨어뜨리셨어요!'); yield after(s, a, b, .8, 3.1);
-        stay(s, a, b); stay(s, b, a); yield .68;
+        stay(s, a, b); stay(s, b, a); a.st.returnTo = b.npc; yield .68;
+        delete a.st.returnTo;
         act(a, 'give', { need: 'phone' }); yield .7; act(b, 'surprise'); yield .9; act(b, 'take'); yield 1.2; act(b, 'bow_deep'); say(b, '어, 감사합니다! 큰일 날 뻔했네요.'); yield .9; act(a, 'nod'); yield 1.1; act(a, 'wave_small'); act(b, 'bow'); yield 1.6;
       },
     },
@@ -684,6 +701,8 @@ export function createStreetScenes(o) {
     stats[cancelled ? 'cancelled' : 'ended']++; if (cancelled) stats.why = cancelled;
   }
   const upset = (s, taken) => {
+    // A pooled walker may have changed identity while the owner was free.
+    if (s.owner && (s.cast[1]?.npc !== s.owner || s.cast[0]?.npc !== s.finder)) return 'gone';
     for (const a of s.cast) {
       const st = s.held.get(a);
       if (a.ab || a.kdT > 0 && !s.loud || a.dgT > 0) return 'hurt'; if (a.hl || a.talkT > 0 || a.specT > 0 || taken && a.npc?.uuid === taken) return 'spoken to';

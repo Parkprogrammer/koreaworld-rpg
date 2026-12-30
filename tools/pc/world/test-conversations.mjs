@@ -320,6 +320,23 @@ try {
     assert.equal(step(.05,false).gestures,undefined);
   }
 
+  // Enter mid-stride, after the pickup and after the owner heard the
+  // call. The original finder is still carrying the one phone.
+  {
+    const finder=actor(204,0),owner=actor(205,4);
+    finder.gaitMode=2;
+    finder.st={scene:'dropped',peer:owner,returnTo:owner.npc,follow:true};
+    finder.act={name:'surprise'};
+    owner.st={scene:'dropped',peer:finder};
+    actors(finder,owner);
+    const inView=step(.05,false);
+    const held=byIndex(inView,0);
+    assert.deepEqual(held?.slice(7),[-1,1],'retain the grip while the owner waits');
+    assert.equal(byIndex(inView,1)?.[7],undefined);
+    owner.npc=actor(206,4).npc;
+    assert.equal(byIndex(step(.05,false),0)?.[7],undefined,'another person has no claim on the phone');
+  }
+
   // Two exchanges next to one another keep separate speakers. Read the
   // original scene clock, even when the social clock runs at another rate.
   {

@@ -31,7 +31,7 @@ export function installConversations({origin,budget,cues}) {
     a.st?.loud && a.st.scene!=='child' && a.st.scene!=='elder' ||
     // habits.js suspends screen and call walk styles during a street scene.
     a.hl || a.wsPh && !a.st?.scene || a.gesture && a.gesture!=='none' ||
-    a.gaitMode===2 && !(a.st?.scene==='dropped' && !a.st.peer?.st) ||
+    a.gaitMode===2 && !(a.st?.scene==='dropped' && (!a.st.peer?.st || a.st.returnTo===a.st.peer.npc)) ||
     (a.gaitMode<0 && a.gaitMode!==-3) || globalThis.__koopDetail?.alert?.(a,joining);
   // Respect the original hand assignments in people/habits.js. A briefcase
   // or cane leaves the left hand free, a cup or shopping bag the right.
@@ -363,10 +363,10 @@ export function installConversations({origin,budget,cues}) {
           last.frame>frame || last.peer?.npc!==last.person || last.person?.uuid!==last.peerId)) {
         past.delete(a);last=null;
       }
-      // The owner keeps walking and has no marker until the finder
-      // catches up. Only a pickup from this scene can start the carry.
+      // The owner can turn to wait for the finder. Pick up the actual
+      // grip even if this client first sees them during the approach.
       const picking=st?.scene==='dropped' && a.act?.name==='pick_up' && a.act.hold && typeof a.act.at==='function';
-      const found=st?.scene==='dropped' && scene?.npc && (picking || last?.found===scene.npc && a.act?.name!=='give');
+      const found=st?.scene==='dropped' && scene?.npc && (picking || st.returnTo===scene.npc);
       const staged=scene && (scene.npc ? paper || found || farewell || steady || paired(a,scene,6) && scene.st?.scene===st.scene :
         Number.isFinite(scene.x+scene.z) && distance(a,scene)<36);
       if (!row.turn && !row.speaker && a.circle?.peer) row.turn=placeTurn(a);
@@ -392,7 +392,6 @@ export function installConversations({origin,budget,cues}) {
       const shoot=staged && !direct && !greeting && (free===2 || free && st.scene==='dropped') &&
         (st.scene==='photo' || st.scene==='selfie' || st.scene==='dropped');
       if (!shoot || last.st!==st && !found) last.holding=0;
-      if (!shoot || !found) last.found=null;
       const seed=variation(a);
       let yaw=0,bend=0,joy=0,brow=0,voice=0,hand,side=seed<.23?-1:1,elapsed=0,strength=0,exchange,support,leaflet;
       if (peer) {
@@ -511,7 +510,6 @@ export function installConversations({origin,budget,cues}) {
             move(name,s,.56,.6);
           } else if (found && shoot) {
             side=last.holding=free<0?-1:1;
-            last.found=scene.npc;
             if (picking) {
               const p=act.at(),dx=p.x-a.x,dz=p.z-a.z,c=Math.cos(a.yaw),sn=Math.sin(a.yaw);
               const x=dx*c-dz*sn,y=p.y-a.y-.024,z=dx*sn+dz*c;
