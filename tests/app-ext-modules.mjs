@@ -1227,7 +1227,7 @@ for (const f of walk('public/app-ext')) {
       'access/view.js': ['./plan.js', './nearby.js'],
       'district/query.js': ['../indexing.js', '../lookup.js', '../place.js', './directory.js'],
       'district/directory.js': ['../lookup.js', '../indexing.js'],
-      'district/guide.js': ['../place.js', './directory.js', './park-bus-guide.js', './village-guide.js', './rural-guide.js'],
+      'district/guide.js': ['../place.js', './directory.js', './park-bus-guide.js', './rural-guide.js', './village-guide.js'],
       'district/village-guide.js': ['../../../lib/kr-holidays.js', '../lookup.js', './village-index.js', './village-service.js', './rural-service.js', './village-view.js'],
       'district/village-index.js': [],
       'district/village-service.js': [],
@@ -1244,7 +1244,7 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, edges[file], f);
     // Load the selected directory only after its control is used.
     if (file === 'district/guide.js') {
-      assert.deepEqual(imps.slice(staticCount), ['./park-bus-guide.js', './village-guide.js', './rural-guide.js'], f);
+      assert.deepEqual(imps.slice(staticCount), ['./park-bus-guide.js', './rural-guide.js', './village-guide.js'], f);
     } else if (/^district\/(rural|village|park-bus)-/.test(file)) {
       assert.equal(staticCount, imps.length, f);
     }
