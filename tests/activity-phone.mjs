@@ -248,6 +248,27 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
     });
     await page.waitForTimeout(540);
     assert.equal(await coach.isVisible(), false);
+    // Steering a ride is not a fresh button press. Run the real message
+    // queue with a delayed surf cue while the lesson is still mounted.
+    const source = readFileSync('src/main.js', 'utf8');
+    const notices = source.slice(source.indexOf('const toastQ ='), source.indexOf('const dock = '));
+    const cue = touch ? '🌊 이제 스틱을 옆으로 밀어 해변 쪽으로 돌아서세요'
+      : '🌊 이제 A나 D를 눌러 해변 쪽으로 돌아서세요';
+    await page.evaluate(async () => {
+      const { createMessages } = await import('/ui/messages.js');
+      window.__koopMsg = createMessages({ store: null });
+    });
+    await page.addScriptTag({ content: `(() => {
+      const D = document, $ = id => D.getElementById(id), HP = { 8: 'ride-cue' };
+      const Mn = Math.min, Mx = Math.max, ldEl = { style: { display: 'none' } }, suitCine = {};
+      const line = D.createElement('div'); line.id = HP[8]; D.body.append(line);
+      ${notices}
+      toastIn = performance.now() - 45000;
+      toast(${JSON.stringify(cue)});
+    })();` });
+    const message = lang === 'en' ? await page.evaluate(s => __i18n.tr(s), cue) : cue;
+    if (lang === 'en') assert.match(message, /turn toward the beach/i);
+    await page.waitForFunction(text => document.getElementById('ride-cue').textContent === text, message);
     await page.evaluate(() => { __game.keys.clear(); __game.st.seat = null; });
     await coach.waitFor({ state: 'visible' });
     assert.equal(await page.locator('#uc-n').textContent(), '1/3');
@@ -265,9 +286,12 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
       const { createCityDiscovery } = await import('/journey/city-discovery.js');
       const toXZ = (lat, lon) => [(lon - 126.978)*88237.38, (37.5665 - lat)*110950];
       const [x, z] = toXZ(37.9754, 128.7596);
-      const G = { st: { pos: { x, z }, mode: 'walk' }, env: { tod: 'noon' }, weather: { mode: 'clear' },
+      // Drive checks explicitly. The half-second patrol would remove our
+      // second card before the browser had a chance to read the new label.
+      const G = { st: { mode: 'walk' }, env: { tod: 'noon' }, weather: { mode: 'clear' },
         heightAt: () => 0, traffic: { riding: null, agents: [] }, coverAt: (_, pz) => pz > z + 5 ? 3 : 1 };
       const cd = createCityDiscovery({ toast() {}, toXZ, G, reward() {}, teleport() {} });
+      G.st.pos = { x, z };
       cd.checkSkip(x, z);
     }, { touch, lang });
     const tray = page.locator('#ui-nearby summary');

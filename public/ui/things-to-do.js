@@ -79,7 +79,10 @@ export async function goThing(g, what, [label, a, b, id], { toast, leave } = {})
   const req = requestActivity(g), { latest, ready } = req, st = g.st, from = st.tpFrom;
   // Seats without a release-on-travel handler would pull the player back.
   const free = () => !st.seat || st.seat.jump;
-  if (!free()) { toast?.('🪑 먼저 자리에서 일어난 뒤 이동하세요'); return false; }
+  if (!free()) {
+    toast?.(st.home?.active || g.interact?.inside ? '밖으로 나가면 쓸 수 있어요' : '🪑 먼저 자리에서 일어난 뒤 이동하세요');
+    return false;
+  }
   if (a === '?') {
     try {
       const [search, shops, city] = await Promise.all([g.ensureSearch(), import('./activity-shops.js'),

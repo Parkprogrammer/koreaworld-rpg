@@ -533,7 +533,9 @@ function toastNext(cut) {
   toastT = 0; toastCur = '';
   for (let i = toastQ.length; i--;) if (performance.now() - toastQ[i][1] > 15e3 || !suitCine.on && STALE.test(toastQ[i][0])) toastQ.splice(i, 1);
   if (!toastQ.length) return;
-  if (!ph && !toastQ[0][2] && !REWARD.test(toastQ[0][0]) && $('ui-coach')?.classList.contains('open'))
+  // A paused first walk keeps its step while a ride explains the controls.
+  const coach = $('ui-coach');
+  if (!ph && !toastQ[0][2] && !REWARD.test(toastQ[0][0]) && coach?.classList.contains('open') && coach.style.display !== 'none')
     return void (toastT = setTimeout(toastNext, 500));
   if (!ph && (ldEl.style.display !== 'none' || b.contains('ui-modal') && b.contains('mb-touch') || D.querySelector('#room-transition, #god-wake, #life-win.on, #npc-drawer.open, #quest-modal[style*="flex"], body.map-open'))) return void (toastT = setTimeout(toastNext, 500));
   toastEl = ph || $(HP[8]); if (!toastEl) return;

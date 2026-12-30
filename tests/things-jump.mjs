@@ -41,6 +41,16 @@ for (const what of ['집라인', '서핑', '스카이다이빙', '패러글라�
   const g = { st: { seat: null }, ensureSearch: async () => ({ openModal: q => went.push(['search', q]), visit: row => went.push(row) }) }, o = { toast: s => said.push(s), leave: () => left++ };
   assert.equal(await goThing(g, '볼링', ['볼링장', '?'], o), true); assert.deepEqual(went.pop(), ['search', '볼링장']); assert.equal(left, 1);
   g.st.seat = () => true; assert.equal(await goThing(g, '서핑', ['', 37.9754, 128.7596], o), false); assert.equal(left, 1); assert.equal(said.length, 1); assert.equal(went.length, 0);
+  assert.match(said.at(-1), /자리에서 일어난/);
+  // The room controller owns the seat slot even when walking inside.
+  for (const room of ['home', 'shop']) {
+    g.st.home = room === 'home' ? { active: true } : null;
+    g.interact = { inside: room === 'shop' };
+    assert.equal(await goThing(g, '집라인', ['', 'zip'], o), false);
+    assert.equal(said.at(-1), '밖으로 나가면 쓸 수 있어요');
+    assert.equal(left, 1); assert.equal(went.length, 0);
+  }
+  g.interact = null;
   g.st.seat.jump = true; assert.equal(await goThing(g, '서핑', ['', 37.9754, 128.7596], o), true); { const r = went.pop(); assert.equal(r[0], '서핑'); assert.equal(r[1], ''); assert.ok(Math.abs(r[3] - (128.7596 - 126.978) * 88237.38) < 1 && Math.abs(r[4] - (37.5665 - 37.9754) * 110950) < 1); }
   g.st.seat = null; assert.equal(await goThing(g, '집라인', ['', 'zip'], o), true); { const r = went.pop(), p = PLACES.find(p => p.id === 'zip'); assert.equal(r[3], p.x); assert.equal(r[4], p.z); } assert.equal(left, 3);
   assert.equal(await goThing(g, '스키, 스노보드', ['용평', 37.6442, 128.6805], o), true); { const r = went.pop(); assert.deepEqual(r.slice(0, 2), ['용평', '스키, 스노보드']); }
