@@ -27,7 +27,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       comparisons.add(m.id);
     }
     if (m.workChoice?.check != null) {
-      const choice = preference(m,t);
+      const choice = preference(m, t);
       if (choice) (choice === 'stay' ? stayed : pursuing).add(m.id);
     }
     const other = m.encounter;
@@ -46,6 +46,10 @@ for await (const line of createInterface({ input: process.stdin })) {
 console.log(JSON.stringify({
   seed: Number(process.argv[3]), arm: process.argv[2], visits, contacts, exchanges, distinctPairs: pairs.size,
   repeated: [...pairs.values()].filter(days => days.size > 1).length,
+  ...(['wholesale', 'staggered'].includes(process.argv[2]) && {
+    beforePairs: [...pairs.values()].filter(days => Math.min(...days) < 28).length,
+    across: [...pairs.values()].filter(days => Math.min(...days) < 28 && Math.max(...days) >= 28).length,
+  }),
   everMutualFriends: friends.size, everAvoided: distance.size, asked: inquiries.size, sought: seekers.size,
   compared: comparisons.size, stayed: stayed.size, pursuing: pursuing.size,
   circles: groups.size, gatherings, reunions,

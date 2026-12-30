@@ -21,6 +21,21 @@ const make = () => new MindService({ personaCorpusPath: null });
     });
     assert.equal(blocked.status, 403);
     assert.equal((await fetch(url + '/snapshot', {headers:{'Sec-Fetch-Site':'cross-site'}})).status, 403);
+    // Bridge receipts are keyed by ID. Never acknowledge a rejected stop
+    // just because that person already has a hot snapshot.
+    const tick = async (t, ids) => {
+      const res = await fetch(url + '/tick', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ t, ids }),
+      });
+      assert.equal(res.status, 200);
+      return res.json();
+    };
+    const a = 'nsim:0:0', b = 'nsim:1:0', research = 'h:1';
+    assert.deepEqual(Object.keys(await tick(12, [a, b])), [a, b]);
+    assert.deepEqual(Object.keys(await tick(13, [a])), [a]);
+    assert.deepEqual(Object.keys(await tick(12.5, [b, research])), [research]);
+    assert.deepEqual(Object.keys(await tick(12.99, [a, b])), [b]);
+    assert.deepEqual(Object.keys(mind.snapshot([a, b])), [a, b]);
   } finally { await new Promise(resolve => server.close(resolve)); }
 }
 const id = i => 'nsim:' + i + ':0';
@@ -31,7 +46,7 @@ const stop = (i, t, patch) => ({
 async function visit(ms, t, patches = [{}, {}], reverse = false) {
   const entries = patches.map((p, i) => [id(i), stop(i, t, p)]);
   const profiles = Object.fromEntries(reverse ? entries.reverse() : entries);
-  await ms.tick(t, Object.keys(profiles), profiles);
+  return ms.tick(t, Object.keys(profiles), profiles);
 }
 const round = (ms, t) => ms.socialTick(t, { maxPairs: 1, seed: 41 });
 
@@ -72,7 +87,7 @@ assert.equal(round(moved, 12.04).pairs, 0);
 // is still within the observation window may join the current round.
 const delayed = make();
 await visit(delayed, 36, [{ activity: 'transit' }, { activity: 'transit' }]);
-await visit(delayed, 12);
+assert.deepEqual(await visit(delayed, 12), {});
 assert.equal(delayed.hot.get(id(1)).p.activity, 'transit');
 assert.equal(delayed.hot.get(id(1)).last, 36);
 assert.equal(round(delayed, 12).pairs, 0);
@@ -117,7 +132,7 @@ const late = visit(pending, 12, [{}]);
 await asked.promise;
 await visit(pending, 36, [{ activity: 'transit' }]);
 release.resolve();
-await late;
+assert.deepEqual(await late, {}, 'a superseded model reply cannot acknowledge the older stop');
 assert.equal(pending.hot.get(id(0)).thought, '오늘 생각');
 assert.equal(pending.hot.get(id(0)).last, 36);
 

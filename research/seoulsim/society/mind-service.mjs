@@ -899,7 +899,8 @@ export class MindService {
     if (validHour(t) && ids.some(id => citizen.test(id))) this.sharedAt = Math.max(this.sharedAt, t);
     this.ticks++;
     const profMap = isPlainObj(profiles) ? profiles : {};
-    const ms = ids.filter(id => !this._outdated(id, t)).map(id => {
+    const accepted = ids.filter(id => !this._outdated(id, t));
+    const ms = accepted.map(id => {
       const p = Object.hasOwn(profMap, id) ? profMap[id] : undefined;
       const m = this.mind(id, p);
       observeVisit(m, p, t);
@@ -972,7 +973,9 @@ export class MindService {
       if (this._outdated(m.id, t)) return;
       m.thought = (typeof out?.thought === 'string' ? out.thought : pick(TH[act], hb)).replace(AI_P, ','); m.last = t; this.thoughts++;
     }));
-    return this.snapshot(ids);
+    // Each returned ID acknowledges this observation to the bridge. A
+    // newer observation can supersede it while another mind is thinking.
+    return this.snapshot(accepted.filter(id => !this._outdated(id, t)));
   }
   // L3: a player talks to this person; the reply draws on retrieved memories, and both lines become memories
   async chat(id, t, text, profile) {

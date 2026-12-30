@@ -9,6 +9,66 @@ from nationsim.engine import Engine
 from nationsim.plans import DAY
 
 
+def test_large_panel_refills_one_half_across_months_without_an_extra_pass(monkeypatch):
+    # Every sampled anchor qualifies. Nobody has yet made a visit or chosen
+    # a friend. Panel continuity should not depend on the mind service.
+    pop = population.build(regions.synthetic(2, 2), 8192, seed=21)
+    pop.lunch = meeting_places._index([2], [3], [1])
+    pop.work_x[:] = pop.work_z[:] = 12
+    pop.role[:] = arch.WORKER
+    read = []
+    original = meeting_places.nearby
+
+    def measured(B, index, x, z):
+        read.append(len(x))
+        return original(B, index, x, z)
+
+    monkeypatch.setattr(meeting_places, "nearby", measured)
+    first = mb._regulars(pop, 64, 0)
+    assert sum(read) <= 8 * 64
+    read.clear()
+    second = mb._regulars(pop, 64, 1)
+    assert sum(read) <= 8 * 64
+    third = mb._regulars(pop, 64, 2)
+    for sample in (first, second, third):
+        assert len(sample) == len(np.unique(sample)) == 32
+    assert 16 <= len(set(first) & set(second)) < 32
+    assert 16 <= len(set(second) & set(third)) < 32
+    # Neither half is pinned forever. A restart recomputes the same people.
+    assert len(set(first) & set(third)) < 16
+    np.testing.assert_array_equal(second, mb._regulars(pop, 64, 1))
+
+
+def test_continuing_visitors_keep_their_free_time_across_renewal(monkeypatch):
+    r = regions.synthetic(2, 2)
+    pop = population.build(r, 96, seed=3)
+    pop.lunch = meeting_places._index([2], [3], [1])
+    e = Engine(pop, Backend("numpy"), t_start=28 * DAY + 18 * 3600)
+    b = mb.MindsBridge(mb.MindsTileHub(e, e.clock, regions=r), None, state_path="", shared=True)
+    try:
+        # Only the first of these regulars has a recent visit and remains
+        # on the panel. A missed month or a rewind must not revive it.
+        monkeypatch.setattr(mb, "_regulars", lambda p, n, period: np.array([1, 3, 4]))
+        e.s["act"][:] = mb.TRANSIT
+        e.s["act"][1] = mb.LEISURE
+        for k in ("fx", "tx", "fz", "tz"):
+            e.s[k][1] = 12
+        e.s["day"][1] = 28
+        e.s["t0"][1], e.s["t1"][1] = 17.5 * 3600, 18.5 * 3600
+        for period in (0, -1, 2):
+            b._panel_period, b._panel = period, np.array([1, 2, 3])
+            b._observed = {1: (27, 2, 26), 2: (26, 3, -1), 3: (-1, 2, -1)}
+            result = b._idle_profiles()
+            if period == 0:
+                assert list(result) == [1] and result[1]["stopKind"] == "leisure"
+                assert b._observed == {1: (27, 2, 26)}
+            else:
+                assert not result and not b._observed
+        assert "_observed" not in b._state()
+    finally:
+        b.net.shutdown()
+
+
 def test_idle_panel_observes_a_third_person_without_spending_another_budget(monkeypatch):
     r = regions.synthetic(2, 2)
     pop = population.build(r, 96, seed=3)

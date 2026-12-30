@@ -3944,7 +3944,7 @@ class BackboneServer:
             if info is None:
                 return {"agent": None, "error": "unknown id"}
             b.stats["l3_asks"] += 1
-            profile = mind_profile(info, self.hub.regions)
+            profile = mind_profile(info, self.hub.regions, population=b.view.pop_host)
             snap = await loop.run_in_executor(b.net, b.l3_call, int(info["id"]), float(info["game_s"]), profile)
             if snap is None:
                 b.stats["mind_errors"] += 1
@@ -4019,7 +4019,7 @@ class BackboneServer:
                 else:
                     info = talk.agent_info(self.hub.engine, self.hub.regions, agent_idx)
                 if info is not None:
-                    base_prof = mind_profile(info, self.hub.regions)
+                    base_prof = mind_profile(info, self.hub.regions, population=self.hub.engine.pop_host)
             if base_prof is not None and profile is not None:
                 merged = dict(base_prof)
                 merged.update(profile)

@@ -119,7 +119,7 @@ def _stop(x, z, day, t0, t1):
             "stopStart": (day_start + float(t0)) / 3600, "stopEnd": (day_start + float(t1)) / 3600}
 
 
-def _work_sample(i, home, work, region, card=None, *, server_card=False):
+def _work_sample(i, home, work, region, card=None, *, server_card=False, population=None):
     """For an observed public exchange only. Same broad job as replica zero.
 
     No pay or exact coordinates go to the mind service. When running the
@@ -127,12 +127,34 @@ def _work_sample(i, home, work, region, card=None, *, server_card=False):
     """
     sample = {"homeX": math.floor(float(home[0]) / 1000), "homeZ": math.floor(float(home[1]) / 1000),
               "workX": math.floor(float(work[0]) / 1000), "workZ": math.floor(float(work[1]) / 1000)}
+    kp = population.meta.get("ko_personas") if population is not None else None
+    if kp is not None:
+        # The compact column uses the simulation row, not the source Parquet
+        # ID. Prefer the same host data for idle, visible and dialogue visits,
+        # including when the optional full card cannot be read by DuckDB.
+        sample["serverCard"] = True
+        if (type(i) is not int or not 0 <= i < population.n or
+                tuple(home) != (population.home_x[i], population.home_z[i]) or
+                tuple(work) != (population.work_x[i], population.work_z[i])):
+            return {**sample, "ksco": ""}
+        jobs = kp.get("occupation")
+        if jobs is not None:
+            valid = isinstance(jobs, np.ndarray) and jobs.shape == (population.n,) and jobs.dtype.kind in "iu"
+            label = talk.occupation_label(kp.get("ksco7"), jobs[i]) if valid else ""
+            return {**sample, "ksco": label}
+        # Outside a shared world the compact column may not exist. Only
+        # accept the full card for this same person, never a generated job.
+        ids = kp.get("agent_ids")
+        source = int(ids[i]) if ids is not None else i
+        if not isinstance(card, dict) or card.get("agent_id") != source:
+            return {**sample, "ksco": ""}
     if card is not None or server_card:
-        return {**sample, "serverCard": True, "ksco": (card or {}).get("ksco7", "")}
+        label = card.get("ksco7") if isinstance(card, dict) else None
+        return {**sample, "serverCard": True, "ksco": label if isinstance(label, str) else ""}
     return {**sample, "sido": (region or {}).get("sido", ""), "seed": names.mix(int(i) * 64, 2026)}
 
 
-def to_profile(info: dict, regions=None) -> dict:
+def to_profile(info: dict, regions=None, *, population=None) -> dict:
     """talk.agent_info answer -> mind service profile (its own format: name, age, job, activity, place; the other
     keys are kept by the service and are there for model prompts). No name (see module notes)."""
     now = info["now"]
@@ -151,8 +173,9 @@ def to_profile(info: dict, regions=None) -> dict:
     if act in ("shop", "leisure") and now["from"] == now["to"]:
         observation.update(_stop(now["x"], now["z"], now["day"], now["t0"], now["t1"]), stopKind=act)
         if info["role"] in ("worker", "self_employed") and info.get("home") and info.get("work"):
-            observation["workSample"] = _work_sample(info["id"], info["home"], info["work"], info.get("region"),
-                                                     info.get("ko_persona"), server_card="ko_persona" in info)
+            observation["workSample"] = _work_sample(
+                info["id"], info["home"], info["work"], info.get("region"),
+                info.get("ko_persona"), server_card="ko_persona" in info, population=population)
     return {**observation, "age": age_of(info["age_band"]["label"]), "job": JOB.get(info["role"], info["role"]),
             "activity": ACT_MIND.get(act, "out"), "place": place, "home": _place(info.get("region")),
             "work": _place(info.get("work_region")), "plan": plan_text(info.get("plan") or []),
@@ -160,10 +183,10 @@ def to_profile(info: dict, regions=None) -> dict:
             "region": (info.get("region") or {}).get("key", ""), "nsim": int(info["id"]), "estimated": True}
 
 
-def mind_profile(info: dict, regions=None) -> dict:
+def mind_profile(info: dict, regions=None, *, population=None) -> dict:
     """to_profile plus the name npc-sim shows for replica 0 of the agent (names.py; no name if npc-sim.js is not
     readable). This is what the bridge sends."""
-    p = to_profile(info, regions)
+    p = to_profile(info, regions, population=population)
     nm = names.display_name(int(info["id"]))
     return {"name": nm, **p} if nm else p
 
@@ -412,9 +435,9 @@ class MindClient:
                                        "importance": importance, "profile": profile})
 
 
-def _strata(n, count, salt):
+def _strata(n, count, salt, *, offset=0, stride=1):
     """One ID per disjoint stratum without enumerating the population."""
-    bins = np.arange(count, dtype=np.int64)
+    bins = np.arange(offset, count, stride, dtype=np.int64)
     lo = bins * n // count
     return lo + hmix(np.int64(salt), bins) % (((bins + 1) * n // count) - lo)
 
@@ -427,8 +450,25 @@ def _regulars(pop, count, period):
     people who will never actually go out together. Never infer a contact
     from an address. The remaining positions still rotate every five minutes.
     """
-    salt = _h(pop.seed, 0, period, "neighbours")
-    ids = _strata(pop.n, min(count * 8, pop.n), salt)
+    size, slots = min(count * 8, pop.n), count // 2
+    if size == pop.n or slots < 4:
+        # All anchors already recur, or the panel is too small for two pairs.
+        salt = _h(pop.seed, 0, period, "neighbours")
+        return _cohort(pop, _strata(pop.n, size, salt), salt, slots)
+
+    # Renew alternate strata every four weeks. Refreshing both at once
+    # would lose most ongoing encounters in a large country. Each wave
+    # includes whole opportunities to meet and survives a restart without
+    # saving names, social ties or an extra copy of the previous panel.
+    cohorts = []
+    for wave in (0, 1):
+        salt = _h(pop.seed, wave, (period + wave) // 2, "neighbours")
+        ids = _strata(pop.n, size, salt, offset=wave, stride=2)
+        cohorts.append(_cohort(pop, ids, salt, (slots + wave) // 2))
+    return np.concatenate(cohorts)
+
+
+def _cohort(pop, ids, salt, limit):
     # Only people whose existing plans can use these places belong to
     # the regular lunch panel. Everyone remains in the rotating sample.
     ids = ids[~np.isin(pop.role[ids], (STUDENT, CHILD, RETIREE))]
@@ -443,7 +483,7 @@ def _regulars(pop, count, period):
     order = np.argsort(blocks, kind="stable")
     shared = np.flatnonzero(np.diff(blocks[order]) == 0)
     take = np.unique(np.concatenate((shared, shared + 1)))
-    return ids[order[take[:count // 2]]]
+    return ids[order[take[:limit]]]
 
 
 class MindsBridge:
@@ -543,8 +583,15 @@ class MindsBridge:
             period = int(v.now // (28 * DAY))
             if period != self._panel_period:
                 self._panel = _regulars(v.pop_host, count, period)
+                # Preserve eligibility for an unaccompanied break only for
+                # returning visitors seen in the previous four weeks.
+                if self._panel_period == period - 1 and self._observed:
+                    retained = set(self._panel.tolist())
+                    self._observed = {i: counts for i, counts in self._observed.items()
+                                      if i in retained and (period - 1) * 28 <= counts[0] < period * 28}
+                else:
+                    self._observed.clear()
                 self._panel_period = period
-                self._observed.clear()
             ids = np.concatenate((self._panel, np.roll(ids, salt)))
             # Retain first occurrences in panel order and refill from the rotating sample.
             ids = ids[np.sort(np.unique(ids, return_index=True)[1])[:count]]
@@ -640,11 +687,8 @@ class MindsBridge:
                        "stopKind": ACT_NAMES[int(act[k])], "seenAt": float(v.now) / 3600, "estimated": True,
                        **_stop(x[k], z[k], day[k], t0[k], t1[k])}
             if role in ("worker", "self_employed"):
-                kp = pop.meta.get("ko_personas")
-                jobs = kp.get("occupation") if kp else None
-                card = {"ksco7": talk.occupation_label(kp["ksco7"], jobs[i])} if jobs is not None else None
                 profile["workSample"] = _work_sample(i, (pop.home_x[i], pop.home_z[i]), (pop.work_x[i], pop.work_z[i]),
-                                                     region, card, server_card=bool(kp))
+                                                     region, population=pop)
             name = names.display_name(i)
             if name:
                 profile["name"] = name
@@ -730,7 +774,8 @@ class MindsBridge:
             else:
                 infos = {i: self.info(i) for i in self.candidates(keys)}
             if infos:
-                profiles = {mind_id(i): a if idle else mind_profile(a, self.hub.regions) for i, a in infos.items()}
+                profiles = {mind_id(i): a if idle else mind_profile(a, self.hub.regions, population=self.view.pop_host)
+                            for i, a in infos.items()}
                 t = float(self.view.now) / 3600.0
                 self.stats["l1_ticks"] += 1
                 self.stats["l1_promoted"] += len(profiles)
@@ -883,7 +928,7 @@ class MindsLiveServer(LiveServer):
         if info is None:
             return {"agent": None, "error": "unknown id"}
         b.stats["l3_asks"] += 1
-        profile = mind_profile(info, self.hub.regions)
+        profile = mind_profile(info, self.hub.regions, population=b.view.pop_host)
         snap = await loop.run_in_executor(b.net, b.l3_call, int(info["id"]), float(info["game_s"]), profile)
         if snap is None:
             b.stats["mind_errors"] += 1
