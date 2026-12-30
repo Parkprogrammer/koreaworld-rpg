@@ -88,7 +88,9 @@ assert.equal(card.title, '🏆 물수제비 (최고 10번)'); assert.equal(card.
   let id = 0, target, waterQueries = 0;
   globalThis.requestAnimationFrame = f => (frames.set(++id, f), id);
   globalThis.cancelAnimationFrame = i => frames.delete(i);
-  Object.assign(G, { THREE, scene, getPerson: () => host, velVec: new THREE.Vector3(),
+  // Exercise the exact exports available to a lazy module in the shipped game.
+  const gameThree = await import('../src/three-ns.js');
+  Object.assign(G, { THREE: gameThree, scene, getPerson: () => host, velVec: new THREE.Vector3(),
     swim: { waterAt() { waterQueries++; return { S: .25 }; } }, hands: { look: p => { target = p; } } });
   function step(ms) {
     T += ms;
@@ -119,6 +121,13 @@ assert.equal(card.title, '🏆 물수제비 (최고 10번)'); assert.equal(card.
   assert.ok(stone.position.distanceTo(origin) < 1e-7, 'launch from this frame of the scaled skeleton');
   const rings = scene.getObjectByName('journey-skip-ripples');
   assert.equal(rings.instanceMatrix.count, result.n + 1);
+  const rim = rings.geometry.attributes.position;
+  assert.equal(rings.geometry.index.count, 24 * 6, 'two triangles per segment, no filled centre');
+  for (let i = 0; i < rim.count; i++) {
+    const r = Math.hypot(rim.getX(i), rim.getZ(i));
+    assert.ok(r > .879 && r < 1.001 && Math.abs(rim.getY(i)) < .002);
+    assert.ok(rings.geometry.attributes.normal.getY(i) > .99, 'the ripple faces a camera above the water');
+  }
   const follow = step(160);
   assert.ok(follow.R.off[0] < 0 && follow.open > .95 && stone.position.z > origin.z);
   step(215); assert.equal(rings.count, 1); assert.equal(G.st.doing, null, 'locomotion resumes during skips');

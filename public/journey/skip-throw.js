@@ -42,7 +42,9 @@ function flight(G, a) {
     dt = (.25 + .08 * result.pw) * .9 ** i;
     r += speed * .85 ** (i + 1) * dt;
   }
-  const ring = a.ring = new T.InstancedMesh(new T.RingGeometry(.88, 1, 24).rotateX(-Math.PI / 2),
+  // The game already ships open cylinders. A 2 mm lip tapering inward
+  // at the top gives an upward-facing ring, with no caps or extra draw.
+  const ring = a.ring = new T.InstancedMesh(new T.CylinderGeometry(.88, 1, .002, 24, 1, true),
     new T.MeshBasicMaterial({ color: 0xe3f9ff, transparent: true, depthWrite: false }), p.length - 1);
   ring.name = 'journey-skip-ripples'; ring.count = 0; ring.frustumCulled = false; G.scene.add(ring);
   const m = new T.Matrix4();
