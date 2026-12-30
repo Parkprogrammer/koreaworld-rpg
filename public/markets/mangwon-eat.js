@@ -48,7 +48,7 @@ export function table(K, all, who) {
       for (const a of all) if (a.P) { const [cx, cz] = a.P.at(0, 1.9), d = hypot(cx - x, cz - z); if (d < 1.7 && (!best || d < best.d)) best = { a, d }; }
       if (!best) return; const { a, d } = best, t = a.q.trade, item = { kind: 'visit', s: a.q.id, x, z, d: d * .5, r: 1.6, low: -1 };
       if (!open(a.q)) { out.push({ ...item, icon: '🌙', label: L('{name}: 문 닫음', { name: a.q.name }), run: () => K.say('이 가게는 {a}시쯤 열어요', { a: a.q.hours[0] }) }); return; }
-      const M = MENU[dishOf(a.q)], [n, w] = M || BAG[t]; out.push({ ...item, icon: M ? M[3] === 'bowl' ? '🍜' : '🥢' : '🛍️', label: L(M ? '{shop}: {name} 먹기 ({n}원)' : '{shop}: {name} 사기 ({n}원)', { shop: a.q.name, name: L(n), n: won(w) }), run: () => (M ? eat(a) : buy(a)) });
+      const M = MENU[dishOf(a.q)], [n, w] = M || BAG[t]; out.push({ ...item, icon: M ? M[3] === 'bowl' ? '🍜' : '🥢' : '🛍️', label: L(M ? '{name} 먹기 ({n}원)' : '{name} 사기 ({n}원)', { name: L(n), n: won(w) }), run: () => (M ? eat(a) : buy(a)) });
     },
     step(dt) {
       talk.step?.(dt); const m = meal; if (!m) { if (H.on) { H.begin(0, 0, 0); H.end(); H.on = false; } return; } const job = m.c.job, P = G().st.pos, d = m.dish, held = m.M[3] === 'hand'; H.begin(P.x, P.y, P.z); H.on = true;

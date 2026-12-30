@@ -3,13 +3,15 @@ import { frame, isOpen, shops } from './mangwon-plan.js';
 import { buildRoof, mesher, roofMaterial } from './mangwon-roof.js';
 import { SHEETS, boardsOf, dress, place, stand } from './mangwon-shops.js';
 import { goodsMaterial } from './kit/sheets.js';
-import { maker } from './kit/build.js';
+import { geometryOf, maker } from './kit/build.js';
 import { boards } from './kit/signs.js';
 import { holdFloor, strip } from './floor.js';
 import { merchants } from './merchants.js';
 import { table } from './mangwon-eat.js';
 import { crowd, nightOf } from '../visit/market-table.js';
 const IDS = ['mangwon', 'mangwon-worldcup'];
+// once the graphics chip has it, the copy in the page's memory goes
+const light = g => { for (const a of [g.index, ...Object.values(g.attributes)]) a.onUpload(function () { this.array = new this.array.constructor(0); }); };
 export function create(K) {
   const { THREE } = K, G = K.G, look = roofMaterial(THREE), roofs = [], solid = []; let wait = 0, dead = false;
   const coll = () => G()?.streamer?.collider;
@@ -17,13 +19,13 @@ export function create(K) {
   // both streets in one go: one draw for the roofs, one for all boards
   function raise() {
     const g = G(), y0 = (x, z) => K.ground(x, z), m = frame(IDS[0]).at(0), O = [m.x, g.heightAt(m.x, m.z), m.z], M = mesher(O), built = IDS.map(id => ({ id, R: buildRoof(M, id, y0) }));
-    const mesh = new THREE.Mesh(M.geometry(THREE), look.m); mesh.position.set(...O); mesh.name = 'mangwon-roof'; mesh.castShadow = true; mesh.customDepthMaterial = look.depth; mesh.receiveShadow = true; K.scene.add(mesh); for (const { id, R } of built) roofs.push({ id, mesh, R });
+    const mesh = new THREE.Mesh(M.geometry(THREE), look.m); mesh.position.set(...O); mesh.name = 'mangwon-roof'; light(mesh.geometry); mesh.castShadow = true; mesh.customDepthMaterial = look.depth; mesh.receiveShadow = true; K.scene.add(mesh); for (const { id, R } of built) roofs.push({ id, mesh, R });
     for (const [x, z, r, top] of built.flatMap(b => b.R.posts)) solid.push({ pts: new Float32Array([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r]), x0: x - r, z0: z - r, x1: x + r, z1: z + r, top, mgate: 1 });
     const ex = coll()?.extra; if (ex) for (const s of solid) if (!ex.includes(s)) ex.push(s);
     return M.triangles;
   }
   // ---- shops: those near the player in full, those further along the street plain, made again after some steps
-  const goods = goodsMaterial(K, SHEETS), NEAR = 34, FAR = 120, AGAIN = 12; let ready2 = false, stock = null, job = null, made = null, key = '';
+  const goods = goodsMaterial(K, SHEETS), NEAR = 26, FAR = 120, AGAIN = 8; let ready2 = false, stock = null, job = null, made = null, key = '';
   goods.ready.then(() => { ready2 = true; });
   const all = shops().map(q => ({ q, P: null })), open = q => isOpen(q, K.hour(), K.kst().getUTCDay()), men = merchants(K, { prefix: 'mangwon', most: G().mobile?.enabled ? 8 : 13, seen: 30 }), folk = crowd(), eat = table(K, all, a => men.by(a.q.id)), held = []; let served = -1, slow = 0, signs = null;
   const mark = () => all.reduce((n, a) => (n * 3 + (open(a.q) ? 1 : 0)) % 1000003, 7);
@@ -34,9 +36,9 @@ export function create(K) {
     folk.set(on.flatMap(({ a, p }) => [0, 1].flatMap(i => { const h = a.q.h >>> (3 + i * 5); if (h % 10 >= (i ? 2 : 5)) return []; const [x, z] = a.P.at((i ? .75 : -.55) + (h % 7) * .03, (a.q.trade === 'noodle' ? 2.8 : a.q.kind === 'fruit' || a.q.kind === 'greens' ? 2.3 : 2.0) + (h % 5) * .05); return [{ id: `mangwon-guest-${a.q.id}-${i}`, x, y: K.ground(x, z), z, yaw: a.P.yaw + Math.PI + ((h % 9) - 4) * .07, age: 21 + h % 52, sex: h % 5 < 3 ? '여자' : '남자' }]; })));
   }
   function* restock(p) {
-    const O = { x: Math.round(p.x), y: G().heightAt(p.x, p.z), z: Math.round(p.z) }, m = maker(O, SHEETS); let n = 0;
-    for (const a of all) { if (!roofs.some(r => r.id === a.q.lane)) continue; const P = a.P ||= place(a.q, (x, z) => K.ground(x, z)), [x, z] = P.at(0, 1), d = Math.hypot(x - p.x, z - p.z); if (d > FAR) continue; dress(m, a.q, P, { far: d > NEAR, open: open(a.q) }); if (d < NEAR || ++n % 5 === 0) yield; }
-    yield; const mesh = m.mesh(THREE, goods); mesh.name = 'mangwon-goods'; if (stock) { stock.removeFromParent(); stock.geometry.dispose(); } K.scene.add(stock = mesh); made = { x: p.x, z: p.z, open: mark() };
+    const O = { x: Math.round(p.x), y: G().heightAt(p.x, p.z), z: Math.round(p.z) }, parts = []; let m = maker(O, SHEETS), n = 0;
+    for (const a of all) { if (!roofs.some(r => r.id === a.q.lane)) continue; const P = a.P ||= place(a.q, (x, z) => K.ground(x, z)), [x, z] = P.at(0, 1), d = Math.hypot(x - p.x, z - p.z); if (d > FAR) continue; dress(m, a.q, P, { far: d > NEAR, open: open(a.q) }); n += d < NEAR ? 4 : 1; if (n > 7) { n = 0; yield; parts.push(m.packed()); m = maker(O, SHEETS); yield; } }
+    if (m.triangles) parts.push(m.packed()); yield; const mesh = new THREE.Mesh(geometryOf(THREE, parts), goods); mesh.position.set(O.x, O.y, O.z); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); mesh.name = 'mangwon-goods'; light(mesh.geometry); if (stock) { stock.removeFromParent(); stock.geometry.dispose(); } K.scene.add(stock = mesh); made = { x: p.x, z: p.z, open: mark() };
   }
   return {
     roofs, men, folk, eat, get stock() { return stock; },

@@ -25,33 +25,32 @@ export const SHOPS = {
   'mangwon-worldcup': [[6.3,3.4,3.18,0], [9.7,3.4,3.19,0], [13.1,3.4,3.23,0], [16.5,3.4,3.27,0], [25.7,3.7,4.7,0], [29.4,3.7,4.69,0], [33,3.7,4.68,0], [36.8,3.7,4.67,0], [45.7,3.4,4.7,0], [49.1,3.4,4.7,0], [52.5,3.4,4.7,0], [55.9,3.4,4.7,0], [67.1,3.44,4.7,0], [70.6,3.44,4.7,0], [74,3.44,4.7,0], [77.5,3.44,4.7,1], [80.9,3.44,4.39,1], [84.3,3.44,4.49,1], [87.8,3.44,4.59,1], [91.2,3.44,4.69,1], [94.7,3.44,4.7,1], [106,3.29,4.7,1], [109.3,3.29,4.59,1], [112.6,3.29,4.58,1], [115.9,3.29,4.56,1], [119.2,3.29,4.7,1], [122.5,3.29,4.56,1], [125.8,3.29,4.61,0], [129.1,3.29,4.7,0], [132.4,3.29,4.7,0], [139.8,3.61,4.68,0], [143.4,3.61,4.7,0], [147,3.61,4.7,0], [-3.5,3.09,4.7,0], [-6.6,3.09,4.7,0], [-9.7,3.09,4.7,0], [-12.8,3.09,4.7,1], [-15.9,3.09,4.7,0], [-19,3.09,4.7,0], [-22.1,3.09,4.7,0], [-28.3,3.45,4.7,0], [-31.8,3.45,4.7,0], [-35.2,3.45,4.7,0], [-38.7,3.45,4.7,1], [-47.4,3.6,4.7,1], [-51,3.6,4.7,1], [-54.6,3.6,4.7,1], [-105.9,3.38,3.56,1], [-109.3,3.38,3.1,1], [-112.7,3.38,3.16,1], [-116,3.38,3.27,1], [-119.4,3.38,4.41,1], [-122.8,3.38,4.36,0], [-126.2,3.38,4.33,0], [-129.6,3.38,4.22,1], [-132.9,3.38,4.15,0], [-136.3,3.38,4.08,0], [-141.8,2.81,4.01,1], [-144.6,2.81,3.97,1], [-147.4,2.81,3.92,1]],
 };
 
-// ---- who sells what. The mix follows articles on both markets (Mangwon: more food to eat while walking, World Cup: half groceries, half cooked food). Which shop stands where, and every name, is made up (추정).
+// ---- who sells what. The mix follows articles on both markets (Mangwon: more food to eat while walking, World Cup: half groceries, half cooked food). Which shop stands where is an estimate (추정). The signs say what is sold, no name is invented.
 const TRADE = {
   // key: [what the merchant is (merchants.js), picture behind the counter, words of the sign, ground and ink of the sign, kind of sign, goods]
-  chicken: ['food', 'kitchen', ['닭강정', '닭강정', '통닭'], [[0xf6c21c, 0x8c1410], [0x1d1b1a, 0xffc93c], [0xb3201c, 0xffffff]], ['chicken-red', 'chicken-gold', 'chicken-soy', 'chicken-red']],
-  croquette: ['food', 'kitchen-warm', ['고로케', '수제고로케', '빵집'], [[0x7a4a22, 0xffffff], [0xf4efe2, 0x5a3416], [0x2f5a3c, 0xf6ecd2]], ['croquette', 'twist', 'croquette', 'corndog']],
+  chicken: ['food', 'kitchen', ['닭강정', '옛날통닭', '닭강정 통닭'], [[0xf6c21c, 0x8c1410], [0x1d1b1a, 0xffc93c], [0xb3201c, 0xffffff]], ['chicken-red', 'chicken-gold', 'chicken-soy', 'chicken-red']],
+  croquette: ['food', 'kitchen-warm', ['고로케', '수제고로케', '고로케 핫도그'], [[0x7a4a22, 0xffffff], [0xf4efe2, 0x5a3416], [0x2f5a3c, 0xf6ecd2]], ['croquette', 'twist', 'croquette', 'corndog']],
   hotteok: ['food', 'kitchen-warm', ['호떡', '꽈배기', '씨앗호떡'], [[0xe9a321, 0x3a1c08], [0xf6f1e4, 0xa8341c]], ['hotteok', 'twist', 'hotteok', 'twist']],
-  jeon: ['food', 'kitchen', ['빈대떡', '모듬전', '전집'], [[0xf4f1e8, 0x26221f], [0x3c6b3a, 0xffffff]], ['bindae', 'smalljeon', 'smalljeon', 'chilli-fry']],
-  bunsik: ['food', 'kitchen', ['분식', '떡볶이', '김밥'], [[0xd8341f, 0xffffff], [0xffd23c, 0xb3201c], [0xf7f4ea, 0xc8281c]], ['tteokbokki', 'kimbap', 'sundae', 'mixed-fry', 'fishcake']],
-  banchan: ['food', 'kitchen', ['반찬', '손맛반찬', '밑반찬'], [[0x2c7a46, 0xffffff], [0xf6f3e8, 0x1f6b3a], [0xf4c81e, 0xb0201a]], ['kimchi', 'namul-spinach', 'glass-noodle', 'squid-red', 'sprouts', 'anchovy', 'bracken', 'black-bean', 'lotus', 'spring-greens', 'egg-roll']],
-  tteok: ['food', 'kitchen-warm', ['떡집', '떡방앗간'], [[0xf6f2e8, 0x7a2b52], [0x6b3a5c, 0xffffff]], ['ricecake-half', 'ricecake-bean', 'ricecake-rolls', 'ricecake-half']],
-  galbi: ['food', 'kitchen', ['떡갈비', '족발', '순대국'], [[0x2a1d17, 0xf2d9a0], [0xc22a1e, 0xffffff]], ['patty', 'trotters', 'patty', 'sundae']],
-  mandu: ['food', 'kitchen', ['만두', '손만두', '찐빵'], [[0xf6f3ea, 0xb3201c], [0xb3201c, 0xffffff]], ['dumpling', 'dumpling', 'dumpling']],
+  jeon: ['food', 'kitchen', ['빈대떡', '모듬전', '전 부침개'], [[0xf4f1e8, 0x26221f], [0x3c6b3a, 0xffffff]], ['bindae', 'smalljeon', 'smalljeon', 'chilli-fry']],
+  bunsik: ['food', 'kitchen', ['떡볶이 순대', '김밥 분식', '떡볶이 튀김'], [[0xd8341f, 0xffffff], [0xffd23c, 0xb3201c], [0xf7f4ea, 0xc8281c]], ['tteokbokki', 'kimbap', 'sundae', 'mixed-fry', 'fishcake']],
+  banchan: ['food', 'kitchen', ['반찬', '김치 반찬', '수제 밑반찬'], [[0x2c7a46, 0xffffff], [0xf6f3e8, 0x1f6b3a], [0xf4c81e, 0xb0201a]], ['kimchi', 'namul-spinach', 'glass-noodle', 'squid-red', 'sprouts', 'anchovy', 'bracken', 'black-bean', 'lotus', 'spring-greens', 'egg-roll']],
+  tteok: ['food', 'kitchen-warm', ['떡', '인절미 가래떡'], [[0xf6f2e8, 0x7a2b52], [0x6b3a5c, 0xffffff]], ['ricecake-half', 'ricecake-bean', 'ricecake-rolls', 'ricecake-half']],
+  galbi: ['food', 'kitchen', ['떡갈비', '족발 순대', '떡갈비 족발'], [[0x2a1d17, 0xf2d9a0], [0xc22a1e, 0xffffff]], ['patty', 'trotters', 'patty', 'sundae']],
+  mandu: ['food', 'kitchen', ['손만두', '만두 찐빵'], [[0xf6f3ea, 0xb3201c], [0xb3201c, 0xffffff]], ['dumpling', 'dumpling', 'dumpling']],
   noodle: ['food', 'noodle-room', ['칼국수', '손칼국수'], [[0xf6f1e2, 0x2a2320], [0x2f4a7a, 0xffffff]], []],
-  fruit: ['fruit', 'produce', ['과일', '청과', '농산물직판'], [[0xf4f3ea, 0x1f6b3a], [0x3f9a3c, 0xffffff], [0xf3d02a, 0xc22a1e]], ['apple', 'tangerine', 'pear', 'persimmon', 'strawberry', 'apple']],
-  greens: ['greens', 'produce', ['야채', '채소', '농산'], [[0x9ccc3c, 0x24408c], [0xf4f3ea, 0x2a6b34], [0x2c7a46, 0xf8f4d8]], ['cabbage', 'scallion', 'radish', 'carrot', 'onion', 'potato', 'sweetpotato', 'garlic', 'cucumber', 'greenchilli', 'redchilli', 'spinach', 'lettuce', 'mushroom']],
-  fish: ['fish', 'fish', ['수산', '생선', '활어회'], [[0x1f4fa8, 0xffffff], [0xf4f6f8, 0x1f4fa8]], ['mackerel', 'croaker', 'hairtail', 'bream', 'squid', 'shrimp', 'clam', 'oyster', 'bluecrab']],
-  meat: ['meat', 'butcher', ['정육점', '축산', '한우'], [[0xb3171c, 0xffffff], [0xf6f3ee, 0xb3171c]], []],
-  dried: ['dried', 'goods', ['건어물', '건어물 견과', '방앗간'], [[0xf4f0e4, 0x6b3a1a], [0x8a5a2c, 0xffffff]], ['jujube', 'anchovy', 'redchilli', 'black-bean', 'garlic', 'mushroom']],
+  fruit: ['fruit', 'produce', ['과일', '제철 과일', '과일 직판'], [[0xf4f3ea, 0x1f6b3a], [0x3f9a3c, 0xffffff], [0xf3d02a, 0xc22a1e]], ['apple', 'tangerine', 'pear', 'persimmon', 'strawberry', 'apple']],
+  greens: ['greens', 'produce', ['야채', '채소', '채소 나물'], [[0x9ccc3c, 0x24408c], [0xf4f3ea, 0x2a6b34], [0x2c7a46, 0xf8f4d8]], ['cabbage', 'scallion', 'radish', 'carrot', 'onion', 'potato', 'sweetpotato', 'garlic', 'cucumber', 'greenchilli', 'redchilli', 'spinach', 'lettuce', 'mushroom']],
+  fish: ['fish', 'fish', ['생선', '수산물', '생선 조개'], [[0x1f4fa8, 0xffffff], [0xf4f6f8, 0x1f4fa8]], ['mackerel', 'croaker', 'hairtail', 'bream', 'squid', 'shrimp', 'clam', 'oyster', 'bluecrab']],
+  meat: ['meat', 'butcher', ['정육', '한우 한돈', '축산물'], [[0xb3171c, 0xffffff], [0xf6f3ee, 0xb3171c]], []],
+  dried: ['dried', 'goods', ['건어물', '건어물 견과', '견과 고추'], [[0xf4f0e4, 0x6b3a1a], [0x8a5a2c, 0xffffff]], ['jujube', 'anchovy', 'redchilli', 'black-bean', 'garlic', 'mushroom']],
   goods: ['goods', 'goods', ['그릇', '생활잡화', '주방용품'], [[0xf4f4f0, 0x24408c], [0x24408c, 0xffffff]], []],
-  bedding: ['cloth', 'bedding', ['이불', '이불 커튼', '홈패션'], [[0xc21f2c, 0xffffff], [0xf4f2ec, 0x23272c]], []],
+  bedding: ['cloth', 'bedding', ['이불', '이불 커튼', '침구'], [[0xc21f2c, 0xffffff], [0xf4f2ec, 0x23272c]], []],
 };
 export const TRADES = TRADE;
 const ORDER = { // right side (west), then left; letters below. The order repeats if a side has more shops.
   mangwon: ['cbfgqvnkgtajmofdchwbpgfqyek', 'fgbckqtnjgfaovmhcdbgwfkeyup'],
   'mangwon-worldcup': ['gfbmqgdtfvkcgwenfgyhbumogaq', 'fgmbkgqfwdcvngetyjgbahpfumo'],
 }, LETTER = { c: 'chicken', b: 'banchan', f: 'fruit', g: 'greens', q: 'bunsik', v: 'fish', n: 'noodle', k: 'croquette', t: 'tteok', a: 'galbi', j: 'jeon', m: 'meat', o: 'bedding', d: 'dried', h: 'hotteok', w: 'goods', p: 'mandu', y: 'fish', e: 'chicken', u: 'bunsik' };
-const FIRST = ['골목', '한강', '새벽', '엄마손', '풍년', '참좋은', '오복', '성산', '할머니', '삼거리', '정든', '옛날', '으뜸', '부부', '형제', '고향', '햇살', '한결', '넉넉한', '단골', '반가운', '초록', '큰길', '새마을', '은행나무', '둘째네', '막내', '다온', '이웃', '행복한', '바른', '강변', '동네', '손맛', '전라도', '경상도', '충청도', '강릉', '남도', '사계절'];
 const h32 = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ h >>> 13) >>> 0; };
 export const hash = h32;
 // corners as the road view of June 2026 has them: the grill and fish shop with its silver ducts, the fruit and vegetable corner, the shop with the dark timber front
@@ -59,10 +58,10 @@ const CORNER = { mangwon: { 108: 'fish', 94.8: 'fruit', '-106': 'chicken', '-95.
 let made = null;
 /** Every shop: { id, lane, s, side, w, back, open: no house behind, trade, name, bg, ink, shut: open hours [from, to], rest: closed on Mondays } */
 export function shops() {
-  if (made) return made; made = []; const used = new Set();
+  if (made) return made; made = []; 
   for (const id in SHOPS) { const n = [0, 0]; for (const [ss, w, back, open] of SHOPS[id]) {
     const side = Math.sign(ss), s = Math.abs(ss), k = side > 0 ? 0 : 1, i = n[k]++, near = Object.entries(CORNER[id]).find(([p]) => Math.sign(p) === side && Math.abs(Math.abs(p) - s) < 1.7), trade = near ? near[1] : LETTER[ORDER[id][k][i % ORDER[id][k].length]], T = TRADE[trade], key = `${id}/${side > 0 ? 'w' : 'e'}${i}`, h = h32(key);
-    let j = h % FIRST.length, name; do { name = FIRST[j] + (/^[가-힣]{2} /.test(T[2][h % T[2].length]) ? ' ' : '') + T[2][h % T[2].length]; j = (j + 1) % FIRST.length; } while (used.has(name)); used.add(name);
+    const name = T[2][(h >>> 3) % T[2].length];
     const [bg, ink] = T[3][(h >>> 5) % T[3].length], late = T[0] === 'food';
     made.push({ id: key, lane: id, s, side, w, back, open, trade, kind: T[0], pic: T[1], goods: T[4], name, bg, ink, h, hours: [trade === 'tteok' || T[0] === 'fish' || T[0] === 'greens' ? 8 : 9 + (h >>> 9) % 2, late ? 20.5 + ((h >>> 11) % 2) * .5 : 19.5 + ((h >>> 11) % 3) * .5], rest: (h >>> 13) % 9 === 0 });
   } }

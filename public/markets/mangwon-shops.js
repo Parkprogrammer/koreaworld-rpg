@@ -96,7 +96,7 @@ export function boardsOf(list) {
   for (const { q, P } of list.map(a => ({ q: a.q, P: a.P ||= place(a.q, () => 0) }))) {
     const [x, z] = P.at(0, .955), k = (q.h >>> 7) % 10, pale = (q.bg >> 16 & 255) + (q.bg >> 8 & 255) + (q.bg & 255) > 560;
     out.push({ x, y: P.y + 2.97, z, yaw: P.yaw, w: q.w - .06, h: .68, text: q.name, kind: k < 5 ? 'flex' : k < 8 ? 'lit' : 'letters', bg: css(q.bg), ink: css(q.ink), strip: k < 3 ? css(pale ? q.ink : 0xf4c81e) : '', face: [9, 1, 2, 9, 5, 8, 1, 12, 2, 13][(q.h >>> 11) % 10] });
-    if ((q.h >>> 4) % 3 === 0) { const [a, b] = P.at(q.w / 2 - .25, 1.75); out.push({ x: a, y: P.y + 3.02, z: b, yaw: P.yaw + PI / 2, w: .5, h: .5, text: q.name.slice(-2), kind: 'arm', bg: (q.h >>> 15) & 1 ? '#f4f6f4' : '#1f7a4c', ink: (q.h >>> 15) & 1 ? '#1f6b46' : '#ffffff', face: 9 }); }
+    if ((q.h >>> 4) % 3 === 0) { const [a, b] = P.at(q.w / 2 - .25, 1.75); out.push({ x: a, y: P.y + 3.02, z: b, yaw: P.yaw + PI / 2, w: .5, h: .5, text: q.name.split(' ')[0].slice(-3), kind: 'arm', bg: (q.h >>> 15) & 1 ? '#f4f6f4' : '#1f7a4c', ink: (q.h >>> 15) & 1 ? '#1f6b46' : '#ffffff', face: 9 }); }
   }
   return out;
 }
