@@ -226,7 +226,7 @@ function lineCalls(pack, q, minute) {
 // Only expand a named facility. Keep the rest of the sign, including
 // apartment numbers, school gates and the side of the road.
 function alternateSign(q) {
-  const part = /[가-힣0-9](초등학교|초교|아파트|apt)(?=$|앞|건너|맞은편|입구|정문|후문|[0-9(.,])/.exec(q);
+  const part = /[가-힣0-9](초등학교|초교|아파트|apt)(?=$|앞|건너|맞은편|입구|옆|뒤|[삼사네]거리|교차로|방면|종점|상가|단지|[동서남북][측편]|[정후동서남북중]문|[가-힣]{0,2}분교|[0-9().,;/-])/.exec(q);
   if (!part) return null;
   const other = { 초등학교: '초교', 초교: '초등학교', 아파트: 'apt', apt: '아파트' };
   const start = part.index + 1;

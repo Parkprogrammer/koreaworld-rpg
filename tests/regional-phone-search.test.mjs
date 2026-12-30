@@ -83,3 +83,36 @@ test('initials preserve overlapping matches, spaces, digits and long repeated pr
     assert.ok(!match(name, 'ㄱ'.repeat(n) + 'ㄷ'));
   }
 });
+
+test('school and apartment aliases keep the junction, direction and branch school', () => {
+  const pairs = [
+    ['연수초교사거리', '연수초등학교사거리'],
+    ['북평초교삼거리', '북평초등학교삼거리'],
+    ['본리초교네거리1', '본리초등학교네거리1'],
+    ['내서초등학교-맞은편', '내서초교-맞은편'],
+    ['옥림아파트교차로', '옥림APT교차로'],
+    ['하양초교 화성분교 건너', '하양초등학교 화성분교 건너'],
+    ['서도초등학교서편2', '서도초교서편2'],
+    ['문산초등학교/코아루', '문산초교/코아루'],
+    ['장양초등학교;장양리', '장양초교;장양리'],
+    ['신연수(풍림아파트)', '신연수(풍림APT)'],
+  ];
+  const stops = pairs.map(([name], i) => ({ name, id: 's' + i, x: i, z: 0 }));
+  const routes = [{ stops: [...stops.keys(), 0] }];
+  const search = q => findStops({ stops, routes }, stops[0], q, String, match, '', 'board').map(([s]) => s.id);
+  pairs.forEach(([, q], i) => assert.deepEqual(search(q), ['s' + i], q));
+  for (const q of ['연수초등학교삼거리', '서도초교동편2', '본리초등학교네거리2', '하양초등학교 화성분교 정문']) {
+    assert.deepEqual(search(q), []);
+  }
+  stops.push({ ...stops[0], name: pairs[0][1], id: 'literal' });
+  routes[0].stops.unshift(stops.length - 1);
+  assert.deepEqual(search(pairs[0][1]), ['literal']);
+});
+
+test('terminal alias keeps boarding and alighting platforms separate', () => {
+  const stops = [0, 1].map(i => ({ name: '분평아파트단지종점', id: 's' + i, x: i, z: 0 }));
+  const pack = { stops, routes: [{ stops: [0, 1] }] };
+  const search = role => findStops(pack, stops[0], '분평APT단지종점', String, match, '', role).map(([s]) => s.id);
+  assert.deepEqual(search('board'), ['s0']);
+  assert.deepEqual(search('exit'), ['s1']);
+});
