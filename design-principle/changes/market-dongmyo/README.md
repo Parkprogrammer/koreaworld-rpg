@@ -1,0 +1,12 @@
+# 동묘 벼룩시장과 서울풍물시장 / Dongmyo Flea Market and the Seoul Folk Flea Market
+
+Desktop, Korean, 1120 x 630, 13:00. 왼쪽은 고치기 전(`613e31560`), 오른쪽은 고친 뒤 토요일(2027-01-02)입니다. 게임 화면이고 실제 사진은 넣지 않았습니다. 상인은 공통 PR의 `merchants.js`를 함께 켜고 찍었습니다.
+Left: before (`613e31560`). Right: after, on a Saturday. All pictures are from the game. The merchants come from the shared `merchants.js`.
+
+| 사진 / Picture | 무엇 / What |
+| --- | --- |
+| `street-n`, `street-m`, `wall`, `above` | 종로58길, 동묘 담장 앞의 옷더미와 맞은편 노점 / heaps under the shrine wall and stalls across the street |
+| `weekday` | 평일 오후. 담장 앞은 비고 노점만 / a weekday afternoon, stalls only |
+| `folk-front`, `folk-street`, `folk-e` | 난계로28길, 풍물시장 앞의 파라솔과 천막 / parasols and tents before the Folk Flea Market |
+| `night`, `closed` | 해 진 뒤 장사할 때와 문 닫은 뒤 / after dark while open, and closed |
+| `hall-ground`, `hall-red`, `hall-youth-street`, `hall-food` | 풍물시장 안 1층, 빨강동, 청춘1번가, 식당가 / inside: ground floor, red part, Youth 1st Street, food court |

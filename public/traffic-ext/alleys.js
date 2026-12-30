@@ -32,7 +32,7 @@ const cell = (i, j) => i * 100003 + j;
 export function createAlleys(c) {
   const { edges, nodes, edgeBuckets, streamer, mkEdge, sample, laneCount, laneOffset, hash, agents, st } = c;
   let list = [], stems = new Map(), outs = new Map(), mouths = new Map(), buckets = new Map(), byKey = new Map(), ver = 0, nextId = -2e6, nextNode = 1e7;
-  let job = null, stalls = [], stallsVer = 0, bx = NaN, bz = NaN, commits = -1, dirty = false, wait = 0, count = 0, moving = 0, inside = false, px = 0, pz = 0, chaser = null;
+  let job = null, stalls = [], taken = [], stallsVer = 0, bx = NaN, bz = NaN, commits = -1, dirty = false, wait = 0, count = 0, moving = 0, inside = false, px = 0, pz = 0, chaser = null;
   const me = { slot: -1, len: 4.8, motion: [0, 0, 0] }, nodeId = new Map(), tiles = new Map(), busy = new Map(), soon = new Map(), cross = new Map(), around = [], waits = new WeakMap(), gives = new WeakMap(), still = new WeakMap(), pinned = new Map(), giving = new WeakMap(), asked = new WeakMap(), backs = [], _p = [0, 0, 0, 0], stats = { builds: 0, ms: 0, in: 0, km: 0 };
   const at = (e, s) => { _p[0] = s; sample(e, _p, _p); return _p; };
   const push = (m, k, v) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
@@ -469,7 +469,8 @@ export function createAlleys(c) {
   }
   function frame(dt, x, z) {
     px = x; pz = z; const t0 = performance.now(), cc = streamer.committedCount;
-    const now = globalThis.__game?.scene?.userData.streetStalls?.inRoad; if (now && now !== stalls) { stalls = now; stallsVer++; dirty = true; }
+    // stalls on the kerb (props-ext/stall-field.js) and heaps of a flea market on the asphalt (markets/dongmyo-site.js)
+    const U = globalThis.__game?.scene?.userData, a = U?.streetStalls?.inRoad, b = U?.marketInRoad; if (a && a !== taken[0] || b && b !== taken[1]) { taken = [a, b]; stalls = [...a || [], ...b || []]; stallsVer++; dirty = true; }
     if (!job && (wait -= dt) <= 0 && (dirty || cc !== commits || !(hypot(x - bx, z - bz) < MOVE))) { wait = 1; dirty = false; commits = cc; bx = x; bz = z; job = build(x, z); }
     if (job) { do if (job.next().done) job = null; while (job && performance.now() - t0 < 1); stats.ms += performance.now() - t0; }
     // 길이 안 나 돌아서는 차. 꺾던 곡선 위에 서 있었을 수 있어 지금 자세에서 돌아서는 길을 만든다 (예전에는 한순간에 뒤집혔다)

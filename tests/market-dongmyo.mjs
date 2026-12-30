@@ -1,0 +1,66 @@
+// The flea market at Dongmyo and the Seoul Folk Flea Market (public/markets/dongmyo*.js): hours, heaps, prices, one payment per thing, stalls that
+// leave the way free and stand in no building, a hall where every stall, both floors and the way out can be reached, and nothing left behind.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import * as C from '../public/markets/dongmyo-core.js';
+import { S, STALLS, HEAPS } from '../public/markets/dongmyo-street.js';
+import { F, GATE, PARASOLS, TENTS, GROUND } from '../public/markets/dongmyo-folk.js';
+import * as H from '../public/markets/dongmyo-hall.js';
+import { shopping } from '../public/markets/dongmyo-play.js';
+import { parts, inRoad, clearCars } from '../public/markets/dongmyo-site.js';
+import { ZONES, builder } from '../public/markets/dongmyo-goods.js';
+import { createRealChunkReader } from './helpers/real-chunks.mjs';
+import { buildingQuery } from './helpers/prop-spatial.mjs';
+
+{ // hours: 2 January 2027 is a Saturday, 5 January a Tuesday, 6 January a Wednesday, 1 March a Monday and a holiday
+  const day = (m, d) => C.dayOf(new Date(Date.UTC(2027, m - 1, d))), sat = day(1, 2), tue = day(1, 5), wed = day(1, 6);
+  assert.deepEqual([9, 11, 17.9, 18].map(h => C.streetState(h, sat)), ['shut', 'full', 'full', 'shut']); assert.deepEqual([11, 12, 18].map(h => C.streetState(h, wed)), ['shut', 'few', 'shut']); assert.equal(C.streetState(13, day(3, 1)), 'full');
+  assert(C.walkOnly(12, sat) && !C.walkOnly(11.9, sat) && !C.walkOnly(14, wed)); assert(C.folkOpen(10, wed) && !C.folkOpen(19, wed) && !C.folkOpen(12, tue)); assert(C.foodOpen(20.9, wed) && !C.foodOpen(21, wed) && !C.foodOpen(12, tue));
+}
+{ // heaps and haggling
+  const wardrobe = await import('../public/people/wardrobe.js'), got = new Set(); let picks = 0;
+  for (let i = 0; i < 4000; i++) { const q = C.rummage('x', i); assert([1000, 2000, 3000, 5000].includes(q.won)); got.add(q.name); picks += q.pick; const p = C.haggle(q.won, 's' + i); assert(p >= 1000 && p <= q.won && p % 1000 === 0); }
+  assert.equal(got.size, C.CLOTHES.length); assert(picks > 200 && picks < 500); assert.deepEqual(C.rummage('a', 3), C.rummage('a', 3));
+  let less = 0; for (let i = 0; i < 1000; i++) { const p = C.haggle(35000, i); assert(p >= 28000 && p <= 35000 && p % 1000 === 0); less += p < 35000; } assert(less > 600 && less < 800);
+  const me = { body: 'f', top: 'f-casual-top', colors: { top: '#111111' }, acc: {} }; for (const [name, , , wear] of C.CLOTHES) { const p = C.dressed(me, { name, hex: '#abcdef', wear }); assert(JSON.stringify(p).includes('#abcdef'), name); assert(!JSON.stringify(p).includes('m-'), name); } assert.equal(me.colors.top, '#111111', 'the old profile stays');
+  for (const [name, , , w] of C.CLOTHES) if (!w.acc) for (const b of 'mf') assert(({ top: wardrobe.TOPS, legs: wardrobe.LEGS, feet: wardrobe.FEET })[w.slot][w[b]], name);
+  for (const [z] of ZONES) assert.equal(C.CURIOS[z].length, 2);
+}
+{ // one payment per thing, however often it is pressed; nothing is kept when the purse is empty
+  let purse = 6000, paid = 0; const said = [], K = { L: (s, o) => o ? s.replace(/{(\w+)}/g, (_, k) => o[k]) : s, say: (s, o) => said.push(K.L(s, o)), place: { id: 't' }, kept: {}, save() {}, pay: async n => { await new Promise(r => setTimeout(r, 2)); if (purse < n) return false; purse -= n; paid++; return true; } };
+  globalThis.__game = { st: { pos: { x: 0, y: 0, z: 0 } } }; const play = shopping(K, null), at = { id: 'h0', kind: 'heap', x: 0, z: 0, r: 2 }, list = () => { const o = []; play.offer(at, 0, 0, o); return o; };
+  await list().at(-1).run(); const h = play.hold; assert(h); assert.equal(purse, 6000, 'looking is free');
+  if (h.price > 1000) { await list()[1].run(); assert(h.asked); assert(!list().some(o => o.icon === '💬'), 'asked once'); }
+  const buy = list()[0].run, price = h.price; await Promise.all([buy(), buy(), buy()]); assert.equal(paid, 1); assert.equal(purse, 6000 - price); assert.equal(K.kept.n, 1); assert.equal(play.hold, null);
+  purse = 0; await list().at(-1).run(); await list()[0].run(); assert.equal(K.kept.n, 1); assert.match(said.at(-1), /모자라요/); play.dispose(); assert.equal(list().length, 0); delete globalThis.__game;
+}
+{ // the way: under the wall a pavement of a person's width stays free, four metres of the asphalt between heaps and stalls, and the folk street keeps two cars apart
+  for (const q of STALLS) assert(q.d - .9 - (HEAPS[0].d + 1) > 2.4, q.id);
+  const apart = (list, gap) => { const l = [...list].sort((a, b) => a.s - b.s); for (let i = 1; i < l.length; i++) assert(l[i].s - l[i].w / 2 - l[i - 1].s - l[i - 1].w / 2 > gap, l[i].id); };
+  apart(STALLS, .2); apart(HEAPS, .2); apart(PARASOLS, .2); apart(TENTS, .2);
+  for (const q of PARASOLS) assert(Math.abs(q.s - GATE.s) > q.w / 2 + 3, 'free before the gate'); for (const q of [...PARASOLS, ...TENTS, ...GROUND]) assert(Math.abs(q.d) - 1 > 2.5, q.id);
+}
+{ // no stall inside a building of the map
+  const read = await createRealChunkReader(), at = {}, inB = (x, z) => { const k = Math.floor(x / 500) + '_' + Math.floor(z / 500); at[k] ||= buildingQuery(read(...k.split('_').map(Number))?.coll || [], .05); return at[k](x, z); };
+  const test = (fr, q, deep) => { for (const a of [-q.w / 2, 0, q.w / 2]) for (const b of [-deep, deep]) { const [x, z] = fr.P(q.s + a, q.d + b); assert(!inB(x, z), `${q.id} ${x.toFixed(1)},${z.toFixed(1)}`); } };
+  for (const q of [...STALLS, ...HEAPS]) test(S, q, .5); for (const q of [...PARASOLS, ...TENTS, ...GROUND]) test(F, q, .5); assert(!inB(...F.P(GATE.s, GATE.d))); assert(inB(...F.P(GATE.s, -20)) || inB(...F.P(GATE.s, -30)), 'the hall stands behind its gate');
+}
+{ // the hall: walk from the door over a grid of 25 cm on both floors, stairs included
+  assert.equal(H.STALLS.length, 72); assert.equal(new Set(H.STALLS.map(q => q.n)).size, 72); assert.deepEqual([...new Set(H.STALLS.map(q => q.zone))].sort(), [0, 1, 2, 3, 4, 5, 6]);
+  const solid = (() => { const doc = globalThis.document, any = new Proxy(function () {}, { get: (t, k) => k === 'measureText' ? () => ({ width: 10 }) : k === Symbol.toPrimitive ? () => 0 : any, set: () => true, apply: () => any }); globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => any }) }; try { return H.build(THREE, { low: false, day: 20000 }); } finally { globalThis.document = doc; } })();
+  assert(solid.triangles < 60000, 'triangles ' + solid.triangles); const step = .25, seen = new Map(), key = (i, j, y) => i + ',' + j + ',' + (y > 2 ? 1 : 0), queue = [[Math.round(solid.start.x / step), Math.round(solid.start.z / step), 0]]; seen.set(key(...queue[0]), 0);
+  while (queue.length) { const [i, j, y] = queue.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = (i + a) * step, z = (j + b) * step, k0 = solid.floor(x, z, y); if (Math.abs(k0 - y) > .45 || solid.hit(x, z, k0)) continue; const k = key(i + a, j + b, k0) + (k0 > .1 && k0 < 3.9 ? 's' : ''); if (seen.has(k)) continue; seen.set(k, k0); queue.push([i + a, j + b, k0]); } }
+  const near = (x, z, y, r) => { for (const [k, h] of seen) { const [i, j] = k.split(',').map(parseFloat); if (Math.abs(h - y) < .3 && Math.hypot(i * step - x, j * step - z) < r) return true; } return false; };
+  for (const q of H.STALLS) assert(near(q.x, q.z + q.side * 1.15, 0, .6), 'stall ' + q.n); for (const s of solid.spots) assert(near(s.x, s.z, s.y, s.r), `${s.kind} ${s.x},${s.z}`); for (const s of solid.exits) assert(near(s.x, s.z, 0, s.r));
+  assert(near(12, 9, H.UP, .5), 'the food court can be reached by the stairs'); for (const q of solid.people) if (q.mode === 'walk') assert(!solid.hit(q.x, q.z, 0), 'walker in a stall');
+  assert(solid.people.filter(q => q.role?.startsWith('seller')).length >= 12, 'sellers');
+  const shut = solid.people.filter(q => q.y); assert(shut.length > 3, 'people upstairs');
+}
+{ // parts of one mesh, stalls in the road by market, parked cars given back
+  const T = builder(THREE), Q = parts(T); T.at(0, 0, 0); Q.add('a', () => T.box(0xffffff, 0, 0, 0, 1, 1, 1)); Q.add('b', () => T.box(0xffffff, 3, 0, 0, 1, 1, 1).box(0xffffff, 6, 0, 0, 1, 1, 1)); const m = Q.finish('t', new THREE.MeshBasicMaterial()); const a = Q.show(['a']), b = Q.show(['b']); assert.equal(b, 2 * a); assert.equal(Q.show(['a', 'b']), 3 * a); assert.equal(Q.show([]), 0); m.geometry.dispose();
+  const sc = { userData: {} }; inRoad(sc, 'x', [{ x: 1 }]); inRoad(sc, 'y', [{ x: 2 }]); assert.equal(sc.userData.marketInRoad.length, 2); inRoad(sc, 'x', []); assert.deepEqual(sc.userData.marketInRoad, [{ key: 'y', x: 2 }]);
+  const im = { setMatrixAt() {}, instanceMatrix: {} }, car = x => ({ i: 0, im, motion: [0, 0, 0, 0, x, 0, 0] }), parked = [car(1), car(50)]; globalThis.__game = { traffic: { parked } }; const c = clearCars(THREE, x => x < 10); c.step(); assert.equal(parked.length, 1); assert.equal(parked.gone.size, 1); c.clear(); assert.equal(parked.gone.size, 0); delete globalThis.__game;
+}
+for (const f of fs.readdirSync(new URL('../public/markets/', import.meta.url)).filter(f => f.startsWith('dongmyo'))) assert(!/[\u2013\u2014\u00b7]/.test(fs.readFileSync(new URL('../public/markets/' + f, import.meta.url), 'utf8')), f);
+console.log('market-dongmyo ok'); process.exit(0);
