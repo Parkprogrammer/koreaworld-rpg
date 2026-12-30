@@ -319,10 +319,14 @@ export function createBusBoarding(c) {
     return places;
   }
   /** 깃든 시민의 나이와 버스 시계로 셈한 고속버스 요금. 목록에 보이는 값과 단말기에서 내는 값이 같다 */
-  // 자료에 있는 터미널 쌍은 다음 출발의 실제 등급 요금을 낸다(나이 할인은 게임 규칙). to: 행선지 이름
+  // 실제 운행편은 출발 직후에도 그 편의 등급을 적용한다. to: 행선지 이름
   // origin: 노선의 기점 이름. 공항에서 떠나는 노선이면 공항공사가 실은 요금을 쓴다(service.air, airport-bus.js)
   const passengerAge = () => G()?.npc?.life?.n?.age;
-  const quote = (kind, km, to, origin) => { const o = { age: passengerAge(), min: c.service?.()?.minute, base: c.service?.()?.air?.fare(origin, to) }; return to && CR?.quote(places[0]?.from, to, kind, o) || coachQuote(kind, km, o); };
+  const quote = (kind, km, to, origin, run) => {
+    const S = c.service?.();
+    const o = { age: passengerAge(), min: S?.minute, base: S?.air?.fare(origin, to), run };
+    return to && CR?.quote(places[0]?.from, to, kind, o) || coachQuote(kind, km, o);
+  };
   const priced = () => {
     const list = reach();
     const named = terminals ? terminals.tag(list) : list;
@@ -485,7 +489,7 @@ export function createBusBoarding(c) {
     // distance. Never reuse a price from another bay, service class or town.
     const ticket = to && service?.wish && chosen(service, to) && bus.edge === placesN &&
       places.find(p => p.across === 0 && p.kind === r?.kind && chosen(service, p) && atCoachPoint(to, p.x, p.z));
-    const coach = to ? quote(r?.kind, ticket ? ticket.km : to.km, to.name, r?.from) : null;
+    const coach = to ? quote(r?.kind, ticket ? ticket.km : to.km, to.name, r?.from, service?.run?.(bus)) : null;
     if (!isCoach(bus) && bus.edge?.kr) {
       const stop = service?.boardingStop?.(bus);
       if (stop?.fareArea) return I.busEnter(c.no(bus), active, coach, stop);
