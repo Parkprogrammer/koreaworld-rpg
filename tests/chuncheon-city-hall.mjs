@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {toLocal} from '../scripts/lib/modern-kit.mjs';
 import {createKoreaTiles} from '../scripts/lib/korea-tiles.mjs';
 import {heroLandmarkExclusion} from '../src/districts.js';
 import {checkCivic} from './helpers/civic-landmark.mjs';
@@ -49,10 +50,18 @@ for(const [a,b,gap]of [[66369.9,-34870,3.7],[66422.5,-35019.6,3.75]]){
     assert.ok(K.segP(a,b,poly[j],poly[j+1],poly[i],poly[i+1])[0]>gap,'gate or rack clearance');
 }
 
+// Only the narrow grass joining the pavement can cross the old
+// setback. Each face and its walking surface stay within it.
+function clearance(pts){
+  const local=pts.map(p=>toLocal(p[0],p[1],ry));
+  const shoulder=local.every(([u,v])=>
+    u>=-32.187&&u<=-30.525&&v>=33.545&&v<=57.93);
+  return shoulder?2.55:3.4;
+}
 const deck=.812;
 await checkCivic({
   id:'chuncheon-city-hall',x,z,ry,h:39.169,dem:105,fallback:89.3,
-  hidden:[15],clearance:5.5,pathClearance:3.4,meshClearance:3.4,excludeYards:true,
+  hidden:[15],clearance:5.5,pathClearance:clearance,meshClearance:clearance,excludeYards:true,
   clearWalk:[[-2.328,31.412,'본관 현관'],[52.369,-14.755,'의회 현관'],
     [-18.757,76.038,'광장 기와지붕'],
     [-1.46,49.827,'잔디 마당'],[-2.622,64.865,'바닥 분수']],
@@ -90,6 +99,19 @@ await checkCivic({
       return [u,v,deck-.278*(v-33.546)/4.286+.186*(u+17.881)/3.635];
     }
     walk([verge(-18.41),verge(-20.368)]);
+    // Sample both sides of the new join. The first segment lies
+    // inside the strip. The next continues onto the existing bank.
+    for(const v of [37.832,42.118,46.404,50.69]){
+      const h=-3.325-.0533*(v-45)+.00089*Math.min(0,v-45)**2;
+      const toe=-3.184-(v-33.546)*.061;
+      const inner=-.514-(v-33.546)*.107;
+      const at=u=>u< -31.786?h-(u+32.186)*.021/.4:
+        h-.021-(u+31.786)*.17/.572;
+      const under=u=>toe+(u+30.526)*(inner-toe)/5.143;
+      for(const u of [-32.12,-31.925,-31.251])roof?.(u,v,at(u),.018,at(u)+1.136);
+      walk([[-32.12,v,at(-32.12)],[-31.786,v,h-.021],[-31.214,v,h-.191],
+        [-30.526,v,toe],[-29.997,v,under(-29.997)]]);
+    }
     for(const side of [-1,1])
       walk([[-2.328+side*4.478,32.476,deck],[-2.328+side*4.237,29.976,deck]]);
     walk([[-2.328,33.534,deck],[-2.328,29.911,deck]]);

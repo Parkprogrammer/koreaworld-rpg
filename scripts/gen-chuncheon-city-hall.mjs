@@ -616,6 +616,25 @@ for(let j=1;j<aisle.length;j++)for(let i=0;i<U.length-1;i++){
   }else grade(U[i],U[i+1],v,w,[r[i+1],r[i+2],s[i+2],s[i+1]],c);
 }
 
+// Where the previous building covered the west walk, the street
+// builder can now lay a continuous pavement. Meet its inner edge
+// with a strip of turf. Both ends return below the terrain before
+// the cross streets. Nothing projects onto the carriageway.
+{
+  const shoulder=([v,y])=>v<=33.546||v>=57.929?y-.126:
+    -3.325-.0533*(v-45)+.00089*min(0,v-45)**2;
+  for(let j=1;j<aisle.length;j++){
+    const a=aisle[j-1],d=aisle[j];
+    if(a[0]<33.546||d[0]>57.929)continue;
+    // Carry a shallow shoulder under the pavement. Ease the fall
+    // into the lawn, then bury the seam with the lower bank.
+    const h=shoulder(a),g=shoulder(d);
+    grade(-32.186,-31.786,a[0],d[0],[h,h-.021,g-.021,g],green);
+    grade(-31.786,-31.214,a[0],d[0],[h-.021,h-.191,g-.191,g-.021],grass);
+    grade(-31.214,U[0],a[0],d[0],[h-.191,a[1],d[1],g-.191],green);
+  }
+}
+
 // Join the side drive to exactly the same cross sections. Stop the
 // right edge below grade before the road and the old town blocks.
 {
@@ -916,7 +935,8 @@ for(const [x,z]of [[-23.848,38.85],[22.546,38.848],[-23.833,51.675],
 const plan=project([[-31.963,-36.114],[30.251,-36.114],[34.338,-91.224],
   [69.569,-91.224],[69.569,14.31],[65.19,24.422],[65.19,38.918],
   [69.569,47.253],[69.569,69.142],[38.142,102.824],[30.583,113.457],
-  [-26.611,113.457],[-31.963,102.824]]);
+  [-26.611,113.457],[-31.963,102.824],[-31.963,59.154],[-32.288,58.262],
+  [-32.288,33.221],[-31.963,32.462]]);
 await writeOffice({id,name,title:'Chuncheon City Hall',gu:'강원 춘천시',
   x,z,ry,top,deck,dem:105,plan,coll,plat,viewColl,viewWalls,far,
   walls:far.map(()=>0),radius:131,treeRadius:21.56,

@@ -40,7 +40,7 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
   // building. Resolve each setback before choosing the search radius.
   const setbacks=(shapes,gap)=>shapes.map(shape=>typeof gap==='function'?gap(shape.pts):gap);
   const walls=setbacks(m.coll,clearance),paths=setbacks(m.plat??[],pathClearance);
-  const radius=Math.max(50,...walls,...paths,meshClearance??0);
+  const radius=Math.max(50,...walls,...paths,typeof meshClearance==='function'?0:meshClearance??0);
   assert.ok(Number.isFinite(radius),'finite road search radius');
   const exclusion=heroLandmarkExclusion(site,X,Z),roads=K.segsNear(x,z,m.r+radius);
   assert.ok(roads.length);
@@ -176,7 +176,12 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
       const count=indices?.length??vertices.length;
       for(let j=0;j<count;j+=3){
         const a=vertices[indices?.[j]??j],b=vertices[indices?.[j+1]??j+1],c=vertices[indices?.[j+2]??j+2];
-        checkMeshRoads([a.x,a.z,b.x,b.z,c.x,c.z],meshClearance);
+        // Use the same map offsets as the walking surface when
+        // a sloping verge can come closer to a road than a wall.
+        const gap=typeof meshClearance==='function'?
+          meshClearance([a,b,c].map(p=>[p.x-x,p.z-z])):meshClearance;
+        assert.ok(Number.isFinite(gap)&&gap>=0&&gap<=radius,'mesh setback within search area');
+        checkMeshRoads([a.x,a.z,b.x,b.z,c.x,c.z],gap);
       }
     }
   }

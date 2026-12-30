@@ -24,9 +24,13 @@ An open court cuts into the roof of the main block. Slender piers carry the offi
 
 At first the two lanterns were visible only when looking up inside the pavilion. Each now lights a separate patch of paving beside the central post. The lawn stops short of the bicycle stands to leave a way past them.
 
+옛 건물과 겹쳐 끊겼던 서쪽 보도가 청사 교체 후 이어지면서 보도와 흙바닥 사이에 턱이 생겼다. 보도 가장자리에서 잔디까지 세 구간으로 경사를 나눴다. 청사와 차도 높이는 그대로 두었다.
+
+The west pavement now continues past the old building footprint. Three short slopes lead from its inner edge to the grass. The hall and carriageway stay at their original heights.
+
 ## 재생성 / Reproduction
 
-GLB 1,340,780 bytes, 19,841 triangles, 2 draws.
+GLB 1,346,940 bytes, 19,925 triangles, 2 draws.
 
 ```sh
 node scripts/gen-chuncheon-city-hall.mjs
