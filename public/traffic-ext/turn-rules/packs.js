@@ -6,6 +6,9 @@ import { resolveTurns, PAIR, REACH } from './resolve.js';
 
 const KEEP = 4; // tiles in memory. A graph reaches 1.7 km and a tile is 16 km, so four meet at a corner at most
 
+// A unique visit token still guards late replies when fetch cannot be cancelled.
+const visit = () => typeof AbortController === 'function' ? new AbortController() : {};
+
 // Cars choose their next road up to 150 m ahead, some before the rules were in. Those choose again, except within SETTLED m of
 // the junction, where a car is already in its lane and signalling.
 const SETTLED = 30;
@@ -20,24 +23,69 @@ export function chooseAgain(agents, banned) {
   return n;
 }
 
-// get(file): ArrayBuffer or JSON of public/data/regional-turns, null when it cannot be had
+// get(file, signal): ArrayBuffer or JSON of public/data/regional-turns, null when it cannot be had
 export function createTurnRules(graph, get, agents = []) {
   const tiles = new Map();
-  let index = null, turn = 0, own = [];
-  const listed = () => index ||= Promise.resolve().then(() => get('index.json')).then(j => {
-    if (!Array.isArray(j?.tiles)) throw Error('Missing turn index');
-    return new Set(j.tiles);
-  }).catch(error => { index = null; throw error; });
+  let index, request, turn = 0, own = [], loading = false, listedTiles, detached = false;
+  function listed() {
+    if (index) return index;
+    const controller = request = visit();
+    return index = Promise.resolve().then(() => get('index.json', controller.signal)).then(j => {
+      if (!Array.isArray(j?.tiles)) throw Error('Missing turn index');
+      const names = new Set(j.tiles);
+      if (request === controller) listedTiles = names;
+      return names;
+    }).catch(error => {
+      if (request === controller) request = index = null;
+      throw error;
+    });
+  }
+  async function load(id, entry) {
+    try {
+      const set = listedTiles || await listed();
+      if (!set.has(id) || tiles.get(id) !== entry) return [];
+      const data = await get(id + '.bin', (request ||= visit()).signal);
+      return tiles.get(id) === entry ? decodeTurns(id, data) : [];
+    } catch {
+      if (tiles.get(id) === entry) tiles.delete(id);
+      return [];
+    } finally {
+      entry.ready = true;
+    }
+  }
   // The rules of a tile. An unlisted tile has none. A failed request is forgotten, so the next graph asks again.
   function rulesOf(id) {
-    const p = tiles.get(id) || listed().then(async set => set.has(id) ? decodeTurns(id, await get(id + '.bin')) : [])
-      .catch(() => { if (tiles.get(id) === p) tiles.delete(id); return []; });
-    tiles.delete(id); tiles.set(id, p); // last used
-    while (tiles.size > KEEP) tiles.delete(tiles.keys().next().value);
-    return p;
+    let entry = tiles.get(id);
+    if (!entry) {
+      entry = {};
+      tiles.set(id, entry);
+      entry.rules = load(id, entry);
+    } else {
+      tiles.delete(id); tiles.set(id, entry); // last used
+    }
+    return entry.rules;
+  }
+  // One signal per visit. Keep it while any pending neighbour is
+  // shared with the incoming graph. Detached entries cannot update the cache.
+  function prune(ids) {
+    let shared = false;
+    for (const [id, entry] of tiles) {
+      if (entry.ready) continue;
+      if (ids.includes(id)) shared = true;
+      else {
+        tiles.delete(id);
+        detached = true;
+      }
+    }
+    if (!shared && request) {
+      request.abort?.();
+      request = null;
+      if (!listedTiles) index = null;
+    }
+    if (!shared) detached = false;
   }
   // Forget the turns of the graph that goes. Its edge ids are used again.
-  function leave() {
+  function clear() {
     turn++;
     for (const k of own) graph.tb?.delete(k);
     own = [];
@@ -45,7 +93,7 @@ export function createTurnRules(graph, get, agents = []) {
   return {
     // A new graph outside Seoul: its edges and nodes begin at these indices. Resolves to the number of forbidden turns.
     async enter(fromEdge, fromNode) {
-      leave();
+      clear();
       const now = turn, { nodes } = graph, ids = [];
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (let i = fromNode; i < nodes.length; i++) { const [x, z] = nodes[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
@@ -53,8 +101,17 @@ export function createTurnRules(graph, get, agents = []) {
       x0 -= REACH; x1 += REACH; z0 -= REACH; z1 += REACH;
       const c = v => Math.floor(v / TILE);
       for (let i = c(x0); i <= c(x1); i++) for (let j = c(z0); j <= c(z1); j++) ids.push(i + '_' + j);
-      const packs = await Promise.all(ids.map(rulesOf));
+      if (loading) prune(ids);
+      const pending = ids.map(rulesOf);
+      // Refresh all four neighbours before evicting: the oldest can still be in range.
+      while (tiles.size > KEEP) tiles.delete(tiles.keys().next().value);
+      loading = true;
+      const packs = await Promise.all(pending);
       if (now !== turn) return 0;
+      loading = false;
+      // The last shared neighbour finished. Stop any abandoned reads that
+      // were still using its signal, even if the new graph stays for hours.
+      if (detached) prune([]);
       const rules = [];
       for (const pack of packs) for (const r of pack) {
         if (r.x >= x0 && r.x <= x1 && r.z >= z0 && r.z <= z1) rules.push(r);
@@ -66,7 +123,12 @@ export function createTurnRules(graph, get, agents = []) {
       chooseAgain(agents, (e, f) => graph.tb.has(e.id * PAIR + f.id));
       return own.length;
     },
-    leave,
+    leave() {
+      clear();
+      // Retiring and replacing a graph in one step can reuse the same requests.
+      const retired = turn;
+      queueMicrotask(() => { if (retired === turn) prune([]); });
+    },
     get size() { return own.length; },
   };
 }
