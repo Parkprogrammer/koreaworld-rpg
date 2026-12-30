@@ -484,7 +484,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       else text(street, x, z, nx, nz, d, word, w, y, h, dark ? LIGHT : DARK);
       street.rects.push(x, z, y - h * .8, y + h * .8, w / 2, nx, nz);
       const row = shopRow(x, z, nx, nz, word, y - h * .8); if (row) open.push(row);
-    }, porches, data.wide || []);
+    }, porches, data.wide || [], globalThis.__storefronts?.wallAt);
     for (const { front, data } of tiles) glass += yield* glassWords(front, data.signInfo || [], px, pz, (x, z, nx, nz, d, word, w, y, h, ink) => text(street, x, z, nx, nz, d, word, w, y, h, rgb(ink), null, .04), { ...late(), open: front?.userData?.open, wallAt: globalThis.__storefronts?.wallAt });
     const named = new Set(tiles.flatMap(t => (t.data.signInfo || []).map(s => s[3])));
     // Guessed shop fronts outside Seoul
