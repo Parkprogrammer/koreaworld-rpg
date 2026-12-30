@@ -1498,6 +1498,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       if (/sit|lie/.test(pose) && friends().some(f => (f.sit || f.lie != null) && hypot(f.x - at.x, f.z - at.z) < .4)) { G.toast?.(tr('다른 사람이 쓰고 있는 자리예요')); return; }
       if (quiet) { dur = 0; opt2 = { fx: opt2.fx === 'sleep' ? null : opt2.fx, steam: opt2.steam }; }
       c.act = { k, pose, at, t: 0, t0: performance.now(), dur, lock: opt2.lock, done: opt2.done, fx: opt2.fx, steam: opt2.steam, label: a[1] }; if (dur) bar.classList.add('on');
+      if (k === 'read') c.act.book = true; // 자리를 잡은 뒤에만 people/player.js에 책을 요청한다
       const mobile = D.body.classList.contains('mb-touch');
       upB.textContent = mobile && dur ? fill(tr(T.stop), { a: tr(a[1]) }) : T.up;
       upB.classList.toggle('on', !quiet && (mobile || pose !== 'stand' || !!opt2.lock));
@@ -1527,7 +1528,6 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       case 'nap': startPose('lie', lie, 5, { done: () => { apply('nap', a[0] + ' ' + a[1]); finish(T.done.nap); } }); return;
       case 'read':
         startPose(seat || lie ? 'sit' : 'stand', homeReadingAt(sp), 6, { fx: 'read', done: () => { apply('read', a[0] + ' ' + a[1]); finish(T.done.read); } });
-        c.act.book = true; // 책을 든 손과 책은 people/player.js가 보여 준다
         return;
       case 'cook': {
         const cost = LU.cookCost; startPose('stand', sp.at, 6, { lock: 1, fx: 'cook', steam: sp.steam, done: async () => { const q = await G.ensureQuests?.().catch(() => null); if (q?.addWon && q.addWon(-cost) === false) return G.toast?.(LU.t.noMoney); apply('cook', a[0] + ' ' + a[1]); c.meal = true; serveMeal(); for (const f of c.fam || []) if (f.mode !== 'walk') f.wait = min(f.wait, 0.5 + random()); /* 밥 다 됐다 부르면 바로 온다 */ finish(fill(T.done.cook, { p: cost.toLocaleString() })); } });

@@ -3,6 +3,7 @@
 // Hours, closing days and fares: hangang.seoul.go.kr, page of the park, January 2025. The ticket desk is in the centre there; here it is at the gangway.
 import { build, frigateSolids, boatSolids, centreSolids, FRIGATE, BOAT, CENTRE, QUAY, WATER, BOAT_UP, HOUSE_AT, STANDS } from './seoulham-ships.js';
 import { boatGeo, boatMaterial, litAt } from '../traffic-ext/boat-geometry.js';
+import { visitor } from '../lib/visitor.js';
 import { solidsOf } from '../traffic-ext/moving-solids.js';
 const { hypot, min, max } = Math;
 
@@ -44,9 +45,23 @@ export function create(ctx) {
   }
   const allowed = () => open && paid === today();
   function bar(force) { const shut = !allowed(); if (!gate || !force && gate.shut === shut) return; const r = solidsOf(); if (gate.body) { r?.remove(gate.body); bodies.splice(bodies.indexOf(gate.body), 1); } gate.shut = shut; gate.body = gate.put(frigateSolids(gate.shore, shut).way, null, gate.y, gate.way, gate.at); }
+  let pending = false;
   async function ticket() {
+    if (dead || pending) return;
     const [h, d, m, dd] = now(), [a, b] = hours(d, m); if (closedOn(d, m, dd)) return ctx.say('⚓ 서울함공원은 월요일과 1월 1일에 쉬어요.'); if (!openAt(h, d, m, dd)) return ctx.say('⚓ 오늘 관람 시간은 {a}시부터 {b}시까지예요.', { a, b });
-    const won = fare(age()), day = today(); if (won && !await ctx.pay(won, null, null, () => !dead && !allowed())) return; if (dead) return; paid = day; const s = ctx.save('seoulham'); s.day = day; bar(); ctx.cue('note', .3);
+    const won = fare(age()), day = today(), current = visitor(ctx);
+    // The wallet may load after the visitor has gone, or after closing.
+    // Revalidate when the money moves and admit just one pending purchase.
+    const valid = () => !dead && current() && ctx.foot && paid !== day && today() === day &&
+      openAt(...now()) && fare(age()) === won && hypot(ctx.P.x - desk.x, ctx.P.z - desk.z) <= desk.r;
+    if (!valid()) return;
+    pending = true;
+    try {
+      if (won && !await ctx.pay(won, null, null, valid)) return;
+      paid = day;
+    } finally { pending = false; }
+    if (dead) return;
+    const s = ctx.save('seoulham'); s.day = day; bar(); ctx.cue('note', .3);
     ctx.say('⚓ 표를 샀어요. 다리를 건너 호위함 갑판을 둘러보세요. 길이 102 m, 30년 동안 바다를 지킨 배예요.'); if (!s.first) { s.first = 1; ctx.xp(20, '서울함 갑판에 오르기'); } ctx.keep();
   }
   const [x, z] = spot(FRIGATE, 3, QUAY[0]);

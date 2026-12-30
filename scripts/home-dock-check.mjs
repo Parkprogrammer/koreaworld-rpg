@@ -116,6 +116,20 @@ try {
   await page.waitForFunction(() => !document.body.classList.contains('ui-modal'));
   await tap('#hm-up');
   assert.equal(await page.evaluate(() => h.room.act), null);
+  // A visitor sat down after we opened the bed menu. Reject the
+  // selection without a page error. The next tap after they leave works.
+  await page.evaluate(() => move('bed'));
+  await tap('.ci-prompt');
+  await page.evaluate(async () => {
+    const { lend } = await import('/online/place.js');
+    const seat = h.room.built.spots.find(s => s.id === 'bed').seat;
+    lend(() => [{ x: seat.x, z: seat.z, sit: seat.h }]);
+  });
+  await tap('#hm-menu [data-i="4"]');
+  assert.equal(await page.evaluate(() => h.room.act), null, 'reading seat occupied');
+  assert.deepEqual(errors, []);
+  await page.evaluate(async () => (await import('/online/place.js')).lend(null));
+  await page.waitForFunction(() => !document.body.classList.contains('ui-modal'));
   for (const [w, h, b, side] of [[320,568,0,0], [568,320,0,0], [390,700,34,0], [812,375,21,44]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.evaluate(({ w, h, b, side }) => {

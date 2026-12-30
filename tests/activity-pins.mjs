@@ -26,7 +26,7 @@ const read = path => readFileSync(new URL('../public/' + path, import.meta.url))
 const data = path => JSON.parse(read('data/' + path + '.json'));
 const st = { mode: 'walk', pos: new THREE.Vector3() }, scene = new THREE.Scene();
 const origin = { lat: 37.5665, lon: 126.978, kx: 88237.38, kz: 110950 };
-const game = globalThis.__game = { st, manifest: { origin }, heightAt: () => 0, clockH: 12,
+const game = globalThis.__game = { st, scene, manifest: { origin }, heightAt: () => 0, clockH: 12,
   setMode: mode => { st.mode = mode; },
   ensureSearch: async () => ({ visit: row => {
     // Teleport chooses the landing height before returning. Switching to walk afterwards is too late.
@@ -85,6 +85,19 @@ for (const [label, create] of [['서울랜드', createSeoulLand], ['경주월드
     return out.some(o => o.kind === 'ride');
   });
   rides.dispose();
+}
+
+// Loading ground before the park should never hand the first tap to a car.
+for (const [label, gate] of [['잠실 매직아일랜드', true], ['에버랜드', false]]) {
+  const pin = rows.find(r => r[0] === '놀이기구')[2].find(p => p[0] === label);
+  assert.ok(await goThing(game, '놀이기구', pin));
+  const trip = st.activityTrip, car = { kind: 'car', d: 0, r: 4 }, other = { kind: 'gate', d: .1, r: 7 };
+  const wait = trip.select([car, other]);
+  assert.match(wait?.label ?? '', /준비/, label);
+  const ride = { kind: gate ? 'gate' : 'ride', rideGate: gate, d: 1, r: 4 };
+  assert.equal(trip.select([other, car, ride]), ride);
+  assert.ok(!trip.preparing(), 'boarding ended the wait');
+  assert.ok(!trip.select([car, other]), 'no loading lock after leaving the ride');
 }
 
 // A point by the stairs must reach the board even on a day with no entrance fee.

@@ -44,13 +44,19 @@ export function arrive(g, id, name, at, shop) {
   // Ground can arrive several frames before a regional activity. An
   // early press explains the wait. It is never queued against a ticket.
   const sight = id === 'pedalo' || id === 'picnic' || id === 'seoulham';
-  const regional = id && !shop && !['swim', 'picnic', 'pedalo', 'naro'].includes(id);
-  let until = regional ? performance.now() + 15000 : 0;
+  const entrance = !id || id === 'rides';
+  let until = !shop && id !== 'swim' && id !== 'naro' ? performance.now() + 15000 : 0;
   function preparing() {
     if (!until || !trip.close() || performance.now() >= until || distance(st.pos, start) > 1) return false;
+    if (entrance) return true;
     if (sight) return !g.scene?.userData?.sights?.destination?.(id);
     const site = g.visit?.get(id);
     return !site || site.on === false;
+  }
+  function waiting() {
+    if (!preparing()) { until = 0; return; }
+    return { kind: 'visit', quick: true, icon: '⌛', label: tr('현장 준비 중'), d: 0, r: 1, x: start.x, z: start.z,
+      run() { if (preparing()) g.toast?.(tr('장소를 불러오고 있어요. 동작이 뜨면 다시 눌러 주세요.')); } };
   }
   const trip = st.activityTrip = {
     id, name, waypoint: null, preparing,
@@ -75,11 +81,15 @@ export function arrive(g, id, name, at, shop) {
             return globalThis.__spaceGo?.();
           } };
       }
-      if (!id) {
-        // A trailhead, museum or ride has its own ordinary entrance offer.
-        // Do not manufacture an action or invoke a ticket from a distance.
+      if (entrance) {
+        // Only the selected park's actual boarding point or marked entrance.
+        // Ignore unrelated gates and never activate anything at a distance.
         if (left) return clear();
-        return out.find(o => (o.kind === 'visit' || o.kind === 'ride') && o.d <= o.r);
+        const door = out.find(o => o.d <= o.r && (id === 'rides'
+          ? o.rideGate || o.kind === 'ride' : o.kind === 'visit'));
+        if (!door) return waiting();
+        until = 0;
+        return door;
       }
       if (shop) {
         // A step away restores the ordinary stacked-floor and companion controls.
@@ -98,13 +108,8 @@ export function arrive(g, id, name, at, shop) {
       // their normal actions if they choose a different direction.
       if (left && (!valid(target) || d > distance(start, target) + 12)) return clear();
       const local = out.find(o => o.placeId === id && o.d <= o.r && (!target || o.label === target.label));
-      if (until) {
-        if (!local && !target && preparing()) {
-          return { kind: 'visit', quick: true, icon: '⌛', label: tr('현장 준비 중'), d: 0, r: 1, x: start.x, z: start.z,
-            run() { if (preparing()) g.toast?.(tr('장소를 불러오고 있어요. 동작이 뜨면 다시 눌러 주세요.')); } };
-        }
-        until = 0;
-      }
+      if (!local && !target) return waiting();
+      until = 0;
       if (local) return local;
       if (!valid(target) || distance(start, target) > 650) return;
       if (target.walkOnly && d <= target.r) return clear();
