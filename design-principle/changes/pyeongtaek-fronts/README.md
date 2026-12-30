@@ -1,10 +1,28 @@
 # 평택 송탄 신장쇼핑몰 / Sinjang Shopping Mall, Songtan, Pyeongtaek
 
-기존 지역 지도와 상가 벽을 기준으로 건물 158동의 창과 외벽, 상점 벽 221면의 401칸을 구분했습니다. 사진 대조 전이라 재료, 색, 창 간격, 층수와 가게 배치는 추정입니다. 출입문, 간판, 건물 도형과 높이는 그대로입니다.
+건물 158동과 상가 벽 221면의 401칸을 구분했습니다. 위치는 37.0807, 127.052 부근입니다. 기존 간판, 건물 높이, 출입구와 충돌 도형을 유지합니다. #3352와 동일한 구역 등록 및 강남과 신촌 분류 수정이 들어갑니다.
 
-The building outlines and signs are from the game's regional tiles. Finishes on 158 buildings and 401 bays on 221 walls are estimates by trade and mapped dimensions. No street photographs were available for comparison. No new shop names are added.
+카카오맵 로드뷰(July 2025)를 참고해 상가 벽 3면을 손봤습니다. 상호가 다르거나 가려진 곳은 같은 거리의 외관을 참고해 추정했습니다. 나머지 벽과 정확한 색, 층수, 창 간격은 추정입니다.
 
-Desktop, Korean, 1120 × 630, 13:00. Before = `73911ff9cb4114d0019c85d59162831286623ec1`. After = this commit. The night views are mobile emulation at 844 × 390, 21:00. Traffic, people and streaming vary.
+We used Kakao Map Road View (July 2025, viewed 2026-12-30) to revise 3 storefront walls. Nearby finishes informed uncertain matches. Other walls, exact colours, dimensions and floor counts remain estimates. The original signs, entrances and collision geometry are unchanged.
+
+### 파노라마별 관찰 / Panorama notes
+
+- 1198288709  월리샵팩토리의 흰 타일과 밝은 창틀, 황토색 셔터 색조.
+- 1198288709  토니모리 쪽의 벽돌 기둥과 짙은 청록 띠, 흰 타일 상층.
+- 1198288343  보스양복점의 회색 타일과 짙은 나무 창틀, 옆 점포까지 이어지는 붉은 차양.
+
+### 게임 화면 / In-game comparison
+
+`stew`, 13:00, Korean desktop, nine regional branches tested together. The screenshots are from the game.
+
+| 기존 PR / Previous | 수정 후 / Revised |
+| --- | --- |
+| ![Previous](stew-after.jpg) | ![Revised](roadview-pass.jpg) |
+
+### 첫 작업 기록 / Initial pass
+
+Desktop, Korean, 1120 × 630, 13:00. Before = `73911ff9cb4114d0019c85d59162831286623ec1`. After = `6d729d6fe3`. The night views are mobile emulation at 844 × 390, 21:00. Traffic, people and streaming vary.
 
 | View | Before | After |
 | --- | --- | --- |
