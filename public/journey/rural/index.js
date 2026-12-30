@@ -48,7 +48,7 @@ export function mount(root, ctx) {
   let region = Object.hasOwn(regions, requested) ? requested : selected?.region ?? nearest(position);
   let crop = selected?.crop ?? (regions[region].crops.includes(ctx.intent?.crop) ?
     ctx.intent.crop : regions[region].crops[0]);
-  let farmOpen = false;
+  let farmOpen = false, drawFarm;
   let centre = selected?.centre || (region === 'jeju' ? nearestCentre(position) : 21);
   let channel = selected?.channel ?? 'wholesale', quantity = selected?.quantity ?? 1, busy = false, alive = true;
   const ports = ctx.intent?.ports;
@@ -214,6 +214,8 @@ export function mount(root, ctx) {
       select(panel, '화물 수량', Array.from({ length: max }, (_, i) =>
         [i + 1, (i + 1) + ' × ' + crateKg(crop, pack) + ' kg']), quantity, n => { quantity = Number(n); refresh(); });
     }
+    const lot = max ? { ...choice, day: env.day, quantity, harvest: duty.harvest } : null;
+    const bill = lot && quote(lot, env, state);
     if (supportsFarm(region, crop)) {
       button(row(producer), t(farmOpen ? '내 농장 닫기' : '내 농장 열기'), () => {
         farmOpen = !farmOpen;
@@ -221,17 +223,20 @@ export function mount(root, ctx) {
       });
       if (farmOpen) {
         const host = ui.add(producer, 'div');
-        const lot = max ? { ...choice, day: env.day, quantity, harvest: duty.harvest } : null;
-        const shipment = lot && quote(lot, env, state).eligible ? lot : null;
-        const current = () => alive && root.contains(host) && ctx.current?.() !== false && ctx.active() === env.actor;
-        line(host, t('불러오는 중'));
-        import('./farm/panel.js').then(({ showFarm }) => {
-          if (!current()) return;
-          host.replaceChildren();
-          showFarm(ui, host, t, state, env, choice, near, shipment, action);
-        }).catch(() => {
-          if (current()) host.textContent = t('여행 정보를 불러오지 못했어요.');
-        });
+        const show = () => drawFarm(ui, host, t, state, env, choice, near, bill?.eligible ? lot : null, action);
+        if (drawFarm) show();
+        else {
+          const current = () => alive && root.contains(host) && ctx.current?.() !== false && ctx.active() === env.actor;
+          line(host, t('불러오는 중'));
+          import('./farm/panel.js').then(({ showFarm }) => {
+            if (!current()) return;
+            drawFarm = showFarm;
+            host.replaceChildren();
+            show();
+          }).catch(() => {
+            if (current()) host.textContent = t('여행 정보를 불러오지 못했어요.');
+          });
+        }
       }
     }
     const picker = ui.add(panel, 'details');
@@ -261,9 +266,7 @@ export function mount(root, ctx) {
     packingPanel(ui, panel, t, state, env, choice, quantity, duty, method => {
       pack = method; refresh();
     });
-    if (max) {
-      const lot = { ...choice, day: env.day, quantity, harvest: duty.harvest };
-      const bill = quote(lot, env, state);
+    if (lot) {
       const late = !bill.eligible;
       if (!late) {
         line(panel, t('예상 정산일') + ' ' + iso(bill.settlement) + ' / ' + t('단가') + ' ' + won(bill.unit));
@@ -360,12 +363,16 @@ export function mount(root, ctx) {
     const env = sample();
     if (!env) return;
     const state = load(env.actor);
+    if (!state) {
+      root.replaceChildren();
+      line(root, t('기존 기록을 읽을 수 없어 거래를 잠갔어요.'));
+      return;
+    }
     const scroll = root.scrollTop;
-    root.replaceChildren();
-    if (!state) { line(root, t('기존 기록을 읽을 수 없어 거래를 잠갔어요.')); return; }
+    const body = root.ownerDocument.createDocumentFragment();
     if (state.lot) comparing = false;
     if (!stats && state.lot) { region = state.lot.region; crop = state.lot.crop; }
-    const controls = row(root);
+    const controls = row(body);
     if (!state.lot) button(controls, t(comparing ? '출하 화면' : '산지 비교'), () => {
       comparing = !comparing; stats = false; receipts = false; refresh();
     });
@@ -378,27 +385,27 @@ export function mount(root, ctx) {
     else receipts = false;
     button(controls, t('새로고침'), refresh);
     button(controls, t('체험마을 찾기'), browseVillages);
-    line(root, iso(env.day) + ' ' + env.hour + ':' + String(env.minute).padStart(2, '0') + ' KST / ' + state.points + ' P');
-    line(root, t('모의 거래입니다. 생산량, 시세, 일정과 거점은 추정치입니다.'));
-    if (notice) line(root, notice, true).setAttribute('role', 'status');
+    line(body, iso(env.day) + ' ' + env.hour + ':' + String(env.minute).padStart(2, '0') + ' KST / ' + state.points + ' P');
+    line(body, t('모의 거래입니다. 생산량, 시세, 일정과 거점은 추정치입니다.'));
+    if (notice) line(body, notice, true).setAttribute('role', 'status');
     const action = (type, fields) => commit({ ...fields, type, region: state.lot?.region || region,
       actor: env.actor, rev: state.rev, day: env.day, expectedLot: state.lot });
     if (state.plan && !state.lot && !receipts && !comparing && !stats) {
-      reminder(ui, root, t, state.plan, env, action, plan => {
+      reminder(ui, body, t, state.plan, env, action, plan => {
         region = plan.region; crop = plan.crop; centre = plan.centre || 21;
         channel = plan.channel; pack = methodOf(plan); quantity = 1;
         refresh();
       });
     }
     if (receipts) {
-      receiptList(ui, root, t, state, row => {
+      receiptList(ui, body, t, state, row => {
         region = row.region; crop = row.crop; centre = row.centre || 21;
         quantity = row.quantity; channel = row.channel; pack = methodOf(row);
         receipts = false;
         refresh();
       });
     } else if (comparing) {
-      board(ui, root, t, state, env, filters, changes => {
+      board(ui, body, t, state, env, filters, changes => {
         filters = { ...filters, page: 0, ...changes }; refresh();
       }, lot => {
         region = lot.region; crop = lot.crop; channel = lot.channel; pack = methodOf(lot);
@@ -406,10 +413,12 @@ export function mount(root, ctx) {
         comparing = false;
         refresh();
       });
-    } else if (stats) report(root, state, env);
-    else if (state.lot) shipping(root, state, env, action);
-    else order(root, state, env, action);
-    root.scrollTop = scroll;
+    } else if (stats) report(body, state, env);
+    else if (state.lot) shipping(body, state, env, action);
+    else order(body, state, env, action);
+    root.replaceChildren(body);
+    // Assigning even zero forces layout of the newly built controls.
+    if (scroll) root.scrollTop = scroll;
   }
 
   const storage = event => { if (event.key === KEY || !event.key) refresh(); };

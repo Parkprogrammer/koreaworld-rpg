@@ -187,6 +187,27 @@ try {
   await page.evaluate(() => window.detach());
   assert.equal(await page.locator('main').innerText(), '');
   assert.deepEqual(farmRequests, [], 'ordinary shipments must not load optional farm modules');
+  // On a fresh save an ordinary visit still loads no farm view. A later
+  // refresh must preserve scroll and rebuild the loaded panel synchronously.
+  await page.evaluate(() => localStorage.removeItem('seoulworld-rpg.rural.v1'));
+  await open({ lat: 37.4918, lon: 127.985 }, 'ko');
+  assert.deepEqual(farmRequests, []);
+  await tap('내 농장 열기');
+  await page.getByText('한우 사육', { exact: true }).waitFor();
+  assert.deepEqual(farmRequests, ['/journey/rural/farm/panel.js']);
+  await noOverflow();
+  assert.deepEqual(await page.locator('main').evaluate(root => {
+    root.style.height = '320px';
+    root.style.overflow = 'auto';
+    root.scrollTop = 180;
+    window.dispatchEvent(new Event('koop:gameday'));
+    return [root.scrollTop, root.textContent.includes('한우 사육'), root.textContent.includes('불러오는 중')];
+  }), [180, true, false]);
+  await page.getByRole('button', { name: /축사 청소/ }).tap();
+  await page.getByText('농장 작업을 마쳤어요.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: /한 상자 급여/ }).isDisabled(), true);
+  await page.evaluate(() => window.detach());
+  assert.equal(await page.locator('main').innerText(), '');
   assert.deepEqual(errors, []);
   console.log('Rural handset: 260 px, harvest, market settlement, reload, KO/EN, teardown passed.');
 } finally {
