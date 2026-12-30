@@ -376,6 +376,7 @@ export function buildAirport(T,scene,collider,field,time) {
     fill(T,craft,place){
       parked=place(T,craft,root,standsAt);
       collider.addExtra(parked);
+      big?.fill();
       for(const stand of standsAt)stand.cabin.visible=stand.sleeve.visible=true;
     },
     dispose(){
