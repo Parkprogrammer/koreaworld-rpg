@@ -28,6 +28,9 @@ import { pujon } from '../../public/app-ext/north-world.js';
 import { hyoksin } from '../../public/app-ext/north-world.js';
 import { jangja } from '../../public/app-ext/north-world.js';
 import { onjong } from '../../public/app-ext/north-world.js';
+import { tungam } from '../../public/app-ext/north-world.js';
+import { insam } from '../../public/app-ext/north-world.js';
+import { kumgol } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1517,6 +1520,9 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...hyoksin,key:'hyoksin'},
   {...jangja,key:'jangja'},
   {...onjong,key:'onjong'},
+  {...tungam,key:'tungam'},
+  {...insam,key:'insam'},
+  {...kumgol,key:'kumgol'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -4831,6 +4837,108 @@ for(const p of heritage) {
     assert.ok(!team.parent&&!row.parent);
     assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
     assert.equal(local.deck(pos.x,pos.z),undefined);
+  }
+  displayHour=saved;
+}
+
+// Visit the hill twice, including a cancelled load.
+{
+  const {x,z}=tungam;
+  const pos={x:-143281.95442,z:-17834.5702};
+  const name='KP Tungam tea',moving='KP Tungam pickers';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  const saved=displayHour;
+  for(const hour of [11,13]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    local.vehicles.frame(400,pos);
+    const row=scene.getObjectByName(name),team=scene.getObjectByName(moving);
+    assert.ok(team?.visible&&row);
+    const summer=row.geometry.drawRange.count;
+    const floor=local.deck(pos.x,pos.z);
+    assert.ok(floor>8&&floor<9);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(900,pos);
+    assert.ok(!team.visible);
+    assert.ok(row.geometry.drawRange.count<summer);
+    await local.prime(0,0,collider);
+    assert.ok(!team.parent&&!row.parent);
+    assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+    assert.equal(local.deck(pos.x,pos.z),undefined);
+  }
+  displayHour=saved;
+}
+
+// Visit the field twice, including a cancelled load.
+{
+  const {x,z}=insam;
+  const pos={x:-35845.84283,z:-47149.63001};
+  const name='KP Kaesong ginseng',moving='KP Insam growers';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  const saved=displayHour;
+  for(const hour of [11,13]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    local.vehicles.frame(400,pos);
+    const row=scene.getObjectByName(name),team=scene.getObjectByName(moving);
+    assert.ok(team?.visible&&row);
+    const summer=row.geometry.drawRange.count;
+    const floor=local.deck(pos.x,pos.z);
+    assert.ok(floor>52&&floor<54);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(900,pos);
+    assert.ok(!team.visible);
+    assert.ok(row.geometry.drawRange.count<summer);
+    await local.prime(0,0,collider);
+    assert.ok(!team.parent&&!row.parent);
+    assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+    assert.equal(local.deck(pos.x,pos.z),undefined);
+  }
+  displayHour=saved;
+}
+
+// Visit the hillside twice, including a cancelled load.
+{
+  const {x,z}=kumgol;
+  const pos={x:162196.58447,z:-373096.94356};
+  const name='KP Kumgol terraces',moving='KP Kumgol street';
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+  const saved=displayHour;
+  for(const hour of [11,13]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    local.vehicles.frame(400,pos);
+    const row=scene.getObjectByName(name),team=scene.getObjectByName(moving);
+    assert.ok(team?.visible&&row);
+    const summer=row.geometry.drawRange.count;
+    const floor=local.deck(162204.802,-373106.50422);
+    assert.ok(floor>633&&floor<635);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(900,pos);
+    assert.ok(!team.visible);
+    assert.ok(row.geometry.drawRange.count>summer);
+    await local.prime(0,0,collider);
+    assert.ok(!team.parent&&!row.parent);
+    assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
+    assert.equal(local.deck(162204.802,-373106.50422),undefined);
   }
   displayHour=saved;
 }

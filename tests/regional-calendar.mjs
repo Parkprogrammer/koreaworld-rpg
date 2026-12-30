@@ -93,3 +93,16 @@ for (const item of load('index').regions.filter(r => r.id.startsWith('kr-'))) {
 }
 assert.ok(variants > 0);
 console.log('PASS municipal schedules, three service days, midnight, holidays and closed days', variants);
+
+{
+  const dates = { yesterday: 6, today: 0, tomorrow: 1 };
+  const line = service => withCalendar({ routes: [{ service }] }, dates).routes[0];
+  // An unsorted explicit table can contain an early run anywhere.
+  assert.deepEqual(line({ wd: ['12:00', '02:59', '03:00', '00:01'] }).nextDepartures, [179, 1]);
+  assert.deepEqual(line({ wd: ['02:50', '03:10', 5] }).nextDepartures, [170, 175]);
+  assert.equal(line({ wd: ['00:00', '00:00', 0] }).nextDepartures, undefined);
+  assert.equal(line({ wd: ['03:00', '10:00', 4] }).nextDepartures, undefined);
+  const different = line({ wd: ['01:10'], sun: ['06:00'] });
+  assert.deepEqual(different.nextDepartures, [70]);
+  assert.deepEqual(different.departures, [360]);
+}

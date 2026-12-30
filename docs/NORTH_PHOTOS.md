@@ -1342,6 +1342,41 @@ The long wall of Inpung Health Complex and the river outline set the axes of the
 
 The five blocks along the slope are OSM ways 1227795819 through 1227795823. The other three are [1227795814](https://www.openstreetmap.org/way/1227795814), [1227795818](https://www.openstreetmap.org/way/1227795818) and [1227795832](https://www.openstreetmap.org/way/1227795832). Four dates of Copernicus Sentinel-2 imagery were used to compare the direction and extent of the roof groups. The facades, individual yards and moving day are interpretations. The game draws the textures and models locally.
 
+<a id="tungam-tea"></a>
+### 강령군 등암리 은정차밭 / Unjong tea fields in Tungam-ri
+
+[강령군 차 열매 수확 사진](https://www.mt.co.kr/politics/2020/11/05/2020110507158284246)에서 비탈을 가로지르는 흙길, 짙은 잎 위로 돋은 새순, 흰 꽃과 노란 꽃술, 대바구니와 작업복을 살폈다. [등암리 일대 차잎 수확 기사](https://exploredprk.com/articles/kangryong-unjong-tea-growing-district-in-dprk%E2%80%8B/)를 참고해 두 사람이 잎을 따서 담는 동작을 만들었다. 사진 속 인물과 같은 사람으로 설정하지 않았다.
+
+© OpenStreetMap contributors의 [농로](https://www.openstreetmap.org/way/1216211445)와 [경작지](https://www.openstreetmap.org/way/1216215143)를 게임의 경사와 대조했다. Copernicus Sentinel-2 L2A 51SXB의 2025년 7월 28일, 11월 10일, 2026년 6월 28일, 10월 8일 영상으로 마을 주변 산자락과 밭의 방향을 살폈다. 열 미터 영상으로는 작물이나 개별 이랑을 식별하지 못했다. 이 필지에 차밭을 둔 것과 밭 안의 길, 이랑 수, 작업대, 일하는 시간은 모두 추정이다.
+
+A [2020 photograph from Kangryong](https://www.mt.co.kr/politics/2020/11/05/2020110507158284246) records the seed harvest. It shows pale dirt tracks, clipped bushes, white flowers, baskets, a yellow scarf, a red vest over dark sleeves and a blue jacket. A [report from Tungam](https://exploredprk.com/articles/kangryong-unjong-tea-growing-district-in-dprk%E2%80%8B/) describes the leaf harvest. The two figures and the picking gestures are original interpretations.
+
+The [track](https://www.openstreetmap.org/way/1216211445) and [field](https://www.openstreetmap.org/way/1216215143) are from © OpenStreetMap contributors. Copernicus Sentinel-2 L2A tile 51SXB from 28 July and 10 November 2025 and 28 June and 8 October 2026 helped orient the hillside near the village. The 10 m imagery cannot confirm the crop or resolve individual rows. The parcel choice, thirty rows, paths inside the field, bench and visiting hours are estimates.
+
+<a id="kaesong-insam"></a>
+### 개성 고려박물관 옆 인삼밭 / Kaesong ginseng field
+
+© OpenStreetMap contributors의 [인삼밭](https://www.openstreetmap.org/way/1333387226)에는 `landuse=farmland`, `crop=ginseng`, `produce=ginseng`이 기록되어 있다. [고려박물관](https://www.openstreetmap.org/way/1097281033)과 [서쪽 길](https://www.openstreetmap.org/way/36406551), [남쪽 길](https://www.openstreetmap.org/way/138630709)에 맞춰 두둑을 배치했다. [밭 동남쪽 건물](https://www.openstreetmap.org/way/1079128574)은 외곽선만 참고했다. 용도와 층수는 확인되지 않았다.
+
+[개성의 인삼 재배 사진](https://bannedthought.net/Korea-DPRK/PictorialKorea/2020/PK2020-12-OCR.pdf#page=20)에서 해가림틀, 뿌리의 갈래, 둥근 목과 무늬 띠가 있는 웃옷을 살폈다. [밭과 지주](https://bannedthought.net/Korea-DPRK/ForeignTradeMagazine/2021/ForeignTrade-2021-3-OCR.pdf#page=7)와 [붉은 열매](https://www.bannedthought.net/Korea-DPRK/PictorialKorea/2014/PK2014-08-OCR.pdf#page=32)도 참고했다. [개성의 가을 인삼밭에 관한 기사](https://regimewatch.com/nk/article/koryo-insam-cultural-tourist-resort-in-kaesong-municipality-5ce90e9f)는 잎 색과 관람 장면을 구성하는 데 썼다. 이 필지와 기사 속 장소가 같은지는 알 수 없다.
+
+[박물관 일대 사진](https://theramblingwombat.com/category/north-korea-dprk/kaesong/)의 둥근 돌이 드러난 흰 담장, 기와와 서까래, [개성 거리 사진](https://www.ericlafforgue.com/gallery/Places/North%20Korea%20-%20Kaesong)의 철망 바구니와 낮은 차대를 참고했다. 작업대와 인물, 문과 담장의 위치, 건물의 마감, 방문 시간은 게임을 위해 구성했다.
+
+[Sentinel-2 L2A](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a) 52SBH, 2025-07-12, 2025-11-05, 2026-05-31, 2026-09-16, 2026-10-08. Contains modified Copernicus Sentinel data (2025, 2026).
+
+The field and road layout follow OSM. The crop name comes from the mapped farm tags. The 10 m satellite views give context for the surrounding blocks. They cannot resolve individual shade frames. Other Kaesong photographs informed the woven mats, sweater, roots, stonework, tiled eaves and bicycle. The building use is unknown. The bench, a fictional grower and visitor, hours and interior paths are reconstructed. No photographs or satellite images ship in the game.
+
+<a id="kumgol-hillside"></a>
+### 단천시 금골1동 비탈길 / Kumgol 1-dong hillside
+
+© OpenStreetMap contributors의 [금골1동](https://www.openstreetmap.org/node/9358308063)과 [76번 도로](https://www.openstreetmap.org/way/1374852011)에서 [동쪽으로 오르는 길](https://www.openstreetmap.org/way/230136282)을 기준으로 삼았다. [38 North의 검덕지구 비교 영상](https://www.38north.org/2024/02/komdoks-massive-housing-project-appears-ahead-of-schedule/) 그림 6a와 6b에서 굽은 길 안쪽의 지붕 방향, 주택 열과 빈터를 확인했다. Copernicus Sentinel-2 L2A 52TDL 다섯 날짜의 영상을 함께 봤다. 10m 화소로는 현관이나 개별 지붕을 구분할 수 없다. 게임에 남은 건물과 길 사이에 13동을 배치했다. 동수, 각 동의 위치와 층수, 계단, 점포와 가로등 위치는 추정했다.
+
+[검덕 살림집 입주 사진](https://www.kancc.org/bbs/board.php?bo_table=data&page=262&sod=desc&sop=and&sst=wr_datetime&wr_id=14308)에서 깊은 베란다와 밝은 외벽, 석재 무늬를 보았다. [검덕 겨울 거리](https://www.kancc.org/bbs/board.php?bo_table=news&wr_id=32329)와 [주택 화보 PDF 89쪽](https://michaelharrison.org.uk/wp-content/uploads/2023/11/Cradle-of-Happiness-for-the-People.pdf#page=89)은 박공지붕과 태양광 패널의 참고 자료다. 경사면의 석축과 어린 침엽수는 [검덕지구 다른 동의 사진](https://www.spnews.co.kr/news/articleView.html?idxno=113475)을 참고했다.
+
+[함흥 노점](https://www.flickr.com/photos/mytripsmypics/28109479549/)의 푸른 천과 삼각 장식, [마을 상점](https://www.flickr.com/photos/mytripsmypics/8602823304/)의 음료병과 [청진 상점](https://www.flickr.com/photos/32681890%40N06/30312293413/)의 진열장, [평양 제설 작업](https://www.newsis.com/view/NISI20191222_0015921989)의 작업복을 참고했다. 금골1동에서 이 점포와 매대의 위치는 확인되지 않았다. 간판, 소품과 등장인물의 동작은 게임을 위해 만들었다.
+
+The street and district follow OpenStreetMap. Figure 6 of the 38 North article shows the change from smaller houses to longer blocks. The thirteen building placements, façade details, thresholds and hours are interpretations. Shop contents, stall fabric and work clothing draw on photos from other cities. Only original geometry and procedural textures ship with the game.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane

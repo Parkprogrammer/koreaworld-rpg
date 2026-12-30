@@ -160,3 +160,59 @@ test('invalid column widths are rejected before worker initialization', async ()
   const routes = [{ stops: Uint32Array.of(2, 4, 0), departures: [360] }];
   await assert.rejects(capture({ stops, routes }), /Invalid regional route/);
 });
+
+test('busy service days transfer once, preserve provenance and leave fallback runs attached', async () => {
+  const stops = [point, point];
+  const departures = Array.from({ length: 80 }, (_, i) => 360 + i * 5);
+  const yesterday = [360, 380, 380, 370, 400, 411, 420, 430, 440, 450, 460, 470, 480, 490, 500, 2879];
+  const routes = [
+    { stops: [1, 0], departures, previousDepartures: yesterday, previousEstimated: true, offsets: [0, 3] },
+    { stops: [1, 0], departures: yesterday, previousDepartures: yesterday, offsets: [0, 4] }
+  ];
+  const { routes: [a, b] } = await capture({ stops, routes });
+  assert.ok(a.departures instanceof Uint16Array);
+  assert.equal(a.departures.buffer, a.previousDepartures.buffer);
+  assert.equal(a.departures.buffer, b.departures.buffer);
+  assert.equal(a.departures.buffer.byteLength, 2 * (80 + 16 + 16));
+  assert.equal(b.previousDepartures, undefined);
+  assert.deepEqual([...a.departures], departures);
+  assert.deepEqual([...a.previousDepartures], yesterday);
+  assert.equal(a.previousEstimated, true);
+  const positions = Float64Array.of(36, 127, 36, 127);
+  const remote = createPlanner({ stops: { length: 2, positions }, routes: [a, b] });
+  const local = createPlanner({ stops, routes });
+  for (const t of [0, 359, 360, 370, 755, 1400]) {
+    assert.deepEqual(remote.board(1, t), local.board(1, t));
+    assert.deepEqual(remote.plan(1, 0, t), local.plan(1, 0, t));
+  }
+  assert.throws(() => createPlanner({ stops, routes: [a] }), RangeError);
+  a.departures[0] = 2880;
+  assert.throws(() => createPlanner({ stops: { length: 2, positions }, routes: [a] }), RangeError);
+  assert.equal(departures[0], 360);
+});
+
+test('repeated local runs transfer calls once without sharing departures or intersecting branches', async () => {
+  const stops = Array(5).fill(point);
+  const routes = [
+    { stops: [4, 1, 2, 0], departures: [360], offsets: [0, 1, 2, 4] },
+    { stops: [4, 1, 2, 0], departures: [400], offsets: [0, 2, 4, 6] },
+    { stops: [4, 3, 2, 0], departures: [420], offsets: [0, 1, 3, 4] },
+    { stops: [4, 3, 2, 0], departures: [440], offsets: [0, 4, 5, 6] }
+  ];
+  const copy = await capture({ stops, routes });
+  const [a, b, c, d] = copy.routes;
+  assert.equal(a.stops.buffer.byteLength, 16);
+  assert.equal(a.stops, b.stops);
+  assert.equal(c.stops, d.stops);
+  assert.notEqual(a.stops.byteOffset, c.stops.byteOffset);
+  for (const [i, line] of copy.routes.entries()) {
+    assert.deepEqual([...line.stops], routes[i].stops);
+    assert.deepEqual(line.departures, routes[i].departures);
+    assert.deepEqual(line.offsets, routes[i].offsets);
+  }
+  const remote = createPlanner({ stops: { length: stops.length, positions: copy.positions }, routes: copy.routes });
+  const local = createPlanner({ stops, routes });
+  for (const time of [360, 361, 401, 421, 441]) {
+    assert.deepEqual(remote.plan(4, 0, time), local.plan(4, 0, time));
+  }
+});
