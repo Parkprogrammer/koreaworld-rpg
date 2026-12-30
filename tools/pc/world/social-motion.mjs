@@ -125,6 +125,7 @@ function solver(bank,rig,fitted) {
     // angle through the start of the transition to reviewing the shot.
     const opts={side:side<0?'L':'R',w:prior?1:w};
     if (name==='selfie') opts.arg={pair:true};
+    if (name==='map_point') opts.arg={age:t*2};
     if (prior) {
       // Solve both poses from the same step. A wave leans the spine,
       // which would otherwise displace the target of the reaching arm.
@@ -406,7 +407,7 @@ export function gestureBlock(frame,bank,rigs,readFit,devices,stance,flyers,skewe
     const action=actions[code-1];
     const ground=action==='pick_up',paper=action==='flyer',snack=action==='snack';
     const bow=action==='bow' || action==='bow_deep';
-    const bend=ground || bow || action==='lean_knees';
+    const bend=ground || bow || action==='lean_knees' || action==='reassure';
     const joined=values.length===11 && action==='reach';
     const local=action==='touch',rain=action==='umbrella';
     const prior=!local && values.length===10 && {name:action==='text'?'selfie':'wave',t:values[8],w:values[9]};

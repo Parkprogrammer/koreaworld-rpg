@@ -356,7 +356,8 @@ static void CheckStance(const std::string& Root,const Collection& Table,const Ko
     };
     const auto Rest=V.Transform(16).Origin;
     float Shallow=0,Deep=0;
-    for (const std::string Which:{"SmallBow","DeepBow","RestKnees","LeftLower","RightLower",
+    for (const std::string Which:{"ChildLower","ChildKneel","ChildRise",
+                                  "SmallBow","DeepBow","RestKnees","LeftLower","RightLower",
                                   "LeftPickup","RightPickup","LeftBusy","RightBusy","CatchOwner"})
     {
         const auto File=Read(Root+Which+".kxl");
@@ -367,6 +368,18 @@ static void CheckStance(const std::string& Root,const Collection& Table,const Ko
         if (Which=="CatchOwner") { assert(!Cue->Legs && Cue->Device);continue; }
         assert(Cue->Legs && Cue->FittedLegs);
         const float Drop=Rest.Z-Cue->Head().Origin.Z;
+        if (Which.rfind("Child",0)==0)
+        {
+            assert(!Cue->Device);
+            float Foot=0;
+            Fit.Move(Cue,[&](U32 I,Point D,Point) {
+                if (V.Point(false,16,I).Point.Z<4) Foot=std::max(Foot,std::sqrt(KoopLive::Dot(D,D)));
+            });
+            std::cout<<Which<<" cm lowered "<<Drop<<", shoe movement "<<Foot<<std::endl;
+            assert(Foot<.1f);
+            if (Which=="ChildKneel") assert(Drop>35 && Drop<60);
+            else assert(Drop>15 && Drop<32);
+        }
         if (Which=="SmallBow") Shallow=Drop;
         if (Which=="DeepBow") Deep=Drop;
         assert(Drop>1);

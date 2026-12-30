@@ -32,6 +32,10 @@ import { tungam } from '../../public/app-ext/north-world.js';
 import { insam } from '../../public/app-ext/north-world.js';
 import { kumgol } from '../../public/app-ext/north-world.js';
 import { chilbo } from '../../public/app-ext/north-world.js';
+import { kowon } from '../../public/app-ext/north-world.js';
+import { unhung } from '../../public/app-ext/north-world.js';
+import { myongsasimni } from '../../public/app-ext/north-world.js';
+import { songgok } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1525,6 +1529,10 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...insam,key:'insam'},
   {...kumgol,key:'kumgol'},
   {...chilbo,key:'chilbo'},
+  {...kowon,key:'kowon'},
+  {...unhung,key:'unhung'},
+  {...myongsasimni,key:'myongsasimni'},
+  {...songgok,key:'songgok'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -4951,30 +4959,203 @@ for(const p of heritage) {
   const {x,z}=chilbo,pos={x:241684.33802,z:-384639.02228};
   const name='KP Chilbo lodging',landing=[241661.57722,-384647.06812];
   assert.ok(!scene.getObjectByName(name));
+  const team='KP Chilbo volleyball',pad='KP Chilbo court';
+  const rad=chilbo.angle*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad);
+  const centre=[x-28.86*c-29.37*s,z+29.37*c-28.86*s];
   const pending=local.prime(x,z,collider);
   await local.prime(0,0,collider);
   await pending;
   assert.ok(!scene.getObjectByName(name));
+  assert.ok(!scene.getObjectByName(pad)&&!scene.getObjectByName(team));
   const saved=displayHour;
   for(const hour of [11,13]){
     displayHour=hour;
     await local.prime(x,z,collider);
     local.update(pos,new Map(),collider,()=>({k:'summer'}));
     const row=scene.getObjectByName(name);
-    assert.ok(row);
+    const match=scene.getObjectByName(team),court=scene.getObjectByName(pad);
+    local.vehicles.frame(310,pos);
+    assert.ok(row&&match.visible&&court);
+    assert.ok(Math.abs(local.deck(...centre)-chilbo.y+.527)<.02);
     const summer=row.geometry.drawRange.count;
     assert.ok(Math.abs(local.deck(...landing)-7.81)<.016);
     displayHour=22;
     local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(710,pos);
+    assert.ok(!match.visible);
     assert.ok(row.geometry.drawRange.count<summer);
     assert.ok(row.material.emissiveIntensity>.4);
     await local.prime(0,0,collider);
     assert.ok(!row.parent&&!scene.getObjectByName(name));
     assert.equal(local.deck(...landing),undefined);
+    assert.ok(!match.parent&&!court.parent);
+    assert.equal(local.deck(...centre),undefined);
   }
   displayHour=saved;
 }
 
+// Kowon. Turn away during loading and verify both return visits.
+{
+  const {x,z}=kowon,pos={x:23650.72622,z:-207929.21172};
+  const name='KP Kowon shops',landing=[23636.43656,-207936.73734];
+  const cart='KP Kowon vendor',yard='KP Kowon courtyard';
+  const r=kowon.angle*Math.PI/180;
+  const gate=[x-.4*Math.cos(r)+32.541*Math.sin(r),z-.4*Math.sin(r)-32.541*Math.cos(r)];
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(yard));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  assert.ok(!scene.getObjectByName(yard));
+  const saved=displayHour;
+  for(const hour of [11,13]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    const row=scene.getObjectByName(name);
+    const server=scene.getObjectByName(cart),court=scene.getObjectByName(yard);
+    local.vehicles.frame(322,pos);
+    assert.ok(row&&server.visible&&court);
+    assert.ok(Math.abs(local.deck(...gate)-kowon.y-.016)<.006);
+    const summer=row.geometry.drawRange.count;
+    assert.ok(Math.abs(local.deck(...landing)-4.791)<.016);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(912,pos);
+    assert.ok(!server.visible);
+    assert.ok(row.geometry.drawRange.count<summer);
+    assert.ok(row.material.emissiveIntensity>.4);
+    await local.prime(0,0,collider);
+    assert.ok(!row.parent&&!scene.getObjectByName(name));
+    assert.equal(local.deck(...landing),undefined);
+    assert.ok(!server.parent&&!court.parent);
+    assert.equal(local.deck(...gate),undefined);
+  }
+  displayHour=saved;
+}
+
+// Unhung. Turn away during loading and verify both return visits.
+{
+  const {x,z}=unhung,pos={x:-99369.25137,z:-198304.89632};
+  const name='KP Unhung nursery',landing=[x,z];
+  const stock='KP Unhung stock',actor='KP Unhung attendant';
+  const r=unhung.angle*Math.PI/180;
+  const path=[x+260*Math.cos(r)-40*Math.sin(r),z+260*Math.sin(r)+40*Math.cos(r)];
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(stock));
+  const pending=local.prime(pos.x,pos.z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  assert.ok(!scene.getObjectByName(stock));
+  const saved=displayHour;
+  for(const hour of [11,13]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    assert.ok(scene.getObjectByName(name)&&!scene.getObjectByName(stock));
+    await local.prime(pos.x,pos.z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    const row=scene.getObjectByName(name);
+    const yard=scene.getObjectByName(stock),worker=scene.getObjectByName(actor);
+    local.vehicles.frame(3278,pos);
+    assert.ok(row&&yard&&worker.visible);
+    assert.ok(Math.abs(local.deck(...path)-55.939)<.009);
+    const summer=row.geometry.drawRange.count;
+    assert.ok(Math.abs(local.deck(...landing)-60.718)<.016);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(3916,pos);
+    assert.ok(!worker.visible&&yard.geometry.drawRange.count<yard.geometry.index.count);
+    assert.ok(row.geometry.drawRange.count<summer);
+    assert.ok(row.material.emissiveIntensity>.4);
+    await local.prime(0,0,collider);
+    assert.ok(!row.parent&&!scene.getObjectByName(name));
+    assert.equal(local.deck(...landing),undefined);
+    assert.ok(!worker.parent&&!yard.parent);
+    assert.equal(local.deck(...path),undefined);
+  }
+  displayHour=saved;
+}
+
+// Myongsasimni. Lighting presets may change the hall lights, but
+// the entrance clock and the concourse board follow game time.
+{
+  const {x,z}=myongsasimni,pos={x:44641.52166,z:-175999.33438};
+  const name='KP Myongsasimni concourse',game=globalThis.__game;
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour,env=game.env;
+  try{
+    for(const start of [11,13]){
+      displayHour=start;
+      await local.prime(x,z,collider);
+      const update=k=>local.update(pos,new Map(),collider,()=>({k}));
+      update('summer');
+      const row=scene.getObjectByName(name);
+      assert.ok(row&&Math.abs(local.deck(x,z)-1.663)<.016);
+      const g=row.geometry,attr=g.attributes;
+      const full=g.drawRange.count;
+      const light=row.material.emissiveIntensity;
+      const version=[attr.position.version,attr.uv.version];
+      game.env={pinnedTod:'night'};update('bare');
+      assert.ok(g.drawRange.count<full&&row.material.emissiveIntensity>light);
+      assert.deepEqual([attr.position.version,attr.uv.version],version);
+      game.env={pinnedTod:'noon'};displayHour=19.25;
+      update('summer');
+      assert.equal(row.material.emissiveIntensity,light);
+      assert.deepEqual([attr.position.version,attr.uv.version],version.map(v=>v+1));
+      await local.prime(0,0,collider);
+      assert.ok(!row.parent&&!scene.getObjectByName(name));
+      assert.equal(local.deck(x,z),undefined);
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
+    displayHour=saved;
+  }
+}
+// Songgok. The season affects fruit, workers and truck load.
+// Time of day and wet weather affect the workers alone.
+{
+  const {x,z}=songgok,pos={x:-177197.10597,z:-94384.09938};
+  const name='KP Songgok orchard',game=globalThis.__game;
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour,env=game.env,weather=game.weather;
+  try{
+    for(const start of [9,15]){
+      displayHour=start;
+      game.env=undefined;game.weather={mode:'clear'};
+      await local.prime(x,z,collider);
+      function update(k){
+        local.update(pos,new Map(),collider,()=>({k}));
+        local.vehicles.frame(280,pos);
+      }
+      update('autumn');
+      const row=scene.getObjectByName(name),crew=scene.getObjectByName('KP Songgok sorters');
+      assert.ok(row&&crew.visible);
+      const g=row.geometry,uv=g.attributes.uv;
+      const fall=uv.array.slice(),v=uv.version;
+      assert.equal(g.drawRange.count,g.index.count);
+      game.weather={mode:'rain'};update('autumn');
+      assert.ok(!crew.visible&&g.drawRange.count===g.index.count);
+      game.weather={mode:'clear'};update('spring');
+      assert.ok(!crew.visible&&g.drawRange.count<g.index.count);
+      assert.equal(uv.version,v+1);
+      update('bare');update('autumn');
+      assert.ok(crew.visible);
+      assert.deepEqual(uv.array,fall);
+      await local.prime(0,0,collider);
+      assert.ok(!row.parent&&!crew.parent&&!scene.getObjectByName(name));
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
+    if(weather===undefined)delete game.weather;else game.weather=weather;
+    displayHour=saved;
+  }
+}
 // Tanchon station. Unload while the apron module is in flight, then
 // come back twice. The hall, plank crossing and stairs share one datum.
 {

@@ -25,6 +25,27 @@ for (const [c, want, drawn] of [
   [citizen({ smk: 1 }), 'cigarette.L', 0], [citizen({ snack: 3 }), 'skewer.R', 0], [citizen({ activity: 'dog_walk', gaitMode: 1 }), 'leash.L', 0], [citizen({ ...seat, sph: true }), 'phone.R', 0], [citizen({ ...seat, spoon: { lift: 0 } }), 'spoon.R', 0],
 ]) { const r = live(c); assert.equal(r.first, want); assert.equal(r.h.drawn, drawn, want); for (const n of ['strl', 'trl', 'sbg', 'smk', 'snack', 'sph', 'spoon', 'carry', 'soloCanopy', 'ws', 'activity']) c[n] = null; assert.equal(r.run(1.2), '', `${want} is not put away`); }
 
+// The map hand stays on the screen while the free hand points. The
+// simulation can be halfway through the exchange at the first draw.
+for (const side of ['L', 'R']) {
+  const other = side === 'L' ? 'R' : 'L', arg = {age:0};
+  const c = citizen({ st: { scene:'way' }, act:{ name:'map_point', hold:true, two:true, side, arg } });
+  const r = live(c);
+  for (const age of [1, 3, 5, 8.5]) {
+    arg.age = age;
+    assert.equal(r.run(.3), 'phone.' + side);
+    const hands = new Map();
+    let look;
+    GESTURES.map_point.run({side,other,arg,hand:(s,o)=>hands.set(s,o),head:(x,y)=>{look=y;}}, .2);
+    if (age===1 || age===8.5) assert.ok((side==='L'?look:-look)>.32);
+    else assert.equal(Math.abs(look),0);
+    assert.equal(hands.get(side).hand,'phone');
+    assert.equal(hands.get(other).k,age===3 ? 1 : 0);
+  }
+  c.act = null;
+  assert.equal(r.run(.7),'');
+}
+
 // Use the same phone when a pair lowers it to see their selfie. The
 // preview needs a second hand even if the left one holds the device.
 for (const side of ['L', 'R']) {

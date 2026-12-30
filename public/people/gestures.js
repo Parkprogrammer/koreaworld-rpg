@@ -38,6 +38,7 @@ function holdShaft(o) {
 const pulse = (t, at, len) => { const x = (t - at) / len; return x <= 0 || x >= 1 ? 0 : sin(PI * x) ** 2; };          // one soft push
 const hold = (t, from, to, ease = .35) => smooth((t - from) / ease) * smooth((to - t) / ease);
 const IN = [-1, 0, 0], OUT = [1, 0, 0], DOWN = [0, -1, 0], UP = [0, 1, 0], AHEAD = [0, 0, 1], BACK = [0, 0, -1];
+const point = (o, s, k = 1) => o.hand(s, { off: [.06, -.03, .98], palm: [-.35, -.95, 0], fingers: [.02, .02, 1], pole: [.6, -1, -.1], hand: 'point', k });
 const both = (o, f) => { f('L', 1); f('R', -1); };
 
 // where a hose runs in the space of whoever holds it: the pistol grip, the mouth of the nozzle, the hose under the arm, and the hands of the second
@@ -84,6 +85,15 @@ const LIST = {
   cover_head: [0, (o, t) => { const y = .008 * sin(t * 17); o.arg?.sit ? crouch(o, onSeat(o) ? 0 : 1, .30) : crouch(o, .80, .72); o.shoulders(.22); o.head(.42); if (!o.arg?.none) both(o, (s, k) => (!o.arg?.one || s === o.side) && o.hand(s, { at: 'nape', off: [.030 + (k > 0 ? 0 : .012), .055 + y + (k > 0 ? .012 : 0), .010], palm: [-.35, -.35, .85], fingers: [-.85, .35, -.30], pole: [.75, -.25, .85], hand: 'flat', via: 'palm' })); o.mood({ blink: .75, sad: .5, open: .15 }); }, { ease: .2 }],
   // both palms out to people who fight, pressing down a little: leave off. arg.one: the other hand is full
   calm_down: [0, (o, t) => { const k = .5 + .5 * sin(t * 5.2); o.spine(.07); o.head(.03); if (!o.arg?.none) both(o, (s, z) => (!o.arg?.one || s === o.side) && o.hand(s, { off: [.05, -.10 - .07 * k, .74 + .03 * z * sin(t * 2.6)], palm: [-.1, -.35, .9], fingers: [0, .95, .3], pole: [.7, -1, 0] })); }],
+  // Come down to the child's eye level. One palm stays open short of
+  // the child and the other hand rests on the bent knee.
+  reassure: [0, (o, t) => {
+    const up = smooth((t - .35) / .55), lift = .035 * up * sin(t * 3.1);
+    crouch(o, .81, .20); o.head(-.07 + .05 * sin(t * 3));
+    o.hand(o.side, { off: [-.12, -.28 + .12 * up + lift, .38 + .11 * up], palm: [-.35, .85, .3], fingers: [-.45, .1, .85], pole: [.8, -.6, -.35], hand: 'loose' });
+    o.hand(o.other, { at: 'knee', off: [-.06, .05, .10], palm: [-.25, -.9, -.1], fingers: [-.3, -.3, .9], pole: [1, -.55, -.25], hand: 'loose' });
+    o.mood({ sad: .2, brows: .35, talk: .42 });
+  }, { ease: .55 }],
   by_fallen: [0, (o, t) => { crouch(o, 1.0, .62); o.head(.12 + .05 * sin(t * 1.4), .10 * sin(t * .8)); const pat = .02 * max(0, sin(t * 5)) * max(0, sin(t * .9)); o.hand(o.side, { off: [-.22, -.62 + pat, .74], palm: [0, -1, .1], fingers: [-.25, -.35, .9], pole: [.8, -.4, -.4], hand: 'flat' }); o.hand(o.other, { off: [-.08, -.66, .52], palm: [-.2, -1, 0], fingers: [-.2, -.35, .9], pole: [.9, -.3, -.4], hand: 'loose' }); o.mood({ sad: .35, brows: .4, talk: .5 }); }, { ease: .5 }],
 
   // ---- getting into and out of a car, timed by whoever moves the body. arg.k: 1 on the seat, 0 on their feet beside it.
@@ -117,7 +127,14 @@ const LIST = {
   tears: [2.8, (o, t) => { const k = hold(t, 0, 2.7, .35), c = pulse(t, .6, .25) + pulse(t, 1.2, .25) + pulse(t, 1.9, .3); o.spine(.10 * k + .05 * c); o.shoulders(.05 * k + .06 * c); o.head(.26 * k - .05 * c); both(o, s => o.hand(s, { at: 'brow', off: [.026, -.040 + .010 * sin(t * 7 + (s === 'L' ? 1.6 : 0)), .034], palm: [-.35, .10, -1], fingers: [-.55, .75, -.2], pole: [.8, -1, .1], hand: 'fist', via: 'grip' })); o.mood({ brows: .7 * k, blink: .85 * k, open: .25 * k + .25 * c }); }],
   surprise: [2.2, (o, t) => { const k = hold(t, 0, 2.0, .2); o.spine(-.08 * k); o.shoulders(.10 * k); o.head(-.06 * k); both(o, s => o.hand(s, { at: 'cheek', off: [.030, -.020, .020], palm: [-1, .05, -.35], fingers: [-.10, 1, -.05], pole: [.7, -1, .1], hand: 'flat', via: 'palm' })); o.mood({ brows: .9 * k, open: .45 * k, round: .3 * k }); }, { ease: .16 }],
   dance: [4.8, (o, t) => { const b = t * 2 * PI * 1.05, sway = sin(b), dip = .5 - .5 * cos(b * 2); o.hips(.055 * sway * o.scale, -.05 * dip * o.scale, 0); o.spine(.03, .16 * sway, -.09 * sway); o.head(.05 * dip, -.10 * sway, .07 * sway); both(o, (s, k) => { const u = .5 + .5 * k * sway; o.hand(s, { off: [.10 + .10 * u, -.42 + .62 * u, .42 - .12 * u], palm: [-.5, 0, 1 * u - .3], fingers: [-.1, .4 + .6 * u, .8 - .6 * u], pole: [.9, -.8, -.2], hand: 'loose' }); }); o.mood({ smile: .7 }); }, { ease: .4 }],
-  point: [2.2, (o) => { const a = o.arg?.yaw || 0; o.hand(o.side, { off: [.06, -.03, .98], palm: [-.35, -.95, 0], fingers: [.02, .02, 1], pole: [.6, -1, -.1], hand: 'point' }); }],
+  point: [2.2, o => point(o, o.side)],
+  map_point: [0, (o, t) => {
+    t = o.arg?.age ?? t;
+    const up = hold(t, 1.2, 8.1, .55);
+    o.hand(o.side, { off: [.19, -.27 - up * .18, .56 - up * .09], palm: [.23, .62, -.78], fingers: [-.31, .74, .60], pole: [.35, -1, -.2], hand: 'phone' });
+    point(o, o.other, hold(t, 1.95, 4.15, .45));
+    o.head(.36 * (1 - up), (o.side === 'L' ? .54 : -.54) * (1 - up));
+  }, { need: 'phone' }],
   give: [1.9, (o) => { o.hand(o.side, { off: [-.16, -.22, .78], palm: [-.25, .95, 0], fingers: [-.05, .10, 1], pole: [.4, -1, -.3], hand: 'loose' }); o.hand(o.other, { at: '~forearm', off: [.02, -.035, .0], palm: [-.3, 1, .1], fingers: [-1, .1, .35], pole: [.6, -1, -.2], hand: 'flat' }); o.spine(.12); o.head(.05); o.mood({ smile: .25 }); }],
   take: [1.9, (o) => { both(o, s => o.hand(s, { off: [-.23, -.24, .74], palm: [-.35, .92, -.1], fingers: [-.12, .15, 1], pole: [.45, -1, -.3], hand: 'cup' })); o.spine(.12); o.head(.08); o.mood({ smile: .25 }); }],
   high_five: [1.3, (o, t) => { o.hand(o.side, { off: [-.05, .42 + .06 * pulse(t, .5, .3), .62 + .10 * pulse(t, .5, .3)], palm: AHEAD, fingers: [0, 1, 0], pole: [.7, -1, 0], hand: 'palm' }); o.mood({ smile: .6 }); }],

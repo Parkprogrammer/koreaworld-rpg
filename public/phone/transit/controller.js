@@ -229,7 +229,7 @@ export function createRegional(ui) {
     try {
       const { connections, nearbyConnections } = await import('./connections.js');
       if (state.pack?.stops[state.origin] !== stop || state.screen !== 'loading') return;
-      state.links = nearbyConnections(stop, connections(toXZ, state.pack.hubs));
+      state.links = nearbyConnections(stop, connections(toXZ, state.pack.hubs, stop));
       show('interchange');
     } catch {
       if (state.pack?.stops[state.origin] === stop) show('error');
@@ -248,6 +248,13 @@ export function createRegional(ui) {
   }
   function extend() {
     state.extended = true;
+    // Keep the confirmed exit and ticket intact when the rider asks
+    // for more connections after missing the original bus.
+    const pending = state.pending;
+    if (state.transfer && pending && pending === sv.pendingRegional && !pending.extended) {
+      pending.extended = true;
+      save();
+    }
     return replan();
   }
   async function replan() {

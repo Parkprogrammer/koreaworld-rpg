@@ -1111,6 +1111,68 @@ Search for **Haechilbo homestay village**. A sign by the steps of the central bu
 
 The beds are bare in winter. Vegetables appear in spring and sunflowers follow in summer. In dry summer and autumn weather, some households put maize and peppers out to dry. A few windows glow from 6 pm to 6 am. The location, building dimensions and assignment of doors are estimates. [Maps and photographs](NORTH_PHOTOS.md#chilbo-courts)
 
+#### 마을 배구장 / Village volleyball court
+
+**해칠보 민박마을**에서 안내도를 바라보고 왼쪽 길을 따라가면 소나무 사이에 배구장이 있다. 게임에서는 겨울을 뺀 계절에 비나 눈이 오지 않으면 오전 9시부터 오후 5시까지 네 명씩 편을 나눠 배구를 한다. 관람하려면 물통을 놓아둔 벤치 쪽으로 가면 된다. 기기에서 동작 줄이기를 켜면 선수와 공이 멈춘다. [배구장 사진과 추정 범위](NORTH_PHOTOS.md#chilbo-volleyball)
+
+Face the **Haechilbo homestay village** sign and take the lane to the left. The benches with the drinks flasks overlook the court. In the game two teams of four play from 9 am to 5 pm outside winter, weather permitting. The system setting for reduced motion holds the players and ball still.
+
+### 고원읍 고원상점거리 (위치 추정) / Kowon shop street (approximate location)
+
+**고원읍 고원상점거리**에서 길가의 흰 밑동을 따라가면 옥색 벽에 팔각 창이 다섯 개 난 상점이 보인다. 양쪽으로 경사로가 있는 계단을 오르면 금색 글씨로 쓴 고원상점 간판이 있다. 서쪽 기둥 아래에는 국수집과 리발소가 있고 역 쪽으로 걸으면 새 장식을 올린 매대가 나온다.
+
+여름에는 녹색 잎이 무성하고 가을에는 단풍이 든다. 겨울에는 나뭇가지 사이로 지붕이 보인다. 저녁에 일부 창이 밝아진다. 건물 안이나 매대에서는 물건을 살 수 없다. 상점 위치와 층수는 추정이다. [사진과 배치 기준](NORTH_PHOTOS.md#kowon-shops)
+
+Search for **Kowon shop street**. Follow the whitewashed trees to a mint storefront with five octagonal windows and a gold sign above the steps. The noodle house and barbershop are under the arcade to the west. Walk east towards the station to find a closed kiosk with two birds on the roof.
+
+The trees turn gold in autumn and lose their leaves in winter. A few windows light up in the evening. These exteriors have no shopping interaction. Shop locations and floor counts are estimates. [Reference photographs and layout](NORTH_PHOTOS.md#kowon-shops)
+
+### 고원읍 놀이터와 음료 수레 / Kowon playground and drinks cart
+
+**고원읍 고원상점거리**에서 팔각 창이 있는 상점 오른쪽 골목으로 들어가면 세 줄 미끄럼틀과 그네가 보인다. 동네 아이들이 이용하는 놀이터를 본뜬 배경이다. 골목과 담장 안을 걸어 다닐 수 있다.
+
+국수집 앞 수레에는 체크무늬 상자가 두 개 있고 옆에 꽃무늬 가방이 걸려 있다. 판매원은 봄부터 가을까지 오전 9시부터 오후 6시 전까지 컵에 음료를 담는다. 비나 눈이 내리면 수레를 거둔다. 기기에서 동작 줄이기를 켜면 판매원의 동작이 멎는다. 구매 기능은 없다. [사진과 배치 기준](NORTH_PHOTOS.md#kowon-court)
+
+At **Kowon shop street**, take the passage to the right of the octagonal windows. Walk through the low fence to find a three-lane slide and two swings. The equipment is scenery.
+
+The cart outside the noodle house has two checked boxes and a red floral bag. A vendor serves drinks between 09:00 and 18:00 from spring through autumn, except during rain, storms or snow. Reduced motion holds the pose. There is no purchase interaction. [Photographs and placement](NORTH_PHOTOS.md#kowon-court)
+
+### 평성 운흥리 평안남도양묘장 (위치 추정) / South Phyongan Tree Nursery in Unhung-ri (approximate location)
+
+**평성 운흥리 평안남도양묘장**을 검색하면 둥근 건물 두 동과 그 사이의 현관이 보인다. 도로를 따라 안으로 들어가면 초록색 문이 두 개 달린 경기질생산장이 있다. 차광막을 씌운 온실 여덟 동은 길 양쪽으로 네 동씩 갈라진다. 그 맞은편에는 물을 대는 관과 낮은 턱으로 구획을 나눈 야외 묘목밭이 있다.
+
+가운데 갈림길에서 경사진 길로 올라가면 산기슭 건물 세 동을 볼 수 있다. 겨울과 눈 오는 날에는 흙이 드러난다. 건물과 온실은 외관만 보인다. [사진과 위성 영상](NORTH_PHOTOS.md#unhung-nursery)
+
+Search for **South Phyongan Tree Nursery in Unhung-ri**. Follow the road past the circular entrance buildings and the green doors of the substrate workshop. Two groups of four shade houses face the outdoor growing beds. Look for the irrigation pipes along the ends of the rows.
+
+At the crossing, take the uphill path to the three buildings on the high terrace. In winter and in snow, the seedlings give way to exposed soil. The buildings and greenhouses are exteriors. [Photographs and satellite imagery](NORTH_PHOTOS.md#unhung-nursery)
+
+### 운흥리 큰나무 재배장 / The large sapling beds in Unhung-ri
+
+**평성 운흥리 평안남도양묘장**에서 초록색 문 쪽으로 걸어가면 잎 모양 표지판이 보인다. 검은 화분 줄을 따라가다 가운데에서 옆길로 빠질 수 있다. 잎이 나는 계절의 맑은 낮에는 물을 주는 관리인을 볼 수 있다. 동작 줄이기를 켜면 관리인이 멈춘다. [참고 사진](NORTH_PHOTOS.md#unhung-stock)
+
+At **South Phyongan Tree Nursery in Unhung-ri**, walk towards the green doors and look for a leaf-shaped sign. Follow the black planters to a path across the middle of the beds. Look for the attendant watering a tree in dry weather during daylight in the growing season. Reduced motion holds the pose. [Photographs](NORTH_PHOTOS.md#unhung-stock)
+
+### 원산 명사십리역 / Myongsasimni Station, Wonsan
+
+**원산 명사십리역**을 검색하면 파란 시계탑과 역 이름이 보이는 광장에서 시작한다. 흰색 사선 기둥을 따라 가운데 차양으로 가면 매표창구와 대합실이 나온다. 양쪽 계단을 올라가면 접은 모양의 천장과 해안 그림을 가까이에서 볼 수 있다. 탑의 시곗바늘과 대합실 숫자판은 게임 시간을 가리킨다.
+
+대합실을 곧장 지나면 첫 승강장이다. 선로 사이의 섬식 승강장 두 곳과 철로는 같은 방향으로 뻗는다. 선로와 열차 운행은 기존대로 유지한다. [사진과 위성 영상](NORTH_PHOTOS.md#myongsasimni)
+
+Search for **Myongsasimni Station, Wonsan**. From the plaza, follow the white diagonal supports to the covered entrance. Inside, stairs by the ticket windows lead to two landings beneath a folded ceiling. The blue tower and the digital clock in the hall both show game time.
+
+Walk through the centre of the hall to the first platform. Two island platforms lie between the existing tracks. The station leaves the rail network and train service unchanged. [Reference photographs and satellite imagery](NORTH_PHOTOS.md#myongsasimni)
+
+### 과일군 송곡리 과수원 / Songgok-ri Orchard, Kwail County
+
+**과일군 송곡리 과수원**에서 낮은 상자와 높은 상자 사이를 지나면 농로가 나온다. 전깃줄을 따라 북쪽으로 걸어가면 나무 사이로 좌우를 가로지르는 길이 두 번 열린다. 봄에는 흰 꽃이 피고 여름에는 잎이 짙어진다. 수확철에는 나뭇가지와 상자에 사과가 보이고 파란 화물차에 짐이 실린다.
+
+수확철 오전 7시 30분부터 오후 5시 30분까지는 두 사람이 사과를 돌려 본다. 비나 눈이 내리거나 폭풍이 불면 자리를 비운다. 동작 줄이기 설정에서는 사과를 든 자세를 유지한다. [위치와 사진 자료](NORTH_PHOTOS.md#songgok)
+
+Search for **Songgok-ri Orchard, Kwail County**. Walk between the cases and turn up the farm lane. Follow the power line north to two breaks in the rows. White spring blossoms give way to green leaves. At harvest, apples appear among the branches and in the crates. A blue truck carries the load.
+
+Two workers sort apples between 7.30 am and 5.30 pm in the harvest season. They leave in rain, snow or storms. With reduced motion on, each holds an apple still. [Location and photographs](NORTH_PHOTOS.md#songgok)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.

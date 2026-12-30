@@ -15,6 +15,10 @@ const jangja=new URL('../../public/app-ext/north-jangja-mooring.js',import.meta.
 const onjong=new URL('../../public/app-ext/north-onjong-gables.js',import.meta.url).href;
 const insamHall=new URL('../../public/app-ext/north-insam-hall.js',import.meta.url).href;
 const chilboHall=new URL('../../public/app-ext/north-chilbo-hall.js',import.meta.url).href;
+const kowonBlock=new URL('../../public/app-ext/north-kowon-block.js',import.meta.url).href;
+const unhungBlock=new URL('../../public/app-ext/north-unhung-block.js',import.meta.url).href;
+const myongsasimniBlock=new URL('../../public/app-ext/north-myongsasimni-block.js',import.meta.url).href;
+const songgokBlock=new URL('../../public/app-ext/north-songgok-block.js',import.meta.url).href;
 const seafront=new Set(['497,-937','497,-936','498,-936']);
 export function facade(atlas,tx,tz) {
   if((tx===236 || tx===237) && tz===-940)return samjiyon;
@@ -22,6 +26,10 @@ export function facade(atlas,tx,tz) {
   if(tx===-28 && tz===-364)return onjong;
   if(tx===-72 && tz===-95)return insamHall;
   if(tx===483 && (tz===-770||tz===-769))return chilboHall;
+  if(tx===47 && tz===-416)return kowonBlock;
+  if((tx===-200||tx===-199)&&tz===-398)return unhungBlock;
+  if(tx===89&&tz===-352)return myongsasimniBlock;
+  if(tx===-355&&tz===-189)return songgokBlock;
   if(atlas.fronts.some(([x,z])=>x===tx && z===tz))return shops;
   if(tx===-225 && tz===-106)return haeju;
   if(tx===-201 && tz===-316)return jangchon;
