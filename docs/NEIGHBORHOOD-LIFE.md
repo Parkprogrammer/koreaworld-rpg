@@ -48,6 +48,14 @@ Two people may have reasons to return to the same place. Neither owes the other 
 
 ## Replay
 
+**하루가 바뀌면**
+
+같은 두 시민을 일주일간 매일 정오에 만나게 한다. 그날의 소식이 없어도 공유 서버의 시간으로 일별 감정을 계산한다. 같은 날에는 같은 조건으로 저장본을 불러와도 감정의 일별 변동분이 달라지지 않는다. 지난 폭우를 새 예보로 간주하지 않으며, 어제 시작한 대화의 답장이 늦게 도착해도 위로가 하루 늘지 않는다.
+
+**A change of day**
+
+In `tests/mind-long-ties.mjs`, two people meet at noon over seven days. Their daily affect follows the shared simulation clock even if there is no bulletin. Revisiting a profile or restoring its record does not reroll the day. Yesterday's rain does not enter today's calculation. A reply sent before midnight can arrive afterwards without extending relief. This requires no browser timer or population sweep.
+
 **은퇴 소식**. `tests/mind-work-choices.mjs`는 같은 성인에게 현재 직업을 알 수 없는 경우와 은퇴를 확인한 경우를 따로 입력한다. 짧은 인사가 끝나도 아직 질문이 남는다. 충분히 대화한 뒤에만 계획이 달라진다. 기존 인구 모형이 자동으로 은퇴 시기를 정한다는 뜻은 아니다.
 
 **Retirement news**. `tests/mind-work-choices.mjs` supplies an explicit retirement observation and compares it with missing employment details. A short greeting leaves the question open. The plan changes only after a conversation. The fixture supplies the transition. It does not model when workers retire.
@@ -78,7 +86,7 @@ The first `check_neighborhood.py` command compares identical synthetic populatio
 
 The second command pairs two policy runs per seed on a larger synthetic population of 96,000 at lunchtime. Both observe the same people and the same stops on days 21 to 27, counted from day zero. On day 28 the control refreshes both halves of the panel. The other arm refreshes only one half, with the same draw for that half. Among the pairs that spoke before the change (`beforePairs`), `across` counts those seen speaking again on days 28 to 34. A missed observation does not show that the relationship ended.
 
-The third command watches the 24,000-person neighbourhood for 84 days per seed. `friendsFourWeeksLater` requires a mutual friendship at least 28 days old. Check both memories **before and after** each return conversation. Restart the count if either friendship lapsed. `talkedAfterAvoidance` requires a subsequent conversation where both still remembered each other and neither avoided the other afterwards. `friendsAfterAvoidance` requires mutual friendship after such a conversation. `triosOnMultipleDays` counts the same people gathering on separate days, regardless of who invited them. `triosWithCatchup` counts distinct groups where at least one member could later tell the player about speaking again with one of the other two. The observer checks both speakers at the time of that conversation.
+The third command watches the 24,000-person neighbourhood for 84 days per seed. `friendsFourWeeksLater` requires a mutual friendship at least 28 days old. Check both memories **before and after** each return conversation. Restart the count if either friendship lapsed. `metAfterAvoidance` includes a new exchange even if the pair argued again. Both must still remember each other. `talkedAfterAvoidance` requires a subsequent conversation where both still remembered each other and neither avoided the other afterwards. `friendsAfterAvoidance` requires mutual friendship at the end of that or a later conversation, before either person forgets the other. `triosOnMultipleDays` counts the same people gathering on separate days, regardless of who invited them. `triosWithCatchup` counts distinct groups where at least one member could later tell the player about speaking again with one of the other two. The observer checks both speakers at the time of that conversation.
 
 `repeated` counts pairs observed talking on different days. `everMutualFriends` and `everAvoided` count pairs that crossed a threshold at least once. `asked` counts people who formed an intention to ask. `sought` and `compared` count people who began a search and a comparison respectively. `stayed` and `pursuing` count distinct people who showed each preference after the comparison interval. A person may reconsider. `circles` counts distinct trios. `gatherings` counts all breaks together, including `reunions` where the introducer remembers that particular group. A group can form without ever reuniting. The driver runs local NumPy plans and the JS mind service in memory. It does not measure a GPU, frame rate, live server throughput or player enjoyment.
 
@@ -117,19 +125,20 @@ These 84-day runs start from the same three neighbourhood populations as the sho
 | 관찰 결과 / Observation | Seed 3 | Seed 21 | Seed 42 | 합계 / Total |
 | --- | ---: | ---: | ---: | ---: |
 | 여러 날 대화한 쌍 / Pairs on multiple days | 765 | 701 | 702 | 2,168 |
-| 서로 친구로 여긴 쌍 / Ever mutual friends | 116 | 104 | 107 | 327 |
-| 4주 뒤 대화 전에도 친구였던 쌍 / Still friends before speaking after four weeks | 27 | 19 | 24 | 70 |
-| 한쪽 이상이 거리를 둔 쌍 / Avoidance on either side | 8 | 5 | 5 | 18 |
-| 서로를 잊기 전에 다시 대화한 쌍 / Resumed talking before either forgot | 5 | 4 | 1 | 10 |
-| 그 뒤 서로 친구가 된 쌍 / Mutual friends after resuming | 5 | 0 | 0 | 5 |
+| 서로 친구로 여긴 쌍 / Ever mutual friends | 116 | 105 | 109 | 330 |
+| 4주 뒤 대화 전에도 친구였던 쌍 / Still friends before speaking after four weeks | 29 | 20 | 24 | 73 |
+| 한쪽 이상이 거리를 둔 쌍 / Avoidance on either side | 8 | 4 | 3 | 15 |
+| 갈등 뒤 서로 기억한 채 다시 대화한 쌍 / Spoke again while both remembered | 3 | 3 | 0 | 6 |
+| 대화를 마치고 둘 다 거리를 두지 않은 쌍 / Neither avoided the other after talking | 2 | 0 | 0 | 2 |
+| 기억이 이어지는 동안 서로 친구가 된 쌍 / Mutual friends before either forgot | 2 | 0 | 0 | 2 |
 | 세 사람 모임 / Distinct trios | 3 | 1 | 3 | 7 |
 | 이후 두 사람이 다시 대화하고 이를 언급할 수 있었던 모임 / Trios with a later two-person catch-up | 3 | 0 | 1 | 4 |
 | 다른 날 다시 모인 세 사람 / Trios seen together on multiple days | 0 | 0 | 0 | 0 |
 
-재회한 날 대화를 시작하기 **전과 후**를 모두 확인했다. 한쪽이라도 친구로 여기지 않았다면 4주 계산을 처음부터 다시 한다. 한때 거리를 뒀던 두 사람이 다시 만났더라도 어느 한쪽이 상대를 잊었다면 대화 재개로 세지 않는다. 친구가 된 5쌍이 갈등 전에도 친구 사이였는지는 이 집계로 알 수 없다. 관측되지 않은 사람의 관계를 추정하지 않는다.
+재회한 날 대화를 시작하기 **전과 후**를 모두 확인했다. 한쪽이라도 친구로 여기지 않았다면 4주 계산을 처음부터 다시 한다. 한때 거리를 뒀던 두 사람이 다시 만났더라도 어느 한쪽이 상대를 잊었다면 대화 재개로 세지 않는다. 6쌍은 상대를 기억한 채 다시 말했고, 그중 2쌍은 대화가 끝난 뒤에 둘 다 더 이상 상대를 피하지 않았다. 이 두 쌍이 갈등 전에도 친구였는지는 알 수 없다. 관측되지 않은 사람의 관계를 추정하지 않는다.
 
-The four-week count resets if either person no longer considers the other a friend before or after an exchange. A later friendship does not imply the two people were friends before the disagreement. We cannot infer relationship outcomes outside these observations.
+The four-week count resets if either person no longer considers the other a friend before or after an exchange. Of the six pairs that spoke again, two ended a conversation with neither side avoiding the other. A later friendship does not imply the two people were friends before the disagreement. We cannot infer relationship outcomes outside these observations.
 
-직종을 다시 물어볼 생각을 한 37명 중 16명이 탐색을 시작했고, 12명이 여유 시간에 조건을 비교했다. 11명은 탐색을 이어갔고 1명은 현직을 택했다. 마지막 사람은 친구의 조언을 두 번 더 듣고 서비스직에 관심이 커졌지만, 직접 따져 보니 직종을 바꿀 만큼 이득이 크지 않았다. 세 사람의 재회는 조건을 지정한 별도 검사에서만 확인했다.
+직종을 다시 물어볼 생각을 한 36명 중 16명이 탐색을 시작했고, 12명이 여유 시간에 조건을 비교했다. 11명은 탐색을 이어갔고 1명은 현직을 택했다. 세 사람의 재회는 조건을 지정한 별도 검사에서만 확인했다.
 
-Of 37 workers who considered asking about another occupation, 16 started looking and 12 compared options during free time. Eleven kept looking and one chose to stay. Two more exchanges with a friend made service work more appealing to that worker. When they compared the options, they found too little benefit to switch fields. A second gathering of the same three people occurred only in controlled checks.
+Of 36 workers who considered asking about another occupation, 16 started looking and 12 compared options during free time. Eleven kept looking and one chose to stay. A second gathering of the same three people occurred only in controlled checks.
