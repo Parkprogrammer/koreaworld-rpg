@@ -44,6 +44,12 @@ Without a depth buffer, the screen reflection uses the estimated distance to the
 
 The bank profiles, tree positions, rail dimensions and colours are estimates. The photos span different years. The game does not include any image pixels from these sources.
 
+## 올림픽대로 지하차도 / Olympic-daero underpass
+
+서래2교 남쪽 지하차도 양쪽에서 진입로가 지상 도로와 만난다. 지상 도로가 잘리는 경계의 여유분만큼 마지막 구간을 늘린다. 끝 10 m에서 지상 도로의 포장 두께를 따라 높이를 맞춘다. 서쪽은 원래 지형에서 중앙과 양쪽이 최대 약 60 cm 차이 난다. 중앙의 종단 경사를 길 가장자리까지 연장하고 도로 밖에서 원래 지형으로 되돌린다. 이 높이와 접속부 폭은 게임 지형에 맞춘 추정치다.
+
+On each approach the final span reaches past the cut in the ground road. The last 10 m rise to meet the asphalt layer. At the west end the source terrain drops roughly 60 cm to either side of the centre strip. The metre grid carries the longitudinal grade across the road and blends into the original ground outside it. The joins and elevations are estimates for this terrain.
+
 ## 사진과 지도 / References
 
 - [서울연구원 전경 / Seoul Institute overview](https://data.si.re.kr/photo/06O02707Da22000), [다리와 수목 / Bridge approaches](https://data.si.re.kr/photo/06O02704Da22000)
@@ -69,6 +75,7 @@ node scripts/fit-seorae.mjs --check "$bank"
 node scripts/build-han-bank.mjs --check
 node scripts/build-bank-heights.mjs --check
 node tests/han-banks.mjs
+node tests/han-bank-clearance.mjs
 node tests/sights-banpo.mjs
 node tests/han-reflections.mjs
 node tests/han-bank-survey.mjs

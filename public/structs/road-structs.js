@@ -1506,6 +1506,19 @@ const jamsuStub = P => near(P[0],1802.1,6211.3) && near(P.at(-1),1824.3,6272.1) 
   near(P[0],1861.3,6363.3) && near(P.at(-1),1886.6,6430.4);
 const ichonPortal = p => near(p,-959.7,5187) || near(p,-1037.4,5153.7);
 
+// At Seorae the surface road stops half a metre short (onPart).
+// Meet its raised asphalt by extending the last span of the cut.
+// Blend the 12 cm freeway overlay over the last five 2 m spans.
+function seoraeEnd(Q, H, ht) {
+  const i = Q.length - 1, p = Q[i];
+  if (!near(p,1000,6669.4) && !near(p,606.2,6840.8)) return;
+  const [dx, dz] = dir(Q[i - 1], p);
+  const rise = ht(...p) + .12 - H[i];
+  for (let j = 0; j < 5; j++) H[i - j] += rise * (1 - j / 5);
+  p[0] += dx * .65;
+  p[1] += dz * .65;
+}
+
 // Road pieces of this chunk inside a tunnel outside Seoul (korea-tunnels.js cutBores), taken out of the ground roads by
 // f.curve. The bores themselves come with the chunk: they are cut and levelled on the page, where the DEM is.
 let bored = [], mouths = [], noTree = null, level = null, footways = null;
@@ -1763,7 +1776,9 @@ function build(items, ch, [B, ways], rg, overpass) {
         // 지하차도 진입로: 판 노면(아스팔트, 차선), 양쪽 옹벽과 땅 위 1 m 방호벽
         if (!inCh(P[0])) continue;
         // 우면산 북단은 일직선의 일정 경사 160 m. 옹벽 윗면만 10 m 지형 격자에 맞춘다.
-        const [Q, H] = dense(P, Y, um && P[0][1]<9460 ? 10 : 2), G = Q.map(p => ht(...p)), top = H.map((y, i) => G[i] + 1 - y), gl = H.map((y, i) => G[i] - .3 - y);
+        const [Q, H] = dense(P, Y, um && P[0][1]<9460 ? 10 : 2);
+        seoraeEnd(Q, H, ht);
+        const G = Q.map(p => ht(...p)), top = H.map((y, i) => G[i] + 1 - y), gl = H.map((y, i) => G[i] - .3 - y);
         const ichon=ichonPortal(P[0]);
         if (ichon && P[0][0]<-1000) {
           // 서쪽은 지상 차도 마스크의 여백까지 진입로 포장을 잇는다.

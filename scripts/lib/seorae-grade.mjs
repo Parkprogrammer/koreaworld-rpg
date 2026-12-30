@@ -245,6 +245,21 @@ function finishPaths(banks, paths) {
   }
 }
 
+// The metre DEM rides on the centre strip of the west approach but
+// drops by 60 cm at its edges. Carry that longitudinal grade across
+// the road where the cut opens, then blend back into both banks.
+const westRun = Math.hypot(106.2, 23.7);
+function outlet(before, x, z, y) {
+  const a = 606.2 - x, b = z - 6840.8;
+  const t = (106.2 * a + 23.7 * b) / westRun;
+  const d = Math.abs(106.2 * b - 23.7 * a) / westRun;
+  const blend = fade((d - 11) / 5) * fade(max((-t - 3) / 10, (t - 18) / 10));
+  if (!blend) return y;
+  const centre = before(606.2 - 106.2 * t / westRun, 6840.8 + 23.7 * t / westRun);
+  assert(Number.isFinite(centre));
+  return y + blend * (centre - y);
+}
+
 export function gradeSeorae(banks) {
   const { island, paths } = readPaths();
   const cycles = paths.filter(p => Math.abs(p.w - 3.1) < .01);
@@ -289,14 +304,15 @@ export function gradeSeorae(banks) {
 
   for (const { tile } of banks) for (const [key, grid] of tile.fine) {
     const i = Math.floor(key / 2048), j = key % 2048;
-    if (i < 14 || i > 27 || j < 126 || j > 134) continue;
+    const west = i >= 11 && i <= 12 && j >= 136 && j <= 137;
+    if (!west && (i < 14 || i > 27 || j < 126 || j > 134)) continue;
     // HBM1 stores another 326 words after its 51 by 51 height field.
     assert.equal(grid.length, 2601 + 326);
     for (let k = 0; k < 51 * 51; k++) {
       const a = k % 51, b = Math.floor(k / 51);
       const x = i * 50 + a, z = j * 50 + b;
       cyclePaint(segments, x, z, grid, k);
-      const y = grid[k] * .01, g = bed(x, z, y);
+      const y = grid[k] * .01, g = west ? outlet(before, x, z, y) : bed(x, z, y);
       if (Math.abs(g - y) < .005) continue;
       // All exposed edges still meet their original 10 m triangles.
       let side = min(patches.has(key + 1) ? 9 : 50 - b, patches.has(key - 1) ? 9 : b,

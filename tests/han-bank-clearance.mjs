@@ -94,6 +94,44 @@ for (const [tx,tz] of [[-5,11],[-4,11],[-4,9],[-3,9],[-3,10]]) {
   coll.setRoad(key,res.road);
   coll.setChunk(key,res.coll);
 }
+// The top of each open cut used to leave a slice of water between
+// the ramp and the clipped ground road. Probe the facing triangles,
+// since falling back to terrain hides this defect from surfaceAt().
+{
+  const {triHitY}=await import('../src/streamer.js');
+  const meshes=[];
+  for (const tx of [1,2]) {
+    const tz=13, key=tx+','+tz;
+    const [demBuf,...extraDemBufs]=chunkTerrainOffsets(tx,tz).map(([i,j])=>
+      ab('chunks/height_'+((tx>>1)+i)+'_'+((tz>>1)+j)+'.bin'));
+    await self.onmessage({data:{type:'build',id:3,key,lod:'near',
+      buffer:ab('chunks/c_'+tx+'_'+tz+'.bin'),hd:await hdChunk({tx,tz}),demBuf,extraDemBufs}});
+    assert.equal(res.type,'built');
+    meshes.push(res.road);
+  }
+  for (const [x,z,dx,dz] of [[1000,6669.4,129,-33.4],[606.2,6840.8,-15.4,3.5]]) {
+    const length=Math.hypot(dx,dz), u=dx/length, v=dz/length, faces=[];
+    for (const {pos:p,idx} of meshes) for (let i=0;i<idx.length;i+=3) {
+      const a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3;
+      if (Math.abs(p[a]-x)>14 || Math.abs(p[a+2]-z)>14) continue;
+      if ((p[b]-p[a])*(p[c+2]-p[a+2]) >= (p[b+2]-p[a+2])*(p[c]-p[a])) continue;
+      faces.push([p,a,b,c]);
+    }
+    for (const d of [-6,-3,0,3,6]) {
+      let prev;
+      for (let k=-10;k<=30;k++) {
+        const X=x+u*k/20-v*d, Z=z+v*k/20+u*d;
+        let y=-Infinity;
+        for (const [p,a,b,c] of faces) {
+          const h=triHitY(p,a,b,c,X,Z);
+          if (h<16.5 && h>y) y=h;
+        }
+        assert.ok(y>15 && (prev===undefined || Math.abs(y-prev)<.04),'Seorae ramp seam '+[X,Z,prev,y]);
+        prev=y;
+      }
+    }
+  }
+}
 globalThis.fetch=fetchPrev;
 assert.ok(measured>0,'HD paint never reached the Han roads');
 console.log('Han approach paint vertices',measured);
