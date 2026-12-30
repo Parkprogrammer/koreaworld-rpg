@@ -8,9 +8,10 @@ const KO = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif', pl
 
 /** 그림의 두 줄(앞면, 뒷면)을 그린다. y0: 첫 줄의 위 */
 export function paintNames(c, W, y0, here, [back, fore]) {
+  const title = plain(here), baseline = title.includes('(') ? 32 : 38;
   for (const [k, l, r] of [[0, back, fore], [1, fore, back]]) {
     const y = y0 + k * ROW; c.fillStyle = '#f6f7f7'; c.fillRect(0, y, W, ROW); c.fillStyle = '#1f4e86'; c.fillRect(0, y + 88, W, ROW - 88);
-    c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillStyle = '#14202c'; c.font = `800 50px ${KO}`; c.fillText(plain(here), W / 2, y + 38, 330); c.font = `500 17px ${KO}`; c.fillText(here.en, W / 2, y + 74, 330);
+    c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillStyle = '#14202c'; c.font = `800 50px ${KO}`; c.fillText(title, W / 2, y + baseline, 330); c.font = `500 17px ${KO}`; c.fillText(here.en, W / 2, y + 74, 330);
     c.fillStyle = '#fff'; c.font = `600 21px ${KO}`; c.textAlign = 'left'; if (l) c.fillText('◀ ' + plain(l), 14, y + 108, 220); c.textAlign = 'right'; if (r) c.fillText(plain(r) + ' ▶', W - 14, y + 108, 220);
   }
 }
