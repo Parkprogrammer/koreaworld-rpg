@@ -2,8 +2,11 @@
 //   Loaded on approach (visit/index.js) and given back on leaving. Goods and vehicles are one instanced draw (garak-goods.js), the merchants are guests of the street
 //   crowd (merchants.js). Where things stand: garak-lay.js. Auction rules: garak-auction.js. The market never closes, but its parts have their hours.
 import { toWorld, toLocal, yard, SOUTH, HALL, SITE } from '../structs/garak-plan.js';
-import { pictures, heap, stock } from './garak-goods.js';
-import { laying, forklift, DRIVES, SALE } from './garak-lay.js';
+import { pictures, heap, stock, L as PIC } from './garak-goods.js';
+import { laying, DRIVES, SALE } from './garak-lay.js';
+import { kit, ink, build } from './garak-kit.js';
+import { dress } from './garak-dress.js';
+import { forklift, FORK, WORDS } from './garak-models.js';
 import { lotAt, nextSale, saleAt, score, LOT } from './garak-auction.js';
 import { merchants } from './merchants.js';
 import { nightOf } from '../visit/market-table.js';
@@ -16,8 +19,12 @@ async function slices(g, signal) { for (;;) { const t = performance.now(); let r
 export async function create(K) {
   const { L } = K, G = K.G, H = heap(yard, toWorld, SOUTH), plan = await slices(laying(H), K.signal), art = plan && await slices(pictures(K.THREE), K.signal); if (!art) return null;
   const origin = [11903, 18, 8065], P = () => G().st.pos; let dead = false;
-  DRIVES.forEach((_, i) => { H.at(0, 0, 0, 0, i); forklift(H); if (i !== 1) H.box(0xb98f5c, 0, .16, 1.15, 1.1, .14, 1.1, { side: 4, top: 4, m: 1.1, mh: .14 }).box(0xffffff, 0, .3, 1.15, 1.04, i ? 1.1 : 1.35, 1.04, { side: i ? 3 : 1, top: 24, m: .5, mh: .27 }); });
-  const goods = stock(K, H.list, art.map, origin, DRIVES.length); K.show(goods.mesh);
+  DRIVES.forEach((_, i) => { H.at(0, 0, 0, 0, i); if (i !== 1) { H.box(0xb98f5c, 0, .13, 1.44, 1.1, .15, 1.1, { side: PIC.pallet, top: PIC.slats, m: 1.1, mh: .15 }); for (let j = 0; j < 4; j++) for (const a of [-1, 1]) for (const b of [-1, 1]) H.box(i ? 0xe9d9c0 : 0xffffff, a * .265, .28 + j * .3, 1.44 + b * .265, .52, .295, .52, { side: i ? PIC.carton : PIC.lettuce, top: PIC.tape, m: .52, mh: .295, turn: (j * 7 + a + b * 2) % 5 * .012 }); } });
+  const goods = stock(K, H.list, art.map, origin, DRIVES.length); K.show(goods.mesh); K.show(goods.bags);
+  // ---- what is no box: canvas, glass, pipes, vehicles, words (garak-kit.js)
+  const words = await slices(ink(K.THREE, WORDS), K.signal); if (!words) return null; FORK.ink = words; const D = kit(yard, toWorld, SOUTH, origin);
+  DRIVES.forEach((_, i) => { D.place('drive' + i, 0, 0, 1e4).at(0, 0, 0, 0, i); forklift(D, [0xc8501e, 0xc99418, 0xc8501e][i], String(i + 1)); D.stain(0, .3, 1.9, 3.6, 0x0b0c0d, .5); });
+  if (await slices(dress(D, words, plan.carts), K.signal) === null) return null; const fit = build(K.THREE, D, goods.U, words.map, origin, DRIVES.length); K.show(fit.mesh);
   // ---- merchants
   const men = merchants(K, { most: 12, seen: 38, calls: null }), rows = plan.people.map(p => { const [x, z] = toWorld(p.s, p.t); return { ...p, x, z, y: yard(p.s), yaw: SOUTH + p.turn }; });
   DRIVES.forEach((_, i) => rows.push({ id: 'driver-' + i, x: 0, z: 0, y: -1e4, yaw: 0, trade: 'greens', seat: .5, sex: '남자', age: 34 + i * 9, col: [0x2e6b46, 0x25406e, 0xa8432a][i], hours: [0, 24], drive: i, work: ['till'] }));
@@ -68,9 +75,9 @@ export async function create(K) {
     } finally { busy = false; }
   }
   let slow = 0, look = 0, lx = 1e9, lz = 1e9, open = [];
-  drive(0); goods.choose(P().x, P().z);
+  drive(0); goods.choose(P().x, P().z); fit.pick(P().x, P().z);
   return {
-    plan, goods, men, cars, buy, shops, get lit() { return lit; },
+    plan, goods, fit, men, cars, buy, shops, get lit() { return lit; },
     near(x, z, out) {
       if (dead || !K.onFoot()) return; const h = K.hour(), da = hypot(x - ax, z - az), lot = lotAt(h, Date.now() / 1e3);
       if (da < 9) {
@@ -84,9 +91,9 @@ export async function create(K) {
       if ((slow -= dt) <= 0) {
         slow = .3; const h = K.hour(), sale = saleAt(h), n = nightOf(); goods.U.uNight.value += (n - goods.U.uNight.value) * .5;
         for (const q of men.list) { const r = info.get(q.key ?? q.id); if (r) q.away = r.auction ? !sale : !within(h, r.hours); } auction(); light(n > .3);
-        if (hypot(p.x - lx, p.z - lz) > 12) { lx = p.x; lz = p.z; goods.choose(lx, lz); }
+        if (hypot(p.x - lx, p.z - lz) > 6) { lx = p.x; lz = p.z; goods.choose(lx, lz); fit.pick(lx, lz); }
       }
     },
-    dispose() { dead = true; coll()?.removeExtra?.(solids); light(false); men.clear(); art.map.dispose(); K.clear(); },
+    dispose() { dead = true; coll()?.removeExtra?.(solids); light(false); men.clear(); art.map.dispose(); words.map.dispose(); K.clear(); },
   };
 }

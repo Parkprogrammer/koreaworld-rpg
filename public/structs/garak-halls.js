@@ -5,7 +5,7 @@ import { toLocal, toWorld, yard, ROWS, BAYS, HALL, STORES, COLUMNS, MALL, SHOPS,
 const { sin, cos, PI, abs, hypot, min, max } = Math, TILES = new Set(['23,15', '23,16', '24,15', '24,16']);
 const lin = h => [16, 8, 0].map(b => { const v = (h >> b & 255) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
 const ROOF = [0x39464a, 0x3e4d4c, 0x35474f, 0x455052].map(lin), IN = lin(0xcdd4ce), TRIM = lin(0x8fb39a), WHITE = lin(0xe4e6e2), RIB = lin(0x3d4649), POST = lin(0xc9cdca), STEEL = lin(0x9aa3a2), GREEN = lin(0x4f8f6d), LEAN = lin(0x5c9a80);
-const FASCIA = [0x7d8a4e, 0x3f8b87, 0x5b9a63, 0x3d7f8f, 0x8c9a58].map(lin), SOFFIT = lin(0xdfe3de), DECK = lin(0x8b8e8a), WALL = lin(0xc6c9c2), DOOR = lin(0x6f8f86), CURTAIN = lin(0x6aa386), DARK = lin(0x2d3638), UNIT = lin(0xd9dbd6), YELLOW = lin(0xe0b12a), BASE = lin(0x9a9c97), CLAD = [lin(0x868e93), lin(0x798287)], PINK = lin(0xc7668a), GLASS = lin(0x33474f), GRASS = lin(0x5f7446);
+const FASCIA = [0x9aa53c, 0x8a9a38, 0x4fa88f, 0x3f9a86, 0xa6ab45].map(lin), SOFFIT = lin(0x4d5350), DECK = lin(0x8b8e8a), WALL = lin(0x8e938b), DOOR = lin(0x4f6a60), CURTAIN = lin(0x2c7a5f), DARK = lin(0x2d3638), UNIT = lin(0xd9dbd6), YELLOW = lin(0xe0b12a), BASE = lin(0x9a9c97), CLAD = [lin(0x868e93), lin(0x798287)], PINK = lin(0xc7668a), GLASS = lin(0x33474f), GRASS = lin(0x5f7446);
 const PAINT = 5000;   // the wall shader leaves this one as plain paint, without windows, stains or bricks (as aewoljeong.js)
 const inner = b => { let s = 0, t = 0; const P = b.pts, n = P.length / 2; for (let i = 0; i < n; i++) { const [a, c] = toLocal(P[2 * i], P[2 * i + 1]); s += a / n; t += c / n; } return [s, t]; };
 const tileOf = (s, t) => toWorld(s, t).map(v => Math.floor(v / 500)).join(',');
@@ -25,7 +25,7 @@ export function garakHall(key, b, B, coll) {
   if (bare === key) { bare = ''; for (const m of SHOPS.mid) if (tileOf((m[0] + m[1]) / 2, (m[2] + m[3]) / 2) === key) middle(K, m, near); }
   if (t > 112 && t < 122 && s < 217) return true;                           // the lean-to roofs in front of row C: drawn with the row
   const row = ROWS.find(r => t > r.t0 && t < r.t1);
-  if (row && s < 224) { if (fresh === key) { fresh = ''; for (const q of BAYS) if (tileOf((q.s0 + q.s1) / 2, (q.row.t0 + q.row.t1) / 2) === key) shed(K, q, near); } return true; }
+  if (row && s < 224) { if (fresh === key) { fresh = ''; for (const q of BAYS) if (tileOf((q.s0 + q.s1) / 2, (q.row.t0 + q.row.t1) / 2) === key) shed(K, q, near, coll); } return true; }
   if (abs(t) < 20 && abs(s) < 20) { hall(K, near, coll); return true; }
   if (s > 240 && t > 60 && t < 190 && b.pts.length > 30) { mall(K, near, coll); return true; }
   return false;
@@ -45,24 +45,52 @@ function pen(B, near) {
   return { v, face, box, near };
 }
 
-function shed(K, { row, s0, s1, i, first, last }, near) {
-  const y = yard((s0 + s1) / 2), { t0, t1, eave, crown } = row, N = near ? 9 : 5, w = s1 - s0, rise = crown - eave, R = (w * w / 4 + rise * rise) / (2 * rise), A = Math.asin(w / 2 / R), m = (s0 + s1) / 2, cy = y + crown - R, over = 1.1, a0 = t0 - over, a1 = t1 + over, C = ROOF[(i * 7 + (row.id === 'C' ? i >> 2 : 0)) % 4], thick = .22;
-  const at = (k, r) => { const a = -A + 2 * A * k / N; return [m + sin(a) * r, cy + cos(a) * r, sin(a), cos(a)]; };
+// what the road view of June 2026 shows: an ivory rim under a mint edge, dark ribbed sheets in the arch, sea green canvas under it, heavy green
+//   curtains tied back to the posts, closed ribbed walls at the ends of a run, and hardly any light inside
+const RIM = lin(0xd6d2c2), MINT = lin(0x79ab93), RIBS = [0x22332f, 0x34504a, 0x293f3a, 0x1f2e2b].map(lin), CANVAS = [0x2c8c79, 0x349683, 0x277f6f, 0x3f9c8a].map(lin), CLOTH = [0x1f7358, 0x1b6650, 0x2a7f66].map(lin), INSIDE = lin(0x5d6862), BEAM = lin(0x4a5450), POSTS = lin(0x858c86), SIDE = [0x2f6a5d, 0x27584d, 0x387869].map(lin);
+const tone = (c, k) => c.map(v => min(1, v * k)), chance = (a, b) => { const v = sin(a * 91.7 + b * 47.3) * 9631.7; return v - Math.floor(v); };
+/** how the front of a bay stands: open right up to the arch, canvas under the arch, or one half drawn shut. side 0 north, 1 south */
+export const frontOf = (b, side) => { const v = chance(b.i + (b.row.id === 'A' ? 0 : b.row.id === 'B' ? 40 : 90), side + 1); return v < .3 ? 'high' : v < .78 ? 'canvas' : 'half'; };
+
+function shed(K, bay, near, coll) {
+  const { row, s0, s1, i, first, last } = bay, y = yard((s0 + s1) / 2), { t0, t1, eave, crown } = row, N = near ? 9 : 5, w = s1 - s0, rise = crown - eave, R = (w * w / 4 + rise * rise) / (2 * rise), A = Math.asin(w / 2 / R), m = (s0 + s1) / 2, cy = y + crown - R, over = 1.1, a0 = t0 - over, a1 = t1 + over, C = ROOF[(i * 7 + (row.id === 'C' ? i >> 2 : 0)) % 4], thick = .34;
+  const at = (k, r) => { const a = -A + 2 * A * k / N; return [m + sin(a) * r, cy + cos(a) * r, sin(a), cos(a)]; }, under = s => cy + Math.sqrt(max(0, (R - thick) ** 2 - (s - m) ** 2)), lo = y + eave - .5;
   for (let k = 0; k < N; k++) {
-    const p = at(k, R), q = at(k + 1, R), nx = (p[2] + q[2]) / 2, ny = (p[3] + q[3]) / 2, l = hypot(nx, ny), rib = near && k % 2 ? C.map(v => v * .9) : C;
+    const p = at(k, R), q = at(k + 1, R), nx = (p[2] + q[2]) / 2, ny = (p[3] + q[3]) / 2, l = hypot(nx, ny), rib = near && k % 2 ? tone(C, .88) : C;
     K.face([[p[0], p[1], a0], [q[0], q[1], a0], [q[0], q[1], a1], [p[0], p[1], a1]], [nx / l, ny / l, 0], rib);
-    const e = at(k, R - thick), f = at(k + 1, R - thick);
-    K.face([[e[0], e[1], a0], [f[0], f[1], a0], [f[0], f[1], a1], [e[0], e[1], a1]], [-nx / l, -ny / l, 0], IN);
-    for (const [z, n] of [[a0, -1], [a1, 1]]) K.face([[e[0], e[1], z], [f[0], f[1], z], [q[0], q[1], z], [p[0], p[1], z]], [0, 0, n], TRIM);
-    // the gable: dark ribs over a white beam
-    for (const [z, n] of [[t0, -1], [t1, 1]]) for (const h of near ? [n, -n] : [n]) K.face([[e[0], y + eave - .55, z], [f[0], y + eave - .55, z], [f[0], max(f[1], y + eave - .5), z], [e[0], max(e[1], y + eave - .5), z]], [0, 0, h], k % 2 && near ? RIB.map(v => v * 1.25) : RIB);
+    const e = at(k, R - thick), f = at(k + 1, R - thick), e2 = at(k, R - .09), f2 = at(k + 1, R - .09);
+    K.face([[e[0], e[1], a0], [f[0], f[1], a0], [f[0], f[1], a1], [e[0], e[1], a1]], [-nx / l, -ny / l, 0], tone(INSIDE, near ? .8 + chance(k, i) * .3 : 1));
+    for (const [z, n] of [[a0, -1], [a1, 1]]) { K.face([[e[0], e[1], z], [f[0], f[1], z], [f2[0], f2[1], z], [e2[0], e2[1], z]], [0, 0, n], tone(RIM, near ? .86 + chance(k, i + n) * .2 : 1)); K.face([[e2[0], e2[1], z], [f2[0], f2[1], z], [q[0], q[1], z], [p[0], p[1], z]], [0, 0, n], MINT); }
   }
-  for (const z of [t0, t1]) K.box(s0, s1, y + eave - .85, y + eave - .55, z - .12, z + .12, WHITE);
-  K.box(s0 - .14, s0 + .14, y + eave - .35, y + eave + .12, a0, a1, WHITE); if (last) K.box(s1 - .14, s1 + .14, y + eave - .35, y + eave + .12, a0, a1, WHITE);   // gutter between two arches
-  const D = t1 - t0, n = Math.round(D / 10); for (let j = 0; j <= n; j++) { const t = t0 + .25 + (D - .5) * j / n; for (const s of last ? [s0, s1] : [s0]) K.box(s - .15, s + .15, y - .3, y + eave - .3, t - .15, t + .15, POST, { top: false, low: false });
-    if (near && j && j < n) { K.box(s0, s1, y + eave - .2, y + eave - .06, t - .05, t + .05, STEEL); for (const q of [.25, .5, .75]) { const x = s0 + w * q, h = cy + Math.sqrt(R * R - (x - m) ** 2) - thick; K.box(x - .03, x + .03, y + eave - .1, h, t - .03, t + .03, STEEL, { top: false, low: false }); } } }
-  // lean-to roofs of row C: the north side towards the hall and the green ones over the vegetable stands in the south
-  if (row.id === 'C') for (const [z, n, on, col] of [[t0, -1, i % 5 !== 3, LEAN], [t1, 1, i % 6 !== 2, GREEN]]) if (on) { const h0 = y + 3.7, h1 = y + 3.1, z1 = z + n * 4.6, a = s0 + .35, b = s1 - .35; K.face([[a, h0, z], [b, h0, z], [b, h1, z1], [a, h1, z1]], [0, .99, .13 * n], col); K.face([[a, h0 - .05, z], [b, h0 - .05, z], [b, h1 - .05, z1], [a, h1 - .05, z1]], [0, -.99, -.13 * n], col.map(v => min(1, v * 2.4))); K.box(a, b, h1 - .16, h1 + .02, z1 - .04, z1 + .04, WHITE); for (const s of [a + .1, (a + b) / 2, b - .1]) K.box(s - .04, s + .04, y - .3, h1 - .1, z1 - .12, z1 - .04, POST, { top: false, low: false }); }
+  // the sheets in the arch, each rib its own strip, and the canvas or the curtains under them
+  for (const [side, z, n] of [[0, t0, -1], [1, t1, 1]]) {
+    const kind = frontOf(bay, side), ribs = near ? 9 : 5, z1 = z + n * .05;
+    for (let k = 0; k < ribs; k++) { const a = s0 + w * k / ribs, b = s0 + w * (k + 1) / ribs, c = RIBS[near ? (k % 2) + (chance(i, k) < .2 ? 2 : 0) : 0]; for (const h of near ? [1, -1] : [1]) K.face([[a, lo, z], [b, lo, z], [b, max(lo, under(b)), z], [a, max(lo, under(a)), z]], [0, 0, n * h], h > 0 ? c : tone(c, .7)); }
+    if (kind !== 'high') {                                                 // canvas on a frame, faded and stained in patches
+      const y1 = lo + .55, y0 = y + 3.55, P = near ? 2 : 1; for (let k = 0; k < P; k++) { const a = s0 + .16 + (w - .32) * k / P, b = s0 + .16 + (w - .32) * (k + 1) / P, c = tone(CANVAS[Math.floor(chance(i * 3 + k, side) * 4)], .82 + chance(k, i) * .3);
+        K.face([[a, y0, z1], [b, y0, z1], [b, y1, z1], [a, y1, z1]], [0, 0, n], tone(c, .84), c); if (!near) continue;
+        K.face([[a, y0, z1 - n * .02], [b, y0, z1 - n * .02], [b, y1, z1 - n * .02], [a, y1, z1 - n * .02]], [0, 0, -n], tone(c, .5)); if (k) K.box(a - .035, a + .035, y0, y1, z1 - .04, z1 + .04, POSTS, { top: false, low: false }); }
+      K.box(s0, s1, y0 - .1, y0, z1 - .05, z1 + .05, BEAM);
+    }
+    if (!near) continue;
+    // curtains: deep folds, one shade in the hollow and one on the ridge, a darker wet hem
+    const top = y + (kind === 'high' ? eave - .5 : 3.5), folds = (a, b) => { const c = CLOTH[(i + side) % 3], F = 1, q = z1 + n * .16, g = k => q + n * (k % 2 ? .1 : -.06) * (.7 + .6 * chance(k, i)); for (let k = 0; k < F; k++) { const x0 = a + (b - a) * k / F, x1 = a + (b - a) * (k + 1) / F, d = (g(k + 1) - g(k)) * n, l = hypot(x1 - x0, d), sh = k % 2 ? .72 : 1.12;
+      for (const h of [1, -1]) K.face([[x0, y + .06, g(k)], [x1, y + .06, g(k + 1)], [x1, top, q + (g(k + 1) - q) * .5], [x0, top, q + (g(k) - q) * .5]], [-d / l * h * (x1 > x0 ? 1 : -1), 0, n * (x1 - x0) / l * h], tone(c, sh * .72 * (h > 0 ? 1 : .55)), tone(c, sh * (h > 0 ? 1 : .55))); } };
+    const south = row.id === 'C' && side === 1, wide = south ? 1.5 : .9 + chance(i, side + 9) * .7; folds(s0 + .18, s0 + .18 + (kind === 'half' ? w * .36 : wide)); folds(s1 - .18 - wide, s1 - .18);
+    if (kind === 'half') clear(coll, s0, s0 + .18 + w * .36, z - .12, z + .3, y + 3.5);
+  }
+  for (const z of [t0, t1]) K.box(s0, s1, lo - .3, lo, z - .12, z + .12, BEAM);
+  K.box(s0 - .16, s0 + .16, y + eave - .4, y + eave + .16, a0, a1, RIM); if (last) K.box(s1 - .16, s1 + .16, y + eave - .4, y + eave + .16, a0, a1, RIM);   // gutter between two arches
+  const D = t1 - t0, n = Math.round(D / 10); for (let j = 0; j <= n; j++) { const t = t0 + .25 + (D - .5) * j / n; for (const s of last ? [s0, s1] : [s0]) { K.box(s - .15, s + .15, y - .3, y + eave - .3, t - .15, t + .15, POSTS, { top: false, low: false }); if (near && (j === 0 || j === n)) { K.box(s - .19, s + .19, y, y + .95, t - .19, t + .19, lin(0x8d8f86), { low: false }); } }
+    if (near && j && j < n) { K.box(s0, s1, y + eave - .2, y + eave - .08, t - .05, t + .05, BEAM); } }
+  // the closed walls at both ends of a run
+  for (const [on, s, d] of [[first, s0, -1], [last, s1, 1]]) if (on) { const P = near ? 6 : 1; for (let k = 0; k < P; k++) { const a = t0 + D * k / P, b = t0 + D * (k + 1) / P, c = tone(SIDE[near ? (k % 2 ? 1 : 0) + (chance(k >> 2, i) < .3 ? 1 : 0) : 0], near ? .85 + chance(k >> 1, i + 3) * .35 : 1), x = s + d * .17; K.face([[x, y - .2, a], [x, y - .2, b], [x, y + eave - .3, b], [x, y + eave - .3, a]], [d, 0, 0], tone(c, .7), c); K.face([[s + d * .15, y - .2, a], [s + d * .15, y - .2, b], [s + d * .15, y + eave - .3, b], [s + d * .15, y + eave - .3, a]], [-d, 0, 0], tone(c, .45)); }
+    if (near) K.box(s + d * .17 - .05, s + d * .17 + .05, y + 2.2, y + 2.32, t0, t1, BEAM); clear(coll, s - .2, s + .2, t0, t1, y + eave); }
+  // lean-to roofs of row C: canvas on pipes, sagging between them, in front of the stands in the south and towards the hall in the north
+  if (row.id === 'C') for (const [z, n, on, tint] of [[t0, -1, i % 5 !== 3, 1], [t1, 1, true, 0]]) if (on) { const h0 = y + 3.55, h1 = y + 2.85, z1 = z + n * 4.4, a = s0 + .3, b = s1 - .3, P = near ? 2 : 1, c0 = CANVAS[(i + tint) % 4]; for (let k = 0; k < P; k++) { const x0 = a + (b - a) * k / P, x1 = a + (b - a) * (k + 1) / P, c = tone(c0, .78 + chance(k, i + tint * 9) * .36), sag = near ? .12 : 0, zm = (z + z1) / 2, hm = (h0 + h1) / 2 - sag;
+      for (const [p, q, hp, hq, e] of near ? [[z, zm, h0, hm, 1.05], [zm, z1, hm, h1, .92]] : [[z, z1, h0, h1, 1]]) { K.face([[x0, hp, p], [x1, hp, p], [x1, hq, q], [x0, hq, q]], [0, .98, .19 * n], tone(c, e)); K.face([[x0, hp - .03, p], [x1, hp - .03, p], [x1, hq - .03, q], [x0, hq - .03, q]], [0, -.98, -.19 * n], tone(c, .95)); }
+      if (near) K.face([[x0, h1 - .1 - .22 * chance(k + 3, i), z1], [x1, h1 - .1 - .22 * chance(k + 4, i), z1], [x1, h1, z1], [x0, h1, z1]], [0, 0, n], tone(c, .8)); if (near) K.face([[x0, h1 - .12, z1 - n * .01], [x1, h1 - .12, z1 - n * .01], [x1, h1, z1 - n * .01], [x0, h1, z1 - n * .01]], [0, 0, -n], tone(c, .5)); }
+    K.box(a, b, h1 - .07, h1, z1 - .03, z1 + .03, POSTS); for (const s of [a + .1, b - .1]) K.box(s - .03, s + .03, y - .3, h1 - .05, z1 - .1, z1 - .04, POSTS, { top: false, low: false }); }
 }
 
 const clear = (coll, s0, s1, t0, t1, top) => { if (!coll) return; const P = [[s0, t0], [s1, t0], [s1, t1], [s0, t1]].flatMap(p => toWorld(...p)), X = P.filter((_, i) => !(i & 1)), Z = P.filter((_, i) => i & 1); coll.push({ pts: new Float32Array(P), x0: min(...X), x1: max(...X), z0: min(...Z), z1: max(...Z), top, fittedRoof: true }); };

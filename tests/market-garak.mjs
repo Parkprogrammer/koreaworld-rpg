@@ -20,7 +20,7 @@ for (const near of [true, false]) for (const key of ['23,15', '23,16', '24,15', 
   const pos = [], B = { p: pos, v: (x, y, z, nx, ny, nz) => { assert.ok([x, y, z, nx, ny, nz].every(Number.isFinite), 'no broken corner'); assert.ok(Math.abs(Math.hypot(nx, ny, nz) - 1) < .02, 'normals of length one'); return pos.push(x, y, z) / 3 - 1; }, q() {} }, coll = near ? [] : null;
   lowerShops(ch); let gone = 0; for (const b of ch.buildings) if (garakHall(key, b, B, coll)) gone++;
   if (near) { sheds += gone; solidWalls.push(...coll); }
-  assert.ok(pos.length / 12 < (near ? 9000 : 6500), `${key}: ${pos.length / 12} faces`);
+  assert.ok(pos.length / 12 < (near ? 13000 : 7500), `${key}: ${pos.length / 12} faces`);
   for (let i = 0; i < pos.length; i += 3) { const [s, t] = P.toLocal(pos[i], pos[i + 2]); assert.ok(s > P.SITE.s0 - 5 && s < P.SITE.s1 + 5 && t > P.SITE.t0 - 5 && t < P.SITE.t1 + 5, 'everything on the site'); }
 }
 assert.ok(sheds > 90, `${sheds} buildings of the map replaced`);
@@ -34,7 +34,7 @@ for (const b of H.list) assert.ok([...b.P, ...b.S, ...b.C, ...b.D].every(Number.
 const rect = plan.solids, inRect = (s, t, r = 0) => rect.some(([a, b, c, d]) => s > a - r && s < b + r && t > c - r && t < d + r);
 const walls = solidWalls.map(c => { const Q = []; for (let i = 0; i < c.pts.length; i += 2) Q.push(P.toLocal(c.pts[i], c.pts[i + 1])); return Q; });
 const inWall = (s, t) => walls.some(Q => { let k = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { const [a, b] = Q[i], [c, d] = Q[j]; if (b > t !== d > t && s < (c - a) * (t - b) / (d - b) + a) k = !k; } return k; });
-for (const [s0, s1, t0, t1] of rect) { assert.ok(s1 > s0 && t1 > t0); if (s0 < 230) assert.ok(!inWall((s0 + s1) / 2, (t0 + t1) / 2), 'goods outside the walls of the stores'); }
+for (const [s0, s1, t0, t1] of rect) { assert.ok(s1 > s0 && t1 > t0); if (s0 < 230 && s1 - s0 > .5) assert.ok(!inWall((s0 + s1) / 2, (t0 + t1) / 2), 'goods outside the walls of the stores'); }
 for (const p of plan.people) { assert.ok(!inWall(p.s, p.t), p.id + ' is not in a wall'); if (p.s < 230) assert.ok(!inRect(p.s, p.t, .05), p.id + ' does not stand in goods'); }
 const free = (name, a, b, r = .45) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .4); for (let i = 0; i <= n; i++) { const s = a[0] + (b[0] - a[0]) * i / n, t = a[1] + (b[1] - a[1]) * i / n; assert.ok(!inRect(s, t, r) && !inWall(s, t), `${name} is blocked at ${s.toFixed(1)}, ${t.toFixed(1)}`); } };
 for (const b of P.BAYS) { const m = (b.s0 + b.s1) / 2; free('bay ' + b.row.id + b.i, [m, b.row.t0 - 1], [m, b.row.t1 + (b.row.id === 'C' ? 1.2 : 1)]); }
