@@ -140,7 +140,6 @@ const SNOW_V = HEAD + `
   float thin = min(1., real / r);
   float cards = box.y * mix(.07, .12, rnd);
   r = mix(r, cards, card);
-  float len = length(t);
   vec3 view = normalize(mid);
   vec3 along = t - view * dot(t, view);
   float al = length(along);
@@ -150,7 +149,9 @@ const SNOW_V = HEAD + `
   float yy = position.y * 2. - 1.;
   vec3 c = mid + side * r * position.x + along * r * yy * (1. + h);
   float far = length(p);
-  float grain = clamp(floor(2. * cards / (uPx * z * 2.8)), 3., 34.);
+  // Use a fixed four-metre repeat. Rounding a projected size to whole rows
+  // rearranged all the flakes on a sheet whenever the camera moved.
+  float grain = cards * 8.;
   float alpha = mix(smoothstep(.25, .6, z) * pow(thin, .95) * 1.25 / (1. + h * .55), smoothstep(box.x * .14, box.x * .26, far) * mix(.66, .5, step(2.5, layer)) * uDense, card);
   alpha = min(alpha, .95) * fade * uAmt * mix(1., smoothstep(9., 16., far), uCover);
   float turn = aSeed.w * 91.7 + rnd * 13.;
@@ -158,20 +159,22 @@ const SNOW_V = HEAD + `
   // A sheet of flakes: turn and shift the picture for every sheet
   if (card > .5) vUv.zw = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * vUv.xy * grain / 32. + aSeed.xy;
   vInfo = vec4(card, alpha, h, mix(.75, .1, max(smoothstep(.0, .004, blur), smoothstep(.4, 2.5, h))));
-  vLight = lampLight(p) * uWhite;
+  // The corners of a large sheet do not all pass under the same lamp.
+  vec3 samplePos = mix(p, (vec4(c, 0.) * viewMatrix).xyz, card);
+  vLight = lampLight(samplePos) * uWhite;
   gl_Position = projectionMatrix * vec4(c, 1.);
   if (z < .2 || alpha < .004) gl_Position = vec4(0., 0., 2., 1.);
 }`;
 const SNOW_F = COLOR + `void main() {
   float a = 0.;
   if (vInfo.x > .5) {
-    a = texture2D(uSheet, vUv.zw).r * smoothstep(1., .6, length(vUv.xy));
+    a = texture2D(uSheet, vUv.zw).r * (1. - smoothstep(.6, 1., length(vUv.xy)));
   } else {
     // 둥근 점이 아니라 뭉친 송이: 가장자리를 씨앗마다 다르게 우그린다
     float y = max(abs(vUv.y) - vInfo.z, 0.) * sign(vUv.y);
     float d = length(vec2(vUv.x, y));
     d += .20 * vInfo.w * 1.33 * sin(vUv.x * 4.6 + vUv.w) * sin(y * 5.3 + vUv.w * 2.3);
-    a = smoothstep(1., vInfo.w * .6, d);
+    a = 1. - smoothstep(vInfo.w * .6, 1., d);
   }
   gl_FragColor = vec4(uSky * uBright * vShade + vLight, min(1., a * vInfo.y));` + FOOT;
 
@@ -258,7 +261,7 @@ function quads(THREE, n, pick, rnd) {
 //   빨강은 눈송이(네 변이 이어짐), 초록은 빗줄기(네 변을 넘어가는 짧은 궤적)
 const SHEET = 256;
 export function sheetPixels(rnd) {
-  const n = SHEET, snow = new Float32Array(n * n).fill(.12), data = new Uint8Array(n * n * 4), wall = x => Math.min(1, Math.max(0, x)), ease = x => (x = wall(x)) * x * (3 - 2 * x);
+  const n = SHEET, snow = new Float32Array(n * n), data = new Uint8Array(n * n * 4), wall = x => Math.min(1, Math.max(0, x)), ease = x => (x = wall(x)) * x * (3 - 2 * x);
   for (const [flakes, cell] of [[320, 16], [100, 28]]) for (let i = 0; i < flakes; i++) {
     const cx = rnd() * n, cy = rnd() * n, r = cell / (4.6 + 4.4 * rnd()), a = .35 + .65 * rnd(), k = Math.ceil(r);
     for (let y = -k; y <= k; y++) for (let x = -k; x <= k; x++) {
