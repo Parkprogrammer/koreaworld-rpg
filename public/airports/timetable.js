@@ -19,14 +19,19 @@ async function get(url) {
     try {
       const r=await fetch(url,{signal});
       if(r.ok)return await r.json();
-      if(r.status!==502 && r.status!==504)throw Error('timetable '+r.status);
+      // Clearing the WebView deadline also drops the last pending abort.
+      // Release every unread error body, including non-retryable responses.
       r.body?.cancel().catch(()=>{});
+      if(r.status!==502 && r.status!==504)throw Error('timetable '+r.status);
     } catch(e) {
       if(!(e instanceof TypeError))throw e;
     }
     if(signal.aborted || globalThis.navigator?.onLine===false)throw Error('timetable unavailable');
     const retry=await fetch(url,{signal});
-    if(!retry.ok)throw Error('timetable '+retry.status);
+    if(!retry.ok){
+      retry.body?.cancel().catch(()=>{});
+      throw Error('timetable '+retry.status);
+    }
     return await retry.json();
   } finally {
     if(controller)clearTimeout(timer);
