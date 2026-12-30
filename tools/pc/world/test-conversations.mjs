@@ -291,6 +291,35 @@ try {
   stepNeighborGreeting([one,two],3,2);
   assert.equal(sample(20).gestures,undefined);
 
+  // A greeting may arrive before the other person steps into view
+  // or before they take a street marker. Do not invent a reaching arm.
+  {
+    const missing=actor(180,19);
+    const callers=Array.from({length:7},(_,i)=>{
+      const a=actor(181+i,1+i*.45);
+      a.st={scene:'friend',peer:missing};
+      a.act={name:'wave'};
+      return a;
+    });
+    game.npc.scenes={live:callers.map(a=>({kind:'friend',cast:[a,missing]})),
+      speechAge:p=>p===missing ? undefined : .39};
+    // Check both the single speaker and the overflow path. Keep the
+    // same six voices across one small change in relative position.
+    actors(callers[0]);
+    const first=step(.05,false);
+    assert.ok(byIndex(first,0)[6]>.01);
+    assert.deepEqual(hands(first),[]);
+    actors(...callers);
+    const speaking=()=>step(.05,false).gestures.map(g=>g[0]);
+    assert.deepEqual(speaking(),[0,1,2,3,4,5]);
+    callers[6].x=callers[5].x-.04;
+    assert.deepEqual(speaking(),[0,1,2,3,4,5]);
+    callers[5].npc=actor(199,4).npc;
+    assert.deepEqual(speaking(),[0,1,2,3,4,6]);
+    delete game.npc.scenes;
+    assert.equal(step(.05,false).gestures,undefined);
+  }
+
   // Two exchanges next to one another keep separate speakers. Read the
   // original scene clock, even when the social clock runs at another rate.
   {

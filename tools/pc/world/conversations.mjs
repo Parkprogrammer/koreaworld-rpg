@@ -53,10 +53,26 @@ export function installConversations({origin,budget,cues}) {
     const r=a.re;
     return r.told && r.line && a.gl===r.line && r.t>=r.at?r.t-r.at:Infinity;
   };
+  // A line can be heard before there is a valid pose (e.g. the
+  // listener is still approaching). Retain only the selection for that
+  // speaker, never arm history from a different person or scene.
+  let voices;
+  function selection(a) {
+    const pose=past.get(a);
+    if (pose) return pose;
+    const mark=a.st||a;
+    let voice=voices?.get(mark);
+    if (!voice || voice.npc!==a.npc || voice.id!==a.npc.uuid) {
+      voice={npc:a.npc,id:a.npc.uuid};
+      (voices??=new WeakMap()).set(mark,voice);
+    }
+    return voice;
+  }
   let sequence=0;
   let past=new WeakMap(),requests=new WeakMap(),grips=new WeakMap(),previous,previousFrame;
   globalThis.__koopConversations=(viewer,owner,frame,scenes,weather,simTime)=>{
     if (!viewer || owner!==previous || frame<previousFrame) {
+      voices=undefined;
       past=new WeakMap();requests=new WeakMap();grips=new WeakMap();
     }
     previous=owner;previousFrame=frame;
@@ -940,7 +956,7 @@ export function installConversations({origin,budget,cues}) {
           else if (brow>.01 || voice>.01) action=[row.face[0],0,1,0,0,brow,voice];
         }
         if (!action) continue;
-        if (!row.grip) out.push({action,state:past.get(a),greeting:row.greeting,leaflet:row.leaflet,range:distance(a,viewer)});
+        if (!row.grip) out.push({action,state:selection(a),greeting:row.greeting,leaflet:row.leaflet,range:distance(a,viewer)});
         else {
           row.grip[5]=action[5];
           row.grip[6]=action[6];
