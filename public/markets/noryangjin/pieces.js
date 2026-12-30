@@ -205,7 +205,7 @@ export function stock(cells) {
   }); };
   shop('dried', 'dry', 'squid', 0x6d4a30); shop('salted', 'jar', 'jar', 0xb9bec1); shop('knife', 'blade', 'blade', 0x3a2f28); shop('fried', 'fry', 'fry', 0xb9bec1);
   S.kitchen = make((T, l) => { // serving hatch at the back of a restaurant, 9 m wide
-    T.box(0xd9d4c8, 0, 0, 0, 8.6, 1.02, .5, { skip: 'b' }); T.box(0x8a5f38, 0, 1.02, 0, 8.7, .05, .62); if (!l) return; T.box(STEEL, 0, 0, -1.8, 8.4, .9, .6, { skip: 'b' }); T.box(STEEL, -1.5, 1.9, -1.7, 4.4, .5, .9); for (let i = 0; i < 6; i++) T.tub(0xa8adb0, -3.4 + i * .8, .9, -1.8, .19, .2, .26, 8, { lid: i % 2 ? 0x9a2a14 : 0xb9bec0, full: .9 }); for (let i = 0; i < 5; i++) T.box(WHITE, 1.4 + i * .5, 1.07, 0, .24, .06 + .05 * (i % 3), .24, { skip: 'b' }); T.pic('fee', -2.6, 1.3, .1, 1.2, .3, { tilt: 1.35 }); T.box(0xdfe4e6, 3.4, 0, -1.7, .8, 1.9, .7, { skip: 'b' });
+    T.box(0xd9d4c8, 0, 0, 0, 8.6, 1.02, .5, { skip: 'b' }); T.box(0x8a5f38, 0, 1.02, 0, 8.7, .05, .62); if (!l) return; T.box(STEEL, 0, 0, -1.72, 8.4, .9, .6, { skip: 'b' }); T.box(STEEL, -1.5, 1.9, -1.6, 4.4, .5, .9); for (let i = 0; i < 6; i++) T.tub(0xa8adb0, -3.4 + i * .8, .9, -1.72, .19, .2, .26, 8, { lid: i % 2 ? 0x9a2a14 : 0xb9bec0, full: .9 }); for (let i = 0; i < 5; i++) T.box(WHITE, 1.4 + i * .5, 1.07, 0, .24, .06 + .05 * (i % 3), .24, { skip: 'b' }); T.pic('fee', -2.6, 1.3, .1, 1.2, .3, { tilt: 1.35 }); T.box(0xdfe4e6, 3.4, 0, -1.7, .8, 1.9, .7, { skip: 'b' });
   });
   return S;
 }
