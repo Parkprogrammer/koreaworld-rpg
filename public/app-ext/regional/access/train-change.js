@@ -63,7 +63,7 @@ export async function segmentGuide(command, value, state, context) {
   const back = button('trainxfrompage:' + startPage, '승차역 선택');
   if (command === 'trainxfrom' || command === 'trainxtopage') {
     if (command === 'trainxtopage') endPage = pick(value, Math.ceil(targets.length / 8));
-    return show(back + '<b>' + enN(from[0]) + '에서 한 번 환승</b>' + (targets.length
+    return show(back + '<b>출발역 ' + enN(from[0]) + ' (환승 1회)</b>' + (targets.length
       ? '<b>도착지에서 직선 30 km 이내의 하차역 선택</b>' + picker(targets, b, 'trainxto', endPage)
       : '<b>이 요일에는 도착지 주변으로 가는 환승편이 없습니다.</b>'), { ...selection, endPage });
   }

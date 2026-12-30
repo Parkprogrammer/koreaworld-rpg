@@ -57,7 +57,7 @@ function detail(s,name) {
   const target = name(hub[0]), village = name(pack.names[s.index][0]);
   const route = (out?village:target)+' → '+(out?target:village);
   const heading = nav(tag(route+'<small>'+name(hub[4])+' / '+tr(kinds[hub[3]])+'</small>'));
-  const notes = tr('승차')+' '+name(start[0])+' → '+tr('하차')+' '+name(end[0])+
+  const notes = tr('승차 정류장')+' '+name(start[0])+' → '+tr('하차 정류장')+' '+name(end[0])+
     '<br>'+tr('다음 정류장')+' '+name(pack.stops[next][0])+' / '+tr('정류장 수')+' '+count+
     (est?'<br>'+tr('시각이나 운행 횟수 추정'):'');
   const stops = nav(tag(escape(no)+'<br>'+notes));
@@ -65,7 +65,7 @@ function detail(s,name) {
   const options = s.target!==undefined || trips.some(t=>t.leg[0]!==h)
     ? button('choose',tr('목적지 고르기')) : '';
   const targetRow = pin(hub,kinds[hub[3]]+', '+gap+' m');
-  const rows = [pin(start,'승차'),pin(end,'하차')];
+  const rows = [pin(start,'승차 정류장'),pin(end,'하차 정류장')];
   if (out) rows.push(targetRow);
   else rows.unshift(targetRow);
   return {head:heading+stops+nav(direction+options)+pages(s.at,trips.length,1),rows};

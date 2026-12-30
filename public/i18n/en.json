@@ -33550,7 +33550,7 @@
   "출발지에서 직선 30 km 이내의 승차역 선택": "Choose a boarding station within 30 km of the starting point in a straight line",
   "출발지에서 30 km 이내에 승차역이 없습니다.": "No boarding station within 30 km of the starting point.",
   "승차역 선택": "Choose a boarding station",
-  "{0}에서 한 번 환승": "Change once at {0}",
+  "(환승 1회)": "(one transfer)",
   "도착지에서 직선 30 km 이내의 하차역 선택": "Choose an arrival station within 30 km of the destination in a straight line",
   "이 요일에는 도착지 주변으로 가는 환승편이 없습니다.": "No connecting trains serve the destination area on this day.",
   "운행일 기준 2026.09.08~11.13 자료, 실시간 정보 아님, (+1)은 다음 날": "Service dates Sep 8 to Nov 13, 2026. No live updates. (+1) means the next day.",
