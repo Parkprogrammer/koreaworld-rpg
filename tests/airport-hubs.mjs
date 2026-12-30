@@ -95,9 +95,10 @@ for (const [f, t] of all) { // the plan and its flights, without a scene
 
 let ms = start;
 const clock = { now: () => ms };
-function scene(f) {
+function scene(f, lateFleet = false) {
   const world = new T.Scene(), coll = { extra: [], push() {}, addExtra(b) { this.extra.push(...b); }, removeExtra(b) { this.extra = this.extra.filter(q => !b.includes(q)); } };
-  const model = buildAirport(T, world, coll, f, clock); model.fill(T, craft, parkedJets);
+  const model = buildAirport(T, world, coll, f, clock);
+  if (!lateFleet) model.fill(T, craft, parkedJets);
   return { world, coll, model };
 }
 function checkCoarse(v) {
@@ -133,7 +134,8 @@ function checkCoarse(v) {
   assert.deepEqual(Array.from(v.coarse.index.array), faces, 'first face order and winding');
 }
 function journey(f, t) {
-  const h = hubOf(f, t), P = h.plan, name = h.key, { world, coll, model } = scene(f), gate = model.boarding, hub = model.hubs, w = hub.walker, said = [];
+  const h = hubOf(f, t), P = h.plan, name = h.key, lateFleet = name === 'GMPGMP';
+  const { world, coll, model } = scene(f, lateFleet), gate = model.boarding, hub = model.hubs, w = hub.walker, said = [];
   const [x0, z0] = point(t, ...P.door.to(0, -8)), st = { pos: new T.Vector3(x0, f.y, z0), car: { pos: new T.Vector3() }, mode: 'walk', onGround: true, camYaw: 0, camPitch: 0, camDist: 0 }, p = st.pos;
   globalThis.__game = { st, streamer: { collider: coll } };
   const toast = s => said.push(s), heard = s => said.some(q => q.includes(s));
@@ -155,6 +157,24 @@ function journey(f, t) {
   }
   for (let i = 0; i < 120 && !w.on; i++) toward(...P.door.to(0, 1), 2);
   assert.ok(w.on && gate.inside && gate.hub, name + ' walk in from the road'); assert.ok(st.hallEye);
+  if (lateFleet) {
+    const view = hub.view(h);
+    assert.ok(!view.jets && !view.far, 'enter before aircraft load');
+    model.fill(T, craft, parkedJets);
+    tick(0, 0, 2.1);
+    assert.ok(view.jets && view.far && view.parked.length, 'late aircraft populate the open terminal');
+    const { jets, far } = view;
+    assert.deepEqual([jets.count, far.count], [0, 0], 'no visible aircraft on ground floor');
+    const versions = [jets.instanceMatrix.version, far.instanceMatrix.version];
+    tick(0, 0, 2.1);
+    assert.deepEqual([jets.count, far.count], [0, 0]);
+    assert.deepEqual([jets.instanceMatrix.version, far.instanceMatrix.version], versions, 'no hidden fleet uploads');
+    assert.equal(hub.view(h), view);
+    assert.equal(view.jets, jets);
+    assert.equal(view.far, far);
+    for (const mesh of [jets, far])
+      assert.equal(view.group.children.filter(child => child.name === mesh.name).length, 1);
+  }
   checkCoarse(hub.view(h));
   assert.equal(gate.block(st, 'airliner', toast), true, 'no aircraft called indoors');
   tick(); assert.equal(w.next.key, 'kiosk');
@@ -227,6 +247,17 @@ function journey(f, t) {
   // Back through security is closed, and so is another gate.
   assert.ok(follow(() => w.next?.key.startsWith('gate') && !P.clear.some(c => { const [a, b] = c.f.from(w.at.d, w.at.k); return Math.abs(a) < c.half + 1 && b < 38 && b > -2; })), name + ' out of the hall');
   const other = P.gates.find(g => g !== G); w.place(...other.f.to(0, -2.5), UPPER); for (let i = 0; i < 30; i++) toward(...other.f.to(0, 3)); assert.ok(!gate.booking && heard(`여기는 ${other.no}번 탑승구입니다`), name + ' wrong gate');
+  // With no camera restriction the upper floor sees every parked jet.
+  // Re-evaluating a still view must not resend either transform buffer.
+  {
+    const view = hub.view(h), { jets, far } = view;
+    assert.ok(far.count > 0 && jets.count <= 2);
+    assert.equal(jets.count + far.count, view.parked.length);
+    const versions = [jets.instanceMatrix.version, far.instanceMatrix.version];
+    view.again = true;
+    hub.update(p);
+    assert.deepEqual([jets.instanceMatrix.version, far.instanceMatrix.version], versions);
+  }
   // At the right one: closed until boarding starts, then over the bridge into the cabin.
   w.place(...G.f.to(0, -6), UPPER); aim(J().flight.at - OPEN - 8); for (let i = 0; i < 30; i++) toward(...G.f.to(0, 3)); assert.ok(!gate.booking && heard('아직 탑승 전입니다'), name + ' too early');
   aim(J().flight.at - 100); assert.ok(follow(() => gate.booking, 300), name + ' boards'); assert.equal(gate.booking.slot, J().flight.slot);
