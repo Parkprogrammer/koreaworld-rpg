@@ -109,12 +109,18 @@ export function payload(root=publicRoot) {
       listing.push('rail-relay.js');
       view('bus-relay-restore',['index.js',entry,'rail-relay.js'],[file]);
     }
-    const extra = view(category+'-more',['browse.js',entry,...listing],[file],warm);
+    const files = [file];
+    if (category === 'trails') {
+      files.push('summits.json');
+      listing.push('summits.js');
+      view('summit-restore',['index.js','summits.js'],['summits.json']);
+    }
+    const extra = view(category+'-more',['browse.js',entry,...listing],files,warm);
     const planning = ['plan-sheet.js'];
     if (category==='delivery') planning.push('market-itinerary.js');
     view(category+'-plan',planning,[],warm.concat(extra));
     // Restore never evaluates the browser list, planner sheet or directory.
-    view(category+'-restore',['index.js',entry],[file]);
+    view(category+'-restore',['index.js',category==='trails'?'summits.js':entry],[file]);
   }
   return {
     dormant,views,
