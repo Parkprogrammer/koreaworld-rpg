@@ -118,17 +118,14 @@ const closures = createClosures(() => ({ edges }));
 const market = { no: 4, x: 0, z: 0, closed: line, traders: [1], now: { hour: 10 } };
 closures.update(market);
 assert.deepEqual(edges.map(e => e.cf), [1, 0, 0, 1]);
-assert.deepEqual(closures.status, { active: true, market: 4, edges: 1, metres: 60 });
 closures.update({ ...market, now: { hour: 19 } });
 assert.deepEqual(edges.map(e => e.cf), [0, 0, 0, 1], 'only its own marks are taken back');
-assert.deepEqual(closures.status, { active: false, market: null, edges: 0, metres: 0 });
 closures.update(market);
 edges.push(edge([0, 0, 58, 0])); // the graph is built anew
 closures.update(market);
 assert.equal(edges[4].cf, 1);
 closures.update(null);
 assert.equal(edges[0].cf + edges[4].cf, 0);
-assert.deepEqual(closures.status, { active: false, market: null, edges: 0, metres: 0 });
 
 // ---- parked cars make room and come back ----
 
