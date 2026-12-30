@@ -2,7 +2,7 @@
 
 ## 섬에 들어가는 길
 
-서래1교부터 서래3교까지 동쪽에서 서쪽 순서입니다. 세 다리는 각각 하나의 보행면을 유지합니다. 다리 난간에 달리는 화분과 꽃은 가까이 왔을 때 추가합니다. 플레이어가 떠나거나 자세한 모형을 그릴 여유가 없으면 장식만 먼저 빠집니다. 꽃을 보이는 기간은 5월부터 9월로 추정했습니다. 서래3교에는 흰색 난간과 접어 놓은 차단기, 공원에서 들어갈 때 오른쪽에 있는 표지를 넣었습니다.
+서래1교부터 서래3교까지 동쪽에서 서쪽 순서입니다. 세 다리는 각각 하나의 보행면을 유지합니다. 다리 난간에 달리는 화분과 꽃은 가까이 왔을 때 추가합니다. 긴 화분은 상판과 같은 경사로 두고 꽃은 양쪽 입구에서 보이도록 난간을 따라 세 포기씩 묶었습니다. 플레이어가 떠나거나 자세한 모형을 그릴 여유가 없으면 장식만 먼저 빠집니다. 꽃을 보이는 기간은 5월부터 9월로 추정했습니다. 서래3교에는 흰색 난간과 접어 놓은 차단기, 공원에서 들어갈 때 오른쪽에 있는 표지를 넣었습니다.
 
 상세 모형을 그리지 못하는 거리에서는 같은 위치와 경사를 가진 상판과 교각 두 개를 그립니다. 이때 다리 하나에 삼각형 96개를 씁니다. 세 다리의 간이 모형은 한 번에 그리며 보행면, 충돌 판정, 나무, 표지판을 추가하지 않습니다. 해당 다리의 상세 모형을 그리는 순간 그 다리의 간이 모형은 빠집니다.
 
@@ -20,7 +20,7 @@
 
 ## Crossing the channel
 
-The bridges run east to west, numbered 1 to 3. Each has a single walkable deck. The local Banpo batch adds brackets and flowers near the visitor. Seasonal changes or a full batch can remove the trim while the deck stays in place. May through September is an estimate. Bridge 3 has straight white rails, an open barrier and a sign on the right when entering from the park.
+The bridges run east to west, numbered 1 to 3. Each has a single walkable deck. The local Banpo batch adds brackets and flowers near the visitor. The troughs follow the slope of the deck. Each section has three clumps of flowers with petals facing both approaches. Seasonal changes or a full batch can remove the trim while the deck stays in place. May through September is an estimate. Bridge 3 has straight white rails, an open barrier and a sign on the right when entering from the park.
 
 When the detailed model is outside its range or the park batch is full, a deck and two piers follow the same six slopes. Each distant bridge uses 96 triangles. All three share the existing distant scenery draw. The substitutes add no collision, paths, trees or signs. A substitute disappears in the same frame that the matching bridge enters the draw list.
 

@@ -27,6 +27,42 @@ const { hypot, sin, cos, atan2, PI } = Math, at = (mo, d) => Date.UTC(2026, mo -
   for (const w of ways) for (let i = 1; i < w.length; i++) { const [a, b] = [w[i - 1], w[i]], l = hypot(b[0] - a[0], b[1] - a[1]); for (let d = 0; d <= l; d += .5) for (const e of [-1, 0, 1]) { const x = a[0] + (b[0] - a[0]) * d / l - (b[1] - a[1]) / l * e, z = a[1] + (b[1] - a[1]) * d / l + (b[0] - a[0]) / l * e; for (const [k, c] of solid) assert.ok(!inside(c.pts, x, z), `${k}: solid on the path at ${x.toFixed(1)}, ${z.toFixed(1)}`); } }
   console.log(`[PASS] ${L.length} sites, ${all} triangles in all, paths clear`);
 }
+// At a grazing angle the leaf shader can discard every petal on a
+// lengthwise face. Probe the opaque support separately and check for
+// flower faces looking toward both ends, on both sides of every span.
+function checkBaskets(mesh, open, name, spans) {
+  const [a, b, , yaw, profile] = spans[0], u = Math.cos(yaw), v = -Math.sin(yaw);
+  const west = name === '서래3교';
+  const point = i => {
+    const x = mesh.p[i * 3] - a, z = mesh.p[i * 3 + 2] - b;
+    return new THREE.Vector3(u * x + v * z, mesh.p[i * 3 + 1], u * z - v * x);
+  };
+  const petals = [], solid = [];
+  for (let i = 0; i < mesh.n; i += 3) {
+    if (mesh.k[i * 4 + 2] === SKIN.leaf) {
+      const p = point(i);
+      const facing = (mesh.v[i * 4] * u + mesh.v[i * 4 + 2] * v) / 127;
+      if (Math.abs(facing) > .45) petals.push([p.x, Math.sign(p.z), Math.sign(facing)]);
+    } else if (mesh.v[i * 4 + 1] > 120) solid.push([point(i), point(i + 1), point(i + 2)]);
+  }
+  const ray = new THREE.Ray(), hit = new THREE.Vector3();
+  ray.direction.set(0, -1, 0);
+  for (let i = 1; i < profile.length; i++) {
+    const [x, p] = profile[i - 1], [end, q] = profile[i];
+    for (const side of [-1, 1]) {
+      for (const dir of [-1, 1]) {
+        assert.equal(petals.some(([t, e, d]) => t > x + .35 && t < end - .35 && e === side && d === dir), open, name + ' blossoms');
+      }
+      for (const k of [.1, .5, .9]) {
+        const y = p + (q - p) * k + (west ? 1.1 : 1.06);
+        ray.origin.set(x + (end - x) * k, y + 1, side * (west ? 1.92 : 2));
+        const support = solid.some(t => ray.intersectTriangle(...t, true, hit) && Math.abs(hit.y - y) < .002);
+        assert.equal(support, open, name + ' planter support');
+      }
+    }
+  }
+}
+
 // The synthetic ditch above could not catch the missing east bridge,
 // grass across the channel or the high step onto the island in the west.
 {
@@ -62,6 +98,7 @@ const { hypot, sin, cos, atan2, PI } = Math, at = (mo, d) => Date.UTC(2026, mo -
       assert.equal(layer.requires, N.id + ':' + site.k);
       assert(mesh.n > 0 && mesh.p.every(Number.isFinite));
       assert.equal(mesh.k.some((k, j) => j % 4 === 2 && k === SKIN.leaf), open);
+      checkBaskets(mesh, open, name, spans);
       assert(out.far.tris + out.near.tris + mesh.n / 3 < 2500);
       const parts = [], accepted = [];
       const detail = { R: N.R, F: N.FINE, near: mesh, far: { n: 0 }, requires: layer.requires };

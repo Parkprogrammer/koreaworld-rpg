@@ -401,26 +401,51 @@ function* bridge(s, env, out) {
 }
 
 const FLOWERS = [[.6, .42, .76], [.93, .58, .68], [.95, .93, .9], [.85, .3, .5]];
-function baskets(N, a, p, b, q, e, i, boxed) {
-  // The shared leaf shader draws individual blooms. Each section carries
-  // its own metre coordinates, even on a rail longer than a colour bin.
+function baskets(N, a, p, b, q, e, i, west) {
+  // The opaque trough holds the flowers when the leaf shader thins their
+  // outline along the sightline. Follow the deck and clear both end posts.
+  const start = a + (i === 1 ? .26 : 0), end = b - (i === 6 ? .26 : 0);
+  const at = x => p + (x - a) * (q - p) / (b - a);
+  const trough = x => {
+    const y = at(x) + (west ? .98 : .82), z = west ? 1.92 : 2, h = west ? .12 : .24;
+    return [[x, y, e * (z + .1)], [x, y + h, e * (z + .14)],
+      [x, y + h, e * (z - .14)], [x, y, e * (z - .1)]];
+  };
+  const band = (A, B, k, l, colour) => {
+    if (e > 0) N.quad(A[k], B[k], B[l], A[l], colour);
+    else N.quad(B[k], A[k], A[l], B[l], colour);
+  };
+  const dark = [.17, .23, .15], A = trough(start + (i === 1 ? .03 : 0)), B = trough(end - (i === 6 ? .03 : 0));
+  for (let k = 0; k < 4; k++) band(A, B, k, (k + 1) % 4, k === 1 ? SHRUB : dark);
+  const face = (points, sign) => e === sign ? points : points.slice().reverse();
+  if (i === 1) N.quad(...face(A, 1), dark);
+  if (i === 6) N.quad(...face(B, -1), dark);
+
+  // Three clumps per section. Each has a pair of short faces across
+  // the rail, visible from either approach without a different shader.
   const row = j => {
-    const x = a + (b - a) * j / 8, y = p + (q - p) * j / 8;
-    const h = .14 * hash(8 * i + j, e), r = .07 * hash(8 * i + j, e, 7);
-    if (boxed) return [[x, y + 1.04, e * 2.1], [x, y + 1.12, e * (2.09 + r)],
-      [x, y + 1.14 + h, e * 1.92], [x, y + 1.09, e * (1.75 - r)], [x, y + 1.04, e * 1.74]];
-    return [[x, y + .81 - h, e * (2.22 + r)], [x, y + 1.12, e * (2.19 + r)],
-      [x, y + 1.21 + h, e * 2.01], [x, y + 1.12, e * (1.8 - r)], [x, y + .84 - h, e * (1.79 - r)]];
+    const x = start + (end - start) * j / 6, y = at(x);
+    const h = .075 * hash(6 * i + j, e) + (j % 2 ? .095 : -.012);
+    const r = .05 * hash(6 * i + j, e, 7) + (j % 2 ? .06 : -.03);
+    if (west) return [[x, y + 1.04, e * 2.1], [x, y + 1.11 + h, e * (2.09 + r)],
+      [x, y + 1.15 + h, e * 1.92], [x, y + 1.1 + h, e * (1.75 - r)], [x, y + 1.04, e * 1.74]];
+    return [[x, y + .81 - h, e * (2.22 + r)], [x, y + 1.09 + h, e * (2.19 + r)],
+      [x, y + 1.16 + h, e * 2.01], [x, y + 1.063 + h, e * (1.8 - r)], [x, y + .84 - h, e * (1.79 - r)]];
   };
   let prev = row(0);
-  for (let j = 1; j <= 8; j++) {
+  for (let j = 1; j <= 6; j++) {
     const next = row(j), key = hash(j, i, e);
-    const colour = FLOWERS[key < .54 ? 0 : key < .78 ? 2 : key < .95 ? 1 : 3];
-    N.skin('leaf', { at: [(a + b) / 2, (p + q) / 2 + 1, e * 2], colour, radius: .05, open: 3 });
-    const leaves = mix(SHRUB, colour, .19 + .22 * hash(j, i, 9));
-    for (let k = 0; k < 4; k++) {
-      if (e > 0) N.quad(prev[k], next[k], next[k + 1], prev[k + 1], leaves);
-      else N.quad(next[k], prev[k], prev[k + 1], next[k + 1], leaves);
+    const colour = FLOWERS[key < .42 ? 3 : key < .66 ? 2 : key < .94 ? 1 : 0];
+    N.skin('leaf', { at: [(a + b) / 2, (p + q) / 2 + 1, e * 2], colour, radius: .04, open: 3 });
+    const leaves = mix(SHRUB, colour, .11 + .16 * hash(j, i, 9));
+    for (let k = 0; k < 4; k++) band(prev, next, k, k + 1, leaves);
+    const top = j % 2 ? next : prev, dir = j % 2 ? 1 : -1;
+    const x = top[2][0] - dir * .15, y = at(x) + (west ? 1.07 : 1.01);
+    const root = k => [x, y, top[2][2] * .25 + top[k][2] * .75];
+    N.quad(...face([root(3), root(1), top[1], top[3]], dir), leaves);
+    if (i === 1 && j === 1 || i === 6 && j === 6) {
+      const rim = i === 1 ? face(prev, 1) : face(next, -1);
+      for (let k = 1; k < 4; k++) N.tri(rim[0], rim[k], rim[k + 1], leaves);
     }
     prev = next;
   }
