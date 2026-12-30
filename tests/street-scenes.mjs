@@ -20,11 +20,11 @@ function walker(x, z, dir, age, more = {}) {
 function move(a, dt) {
   const x0 = a.x, z0 = a.z; if (a.wt > 0) a.wt -= dt;
   if (a.st && a.wt > 0) {
-    const s = a.st, r = hypot(s.x - a.x, s.z - a.z), speed = s.v || a.spd, meeting = s.scene === 'ask' || s.scene === 'way' || s.scene === 'friend' || s.scene === 'seeoff' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye';
+    const s = a.st, r = hypot(s.x - a.x, s.z - a.z), speed = s.v || a.spd, meeting = s.scene === 'ask' || s.scene === 'way' || s.scene === 'friend' || s.scene === 'quarrel' || s.scene === 'dropped' || s.scene === 'seeoff' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye';
     if (r > (meeting ? .0001 : min(.05, speed * dt))) {
       const lx = (s.x - a.x) / r, lz = (s.z - a.z) / r;
       const hold = s.go && r < .8;
-      const step = hold ? min(r, speed * dt) : meeting ? meetStride(a, lx, lz, r, speed, dt) :
+      const step = hold ? min(r, speed * dt) : meeting && !s.follow ? meetStride(a, lx, lz, r, speed, dt) :
         min(r, speed * dt) * turnStride(a, lx, lz, dt);
       if (hold && meeting) turnStride(a, sin(s.yaw), cos(s.yaw), dt);
       a.x += lx * step; a.z += lz * step; a.wt += dt; a.gaitMode = 1;
@@ -212,12 +212,44 @@ for (const hz of [10, 30, 60]) {
   let gap;
   for (let i = 1; i <= 25 * hz && scenes.live.includes(lost); i++) {
     scenes.step(41 + i * dt, dt, walkers, 0, 0, 15);
-    for (const a of walkers) assert.ok(move(a, dt) < 3.9);
+    for (const a of walkers) {
+      const old = a.yaw;
+      assert.ok(move(a, dt) < 3.9);
+      const turn = a.yaw - old;
+      assert.ok(Math.abs(atan2(sin(turn), cos(turn))) * hz <= 5.201);
+    }
+    if (finder.act?.name === 'give' && receiver.st)
+      assert.ok(cos(receiver.st.yaw - receiver.yaw) > .9, 'the owner has turned before the handoff');
     if (finder.act?.name === 'give' && receiver.act?.name === 'take')
       gap = hypot(finder.x - receiver.x, finder.z - receiver.z);
   }
   assert.ok(gap > .7 && gap < 1.09, `${hz} Hz: lost phone out of reach, ${gap} m`);
   assert.ok(!scenes.live.includes(lost));
+
+  // The owner starts to cross or finds another task during the chase.
+  // Neither person should be called back to an old handoff.
+  for (const cross of [true, false]) {
+    const pair = [walker(.2, 5, 1, 30), walker(0, 10, 1, 42)];
+    const scenes = createStreetScenes({ ok: pave, wall: () => false, rand: () => .92 });
+    const start = 0, action = { name:'watch', hold:true };
+    scenes.step(start, dt, pair, 0, 0, 15);
+    const interrupted = scenes.start('dropped');
+    assert.ok(interrupted);
+    const [caller, owner] = interrupted.cast;
+    let switched = false;
+    for (let j = 1; j < 18 * hz && scenes.live.includes(interrupted); j++) {
+      scenes.step(start + j * dt, dt, pair, 0, 0, 15);
+      assert.ok(!owner.st);
+      if (!switched && caller.st?.follow) {
+        if (cross) owner._crossWalk = true;
+        else owner.act = action;
+        switched = true;
+      }
+      for (const p of pair) move(p, dt);
+    }
+    assert.ok(switched && !scenes.live.includes(interrupted) && !caller.st);
+    if (!cross) assert.equal(owner.act, action);
+  }
 }
 
 // Approach from either side, including three people nearly in line.
@@ -338,6 +370,64 @@ for (const kind of ['friend', 'seeoff']) for (const blocked of [false, true]) fo
   }
   assert.ok(blocked ? other && !together : together && apart && backing, kind + ' greeting at ' + hz + ' Hz');
   assert.ok(!scenes.live.includes(s));
+}
+
+// The first person walks away. Give them room to leave and wait for
+// them to turn back. A crossing or a new task has priority over the reply.
+for (const hz of [10, 30, 120]) for (const stop of ['none','cross','busy','loaded']) {
+  const all = [walker(0, 5, 1, 26), walker(0, 9, -1, 28)];
+  for (const p of all) {
+    p.pts = [0, -LONG, 0, LONG];
+    if (stop === 'loaded') p.carry = { w:.09 };
+  }
+  const scenes = createStreetScenes({ ok:pave, wall:()=>false, rand:()=>.14 });
+  scenes.step(0, 0, all, 0, 0, 15);
+  const s = scenes.start('quarrel');
+  assert.ok(s);
+  const [a,b] = s.cast, other = { name:'watch', hold:true }, path = b.pts;
+  let left = 0, reached = false, hugged = false, back = false, blocked = false;
+  for (let j=1; j<45*hz && scenes.live.includes(s); j++) {
+    scenes.step(j/hz, 1/hz, all, 0, 0, 15);
+    if (!scenes.live.includes(s)) break;
+    for (const p of all) {
+      const before = p.yaw;
+      assert.ok(move(p, 1/hz) < 3.9);
+      const d = p.yaw - before;
+      assert.ok(Math.abs(atan2(sin(d),cos(d)))*hz <= 5.201);
+      if (stop === 'loaded' && ['reach','talk_hand','talk_both','hips'].includes(p.act?.name))
+        assert.ok(!p.act.two && p.act.side === 'L',p.act.name);
+    }
+    const gap = hypot(a.x-b.x, a.z-b.z);
+    if (!a.st && b.st) {
+      assert.ok(gap > .45, 'walk past the friend');
+      if (++left === 4*hz && (stop === 'cross' || stop === 'busy')) {
+        if (stop === 'cross') a._crossWalk = true;
+        else a.act = other;
+        blocked = true;
+      }
+    }
+    if (blocked) assert.ok(!a.st, 'do not pull the walker back');
+    if (b.act?.name === 'reach') {
+      reached = true;
+      assert.ok(gap > .7 && gap < 1.25);
+      assert.ok(cos(a.st.yaw-a.yaw)>.9 && cos(b.st.yaw-b.yaw)>.9);
+    }
+    if (a.act?.name === 'hug') {
+      assert.ok(gap > .35 && gap < .46);
+      hugged = true;
+    }
+    if (hugged && a.st?.go === -1 && b.st?.go === -1) back = true;
+  }
+  assert.ok(!scenes.live.includes(s) && left);
+  if (stop === 'busy' || stop === 'cross') {
+    assert.ok(blocked && !reached && !hugged && !a._cp && !b._cp);
+    assert.equal(b.pts,path);
+    if (stop === 'busy') assert.equal(a.act,other);
+  } else {
+    assert.ok(reached && a._cp === b && b._cp === a);
+    assert.equal(hugged,stop==='none');
+    assert.equal(back,hugged);
+  }
 }
 
 // A shopping bag and a cup fill opposite hands. Leave a full hand

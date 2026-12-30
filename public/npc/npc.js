@@ -3385,7 +3385,7 @@ export function createNpcManager(
         // Come to rest in front of a passer just as for a friend.
         // At high frame rates even 5 cm can be several steps.
         const s = a.st, r2 = d2(s.x, s.z, a.x, a.z);
-        const meeting = s.peer && (!s.scene || s.scene === 'ask' || s.scene === 'way' || s.scene === 'friend' || s.scene === 'seeoff' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye');
+        const meeting = s.peer && (!s.scene || s.scene === 'ask' || s.scene === 'way' || s.scene === 'friend' || s.scene === 'quarrel' || s.scene === 'dropped' || s.scene === 'seeoff' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye');
         const stride = (s.v || a.spd) * dt;
         if (r2 > (meeting ? .0001 : s.scene ? min(.05, stride) : .15)) {
           let stp = min(r2, stride); lx = (s.x - a.x) / r2; lz = (s.z - a.z) / r2;
@@ -3398,7 +3398,7 @@ export function createNpcManager(
             if (meeting) turnStride(a, lx, lz, dt); else lk = 6;
           }
           else {
-            if (meeting) stp = meetStride(a, lx, lz, r2, s.v || a.spd, dt);
+            if (meeting && !s.follow) stp = meetStride(a, lx, lz, r2, s.v || a.spd, dt);
             else if (s.scene) stp *= turnStride(a, lx, lz, dt);
             else lk = 6;
             a.x += lx * stp; a.z += lz * stp;
