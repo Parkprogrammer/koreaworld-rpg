@@ -15,6 +15,9 @@ export function kit(ground, world, south, origin) {
   const bins = new Map(); let F = null, bin = null, lay = -1, glow = 0, dirt = .35, alpha = 1, mover = 0, order = 0;
   const K = {
     get count() { return n; },
+    trays: [],
+    /** a heap of real shapes (garak-fresh.js): name of the cell, its foot at x, y, z */
+    tray(name, x, y, z, w, d, more) { K.trays.push({ name, x: F.x + F.c * x + F.s * z + origin[0], y: F.y + y + origin[1], z: F.z - F.s * x + F.c * z + origin[2], yaw: Math.atan2(F.s, F.c), w, d, ...more }); return K; },
     /** what follows belongs to this place: seen within `far` metres of it */
     place(name, s, t, far = 90, thin = 0) { const [x, z] = world(s, t), e = world(s + 1, t); if (!bins.has(name)) bins.set(name, { x: x - origin[0], z: z - origin[2], far, thin, along: [e[0] - x, e[1] - z], I: [[], [], []], from: n, to: 0 }); else throw Error('place twice: ' + name); if (bin) bin.to = n; bin = bins.get(name); return K; },
     /** frame at s, t of the plan: x right, z to the front, y up. mv: number of the vehicle it rides on */

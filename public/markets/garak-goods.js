@@ -3,7 +3,7 @@
 //   every carton, so a pallet of forty cartons is one box. Only what is near enough to be seen is sent to the graphics card (choose()).
 //   No picture shows a real brand or a photo: the drawings are plain leaves, fruits and words for the kind of goods (추정).
 const { sin, cos, PI, min, max, hypot, floor, round } = Math, S = 128, Q = 96;   // drawn on a sheet of 128 units, kept at 96 px: 1.6 MB with mipmaps
-export const L = Object.fromEntries('plain lettuce apples carton pallet onions cabbage cabnet redonion tomato cucumber melon tangerine redapple greens radish crate foam fish shells meat dried wheel panel lid curtain board digits signs potato garlic slats rainbow marble tape card'.split(' ').map((k, i) => [k, i]));
+export const L = Object.fromEntries('plain lettuce apples carton pallet onions cabbage cabnet redonion tomato cucumber melon tangerine redapple greens radish crate foam fish shells meat dried wheel panel lid curtain board digits signs potato garlic slats rainbow marble tape'.split(' ').map((k, i) => [k, i]));
 const N = Object.keys(L).length;
 const lin = h => [h >> 16, h >> 8, h].map(v => { v = (v & 255) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
 const FONT = 'px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
@@ -56,7 +56,6 @@ export function* pictures(THREE) {
   yield one(L.rainbow, () => ['#e0483c', '#ef8f2f', '#f2d23c', '#52ad54', '#2f86c9', '#5a4fa8', '#d85c9b', '#f4f1e6'].forEach((q, i) => { x.fillStyle = q; x.fillRect(i * 16, 0, 16, S); }));
   yield one(L.marble, () => { wash('#d9d0cd'); strokes(60, 6, 30, ['#c9b7b2', '#e4d6d0', '#b9a19b'], .5); strokes(60, 1.6, 26, ['#fff6f0', '#fffaf5', '#f3ddd4'], .6); strokes(16, 5, 46, ['#fff4ea'], .4); });
   yield one(L.tape, () => { wash('#fff'); x.fillStyle = 'rgba(0,0,0,.42)'; x.fillRect(0, 62, S, 3); x.fillRect(0, 0, S, 3); x.fillRect(0, 0, 3, S); x.fillStyle = 'rgba(190,150,90,.5)'; x.fillRect(0, 52, S, 22); x.fillStyle = 'rgba(0,0,0,.42)'; x.fillRect(0, 62, S, 2); x.fillStyle = '#c8372c'; x.fillRect(88, 0, 5, S); });
-  yield one(L.card, () => { wash('#f4efe0'); x.save(); x.translate(64, 40); x.scale(1, 1.55); text('3,000', 0, 0, 42, '#c02418', 900); x.restore(); x.save(); x.translate(64, 98); x.scale(1, 1.5); text('한 바구니', 0, 0, 25, '#1d2a44', 800); x.restore(); });
   const t = new THREE.DataTexture(data, Q, Q);   // the bundle has no DataArrayTexture; the renderer goes by these marks (as app-ext/block-draw.js)
   Object.assign(t, { isDataTexture: false, isDataArrayTexture: true, layerUpdates: new Set(), addLayerUpdate(i) { this.layerUpdates.add(i); }, clearLayerUpdates() { this.layerUpdates.clear(); }, wrapR: 1001, flipY: false, unpackAlignment: 4 }); t.image = { data, width: Q, height: Q, depth: N }; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; let sent = false; t.onUpdate = () => { sent = true; };
   return { map: t, /** writes on the price board: lines of words */ board(lines) { wash('#071018'); lines.forEach(([t, q, h], i) => text(t, 64, 18 + i * 31, h || 21, q)); put(L.board); if (sent) t.addLayerUpdate(L.board); t.needsUpdate = true; } };
@@ -66,7 +65,9 @@ export function* pictures(THREE) {
 export function heap(ground, world, south) {
   const R = []; let F = [0, 0, 0, 0, -1], room = 0;
   const H = {
-    list: R,
+    list: R, trays: [],
+    /** a heap of real shapes on the frame (garak-fresh.js): name of the cell, its foot at x, y, z */
+    tray(name, x, y, z, w, d, more) { const a = F[2], X = F[0] + x * cos(a) + z * sin(a), Z = F[1] - x * sin(a) + z * cos(a), [wx, wz] = world(X, Z); H.trays.push({ name, x: wx, y: ground(X) + F[3] + y, z: wz, yaw: south + a, w, d, ...more }); return H; },
     /** s, t of the plan, turn (0: front to the south), y over the yard, mover: number of the vehicle it rides on (then s, t are its own metres) */
     at(s, t, turn = 0, y = 0, mover = -1) { F = [s, t, turn, y, mover]; return H; },
     /** what follows stands in a lit room (4) or not (0) */

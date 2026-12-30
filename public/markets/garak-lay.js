@@ -31,9 +31,9 @@ const pick = (k, q) => KIND[k][floor(q * KIND[k].length)];
 
 /** a stand of w metres: two steps of baskets and boxes facing +z */
 function stand(H, w, line, q) {
-  const G = { greens: [L.greens, L.cucumber, L.radish, L.cabbage, L.onions, L.greens, L.potato], fruit: [L.tangerine, L.redapple, L.tomato, L.melon, L.tangerine, L.redapple] }[line];
+  const G = { greens: ['spinach', 'cucumber', 'radish', 'cabbage', 'onion', 'lettuce', 'potato', 'carrot', 'scallion', 'greenchilli', 'garlic', 'sweetpotato', 'mushroom', 'redchilli'], fruit: ['tangerine', 'apple', 'persimmon', 'pear', 'strawberry', 'tangerine', 'apple'] }[line];
   H.box(0x3d7f57, 0, 0, -.28, w, .62, .75, { side: L.crate, m: .56, mh: .31, made: { cell: [.56, .31, .38] } }).box(0x3d6fa0, 0, 0, .42, w, .36, .62, { side: L.crate, m: .56, mh: .36, made: { cell: [.56, .36, .62] } });
-  const n = floor(w / .56); for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++) { const g = G[floor(rnd(q * 91 + i, r * 7 + 1) * G.length)], a = -w / 2 + (i + .5) * w / n, y = r ? .62 : .36, z = r ? -.28 : .42; H.box([0xb8372c, 0x2f8a5b, 0xd8d3c4, 0x2f5fa3][(i + r + floor(q * 9)) % 4], a, y, z, .5, .1, .54).box(WHITE, a, y + .08, z, .46, .15, .5, { side: g, m: .5, taper: .62 }); if ((i + r) % 2) H.box((i * 3 + r) % 5 ? WHITE : 0xffe36a, a, y + .16, z + .29, .24, .16, .015, { side: L.card, top: L.plain, m: .24, mh: .16 }); }
+  const n = floor(w / .56); for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++) { const g = G[floor(rnd(q * 91 + i, r * 7 + 1) * G.length)], a = -w / 2 + (i + .5) * w / n, y = r ? .62 : .36, z = r ? -.28 : .42; H.box([0xb8372c, 0x2f8a5b, 0xd8d3c4, 0x2f5fa3][(i + r + floor(q * 9)) % 4], a, y, z, .5, .1, .54).tray(g, a, y + .055, z + .01, .46, .49, { tilt: .05, card: (i + r) % 2 ? 'card' + (1 + (i * 3 + r * 5) % 4) : null }); }
 }
 
 /** all of it at once */

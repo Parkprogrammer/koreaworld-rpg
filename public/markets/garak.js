@@ -5,6 +5,7 @@ import { toWorld, toLocal, yard, SOUTH, HALL, SITE } from '../structs/garak-plan
 import { pictures, heap, stock, L as PIC } from './garak-goods.js';
 import { laying, DRIVES, SALE } from './garak-lay.js';
 import { kit, ink, build } from './garak-kit.js';
+import { fresh } from './garak-fresh.js';
 import { dress } from './garak-dress.js';
 import { forklift, FORK, WORDS } from './garak-models.js';
 import { lotAt, nextSale, saleAt, score, LOT } from './garak-auction.js';
@@ -25,6 +26,9 @@ export async function create(K) {
   const words = await slices(ink(K.THREE, WORDS), K.signal); if (!words) return null; FORK.ink = words; const D = kit(yard, toWorld, SOUTH, origin);
   DRIVES.forEach((_, i) => { D.place('drive' + i, 0, 0, 1e4).at(0, 0, 0, 0, i); forklift(D, [0xc8501e, 0xc99418, 0xc8501e][i], String(i + 1)); D.stain(0, .3, 1.9, 3.6, 0x0b0c0d, .5); });
   if (await slices(dress(D, words, plan.carts), K.signal) === null) return null; const fit = build(K.THREE, D, goods.U, words.map, origin, DRIVES.length); K.show(fit.mesh);
+  // ---- heaps of vegetables, fruit, fish: they come when the shared pictures are here, the market opens without waiting for them
+  const heaps = fresh(K, origin); let food = null;
+  heaps.material.ready.then(() => slices(heaps.make([...H.trays, ...D.trays]), K.signal)).then(f => { if (!f || dead) return; food = f; K.show(f.mesh); f.pick(P().x, P().z); }).catch(e => console.warn('[garak] heaps', e));
   // ---- merchants
   const men = merchants(K, { most: 12, seen: 38, calls: null }), rows = plan.people.map(p => { const [x, z] = toWorld(p.s, p.t); return { ...p, x, z, y: yard(p.s), yaw: SOUTH + p.turn }; });
   DRIVES.forEach((_, i) => rows.push({ id: 'driver-' + i, x: 0, z: 0, y: -1e4, yaw: 0, trade: 'greens', seat: .5, sex: '남자', age: 34 + i * 9, col: [0x2e6b46, 0x25406e, 0xa8432a][i], hours: [0, 24], drive: i, work: ['till'] }));
@@ -77,7 +81,7 @@ export async function create(K) {
   let slow = 0, look = 0, lx = 1e9, lz = 1e9, open = [];
   drive(0); goods.choose(P().x, P().z); fit.pick(P().x, P().z);
   return {
-    plan, goods, fit, men, cars, buy, shops, get lit() { return lit; },
+    plan, goods, fit, men, get food() { return food; }, cars, buy, shops, get lit() { return lit; },
     near(x, z, out) {
       if (dead || !K.onFoot()) return; const h = K.hour(), da = hypot(x - ax, z - az), lot = lotAt(h, Date.now() / 1e3);
       if (da < 9) {
@@ -91,9 +95,9 @@ export async function create(K) {
       if ((slow -= dt) <= 0) {
         slow = .3; const h = K.hour(), sale = saleAt(h), n = nightOf(); goods.U.uNight.value += (n - goods.U.uNight.value) * .5;
         for (const q of men.list) { const r = info.get(q.key ?? q.id); if (r) q.away = r.auction ? !sale : !within(h, r.hours); } auction(); light(n > .3);
-        if (hypot(p.x - lx, p.z - lz) > 6) { lx = p.x; lz = p.z; goods.choose(lx, lz); fit.pick(lx, lz); }
+        if (hypot(p.x - lx, p.z - lz) > 6) { lx = p.x; lz = p.z; goods.choose(lx, lz); fit.pick(lx, lz); food?.pick(lx, lz); }
       }
     },
-    dispose() { dead = true; coll()?.removeExtra?.(solids); light(false); men.clear(); art.map.dispose(); words.map.dispose(); K.clear(); },
+    dispose() { dead = true; coll()?.removeExtra?.(solids); light(false); men.clear(); art.map.dispose(); words.map.dispose(); K.clear(); heaps.release(); },
   };
 }
