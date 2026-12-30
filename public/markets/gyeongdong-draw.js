@@ -83,7 +83,7 @@ export function draw(THREE, M, list, { name, night = () => 0, lit = () => 1, ope
   mesh.position.set(...O);
   const size = M.geometry.index.array.BYTES_PER_ELEMENT;
   // Only what is near enough is looked at in each frame. The list is made anew after two metres of way.
-  let close = 0, turn = 0, from = [1e9, 0, 0], was = null; const box = new Float32Array(n * 6), which = new Int32Array(n), rows = new Array(n).fill(null), PL = new Float32Array(24);
+  let close = 0, cast = 0, turn = 0, from = [1e9, 0, 0], was = null; const box = new Float32Array(n * 6), which = new Int32Array(n), rows = new Array(n).fill(null), PL = new Float32Array(24);
   function gather() {
     const now = !!open(); if (now === was && hypot(eye.x - from[0], eye.y - from[1], eye.z - from[2]) < 2) return;
     was = now; from = [eye.x, eye.y, eye.z]; const L = [];
@@ -92,14 +92,15 @@ export function draw(THREE, M, list, { name, night = () => 0, lit = () => 1, ope
     // a row of the tables for each: those that have one keep it, the others take the rows of what has gone
     turn++; for (const e of L) e.age = turn; let f = 0, fresh = false; for (const e of L) if (e.slot < 0) { while (rows[f] && rows[f].age === turn) f++; if (rows[f]) rows[f].slot = -1; rows[f] = e; e.slot = f++; write(e); fresh = true; }
     if (fresh) places.needsUpdate = tints.needsUpdate = true;
-    L.forEach((e, k) => { const j = k * 6; which[k] = e.i; box[j] = e.x; box[j + 1] = e.y; box[j + 2] = e.z; box[j + 3] = e.r; box[j + 4] = e.d < 3.5 + e.r * 4 ? 0 : e.d < 12 + e.r * 9 ? 1 : 2; box[j + 5] = !(e.flat || e.r < .7 || e.d > 55); });
+    cast = L.findIndex(e => e.d > 55); if (cast < 0) cast = close;                     // the shadow needs only the nearest, which come first
+    L.forEach((e, k) => { const j = k * 6; which[k] = e.i; box[j] = e.x; box[j + 1] = e.y; box[j + 2] = e.z; box[j + 3] = e.r; box[j + 4] = e.d < 3.5 + e.r * 4 ? 0 : e.d < 12 + e.r * 9 ? 1 : 2; box[j + 5] = !(e.flat || e.r < .7); });
   }
   function pick(cam, shadow) {
     m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(mesh.matrixWorld); const F = frustum.setFromProjectionMatrix(m4, cam.coordinateSystem, cam.reversedDepth).planes;
     for (let j = 0; j < 6; j++) { const p = F[j]; PL[j * 4] = p.normal.x; PL[j * 4 + 1] = p.normal.y; PL[j * 4 + 2] = p.normal.z; PL[j * 4 + 3] = p.constant; }
     if (!shadow) { eye.setFromMatrixPosition(cam.matrixWorld).sub(mesh.position); gather(); }
     let k = 0, moved = false; const ids = order.image.data, S = mesh._multiDrawStarts, C = mesh._multiDrawCounts;
-    outer: for (let c = 0; c < close; c++) {
+    outer: for (let c = 0, end = shadow ? cast : close; c < end; c++) {
       const b = c * 6; if (shadow && !box[b + 5]) continue; const x = box[b], y = box[b + 1], z = box[b + 2], r = -box[b + 3];
       for (let j = 0; j < 24; j += 4) if (PL[j] * x + PL[j + 1] * y + PL[j + 2] * z + PL[j + 3] < r) continue outer;
       const e = items[which[c]], i = e.slot, q = e.steps[shadow ? max(1, box[b + 4]) : box[b + 4]];

@@ -88,7 +88,7 @@ export const LENGTH = LINE.slice(1).reduce((n, p, i) => n + hypot(p[0] - LINE[i]
 
 /** Everything of the street. Shapes: what gyeongdong-draw.js sets out. open: shops and goods, or shutters and covers. Same for every player. */
 export function lay() {
-  const shapes = [], people = [], solids = [], shops = []; let nr = 0;
+  const shapes = [], people = [], solids = [], shops = [], fronts = []; let nr = 0;
   const put = (F, s, x, z, y = 0, o = {}) => { const c = cos(F.yaw), n = sin(F.yaw); shapes.push({ s, x: F.x + c * x + n * z, z: F.z - n * x + c * z, y, yaw: F.yaw + (o.turn || 0), ...o }); };
   const at = (F, x, z) => [F.x + cos(F.yaw) * x + sin(F.yaw) * z, F.z - sin(F.yaw) * x + cos(F.yaw) * z];
   const solid = (F, x, z, w, d, top, when) => solids.push({ pts: [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].flatMap(([a, b]) => at(F, x + a, z + b)), top, when });
@@ -98,7 +98,7 @@ export function lay() {
     for (let k = 0; k < n; k++) {
       const t = (k + .5) / n, F = { x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t, yaw }, r = hash('herb' + i + '/' + k), id = 'herb' + nr++, kind = ['sacks', 'stand', 'sacks', 'ginseng', 'stand', 'brew', 'sacks', 'closed'][r % 8], W = 3.6 * w;
       if (F.z > -1334) continue;                                    // the gate stands there
-      const shut = kind === 'closed';
+      const shut = kind === 'closed'; fronts.push([F.x, F.z, yaw, W / 2 + .3, -1.2, 3.4, 3.8]);
       put(F, 'shut', 0, .02, 0, { w, when: shut ? undefined : 0, seen: 170 }); if (!shut) put(F, 'shop', 0, .02, 0, { w, when: 1, seen: 170 });
       put(F, 'word' + (kind === 'ginseng' ? [2, 7][r >>> 5 & 1] : kind === 'brew' ? [3, 5, 9][(r >>> 5) % 3] : [0, 1, 4, 6, 8][(r >>> 5) % 5]), 0, .8, 3.04, { seen: 90 });
       if ((r >>> 9) % 5 && !shut) put(F, 'awning', 0, .8, 2.6, { tint: CLOTH[(r >>> 11) % 7], w, seen: 130 });
@@ -132,5 +132,5 @@ export function lay() {
     for (let i = 0; i < 6; i++) { const a = p(i / 6), b = p((i + 1) / 6); shapes.push({ s: 'wire', over: P, x: a.x, y: a.y, z: a.z, to: [b.x, b.y, b.z], seen: 80 }); }
     for (let i = 0; i < 5; i++) { const a = p((i + .5) / 5); shapes.push({ s: 'lantern', over: P, x: a.x, y: a.y, z: a.z, yaw: i, tint: PAPER[(k + i) % 4], seen: 120, k: 1.1 }); }
   }
-  return { shapes, people, solids, shops };
+  return { shapes, people, solids, shops, fronts };
 }

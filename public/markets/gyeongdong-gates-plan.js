@@ -104,8 +104,9 @@ const OTHER = [[0xf0c422, 0x16307c], [0xf2efe6, 0xa8231f], [0x2c7a5e, 0xffffff],
 export const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ h >>> 13) >>> 0; };
 const along = (L, d) => { for (let i = 0; i + 1 < L.length; i++) { const [a, b] = L[i], [c, e] = L[i + 1], l = hypot(c - a, e - b); if (d <= l || i + 2 === L.length) return [a + (c - a) * d / l, b + (e - b) * d / l, (c - a) / l, (e - b) / l]; d -= l; } };
 
+/** shapes, solids, shops, people; fronts: ground floors that are ours [x, z, yaw, half width, back, front, metres above the street] */
 export function lay() {
-  const shapes = [], solids = [], shops = [], people = []; let nr = 0;
+  const shapes = [], solids = [], shops = [], people = [], fronts = []; let nr = 0;
   const at = (F, x, z) => [F.x + cos(F.yaw) * x + sin(F.yaw) * z, F.z - sin(F.yaw) * x + cos(F.yaw) * z];
   const put = (F, s, x, z, y = 0, o = {}) => { const [X, Z] = at(F, x, z); shapes.push({ s, x: X, z: Z, y, yaw: F.yaw + (o.turn || 0), ...o }); };
   const post = (F, x, z, r, top) => solids.push({ pts: [[-r, -r], [r, -r], [r, r], [-r, r]].flatMap(([a, b]) => at(F, x + a, z + b)), top });
@@ -126,7 +127,7 @@ export function lay() {
     for (let i = 0; i < list.length; i += 3) {
       const [d, W, off] = [list[i], list[i + 1], list[i + 2]], [x, z, ux, uz] = along(L, d), F = { x: x - uz * s * off, z: z + ux * s * off, yaw: atan2(uz * s, -ux * s) }, r = hash(id + s + i), w = W / 3.6, key = 'lane' + nr++, trade = trades[(r >>> 3) % trades.length], shut = (r >>> 9) % 9 === 0, odd = (r >>> 13) % 7 === 0 && OTHER[(r >>> 17) % 4];
       put(F, 'bay', 0, 0, 0, { w, tint: lin(odd ? odd[0] : bg), seen: 170 }); put(F, 'louv', 0, 0, 0, { w, tint: lin(slat), seen: 170 }); put(F, 'roll', 0, 0, 0, { w, when: shut ? undefined : 0, seen: 120 });
-      const words = TRADES[trade][1]; put(F, 'name' + words[(r >>> 4) % words.length], ((r >>> 15) % 3 - 1) * .3, .09, 3.03, { tint: lin(odd ? odd[1] : ink), seen: 60, k: .95 });
+      fronts.push([F.x, F.z, F.yaw, W / 2 + .3, -4, 1.4, 5.3]); const words = TRADES[trade][1]; put(F, 'name' + words[(r >>> 4) % words.length], ((r >>> 15) % 3 - 1) * .3, .09, 3.03, { tint: lin(odd ? odd[1] : ink), seen: 60, k: .95 });
       if (shut) { box(F, -W / 2, W / 2, -2.3, .06, 5.4); continue; }
       put(F, 'in' + (r >>> 7 & 3 ? 0 : 1), 0, 0, 0, { w, when: 1, seen: 120 }); put(F, 'bulbs', 0, .62, 0, { w, when: 1, seen: 70 });
       const rows = off >= 2.9 ? 3 : off >= 2.3 ? 2 : 0, deep = rows ? .36 + rows * .4 : 0;
@@ -140,7 +141,7 @@ export function lay() {
   }
   // a shop under a canopy of the road: jambs, the shop behind, goods up to the kerb side of the canopy
   function stall(F, W, key, r, trade, rows) {
-    const shut = (r >>> 9) % 8 === 0; put(F, 'jamb', 0, 0, 0, { w: W / 3, seen: 120 }); put(F, 'roll', 0, .45, 0, { w: W / 3.6, when: shut ? undefined : 0, seen: 120 }); if (shut) return box(F, -W / 2, W / 2, 0, .5, 3);
+    fronts.push([F.x, F.z, F.yaw, W / 2 + .3, -1.2, 4, 3.8]); const shut = (r >>> 9) % 8 === 0; put(F, 'jamb', 0, 0, 0, { w: W / 3, seen: 120 }); put(F, 'roll', 0, .45, 0, { w: W / 3.6, when: shut ? undefined : 0, seen: 120 }); if (shut) return box(F, -W / 2, W / 2, 0, .5, 3);
     put(F, 'in' + (r >>> 7 & 3 ? 0 : 1), 0, .44, 0, { w: W / 3.6, when: 1, seen: 120 }); put(F, 'bulbs', 0, 1.3, .2, { w: W / 3.6, when: 1, seen: 70 }); goods(F, r, trade, W, .95, rows); box(F, -W / 2, W / 2, 0, 1.19 + rows * .4, 3, 1); box(F, -W / 2, W / 2, 0, .5, 3, 0);
     if ((r >>> 11) % 4 === 0) put(F, ['stack', 'nets', 'tank'][(r >>> 13) % 3], ((r >>> 15) % 3 - 1) * .8, 2.75, 0, { when: 1, seen: 60, turn: .1 }); sell(F, r, key, trade, .86);
   }
@@ -165,5 +166,5 @@ export function lay() {
     for (let j = 0; j + 1 < L.line.length; j++) { const [x0, z0] = L.line[j], [x1, z1] = L.line[j + 1], l = hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l;
       for (; d < l - 4; d += step, k++) { const s = k & 1 ? 1 : -1, F = { x: x0 + ux * d - uz * s * (L.w / 2 - .1), z: z0 + uz * d + ux * s * (L.w / 2 - .1), yaw: atan2(uz * s, -ux * s) }; put(F, 'hang' + (a === 2 ? 2 + k % 2 : [0, 1, 4, 5][(k + b) % 4]), 0, 0, 3.05, { seen: 60 }); } d -= l; }
   }
-  return { shapes, solids, shops, people };
+  return { shapes, solids, shops, people, fronts };
 }

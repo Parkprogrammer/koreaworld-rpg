@@ -24,6 +24,12 @@ export function walls(K, list, ground) {
 // whoever stands where a stand opens is not walled in: it becomes solid when they have moved on
 function within(p, x, z) { let c = false; for (let i = 0, j = 6; i < 8; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }
 
+/** A test for holdFloor(): is (x, z), h metres over the street, on one of our fronts [x, z, yaw, half width, back, front, top] */
+export function ours(fronts) {
+  const cells = new Map(), C = 8; for (const f of fronts) for (let i = Math.floor((f[0] - 6) / C); i <= (f[0] + 6) / C; i++) for (let j = Math.floor((f[1] - 6) / C); j <= (f[1] + 6) / C; j++) { const k = i * 65536 + j; cells.get(k)?.push(f) ?? cells.set(k, [f]); }
+  return (x, z, h = 0) => { for (const [a, b, yaw, w, back, front, top] of cells.get(Math.floor(x / C) * 65536 + Math.floor(z / C)) || []) { if (h > top) continue; const c = Math.cos(yaw), s = Math.sin(yaw), dx = x - a, dz = z - b, u = c * dx - s * dz, v = s * dx + c * dz; if (abs(u) < w && v > back && v < front) return true; } return false; };
+}
+
 /** shops: [{ id, x, z (where a customer stands), face: [x, z], brew, goods: [[name, won]...] }] */
 export function trade(K, men, shops, { open, unit, herbs = false }) {
   let busy = false, dead = false; const P = () => K.G().st.pos, close = s => !dead && hypot(P().x - s.x, P().z - s.z) < 5, L = K.L;

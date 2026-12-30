@@ -38,7 +38,7 @@ for (const [P, name, most] of [[A, 'herb', 110], [B, 'market', 500]]) {
 const scene = new THREE.Scene(), extra = [], collider = { extra, addExtra: l => extra.push(...l), removeExtra: l => { for (const s of l) { const i = extra.indexOf(s); assert(i >= 0); extra.splice(i, 1); } } };
 let hour = 13, day = 3, won = 1e5, paid = 0; const said = [], kept = {}; globalThis.__game = { st: { pos: { x: 5204, y: 0, z: -1500 }, mode: 'walk' }, streamer: { collider } };
 const K = { THREE, scene, place: { id: 'market-gyeongdong' }, G: () => __game, L: (s, v) => { for (const k in v || {}) s = s.replaceAll('{' + k + '}', v[k]); return s; }, say: (s, v) => said.push(K.L(s, v)), hour: () => hour, kst: () => new Date(Date.UTC(2026, 11, 27 + day, hour)), ground: () => 0, onFoot: () => true, signal: new AbortController().signal, kept, save() {}, reward: async () => {}, pay: async n => won >= n && (won -= n, paid++, true), show: o => (scene.add(o), o), drop: o => o.removeFromParent() };
-const { walls, trade, BREW, CUP, BOIL, missing } = await import('../public/markets/gyeongdong-trade.js');
+const { walls, trade, ours, BREW, CUP, BOIL, missing } = await import('../public/markets/gyeongdong-trade.js');
 {
   const w = walls(K, A.solids, () => 0); w.step(true); assert(extra.length > 10 && extra.length < 200, 'only what is near: ' + extra.length); const n = extra.length; w.step(true); assert.equal(extra.length, n);
   __game.st.pos.z = -1700; w.step(true); assert(extra.every(s => s.z0 < -1650)); w.step(false); w.clear(); assert.equal(extra.length, 0, 'nothing left');
@@ -50,6 +50,8 @@ const { walls, trade, BREW, CUP, BOIL, missing } = await import('../public/marke
   Object.assign(__game.st.pos, { x: 9 }); let before = won; await t.drink(brew, true); assert.equal(before - won, BOIL); assert.equal(missing(kept).length, BREW.length, 'the herbs are used up'); before = won; await t.drink(brew, false); assert.equal(before - won, CUP);
   won = 100; await t.drink(brew, false); assert.equal(won, 100); assert(said.at(-1).includes('모자라')); __game.st.pos.x = 50; won = 1e5; t.end(); assert.equal(at(0, 13).length, 0);
 }
+// the ground floor of our shops is ours, the street, the floors above and the houses between are not
+for (const P of [A, B]) { const t = ours(P.fronts); for (const [x, z, yaw, , , , top] of P.fronts) assert(t(x + Math.sin(yaw) * .2, z + Math.cos(yaw) * .2, 2.5)); } assert(!ours(B.fronts)(5425, -1587.3) && !ours(A.fronts)(5204, -1500) && !ours(A.fronts)(A.fronts[9][0], A.fronts[9][1], 6));
 // every herb of the brew is a herb of the shops
 for (const n of BREW) assert(street.HERBS.some(h => h[0] === n), n);
 // ---- one draw for a whole half; at night the goods are gone and the shutters down

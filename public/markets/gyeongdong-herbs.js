@@ -3,7 +3,8 @@ import { nightOf } from '../visit/market-table.js';
 import { merchants } from './merchants.js';
 import { model, draw, lawn } from './gyeongdong-draw.js';
 import { lay, along, LENGTH, HERBS } from './gyeongdong-plan.js';
-import { walls, trade } from './gyeongdong-trade.js';
+import { holdFloor } from './floor.js';
+import { walls, trade, ours } from './gyeongdong-trade.js';
 const { hypot, max, min } = Math;
 const URL_ = new URL('../models/markets/gyeongdong-herb.glb', import.meta.url).href;
 
@@ -32,7 +33,7 @@ function paving(K, meta, from = 24) {
 
 export function herbs(K) {
   const { THREE } = K, plan = lay(), men = merchants(K, { prefix: 'herb', calls: ['약재 좋은 거 많아요!', '쌍화탕 거리 보고 가세요!', '수삼 오늘 들어왔어요!', '대추 달아요, 맛보고 가세요!'] }), stop = new AbortController();
-  let mesh = null, M = null, dead = false;
+  let mesh = null, M = null, dead = false, off = null;
   const open = () => { const h = K.hour(), day = K.kst().getUTCDay(); return day !== 0 && h >= 9 && h < 19; };
   const solid = walls(K, plan.solids, K.ground), sale = trade(K, men, plan.shops.map(q => ({ ...q, brew: q.kind === 'brew', goods: q.herbs.slice(0, 5).map(i => HERBS[i]) })), { open, unit: '한 봉지 600그램 값이에요.', herbs: true });
   (async () => {
@@ -41,12 +42,12 @@ export function herbs(K) {
     for (const q of plan.shapes) { const y = q.over ? K.ground(q.over.x, q.over.z) : K.ground(q.x, q.z); list.push({ ...q, y: y + (q.y || 0), ...(q.to && { to: [q.to[0], y + q.to[1], q.to[2]] }) }); }
     lawn(THREE, M, floor); for (const f of floor) list.push({ s: f.name, x: f.o[0], y: f.o[1], z: f.o[2], k: 2, seen: 260, flat: true });
     mesh = K.show(draw(THREE, M, list, { name: 'gyeongdong-herb', night: () => nightOf(K.G()), lit: () => open() ? 1 : 0, open }));
-    men.set(plan.people.map(p => ({ ...p, y: K.ground(p.x, p.z) })));
+    off = holdFloor(K.scene, ours(plan.fronts)); men.set(plan.people.map(p => ({ ...p, y: K.ground(p.x, p.z) })));
   })().catch(e => { if (!dead) console.warn('gyeongdong', e); });
   return {
     near: sale.near,
     step(dt) { if (mesh) { men.step(dt, open()); solid.step(open()); } },
-    dispose() { dead = true; stop.abort(); men.clear(); sale.end(); solid.clear(); if (mesh) { K.drop(mesh); mesh.free(); } M?.free(); },
+    dispose() { dead = true; stop.abort(); men.clear(); off?.(); sale.end(); solid.clear(); if (mesh) { K.drop(mesh); mesh.free(); } M?.free(); },
     get plan() { return plan; },
   };
 }
