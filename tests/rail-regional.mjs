@@ -26,6 +26,16 @@ for (const [name, la, lo, entity] of [...extraStops, ...regionalStops]) {
   ids.add(entity);
   assert.deepEqual(data.stations[stations.get(name).i], [name, la, lo]);
 }
+// A corrected entrance alone can hide a stale timing point near Pyeongtaek.
+// Compare the SRT timing point itself with the independent Korail platform.
+{
+  const jije = stations.get('평택지제');
+  const [, , x, z] = signs.find(([name]) => name === jije.name);
+  const [, lat, lon] = data.stations[jije.i];
+  const [tx, tz] = toXZ(lat, lon);
+  assert.ok(Math.hypot(tx - x, tz - z) < 50, 'SRT running times use Pyeongtaek Jije');
+  assert.ok(Math.hypot(jije.x - x, jije.z - z) < STAMP_R, 'Jije exit remains walkable');
+}
 // Closely named stops can be kilometres apart or even in different provinces.
 for (const [a, b, minKm] of [
   ['판교', '판교(서천)', 100], ['김천', '김천구미', 4],
