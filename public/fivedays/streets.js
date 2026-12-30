@@ -42,40 +42,49 @@ function isMarketEdge(e, market) {
 
 export function createClosures(traffic) {
   let mine = [];
-  let status = { active: false, market: null, edges: 0, metres: 0 };
-  let graph = null;
+  const inactive = Object.freeze({ active: false, market: null, edges: 0, metres: 0 });
+  let status = inactive;
+  let graph = null, tail = null, size = 0;
   let done = '';
   function open() {
     for (const e of mine) e.cf = 0;
     mine = [];
-    status = { active: false, market: null, edges: 0, metres: 0 };
+    status = inactive;
+    graph = tail = null;
+    size = 0;
+    done = '';
   }
   return {
     get closed() { return mine; },
     /** market: a market with its state, or null. Looks through the street graph only when that or the market has changed */
     update(market) {
       const edges = traffic()?.edges;
-      if (!edges) return;
-      const on = market?.traders.length && isClosed(market.now.hour);
-      const key = on ? String(market.no) : '';
-      if (key === done && graph === edges[edges.length - 1]) return;
-      done = key;
-      graph = edges[edges.length - 1];
+      const on = market?.traders.length && isClosed(market.now?.hour);
+      if (!on || !edges) {
+        if (status !== inactive) open();
+        return;
+      }
+      const key = String(market.no);
+      const last = edges[edges.length - 1];
+      if (key === done && graph === edges && tail === last && size === edges.length) return;
       open();
-      if (!on) return;
+      done = key;
+      graph = edges;
+      tail = last;
+      size = edges.length;
       for (const e of edges) {
         if (!isMarketEdge(e, market)) continue;
         e.cf = 1;
         mine.push(e);
       }
-      status = {
+      status = Object.freeze({
         active: true,
         market: market.name ?? market.no,
         edges: mine.length,
         metres: Math.round(mine.reduce((sum, e) => sum + edgeLength(e), 0) * 10) / 10,
-      };
+      });
     },
     get status() { return status; },
-    dispose() { open(); done = ''; },
+    dispose() { open(); },
   };
 }

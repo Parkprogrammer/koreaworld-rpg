@@ -87,7 +87,8 @@ function attend(data, market, env) {
 }
 
 /** What public/journey asks: the market of a day near a place, and where its stalls stand open now */
-function tellJourney({ markets }, scene, signal) {
+function tellJourney(data, scene, signal) {
+  const { markets } = data;
   if (scene.userData.fiveDays) return;
   const api = scene.userData.fiveDays = {
     tradingAt: markets.tradingAt,
