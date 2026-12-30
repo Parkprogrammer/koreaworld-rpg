@@ -104,14 +104,16 @@ try {
   await pending;
   assert.equal(cleared, 1);
   assert.deepEqual(legacy('HIN'), before.HIN);
-  for(const status of [404,429,502,504]) {
+  for(const status of [404,429,502,503,504]) {
     const signals = [];
+    const cancelled = [];
     globalThis.fetch = async (_, {signal}) => {
-      signals.push(signal);
-      return {ok: false, status};
+      const id=signals.push(signal);
+      return {ok:false,status,body:{cancel:async()=>{cancelled.push(id);}}};
     };
     await loadTimetable();
-    assert.equal(signals.length, status >= 500 ? 2 : 1);
+    assert.deepEqual(cancelled,status===502 || status===504 ? [1,2] : [1]);
+    assert.equal(signals.length,cancelled.length);
     assert.ok(signals.every(s => s === signals[0]));
     assert.deepEqual(legacy('HIN'), before.HIN);
   }
@@ -130,7 +132,7 @@ try {
   await loadTimetable();
   assert.equal(signals.length, 2);
   assert.equal(signals[0], signals[1]);
-  assert.equal(cleared, 6);
+  assert.equal(cleared, 7);
 } finally {
   Object.assign(globalThis, saved);
   console.warn = quiet;
