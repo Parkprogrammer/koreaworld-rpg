@@ -17,6 +17,7 @@ export const DISTRICTS = [
   { files: ['sharosu', 'station-back', 'gwanak-west', 'north', 'nakseongdae'], box: [-2760, -1480, 9120, 9960], tiles: [-6, -3, 18, 19] },
   { files: ['hongdae-red-road', 'hongdae-station', 'hongdae-club'], box: [-5300, -4400, 850, 2250], tiles: [-11, -9, 1, 4] },
   { files: ['jongno-nakwon', 'jongno-insadong', 'jongno-donhwamun', 'jongno-avenue', 'jongno-samga', 'jongno-euljiro'], box: [380, 2060, -1250, 330], tiles: [0, 4, -3, 0] },
+  { place: 'ansan', files: ['ansan-rodeo'], box: [-12630, -12150, 27320, 27725], tiles: [-26, -25, 54, 55] }, // 안산중앙역로데오거리
   { files: ['gangnam-east', 'gangnam-west', 'gangnam-south'], box: [4060, 4800, 6940, 8000], tiles: [8, 9, 13, 16] }, // round Gangnam Station: scripts/gangnam/README.md
   // Myeongdong lies inside the south west corner of the Jongno box, which has no fronts there: the last district that fits counts, up to pad metres outside its box.
   { place: 'pyeongtaek', files: ['pyeongtaek-sinjang'], box: [6340, 6700, 53780, 54035], tiles: [12, 13, 107, 108] }, // 송탄신장쇼핑몰
