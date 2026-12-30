@@ -38,6 +38,7 @@ import { myongsasimni } from '../../public/app-ext/north-world.js';
 import { songgok } from '../../public/app-ext/north-world.js';
 import { sabong } from '../../public/app-ext/north-world.js';
 import { munak } from '../../public/app-ext/north-world.js';
+import { tongchon } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1536,6 +1537,7 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...myongsasimni,key:'myongsasimni'},
   {...songgok,key:'songgok'},
   {...munak,key:'munak'},
+  {...tongchon,key:'tongchon'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -5264,6 +5266,53 @@ for(const p of heritage) {
       update('autumn');
       assert.ok(crew.visible);
       assert.deepEqual(uv.array,fall);
+      await local.prime(0,0,collider);
+      assert.ok(!row.parent&&!crew.parent&&!scene.getObjectByName(name));
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
+    if(weather===undefined)delete game.weather;else game.weather=weather;
+    displayHour=saved;
+  }
+}
+// Cancellation, separation of weather and season, two visits.
+{
+  const {x,z}=tongchon,pos={x:80552.41371,z:-153949.08438};
+  const name='KP Tongchon lane',game=globalThis.__game;
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour,env=game.env,weather=game.weather;
+  try{
+    for(const start of [9,15]){
+      displayHour=start;
+      game.env=undefined;game.weather={mode:'clear'};
+      await local.prime(x,z,collider);
+      function update(k){
+        local.update(pos,new Map(),collider,()=>({k}));
+        local.vehicles.frame(280,pos);
+      }
+      update('autumn');
+      const row=scene.getObjectByName(name),crew=scene.getObjectByName('KP Tongchon shoppers');
+      assert.ok(row&&crew.visible);
+      const g=row.geometry,color=g.attributes.color;
+      const autumn=color.array.slice(),stamp=color.version;
+      assert.equal(g.drawRange.count,g.index.count);
+      game.weather={mode:'rain'};update('autumn');
+      assert.ok(!crew.visible&&g.drawRange.count===g.index.count);
+      game.weather={mode:'snow'};update('autumn');
+      assert.ok(!crew.visible&&g.drawRange.count<g.index.count);
+      const bare=g.drawRange.count;
+      game.weather={mode:'clear'};update('spring');
+      assert.ok(crew.visible&&g.drawRange.count===g.index.count);
+      assert.notDeepEqual(color.array,autumn);
+      assert.ok(color.version>stamp);
+      update('bare');
+      assert.ok(!crew.visible&&g.drawRange.count===bare);
+      update('autumn');
+      assert.ok(crew.visible);
+      assert.deepEqual(color.array,autumn);
       await local.prime(0,0,collider);
       assert.ok(!row.parent&&!crew.parent&&!scene.getObjectByName(name));
     }
