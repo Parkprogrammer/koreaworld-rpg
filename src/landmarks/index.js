@@ -1514,7 +1514,11 @@ export function* landmarkSteps({
     e.collF = 2;
     const install = c => {
       if (disposed) return;
-      e.coll = c; e.collF = 3;
+      // Cache the source even if this neighbourhood has been retired.
+      // Only a current visit can add walls, start a fit or move the camera.
+      e.coll = c;
+      if (e.collF !== 2) return;
+      e.collF = 3;
       const f = e.footprints = buildLandmarkFootprints(e, e.y);
       coll?.addExtra(f);
       // The walking camera caches nearby walls by list identity.
@@ -1524,7 +1528,14 @@ export function* landmarkSteps({
     // The packed source survives a long trip. Rebuild from it before this
     // frame's first ray or footstep, without another fetch or decode.
     if (e.coll) return install(e.coll);
-    return e.collP = readLandmarkColl(e.id, e.collG).then(install).catch(err => { if (disposed) return; e.collF = 1; e.collRetry = now + 10000; e.collErr = String(err?.message || err); });
+    // A return while the read is still in flight reactivates that same job.
+    return e.collP ??= readLandmarkColl(e.id, e.collG).then(install).catch(err => {
+      if (disposed) return;
+      e.collP = null;
+      e.collF = 1;
+      e.collRetry = now + 10000;
+      e.collErr = String(err?.message || err);
+    });
   }
   function tryFit(e, gen) {
     if (e.fitPending) return;
@@ -1771,6 +1782,7 @@ export function* landmarkSteps({
       const outer = Math.max(evictR, e.nearRadius + 3000);
       // A player can cross the outline prefetch ring without ever seeing
       // the near model. Retire its walls even if no GLB was loaded.
+      if (e.collF === 2 && distanceSquared > outer * outer) e.collF = 1;
       if (e.collF === 3 && distanceSquared > outer * outer && !e.fitPending && coll?.removeExtra) {
         // Change the list identity only if this entrance contributed
         // camera walls. A canopy may have an independent, permanent outline.

@@ -1754,6 +1754,9 @@ export class ChunkCollider {
     // hitboxes can enclose spires or open courtyards.
     for (const b of this._bc(this.extra, q0, 0)) {
       if (!b.walkableRoof || b.top <= best || b.low > head) continue;
+      // A cell may hold dozens of sloped roofs. Leave room for the
+      // Float32 vertices to round beyond the original bounds.
+      if (x < b.x0 - .5 || x > b.x1 + .5 || z < b.z0 - .5 || z > b.z1 + .5) continue;
       const top = slopeTop(b, x, z);
       if (top > best && top <= y + step && pointInPoly(x, z, b.pts)) {
         best = top; this.lastRoof = b;
