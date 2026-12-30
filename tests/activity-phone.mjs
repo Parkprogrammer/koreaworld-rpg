@@ -175,7 +175,7 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
       host.innerHTML = html;
       host.hidden = true;
       host.querySelector('#ph')?.remove();
-      document.body.append(host, host.querySelector('#ui-menu'));
+      document.body.append(host, host.querySelector('#ui-menu'), host.querySelector('#ui-coach'));
       const { createUi } = await import('/ui/menu.js');
       const g = __game;
       g.ui = createUi({ ...g, P: g.st.pos, anyOpen: () => false });
@@ -190,11 +190,40 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
     assert.equal(await choices.count(), 0);
     await find.fill('');
     assert.equal(await choices.count(), total);
+    // The activity is also called 짚라인. A spaced or hyphenated spelling
+    // should lead to the actual single launch site, including in English.
+    for (const query of lang === 'ko' ? ['짚 라인', '집라인', '짚와이어'] : ['zip-line', 'ZIP LINE']) {
+      await find.fill(query);
+      assert.equal(await choices.count(), 1, query);
+      assert.match(await choices.first().locator('xpath=../..').innerText(), /35,000/);
+    }
+    await find.fill(lang === 'ko' ? '죽도 해변' : 'Jukdo Beach');
+    assert.equal(await choices.count(), 1);
+    assert.match(await choices.first().locator('xpath=../..').innerText(), /30,000/);
     await find.fill(lang === 'ko' ? '국립 제주 박물관' : 'jeju national museum');
     assert.equal(await choices.count(), 1);
     await press(choices.first());
     await page.waitForFunction(() => __game.st.activityTrip?.name === '국립제주박물관');
     assert.equal(await page.evaluate(() => __game.ui.isOpen), false);
+    // The beginner walkthrough should never ask someone on a surfboard
+    // to walk. Travel and the follow camera must not complete its steps.
+    await page.waitForFunction(() => !document.body.classList.contains('ui-modal') && __game.st.activityTrip.close());
+    await page.evaluate(() => __game.ui.startGuide());
+    const coach = page.locator('#ui-coach.open');
+    await coach.waitFor({ state: 'attached' });
+    assert.equal(await coach.isVisible(), false, 'a ready activity takes the place of the first guide');
+    await page.evaluate(() => {
+      const { st, keys } = __game;
+      st.activityTrip = null; st.seat = Object.assign(() => true, { jump: true });
+      st.pos.x += 10; st.camYaw += 1; keys.add('KeyW');
+    });
+    await page.waitForTimeout(540);
+    assert.equal(await coach.isVisible(), false);
+    await page.evaluate(() => { __game.keys.clear(); __game.st.seat = null; });
+    await coach.waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#uc-n').textContent(), '1/3');
+    await page.evaluate(() => { __game.st.pos.x += 4; });
+    await page.waitForFunction(() => document.getElementById('uc-n').textContent === '2/3');
   }
   assert.deepEqual(errors, []);
 }

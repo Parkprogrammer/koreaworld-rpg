@@ -175,4 +175,54 @@ first().run(); assert.match(w.said.at(-1), /빌려주지 않습니다/); assert.
   classList.contains = saved;
 }
 w.P.dispose(); assert.equal(w.shown.size, 0);
+// The streamed beach samples cover on a 10 m grid. A held stick can
+// take two more steps after a wave ends at the last strip of dry sand.
+{
+  const { goThing } = await import('../public/ui/things-to-do.js');
+  const [name, , [pin]] = THINGS.flatMap(g => g[1]).find(r => r[0] === '서핑');
+  const walk = await visit('surf', load, lat, lon, {}), { P, G } = walk, { st } = G;
+  const cover = G.coverAt, snap = x => Math.round(x / 10) * 10;
+  G.coverAt = (x, z) => cover(snap(x), snap(z));
+  walk.go(bx, bz).set(2026, 7, 3, 13).run(3);
+  G.visit = { get: id => id === 'surf' ? P : null };
+  G.ensureSearch = async () => ({ visit(row) { walk.go(row[3], row[4]); return { ok: true }; } });
+  const pick = () => st.activityTrip?.select(walk.offers().map(o => ({ ...o, placeId: 'surf' })));
+  await goThing(G, name, pin);
+  await pick().run();
+  const cash = walk.won;
+  assert.ok(P.me && st.seat);
+  function finishWave() {
+    P.me.v = 11.2972;
+    P.me.mode = 'out';
+    st.seat(.05); walk.run(.1);
+    assert.ok(!st.seat && !P.me && P.free(st.pos.x, st.pos.z));
+    const [u, v] = P.uv(st.pos.x, st.pos.z);
+    assert.ok(Math.abs(u + 13) < .01, 'last dry strip on the recorded approach');
+    walk.go(...P.world(u - 2.4, v + 1.55));
+    assert.ok(P.free(st.pos.x, st.pos.z));
+  }
+  finishWave();
+  const again = pick();
+  assert.equal(again?.icon, '🌊', 'offer a second ride at the dismount instead of a distant pin');
+  assert.equal(st.activityTrip.waypoint, null);
+  again.run();
+  assert.ok(st.seat && P.me);
+  assert.equal(walk.won, cash, 'a second wave on the same board costs nothing');
+  finishWave();
+  const old = pick();
+  assert.equal(old?.icon, '🌊');
+  st.tpFrom = {};
+  assert.ok(!walk.offers().some(o => o.icon === '🌊'), 'a new arrival cannot use the old beach point');
+  old.run(); assert.ok(!st.seat);
+  walk.go(...P.world(-3, 0));
+  walk.offers().find(o => o.icon === '🌊').run();
+  finishWave();
+  const onFoot = walk.offers().find(o => o.icon === '🌊');
+  assert.ok(onFoot);
+  walk.go(...P.world(-21, 11.2972));
+  assert.ok(!walk.offers().some(o => o.icon === '🌊'), 'no extra launch area inland');
+  onFoot.run(); assert.ok(!st.seat);
+  assert.equal(walk.won, cash);
+  P.dispose();
+}
 console.log('visit-east-surf ok:', tri, 'triangles');

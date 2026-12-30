@@ -2,6 +2,7 @@
 // All of it in the world, on the sea in front of the real beach. The waves are pieces of one mesh that this module moves; the sea itself
 // stays as the ground draws it.
 //   Wakes within reach of the beach. Nothing here runs or is fetched anywhere else in the country. Real and estimated: plan.js.
+import { visitor } from '../../../lib/visitor.js';
 import { hasDay, rememberDay } from '../../day-sale.js';
 import * as R from './plan.js';
 import { rack, board, sitter, crest, foam, wake, bindWaves } from './build.js';
@@ -24,7 +25,7 @@ export async function create(K) {
     delete p.trim; p.acc = {};
     return { gear: { outfit: { wear: ['leggings #16222b', 'track-top #164251'], shoes: 'ankle-boots #141c21' } } };
   } };
-  let line = 0, sea = null, me = null, spot = null, told = 0, pose = '';
+  let line = 0, sea = null, me = null, spot = null, landing = null, told = 0, pose = '';
   /** the place of (u, v) in the world, and (u, v) of a place */
   const world = (u, v) => [F.x + F.ox * u - F.oz * v, F.z + F.oz * u + F.ox * v], uv = (x, z) => [(x - F.x) * F.ox + (z - F.z) * F.oz, -(x - F.x) * F.oz + (z - F.z) * F.ox];
   const wet = (x, z) => G().coverAt(x, z) === 3;
@@ -64,7 +65,7 @@ export async function create(K) {
       } else if (!open()) offer(spot.x, spot.z, rackRadius, '🏄', info, about);
       else if (!rented()) offer(spot.x, spot.z, rackRadius, '🎫', borrow, rent, price);
     },
-    leave() { me = null; sea = null; spot = null; },
+    leave() { me = null; sea = null; spot = null; landing = null; },
   });
   const live = () => { const L = G().weather?.liveData; return L?.live && L.waveM > 0 ? L.waveM : null; };
   const how = () => R.state(K.hour(), sea?.H ?? 0, S.wind || G().weather?.mode === 'storm');
@@ -72,7 +73,17 @@ export async function create(K) {
   const open = () => { const s = how(); return s === 'on' || s === 'flat'; };
   const rented = () => hasDay(K.kept, 'rent', S.day.n);
   const atRack = () => hypot(S.P.x - spot.x, S.P.z - spot.z) < rackRadius;
-  const atShore = () => { const [u, v] = uv(S.P.x, S.P.z); return u > -14 + 1e-6 && u < 6 && abs(v) < R.WIDE; };
+  function atShore() {
+    const { x, z } = S.P;
+    const [u, v] = uv(x, z);
+    // The last dry strip can be a single step wide. Let the surfer
+    // release the stick on the same patch of sand and go again there.
+    if (landing) {
+      if (landing.day !== S.day.n || !landing.current() || hypot(x - landing.x, z - landing.z) > 4) landing = null;
+      else if (u <= -14 + 1e-6 && S.free(x, z)) return true;
+    }
+    return u > -14 + 1e-6 && u < 6 && abs(v) < R.WIDE;
+  }
   // The rack moves with the mapped shoreline and clear ground. A day's rental leads straight to dry sand by the water.
   S.direct(offer => {
     if (!ready()) return;
@@ -176,12 +187,13 @@ export async function create(K) {
         for (const u of [-3, -6, -10, -13, 0, 3]) {
           const [x, z] = world(u, side);
           if (!S.free(x, z)) continue;
+          if (m.mode === 'out') landing = { x, z, day: S.day.n, current: visitor(K) };
           o.x = x; o.z = z; S.P.set(x, S.ground(x, z), z); break;
         }
         if (m.mode === 'out') K.say(m.best ? '🏄 물가로 나왔습니다. 오늘 가장 긴 파도타기 {far}m. 보드는 오늘 하루 다시 쓸 수 있습니다' : '🏄 물가로 나왔습니다. 보드는 오늘 하루 다시 쓸 수 있습니다', { far: round(m.best?.far || 0) });
       },
     });
-    if (!r) return; me = m; pose = ''; r.act.off = true; G().st.costume ||= suit; sound('slosh', .4);
+    if (!r) return; landing = null; me = m; pose = ''; r.act.off = true; G().st.costume ||= suit; sound('slosh', .4);
     K.say(S.touch ? '🌊 스틱을 위로 미세요. 서퍼들까지 저어 가세요. 해변에 닿으면 내려요.'
       : '🌊 W를 길게 누르세요. 서퍼들까지 저어 가세요. 해변에 닿으면 내려요.');
   }

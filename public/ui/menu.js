@@ -242,7 +242,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     // what one can do and where comes first (ui/things-to-do.js, fetched the first time help is shown)
     if (!things) { things = []; import('./things-to-do.js').then(m => { things = m.THINGS.map(g => [...g, true]); if (isOpen && tab === 'help') { $('ui-help').replaceChildren(); showHelp(); } }).catch(() => {}); }
     const groups = [...things, ...(touch ? touchHelp : [...[ctrl, ...Object.values(bindings)].filter(Boolean).map(([title, , rows]) => [title, rows]), ...extra])];
-    const norm = s => s.toLowerCase().replace(/\s/g, '');
+    const norm = s => s.toLowerCase().replace(/\s/g, '').replace(/짚라인/g, '집라인').replace(/zip[-‐‑]line/g, 'zipline');
     const query = norm(helpFind.value), tr = s => window.__i18n?.tr(s) || s;
     const match = s => norm(s).includes(query) || norm(tr(s)).includes(query);
     const list = $('ui-help'), opened = new Set([...list.querySelectorAll('details[open]')].map(d => d.dataset.group));
@@ -632,7 +632,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   let prevFocus = null;
   function open(t) {
     if (isOpen && (!t || t === tab)) return close();
-    if (coach.classList.contains('open') && guideStep === 2) { finishGuide(); t ||= 'quick'; }
+    if (!pausedGuide && coach.classList.contains('open') && guideStep === 2) { finishGuide(); t ||= 'quick'; }
     if ($('ui-nearby')) $('ui-nearby').open = false;
     if (!isOpen) {
       prevFocus = D.activeElement;
@@ -829,10 +829,12 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   setInterval(() => { if (!D.hidden) sv(LP, { ...here(), n: where() }); }, 15e3);
 
   // 가이드를 덮은 창이나 자동 카메라가 연습을 대신하지 않게 한다.
-  let tm, guideStep = 0;
+  let tm, guideStep = 0, pausedGuide = false;
   function finishGuide() {
     clearInterval(tm);
     coach.classList.remove('open');
+    pausedGuide = false;
+    coach.style.display = '';
     s.guide = 1;
     save();
   }
@@ -865,8 +867,21 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     $('uc-skip').onclick = finishGuide;
     guideStep = 0;
     show();
+    // Keep the same lesson while the activity explains its controls.
+    // Ignore the follow camera, the ride distance and the paddle keys.
+    const inActivity = () => !!(st.seat?.jump || st.activityTrip?.close?.() ||
+      (st.activityTrip && G()?.interact?.current?.activity));
+    pausedGuide = inActivity();
+    coach.style.display = pausedGuide ? 'none' : '';
     coach.classList.add('open');
     tm = setInterval(() => {
+      const pause = inActivity();
+      if (pause !== pausedGuide) {
+        pausedGuide = pause;
+        coach.style.display = pause ? 'none' : '';
+        return reset();
+      }
+      if (pause) return;
       if (D.hidden || isOpen || isBusy() || pm() || $('god-dn') || $('koop-me') ||
           D.body.matches('.hm-in, .ci-inside, .ui-modal') || getComputedStyle(coach).visibility === 'hidden' && !D.querySelector('#city-quiz.on, #journey-radio.on, #city-banner.on')) return reset(); // 23차: 도착 카드에 잠깐 숨은 동안에도 걸으면 다음 단계로
       // 29차 비평: 가로 폰에서 운전, 비행 중에도 '왼쪽 스틱을 밀어 걸어 보세요'가 가운데에 남았다. 차나 날개로 움직였으면 걷기, 둘러보기 연습은 지난 것으로
@@ -903,7 +918,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   const ui = {
     cycleQuality() { if (lite) return toast('최저 화질입니다. 메뉴, 설정에서 바꿀 수 있습니다', true); s.q = env.cycleQuality(levels); save(); follow(); },
     open, close, startGuide, settings: s, photo, preview, daily, share, callTaxi, storePlace, samePlace,
-    onMapOpen() { if (guideStep === 2 && coach.classList.contains('open')) finishGuide(); },
+    onMapOpen() { if (!pausedGuide && guideStep === 2 && coach.classList.contains('open')) finishGuide(); },
     get isOpen() { return isOpen; },
     addHelp(title, rows) { extra.push([title, rows]); if (isOpen && tab === 'help') render(); },
     addBusy: (fn, host) => host ? hosted.push({ fn, host }) : busy.push(fn),
