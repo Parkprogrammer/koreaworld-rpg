@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { planOutings } from '../public/npc/daily-life.js';
 import { interest, describe } from '../public/npc/neighbor-voice.js';
 import { censusTie, tieCandidates } from '../public/npc/citizen-ties.js';
 import { censusCitizen, create } from '../public/npc/npc-sim.js';
@@ -774,6 +775,23 @@ for (const mode of ['complete','interrupted','expired','other']) {
       if (current) assert.deepEqual(lines.slice(2), J.lines.nb.during[act]);
       play.dispose();
       assert.ok(!rawSave || !rawSave.includes(act));
+    }
+
+    // planOutings also calls eating out in the evening lunch_local.
+    const evening = planOutings([[0,7,'home_rest'],[7,18,'work_focus'],[18,19,'errand_shop']],0,10,34);
+    assert.equal(evening[2][2], 'lunch_local');
+    for (const h of [18.5, 8, 10, 15.5, 16]) {
+      hour = h;
+      rawSave = null;
+      const play = load(), both = neighbours(1201);
+      change(both[0], 'park_leisure', h + .5);
+      both[0].npc.plan[0][0] = h - .5;
+      both[1].npc.plan = h === 18.5 ? evening : [[h - .5,h + .5,'lunch_local']];
+      const lines = meet(play, both).map(q => q.s);
+      const lunch = h >= 10 && h < 16;
+      assert.equal(lines[2], lunch ? '점심시간이세요?' : '식사하러 나오셨어요?', 'meal at ' + h);
+      assert.deepEqual(lines.slice(2), lunch ? J.lines.nb.during.lunch_local : J.lines.nb.during.meal);
+      play.dispose();
     }
 
     // Yeongdeungpo -13,11. These neighbours can meet on different breaks

@@ -768,8 +768,7 @@ export function create(capBuf, o = {}) {
     if (!canPauseForChat(a) || a._rush || a._jog || a._hurryLeft > 0 || a._arc || a.npc.walkTo) return false;
     return inPlan(a,seconds);
   }
-  function inPlan(a,seconds) {
-    const h = o.hr?.();
+  function inPlan(a,seconds,h = o.hr?.()) {
     return a.npc.plan?.some(r => h >= r[0] && h < r[1] && r[2] === a.activity &&
       (r[1]-h)*hourSeconds() >= seconds);
   }
@@ -850,7 +849,8 @@ export function create(capBuf, o = {}) {
     so.cd.set(m.key, so.t + (J.cool || 150));
     // Select a matched reply for each prompt. A colleague asks about lunch
     // near midday and about leaving work in the evening (estimated windows).
-    let [intro, topic] = exchange(k, L, h, o.hr?.() ?? 12);
+    const hour = o.hr?.();
+    let [intro, topic] = exchange(k, L, h, hour ?? 12);
     const last = recent.get(m.key);
     const again = last && last.until > so.t;
     const follow = again && k === 'fam' && L.again?.[last.topic];
@@ -868,8 +868,10 @@ export function create(capBuf, o = {}) {
     if (topic === previous) topic = (topic + 1) % topics;
     // The respondent may have changed plans during the approach. Ask only
     // about their current break. Remember one topic code for any activity.
+    // All meals share lunch_local. Use the same lunch window as npc-story.
+    const subject = second.activity === 'lunch_local' && (hour < 10 || hour >= 16) ? 'meal' : second.activity;
     const during = m.personal && L.during && !again && (previous == null || hello && previous !== L.c.length) &&
-      first.activity !== second.activity && inPlan(second,duration) && L.during[second.activity];
+      first.activity !== second.activity && inPlan(second,duration,hour) && L.during[subject];
     if (!follow) m.topic = during ? L.c.length : topic;
     m.first = first;
     (follow || [hello?.[0] ?? L.a[intro], hello?.[1] ?? L.b[intro],
