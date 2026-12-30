@@ -44,7 +44,7 @@ export function observe({ id, fruit, look, treeZ }, day, en = false) {
     : '';
   const clue = kind.name === 'citrus' && citrusClue(id, now, en);
   const entry = (stage, detail) => ({
-    title: name + ' · ' + stage,
+    title: name + ', ' + stage,
     detail: clue ? clue + next : detail,
   });
   if (now.picking) {
