@@ -37,17 +37,31 @@ function roundedBoxFaces() {
 // Grow in fixed pages rather than resizing three large JS number arrays.
 function triples(Type) {
   const pages = [], capacity = 4096 * 3;
-  let length = 0;
+  let length = 0, page, offset = capacity;
   function add(a, b, c) {
-    const offset = length % capacity;
-    if (!offset) pages.push(new Type(capacity));
-    const page = pages[pages.length - 1];
+    if (offset === capacity) {
+      page = new Type(capacity);
+      pages.push({ start: length, data: page, shift: 0 });
+      offset = 0;
+    }
     page[offset] = a; page[offset + 1] = b; page[offset + 2] = c;
+    offset += 3;
     length += 3;
   }
   return {
     get length() { return length; },
-    at(i) { return pages[Math.floor(i / capacity)][i % capacity]; },
+    at(i) {
+      const part = pages.findLast(p => p.start <= i);
+      return part.data[i - part.start] + part.shift;
+    },
+    // Borrow an immutable range of an existing mesh until finish(). The
+    // next shape starts on its own writable page, even after a short range.
+    append(data, shift = 0) {
+      if (!data.length) return;
+      pages.push({ start: length, data, shift });
+      length += data.length;
+      offset = capacity;
+    },
     push(a, b, c, d, e, f) {
       add(a, b, c);
       if (d !== undefined) add(d, e, f);
@@ -55,8 +69,11 @@ function triples(Type) {
     finish(Output) {
       const result = new Output(length);
       for (let i = 0; i < pages.length; i++) {
-        const offset = i * capacity;
-        result.set(pages[i].subarray(0, length - offset), offset);
+        const { start, data, shift } = pages[i];
+        const count = (pages[i + 1]?.start ?? length) - start;
+        if (shift) {
+          for (let j = 0; j < count; j++) result[start + j] = data[j] + shift;
+        } else result.set(count === data.length ? data : data.subarray(0, count), start);
       }
       return result;
     },
