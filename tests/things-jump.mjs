@@ -187,9 +187,117 @@ for (const what of ['집라인', '서핑', '스카이다이빙', '패러글라�
     const launch = st.activityTrip.select([]);
     assert.equal(launch.label, '나로호 타기');
     assert.equal(launches, 0);
-    launch.run(); launch.run();
+    await Promise.all([launch.run(), launch.run()]);
     assert.equal(launches, 1);
+    assert.equal(st.activityTrip, null, 'undefined is success for the regular launch');
   } finally { delete globalThis.__spaceGo; }
+}
+
+// Exercise the actual inline loader. Simulate one failed module URL, then a
+// slow import. No network request, countdown, WebGL context or timers.
+{
+  const { runInNewContext } = await import('node:vm');
+  const { goThing } = await import('../public/ui/things-to-do.js');
+  const [name, , [pin]] = activities.find(([what]) => what === '로켓 발사와 우주 비행');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const at = html.indexOf('window.__spaceGo =');
+  const script = html.slice(html.lastIndexOf('<script>', at) + 8, html.indexOf('</script>', at)).replace('import(', 'getModule(');
+  for (const action of ['retry', 'outage', 'body', 'move', 'another', 'leave']) {
+    const pos = {}, st = { mode: 'walk', pos }, person = { uuid: 'one' }, urls = [], notices = [];
+    const g = { st, npc: { life: { n: person } }, toast: s => notices.push(s),
+      manifest: { origin: { lon: 126.978, lat: 37.5665, kx: 88237.38, kz: 110950 } },
+      ensureSearch: async () => ({ visit(r) { [pos.x, pos.z] = r.slice(3, 5); st.tpFrom = []; } }) };
+    const window = { __game: g };
+    let warm, key, release, count = 0, offline = true, checks = 0;
+    runInNewContext(script, { window, URL, console: { warn() {} }, addEventListener(type, fn) { if (type === 'keydown') key = fn; },
+      document: { baseURI: 'https://example.invalid/', querySelector() {} }, setInterval(f) { warm = f; },
+      async fetch(url, init) {
+        assert.equal(init.method, 'HEAD');
+        assert.equal(url.search, '?retry=3');
+        checks++;
+        return { ok: !offline, status: offline ? 503 : 200 };
+      },
+      async getModule(url) {
+        urls.push(url);
+        if (action === 'outage' && offline || action === 'retry' && url === urls[0]) throw Error('unavailable module');
+        await new Promise(done => { release = done; });
+        return { init() {}, go() { count++; } };
+      } });
+    globalThis.__spaceGo = window.__spaceGo;
+    try {
+      assert.ok(await goThing(g, name, pin));
+      const trip = st.activityTrip;
+      if (action === 'outage') {
+        warm(); await new Promise(setImmediate); warm();
+        assert.equal(urls.length, 1, 'a failed regional preload stays idle');
+        assert.equal(notices.length, 0);
+        for (let i = 0; i < 6; i++) await trip.select([]).run();
+        assert.equal(new Set(urls).size, 3, 'the last module URL survives repeated failed taps');
+        assert.equal(count, 0);
+        assert.equal(checks, 4);
+        offline = false;
+        const pending = trip.select([]).run();
+        await new Promise(setImmediate);
+        release(); await pending;
+        assert.equal(count, 1);
+        assert.equal(new Set(urls).size, 4);
+        continue;
+      }
+      if (action === 'retry') {
+        await trip.select([]).run();
+        assert.ok(notices.length && !trip.pending());
+        warm(); warm();
+        assert.equal(urls.length, 1, 'never retry in the background');
+      }
+      const launch = trip.select([]), pending = launch.run();
+      launch.run();
+      assert.ok(trip.pending());
+      if (action === 'body') person.uuid = 'two';
+      if (action === 'move') st.tpFrom = [];
+      if (action === 'another') await goThing(g, '집라인', ['', 'zip']);
+      if (action === 'leave') pos.x += 30;
+      release(); await pending;
+      assert.equal(count, +(action === 'retry'), action);
+      assert.equal(urls.length, action === 'retry' ? 2 : 1);
+      if (action === 'retry') {
+        assert.notEqual(urls[0], urls[1], 'bypass a cached rejection on tap');
+        key({ code: 'KeyL', shiftKey: true, preventDefault() {}, stopImmediatePropagation() {} });
+        await new Promise(setImmediate);
+        assert.equal(count, 2, 'Shift+L');
+        let tap;
+        g.phoneApps.find(x => x.id === 'space').render({ card() {}, m() {}, btn(_, f) { tap = f; }, note() {} });
+        tap(); await new Promise(setImmediate);
+        assert.equal(count, 3, 'phone');
+        await window.__spaceGo();
+        assert.equal(count, 4, 'powers');
+        assert.equal(urls.length, 2, 'all launchers reuse the loaded module');
+      }
+      if (action === 'another') assert.equal(st.activityTrip.id, 'zip');
+    } finally { delete globalThis.__spaceGo; }
+  }
+
+  // Stop at the countdown boundary, after the real space travel checks.
+  const { samePlayer, visitor } = await import('../public/lib/visitor.js');
+  const code = fs.readFileSync(new URL('../public/space/space.js', import.meta.url), 'utf8');
+  const start = code.indexOf('async function go()');
+  const prepare = code.slice(start, code.indexOf('if (G.ui?.isOpen)', start)) + 'return true; } go';
+  for (const action of ['own', 'cancel', 'other', 'citizen', 'before']) {
+    const person = { uuid: 'one' }, st = { mode: 'walk', pos: { x: 1000, z: 0 } };
+    let jumps = 0;
+    const G = { st, npc: () => ({ life: { n: person } }),
+      streamer: { async ensureInitial() { if (action === 'before') st.tpFrom = []; } },
+      async teleport(x, z, prepared, options) {
+        jumps++;
+        if (action === 'cancel') return false;
+        Object.assign(st.pos, { x, z }); st.tpFrom = []; options.onMove();
+        if (action === 'other' && jumps === 2) st.tpFrom = [];
+        if (action === 'citizen') person.uuid = 'two';
+      } };
+    const go = runInNewContext(prepare, { G, visitor, samePlayer, mode: 0, going: false,
+      M: Math, toast() {}, naroXZ: () => [0, 0], site: [400, 0], findSite: () => true, pad: {}, placePad() {} });
+    assert.equal(await go(), action === 'own', action);
+    assert.equal(jumps, action === 'before' ? 0 : ['own', 'other'].includes(action) ? 2 : 1);
+  }
 }
 
 // A shop button keeps the actual floor and activity through map preview.

@@ -90,10 +90,16 @@ export function arrive(g, id, name, at, shop) {
         if (left) return clear();
         if (typeof globalThis.__spaceGo !== 'function') return;
         return { kind: 'visit', quick: true, x: start.x, z: start.z, d: 0, r: 1,
-          icon: '🚀', label: tr('나로호 타기'), run() {
-            if (!trip.close()) return;
-            clear();
-            return globalThis.__spaceGo?.();
+          icon: '🚀', label: tr('나로호 타기'), async run() {
+            if (entering || !trip.close()) return;
+            const request = starts.get(st);
+            const current = () => starts.get(st) === request && trip.close();
+            entering = true;
+            try {
+              // Keep F and the retry button until the launch module takes over.
+              // A successful launch has no return value.
+              if (await globalThis.__spaceGo(current) !== false) clear();
+            } finally { entering = false; }
           } };
       }
       if (entrance) {
