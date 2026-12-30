@@ -1227,6 +1227,12 @@ Search for **Raksan coastal village** to start between the Pyongra line and the 
 
 Follow the lane down past the vegetable beds to a net hanging between posts on the sand. Look out past the beached boat for a rock rising from the sea. The game takes its name for the village from a nearby station. [Photographs and location estimate](NORTH_PHOTOS.md#raksan)
 
+### 신의주 압록강변 유희장 / Riverside fairground, Sinuiju
+
+**신의주 압록강변 유희장**을 검색하면 앞쪽의 낮은 놀이기구 너머로 대관람차가 보인다. 왼쪽으로 돌아 매표소 창구와 회전그네를 보고, 바퀴 앞 네 계단을 올라가면 양쪽에서 객실을 받치는 철골이 보인다. 놀이기구는 멈춘 모습으로 그렸다. 가을에는 강가의 활엽수가 물들고 겨울에는 잎이 져서 매표소 뒤 건물이 드러난다. [사진과 추정한 부분](NORTH_PHOTOS.md#amrok-fairground)
+
+Search for **Riverside fairground, Sinuiju**. The observation wheel rises behind the low ride at the entrance. Turn left for the ticket windows and suspended chairs, then climb four steps to the rail below the wheel. The rides stand still. The deciduous trees change colour in autumn and the bare forks frame the buildings in winter. [Views and estimates](NORTH_PHOTOS.md#amrok-fairground)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
