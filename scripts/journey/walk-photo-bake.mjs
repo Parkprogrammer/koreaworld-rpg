@@ -20,6 +20,15 @@ const read = path => JSON.parse(readFileSync(new URL('data/' + path + '.json', r
 const packs = ['gw', 'gb', 'gn', 'jb', 'jn', 'cb', 'cn', 'jeju'];
 const views = /전망대$|조망점$|폭포$|스카이워크$|해맞이터$|^(서우봉|이견대|연하선경|구암정|한벽당|구룡소|신선대|금계마을|입석대|쇠소깍|장수천|산지천|청하다리|상주보|낙단보|창녕함안보)$/;
 
+// Two KHS coordinates are dry in the raw 40 m raster but water in
+// the rendered terrain. Use the first dry shooting position toward the
+// closest at-grade road, keeping the original monument and album ID.
+// The access test checks all four terrain vertices and the road gap.
+const coastalShots = new Map([
+  ['1363603390000', [34.144689, 126.669548]], // Mira-ri, Wando, 18 m inland
+  ['2333900490100', [33.524942, 126.560272]], // Goneul-dong, Jeju, 12 m inland
+]);
+
 function* candidates() {
   // A lookout can appear on both sides of a page boundary or on several
   // different routes. Keep a single reward keyed by OSM type and ID.
@@ -44,7 +53,8 @@ function* candidates() {
       if (ref % 3 === 1) {
         const [code, county, name, kind, lat, lon] = row;
         if (!/^\d+$/.test(code) || kind === 'tomb' || /고분|지석묘|묘역|무덤|마애여래/.test(name)) continue;
-        yield ['h' + code, name, kind === 'landscape' ? 'p' : 'l', lat, lon, province + ' ' + county];
+        const [a, b] = coastalShots.get(code) ?? [lat, lon];
+        yield ['h' + code, name, kind === 'landscape' ? 'p' : 'l', a, b, province + ' ' + county];
       } else {
         const [county, village, species, , , , , lat, lon] = row;
         // Walk packs have no persistent tree number. Use the surveyed
