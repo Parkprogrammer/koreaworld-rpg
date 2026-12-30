@@ -1061,6 +1061,16 @@ Search for **Jangja River Landing, Kanggye (approximate location)**. Follow eith
 
 A server in pink pours tea for two guests between 11:00 and 14:00 and again from 17:00 until 21:30. At 18:00 a white stripe lights up along the hull. The mooring and room layout are interpretations of the [riverbank and dining photographs](NORTH_PHOTOS.md#jangja-landing). The hours follow the game clock.
 
+### 양덕 온정리 붉은지붕길 (위치 추정) / Red Roof Lane, Onjong-ri, Yangdok (approximate location)
+
+**양덕 온정리 붉은지붕길 (위치 추정)**을 검색하면 여덟 동이 들어선 비탈길에 도착한다. 두 현관의 높이가 달라 건물 한 채에도 용마루가 두 개씩 보인다. 흰 담 너머 꽃밭을 지나 양쪽 계단으로 올라갈 수 있다.
+
+겨울을 제외하고 비나 눈이 오지 않는 날 오전 9시부터 오후 4시까지는 꽃줄을 두른 이삿짐차 앞에서 주민들이 장구와 꽹과리를 치고 꽃다발을 흔든다. 소리는 없다. 날이 궂으면 빨래를 걷고 해가 지면 현관에 불이 들어온다. 이사 풍경은 [양덕군의 여러 마을 사진](NORTH_PHOTOS.md#onjong-lane)을 한 마당에 모아 재구성했다.
+
+Search for **Red Roof Lane, Onjong-ri, Yangdok (approximate location)**. The eight blocks climb the hillside. Each pair of entrances has separate stairs and stepped roof ridges. Look for the round vents above the doors and the rows of flowers behind the low walls.
+
+From 09:00 to 16:00 on dry days outside winter, three neighbours greet a flower-trimmed lorry with a janggu, a small gong and a bouquet. The performance is silent. Washing comes in when it rains and porch lights come on at 18:00. The courtyard brings together scenes in [photographs of several Yangdok villages](NORTH_PHOTOS.md#onjong-lane).
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.

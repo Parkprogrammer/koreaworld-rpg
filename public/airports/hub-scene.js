@@ -14,14 +14,49 @@ const NEAR = 170, FAR = 900;
 
 /** A coarse copy of the parked aircraft for the far gates: corners within the same cell become one. */
 function coarse(T, g, cell = 1.3) {
-  const p = g.attributes.position, c = g.attributes.color, index = g.index.array, at = new Map(), of = [], sum = [];
+  const p = g.attributes.position, c = g.attributes.color, index = g.index.array;
+  const at = new Map(), of = new Uint32Array(p.count), sum = [];
   for (let i = 0; i < p.count; i++) {
-    const key = [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v / cell)).join(); let n = at.get(key); if (n == null) { at.set(key, n = sum.length); sum.push([0, 0, 0, 0, 0, 0, 0]); }
-    const s = sum[of[i] = n]; s[0] += p.getX(i); s[1] += p.getY(i); s[2] += p.getZ(i); s[3] += c.getX(i); s[4] += c.getY(i); s[5] += c.getZ(i); s[6]++;
+    const x = Math.round(p.getX(i) / cell), y = Math.round(p.getY(i) / cell), z = Math.round(p.getZ(i) / cell);
+    // Pack local grid coordinates into three signed 10-bit fields. Never
+    // wrap a larger aircraft or a finer grid into an unrelated cell.
+    const key = x >= -512 && x < 512 && y >= -512 && y < 512 && z >= -512 && z < 512
+      ? ((x + 512) * 1024 + y + 512) * 1024 + z + 512 : x + ',' + y + ',' + z;
+    let n = at.get(key);
+    if (n == null) {
+      n = sum.length;
+      at.set(key, n);
+      sum.push([0, 0, 0, 0, 0, 0, 0]);
+    }
+    of[i] = n;
+    const s = sum[n];
+    s[0] += p.getX(i); s[1] += p.getY(i); s[2] += p.getZ(i);
+    s[3] += c.getX(i); s[4] += c.getY(i); s[5] += c.getZ(i); s[6]++;
   }
-  const out = [], seen = new Set();
-  for (let i = 0; i < index.length; i += 3) { const [a, b, d] = [of[index[i]], of[index[i + 1]], of[index[i + 2]]], key = [a, b, d].sort((x, y) => x - y).join(); if (a !== b && b !== d && a !== d && !seen.has(key)) { seen.add(key); out.push(a, b, d); } }
-  const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(sum.flatMap(s => [s[0] / s[6], s[1] / s[6], s[2] / s[6]]), 3)); b.setAttribute('color', new T.Float32BufferAttribute(sum.flatMap(s => [s[3] / s[6], s[4] / s[6], s[5] / s[6]]), 3)); b.setIndex(out); b.computeVertexNormals();
+  const out = [], seen = new Set(), count = sum.length;
+  for (let i = 0; i < index.length; i += 3) {
+    const a = of[index[i]], b = of[index[i + 1]], d = of[index[i + 2]];
+    if (a === b || b === d || a === d) continue;
+    // Canonicalize only the lookup key. The first face keeps its winding.
+    const lo = Math.min(a, b, d), hi = Math.max(a, b, d), mid = a + b + d - lo - hi;
+    const key = count <= 2 ** 17 ? (lo * count + mid) * count + hi : lo + ',' + mid + ',' + hi;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(a, b, d);
+  }
+  const pos = new Float32Array(count * 3), rgb = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const s = sum[i];
+    for (let k = 0; k < 3; k++) {
+      pos[i * 3 + k] = s[k] / s[6];
+      rgb[i * 3 + k] = s[k + 3] / s[6];
+    }
+  }
+  const b = new T.BufferGeometry();
+  b.setAttribute('position', new T.BufferAttribute(pos, 3));
+  b.setAttribute('color', new T.BufferAttribute(rgb, 3));
+  b.setIndex(out);
+  b.computeVertexNormals();
   return b;
 }
 

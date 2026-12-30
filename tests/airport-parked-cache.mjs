@@ -100,6 +100,17 @@ try{
   assert.equal(pack,again);
   assert.deepEqual(Object.keys(pack).sort(),['col','idx','norm','pos']);
   assert.ok(size(pack)<full);
+  // A full flight mesh and a compact download have different vertex
+  // numbers. Both must produce the same door cut and landing gear.
+  const root=new T.Group();
+  parkedJets(T,craft,root,[{t:{x:0,z:0,ry:0,u:1,v:0},d:0}]);
+  const [reference]=root.children;
+  assert.deepEqual(pack.idx,reference.geometry.index.array);
+  for(const [k,v] of [['position','pos'],['color','col'],['normal','norm']])
+    assert.deepEqual(pack[v],reference.geometry.getAttribute(k).array);
+  reference.geometry.dispose();
+  reference.material.dispose();
+  reference.dispose();
   let previous;
   for(const code of ['RSU','PUS','RSU']){
     const field=airports.find(a=>a.code===code),root=new T.Group();
