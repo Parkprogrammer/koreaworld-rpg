@@ -173,6 +173,7 @@ delete globalThis.__game.online;
 const entries = [], writes = [];
 const memory = {
   S: {active:nearby, crowd:[], curGu:'관악구'}, social:{journal:citizenMemory()},
+  findAg: id => nearby.find(a => a.npc.uuid === id),
   pAff: affinity, st: { pos: player }, toLL: (x, z) => [37 + x, 127 + z],
   getMem: peer => { assert.equal(peer, known.npc); return entries; },
   addMem: (list, ...args) => list.push(args),

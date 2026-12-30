@@ -1,6 +1,6 @@
 import { describe, interest } from './neighbor-voice.js';
 import { bondStatus, seoulDay, sharedOrder, orderStop } from './bond-greeting.js';
-import { greetingWitness, sawGreeting, privateStory } from './citizen-memory.js';
+import { greetingWitness, sawGreeting, privateStory, playerMeeting, greetingGain } from './citizen-memory.js';
 import { promiseState } from './citizen-promise.js';
 import { clearForChat, canStop, canPauseForChat, sameLevel, introductionTie, seeGuest } from './citizen-ties.js';
 import { destinations, walkingPoint, selectedStop, outingReplies, outingTurn, friendWalk, askFriend, directionLabel,
@@ -35,15 +35,27 @@ const bondNames = {
 };
 const meal = (k, h) => k === 'lunch_local' && h < 10 ? 'breakfast_local' : k === 'lunch_local' && h >= 16 ? 'dinner_local' : k; // 식사 칸 이름은 시각으로 (아침 10시 전, 저녁 16시 뒤)
 const { round, max, atan2 } = Math, D = globalThis.document, pn = s => globalThis.__i18n?.person?.(s) ?? s; // 사람 이름은 이름표와 같은 로마자 (19차)
+// A reply may finish after another one. Only a live, ordered exchange
+// claims the encounter. The journal owns time and the actor owns proximity.
+function rememberTalk(pAff, journal, actor, event) {
+  if (!journal) return;
+  const meeting = actor && playerMeeting(actor, event.at);
+  const first = journal.apply({ type:'talk', ...event, continuing:meeting?.talked });
+  if (first == null) return;
+  if (meeting) meeting.talked = true;
+  const gain = meeting ? greetingGain(meeting, .04) : .04;
+  if (first) pAff.set(event.id, Math.min(1, (pAff.get(event.id) || 0) + gain));
+}
+
 // 직접 말을 건 때와 같은 몸의 관계, 기억 저장소를 쓴다. 들은 말과 실제 위치만 남긴다.
-export function rememberGreeting({ pAff, getMem, addMem, saveMem, toLL, st, social, S }, me, peer, line) {
+export function rememberGreeting({ pAff, getMem, addMem, saveMem, toLL, st, social, S, findAg }, me, peer, line) {
   const memory = getMem(peer), [lat, lon] = toLL(st.pos.x, st.pos.z);
   const at = Date.now();
   addMem(memory, `${peer.displayName} → ${me.displayName} “${line}”`, at, .65, lat, lon, ['p', 'greeting']);
   // A completed conversation counts as a meeting, never as a reply to
   // an invitation, a private confidence, or the player's promised words.
-  const first = social?.journal.forCitizen(peer).apply({type:'talk', id:peer.uuid, at, place:S.curGu, deferCheer:true});
-  if (first) pAff.set(peer.uuid, Math.min(1, (pAff.get(peer.uuid) || 0) + .04));
+  rememberTalk(pAff, social?.journal.forCitizen(peer), findAg?.(peer.uuid),
+    {id:peer.uuid, at, place:S.curGu, deferCheer:true});
   saveMem(peer);
 }
 
@@ -327,6 +339,8 @@ export function create(X) {
   }
   function leaveCommunity() {
     visit = null;
+    for (const list of [S.active,S.crowd,S.room])
+      for (const a of list || []) if (a.playerMeeting && a.npc?.sim?.nsim) a.playerMeeting = null;
     social.leaveCommunity();
     if (waiting?.id?.startsWith('nsim:')) waiting.release();
     if (S.outingHost?.sim?.nsim) S.outingHost = null;
@@ -1821,9 +1835,8 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     // Wait for the player's reply to a welcome. Opening the panel must
     // neither claim a visit nor consume the next real conversation.
     if (!remote && conversation && !(initiated && (arrival || welcomeBack))) {
-      const first = journal.apply({type:'talk',id:n.uuid,at:now,place:district || c.placeLabel,
+      rememberTalk(pAff,journal,speaker,{id:n.uuid,at:now,place:district || c.placeLabel,
         greeting:text === ui.gr,deferCheer:!(turn?.witness && reply),comforted:!!district && thanks !== null});
-      if (first) pAff.set(n.uuid, cl((pAff.get(n.uuid) || 0) + .04, 0, 1));
     }
     if (welcomeBack) {
       if (note.tags) note.tags[5] = 'seen';

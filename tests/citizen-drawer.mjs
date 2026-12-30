@@ -76,7 +76,7 @@ try {
   await page.evaluate(()=>localStorage.removeItem('seoulworld-rpg.life.v1'));
   const setupDrawer = async ({id,at,bonds,conversation,wishes,regional,neighbours,reunions} = {}) => {
     const core = await import('./npc/core.js'), { create } = await import('./npc/npc-ui.js');
-    const { citizenMemory } = await import('./npc/citizen-memory.js');
+    const { citizenMemory, leaveMeeting } = await import('./npc/citizen-memory.js');
     const load = file => fetch('data/' + file + '.json').then(r => r.json());
     window.__koopLib = { Dist: { SEOUL_HERO_LANDMARKS: (await load('world-static')).heroLandmarks } };
     const { destinations } = await import('./npc/outing.js');
@@ -197,8 +197,19 @@ try {
       S.ride.ag.ab = S.ride.boarded = false;
       await cheer(true);
       mark();
-      window.at += 61000;
       S.ride.m = 1; // directions for a walk are not a passenger trip
+      // A minute of silence while still next to the same person does not
+      // start a new encounter. Walk just past the street's 9 m boundary.
+      const step = x => {
+        actor.x = x;
+        leaveMeeting(actor, pos);
+      };
+      window.at += 61000;
+      step(9); step(1);
+      await drawer.sendUtterance(ui.st[0]);
+      mark();
+      step(9.1); step(1);
+      window.at += 61000;
       await Promise.all([drawer.sendUtterance(ui.st[0]),drawer.sendUtterance(ui.st[1])]);
       mark();
       return samples;
@@ -535,7 +546,8 @@ try {
     [1,.04,0,false], [1,.04,1,false], [1,.04,1,false], // meeting, real talk, reload
     [1,.04,2,false], [1,.04,2,false], [1,.04,2,false], // phone, directory, taxi
     [2,.08,3,true], // waiting on foot and the third day of relief
-    [3,.12,3,true], // two simultaneous replies on a guided walk
+    [2,.08,3,true], // one more question after 61 seconds together
+    [3,.12,3,true], // two simultaneous replies after parting on a guided walk
   ],'A phone call helps. Only the return on foot makes this the third day we spoke.');
   await page.goto(base);
   for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css', 'src/ui/panels.css']) await page.addStyleTag({ path: file });
