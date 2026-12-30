@@ -153,6 +153,55 @@ try {
     delete game.npc.scenes;
     delete game.weather;
   }
+  // First the person who just stepped under the canopy nods, then
+  // the holder answers. No new line, grip or pose budget is required.
+  for (const side of [-1,1]) for (const hz of [10,30,60]) {
+    const a=actor(87,0),b=actor(88,side*.8);
+    a._cp=b;b._cp=a;
+    a.yaw=b.yaw=0;a.gaitMode=b.gaitMode=1;
+    const canopy={since:2};
+    a._wt=b._wt=side===1 ? {a,b,na:a.npc,nb:b.npc,ua:a.npc.uuid,ub:b.npc.uuid,canopy} :
+      {a:b,b:a,na:b.npc,nb:a.npc,ua:b.npc.uuid,ub:a.npc.uuid,canopy};
+    a.passGrip={x:side*.4,y:2,z:.2,mix:1};
+    b.wet=false;
+    const pair=side<0?[b,a]:[a,b],i=pair.indexOf(a),j=1-i;
+    actors(...pair);
+    const start=so.t;
+    const closer=Array.from({length:6},(_,n)=>({...actor(900+n,0),z:2,soloCanopy:{x:.2,y:2,z:2.3}}));
+    actors(...pair,...closer);
+    canopy.now=a.coverAt=canopy.since+.68;
+    const crowded=sample(9);
+    assert.ok(!byIndex(crowded,i) && crowded.faces.slice(0,2).every(f=>Math.abs(f[1])<.01),
+      'wait until the shared canopy is in the picture');
+    actors(...pair);
+    let guest,owner,last=[0,0],look=false;
+    for (let k=0;k<=3*hz;k++) {
+      const age=k/hz;
+      canopy.now=a.coverAt=2+age;
+      const frame=step(1/hz,false),faces=frame.faces;
+      assert.equal(frame.gestures.length,1);
+      assert.equal(byIndex(frame,i)[1],cues.umbrella[0]);
+      assert.ok(!frame.gestures[0][6]);
+      const yaw=faces.map(f=>f[1]);
+      if (yaw[i]*side>.19 && yaw[j]*side<-.19) look=true;
+      for (const slot of [i,j]) assert.ok(Math.abs(yaw[slot]-last[slot])*hz<3.11);
+      last=yaw;
+      if (faces[j][2]>.59) guest??=age;
+      if (faces[i][2]>.56) owner??=age;
+      if (k===hz) assert.deepEqual(view().faces,faces);
+    }
+    assert.ok(look && guest>.12 && owner>guest+.23 && owner<1.5,'return the nod under the umbrella');
+    assert.ok(last.every(v=>Math.abs(v)<.01),'keep looking ahead after the first thanks');
+    canopy.since=canopy.now-.3;
+    so.say.push({a:b,walkWith:a,t0:so.t-.35});
+    assert.ok(byIndex(step(.05,false),j)?.[6]>0,'spoken replies take priority');
+    so.say.pop();
+    b.xg=true;
+    assert.ok(sample(6).faces.every(f=>Math.abs(f[1])<.01),'watch the crossing');
+    b.xg=false;b.npc={...b.npc};
+    assert.ok(sample(6).faces.every(f=>Math.abs(f[1])<.01),'a new occupant is not the companion');
+    so.t=start;
+  }
   const a=actor(2,0),b=actor(3,1.5),c=actor(9,.75);
   c.npc.sim={...b.npc.sim};c.z=4;
   actors(a,b);

@@ -135,6 +135,9 @@ for (const [hM, width] of [[1.74, 1.2], [1.61, .82]]) for (const side of [-1, 1]
       }
       assert.equal(a.passGrip?.mix,1,'share one grip on the existing walk');
       assert.ok(!b.wet && !b.soloCanopy && !b.passGrip);
+      const canopy=a._wt.canopy;
+      assert.ok(canopy.since>0 && canopy.since<t && canopy.now===t);
+      const firstCover=canopy.since;
       for (const p of all) {
         assert.ok(Math.hypot(p.x-top.x,p.z-top.z)<.59 && top.y>p.y+p.hM+.32);
       }
@@ -144,6 +147,7 @@ for (const [hM, width] of [[1.74, 1.2], [1.61, .82]]) for (const side of [-1, 1]
         assert.ok(top.distanceTo(last)<.11,'take back the same umbrella');
       }
       assert.ok(a.soloCanopy && !a.passGrip && b.wet);
+      assert.ok(canopy.now<t && canopy.since===firstCover);
       delete b.xg;
       for (const change of [{y:7},{yaw:Math.PI},{sit:true},{_cp:null},{_wt:{}},
         {npc:{...b.npc}},{hH:{}},{x:a.x+1.4},{gaitMode:2},{st:{scene:'friend'}}]) {
@@ -162,6 +166,7 @@ for (const [hM, width] of [[1.74, 1.2], [1.61, .82]]) for (const side of [-1, 1]
       props.props(all,true,t+=2);
       for (let i=0;i<45;i++) top=tick();
       assert.equal(a.passGrip?.mix,1);
+      assert.equal(canopy.since,firstCover,'do not repeat the greeting on the same walk');
       // Allow up to 301 ms for the individual delay after returning.
       for (let i=0;i<42;i++) {
         const last=top;

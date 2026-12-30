@@ -102,7 +102,7 @@ export function installConversations({origin,budget,cues}) {
       const action=[face[0],cues.umbrella[0],side,phase,weight,0,0,x,y,z,tilt,pitch,mix,assist,colour];
       if (!action.every(Number.isFinite) || Math.abs(tilt)>.8 || Math.abs(pitch)>2.23) return;
       const last=carried.get(a),keep=last?.npc===a.npc && last.sent===sample-1;
-      (covers??=[]).push({a,action,range:keep?Math.max(0,Math.sqrt(range)-.2)**2:range});
+      (covers??=[]).push({a,action,keep,range:keep?Math.max(0,Math.sqrt(range)-.2)**2:range});
     }
     function observe(a,face) {
       if (hasCanopy(a)) cover(a,face);
@@ -731,6 +731,15 @@ export function installConversations({origin,budget,cues}) {
             if (name==='laugh') joy=.48*envelope(s,cues.laugh[1],.36);
             else if (other?.name==='laugh') joy=Math.max(joy,.4*beat(heard,.18+seed*.17,1.65));
           }
+        } else if (turn?.kind==='shelter') {
+          // A quick thank-you and a smaller answering nod. Keep both
+          // hands in their current jobs and let a spoken line take over.
+          const s=turn.age-(turn.holder ? .36 : .06)-.14*seed;
+          const near=rise((2.1-Math.abs(turnTo))/.46);
+          const glance=near*envelope(s,1.26,.39);
+          yaw=(target-face[1])*.52*glance;
+          bend=(turn.holder ? .061 : .103)*near*beat(s,turn.holder ? .31 : .19,.59);
+          if (friendly) joy=(turn.holder ? .16 : .21)*glance;
         } else if (turn===a.circle) {
           // The small crowd pose already carries the listener's nod.
           // Keep a seller's hands below the customer's face and let the
@@ -887,6 +896,22 @@ export function installConversations({origin,budget,cues}) {
     return {observe,finish(seen,point) {
       if (!cast.size && !walkers && !covers) return;
       if (cast.size) { turns();streetLines(); }
+      // Do not thank a companion whose umbrella did not fit in the
+      // previous sample. Only the game's two original walkers qualify.
+      if (covers) for (const {a,keep} of covers) {
+        if (!keep || !a.passGrip) continue;
+        const w=a._wt,top=w?.canopy;
+        if (!top || top.now!==a.coverAt) continue;
+        const age=top.now-top.since,b=a._cp;
+        if (!(age>=0 && age<1.95) || !b || b._cp!==a || b._wt!==w || !paired(a,b,1.12) ||
+            !(w.a===a && w.b===b || w.a===b && w.b===a) ||
+            w.na!==w.a.npc || w.nb!==w.b.npc || w.ua!==w.na.uuid || w.ub!==w.nb.uuid ||
+            a.st || b.st || a.act || b.act || a.grT>0 || b.grT>0 || a.talkT>0 || b.talkT>0) continue;
+        const holder=cast.get(a),guest=cast.get(b);
+        if (holder.turn || guest.turn) continue;
+        holder.turn={kind:'shelter',age,peer:b,holder:true};
+        guest.turn={kind:'shelter',age,peer:a};
+      }
       // After the photographer leaves, only the companion still has a
       // reference to the owner who is showing them the picture.
       for (const a of cast.keys()) {

@@ -1167,7 +1167,12 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           m4.setPosition(grip.x+.77*m4.elements[4],grip.y+.77*(m4.elements[5]-1),grip.z+.77*m4.elements[6]);
           // Lower the companion's shielding arm only once the cloth
           // actually covers them. npc.js checks for rain each frame.
-          if (companion && grip.mix > .85 && hypot(grip.x-a._cp.x,grip.z-a._cp.z) < .59) a._cp.wet = false;
+          if (companion && grip.mix > .85 && hypot(grip.x-a._cp.x,grip.z-a._cp.z) < .59) {
+            a._cp.wet = false;
+            // A single acknowledgment per walk, timed from actual cover.
+            companion.since ??= bT;
+            companion.now = bT;
+          }
           if (!shared) { a.soloCanopy = grip; lastHolder = a; }
           // Keep the shared umbrella visible even when the instance pool is full.
           if (nu === 96 && lastHolder) {
