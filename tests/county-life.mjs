@@ -44,3 +44,19 @@ test('adult relationship remains a non-explicit consented social quest', () => {
   assert.equal(life.current(), null);
 });
 console.log('[PASS] nationwide county life quest flow');
+
+test('regional lists preserve finite game coordinates without holding the source object', () => {
+  const pos = { x: 0, z: -8, extra: 'unused' };
+  const cities = [
+    { name: '문경시', province: '경북', point: { x: NaN, z: 4 }, pos },
+    { name: '부여군', entrance: { x: -3, z: 0 } },
+    { name: '해남군', point: { x: null, z: 7 } },
+  ];
+  const rows = countyList({ cities });
+  pos.x = 100;
+  assert.deepEqual(rows, [
+    { name: '문경시', region: '경북', point: { x: 0, z: -8 } },
+    { name: '부여군', region: '', point: { x: -3, z: 0 } },
+    { name: '해남군', region: '' },
+  ]);
+});

@@ -1,20 +1,11 @@
 import { itinerarySearch } from './itinerary-search.js';
-import {distance,legs} from './planner.js';
-
-const maxTrips = 5;
+import {distance,legs,maxTrips,readPlan,removePlanItem} from './planner.js';
+export {readPlan} from './planner.js';
 const maxRoutes = 250;
 const maxWork = 48;
-const routeKey = /^[a-zA-Z0-9-]{1,96}$/;
 
 // The save contains references only. Re-use the public stop list on every restore,
 // and never accept a coordinate or a stamp supplied by the serialized plan.
-export function readPlan(saved,category) {
-  const raw = saved.passPlan;
-  if (!raw || !Array.isArray(raw.ids) || raw.category!==category) return [];
-  if (raw.ids.length>maxTrips || raw.ids.some(id=>typeof id!=='string' || !routeKey.test(id))) return [];
-  return new Set(raw.ids).size===raw.ids.length ? raw.ids.slice() : [];
-}
-
 export function planStore({saved,save}) {
   function replace(category,ids) {
     if (!ids.length) {
@@ -28,15 +19,7 @@ export function planStore({saved,save}) {
     save();
   }
   // Completion saves the updated plan together with the stamp and checkpoint.
-  function removeFromPlan(category,id) {
-    const ids = readPlan(saved,category);
-    const i = ids.indexOf(id);
-    if (i<0) return false;
-    ids.splice(i,1);
-    if (ids.length) saved.passPlan = {category,ids};
-    else delete saved.passPlan;
-    return true;
-  }
+  const removeFromPlan = (category,id)=>removePlanItem(saved,category,id);
   function finish(category,id) {
     if (removeFromPlan(category,id)) save();
   }
