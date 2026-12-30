@@ -56,9 +56,9 @@ Walk about 80 metres north from the centre of Pyongyang’s central square to se
 
 Search for **Kwaksan Station** or **Koup Station** for a platform view. The two buildings at Kwaksan follow mapped outlines. At Koup, only the track node is mapped. The position and extent of the hall are estimated from the alignment of the tracks and a light strip in Sentinel-2 tile 51SXD in June and September 2025 and May 2026. The atlas marks this with `footprintEstimated`.
 
-쌍초상은 [평양역](https://commons.wikimedia.org/?curid=99548530), [곽산역](https://commons.wikimedia.org/?curid=131802587), [고읍역](https://commons.wikimedia.org/?curid=131802588), [신의주청년역](https://commons.wikimedia.org/wiki/File:Sinuiju_Station.jpg), [정주청년역](https://commons.wikimedia.org/?curid=99548303), [운전역](https://commons.wikimedia.org/?curid=115322769), [평양체육관](https://commons.wikimedia.org/?curid=62499418), [금수산태양궁전](https://commons.wikimedia.org/?curid=47776890) 정면에 사용한다. 신의주에서는 선로 쪽 벽에 둔다. 사진의 배치를 참고해 새로 만든 고정 삽화다. 평양역과 개선역, 청진청년역의 시계는 게임 시각을 가리킨다. 중앙광장 강 쪽 두 박물관의 열주와 옥상 장식은 2014년, 두 청사와 낮은 관람석은 2018년과 2019년 사진을 참고했다. 시기에 따라 바뀌는 문구와 장식은 사진에서 확인되는 일부만 표현했다.
+쌍초상은 [평양역](https://commons.wikimedia.org/?curid=99548530), [곽산역](https://commons.wikimedia.org/?curid=131802587), [고읍역](https://commons.wikimedia.org/?curid=131802588), [신의주청년역](https://commons.wikimedia.org/wiki/File:Sinuiju_Station.jpg), [정주청년역](https://commons.wikimedia.org/?curid=99548303), [운전역](https://commons.wikimedia.org/?curid=115322769), [청진청년역](https://www.flickr.com/photos/21005841%40N04/15552634164), [평양체육관](https://commons.wikimedia.org/?curid=62499418), [금수산태양궁전](https://commons.wikimedia.org/?curid=47776890) 정면에 사용한다. 신의주에서는 선로 쪽 벽에 둔다. 사진의 배치를 참고해 새로 만든 고정 삽화다. 평양역과 개선역, 청진청년역의 시계는 게임 시각을 가리킨다. 중앙광장 강 쪽 두 박물관의 열주와 옥상 장식은 2014년, 두 청사와 낮은 관람석은 2018년과 2019년 사진을 참고했다. 시기에 따라 바뀌는 문구와 장식은 사진에서 확인되는 일부만 표현했다.
 
-The paired panels are original, static illustrations at the six stations, the Indoor Stadium and Kumsusan Palace of the Sun linked above. In Sinuiju they face the platforms. The clocks at Pyongyang, Kaeson and Chongjin stations follow game time. Views from 2014 inform the colonnades and rooftop panels of the two river galleries. The two opposing office buildings and low stands use references from 2018 and 2019. Some signs and ornaments changed over time. Only selected legible inscriptions are represented.
+The paired panels are original, static illustrations at the seven stations, the Indoor Stadium and Kumsusan Palace of the Sun linked above. In Sinuiju they face the platforms. The clocks at Pyongyang, Kaeson and Chongjin stations follow game time. Views from 2014 inform the colonnades and rooftop panels of the two river galleries. The two opposing office buildings and low stands use references from 2018 and 2019. Some signs and ornaments changed over time. Only selected legible inscriptions are represented.
 
 [평양 건축물 네 곳의 치수와 사진](NORTH_PHOTOS.md#pyongyang)에는 시계와 지붕, 청동 군상, 계단을 만들 때 대조한 자료가 있다. 인민대학습당 동쪽과 평양역 탑의 시계는 게임 시간을 가리킨다. 개선문 옆 계단으로 걸어가거나 중앙 홍예 아래 도로를 따라갈 수 있다. 주체사상탑 뒤쪽 돌문까지 광장에서 이어진다.
 
@@ -558,6 +558,20 @@ At **Tiled Lane, Kimchaek**, cross to the white wall and walk in through the ope
 Search for **Stream Bridge North of Kilju**. Walk up to the rail or take the gravel path below the deck. In dry daylight look for two neighbours by the channel and cyclists crossing in opposite directions. The location is approximate.
 
 [사진과 위치 추정 / Photographs and location estimate](NORTH_PHOTOS.md#kilju)
+
+### 청진청년역 광장 / Chongjin Chongnyon Station square
+
+**청진청년역**을 찾아 시계 아래 돌계단을 내려가면 가로등 사이로 둥근 화단이 보인다. 봄부터 가을까지 꽃 색깔이 바뀌고 겨울에는 둥글게 다듬은 관목만 남는다. 역 양쪽 끝에는 파란 청량음료 매대와 풍경화 두 폭이 걸린 초록색 대기소가 있다.
+
+아침 7시 반부터 저녁 6시까지 화단 둘레에서 손수레를 끄는 짐꾼을 볼 수 있다. 가을과 겨울에는 푸른 체크 머릿수건을 두르고 긴 장화를 신는다. 폭풍이 부는 날에는 쉰다.
+
+양쪽 날개 끝을 돌아가면 살구색 벽 앞에 손수레가 서 있다. 승강장 끝은 낮게 내려간다. 역 위치와 선로는 지도를 따랐다. [거리 사진과 추정한 부분](NORTH_PHOTOS.md#chongjin-rail)을 따로 기록했다.
+
+Search for **Chongjin Chongnyon Station** and walk down the steps below the clock. The globe lamps frame an oval green. Flower colours change from spring to autumn. The clipped shrubs stay through winter. Look for a blue drinks stand at one end of the hall and a green shelter with two landscapes at the other.
+
+Between 7.30 am and 6 pm, look for a porter pulling a handcart around the green. In autumn and winter, she wears a checked blue headscarf and tall boots. She stays in during storms.
+
+Walk around either wing to the apricot walls and handcarts on the platform. Both platforms slope down at the ends. The station and tracks follow the map. The [photo notes](NORTH_PHOTOS.md#chongjin-rail) identify the inferred details.
 
 ### 청진청년공원 남쪽 정원길 / Gardens south of Chongjin Youth Park
 
@@ -1146,6 +1160,32 @@ The cart outside the noodle house has two checked boxes and a red floral bag. A 
 Search for **South Phyongan Tree Nursery in Unhung-ri**. Follow the road past the circular entrance buildings and the green doors of the substrate workshop. Two groups of four shade houses face the outdoor growing beds. Look for the irrigation pipes along the ends of the rows.
 
 At the crossing, take the uphill path to the three buildings on the high terrace. In winter and in snow, the seedlings give way to exposed soil. The buildings and greenhouses are exteriors. [Photographs and satellite imagery](NORTH_PHOTOS.md#unhung-nursery)
+
+### 운흥리 큰나무 재배장 / The large sapling beds in Unhung-ri
+
+**평성 운흥리 평안남도양묘장**에서 초록색 문 쪽으로 걸어가면 잎 모양 표지판이 보인다. 검은 화분 줄을 따라가다 가운데에서 옆길로 빠질 수 있다. 잎이 나는 계절의 맑은 낮에는 물을 주는 관리인을 볼 수 있다. 동작 줄이기를 켜면 관리인이 멈춘다. [참고 사진](NORTH_PHOTOS.md#unhung-stock)
+
+At **South Phyongan Tree Nursery in Unhung-ri**, walk towards the green doors and look for a leaf-shaped sign. Follow the black planters to a path across the middle of the beds. Look for the attendant watering a tree in dry weather during daylight in the growing season. Reduced motion holds the pose. [Photographs](NORTH_PHOTOS.md#unhung-stock)
+
+### 원산 명사십리역 / Myongsasimni Station, Wonsan
+
+**원산 명사십리역**을 검색하면 파란 시계탑과 역 이름이 보이는 광장에서 시작한다. 흰색 사선 기둥을 따라 가운데 차양으로 가면 매표창구와 대합실이 나온다. 양쪽 계단을 올라가면 접은 모양의 천장과 해안 그림을 가까이에서 볼 수 있다. 탑의 시곗바늘과 대합실 숫자판은 게임 시간을 가리킨다.
+
+대합실을 곧장 지나면 첫 승강장이다. 선로 사이의 섬식 승강장 두 곳과 철로는 같은 방향으로 뻗는다. 선로와 열차 운행은 기존대로 유지한다. [사진과 위성 영상](NORTH_PHOTOS.md#myongsasimni)
+
+Search for **Myongsasimni Station, Wonsan**. From the plaza, follow the white diagonal supports to the covered entrance. Inside, stairs by the ticket windows lead to two landings beneath a folded ceiling. The blue tower and the digital clock in the hall both show game time.
+
+Walk through the centre of the hall to the first platform. Two island platforms lie between the existing tracks. The station leaves the rail network and train service unchanged. [Reference photographs and satellite imagery](NORTH_PHOTOS.md#myongsasimni)
+
+### 과일군 송곡리 과수원 / Songgok-ri Orchard, Kwail County
+
+**과일군 송곡리 과수원**에서 낮은 상자와 높은 상자 사이를 지나면 농로가 나온다. 전깃줄을 따라 북쪽으로 걸어가면 나무 사이로 좌우를 가로지르는 길이 두 번 열린다. 봄에는 흰 꽃이 피고 여름에는 잎이 짙어진다. 수확철에는 나뭇가지와 상자에 사과가 보이고 파란 화물차에 짐이 실린다.
+
+수확철 오전 7시 30분부터 오후 5시 30분까지는 두 사람이 사과를 돌려 본다. 비나 눈이 내리거나 폭풍이 불면 자리를 비운다. 동작 줄이기 설정에서는 사과를 든 자세를 유지한다. [위치와 사진 자료](NORTH_PHOTOS.md#songgok)
+
+Search for **Songgok-ri Orchard, Kwail County**. Walk between the cases and turn up the farm lane. Follow the power line north to two breaks in the rows. White spring blossoms give way to green leaves. At harvest, apples appear among the branches and in the crates. A blue truck carries the load.
+
+Two workers sort apples between 7.30 am and 5.30 pm in the harvest season. They leave in rain, snow or storms. With reduced motion on, each holds an apple still. [Location and photographs](NORTH_PHOTOS.md#songgok)
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
 

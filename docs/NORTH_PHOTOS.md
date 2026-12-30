@@ -1041,6 +1041,22 @@ The photograph by Matt Reichel just outside Kilju shows the girders deepening at
 
 We compared four crossings near Kilju using the distance and angle to the tracks, the stream course and the ridge behind the bridge. The linked OpenStreetMap crossing is one plausible fit. The three Copernicus Sentinel-2 views and GLO-30 elevations cannot identify the exact location or clearance. The deck follows roughly 41 m of mapped road. Two estimated footprints give way to the channel. All 515 mapped buildings in this tile remain.
 
+<a id="chongjin-rail"></a>
+
+### 청진청년역 광장 / Chongjin Chongnyon Station square
+
+[2014년 정면 사진](https://www.flickr.com/photos/21005841%40N04/15552634164)에서 양쪽 날개의 창을 위아래 두 층으로 나눈 흰 창턱과 시계 위의 장식 위치를 보았다. [승강장 쪽 사진](https://www.flickr.com/photos/32681890%40N06/26835254038)에는 살구색 벽과 가로로 긴 흰 띠가 보인다. [2015년 역 앞 거리](https://www.flickr.com/photos/tpeddle/22161135582)에서 둥글게 다듬은 관목과 파란 기둥 위의 구형 전등을 참고했다.
+
+[역사](https://www.openstreetmap.org/way/388618176) 앞 [둥근 녹지](https://www.openstreetmap.org/way/388728476)의 위치를 게임 안의 도로와 맞췄다. 2025년 9월과 2026년 10월의 Sentinel-2 L2A 영상은 넓은 철도 부지와 시가지 방향을 비교하는 데 썼다. 승강장의 너비와 길이, 등주 위치, 화단의 계절별 배색과 네 갈래 진입로는 추정했다.
+
+[청진 거리 사진](https://www.toonsarah-travels.blog/chongjin-a-very-different-north-korean-city/)에서 매대의 곡면 지붕과 두 폭의 풍경화가 있는 대기소를 보았다. [여러 도시의 짐수레 사진](https://www.asiapress.org/rimjin-gang/2014/07/news/handcart-porter-business/)에서 철제 손잡이와 큰 바퀴, 자루 묶는 법을 참고했다. 이 자료의 청진 사진에서 옅은 웃옷과 수레에 실린 짐가방을, [길가의 짐꾼 사진](https://www.flickr.com/photos/32681890%40N06/54220466278)에서 파란 체크 머릿수건과 장화를 보았다. 역 안팎의 배치와 짐꾼이 다니는 길, 근무 시간과 계절별 옷차림은 연출이다. 사진은 게임에 넣지 않았다.
+
+The [2014 street front](https://www.flickr.com/photos/21005841%40N04/15552634164) shows two storeys of windows with white sills and the panel above the clock. The [platform side](https://www.flickr.com/photos/32681890%40N06/26835254038) shows apricot render and a white band. The clipped bushes and blue lamps with globe heads come from a [2015 view along the avenue](https://www.flickr.com/photos/tpeddle/22161135582).
+
+The [station](https://www.openstreetmap.org/way/388618176) and [oval green](https://www.openstreetmap.org/way/388728476) follow OpenStreetMap. Modified Copernicus Sentinel data from September 2025 and October 2026 helped orient the rail yard against the city. The platform dimensions, lamp positions, four approaches and seasonal planting are estimates.
+
+[Street views in Chongjin](https://www.toonsarah-travels.blog/chongjin-a-very-different-north-korean-city/) show the curved roof of a drinks stand and two paintings on a green shelter. [Porters in several towns](https://www.asiapress.org/rimjin-gang/2014/07/news/handcart-porter-business/) supplied details of the handles, wheels and tied sacks. The Chongjin photograph shows a pale shirt and a single bag. A [side view of a porter](https://www.flickr.com/photos/32681890%40N06/54220466278) shows a blue checked scarf and boots. The arrangement at the station, the porter's path, hours and seasonal outfits are imagined. All the artwork is drawn in the game.
+
 <a id="chongjin-walk"></a>
 
 ### 청진청년공원 남쪽 정원길 / Gardens south of Chongjin Youth Park
@@ -1427,6 +1443,35 @@ The third photograph shows the slide and its stripes, swings, stars, low railing
 A [November 2020 photograph](https://assets.korearisk.com/uploads/sites/5/2020/10/dprk-korea-2020-1101.pdf#page=17) shows how four pairs of shade houses, a crossing, outdoor beds and hillside buildings fit in the valley. [Choson Sinbo](https://chosonsinbo.com/2020/06/sinbo-k_200608-5/) and [June 2020 views from the entrance](https://koreaisone.wordpress.com/2020/06/17/tree-nursery-fish-farm-inaugurated-in-south-phyongan-province/) show the round roofs, ribbon windows and twin gables. The circular fishponds in the article are in Anju.
 
 The location is an estimate near [Unhung-ri](https://www.openstreetmap.org/node/9470396708). The position of the crossing and the roof groups is consistent with Copernicus Sentinel-2 L2A scenes S2C_51SYD_20250921_0_L2A and S2A_51SYD_20260531_1_L2A. Heights, entrance sign, railings, plant varieties and path widths are interpretations. The three existing hillside footprints remain in place. The game ships no photographs or satellite tiles.
+
+<a id="unhung-stock"></a>
+### 평성 운흥리 큰나무 재배장 / The large sapling beds in Unhung-ri
+
+[평안남도양묘장 준공 사진](https://koreaisone.wordpress.com/2020/06/17/tree-nursery-fish-farm-inaugurated-in-south-phyongan-province/)에서 큰나무 재배장 표지판의 두 줄 글자, 검은 화분의 엇갈린 돌기, 갈색 지주 사이로 처지는 관, 창고 옆 환기창과 붉은 글자판을 확인했다. 노란 작업복과 파란 물통은 같은 도의 다른 현장인 [숙천군 양묘장 사진](https://koreaisone.wordpress.com/2020/06/03/rooting-rate-raised/)을 참고했다. 관리인은 가상 인물이다. 손으로 물을 주는 동작, 나무 종류, 화분 수와 통로 폭은 추정이다. 양묘장 위치도 [추정](#unhung-nursery)이다.
+
+[Photos of the new provincial nursery](https://koreaisone.wordpress.com/2020/06/17/tree-nursery-fish-farm-inaugurated-in-south-phyongan-province/) show a sign with two columns of lettering, dark planters with staggered dimples, pipes sagging between rusty posts, a clerestory and six red boards. The yellow coat and blue tank come from [views of a different nursery in Sukchon County](https://koreaisone.wordpress.com/2020/06/03/rooting-rate-raised/). The attendant is fictional. Watering by hand, tree species, spacing and the number of pots are interpretations. The [nursery location](#unhung-nursery) is approximate.
+
+<a id="myongsasimni"></a>
+### 원산 명사십리역 / Myongsasimni Station, Wonsan
+
+[2026년 6월 KPL 보도 사진](https://kpl.gov.la/en/detail.aspx?id=101808)은 기울어진 은빛 외벽, 푸른 시계탑, 차양 아래 검은 차, 주차선과 화단을 보여 준다. [8월의 준공식](https://www.spnews.co.kr/news/articleView.html?idxno=110217)과 [대합실 사진](https://chosonsinbo.com/2026/08/28-408/)에서 역명, 계단, 삼각형 천장과 시계 모양을 확인했다.
+
+[명사십리역 위치](https://www.openstreetmap.org/node/13968292523)는 [지붕 윤곽](https://www.openstreetmap.org/way/1532715323)과 2025년과 2026년 10월 8일의 센티널 2호 영상을 대조했다. 남서쪽의 [기존 갈마역 건물](https://www.openstreetmap.org/way/1435686843)과 구분했다. 승강장 간격은 게임의 철로 다섯 줄을 기준으로 삼았다. 출구 쪽 벽, 내부 동선, 안내 표기, 화단의 꽃과 밤 조명은 추정이다.
+
+The [June 2026 exterior](https://kpl.gov.la/en/detail.aspx?id=101808) shows the sloped cladding, blue clock tower, car under the canopy and planting beds. The [August opening](https://www.spnews.co.kr/news/articleView.html?idxno=110217) and [interior view](https://chosonsinbo.com/2026/08/28-408/) show the lettering, clock, staircases and folded ceiling.
+
+The [station point](https://www.openstreetmap.org/node/13968292523) and [roof outline](https://www.openstreetmap.org/way/1532715323) were checked against Copernicus Sentinel-2 L2A scenes S2C_52SCJ_20251008_0_L2A and S2B_52SCJ_20261008_0_L2A, distinguishing this site from the [Kalma building](https://www.openstreetmap.org/way/1435686843) to the southwest. The platforms follow five tracks in the game. The rear elevation, passages, signs, planting and lighting are interpretations. The game contains no photographs or satellite tiles.
+
+<a id="songgok"></a>
+### 과일군 송곡리 과수원 / Songgok-ri Orchard, Kwail County
+
+[송곡리](https://www.openstreetmap.org/node/10034726937) 북서쪽에서 [과수원](https://www.openstreetmap.org/way/1562145236)을 지나는 [농로](https://www.openstreetmap.org/way/1562145235)가 [큰길](https://www.openstreetmap.org/way/1095703385)을 만난다. 2026년 5월과 10월 위성 영상에서 주변 과수 지대를 비교했다. [맞은편 긴 건물](https://www.openstreetmap.org/way/1254687474)은 윤곽만 알려져 있다. 경사지의 창 높이와 여섯 출입구, 지붕 모양은 추정했다.
+
+[과일군 수확 화보 28, 29쪽](https://assets.korearisk.com/uploads/sites/5/2020/10/dprk-korea-2020-1101.pdf#page=16)에서 낮게 퍼진 가지, 흰 나무 밑동, 노란 상자와 선별하는 두 사람의 옷차림을 참고했다. 화보는 여러 리를 다룬다. 사진 속 밭이 이곳인지는 확인되지 않았다. 화물차와 짐 묶는 방식은 [과일군 복숭아 운송 사진](https://www.sisaweekly.com/news/articleView.html?idxno=32187)을 참고했다. 이 필지의 작물과 나무 간격, 작업 위치와 시각은 게임에서 정했다.
+
+The map locates the lane and orchard northwest of Songgok-ri. Copernicus Sentinel-2 L2A scenes S2C_51SXC_20260529_0_L2A and S2A_51SXC_20261028_0_L2A show the surrounding fields. Only the footprint is known for the long building across the road. Its six gates, roof and stepped windows are estimates.
+
+The county harvest spread on pages 28 and 29 covers several villages. It informed the low branches, white trunk bases, yellow bins and work clothes. The blue truck takes its proportions from a photograph of a peach delivery. The crop at this particular plot, tree spacing, loading area and working hours are interpretations. No photograph or satellite tile ships with the game.
 
 <a id="rajin-shore-homes"></a>
 

@@ -92,6 +92,17 @@ assert.equal(minutesToNext([590, 790, 990, 1230], 1231), 590 + 1440 - 1231, 'aft
 assert.equal(minutesToNext([420, 1320, 4], 421), 299, 'a count spreads evenly between first and last'); assert.equal(minutesToNext([420, 420, 0], 100), null); assert.equal(minutesToNext(0, 100), null);
 assert.equal(minutesToNext([590, 790, 990, 1230], 600 + 1440), 190);
 
+// Yesterday's 25:00 departure is still available at 00:15.
+assert.equal(minutesToNext([1380, 1500, 3], 15), 45);
+assert.equal(minutesToNext([1380, 1440, 1500, -1], 60), 0);
+for (const day of [[1380, 1500, 3], [1380, 1440, 1500, -1], [450, 450, 1], ...Object.values(sets).flatMap(s => s.c.map(r => r[4]).filter(Boolean))]) {
+  const times = departures(day);
+  for (let m = -1; m <= 1440; m++) {
+    const wait = Math.min(...times.map(t => ((t - m) % 1440 + 1440) % 1440));
+    assert.ok(Math.abs(minutesToNext(day, m) - wait) < 1e-9);
+  }
+}
+
 // ---- 읽는 쪽: 실제 타일의 노선에 얹기 ----
 const at = code => { const s = sites.find(s => s[0] === code), [x, z] = xz(s[5], s[4]); return [Math.floor(x / TILE), Math.floor(z / TILE)]; };
 { const [gx, gz] = at('PUS'), set = decode(sets.PUS), R = joinTiles([read(`public/bus/gyeongnam/t_${gx}_${gz}.json`)]), r = R.get('busan:307-공항');
@@ -177,14 +188,16 @@ try {
   const svc = { air: null };
   for (const status of [404, 429, 502, 503, 504, 408]) {
     const original = globalThis.fetch, calls = [];
+    let cancelled = 0;
     const trip = createAirportBus(() => svc);
     try {
       globalThis.fetch = async url => {
         const file = url.pathname.split('/').at(-1);
         calls.push(file);
-        return calls.length === 1 ? new Response(null, { status }) : Response.json(read(path.join(OUT, file)));
+        return calls.length === 1 ? new Response(new ReadableStream({ cancel() { cancelled++; } }), { status }) : Response.json(read(path.join(OUT, file)));
       };
       trip.follow('PUS'); await step(0);
+      assert.equal(cancelled, 1);
       trip.follow('PUS'); await step(1999);
       assert.deepEqual(calls, ['index.json']);
       await step(1); await step(60000);
