@@ -10,20 +10,36 @@ function initialize(worker, pack) {
   // narrower wire format when every displaced point round-trips exactly.
   const exact = value => ((value * 10) | 0) / 10 === value;
   let compact = pack.stops.length <= 0x80000000;
+  // One word holds a 14-bit platform index and two signed 9-bit
+  // displacements from the projected point truncated to decimetres.
+  let packed = pack.stops.length <= 16384;
+  // Use the not-yet-filled survey buffer as temporary space. Copy just
+  // the live words before the latitude and longitude columns overwrite it.
+  const words = new Uint32Array(positions.buffer);
   let count = 0;
   for (let i = 0; i < pack.stops.length; i++) {
     const s = pack.stops[i];
+    const x = platformX(s), z = platformZ(s);
+    const px = projectedX(s), pz = projectedZ(s);
+    if (x === px && z === pz) continue;
+    if (compact && (!exact(x) || !exact(z))) compact = false;
+    if (packed) {
+      const dx = x * 10 - Math.trunc(px * 10);
+      const dz = z * 10 - Math.trunc(pz * 10);
+      if (compact && dx >= -256 && dx <= 255 && dz >= -256 && dz <= 255) {
+        words[count] = (i << 18) | ((dx & 511) << 9) | (dz & 511);
+      } else packed = false;
+    }
+    count++;
+  }
+  packed = packed && count > 0;
+  const shifts = packed ? words.slice(0, count) : compact ? new Int32Array(count * 3) : new Float64Array(count * 3);
+  const scale = compact ? 10 : 1;
+  for (let i = 0, k = 0; i < pack.stops.length; i++) {
+    const s = pack.stops[i];
     positions[i * 2] = s.lat;
     positions[i * 2 + 1] = s.lon;
-    const x = platformX(s), z = platformZ(s);
-    if (x === projectedX(s) && z === projectedZ(s)) continue;
-    count++;
-    if (compact && (!exact(x) || !exact(z))) compact = false;
-  }
-  const shifts = compact ? new Int32Array(count * 3) : new Float64Array(count * 3);
-  const scale = compact ? 10 : 1;
-  for (let i = 0, k = 0; i < pack.stops.length && k < shifts.length; i++) {
-    const s = pack.stops[i];
+    if (packed || k === shifts.length) continue;
     const x = platformX(s), z = platformZ(s);
     if (x === projectedX(s) && z === projectedZ(s)) continue;
     shifts[k++] = i;
@@ -111,7 +127,9 @@ function initialize(worker, pack) {
     if (route.publishedOrigins) line.publishedOrigins = route.publishedOrigins;
     routes[i] = line;
   }
-  worker.postMessage({ positions, shifts, routes }, transfer);
+  // Keep packed shifts out of the legacy initialization path. A stale
+  // worker must fall back to the board instead of reading words as triples.
+  worker.postMessage(packed ? { survey: positions, shifts, routes } : { positions, shifts, routes }, transfer);
 }
 
 export function createSearch(pack, planner) {
