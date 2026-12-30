@@ -58,6 +58,23 @@ const lunch = Object.fromEntries(abc.map(i => [i, { stopStart: at(3), stopEnd: a
   }
 }
 
+// Absolute hours on different days straddle the same five-minute
+// boundary. Shortening just one stop by a second must still cancel it.
+for (const day of [3, 5]) {
+  for (const seconds of [599, 600, 601]) {
+    const ms = await init();
+    const stop = Object.fromEntries(abc.map(i => [i, {
+      stopStart: at(day), stopEnd: at(day) + (i === 2 ? seconds : 601) / 3600,
+    }]));
+    for (const minute of [3, 5]) {
+      await visit(ms, day, abc, stop, minute);
+      const r = ms.socialTick(at(day) + minute / 60, { maxPairs: 1 });
+      assert.equal(r.tieUpdates, minute === 3 ? 1 : 0);
+      assert.equal(r.gatherings || 0, +(minute === 5 && seconds >= 600), 'day ' + day + ', ' + seconds + ' seconds');
+    }
+  }
+}
+
 // A clock alone is not a sighting. Every participant must stay on the
 // same stop, including the guest and the two original speakers.
 const after = minutes => at(3) + minutes / 60;

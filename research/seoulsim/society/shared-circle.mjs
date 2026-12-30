@@ -61,8 +61,11 @@ function waiting(hot, invitation, t) {
     stillHere(a, t) && stillHere(b, t);
 }
 
-function willing(a, b, c, t) {
-  if (!atStop(c, t) || c.mood < -0.2 || Math.min(a.visit.end, b.visit.end, c.visit.end) - t < BREAK ||
+function willing(a, b, c, t, wait = 0) {
+  // Subtracting absolute hours can put an exact five-minute slot just
+  // below the boundary. Allow 0.36 microseconds at both decisions.
+  const needed = BREAK + Math.max(0, wait) / 60;
+  if (!atStop(c, t) || c.mood < -0.2 || Math.min(a.visit.end, b.visit.end, c.visit.end) - t < needed - 1e-10 ||
       !knows(c, a.id, t) || !knows(c, b.id, t) || !knows(a, c.id, t) || !knows(b, c.id, t)) return 0;
   // Do not give today's first contacts two different roles.
   const ac = relationship(a, c.id, t), bc = relationship(b, c.id, t);
@@ -82,9 +85,8 @@ function host(hot, a, b, t, canWait = false) {
     if (!c?.visit) continue;
     const wait = minutesLeft(a, b, c, t);
     if (!Number.isFinite(wait)) continue;
-    if (wait > 0 && (!canWait || ready || waiting(hot, c.visit.invitation, t) ||
-        Math.min(a.visit.end, b.visit.end, c.visit.end) - t < BREAK + wait / 60)) continue;
-    const score = willing(a, b, c, t);
+    if (wait > 0 && (!canWait || ready || waiting(hot, c.visit.invitation, t))) continue;
+    const score = willing(a, b, c, t, wait);
     if (score < 0.55 || (canWait && !metAgain(a, b, c, t))) continue;
     if ((wait <= 0 && !ready) || score > weight || (score === weight && c.id < best.id)) {
       best = c;
