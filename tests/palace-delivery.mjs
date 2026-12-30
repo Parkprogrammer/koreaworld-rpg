@@ -143,3 +143,78 @@ assert.ok(light.position.distanceTo(gate.localToWorld(new T.Vector3(0,4.01,-1.45
 releaseHall(frame);
 assert.equal(light.intensity,0);
 console.log('Stable hall light and world placement OK');
+
+// Keep the cheaper gate drawn while the survey shaders are still linking.
+// Leaving in that window must release the detached survey exactly once.
+{
+  const {setImmediate:turn}=await import('node:timers/promises');
+  const {createZeroHitch}=await import('../src/zero-hitch.js');
+  const {heritageStream}=await import('../src/landmarks/palace-detail.js');
+  const until=async done=>{
+    const end=performance.now()+5000;
+    while(!done()&&performance.now()<end)await turn();
+    assert.ok(done(),'survey stalled');
+  };
+  const before=globalThis.document;
+  globalThis.document={baseURI:new URL('../public/',import.meta.url).href};
+  const root=new T.Scene(),nearGroup=new T.Group();
+  const copy=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());
+  root.add(nearGroup);nearGroup.add(copy);
+  const e={id:'gwanghwamun',nearGroup,nearLoaded:true};
+  let ready,detached,freed=0;
+  const properties=new WeakMap();
+  const renderer={
+    shadowMap:{enabled:false,never:true},properties:{get(m){
+      if(!properties.has(m))properties.set(m,{});
+      return properties.get(m);
+    }},
+    extensions:{has:()=>true},compile:()=>[],
+    compileAsync:o=>new Promise(done=>{
+      detached=o;
+      ready=()=>{
+        o.traverse(c=>{if(c.isMesh)renderer.properties.get(c.material).currentProgram={};});
+        done();
+      };
+    }),
+  };
+  const warmup=createZeroHitch({renderer,scene:root,camera:new T.PerspectiveCamera()});
+  const loader=async()=>({parseAsync(){
+    const scene=new T.Group(),material=new T.MeshStandardMaterial({map:new T.Texture()});
+    scene.add(new T.Mesh(new T.BoxGeometry(),material));
+    return {scene};
+  }});
+  const manager=heritageStream(T,loader,()=>freed++,()=>0,null,()=>0,null,root,renderer);
+  globalThis.fetch=async url=>{
+    assert.equal(url,'models/khs/gwanghwamun.glb');
+    return new Response(raw);
+  };
+  try{
+    for(const leave of [true,false]){
+      ready=detached=null;
+      manager.update(e,0,0);
+      const slot=e.khs[0];
+      await until(()=>ready||!slot.busy);
+      assert.ok(ready,'scene received a gate before its material was prepared');
+      assert.equal(detached.parent,null);
+      assert.equal(nearGroup.getObjectByName('khs-gwanghwamun'),undefined);
+      assert.notEqual(copy.geometry.drawRange.count,0);
+      if(leave)manager.clear(e);
+      ready();
+      await until(()=>!slot.busy);
+      assert.equal(freed,1,'only the cancelled survey was released');
+      if(leave){
+        assert.equal(nearGroup.children.length,1);
+        assert.notEqual(copy.geometry.drawRange.count,0);
+      }else{
+        assert.equal(nearGroup.getObjectByName('khs-gwanghwamun').parent.visible,true);
+        assert.equal(copy.geometry.drawRange.count,0);
+      }
+    }
+  }finally{
+    ready?.();
+    manager.clear(e);manager.dispose();warmup.dispose();
+    globalThis.fetch=originalFetch;
+    if(before===undefined)delete globalThis.document;else globalThis.document=before;
+  }
+  assert.equal(freed,2);
+}
