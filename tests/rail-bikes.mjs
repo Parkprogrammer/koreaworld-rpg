@@ -72,10 +72,24 @@ for (const l of D.lines) {
   W.K.pay = async (price, valid) => { await Promise.resolve(); return valid() && charge(price); };
   const pending = offer.run(); st.activityTrip = { ...trip }; await pending;
   assert.equal(W.won, won); assert.ok(!st.seat);
+  if (l.id === 'jeonju') W.set(2026, 12, 27, 16.99).run(.6);
   const take = W.offers()[0];
   await Promise.all([take.run(), take.run()]);
   assert.ok(st.seat && W.P.me); assert.equal(won - W.won, l.fare); assert.equal(W.P.destination(), null);
-  W.P.ride.stop();
+  if (l.id === 'jeonju') {
+    // The cart ahead must not become an invisible obstacle at closing.
+    W.G.keys = new Set(['KeyW']);
+    ride(W, 1); W.set(2026, 12, 27, 17.01);
+    ride(W, 130);
+    const first = W.P.me.s;
+    ride(W, 20);
+    assert.ok(W.P.me.s > first + 40, `a paid ride stalled at ${first.toFixed(1)} m after closing`);
+    for (let i = 0; i < 700 && W.P.me; i++) ride(W, 1);
+    assert.ok(!W.P.me && !st.seat && W.said.at(-1).includes('첫 레일바이크'), 'returned to Jeonju');
+    await take.run();
+    assert.ok(!st.seat && !W.P.me && won - W.won === l.fare, 'no new sale after closing');
+    assert.ok(!W.offers().some(o => o.label.includes('타기')));
+  } else W.P.ride.stop();
   if (l.back !== 'round') {
     const end = W.P.W.at(W.P.END); W.go(end.x, end.z).run(.6);
     const gate = W.P.spots()[1]; W.go(gate.x, gate.z);

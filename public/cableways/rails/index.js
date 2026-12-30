@@ -32,8 +32,10 @@ export function create(K, line) {
       S.mesh(COUNT, ...base, { reach: W.length + 200 }); S.R.mesh.castShadow = false; S.R.hide(0, COUNT); spots = [];
     },
     step(S, dt) {
-      const day = S.day, why = stopped(line, day, G().weather?.mode, G().weather?.flash), p = S.P;
-      if (S.slow) { const i = W.index(me ? me.s : nearest(p)); W.lay(ground, i - 45, i + 45); stand(p, why); }
+      // Stop selling at closing, but let the carts ahead finish the run.
+      // The rider brakes for those same carts even inside a tunnel.
+      const why = me ? '' : closed(), p = S.P;
+      if (S.slow) { const i = W.index(me ? me.s : nearest(p)); W.lay(ground, i - 45, i + 45); stand(p); }
       drive(dt, why); if (me) mine(); else S.R.hide(CART, 1), S.R.hide(CRANK, 3);
     },
     offers(S, offer) {
