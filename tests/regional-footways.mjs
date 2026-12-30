@@ -51,6 +51,19 @@ const side = (n, f) => Array.from({ length: n }, (_, i) => ({ s: i * 4, sec: f(i
   assert.ok(simplify([[0, 2, 0, 0], [50, 2.1, 0, 0], [100, 2, 0, 0]]).length === 2);
 }
 
+// Both sides of the lookup threshold, in file order rather than slot order.
+for (const size of [1, 127, 128, 1024]) {
+  const cells = Array.from({ length: size }, (_, i) => {
+    const slot = i * 977 % 1024;
+    return { tx: slot & 31, tz: slot >> 5, key: i, roads: [] };
+  });
+  const index = indexWalks(encodeWalks(cells));
+  assert.deepEqual([...index.keys()], cells.map(c => c.tz * 32 + c.tx));
+  for (const c of cells) assert.equal(index.get(c.tz * 32 + c.tx).key, c.key);
+  for (const missing of [-1, 1024, '0', .5]) assert.equal(index.get(missing), undefined);
+  assert.throws(() => indexWalks(encodeWalks([...cells, cells[0]])), /slot/);
+}
+
 // Round trip, and the direction of a drawn road does not swap its sides.
 {
   const cells = [{ tx: -3, tz: 540, key: 0xfedcba98, roads: [{ i: 2, sides: [[[[0, 3.2, 1, 1.5], [300, 4, 0, 0]]], []] }, { i: 300, sides: [[], [[[5, 0, 0, 0], [90, 0, 0, 0]]]] }] }];
