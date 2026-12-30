@@ -34827,7 +34827,8 @@
   "시군 생활": "County life",
   "{0} 완료, {1}, +{2} 지역생활 포인트": "{0} complete, {1}, +{2} county life points",
   "{0}에서 함께 식탁을 차렸습니다.": "You set the table together in {0}.",
-  "{0} {1}을 시작합니다. 동행 NPC를 찾아 이동하세요.": "Starting {0} {1}. Find an accompanying NPC and travel there.",
+  "{0}에서 {1} 시작. 동행 NPC를 찾아 이동하세요.": "{1} started in {0}. Find your companion.",
+  "{0}에서 {1} 진행 중": "{1} in {0}",
   "{0} 도착, 동행 NPC와 상호작용하세요.": "Arrived at {0}. Interact with the accompanying NPC.",
   "{0} 저장본을 복원했습니다.": "Restored the {0} save.",
   "시군 생활 시작": "Start county life"
