@@ -45,6 +45,15 @@ const before = JSON.stringify(core.saved);
 const list = rows();
 const find = options => findAlbumLocations(list, options, en);
 assert.equal(list[0].distance, 0);
+const byKey = new Map([
+  ...scenic.map(s => ['s:' + s.id, s]),
+  ...photo.spots.map(s => ['p:' + s.id, s]),
+]);
+for (const row of list) {
+  const spot = byKey.get(row.id);
+  assert.ok(spot);
+  for (const field of ['name', 'city', 'x', 'z']) assert.equal(row[field], spot[field]);
+}
 assert.equal(find({ status: 'no' }).length, count - 2);
 const stamped = find({ status: 'yes', recent: true });
 assert.deepEqual(stamped.map(lastPhotoDate), ['2026-12-13', '2026-12-12']);

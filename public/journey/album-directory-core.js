@@ -3,6 +3,26 @@
 const normalize = text => text.normalize('NFKC').toLowerCase().replace(/[\s'()-]/g, '');
 const timestamp = value => Number.isFinite(value) && value > 0 && value < 8640000000000000 - 9 * 3600000 ? value : 0;
 
+// Keep the immutable game location once. The directory only needs the
+// save key to break distance ties, and coordinates when a player travels.
+class AlbumRow {
+  constructor(spot, metro, stamped, last, position, province) {
+    this.spot = spot;
+    this.metro = metro;
+    this.province = province;
+    this.distance = Math.hypot(spot.x - position.x, spot.z - position.z);
+    this.stamped = stamped;
+    this.last = timestamp(last);
+    this.search = null;
+    this.english = null;
+  }
+  get id() { return (this.metro ? 'p:' : 's:') + this.spot.id; }
+  get name() { return this.spot.name; }
+  get city() { return this.spot.city; }
+  get x() { return this.spot.x; }
+  get z() { return this.spot.z; }
+}
+
 export function albumLocations(cd, position) {
   const out = [], provinces = new Map();
   function add(spot, metro, stamped, last) {
@@ -14,14 +34,7 @@ export function albumLocations(cd, position) {
       province = space < 0 ? city : city.slice(0, space);
       provinces.set(city, province);
     }
-    out.push({
-      id: (metro ? 'p:' : 's:') + id,
-      name, city, province, metro, x, z,
-      distance: Math.hypot(x - position.x, z - position.z),
-      stamped, last: timestamp(last),
-      // Scrolling and filtering by distance or stamp need no search strings.
-      search: null, english: null,
-    });
+    out.push(new AlbumRow(spot, metro, stamped, last, position, province));
   }
   const album = cd.core.saved.album || {};
   for (const spot of cd.scenic) {
