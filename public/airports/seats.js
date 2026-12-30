@@ -1,7 +1,7 @@
 // Seat IDs follow the actual cabin, including the different letters in each class.
 import {seats,seatNear} from './cabin.js';
 import {seatDirection,seatHint} from './seat-guidance.js';
-import {replacementSeat} from './seat-allocation.js';
+import {replacementSeat,settleTicket} from './seat-allocation.js';
 const id=seat=>seats.indexOf(seat)+1;
 const tr=text=>globalThis.__i18n?.tr?.(text)??text;
 const earlier=(time,key,other,who)=>time<other || time===other && String(key)<String(who);
@@ -46,7 +46,10 @@ export function seatPlan(st,room,run,time,toast){
     if(occupied.size)occupied.forEach(finish);
     const rival=mine&&occupied.get(mine);
     if(!rival)return;
-    if(!earlier(rival.stamp,rival.peer.id,net.z,crew.id)){occupied.delete(mine);return;}
+    // Pilot poses carry no bid time. Match the priority that aircrew.passengers
+    // assigns the pilot remotely so both clients don't switch seats together.
+    const stamp=st.airPilot?.seats===plan?-121:net.z;
+    if(!earlier(rival.stamp,rival.peer.id,stamp,crew.id)){occupied.delete(mine);return;}
     if(ground)release();
     else {
       // Respect the selected class and seat kind. If the class is full,
@@ -62,10 +65,21 @@ export function seatPlan(st,room,run,time,toast){
     get mine(){return mine;},
     get lastSeat(){return lastSeat;},
     dock(place){ground=place;},
-    depart(spot){
-      ground?.dispose();ground=null;
+    assignTicket(requested){
       refresh();
+      if(!requested)return;
+      const best=occupied.has(requested)?replacementSeat(plan,requested):requested;
+      if(best)return take(best);
+    },
+    depart(spot,label){
+      // Place a standing passenger while the stand still owns the cabin.
+      // A seated passenger must resolve a late rival in flight, not stand up.
+      const ticket=label&&!mine;
+      const assigned=ticket?settleTicket(plan,label):undefined;
+      ground?.dispose();ground=null;
+      if(!ticket)refresh();
       if(spot&&!mine)nearest(spot.x,spot.z);
+      return assigned;
     },
     busy(seat){return occupied.has(seat);},
     choose(seat){
@@ -137,13 +151,19 @@ export function cabinPrompt(act,plan,printed){
   actions.style.cssText='display:flex;justify-content:center;max-width:calc(100vw - 16px);margin:auto';
   box.append(actions);
   let row,choices=[],lastNear,lastText,lastKey,lastUp,lastBusy,lastDirection,lastLang,lastLocked;
+  let pending=false;
   function button(label,seat,disabled=false){
     const b=document.createElement('button');
     b.type='button';b.className='glass';b.textContent=label;b.disabled=disabled;
     b.style.cssText='min-height:44px;min-width:44px;padding:7px 10px;border-radius:22px;color:#fff;font:600 14px system-ui,sans-serif;margin:0 2px;cursor:pointer';
     if(disabled)b.style.opacity='.55';
     b.onclick=e=>{
-      e.stopPropagation();b.blur();act(seat);
+      e.stopPropagation();
+      // The action toggles between sitting and standing. A second finger
+      // can hit another button from the same row before the next draw.
+      if(pending || disabled || b.isConnected===false)return;
+      pending=true;
+      b.blur();act(seat);
       // A second thumb can tap while the first is still steering down
       // the aisle. End that gesture only once the seat was accepted.
       if(seat && plan?.mine===seat){
@@ -161,6 +181,7 @@ export function cabinPrompt(act,plan,printed){
   }
   return {
     offer(text,up,near,z,locked=false){
+      pending=false;
       const touch=document.body.classList.contains('mb-touch');
       const key=touch||locked?'':'E  ';
       if(row?.row!==near?.row || row?.side!==near?.side){

@@ -120,14 +120,17 @@ function solver(bank,rig,fitted) {
     }
     for (const [bone,q] of spine) q.copy(bone.quaternion);
     start.copy(body.bones.Body.position);
+    // Street selfies include a second person. Keep the same wrist
+    // angle through the start of the transition to reviewing the shot.
     const opts={side:side<0?'L':'R',w:prior?1:w};
+    if (name==='selfie') opts.arg={pair:true};
     if (prior) {
       // Solve both poses from the same step. A wave leans the spine,
       // which would otherwise displace the target of the reaching arm.
       blend??=(fitted?fittedJoints:armJoints).map(k=>({
         q:body.bones[k].quaternion,from:new THREE.Quaternion(),to:new THREE.Quaternion()
       }));
-      poser.apply({},[at(prior.name,prior.t,{side:opts.side,w:prior.w})]);
+      poser.apply({},[at(prior.name,prior.t,{side:opts.side,w:prior.w,arg:prior.name==='selfie'?{pair:true}:undefined})]);
       for (const joint of blend) joint.from.copy(joint.q);
       play();
     }

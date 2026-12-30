@@ -56,9 +56,5 @@ export function replacementSeat(plan,requested) {
 // Only for a standing passenger at departure. An explicit seat choice wins.
 export function settleTicket(plan,label) {
   if(!plan||plan.mine||!label)return;
-  const requested=seatByLabel(label);
-  if(!requested)return;
-  plan.refresh();
-  const best=plan.busy(requested)?replacementSeat(plan,requested):requested;
-  if(best&&plan.choose(best))return best;
+  return plan.assignTicket(seatByLabel(label));
 }

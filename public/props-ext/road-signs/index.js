@@ -3,6 +3,7 @@
 // route-shields.js asks for this module the first time the player stands outside the Seoul map, and fills its own mesh
 // from here, so the provinces cost the one draw the Seoul route signs use. Tiles come and go with the player (tiles.js).
 import { createSignTiles } from './tiles.js';
+import { collectSigns, packSigns } from './codec.js';
 import { board } from './boards.js';
 import { guideBoard, GUIDE_REACH, GUIDE_CAP } from './guide-boards.js';
 import { decodeGuides } from './guide-codec.js';
@@ -13,15 +14,16 @@ const R = 1000, CAP = 60;
 export function createRegionalSigns() {
   const stop = new AbortController();
   const from = dir => f => fetch(new URL(dir + f, document.baseURI), { signal: stop.signal }).then(r => r.ok ? r.json() : Promise.reject(Error(f)));
-  const tiles = createSignTiles(from('data/road-signs/')), guides = createSignTiles(from('data/guide-boards/'), Date.now, (id, t) => [decodeGuides(id, t)]);
+  const tiles = createSignTiles(from('data/road-signs/'), Date.now, packSigns);
+  const guides = createSignTiles(from('data/guide-boards/'), Date.now, decodeGuides);
   return {
     get version() { return tiles.version + '|' + guides.version; },
     // shield(B, G, heightAt, row) is the drawing of route-shields.js, mast that of app-ext/guide-signs.js. Returns how many signs went in
     fill(B, G, heightAt, px, pz, shield, mast) {
       const near = [], d2 = (x, z) => (x - px) ** 2 + (z - pz) ** 2;
       tiles.near(px, pz, R, (shields, boards) => {
-        for (const s of shields) { const d = d2(s[0], s[1]); if (d < R * R) near.push([d, s, 0]); }
-        for (const b of boards) { const d = d2(b.x, b.z); if (d < R * R) near.push([d, b, 1]); }
+        collectSigns(shields, px, pz, R, near);
+        collectSigns(boards, px, pz, R, near);
       });
       // the densest place has under 30 signs in reach (tests/road-signs-bake.mjs). The cap holds the cost if the data grows
       if (near.length > CAP) near.sort((a, b) => a[0] - b[0]).length = CAP;

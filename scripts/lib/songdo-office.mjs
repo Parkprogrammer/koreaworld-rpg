@@ -78,8 +78,10 @@ function yardFootprints(site){
   return polys;
 }
 
-export function registerTower({id,name,title,assetName,x,z,top,plan,coll,far,walls,radius,notes,
-  gu='인천 연수구',dem=3,treeRadius=27,treeOffset=[0,0],ry=0,plat,groundOffset,excludeYards,viewColl,viewWalls,preserveYardRows,preserveRelief}){
+// An elevated passage can extend beyond the plot without extending the
+// terrain correction or removing neighbours below it.
+export function registerTower({id,name,title,assetName,x,z,top,plan,coll,far,walls,radius,meshRadius=radius,notes,
+  gu='인천 연수구',dem=3,treeRadius=27,treeOffset=[0,0],ry=0,plat,groundOffset,excludeYards,viewColl,viewWalls,preserveYardRows,preserveRelief,groundsByOutline}){
   const glb='models/heroes/'+id+'.glb';
   // Keep other sites' numeric literals (including -0 and trailing .0) intact.
   const read=(path,parser=JSON.parse)=>parser(fs.readFileSync('public/'+path+'.json','utf8'));
@@ -93,13 +95,14 @@ export function registerTower({id,name,title,assetName,x,z,top,plan,coll,far,wal
   }
   const names=read('i18n/en');
   const [lat,lon]=ll(x,z);
-  put(catalog.meta,{id,r:radius,far:true,near:2450,pre:300,ev:650,approxDims:true,approxFacade:true,
+  put(catalog.meta,{id,r:meshRadius,far:true,near:2450,pre:300,ev:650,approxDims:true,approxFacade:true,
     emissiveNight:1,glb,ry,coll,groundOffset,viewColl,viewWalls,...(plat?.length?{plat,walkSlope:true}:{}),yOff:0});
   catalog.farShapes[id]=far;
   catalog.skyline.walls[id]=walls;
   const site={id,name,gu,lat,lon,h:top,exclusionRadius:radius,
     exclusionPoly:plan.map(([a,c])=>ll(x+a,z+c)),kr:1,est:1,...(excludeYards?{excludeYards:true}:{})};
   if(preserveRelief)site.preserveRelief=true;
+  if(groundsByOutline)site.groundsByOutline=true;
   if(preserveYardRows)site.yardFootprints=yardFootprints(site);
   put(world.heroLandmarks,site);
   world.landmarkDemY[id]=dem;

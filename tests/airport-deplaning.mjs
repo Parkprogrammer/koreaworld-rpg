@@ -3,7 +3,8 @@ import {airports,local} from '../public/airports/layout.js';
 import {boarding,elbow,jetX,sill} from '../public/airports/boarding.js';
 import {seats} from '../public/airports/cabin.js';
 import {hubOf} from '../public/airports/hub-flights.js';
-import {departure,period,opens,schedule} from '../public/airports/service.js';
+import {Group,Vector3} from '../src/three-ns.js';
+import {passengerTrip,departure,period,opens,schedule} from '../public/airports/service.js';
 
 // Exercise actual pedestrian constraints on each terminal bearing. Only
 // the moving stand and its monitor are replaced by in-memory fixtures.
@@ -133,6 +134,37 @@ for(const field of airports)for(const t of field.terminals){
 assert.equal(regional,14);
 assert.equal(hubs,4);
 const yeosu=airports.find(a=>a.code==='RSU');
+// A first HTTP sync can move a fast offline clock backwards mid-flight.
+// A regional arrival must still reach the bridge as that clock ticks on.
+{
+  const dest=airports.find(a=>a.code==='CJU');
+  const run={at:1800000000,slot:1,number:'KO101',dest};
+  let now=run.at*1000, ready=false;
+  const time={now:()=>now}, noop=()=>{};
+  const st={pos:new Vector3(),mode:'walk',tpFrom:1};
+  const ride=st.airRide=passengerTrip(st,yeosu,yeosu.terminals[0],run,noop,time);
+  const t=ride.route.target, stand={t,d:t.door+jetX,extend:noop};
+  const airport=boarding(dest,[stand],()=>ready,noop,time);
+  const scene=new Group(), velocity=new Vector3();
+  function tick(ms){
+    now+=ms;
+    ride.step(.05,scene,()=>new Group(),{airport},velocity,()=>0);
+  }
+  tick((ride.route.duration-1)*1000);
+  const before=ride.elapsed;
+  tick(-3600000);
+  assert.equal(ride.elapsed,before);
+  for(let i=0;i<22;i++)tick(50);
+  assert.equal(ride.elapsed,ride.route.duration);
+  assert.equal(st.airRide,ride);
+  ready=true;
+  tick(50);
+  assert.ok(airport.inside && airport.screened && st.onGround);
+  assert.equal(st.airRide,null);
+  assert.equal(st.airTrip,null);
+  assert.equal(velocity.lengthSq(),0);
+  assert.equal(scene.children.length,0);
+}
 for(const seat of seats.filter(s=>s.letter==='A')){
   for(const stride of [.1,.16,.32])arrival(yeosu,yeosu.terminals[0],seat.label,stride);
 }

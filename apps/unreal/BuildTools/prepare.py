@@ -35,6 +35,29 @@ def ensure(valid, reason):
         raise ValueError(reason)
 
 
+# The low seven bits of the top byte of a float32. 0x7f there says its exponent may be all ones.
+TOP_BITS = bytes(b & 0x7f for b in range(256))
+
+
+def finite_floats(data):
+    """True if no little-endian float32 in data is infinite or NaN.
+
+    A pack holds hundreds of millions of them. A Python step for each took half a minute before
+    every launch. Only a number of 2**127 or more has 0x7f in the low bits of its top byte, so
+    look at those bytes together and read the numbers themselves only where one shows up.
+    """
+    if b"\x7f" not in bytes(memoryview(data)[3::4]).translate(TOP_BITS):
+        return True
+    return all(math.isfinite(v) for v, in struct.iter_unpack("<f", data))
+
+
+def indices_below(data, limit):
+    """True if every little-endian uint32 in data is less than limit."""
+    if sys.byteorder == "little" and len(data):
+        return max(memoryview(data).cast("I")) < limit
+    return all(i < limit for i, in struct.iter_unpack("<I", data))
+
+
 def probe(*args):
     if not shutil.which(args[0]):
         return None
@@ -68,7 +91,8 @@ def hardware():
         "projectFreeGiB": round(shutil.disk_usage(PROJECT).free / 2**30, 1),
         "gpuOrChip": gpu or "unknown", "node": probe("node", "--version"),
         "xcode": probe("xcodebuild", "-version") if SYSTEM == "Darwin" else None,
-        "metalCompiler": bool(probe("xcrun", "--find", "metal")) if SYSTEM == "Darwin" else None,
+        # Xcode ships a stand-in that is found even while the Metal Toolchain component is missing. Run it.
+        "metalCompiler": probe("xcrun", "metal", "--version") is not None if SYSTEM == "Darwin" else None,
     }
 
 
@@ -135,6 +159,19 @@ def build_tools(root):
             batch / ("RunUAT.bat" if SYSTEM == "Windows" else "RunUAT.sh"))
 
 
+def release(text):
+    return tuple(int(n) for n in (text.split(".") + ["0", "0"])[:3])
+
+
+def xcode_limits(root):
+    # The engine's build tool refuses an Xcode outside this range before it compiles anything.
+    try:
+        table = json.loads((root / "Engine/Config/Apple/Apple_SDK.json").read_text(encoding="utf-8-sig"))
+        return table["MinVersion"], table["MaxVersion"], release(table["MinVersion"]), release(table["MaxVersion"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def has_rule(pack, name):
     # A custom --scene can supply data, never an adjacent program to execute.
     return (pack.resolve() == INPUT.resolve() and
@@ -155,8 +192,16 @@ def diagnose(root, pack, profile):
         notes.append("Install UE 5.6 or newer 5.x or set UE_ROOT to its parent of Engine/.")
     elif not info["builder"]:
         notes.append("Check the installed engine build tools.")
-    if SYSTEM == "Darwin" and (not info["xcode"] or not info["metalCompiler"]):
+    if SYSTEM == "Darwin" and not info["xcode"]:
         notes.append("Verify Xcode and its matching Metal toolchain before building.")
+    elif SYSTEM == "Darwin" and not info["metalCompiler"]:
+        notes.append("The Metal compiler does not run, so the editor closes at start. "
+                     "Install it with xcodebuild -downloadComponent MetalToolchain.")
+    found = re.match(r"Xcode (\d+(?:\.\d+){0,2})\b", info["xcode"] or "") if SYSTEM == "Darwin" else None
+    limits = xcode_limits(root) if found and info["builder"] else None
+    if limits and not limits[2] <= release(found.group(1)) <= limits[3]:
+        notes.append(f"Xcode {found.group(1)} is outside the range this engine builds with, {limits[0]} to {limits[1]}. "
+                     "Select a matching Xcode with xcode-select or install an engine that supports it.")
     if not info["node"] or not info["rules"]:
         notes.append("Live experiments need the simulation folder and Node. Two sample days remain available.")
     if profile == "full" and 0 < (info["memoryGiB"] or 0) < 32:
@@ -408,9 +453,8 @@ def check_pack(directory):
                 ensure(magic == b"KWM1" and stride == 14 and 0 < nv == part["vertices"] and
                        0 < ni == part["indices"] and ni % 3 == 0 and len(payload) == 16 + 56*nv + 4*ni,
                        "Invalid geometry layout")
-                ensure(all(i < nv for i, in struct.iter_unpack("<I", memoryview(payload)[16+56*nv:])), "Invalid index")
-                ensure(all(math.isfinite(v) for v, in struct.iter_unpack("<f", memoryview(payload)[16:16+56*nv])),
-                       "Non-finite geometry")
+                ensure(indices_below(memoryview(payload)[16+56*nv:], nv), "Invalid index")
+                ensure(finite_floats(memoryview(payload)[16:16+56*nv]), "Non-finite geometry")
                 if material == "water":
                     check_water(payload, nv, seams)
                 paths.add(path)
@@ -456,6 +500,13 @@ def scene_materials(project):
     ensure(names and len(set(names)) == len(names), "Invalid secondary scene material table")
     root = project / "Content/KOOP/Generated/V4"
     return [root / f"M_V4_{style}_Front_G{revision}.uasset" for style in names]
+
+
+def has_scene_materials(pack):
+    # The commandlet bakes the live materials only for a pack with the fitted citizen.
+    # The compact scene from pc:unreal has none and never needs them.
+    groups = json.loads((pack / "World.json").read_bytes()).get("groups", [])
+    return any(group.get("id") == "crowd/kr-youth-m_16" for group in groups)
 
 
 def check_scene_materials(project):
@@ -511,9 +562,9 @@ def check_reader(meshes):
     with tempfile.TemporaryDirectory() as work:
         exe = Path(work) / ("check.exe" if SYSTEM == "Windows" else "check")
         root = meshes[0].parents[1]
-        for name in ("overlay", "skips", "check"):
+        for name in ("pace", "overlay", "skips", "check"):
             build(PROJECT / "BuildTools" / (name + ".cpp"), exe)
-            if name == "overlay":
+            if name in ("pace", "overlay"):
                 subprocess.run([str(exe)], check=True)
             if name == "skips":
                 if shutil.which("node") and has_rule(root, "stone.mjs"):
@@ -534,6 +585,20 @@ def check_reader(meshes):
                     subprocess.run([str(exe), str(frame.resolve()), str(entry["geometry"].resolve())],
                                    check=True, stdout=subprocess.PIPE)
             print("C++ reader checked every regional frame and mesh")
+
+
+def graphics(profile):
+    """Window size and console commands of a hardware profile.
+
+    graphics.json is also read by the live launcher, tools/pc/world/unreal-client.mjs, so that
+    pc:drive and pc:link draw with the settings that play, visit and benchmark use.
+    """
+    entry = json.loads(Path(__file__).with_name("graphics.json").read_text(encoding="utf-8"))[profile]
+    width, height = entry["window"]
+    ensure(type(width) is int and type(height) is int and 320 <= width <= 7680 and 200 <= height <= 4320 and
+           all(re.fullmatch(r"[A-Za-z][\w.]* -?\d+(?:\.\d+)?", command) for command in entry["commands"]),
+           "Invalid graphics profile")
+    return [f"-ResX={width}", f"-ResY={height}", "-ExecCmds=" + ",".join(entry["commands"])]
 
 
 def metrics(values):
@@ -638,11 +703,7 @@ def main():
         env.pop("KOOP_NODE", None)
         print("Local runtime unavailable. Two precomputed days remain accessible.")
     flags = ["-nop4", "-nosplash", "-NoLiveCoding", "-NoSound"]
-    preview = ["-windowed"]
-    if args.profile == "mini":
-        preview.extend(["-KoopCentre", "-ResX=1440", "-ResY=900", "-ExecCmds=sg.ShadowQuality 2,sg.GlobalIlluminationQuality 1,sg.ReflectionQuality 1,r.ScreenPercentage 75"])
-    else:
-        preview.extend(["-ResX=2560", "-ResY=1440", "-ExecCmds=sg.ShadowQuality 3,sg.GlobalIlluminationQuality 3,sg.ReflectionQuality 3,r.ScreenPercentage 100"])
+    preview = ["-windowed", *(["-KoopCentre"] if args.profile == "mini" else []), *graphics(args.profile)]
     if args.base:
         preview.append("-KoopBase")
     shared = preview.copy()
@@ -668,7 +729,8 @@ def main():
             *(["-MaxParallelActions=2"] if args.profile == "mini" else []))
     if evaluate or args.action in ("all", "bake"):
         editor("bake", "-run=KoopBake", "-unattended", "-AllowCommandletRendering")
-    if evaluate or args.action in ("all", "bake", "smoke", "play", "review", "benchmark", "package", "visit"):
+    if (evaluate or args.action in ("all", "bake", "smoke", "play", "review", "benchmark", "package", "visit")) \
+            and has_scene_materials(pack):
         check_scene_materials(PROJECT)
     if evaluate or args.action in ("all", "smoke", "play", "review", "benchmark", "package", "visit"):
         runtime = PROJECT / "Content/KOOP/Runtime/World.json"
