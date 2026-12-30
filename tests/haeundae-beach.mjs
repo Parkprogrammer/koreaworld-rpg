@@ -2,12 +2,10 @@
 // merged meshes, including a second approach at phone quality.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PerspectiveCamera, Scene } from 'three';
 import '../scripts/lib/world-static.mjs';
 import { checkGroundPoints } from './helpers/landmark-grounds.mjs';
 import { terracePads } from '../src/korea-stream.js';
-import { approach } from './lib/landmark-walk.mjs';
-import { localLandmarkFiles } from './helpers/landmark-meshes.mjs';
+import { checkApproach, checkBlock } from './lib/landmark-block.mjs';
 import { heroLandmarkExclusion, inHeroLandmarkExclusion } from '../src/districts.js';
 
 const read = f => JSON.parse(readFileSync(f));
@@ -67,75 +65,7 @@ for (const [tx, col, high, target] of [[192, 94, 38.7, 10.4], [193, 20, 7.8, 4.9
 }
 
 const ids = [...Object.keys(coast), 'lct', 'lct-a', 'lct-b', 'lct-mall'].map(id => 'haeundae-' + id);
-const restore = localLandmarkFiles(), get = globalThis.fetch;
-globalThis.fetch = async url => {
-  const r = await get(url);
-  if (url !== 'data/landmarks-meta.json') return r;
-  const pack = await r.json();
-  pack.meta = pack.meta.filter(t => ids.includes(t.id));
-  return Response.json(pack);
-};
-try {
-  const { createLandmarkManager } = await import('../src/landmarks/index.js');
-  const camera = new PerspectiveCamera(55, 390 / 800, .1, 16000);
-  let quality = 1;
-  let trees = 0;
-  const pbrSource = { addTrees(kind, matrices) {
-    assert.equal(kind, 'zelk');
-    assert.ok(matrices.every(Number.isFinite));
-    trees += matrices.length / 16;
-    return () => { trees -= matrices.length / 16; };
-  } };
-  const lm = createLandmarkManager({ scene: new Scene(), nearScale: () => quality, mergeParts: () => true,
-    pbrSource, heightAt: () => 4.5 });
-  const view = (e, offset) => {
-    camera.position.set(e.x, e.y + 2, e.z + offset);
-    camera.lookAt(e.x, e.y + e.h / 2, e.z);
-    lm.update(camera.position, camera);
-  };
-  try {
-    assert.equal(lm.entries.length, ids.length);
-    for (quality of [1, .6]) {
-      let buffers = 0, near = 0, far = 0;
-      const focus = lm.get('haeundae-grand-josun');
-      await lm.ensureNear(focus);
-      for (const e of lm.entries) {
-        await lm.ensureNear(e);
-        view(e, 64);
-        assert.ok(e.nearGroup.visible && e.nearLoaded, e.id);
-        assert.equal(e.nearGroup.children.length, 1, e.id + ' must merge to one draw');
-        const [{ geometry: g, material: m, userData: u }] = e.nearGroup.children;
-        assert.ok(m.map && m.emissiveMap && m._em, e.id + ' missing room masks');
-        lm.setTod({ id: 'noon' });
-        assert.equal(m.emissiveIntensity, 0);
-        lm.setTod({ id: 'sunset' });
-        const dusk = m.emissiveIntensity;
-        lm.setTod({ id: 'night' });
-        assert.ok(m.emissiveIntensity > dusk && dusk > 0, e.id + ' night lighting');
-        for (const a of [...Object.values(g.attributes), g.index]) buffers += a.array.byteLength;
-        const close = Math.min(g.index.count, g.drawRange.count);
-        view(e, 600);
-        const reduced = g.drawRange.count;
-        assert.ok(0 < reduced && reduced < g.index.count && reduced === u.standardCount, e.id + ' distance cut');
-        if (quality === 1 || u.everyDevice) assert.ok(reduced < close, e.id + ' close detail');
-        near += close / 3;
-        far += reduced / 3;
-      }
-      assert.ok(near <= 52500 && far <= 28500 && buffers < 2650000, JSON.stringify({ near, far, buffers }));
-      assert.equal(trees, 22, 'two gardens, shared street tree pool');
-      view(focus, 5500);
-      assert.equal(trees, 0, 'garden instances must leave with the hotels');
-      for (const e of lm.entries) {
-        assert.ok(!e.nearLoaded && !e.nearGroup.children.length && !e.glbMats && !e.detailParts, e.id + ' retained');
-      }
-      console.log('[PASS] Haeundae, 8 merged sites, day/dusk/night and eviction', { quality, near, far, buffers });
-    }
-  } finally {
-    lm.dispose();
-  }
-} finally {
-  restore();
-}
+await checkBlock('haeundae-grand-josun', ids, { close: 52500, standard: 28500, bytes: 2650000, trees: 22 });
 
 // The same approaches on streamed 10 m terrain (dm, X first) with
 // the vector beach profile and without map tiles. Walk to the Westin
@@ -154,23 +84,6 @@ for (const [name, box, from, to, ...profiles] of [
     [9, [90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,87,86,86,85,84,83,82,80,79,78,76,74,70,67,64,61]],
     [4.9008, [54,54,56,54,51,51,52,51,48,48,49,48,45,46,47,46,43,44,45,44,42,42,43,42,40,41,41,41,38,39,39,39,37,37,37,37]]],
 ]) {
-  const { lm, walk, load, probe, citizen } = await approach('haeundae-' + name, ...box);
-  try {
-    for (const [elevation, samples] of profiles) {
-      const stats = load(samples, elevation);
-      for (const fps of [20, 60]) for (const fast of [true, false]) {
-        walk(from, [...to, null], fast, fps);
-        walk(to, [...from, null], fast, fps);
-      }
-      for (let i = 0; i <= 24; i++) {
-        const [x, z] = to.map((v, k) => from[k] + (v - from[k]) * i / 24);
-        for (const low of [true, false]) probe(x, z, low);
-        citizen(x, z);
-      }
-      assert.ok(stats.gap < .03 && stats.clear > 2.2 && stats.peak < .1, name + ' ' + JSON.stringify(stats));
-    }
-  } finally {
-    lm.dispose();
-  }
+  await checkApproach('haeundae-' + name, box, from, to, profiles);
 }
 console.log('[PASS] Haeundae approaches, including both open passages and DEM fallback');

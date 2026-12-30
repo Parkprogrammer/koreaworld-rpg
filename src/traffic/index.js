@@ -324,7 +324,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
 
   const makeIM = (g, m, n, name, recv) => {
     const im = Object.assign(new THREE.InstancedMesh(g, m, n), { name, frustumCulled: false, sigA: undefined, sigU: 0, hidA: undefined, rIM: undefined, form: undefined, hiIM: undefined, hi: undefined, lo: undefined, fi: undefined, riderSlots: undefined, dent: undefined, fit: undefined, fitR: undefined, wR: undefined, wB: undefined, wear: undefined, unseated: undefined, vehicleModel: undefined, pk0: undefined, pkC: undefined, pkS: undefined }); // every later field now: one hidden class (see the agents below)
-    if (recv) im.receiveShadow = true;
+    if (recv) { im.receiveShadow = true; im.setColorAt(0, _col.setHex(0xffffff)); } // a vehicle has a colour from the start: without one the driver builds a second car shader first (16 s), never drawn
     root.add(im); return im;
   };
   let glbSignalReady = false, disposed = false;
