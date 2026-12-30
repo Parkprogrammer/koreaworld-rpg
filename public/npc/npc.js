@@ -349,8 +349,9 @@ export function createNpcManager(
   const setNav = (x, m = 0) => {
     if (guestOnly && x && !m) return null;
     const n = x?.npc || x, ag = x?.npc ? x : n && findAg(n.uuid);
+    if (n?.sim?.nsim && !sim?.visitingId(n)) return null;
     const route = m && n && destinations(n);
-    const stop = route && selectedStop(route,social.journal.recall(n.uuid)?.outing);
+    const stop = route && selectedStop(route,social.journal.forCitizen(n).recall(n.uuid)?.outing);
     if (m && n && !stop) return null;
     if (!n || (!m && isKid(n)) || (ride?.n.uuid === n.uuid && ride.m === m)) { releaseSeat(); ride = null; cls(tickerEl, 'show', 0); render(); return null; }
     if (!m && !canBoard(ag)) return null;
@@ -2903,12 +2904,14 @@ export function createNpcManager(
         sayAt('여기서 잠깐 세워 주세요.', aboard, onToast, 'info', n);
       }
       const arrived = m && atWalkingStop(d,playerPos,py,ride.gate,ride);
-      if (arrived && ride.via && nextCorner(ride,ride.corner+1)) {
+      // A disconnect can precede the social tick that ends the visit.
+      if ((arrived || street) && n.sim?.nsim && !sim?.visitingId(n)) setNav(0);
+      else if (arrived && ride.via && nextCorner(ride,ride.corner+1)) {
         directions(px,pz,d2(ride.x,ride.z,px,pz));
       } else if (m ? arrived : street && parked()) {
         const [k0, k1, k2] = RD.sk;
         const at = Date.now();
-        const paid = !m || social.journal.apply({type:'outing',action:'arrive',id:n.uuid,at,
+        const paid = !m || social.journal.forCitizen(n).apply({type:'outing',action:'arrive',id:n.uuid,at,
           place:l,origin:ride.origin,kind:ride.kind,pin:ride.pin})?.first;
         if (m) S.outingHost = n;
         setNav(0);
@@ -4065,7 +4068,11 @@ export function createNpcManager(
           visitSeen = null;
           deeds.leaveCommunity();
           if (contact?.id?.startsWith('nsim:')) { contact = null; offering = false; }
-          ux?.leaveCommunity();
+          if (ux) ux.leaveCommunity();
+          else {
+            if (ride?.n?.sim?.nsim) setNav(0);
+            social.leaveCommunity();
+          }
           // The UI may not have been loaded yet when a server is changed.
           for (const map of ux ? [memMap] : [memMap,pAff,chatMap])
             for (const id of map.keys()) if (id.startsWith('nsim:')) map.delete(id);

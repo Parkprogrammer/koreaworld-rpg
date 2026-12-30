@@ -83,6 +83,7 @@ try {
     let hold, community = 'a'.repeat(32);
     const drawer = create({
       visitingId: n => n.uuid + '@' + community,
+      setNav: neighbours ? n => { if (!n) S.ride = null; } : undefined,
       neighborFacts: (n,topic) => {
         if (n !== npc || !neighbours) return;
         if (hold) return hold();
@@ -130,7 +131,10 @@ try {
       await began;
       chatMap.set(friend.uuid,[{t:'local'}]);
       const neighbor = chatMap.get(friend.uuid);
+      S.ride = {n:npc,m:1};
+      S.outingHost = npc;
       drawer.leaveCommunity();
+      if (S.ride || S.outingHost) throw Error('the old world kept giving directions');
       const closed = !S.open && !S.sel && !pAff.has(npc.uuid) && chatMap.get(friend.uuid) === neighbor;
       window.at += 61000;
       await open();
@@ -138,9 +142,12 @@ try {
       await waiting;
       const second = chatMap.get(npc.uuid);
       store.flush();
+      S.ride = {n:friend,m:1};
+      drawer.leaveCommunity();
+      if (S.ride?.n !== friend) throw Error('local directions were cancelled on disconnect');
+      S.ride = null;
       // The same visitor number can also be selected as a playable body.
       // A local witness must remember the right player on a return visit.
-      drawer.leaveCommunity();
       window.__game = { map:{} };
       const key = NID[0]+'.deed', slots = [];
       for (const c of ['a','b','a']) {

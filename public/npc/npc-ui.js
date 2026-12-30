@@ -1,6 +1,6 @@
 import { describe, interest } from './neighbor-voice.js';
 import { bondStatus, seoulDay, sharedOrder, orderStop } from './bond-greeting.js';
-import { citizenMemory, greetingWitness, sawGreeting, privateStory } from './citizen-memory.js';
+import { greetingWitness, sawGreeting, privateStory } from './citizen-memory.js';
 import { promiseState } from './citizen-promise.js';
 import { clearForChat, canStop, canPauseForChat, sameLevel, introductionTie, seeGuest } from './citizen-ties.js';
 import { destinations, walkingPoint, selectedStop, outingReplies, outingTurn, friendWalk, askFriend, directionLabel,
@@ -86,7 +86,7 @@ export function autoContacts({ S, st, coll, social, bondBook, toX, toZ }, life) 
           !c.done || !['lunch_local','cafe_break','park_leisure'].includes(c.b[2]) ||
           c.rain || !(c.h >= 6 && c.h < 21) || S.open || S.ride || S.disposed ||
           st.mode !== 'walk' || st.bike || st.inCar || st.seat || !st.onGround) return;
-      const id = guide.uuid, journal = social.journal, person = journal.recall(id);
+      const id = guide.uuid, journal = social.journal.forCitizen(guide), person = journal.recall(id);
       const o = person?.outing, at = Date.now(), q = person?.promise;
       if (!person?.visits || !person.place || person.place !== S.curGu || !o?.favorite ||
           o.retraced || o.fresh || o.sent || o.returning || o.next !== o.favorite ||
@@ -100,7 +100,7 @@ export function autoContacts({ S, st, coll, social, bondBook, toX, toZ }, life) 
       const t = familiarStep(destinations(guide),o,st.pos,coll,toX,toZ);
       if (!t) return;
       return {...t,name:guide.displayName,finish() {
-        if (S.open || S.ride || S.disposed || S.outingHost !== guide || journal !== social.journal ||
+        if (S.open || S.ride || S.disposed || S.outingHost !== guide || journal !== social.journal.forCitizen(guide) ||
             day !== life.done || st.mode !== 'walk' || st.seat || st.inCar || st.bike || !st.onGround ||
             needsSpace(bondBook?.[id]?.bond,Date.now()) ||
             !(Math.hypot(st.pos.x-t.x,st.pos.z-t.z) <= 3) || !(Math.abs(st.pos.y-t.y) < .8)) return;
@@ -322,17 +322,19 @@ export function create(X) {
   function memoriesFor(n) {
     if (!n?.sim?.nsim) return personal;
     if (!visit || visit.owner !== social.journal)
-      visit = { owner:social.journal, journal:citizenMemory(), book:Object.create(null) };
+      visit = { owner:social.journal, journal:social.journal.forCitizen(n), book:Object.create(null) };
     return visit;
   }
   function leaveCommunity() {
     visit = null;
+    social.leaveCommunity();
     if (waiting?.id?.startsWith('nsim:')) waiting.release();
     if (S.outingHost?.sim?.nsim) S.outingHost = null;
     if (S.sel?.sim?.nsim) {
       if (S.open) closeDrawer();
       S.sel = session = tableReply = null;
     }
+    if (S.ride?.n?.sim?.nsim) setNav(0);
     for (const map of [chatMap,pAff,saidF,goneTo])
       for (const id of map.keys()) if (id.startsWith('nsim:')) map.delete(id);
   }
