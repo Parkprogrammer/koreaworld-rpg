@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3576,
-  "layer2Assets": 3471,
+  "totalAssets": 3592,
+  "layer2Assets": 3487,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -66320,6 +66320,412 @@
       ]
     },
     {
+      "path": "models/heroes/songdo-artwin-north.glb",
+      "watermarkId": "models/heroes/songdo-artwin-north.glb",
+      "sha256": "4c37dd01ccb18adcf3ade60ff2bbe4245c455ad547c2cd9106101e2bc642baa3",
+      "bytes": 272680,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 763,
+      "matchedBits": 717,
+      "matchRate": 0.939712,
+      "zScore": 24.2918,
+      "tris": 3533,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-artwin-south.glb",
+      "watermarkId": "models/heroes/songdo-artwin-south.glb",
+      "sha256": "c82a3e563eb0d13058aa1f47bd5c46828acb3c1e62be9240c4e163cc5d599981",
+      "bytes": 271920,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 742,
+      "matchedBits": 696,
+      "matchRate": 0.938005,
+      "zScore": 23.8623,
+      "tris": 3535,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-bridge-hotel.glb",
+      "watermarkId": "models/heroes/songdo-bridge-hotel.glb",
+      "sha256": "f380fb54259d7c39c06baa33d981a4ada2eea709c5f337946c8b483ce493fdad",
+      "bytes": 252864,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1027,
+      "matchedBits": 994,
+      "matchRate": 0.967868,
+      "zScore": 29.9874,
+      "tris": 5130,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-central-1-east.glb",
+      "watermarkId": "models/heroes/songdo-central-1-east.glb",
+      "sha256": "353315b92d78a580f0dcfe3a7b40e9519647c7a8120061c47c5e81b80b893fde",
+      "bytes": 299748,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 539,
+      "matchedBits": 499,
+      "matchRate": 0.925788,
+      "zScore": 19.7705,
+      "tris": 4268,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-central-1-middle.glb",
+      "watermarkId": "models/heroes/songdo-central-1-middle.glb",
+      "sha256": "52e8205d8abdae4774d84ad306111b40b340365ae1728a4d359ffed6db7856e6",
+      "bytes": 324704,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 579,
+      "matchedBits": 530,
+      "matchRate": 0.915371,
+      "zScore": 19.9897,
+      "tris": 4980,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-central-1-west.glb",
+      "watermarkId": "models/heroes/songdo-central-1-west.glb",
+      "sha256": "f83e6f94596ed7677f6205d880c3d160c20c2723920ea1a3326ccdbf9188c4e6",
+      "bytes": 298228,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 571,
+      "matchedBits": 518,
+      "matchRate": 0.90718,
+      "zScore": 19.4596,
+      "tris": 4268,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-central-2-east.glb",
+      "watermarkId": "models/heroes/songdo-central-2-east.glb",
+      "sha256": "45ebd52b76faf87f398c8a7ecdcb07f3f32c13c5e860e4777ee81661ef10e6c5",
+      "bytes": 275772,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 519,
+      "matchedBits": 465,
+      "matchRate": 0.895954,
+      "zScore": 18.0409,
+      "tris": 3212,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-central-2-middle.glb",
+      "watermarkId": "models/heroes/songdo-central-2-middle.glb",
+      "sha256": "9a12455e7f39bb95e5964c6c16d6ee236a65785b8eb6f31cb3b298c141e77909",
+      "bytes": 279168,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 560,
+      "matchedBits": 498,
+      "matchRate": 0.889286,
+      "zScore": 18.4244,
+      "tris": 3256,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-central-2-west.glb",
+      "watermarkId": "models/heroes/songdo-central-2-west.glb",
+      "sha256": "0e1aa33d470e73334f3a98e39e4d491a8773418294f3b12fc3d13c0208cce09d",
+      "bytes": 298204,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 572,
+      "matchedBits": 505,
+      "matchRate": 0.882867,
+      "zScore": 18.3137,
+      "tris": 3538,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-central-park-hotel.glb",
+      "watermarkId": "models/heroes/songdo-central-park-hotel.glb",
+      "sha256": "a0e5842ace66443cc5ead913f6599693e5338b0cdec7a9f8a1c39bb8bad62a34",
+      "bytes": 425796,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1968,
+      "matchedBits": 1931,
+      "matchRate": 0.981199,
+      "zScore": 42.6941,
+      "tris": 9272,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-first-world-east.glb",
+      "watermarkId": "models/heroes/songdo-first-world-east.glb",
+      "sha256": "6bc96a7d806d2fb7e54787d67f644b8c8f298b6dedf2d25e070d247332764e4a",
+      "bytes": 270488,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 534,
+      "matchedBits": 464,
+      "matchRate": 0.868914,
+      "zScore": 17.05,
+      "tris": 2502,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-first-world-north.glb",
+      "watermarkId": "models/heroes/songdo-first-world-north.glb",
+      "sha256": "4725be23e82ec787147889ee2bdae51c5f1ec3d92ea0a9d6f5dab25e1dbc7237",
+      "bytes": 300344,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 686,
+      "matchedBits": 594,
+      "matchRate": 0.865889,
+      "zScore": 19.1664,
+      "tris": 3268,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-first-world-south.glb",
+      "watermarkId": "models/heroes/songdo-first-world-south.glb",
+      "sha256": "dacadcf67a4c883614cf1eb874e0c1f774cec21e610bf98b5b72d7d2b1619e65",
+      "bytes": 293804,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 656,
+      "matchedBits": 567,
+      "matchRate": 0.864329,
+      "zScore": 18.6628,
+      "tris": 3104,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-first-world-west.glb",
+      "watermarkId": "models/heroes/songdo-first-world-west.glb",
+      "sha256": "b250957d10e3b2cec06d78c11ff3a82f313f12794eeda0cc91b92ade4a013585",
+      "bytes": 296616,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 602,
+      "matchedBits": 520,
+      "matchRate": 0.863787,
+      "zScore": 17.8515,
+      "tris": 3150,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/songdo-global-campus.glb",
       "watermarkId": "models/heroes/songdo-global-campus.glb",
       "sha256": "5ad418a3328af52f50f580512570d388c91b8c78bb6308f154cec582e17f7333",
@@ -66344,6 +66750,64 @@
             -3.12115478515625,
             51.29999923706055,
             20.075469970703125
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-holiday-inn.glb",
+      "watermarkId": "models/heroes/songdo-holiday-inn.glb",
+      "sha256": "a85f60b92c87d78e7abc0ae8fcc829b451e5e17ecf060c3c039aceb7759d0a9d",
+      "bytes": 200328,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 720,
+      "matchedBits": 672,
+      "matchRate": 0.933333,
+      "zScore": 23.2551,
+      "tris": 3433,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/songdo-sheraton.glb",
+      "watermarkId": "models/heroes/songdo-sheraton.glb",
+      "sha256": "a2b0a1cec98c6dcab305b6c7c9af5925882d8f3c17d4f16982d5f8fa8b5ae161",
+      "bytes": 244164,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 884,
+      "matchedBits": 865,
+      "matchRate": 0.978507,
+      "zScore": 28.4541,
+      "tris": 4492,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00390625,
+            0.00390625,
+            0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]

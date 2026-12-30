@@ -23,11 +23,14 @@ function validMinute(value) {
   return Number.isInteger(value) && value >= 0 && value < 2 * DAY;
 }
 
-function departures(route) {
+function departures(route, worker) {
   if (route.departures == null) return estimateService(route.kind);
   // Empty means the source explicitly has no runs for this service day.
   // A broken schedule must never turn into a frequent estimated route.
-  if (!Array.isArray(route.departures)) {
+  // Only the worker owns transferred views. The phone accepts ordinary
+  // arrays and keeps private copies even when the feed is sorted.
+  const owned = worker && route.departures instanceof Uint16Array;
+  if (!owned && !Array.isArray(route.departures)) {
     throw new RangeError('Invalid regional service departures');
   }
   // Published schedules are usually strictly increasing. Only pay for
@@ -39,6 +42,7 @@ function departures(route) {
     if (i && times[i] <= times[i - 1]) sorted = false;
   }
   if (!sorted) return Uint16Array.from(new Set(times)).sort();
+  if (owned) return times;
   // One or two runs are common on rural lines. A private array literal
   // costs less than a typed view and buffer for such short timetables.
   if (times.length === 1) return [times[0]];
@@ -82,12 +86,13 @@ function offsets(route, stops) {
 }
 
 export function serviceFor(route, stops) {
-  const times = departures(route);
+  const worker = !!stops?.positions;
+  const times = departures(route, worker);
   const elapsed = offsets(route, stops);
   const estimated = route.departures == null || route.departuresEstimated === true;
   const travelEstimated = route.offsets == null || route.offsetsEstimated === true;
   const previous = route.previousDepartures == null || route.previousDepartures === route.departures
-    ? times : departures({ departures: route.previousDepartures });
+    ? times : departures({ departures: route.previousDepartures }, worker);
   const next = route.nextDepartures?.length ? departures({ departures: route.nextDepartures }) : null;
   return {
     times, previous, next, elapsed, estimated, travelEstimated,

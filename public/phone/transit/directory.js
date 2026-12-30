@@ -98,12 +98,19 @@ function category(stop, filter, hubs) {
     // from 방역 and 구역. A bare number can be a village (입석역3리).
     if (name.includes('출') && /역\s*(?:\d+\()?\d+(?:번?[.,\u00b7]\d+)*번?\s*출입?구/.test(name)) return 'rail';
   }
+  // Most signs name neither terminal type. Skip unrelated patterns
+  // during a full-area search without retaining an index per filter.
+  if (filter === 'coach' && !/터미널|정류|버스공|승하차/.test(name)) return null;
+  if (filter === 'port' && !/여객|유람선|부두|선착장|페리|항구|크루즈|도선장/.test(name)) return null;
   if (/공항.*터미널|화물터미널/.test(name)) return null;
   // 여객터미널 also appears on intercity bus signs. Gimhae and Jangyu
   // omit the vehicle type, and some kerbs fall outside the linked hub.
   if (/(?:버스|자동차|종합|^김해|^장유)\s*여객\s*터미널/.test(name)) return 'coach';
   if (/여객\s*터미널|유람선|여객선|부두|선착장/.test(name)) return 'port';
-  if (/공용정류장|공동정류장|시외정류장|고속버스정류장/.test(name)) return 'coach';
+  // A roadside intercity call can be a 정류소 or 정류장. A direction
+  // such as 시외방향 alone is not evidence of intercity service.
+  if (/공용정류장|공동정류장|시외\s*(?:버스\s*)?정류[장소]|고속\s*버스\s*정류[장소]/.test(name)) return 'coach';
+  if (/시외\s*버스\s*(?:[가-힣]{2}정류[장소]|승하차)/.test(name)) return 'coach';
   if (/역(건너|맞은편|공영주차장|정문|동광장|서광장)/.test(name) && !/지역|구역|방역|해역/.test(name)) return 'rail';
   return hubType(name);
 }
@@ -219,7 +226,7 @@ function lineCalls(pack, q, minute) {
 // Only expand a named facility. Keep the rest of the sign, including
 // apartment numbers, school gates and the side of the road.
 function alternateSign(q) {
-  const part = /[가-힣0-9](초등학교|초교|아파트|apt)(?=$|앞|건너|맞은편|입구|정문|후문|[0-9(.,])/.exec(q);
+  const part = /[가-힣0-9](초등학교|초교|아파트|apt)(?=$|앞|건너|맞은편|입구|옆|뒤|[삼사네]거리|교차로|방면|종점|상가|단지|[동서남북][측편]|[정후동서남북중]문|[가-힣]{0,2}분교|[0-9().,;/-])/.exec(q);
   if (!part) return null;
   const other = { 초등학교: '초교', 초교: '초등학교', 아파트: 'apt', apt: '아파트' };
   const start = part.index + 1;
