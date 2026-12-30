@@ -29,6 +29,11 @@ const hb = () => handbag(pick(LEATHER), rr(.2, .235), rr(.16, .2));
 const sneak = () => { const k = R(); return ['run', k < .5 ? '#f1f1ef' : k < .72 ? '#1b1b1e' : k < .84 ? '#c9ccd0' : pick(['#27375a', '#d8c9b4', '#a9b8c9', '#d8a7ae', '#8c9a7c']), k < .6 ? '#f4f3ef' : R() < .6 ? '#f4f3ef' : '#202022']; };
 const CANVAS = ['#1f2024', '#1f2024', '#2a2f38', '#e5dcc6', '#cfc3a6', '#5a6145', '#7d8359', '#4a5f7d', '#8c8f94', '#e9e6df', '#7a5f45'], MINI = ['#1c1c1f', '#1c1c1f', '#3c5575', '#5c7694', '#c22e38', '#efece4', '#d9c7a5', '#e3a3b4', '#7d8359', '#6b4a33', '#e0b83c'];
 
+const PASTEL = ['#e9d3c4', '#d9a7a0', '#cfd8c4', '#efe6cf', '#a9b9c9', '#d8c7dc', '#e7dcc8', '#f1efe8', '#8f8a86', '#d8b56a', '#b8879a'];
+const summer = () => { const m = R(); return m < .6 ? [pick(['#fff', '#fff', '#f3dcd8', '#dfe9e2', '#e3e4ee', '#cfd2d6']), FLOWER()] : m < .68 ? ['#fff', fabric.stripe(floor(R() * 4))] : [pick(PASTEL), R() < .5 ? fabric.plain() : fabric.knit()]; };
+const FUR = () => garment('coat', .4, .42, pick(['#efece4', '#efece4', '#e3dccd', '#1c1a19', '#8a6a4e']), fabric.padded(), 1);
+const jackets = g => { for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) { const m = R(), x = -W / 2 + (i + .5) * W / 4, y = .52 + j * .45, z = .06 + (i & 1) * .07, r = rr(-.35, .35); if (m < .16 || i === 2 && j) { put(g, FUR(), x, y, z, 0, r); continue; } const c = m < .72 ? pick(['#121212', '#171616', '#1b1a19', '#2a1c16']) : pick(['#b3202a', '#5b3422', '#a4703c', '#2f3a2c', '#1f2c4a']), o = put(g, garment('coat', .37, .5, c, fabric.plain(), m < .72 ? .5 : .7), x, y, z, 0, r); if (R() < .35) o.add(mesh(new THREE.CircleGeometry(.026, 16), mat(pick(['#e9e4d8', '#c9a227', '#b3202a']), { rough: .8 }), .07, -.17, .068)); } note(g, rr(-.4, .4), .3, .36); };
+
 export const SHEETS = {
   dry: {
     hats: wall('#d7d6d0', hats), hats2: wall('#d7d6d0', hats), shoes: wall('#e4e2dc', shoes), shoes2: wall('#e4e2dc', shoes),
@@ -77,5 +82,11 @@ export const SHEETS = {
     boxT: tray('#c9a45c', (g, w, d) => { for (let j = 0; j < 4; j++) { let x = -w / 2; while (x < w / 2) { const a = rr(.15, .24), c = pick(['#d8b25a', '#e2c274', '#b3202a', '#d8b25a', '#efe3c4', '#8c1f26', '#c9983e']); const n = 1 + floor(R() * 3); for (let q = 0; q <= n; q++) { g.add(mesh(rbox(a, .045, .22, .004), mat(c, { rough: .4 }), x + a / 2, .024 + q * .047, -d / 2 + .12 + j * .24)); } g.add(mesh(box(a * .5, .002, .1), mat(pick(['#fff', '#8c1f26', '#1d1d1f']), { rough: .5 }), x + a / 2, .0245 + (n + .5) * .047, -d / 2 + .12 + j * .24)); x += a + .008; } } }),
     drinks: wall('#e7ecec', g => { for (let j = 0; j < 4; j++) { const y = .02 + j * .24; shelf(g, W, y, .26); for (let i = 0; i < 16; i++) for (const q of [0, 1]) put(g, bottle(pick(['#3d7a3a', '#6b3a1c', '#dfe9ec', '#e8963a', '#2f7a4c', '#c8312f']), rr(.17, .22)), -W / 2 + (i + .5) * W / 16, y, .17 - q * .08); } }),
     keys: wall('#f1efe8', g => { for (let j = 0; j < 8; j++) for (let i = 0; i < 17; i++) put(g, trinket(), -W / 2 + (i + .5) * W / 17, .12 + j * .117, .05 + rr(0, .02), 0, rr(-.5, .5), rr(-.1, .1), 1.45); }),
+    // leather, fur and team jackets, close together and in two layers, as such shops hang them up to the ceiling
+    jackets: wall('#1d1e20', jackets), jackets2: wall('#1d1e20', jackets),
+    blouses: wall('#4a4c4e', g => { for (let j = 0; j < 2; j++) { g.add(mesh(new THREE.CylinderGeometry(.008, .008, W, 8), chrome(), 0, .5 + j * .455, .05, 0, 0, PI / 2)); for (let i = 0; i < 6; i++) { const [c, m] = summer(); put(g, garment(R() < .7 ? 'tee' : 'top', rr(.27, .3), rr(.41, .45), c, m), -W / 2 + (i + .5) * W / 6, .45 + j * .47, .07 + (i & 1) * .05, 0, rr(-.3, .3)); } } note(g, rr(-.4, .4), .12, .3); }),
+    rack: { w: W, h: H, view: 'front', make(g) { // a rail of thin summer clothes, seen a little from the side
+      g.add(mesh(new THREE.CylinderGeometry(.011, .011, W, 8), chrome(), 0, .925, .1, 0, 0, PI / 2)); const n = 26; for (let i = 0; i < n; i++) { const [c, m] = summer(); put(g, garment(R() < .8 ? 'top' : 'dress', .36, rr(.66, .84), c, m), -W / 2 + (i + .5) * W / n, .87, .1, 0, 1.02 + rr(-.16, .16)); } } },
+    sunT: tray('#e6e2d6', (g, w, d) => { for (let j = 0; j < 5; j++) for (let i = 0; i < 6; i++) { const m = R(), o = R() < .3 ? straw() : bucket(m < .5 ? pick(PASTEL) : '#fff', m < .5 ? fabric.plain() : m < .85 ? FLOWER() : PLAID()); for (let q = 0; q < 2; q++) put(g, q ? o.clone() : o, -w / 2 + .107 + i * .2133 + rr(-.01, .01), .03 + q * .035, -d / 2 + .1 + j * .19, .45, rr(-.3, .3), 0, .8); } }),
   },
 };

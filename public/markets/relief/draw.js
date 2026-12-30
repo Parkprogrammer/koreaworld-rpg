@@ -1,14 +1,15 @@
 // Goods of the shared sheets (NAME.webp and NAME.js, made by scripts/market-goods) put into a site's own picture sheet (sites/shape.js), with their relief.
 //   const goods = await load(['dry']); await goods.into(shape, cells, pause);   cells.hats, cells.shoesT ...
 //   goods.stand(shape, cells, 'hats', at, { w, h })   at(u, h, v) gives a point: u along the wall, h up, v out of it
+//     relief: how much of the depth is used (hanging cloth bends too hard on a coarse grid at 1)
 //   goods.lay(shape, cells, 'shoesT', at, { w, d, tilt })   a tray, at(0, 0, 0) is the middle of its front edge
 const heights = q => q.deep ||= Uint8Array.from(atob(q.h), c => c.charCodeAt(0)); // 17 x 13 bytes, the far or the upper row first
 export async function load(names) {
   const list = await Promise.all(names.map(async n => { const url = e => new URL('../sheets/' + n + e, import.meta.url).href, [t, b] = await Promise.all([import(/* @vite-ignore */ url('.js')), fetch(url('.webp')).then(r => r.blob()).then(q => createImageBitmap(q)).catch(() => null)]); return { table: t.default, picture: b }; }));
   const T = Object.assign({}, ...list.map(q => q.table));
   // a grid of quads over a cell; put(a, b, up) gives the point for a, b in 0..1 (b from the lower or near edge) and a height
-  function grid(s, C, name, put, { nx = 8, ny = 6, part = [0, 0, 1, 1], flip, color } = {}) {
-    const q = T[name], H = heights(q), c = C[name], P = [], up = (a, b) => H[Math.round((1 - b) * 12) * 17 + Math.round(a * 16)] / 255 * q.up;
+  function grid(s, C, name, put, { nx = 8, ny = 6, part = [0, 0, 1, 1], flip, color, relief = 1 } = {}) {
+    const q = T[name], H = heights(q), c = C[name], P = [], up = (a, b) => H[Math.round((1 - b) * 12) * 17 + Math.round(a * 16)] / 255 * q.up * relief;
     for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { let a = part[0] + (part[2] - part[0]) * i / nx; if (flip) a = 1 - a; const b = part[1] + (part[3] - part[1]) * j / ny; P.push([put(i / nx, j / ny, up(a, b)), c[0] + (c[2] - c[0]) * a, c[1] + (c[3] - c[1]) * b]); }
     // points are shared by their quads and bend the light smoothly
     const k0 = s.p.length / 3, row = nx + 1, at = (i, j) => P[Math.min(ny, Math.max(0, j)) * row + Math.min(nx, Math.max(0, i))][0]; s.col.set(color ?? 0xffffff);

@@ -62,7 +62,7 @@ export function arcade({ s, C, letters, THREE, ground, paved = ground, inside, s
         }
       }
       // the roof: a folded sheet with a hipped ridge across every bay, white V trusses below it
-      const o = { cell: C.pale, normal: [0, 1, 0] }, E = 4.15, r = 2.9; // one sheet: light comes through it
+      const o = { cell: C.pale, normal: [0, 1, 0], color: 0xdedbd0 }, E = 4.15, r = 2.9; // one sheet: light comes through it
       const roof = [[P(a, 9.45, -E), P(a, 9.45, E), P(m, 10.6, r), P(m, 10.6, -r)], [P(b, 9.45, E), P(b, 9.45, -E), P(m, 10.6, -r), P(m, 10.6, r)], [P(b, 9.45, -E), P(a, 9.45, -E), P(m, 10.6, -r), P(m, 10.6, -r)], [P(a, 9.45, E), P(b, 9.45, E), P(m, 10.6, r), P(m, 10.6, r)]];
       for (const q of roof) s.quad(...q, o);
       for (const [t, r] of [[a, .1], [m, .07]]) { // box trusses of round tube: chords, uprights and slanting webs

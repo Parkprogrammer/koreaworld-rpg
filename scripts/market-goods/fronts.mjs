@@ -26,15 +26,16 @@ const specs = (x, y, r, col, lens = 'none') => `<g fill="${lens}" stroke="${col}
 const dish = (x, y, r, plate, food) => { let o = C(x, y, r, plate) + C(x, y, r * .82, 'rgba(0,0,0,.12)'); for (let i = 0; i < 26; i++) { const a = R(0, 6.3), q = Math.sqrt(R()) * r * .62; o += `<ellipse cx="${x + Math.cos(a) * q}" cy="${y + Math.sin(a) * q}" rx="${r * R(.14, .24)}" ry="${r * R(.09, .15)}" transform="rotate(${R(0, 180)} ${x + Math.cos(a) * q} ${y + Math.sin(a) * q})" fill="${pick(food)}" stroke="rgba(60,20,0,.35)" stroke-width="${r * .025}"/>`; } return o + `<ellipse cx="${x - r * .2}" cy="${y - r * .25}" rx="${r * .3}" ry="${r * .12}" fill="#fff" opacity=".22"/>`; };
 const MEAT = ['#a8502a', '#c06a35', '#8c3a1e', '#d18a4d', '#e0a86a', '#7a2f18'], DUMP = ['#f3ead6', '#fff7e8', '#e6d5b4', '#e9c98e'], RED = ['#d8421e', '#e8612e', '#b92f12', '#f07a3c'];
 
-const S = {}, sign = (id, w, h, body, o = {}) => { S[id] = { w, h, body, ppm: 170, ...o }; };
+let sheet = 1; const S = {}, sign = (id, w, h, body, o = {}) => { S[id] = { w, h, body, ppm: 170, sheet, ...o }; if (sheet > 1) S[id].ppm *= .86; };
 // ---- wooden boards: [id, width m, height m, words, light behind, telephone]. words: [text, left, base, size, length, face, colour] in shares of the board
 const INK = '#37312b', board = (id, w, h, words, on, tel) => {
   const W = w * 100, H = h * 100, L = words.map(([s, x, y, z, l, face = 'ng', c = INK, k]) => T(s, x * W, y * H, z * H, face, c, { w: l * W, k: k || 800 })).join('');
   const glow = words.filter(q => !q[8]).map(([s, x, y, z, l, face = 'ng', c, k]) => T(s, x * W, y * H, z * H, face, '#fff3c4', { w: l * W, k: k || 800, st: '#ffeeb0', sw: 5 })).join('');
   let grain = ''; for (let i = 0; i < W * .5; i++) grain += `<path d="M${R(-20, W)} ${R(0, H)}q${R(10, 40)} ${R(-1.2, 1.2)} ${R(30, 90)} ${R(-.6, .6)}" stroke="${pick(['#8a5a22', '#fff0c8', '#7a4c1c'])}" stroke-width="${R(.12, .5)}" opacity="${R(.07, .2)}" fill="none"/>`;
   let nails = ''; for (let x = 4; x < W - 2; x += 14.5) for (const y of [2.6, H - 2.6]) nails += C(x + R(-.7, .7), y + R(-.4, .4), .55, '#5d3f1c', 'opacity=".8"'); for (const x of [2.4, W - 2.4]) for (let y = 18; y < H - 10; y += 19) nails += C(x, y, .55, '#5d3f1c', 'opacity=".8"');
-  const wear = B(0, H - 9, W, 9, 'url(#wd)') + Array.from({ length: 5 }, () => `<path d="M${R(0, W)} 0v${R(H * .2, H)}" stroke="#6b4a22" stroke-width="${R(.6, 2.4)}" opacity="${R(.03, .09)}"/>`).join('');
-  sign(id, w, h, `<defs>${grad('wd', 'rgba(80,50,20,0)', 'rgba(80,50,20,.22)', 1)}<filter id="b1" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="4.5"/></filter><filter id="b2" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="1.1"/></filter><filter id="b3" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="1.4"/></filter></defs>${B(0, 0, W, H, '#cba166')}${grain}${wear}${nails}${on ? `<g filter="url(#b1)">${glow}</g><g filter="url(#b2)">${glow}</g>` : `<g filter="url(#b3)" opacity=".5" transform="translate(1.6 2.6)">${L}</g>`}${words.filter(q => q[8] && on).map(([s, x, y, z, l, face, c, k]) => `<g filter="url(#b3)" opacity=".5" transform="translate(1.6 2.6)">${T(s, x * W, y * H, z * H, face, INK, { w: l * W, k: k || 800 })}</g>`).join('')}${tel ? phone(tel[0] * W, tel[1] * H, tel[2] * W, 9.5) : ''}`, { ppm: 128, kind: 'board' });
+  const age = R(), wood = pick(['#cba166', '#c79b60', '#d0a86f', '#c4995f']);
+  const wear = B(0, 0, W, H, '#6a4a26', 0, `opacity="${(age * .13).toFixed(3)}"`) + Array.from({ length: Math.round(2 + age * 7) }, () => { const x = R(0, W), l = R(H * .25, H * .95); return `<path d="M${x} 0q${R(-1, 1)} ${l * .5} ${R(-1.5, 1.5)} ${l}l${R(1.5, 5)} ${-l * .3}V0z" fill="#5a3d1c" opacity="${R(.05, .16)}"/>`; }).join('') + Array.from({ length: 3 }, () => `<ellipse cx="${R(0, W)}" cy="${pick([1, H - 1])}" rx="${R(10, 40)}" ry="${R(3, 9)}" fill="#4d3418" opacity="${(R(.06, .14) * (1 + age)).toFixed(3)}" filter="url(#b1)"/>`).join('') + B(0, H - 9, W, 9, 'url(#wd)') + Array.from({ length: 5 }, () => `<path d="M${R(0, W)} 0v${R(H * .2, H)}" stroke="#6b4a22" stroke-width="${R(.6, 2.4)}" opacity="${R(.03, .09)}"/>`).join('');
+  sign(id, w, h, `<defs>${grad('wd', 'rgba(80,50,20,0)', 'rgba(80,50,20,.22)', 1)}<filter id="b1" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="4.5"/></filter><filter id="b2" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="1.1"/></filter><filter id="b3" x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="1.4"/></filter></defs>${B(0, 0, W, H, wood)}${grain}${wear}${nails}${on ? `<g filter="url(#b1)">${glow}</g><g filter="url(#b2)">${glow}</g>` : `<g filter="url(#b3)" opacity=".5" transform="translate(1.6 2.6)">${L}</g>`}${words.filter(q => q[8] && on).map(([s, x, y, z, l, face, c, k]) => `<g filter="url(#b3)" opacity=".5" transform="translate(1.6 2.6)">${T(s, x * W, y * H, z * H, face, INK, { w: l * W, k: k || 800 })}</g>`).join('')}${tel ? phone(tel[0] * W, tel[1] * H, tel[2] * W, 9.5) : ''}`, { ppm: 128, kind: 'board' });
   // only the letters, on nothing: the game stands them off the board
   const x0 = Math.max(0, Math.min(...words.map(q => q[1])) * W - 3), x1 = Math.min(W, Math.max(...words.map(q => q[1] + q[4])) * W + 3), y0 = Math.max(0, Math.min(...words.map(q => q[2] - q[3] * .92)) * H), y1 = Math.min(H, Math.max(...words.map(q => q[2] + q[3] * .2)) * H);
   sign(id + '_', (x1 - x0) / 100, (y1 - y0) / 100, `<g transform="translate(${-x0} ${-y0})">${L}</g>`, { ppm: 165, clear: true, off: [x0 / 100, (H - y1) / 100] });
@@ -127,19 +128,92 @@ const plate = (id, a, b, c = '#d94f1c') => sign(id, .74, .46, B(0, 0, 74, 46, c)
 plate('p_crystal', '글라스박스', '안경'); plate('p_ginseng', '高麗人蔘', '南大門店'); plate('p_any', 'ANYWEAR'); plate('p_dong', '東京食品', '', '#c2451c'); plate('p_namdo', '남도안경원'); plate('p_sin', '新世界', '가방', '#c93a1e'); plate('p_hotteok', '총각호떡'); plate('p_annie', '애니떡볶이'); plate('p_eunsil', '은실네', '왕족발', '#c2451c'); plate('p_kaist', '뉴 카이스트', '안경원');
 plate('g_d', 'D', '', '#b3202a'); plate('g_3', '3층', '그릇도매', '#2b8a4b'); plate('g_2', '2층', '토산품 공예', '#c98519'); plate('g_1', '1층 금은', '악세사리 잡화', '#7b3f95'); plate('g_b', 'B1층', '수입명품', '#1f5fa8');
 
+// ==== the second picture: the north end and the southern half
+sheet = 2;
+board('ami', 2.25, .74, [['AMI/AOMORI', .05, .70, .50, .86, 'ng', INK, 500]], 1);
+board('arirang', 1.62, .74, [['ARIRANG', .07, .71, .52, .87, 'ng', '#55504a', 600, 1]], 0);
+board('kmarket', 1.6, .74, [['K-MARKET', .05, .72, .56, .90, 'ng', INK, 700]], 1);
+board('brother', 1.9, .74, [['BROTHER BAG', .01, .68, .50, .96, 'ng', '#3b3d42', 600]], 0);
+board('yuseong', 3.0, .78, [['유성모자', .15, .74, .70, .69]], 1, [.80, .92, .18]);
+board('pibok', 3.7, .76, [['皮服', .16, .70, .62, .25, 'jp', INK, 700], ['兄弟社', .47, .70, .62, .37, 'jp', INK, 700]], 0);
+board('namu', 2.0, .76, [['나', .21, .74, .66, .17], ['무', .55, .74, .66, .20]], 1);
+board('onepiece', 2.15, .76, [['원피스가방', .10, .73, .62, .80]], 1);
+board('queen', 2.7, .76, [['QUEEN', .18, .74, .66, .64, 'ng', INK, 600]], 1);
+board('eunhye', 1.95, .76, [['은', .10, .73, .62, .19], ['혜', .39, .73, .62, .19], ['사', .68, .73, .62, .19]], 1);
+board('eunhye2', 3.0, .76, [['은', .04, .72, .66, .17], ['혜', .28, .72, .66, .17], ['사', .53, .72, .66, .17]], 1, [.75, .93, .22]);
+board('munhwa', 2.3, .76, [['문화사', .25, .74, .66, .55]], 1, [.74, .95, .23]);
+board('ginza', 3.2, .76, [['긴자환전소', .12, .74, .62, .70]], 1, [.62, .95, .19]);
+board('massi', 1.15, .74, [['Massi', .02, .76, .62, .95, 'ng', INK, 700]], 1, [.46, .95, .48]);
+board('seong', 3.1, .76, [['SEONG WON SA', .03, .72, .62, .93, 'ng', INK, 500]], 1, [.80, .95, .17]);
+board('daedog', 3.5, .76, [['대도공예', .20, .73, .66, .55]], 1, [.77, .94, .20]);
+board('tomoya', 3.3, .80, [['TOMOYA', .17, .72, .66, .74, 'ng', '#4a4640', 500]], 0);
+board('manager', 3.8, .82, [['안경매니져', .12, .78, .72, .75]], 1, [.84, .93, .13]);
+board('hyoja', 2.3, .74, [['효자손만두', .09, .72, .60, .63, 'ng', INK, 700]], 0, [.70, .86, .27]);
+board('coffee', 2.7, .74, [['NAMSAN COFFEE', .05, .73, .56, .90, 'ng', INK, 700]], 1);
+board('namsan', 2.75, .78, [['南山商會', .19, .76, .70, .64, 'jp', INK, 800]], 0, [.80, .90, .18]);
+board('gimjin', 2.25, .78, [['남산김진호호떡', .04, .74, .58, .93, 'ng', '#3b3d42', 700]], 0);
+board('gong', 3.6, .78, [['GONG SOON SUNG', .03, .72, .58, .92, 'ng', INK, 700]], 1, [.84, .94, .14]);
+board('nori', 3.25, .80, [['のりのり', .12, .76, .68, .52, 'jp', INK, 700], ['王国', .66, .76, .66, .24, 'jp', '#4d4f52', 700, 1]], 1);
+board('rubo', 2.45, .78, [['루보브', .19, .73, .66, .64]], 0);
+board('hanguk', 3.4, .78, [['韓國人蔘社', .15, .74, .66, .70, 'jp', '#3f4043', 800]], 0, [.80, .93, .16]);
+board('taegeuk', 2.65, .76, [['太極商社', .23, .75, .68, .57, 'jp', '#3a3a3b', 900]], 0, [.80, .92, .19]);
+board('geunal', 3.0, .80, [['그-날의 안경원', .10, .76, .68, .82, 'ng', INK, 700]], 1);
+board('daeseong', 3.4, .80, [['대', .19, .74, .64, .13], ['성', .37, .74, .64, .13], ['물', .53, .74, .64, .13], ['산', .69, .74, .64, .13]], 1, [.79, .92, .18]);
+board('hanui', 1.5, .76, [['남산한의원', .04, .70, .54, .92, 'ng', INK, 700]], 1, [.68, .93, .29]);
+board('chinjeol', 2.95, .80, [['친절사', .11, .76, .68, .46], ['안경', .63, .76, .68, .25]], 1, [.86, .93, .12]);
+board('ujin', 1.6, .76, [['우진벨트', .11, .73, .62, .78, 'ng', '#4a4c50']], 0, [.62, .94, .28]);
+board('daedobag', 2.7, .78, [['DAEDO bag', .07, .75, .68, .83, 'ng', INK, 500]], 1);
+board('winter', 3.3, .78, [['Winter is coming', .03, .72, .60, .93, 'ng', INK, 800]], 1);
+board('wonder', 2.2, .72, [['더원디스플레이', .05, .70, .54, .74, 'ng', '#5d5a52', 700]], 0, [.70, .92, .25]);
+
+sign('gate5', 1.45, .46, B(0, 0, 145, 46, '#8f1a1e') + B(1, 1, 143, 44, '#a51f24') + C(40, 13, 9, '#fff') + T('5', 40, 18, 14, 'kr', '#e07a1c', { mid: 1 }) + T('번 출입구', 53, 18, 13, 'kr', '#fff', { w: 50, k: 700 }) + T('남대문중앙상가 (C)동', 72, 38, 16, 'kr', '#fff', { mid: 1, k: 800, w: 132 }));
+cloth('yuseong2', 2.3, .34, (W, H) => B(0, 0, W, H, '#d6e21c') + T('ALL MADE IN KOREA!', 10, 23, 17, 'do', '#1d4d2a', { w: 118 }) + T('국산모자', 134, 24, 18, 'kr', '#d8322e', { w: 44 }) + T('전문점', 182, 24, 18, 'kr', '#d8322e', { w: 38 }));
+sign('mall2f', 1.9, .44, B(0, 0, 190, 44, '#3a3230') + T('2F', 45, 17, 10, 'kr', '#cfc8c0', { mid: 1, k: 600 }) + T('악세서리상가', 45, 33, 13, 'kr', '#c9756a', { mid: 1, k: 700, w: 74 }) + B(94, 3, 1, 38, '#6b6260') + T('지하', 143, 17, 10, 'kr', '#cfc8c0', { mid: 1, k: 600 }) + T('E동 수입상가', 143, 33, 13, 'kr', '#cfc8c0', { mid: 1, k: 700, w: 76 }));
+sign('hyungje', .42, .56, B(0, 0, 42, 56, '#e6d31c') + ['皮の服', '兄 형', '弟 제', '社 사'].map((c, i) => T(c, 21, 13.5 + i * 13, 11.5, 'jp, kr', '#1c1c1a', { mid: 1, k: 800, w: 35 })).join('').replace(/"jp, kr"/g, '"jp,kr"'));
+sign('jewel', .8, .24, B(0, 0, 80, 24, '#e9ecea') + T('대도', 4, 17, 13, 'kr', '#333', { w: 22, k: 700 }) + T('쥬얼리', 29, 18, 16, 'kr', '#c4222c', { w: 47 }));
+sign('edong', 1.05, .3, B(0, 0, 105, 30, '#6f1416') + T('대도상가 (E동)', 52, 20, 15, 'kr', '#fff', { mid: 1, k: 800, w: 94 }));
+const coin = (x, y, r, c) => C(x, y, r, '#e0322a') + T(c, x, y + r * .55, r * 1.5, 'jp', '#fdf6e8', { mid: 1, k: 700 });
+cloth('ginza2', 2.1, .72, (W, H) => B(0, 0, W, H, '#f0e21c') + ['$', '¥', '元', '€'].map((c, i) => coin(29 + i * 50.5, 28, 22, c)).join('') + T('긴자환전소', 12, 65, 11, 'kr', '#3a5a2a', { w: 48, k: 700 }) + T('GINZA Currency Exchange', 66, 65, 11, 'nb', '#3a5a2a', { w: 128 }));
+sign('ginza3', .58, 1.8, B(0, 0, 58, 180, '#1b1c1e') + B(2, 2, 54, 174, '#f0e21c') + ['$', '¥', '元', '€'].map((c, i) => coin(29, 26 + i * 35, 15, c)).join('') + `<g transform="rotate(-8 29 164)">` + T('GINZA', 29, 168, 12, 'nb', '#3a5a2a', { mid: 1 }) + '</g>');
+sign('ginza4', 1.9, .5, B(0, 0, 190, 50, '#17181a') + T('¥ 元 €', 95, 38, 34, 'jp', '#d8c22c', { mid: 1, k: 700 }));
+sign('manager2', 1.95, .66, B(0, 0, 195, 66, '#17181a') + B(3, 3, 189, 60, 'none', 0, 'stroke="#b9bcbd" stroke-width="1.4"') + ['안', '경', '매', '니', '져'].map((c, i) => T(c, 26 + i * 36, 27, 20, 'kr', i === 2 ? '#d8322e' : '#eceeed', { mid: 1, k: 700 })).join('') + T('(다초점', 14, 54, 20, 'kr', '#eceeed', { w: 62, k: 700 }) + T('잘', 84, 54, 21, 'kr', '#d8322e', { w: 20 }) + T('하는집)', 112, 54, 20, 'kr', '#eceeed', { w: 66, k: 700 }));
+sign('manager3', 1.5, .34, T('다초점', 4, 25, 21, 'jua', '#fff', { w: 54, st: '#1b1c1e', sw: 4 }) + T('잘', 65, 26, 23, 'jua', '#e23b34', { w: 20, st: '#fff', sw: 3 }) + T('하는집', 92, 25, 21, 'jua', '#fff', { w: 52, st: '#1b1c1e', sw: 4 }), { clear: true });
+sign('manager4', .3, 1.55, B(0, 0, 30, 155, '#17181a') + ['다', '초', '점', '잘', '하', '는', '집'].map((c, i) => T(c, 15, 22 + i * 20.5, 18, 'kr', i === 3 ? '#d8322e' : '#eceeed', { mid: 1 })).join(''));
+cloth('hyoja2', 2.1, .72, (W, H) => B(0, 0, W, H, '#1f4a9a') + [0, 1, 2, 3, 4].map(i => dish(22 + i * 41.5, 19, 14, '#f0efe9', [DUMP, DUMP, RED, DUMP, MEAT][i]) + T(['고기만두', '김치만두', '떡볶이', '찐빵', '갈비만두'][i], 22 + i * 41.5, 42, 7.4, 'kr', '#fff', { mid: 1, k: 700 })).join('') + lines(10, 51, 188, 4, 3, '#dfe8f6'));
+sign('takeout', 1.15, .18, T('TAKE OUT', 2, 15, 16, 'nb', '#f1f3f3', { w: 111 }), { clear: true });
+sign('coffeeS', .62, 1.5, B(0, 0, 62, 150, '#17181a') + B(2, 2, 58, 74, '#eedb1e') + dish(31, 20, 11, '#fbf3d8', ['#b9793c', '#d8a05c']) + T('김진호', 31, 48, 15, 'dok', '#1b1b1b', { mid: 1 }) + T('호떡', 31, 66, 18, 'dok', '#1b1b1b', { mid: 1 }) + B(2, 78, 58, 56, '#232427') + `<path d="M22 118l5-28h8l5 28z" fill="#e9e9e4"/>` + T('namsan coffee', 31, 130, 6.4, 'nb', '#e9e9e4', { mid: 1 }));
+sign('gimjin2', 1.4, .44, B(0, 0, 140, 44, '#e9d21a') + B(2, 2, 136, 40, '#f0dd2a') + C(16, 14, 7, '#2b62b0') + T('생활의', 28, 13, 8, 'dok', '#333', { w: 20 }) + `<ellipse cx="62" cy="17" rx="17" ry="12" fill="#1d1a14"/>` + T('달인', 62, 23, 15, 'dok', '#f0dd2a', { mid: 1 }) + T('남산 김진호 호떡', 6, 39, 11, 'dok', '#222', { w: 74 }) + lines(92, 13, 40, 4.4, 4, '#4a4418'));
+cloth('gong2', 2.9, .74, (W, H) => `<defs>${grad('gs', '#b8323a', '#c8544e')}</defs>` + B(0, 0, W, H - 18, 'url(#gs)') + B(0, 0, 38, H - 18, '#4c9468') + `<path d="M18 5q6 10 2 22q8 8 3 24M20 27q-8 8-9 22M21 30q8 7 9 18" stroke="#ecd9a0" stroke-width="3.4" fill="none" stroke-linecap="round"/>` + lines(46, 14, 50, 5, 4, '#f3d9d2') + T('コンスンソンサンエ', 150, 9, 6, 'jp', '#f3d9d2', { mid: 1, k: 700 }) + T('公順成商會', 102, 39, 30, 'kai', '#fbf0e6', { w: 138 }) + T('GONG SOON SUNG', 170, 52, 8.5, 'pf', '#fbf0e6', { mid: 1 }) + lines(250, 14, 34, 5, 4, '#f3d9d2') + B(0, H - 18, W, 18, '#1f7fc0') + phone(12, H - 4.5, 82, 13, '#fff') + phone(104, H - 4.5, 82, 13, '#fff') + T('FAX) 02-000-1935', 196, H - 4.5, 12, 'kr', '#fff', { w: 88, k: 700 }));
+cloth('nori2', 1.95, .6, (W, H) => B(0, 0, W, H, '#e9ddd8') + T('のりのり王国', W / 2, 24, 18, 'jp', '#1c1c20', { mid: 1, k: 700, w: 92 }) + T('(京城商会)', W / 2, 41, 14, 'jp', '#1c1c20', { mid: 1, k: 600, w: 70 }) + B(0, H - 14, W, 14, '#8a2f6a') + B(W / 2, H - 14, W / 2, 14, '#4a3f9c', 0, 'opacity=".7"') + T('TEL : 000-2716', W / 2, H - 4, 9, 'kr', '#fff', { mid: 1, k: 600 }));
+sign('nori3', 1.0, .24, B(0, 0, 100, 24, '#f2d81c') + T('京城商会', 50, 19, 19, 'jp', '#1b1b1d', { mid: 1, k: 900, w: 88 }));
+sign('nori4', 1.05, .26, B(0, 0, 105, 26, '#b81f2a') + T('のりのり王国', 52, 19, 17, 'jp', '#fff', { mid: 1, k: 800, w: 96, st: '#5a0f16', sw: 2 }));
+sign('rubov', 1.3, .42, B(0, 0, 130, 42, '#dcb6ac') + T('RUBOV', 65, 25, 21, 'pf', '#a8874a', { mid: 1, w: 88, k: 500 }) + T('JEWELRY', 65, 37, 7, 'pf', '#a8874a', { mid: 1, k: 500 }));
+cloth('hanguk2', 2.5, .64, (W, H) => B(0, 0, W, H, '#ecd51c') + ['韓', '國', '人', '蔘', '社'].map((c, i) => T(c, 14 + i * 38, 34, 28, 'kai', '#2b3a8c', { w: 30 })).join('') + phone(24, 57, 74, 14, '#d8542e') + phone(112, 57, 74, 14, '#d8542e') + B(206, 2, 42, 60, '#4d3a1a') + `<path d="M226 8q8 8 3 20q9 12 2 30M225 28q-12 12-8 28" stroke="#d9a84a" stroke-width="7" fill="none" stroke-linecap="round"/>`);
+sign('ice', 1.45, .8, `<defs>${grad('ic', '#5fb6d8', '#a9dcea', 1)}</defs>` + B(0, 0, 145, 80, 'url(#ic)') + [0, 1, 2, 3, 4, 5].map(i => `<path d="M${14 + i * 14} 8l4 14h-8z" fill="#c98a4a"/>` + C(14 + i * 14, 7, 4.4, ['#f7f1e6', '#7a4a2a', '#e58aa0', '#8fc07a', '#f2d06a', '#b99ad0'][i])).join('') + [0, 1, 2, 3].map(i => `<path d="M${22 + i * 21} 74l-9-26h18z" fill="#c98a4a"/><path d="M${12 + i * 21} 49q10-26 20 0z" fill="${['#f7ecd0', '#fff', '#6b3f26', '#f0a8b8'][i]}"/>`).join('') + T('구스토아', 116, 34, 11, 'jua', '#1f5f8c', { mid: 1 }) + C(108, 60, 8, '#d8323c') + C(124, 62, 9, '#c4242e'));
+cloth('tae2', 1.3, .48, (W, H) => B(0, 0, W, H, '#ecebee') + T('太極商社', W / 2, 25, 20, 'jp', '#1b1c24', { mid: 1, k: 700, w: 86 }) + B(0, H - 13, W, 13, '#8a3f7a') + T('TEL : 000-3048', W / 2, H - 3.6, 8.6, 'kr', '#fff', { mid: 1, k: 600 }));
+cloth('daes2', 1.4, .48, (W, H) => B(0, 0, W, H, '#ebeced') + T('大成物産', W / 2, 25, 21, 'jp', '#1b1c24', { mid: 1, k: 700, w: 98 }) + T('대성물산', W / 2, 41, 12, 'kr', '#1b1c24', { mid: 1, k: 600, w: 54 }));
+cloth('daes3', .8, .8, (W, H) => B(0, 0, W, H, '#173a24') + [20, 34, 48, 62].map(x => `<path d="M${x} 10q6 12 0 26q7 12-3 26M${x} 36q-8 9-5 22" stroke="#e6cf9a" stroke-width="5" fill="none" stroke-linecap="round"/>`).join('') + T('高麗人蔘', W / 2, 74, 14, 'kai', '#f0e39a', { mid: 1, w: 58 }));
+sign('hanui2', 1.0, .34, B(0, 0, 100, 34, '#1d4fa6') + T('남산 한의원', 50, 18, 14, 'kr', '#fff', { mid: 1, k: 700, w: 84 }) + phone(30, 29, 40, 7, '#dfe8f6'));
+sign('hanui3', .24, .95, B(0, 0, 24, 95, '#1f49b8') + [...'남산한의원'].map((c, i) => T(c, 12, 18 + i * 17.5, 15, 'do', '#e6f04a', { mid: 1 })).join(''));
+cloth('chin2', 3.1, .64, (W, H) => B(0, 0, W, H, '#dfe3ea') + T('SINCE 1967', 18, 30, 11, 'nb', '#b8323a', { w: 44, k: 700 }) + ['친', '절', '사'].map((c, i) => T(c, 70 + i * 57, 39, 35, 'kr', '#24408c', { w: 34 })).join('') + T('안 경', 252, 20, 14, 'kr', '#b8323a', { w: 42 }) + T('콘텍트', 252, 38, 14, 'kr', '#24408c', { w: 46 }) + B(0, H - 17, W, 17, '#b8232e') + T('しんせつ めがね', 62, H - 4, 13, 'jp', '#fff', { w: 104 }) + phone(212, H - 4, 80, 14, '#fff'));
+sign('chin3', 1.5, .32, B(0, 0, 150, 32, '#4fb0dc') + T('안경 도매', 75, 15, 13, 'kr', '#b8232e', { mid: 1, w: 74 }) + T('썬그라스', 75, 28, 11, 'kr', '#fff', { mid: 1, w: 52, k: 700 }));
+sign('chin4', .42, 1.2, B(0, 0, 42, 120, '#eceae6') + B(0, 0, 42, 14, '#4a4d55') + T('SINCE 1967', 21, 10, 7, 'nb', '#fff', { mid: 1 }) + ['친', '절', '사'].map((c, i) => T(c, 21, 38 + i * 25, 22, 'kr', '#24306a', { mid: 1 })).join('') + T('안', 11, 112, 17, 'kr', '#24306a', { mid: 1 }) + T('경', 31, 112, 17, 'kr', '#b8232e', { mid: 1 }));
+sign('chin5', 1.2, .3, T('SINCE 1967 친절사', 2, 22, 18, 'jua', '#2f8fd8', { w: 116, st: '#fff', sw: 2.6 }), { clear: true });
+plate('p_coffee', 'NAMSAN', 'COFFEE'); plate('p_gong', '公順成商會', '', '#d2451c'); plate('p_gimjin', '남산김진호', '호떡'); plate('p_han', '韓國人蔘'); plate('p_rubo', '루보브', '', '#cf441a'); plate('p_tae', '太極商社'); plate('p_geun', '그날의', '안경원', '#d2451c'); plate('p_daes', '大成物産'); plate('p_chin', 'Since 1967', '친절사안경'); plate('p_hanui', '남산한의원', '', '#cf441a'); plate('p_red', '', ''); plate('p_daedo', 'DAEDO', 'bag', '#d2451c'); plate('p_winter', 'Winter is', 'coming');
+
 // ---- lay out: tallest first on shelves
-const W = 2048, H = 2048, M = 4, list = Object.entries(S).map(([id, q]) => ({ id, ...q, pw: Math.round(q.w * q.ppm), ph: Math.round(q.h * q.ppm) })).sort((a, b) => b.ph - a.ph);
-const shelves = []; let top = 0; for (const q of list) { const w = q.pw + 2 * M, h = q.ph + 2 * M; let s = shelves.filter(s => s.h >= h && s.x + w <= W).sort((a, b) => a.h - b.h)[0]; if (!s) { s = { y: top, h, x: 0 }; top += h; shelves.push(s); } q.x = s.x + M; q.y = s.y + M; s.x += w; }
-console.log(list.length, 'signs, used', top, 'of', H); if (top > H) { console.error('sheet full'); process.exit(1); }
-const svg = q => `<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;left:${q.x - (q.clear ? 0 : M)}px;top:${q.y - (q.clear ? 0 : M)}px" width="${q.pw + (q.clear ? 0 : 2 * M)}" height="${q.ph + (q.clear ? 0 : 2 * M)}" viewBox="${q.clear ? 0 : -M / q.ppm * 100} ${q.clear ? 0 : -M / q.ppm * 100} ${q.w * 100 + (q.clear ? 0 : 2 * M / q.ppm * 100)} ${q.h * 100 + (q.clear ? 0 : 2 * M / q.ppm * 100)}">${q.body.replace(/\b(wd|sm|b1|b2|b3|cw|pb|gr|or|ow|gb|gc)\b(?=[")])/g, `$1-${q.id}`).replace(/url\(#(\w+)-(\w+)\)/g, 'url(#$1-$2)')}</svg>`;
-const css = Object.entries(FACES).map(([k, f]) => `@font-face{font-family:${k};src:url(file://${path.resolve(dir, f + '.ttf')});font-weight:100 900}`).join('');
-const page0 = `<!doctype html><meta charset=utf-8><style>${css}body{margin:0;width:${W}px;height:${H}px;position:relative;background:transparent}svg{overflow:hidden}text{white-space:pre}</style>${list.map(svg).join('\n')}`;
-const tmp = path.join(fs.mkdtempSync('/tmp/fronts-'), 'p.html'); fs.writeFileSync(tmp, page0);
-const { chromium } = createRequire(import.meta.url)('playwright'), b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined }), p = await b.newPage({ viewport: { width: W, height: H } });
-await p.goto('file://' + tmp); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500);
-const png = await p.screenshot({ omitBackground: true }); if (preview) fs.writeFileSync(preview, png);
-const url = await p.evaluate(async src => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); return c.toDataURL('image/webp', .88); }, 'data:image/png;base64,' + png.toString('base64'));
-await b.close(); const out = path.join(ROOT, 'public/markets/fronts'); fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(out + '/namdaemun.webp', Buffer.from(url.split(',')[1], 'base64'));
-const n = v => +v.toFixed(5), rows = list.sort((a, b) => a.id < b.id ? -1 : 1).map(q => `  ${q.id}: { uv: [${[q.x / W, 1 - (q.y + q.ph) / H, (q.x + q.pw) / W, 1 - q.y / H].map(n).join(', ')}], w: ${n(q.w)}, h: ${n(q.h)}${q.off ? `, off: [${q.off.map(n).join(', ')}]` : ''} },`);
-fs.writeFileSync(out + '/namdaemun.js', `// Written by scripts/market-goods/fronts.mjs: where each sign lies on namdaemun.webp, its size in metres, and where raised letters begin on their board.\nexport default {\n${rows.join('\n')}\n};\n`);
-console.log('namdaemun.webp', fs.statSync(out + '/namdaemun.webp').size);
+const M = 4, W = 2048, css = Object.entries(FACES).map(([k, f]) => `@font-face{font-family:${k};src:url(file://${path.resolve(dir, f + '.ttf')});font-weight:100 900}`).join(''), n = v => +v.toFixed(5);
+const { chromium } = createRequire(import.meta.url)('playwright'), b = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined }), rows = [], out = path.join(ROOT, 'public/markets/fronts'); fs.mkdirSync(out, { recursive: true });
+for (const [no, name] of [[1, 'namdaemun'], [2, 'namdaemun2']]) {
+  const list = Object.entries(S).filter(([, q]) => q.sheet === no).map(([id, q]) => ({ id, ...q, pw: Math.round(q.w * q.ppm), ph: Math.round(q.h * q.ppm) })).sort((a, b) => b.ph - a.ph);
+  const shelves = []; let top = 0; for (const q of list) { const w = q.pw + 2 * M, h = q.ph + 2 * M; let s = shelves.filter(s => s.h >= h && s.x + w <= W).sort((a, b) => a.h - b.h)[0]; if (!s) { s = { y: top, h, x: 0 }; top += h; shelves.push(s); } q.x = s.x + M; q.y = s.y + M; s.x += w; }
+  const H = Math.ceil(top / 64) * 64; console.log(name, list.length, 'signs,', top, 'rows'); if (H > 2048) { console.error('sheet full'); process.exit(1); }
+  const svg = q => { const e = q.clear ? 0 : M, k = e / q.ppm * 100, body = q.body.replace(/\b(wd|b1|b2|b3|cw|pb|gr|or|ow|gb|gc|gs|ic)\b(?=[")])/g, `$1-${q.id}`); return `<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;left:${q.x - e}px;top:${q.y - e}px" width="${q.pw + 2 * e}" height="${q.ph + 2 * e}" viewBox="${-k} ${-k} ${q.w * 100 + 2 * k} ${q.h * 100 + 2 * k}">${body}</svg>`; };
+  const tmp = path.join(fs.mkdtempSync('/tmp/fronts-'), 'p.html'); fs.writeFileSync(tmp, `<!doctype html><meta charset=utf-8><style>${css}body{margin:0;width:${W}px;height:${H}px;position:relative;background:transparent}svg{overflow:hidden}text{white-space:pre}</style>${list.map(svg).join('\n')}`);
+  const p = await b.newPage({ viewport: { width: W, height: H } }); await p.goto('file://' + tmp); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500);
+  const png = await p.screenshot({ omitBackground: true }); if (preview) fs.writeFileSync(preview.replace(/\.png$/, no + '.png'), png);
+  const url = await p.evaluate(async src => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); return c.toDataURL('image/webp', .88); }, 'data:image/png;base64,' + png.toString('base64')); await p.close();
+  fs.writeFileSync(`${out}/${name}.webp`, Buffer.from(url.split(',')[1], 'base64')); console.log(name, fs.statSync(`${out}/${name}.webp`).size, 'bytes');
+  rows.push(...list.map(q => [q.id, `  ${q.id}: { ${no > 1 ? 's: 2, ' : ''}uv: [${[q.x / W, 1 - (q.y + q.ph) / H, (q.x + q.pw) / W, 1 - q.y / H].map(n).join(', ')}], w: ${n(q.w)}, h: ${n(q.h)}${q.off ? `, off: [${q.off.map(n).join(', ')}]` : ''} },`]));
+}
+await b.close(); fs.writeFileSync(out + '/namdaemun.js', `// Written by scripts/market-goods/fronts.mjs: where each sign lies on namdaemun.webp (s: 2, on namdaemun2.webp), its size in metres, and where raised letters begin on their board.\nexport default {\n${rows.sort((a, b) => a[0] < b[0] ? -1 : 1).map(q => q[1]).join('\n')}\n};\n`);

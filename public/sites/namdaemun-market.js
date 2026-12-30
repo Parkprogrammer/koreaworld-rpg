@@ -32,7 +32,7 @@ const FACE = ['계산기를 세게 두드리고 있어요.', '물건을 개고 �
 export async function create(kit) {
   const { THREE, st, g, coll } = kit, G = () => globalThis.__game, renderer = () => g.renderer || G()?.renderer, pause = () => new Promise(r => requestAnimationFrame(r)), tr = kit.tr;
   const day = floor(Date.now() / 864e5 + .375), today = kstDate(Date.now()), month = () => G()?.month ?? today.m;
-  let dead = false, mesh = null, words = null, paving = null, busy = false, now = '', wait = 0, unglow = null, unsolid = null, unsight = null, hid = [], s = null, f = null, flags = null, frames = null, finds = [], under = () => null, lamps = [], boards = [];
+  let dead = false, mesh = null, words = null, paving = null, busy = false, now = '', wait = 0, unglow = null, unsolid = null, unsight = null, hid = [], s = null, f = null, flags = [], frames = null, finds = [], under = () => null, lamps = [], boards = [];
   const stalls = [], solids = [], sellers = [], buyers = [];
   const boxes = []; // buildings near the market: walls to stand before
   const inside = (x, z) => { for (const b of boxes) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) { const p = b.pts, n = p.length; let c = false; for (let i = 0, j = n - 2; i < n; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; if (c) return true; } return false; };
@@ -57,9 +57,9 @@ export async function create(kit) {
     const m0 = markets.find(m => m.id === 'namdaemun'); if (m0) for (const k of ['a', 'm', 's']) for (const [la, lo] of m0[k] || []) if (k !== 'a') taken.push([...kit.xz(la, lo), 2]);
     // the hotteok cart with its queue and the ways into the two food alleys (namdaemun-alleys-food.js) stay free
     taken.push([-106.7, 714.7, 3.2], [-109.5, 713.4, 2.6], [-113, 714.2, 2.6], [-95.2, 711.8, 3.4], [-61.5, 869, 4.2]);
-    const goods = await loadGoods(['dry', 'dry2', 'dry3']), art = await fetch(new URL('../markets/fronts/namdaemun.webp', import.meta.url)).then(r => r.blob()).then(b => createImageBitmap(b)).catch(() => null); if (dead) return true;
+    const goods = await loadGoods(['dry', 'dry2', 'dry3']), arts = await Promise.all(['', '2'].map(n => fetch(new URL(`../markets/fronts/namdaemun${n}.webp`, import.meta.url)).then(r => r.blob()).then(b => createImageBitmap(b)).catch(() => null))); if (dead) return true;
     s = new kit.Shape(THREE, { w: 2048, h: 2048, lit: .375, px: !canPack(renderer()) && globalThis.matchMedia?.('(pointer: coarse)').matches ? .5 : 1 }); const C = await paint(s, pause, OLD); await paintArcade(s, C, pause, ['shoes', 'toys']); await goods.into(s, C, pause, .8, [...new Set([...USED, ...SHOWN])]); goods.close(); await pause(); if (dead) return true;
-    const letters = lettering(THREE), fill = shops({ THREE, s, C, goods, letters }); f = new kit.Shape(THREE, { w: 16, h: 16 }); let real = null;
+    const letters = lettering(THREE), fill = shops({ THREE, s, C, goods, letters }); f = arts.map(() => new kit.Shape(THREE, { w: 16, h: 16 })); let real = null;
     let t0 = performance.now(); const breathe = async () => { if (performance.now() - t0 > 5) { await pause(); t0 = performance.now(); } };
     const frameI = [], into = a => { s.i = a; }; let shown = 0; const count = () => (frameI.length + shown) / 3; // shown: goods of all stalls
     let rnd = 5; const R = () => (rnd = rnd * 16807 % 2147483647) / 2147483647, pick = a => a[floor(R() * a.length)];
@@ -94,7 +94,7 @@ export async function create(kit) {
     function shopOf(q, no) {
       const zc = (q.z[0] + q.z[1]) / 2, w = q.z[1] - q.z[0], [mx, mz] = place(zc, 0), [ux, uz] = place(zc + 1, 0), l = hypot(ux - mx, uz - mz), nx = -q.e * (uz - mz) / l, nz = q.e * (ux - mx) / l;
       let v = EDGE + .9; const [ax, az] = place(q.z[0] + .3, 0), [bx, bz] = place(q.z[1] - .3, 0), hit = v => [[ax, az], [mx, mz], [bx, bz]].some(([a, b]) => inside(a - nx * v, b - nz * v)); while (v < 5.8 && !hit(v)) v += .1;
-      const D = v - .06 - EDGE + .1, off = EDGE - .1 + D / 2, F = frame(mx - nx * off, mz - nz * off, nx, nz), goods = [], cover = []; F.y = ground(mx - nx * EDGE, mz - nz * EDGE); F.P = (u, h, v) => [F.X(u, v), F.y + h, F.Z(u, v)]; F.e = q.e; F.zc = zc;
+      const D = max(1.3, v - .4 - EDGE + .1), off = EDGE - .1 + D / 2, F = frame(mx - nx * off, mz - nz * off, nx, nz), goods = [], cover = []; F.y = ground(mx - nx * EDGE, mz - nz * EDGE); F.P = (u, h, v) => [F.X(u, v), F.y + h, F.Z(u, v)]; F.e = q.e; F.zc = zc;
       if (!q.kind) { into(frameI); real.shop(F, q, w / 2, D); solids.push({ x: F.x, z: F.z, w, d: D, yaw: F.yaw, y0: F.y - .4, y1: F.y + 2.5 }); return; }
       into(goods); real.shop(F, q, w / 2, D); shown += goods.length; into(cover); for (let i = 0; i < 2; i++) for (let j = 0, n = Math.ceil(w / 3.4); j < n; j++) s.quad(F.P(-w / 2 + w * j / n + .03, .02 + i * 1.62, D / 2 - .12), F.P(-w / 2 + w * (j + 1) / n - .03, .02 + i * 1.62, D / 2 - .12), F.P(-w / 2 + w * (j + 1) / n - .03, 1.64 + i * 1.62, D / 2 - .12), F.P(-w / 2 + w * j / n + .03, 1.64 + i * 1.62, D / 2 - .12), { color: [0xb9bdbf, 0xa9b3b8, 0xc4c0b6][no % 3], cell: C.shutter });
       solids.push({ x: F.x, z: F.z, w, d: D, yaw: F.yaw, y0: F.y - .4, y1: F.y + 2.5 }); stalls.push({ arcade: true, real: true, w, no, kind: q.kind, x: F.x, z: F.z, y: F.y, nx, nz, d: D, centre: false, night: BULK.kinds.includes(q.kind), goods, cover, F, late: hash('late' + no) % 100 < 35, sun: hash('sun' + no) % 100 < 45 });
@@ -168,7 +168,7 @@ export async function create(kit) {
       taken.push([x, z, 1.9]);
     }
     for (const [L, a, i, type] of [[MAIN, 22, 0, 0], [MAIN, 57, 1, 2], [MAIN, 146, 0, 0], [MAIN, 152, 1, 1], [MAIN, 188, 0, 2], [MAIN, 232, 1, 0], [CROSS, 52, 1, 1], [CROSS, 84, 0, 0], [CROSS, 118, 0, 2]]) { const [x, z, ux, uz] = along(L, 1, a, a + .5, p => p)[0], W = both(x, z, ux, uz)[i], e = i ? -1 : 1, nx = uz * e, nz = -ux * e, o = W - .75; if (W < 9 && free(x - nx * o, z - nz * o, 1)) await load(x - nx * o, z - nz * o, nx, nz, type); }
-    real = fronts({ THREE, s, f, C, goods, P: roof25.P, y0: roof25.y0 }); for (const q of SHOPS) { await breathe(); if (dead) return true; shopOf(q, no); if (q.kind) no++; }
+    real = fronts({ THREE, s, sheets: f, C, goods, P: roof25.P }); for (const q of SHOPS) { await breathe(); if (dead) return true; shopOf(q, no); if (q.kind) no++; }
     await street(MAIN, 3.2, zone, true, FULL[0]); await street(CROSS, 3.7, zone, false, FULL[1]);
     into(frameI); await roof25.build(stalls, breathe, real); real.close(); if (dead) return true;
     // signs in rows over the fronts, and bulbs on wires across the open part of the streets
@@ -190,23 +190,26 @@ export async function create(kit) {
       delete q.F;
     }
     // the index has room for the fullest hour
-    frames = frameI; finds = stalls.filter(q => q.late && q.sun && !EATEN.includes(q.kind)); if (!finds.length) finds = stalls;
+    finds = stalls.filter(q => q.late && q.sun && !EATEN.includes(q.kind)); if (!finds.length) finds = stalls;
+    // what stands under the roof comes first: it has its own light, for no sun reaches it and the white sheet above glows
+    { const i = [], o = []; for (let k = 0; k < frameI.length; k += 3) { const v = frameI[k] * 3; (under(s.p[v], s.p[v + 2]) ? i : o).push(frameI[k], frameI[k + 1], frameI[k + 2]); } frames = [i, o]; }
     s.i = [...frameI]; for (const q of stalls) for (const i of q.goods.length > q.cover.length ? q.goods : q.cover) s.i.push(i);
     const map = await pack(THREE, renderer(), s.day.canvas), emissiveMap = map && await pack(THREE, renderer(), s.lit.canvas); if (dead) { map?.dispose(); emissiveMap?.dispose(); return true; }
     if (map) s.day.canvas.width = s.day.canvas.height = 0; if (emissiveMap) s.lit.canvas.width = s.lit.canvas.height = 0;
     // daylight falls through the white roof from above, the same on both sides, so walls and goods below it look up a little (the signs do not: their letters would shine)
     { const q = s; for (let i = 0; i < q.p.length; i += 3) { if (q.n[i + 1] < -.4 || !under(q.p[i], q.p[i + 2])) continue; const a = q.n[i] * .45, b = max(0, q.n[i + 1]) * .45 + .85, c = q.n[i + 2] * .45, l = hypot(a, b, c); q.n[i] = a / l; q.n[i + 1] = b / l; q.n[i + 2] = c / l; } }
     mesh = s.mesh({ ...map && { map }, ...emissiveMap && { emissiveMap }, side: THREE.DoubleSide, alphaTest: .45, roughness: .88 }); mesh.name = 'site-namdaemun-market'; mesh.updateMatrix();
-    { const slabs = new THREE.BufferGeometry(), m = mesh.material.clone(); for (const [k, a] of Object.entries(mesh.geometry.attributes)) slabs.setAttribute(k, a); slabs.setIndex(roof25.floor); m.polygonOffset = true; m.polygonOffsetFactor = -2.5; m.polygonOffsetUnits = -8; const f = paving = new THREE.Mesh(slabs, m); f.name = 'site-namdaemun-floor'; f.receiveShadow = true; f.matrixAutoUpdate = false; mesh.add(f); }
-    { let tex = null; if (art) { const c = document.createElement('canvas'); c.width = art.width; c.height = art.height; c.getContext('2d').drawImage(art, 0, 0); tex = await pack(THREE, renderer(), c); if (tex) c.width = c.height = 0; else { tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; } art.close?.(); } if (dead) { tex?.dispose(); return true; }
-      flags = f.mesh({ map: tex, emissiveMap: tex, side: THREE.DoubleSide, alphaTest: .4, roughness: 1 }); flags.castShadow = false; flags.name = 'site-namdaemun-signs'; flags.updateMatrix(); mesh.add(flags); }
+    mesh.material = [mesh.material, mesh.material.clone()];
+    { const slabs = new THREE.BufferGeometry(), m = mesh.material[0].clone(); for (const [k, a] of Object.entries(mesh.geometry.attributes)) slabs.setAttribute(k, a); slabs.setIndex(roof25.floor); m.polygonOffset = true; m.polygonOffsetFactor = -2.5; m.polygonOffsetUnits = -8; const f = paving = new THREE.Mesh(slabs, m); f.name = 'site-namdaemun-floor'; f.receiveShadow = true; f.matrixAutoUpdate = false; mesh.add(f); }
+    for (const [i, art] of arts.entries()) { let tex = null; if (art) { const c = document.createElement('canvas'); c.width = art.width; c.height = art.height; c.getContext('2d').drawImage(art, 0, 0); tex = await pack(THREE, renderer(), c); if (tex) c.width = c.height = 0; else { tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; } art.close?.(); } if (dead) { tex?.dispose(); return true; }
+      const m = f[i].mesh({ map: tex, emissiveMap: tex, side: THREE.DoubleSide, alphaTest: .4, roughness: 1 }); m.castShadow = false; m.name = 'site-namdaemun-signs'; m.updateMatrix(); mesh.add(m); flags.push(m); }
     kit.scene.add(mesh); kit.scene.userData.namdaemun = me;
     if (letters) letters.mesh(pause).then(m => { if (!m) return; if (dead) return m.geometry.dispose(); kit.scene.add(words = m); }).catch(e => console.warn('namdaemun letters', e));
-    { const a = kit.glow(mesh.material, 1.15, .4), b = kit.glow(paving.material, 1.15, .1), c = kit.glow(flags.material, .62, .5); unglow = () => { a(); b(); c(); }; } unsolid = kit.solid(solids); return true;
+    { const a = kit.glow(mesh.material[0], 1.05, 1.35), o = kit.glow(mesh.material[1], 1.15, .4), b = kit.glow(paving.material, 1.15, .7), c = flags.map(m => kit.glow(m.material, .62, .8)); unglow = () => { a(); o(); b(); for (const q of c) q(); }; } unsolid = kit.solid(solids); return true;
   }
 
   /** goods on the open stalls, covers on the others */
-  function dress(p) { const I = mesh.geometry.index, a = I.array; a.set(frames); let n = frames.length; for (const q of stalls) { const l = isOpen(q, p) ? q.goods : q.cover; a.set(l, n); n += l.length; } I.needsUpdate = true; mesh.geometry.setDrawRange(0, n);
+  function dress(p) { const I = mesh.geometry.index, a = I.array, g = mesh.geometry; let n = 0; g.clearGroups(); for (const k of [0, 1]) { const from = n; a.set(frames[k], n); n += frames[k].length; for (const q of stalls) if (!q.arcade === !!k) { const l = isOpen(q, p) ? q.goods : q.cover; a.set(l, n); n += l.length; } g.addGroup(from, n - from, k); } I.needsUpdate = true; g.setDrawRange(0, n);
     // bulbs of the open stalls, and a lamp under the roof every 15 m that stays on all night
     const L = stalls.filter(q => isOpen(q, p)).map(q => ({ x: q.x, y: q.y + 2.2, z: q.z, k: 1, r: 7.5 })); L.push(...lamps);
     spill(false, L); }
@@ -284,6 +287,6 @@ export async function create(kit) {
       hide(); const p = state(); if (p !== now) { now = p; dress(p); } spill(kit.night() > .3);
     },
     get info() { return { boards, stalls, sellers, buyers, state: state(), special: special() }; },
-    dispose() { dead = true; spill(false); for (const o of hid) o.visible = true; hid = []; unglow?.(); unsolid?.(); unsight?.(); if (kit.scene.userData.namdaemun === me) delete kit.scene.userData.namdaemun; paving?.geometry.dispose(); paving?.material.dispose(); paving = null; f?.dispose(); flags = null; s?.dispose(); mesh = null; words?.removeFromParent(); words?.geometry.dispose(); words = null; },
+    dispose() { dead = true; spill(false); for (const o of hid) o.visible = true; hid = []; unglow?.(); unsolid?.(); unsight?.(); if (kit.scene.userData.namdaemun === me) delete kit.scene.userData.namdaemun; paving?.geometry.dispose(); paving?.material.dispose(); paving = null; for (const q of f || []) q.dispose(); flags = []; mesh?.material[1]?.dispose?.(); s?.dispose(); mesh = null; words?.removeFromParent(); words?.geometry.dispose(); words = null; },
   };
 }
