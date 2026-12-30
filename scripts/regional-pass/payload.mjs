@@ -105,6 +105,10 @@ export function payload(root=publicRoot) {
     // A delivery listing fetches its two optional imports with the pack.
     // Include them in that view and in the cache inherited by the planner.
     const listing = category === 'delivery' ? modules.get(entry).deferred : [];
+    if (category === 'bus') {
+      listing.push('rail-relay.js');
+      view('bus-relay-restore',['index.js',entry,'rail-relay.js'],[file]);
+    }
     const extra = view(category+'-more',['browse.js',entry,...listing],[file],warm);
     const planning = ['plan-sheet.js'];
     if (category==='delivery') planning.push('market-itinerary.js');
