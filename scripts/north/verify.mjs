@@ -4951,26 +4951,37 @@ for(const p of heritage) {
   const {x,z}=chilbo,pos={x:241684.33802,z:-384639.02228};
   const name='KP Chilbo lodging',landing=[241661.57722,-384647.06812];
   assert.ok(!scene.getObjectByName(name));
+  const team='KP Chilbo volleyball',pad='KP Chilbo court';
+  const rad=chilbo.angle*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad);
+  const centre=[x-28.86*c-29.37*s,z+29.37*c-28.86*s];
   const pending=local.prime(x,z,collider);
   await local.prime(0,0,collider);
   await pending;
   assert.ok(!scene.getObjectByName(name));
+  assert.ok(!scene.getObjectByName(pad)&&!scene.getObjectByName(team));
   const saved=displayHour;
   for(const hour of [11,13]){
     displayHour=hour;
     await local.prime(x,z,collider);
     local.update(pos,new Map(),collider,()=>({k:'summer'}));
     const row=scene.getObjectByName(name);
-    assert.ok(row);
+    const match=scene.getObjectByName(team),court=scene.getObjectByName(pad);
+    local.vehicles.frame(310,pos);
+    assert.ok(row&&match.visible&&court);
+    assert.ok(Math.abs(local.deck(...centre)-chilbo.y+.527)<.02);
     const summer=row.geometry.drawRange.count;
     assert.ok(Math.abs(local.deck(...landing)-7.81)<.016);
     displayHour=22;
     local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    local.vehicles.frame(710,pos);
+    assert.ok(!match.visible);
     assert.ok(row.geometry.drawRange.count<summer);
     assert.ok(row.material.emissiveIntensity>.4);
     await local.prime(0,0,collider);
     assert.ok(!row.parent&&!scene.getObjectByName(name));
     assert.equal(local.deck(...landing),undefined);
+    assert.ok(!match.parent&&!court.parent);
+    assert.equal(local.deck(...centre),undefined);
   }
   displayHour=saved;
 }

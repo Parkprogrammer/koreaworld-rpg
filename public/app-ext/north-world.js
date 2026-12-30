@@ -242,7 +242,7 @@ const cabins=[
   [20,173.225,23.915,12.85,8.84]
 ];
 export const chilbo={x:241650,z:-384650,y:6.8,angle:-69.25,lat:41.03338,cabins,
-  clear:[[1,2,36,32],[-23,27.5,25,16],[2,24,13,19],
+  clear:[[1,2,36,32],[-28.86,29.37,25,16],[2,24,13,19],
     ...cabins.map(([,x,z,w,d])=>[x,z+2.5,w+5.4,d+12.8])]};
 
 export const shoreYards={x:294359,z:-514192,angle:21.95,lat:42.201,y:5,clear:[
@@ -1779,6 +1779,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const teaPlot=streetDisplays([tungam],'north-tungam-hill.js',343,76);
   const insamField=streetDisplays([insam],'north-insam-plot.js',343,76);
   const terracedHomes=streetDisplays([kumgol],'north-kumgol-slope.js',868,123);
+  const chilboCourt=streetDisplays([chilbo],'north-chilbo-play.js',324,68);
   const chilboYards=streetDisplays([chilbo],'north-chilbo-village.js',934,102);
   const rimhanYards=streetDisplays([rimhanLane],'north-rimhan-courts.js',226,36);
   const bookWalk=streetDisplays([taebong],'north-reading-walk.js',180,22);
@@ -2052,6 +2053,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     teaPlot.current?.frame(now,pos,light);
     insamField.current?.frame(now,pos,light);
     terracedHomes.current?.frame(now,pos,light);
+    chilboCourt.current?.frame(now,pos,light);
     plaza?.frame?.(now,pos,light);
     gliders?.frame?.(now,pos);
     brook.current?.frame(now,pos,light);
@@ -2129,6 +2131,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(atInsam)work.push(atInsam);
     const atKumgol=terracedHomes.refresh(x,z,collider);
     if(atKumgol)work.push(atKumgol);
+    const atCourt=chilboCourt.refresh(x,z,collider);
+    if(atCourt)work.push(atCourt);
     const atChilbo=chilboYards.refresh(x,z,collider);
     if(atChilbo)work.push(atChilbo);
     const yards=rimhanYards.refresh(x,z,collider);
@@ -2366,6 +2370,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       teaPlot.release();
       insamField.release();
       terracedHomes.release();
+      chilboCourt.release();
       chilboYards.release();
       rimhanYards.release();
       bookWalk.release();
@@ -2430,7 +2435,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     },
     tramGrade,
     tramTracks,
-    get vehicles() { return bus||cycles||chilboYards.current||terracedHomes.current||insamField.current||teaPlot.current||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current||portHomes.current||tileAlley.current||grazing.current||diners.current||jade.current||oxLane.current||plaza?.frame||gliders?.frame||rollers?.frame||brook.current||pens.current?fleet:vehicles; },
+    get vehicles() { return bus||cycles||chilboCourt.current||chilboYards.current||terracedHomes.current||insamField.current||teaPlot.current||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current||portHomes.current||tileAlley.current||grazing.current||diners.current||jade.current||oxLane.current||plaza?.frame||gliders?.frame||rollers?.frame||brook.current||pens.current?fleet:vehicles; },
     ...(!scene && {registerTread,releaseTreads}),
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water, seaMap:beachMap,
     async warm(x,z) {
@@ -2546,6 +2551,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       teaPlot.current?.watch(treeSeason,light,pos);
       insamField.current?.watch(treeSeason,light,pos);
       terracedHomes.current?.watch(treeSeason,light,pos);
+      chilboCourt.current?.watch(treeSeason,light,pos);
       chilboYards.current?.watch(treeSeason,light,pos);
       rimhanYards.current?.watch(treeSeason);
       bookWalk.current?.watch(treeSeason);
