@@ -65,7 +65,13 @@ function openBowling(D, cv, x, B, o) {
   const rolls = [], said = new Set(), best = +(() => { try { return localStorage.getItem(KEY); } catch { return 0; } })() || 0;
   let W = 0, H = 0, raf = 0, last = performance.now(), phase = 'stand', stand = 0.2, hookI = 1, sweepT = 0, aim = 0, pins = B.rack(), ball = null, wait = 0, closed = false, note = '', noteT = 0, acc = 0, rumble = 0, timer = 0, camY = 0;
   const rack = B.rack();
-  let lens, sheet, marks, frame;
+  let lens, sheet, marks, frame, backing;
+  const floor = D.createElement('canvas'), brush = floor.getContext('2d', { alpha:false });
+  if (brush) {
+    floor.setAttribute('aria-hidden', 'true');
+    floor.className = 'ci-bowl-floor';
+    wrap.appendChild(floor);
+  }
   function wake() {
     if (!closed && !raf) {
       last = performance.now();
@@ -77,6 +83,8 @@ function openBowling(D, cv, x, B, o) {
     if (w && h && (w !== W || h !== H)) {
       W = cv.width = w; H = cv.height = h;
       lens = laneLayout(W,H);
+      if (brush) { floor.width = W; floor.height = H; }
+      backing = null;
       wake();
     }
   }
@@ -144,6 +152,7 @@ function openBowling(D, cv, x, B, o) {
   }
   function close(total) {
     if (closed) return; closed = true; clearTimeout(timer); cancelAnimationFrame(raf); observer?.disconnect(); D.defaultView?.removeEventListener('resize',fit); D.removeEventListener('keydown', key, true); wrap.remove();
+    floor.width = cv.width = 0;
     const sofar = sheet.findLast(f => f.total != null)?.total ?? 0;
     o.done?.(total ?? sofar, total != null);
     const target = previous?.isConnected ? previous : D.querySelector?.('.ci-prompt');
@@ -152,16 +161,13 @@ function openBowling(D, cv, x, B, o) {
 
   // ---- the picture
   const P = (px, py, pz = 0) => { const d = Math.max(0.35, py - camY + CAM.back), f = lens.depth / d; return [W / 2 + px * f, lens.horizon + (CAM.high - pz) * f, f]; };
-  const quad = (a, b, c, d, fill) => { x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.lineTo(c[0], c[1]); x.lineTo(d[0], d[1]); x.closePath(); x.fillStyle = fill; x.fill(); };
-  function draw() {
-    const hw = B.WIDE / 2, gw = hw + B.GUTTER, y0 = Math.max(-1.2, camY - CAM.back + 0.4), y1 = B.DECK;
+  const quad = (a, b, c, d, fill, ctx) => { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
+  // As the camera follows the ball, the projected boards are fixed. Reveal
+  // the pit by moving the far cut, not by repainting the varnish every frame.
+  function boards(ctx, hw, gw, y0, y1) {
     const { horizon } = lens;
-    x.fillStyle = '#141d2d'; x.fillRect(0, 0, W, H);
-    const g = x.createLinearGradient(0, lens.top, 0, horizon + 18);
-    g.addColorStop(0, '#111b2d'); g.addColorStop(.72, '#384f71'); g.addColorStop(1, '#0a1420');
-    x.fillStyle = g; x.fillRect(0, lens.top, W, horizon + 18 - lens.top);
-    const rail = (l, r, color) => quad(P(l, y0), P(r, y0), P(r, y1), P(l, y1), color);
-    const room = x.createLinearGradient(0, horizon, 0, H);
+    const rail = (l, r, color) => quad(P(l, y0), P(r, y0), P(r, y1), P(l, y1), color, ctx);
+    const room = ctx.createLinearGradient(0, horizon, 0, H);
     room.addColorStop(0, '#142134'); room.addColorStop(1, '#34415a');
     // Two dim adjacent lanes, with edge lights in the troughs.
     for (const side of [-1,1]) {
@@ -170,7 +176,7 @@ function openBowling(D, cv, x, B, o) {
       rail(side * (gw + .09 + B.WIDE), side * (gw + .12 + B.WIDE), '#65829b');
     }
     rail(-gw, gw, '#091322');
-    const wood = x.createLinearGradient(0, horizon, 0, H);
+    const wood = ctx.createLinearGradient(0, horizon, 0, H);
     wood.addColorStop(0, '#aa7449'); wood.addColorStop(.23, '#f1c788');
     wood.addColorStop(.72, '#ce9456'); wood.addColorStop(1, '#f3c88b');
     rail(-hw, hw, wood);
@@ -178,11 +184,21 @@ function openBowling(D, cv, x, B, o) {
       const start = i * hw / 5;
       rail(start, start + hw / 10, i % 2 ? '#fff1ca20' : '#81442013');
     }
-    quad(P(-hw, Math.max(y0, 0)), P(hw, Math.max(y0, 0)), P(hw, B.OIL), P(-hw, B.OIL), 'rgba(255,255,255,.07)');   // the sheen of the oil
-    x.strokeStyle = 'rgba(90,60,30,.35)'; x.lineWidth = 1; for (let i = -4; i <= 4; i++) { const a = P(i * hw / 5, y0), b = P(i * hw / 5, y1); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
+    ctx.strokeStyle = 'rgba(90,60,30,.35)'; ctx.lineWidth = 1; for (let i = -4; i <= 4; i++) { const a = P(i * hw / 5, y0), b = P(i * hw / 5, y1); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+  }
+  function scene(x, travelling) {
+    const hw = B.WIDE / 2, gw = hw + B.GUTTER, y0 = Math.max(-1.2, camY - CAM.back + 0.4), y1 = B.DECK;
+    const { horizon } = lens;
+    x.fillStyle = '#141d2d';
+    x.fillRect(0, lens.top, W, travelling ? Math.ceil(P(0, y1)[1]) - lens.top : H);
+    const g = x.createLinearGradient(0, lens.top, 0, horizon + 18);
+    g.addColorStop(0, '#111b2d'); g.addColorStop(.72, '#384f71'); g.addColorStop(1, '#0a1420');
+    x.fillStyle = g; x.fillRect(0, lens.top, W, horizon + 18 - lens.top);
+    if (!travelling) boards(x, hw, gw, y0, y1);
+    quad(P(-hw, Math.max(y0, 0)), P(hw, Math.max(y0, 0)), P(hw, B.OIL), P(-hw, B.OIL), 'rgba(255,255,255,.07)', x);   // the sheen of the oil
     if (y0 < 0) { const a = P(-hw, 0), b = P(hw, 0); x.strokeStyle = '#1b1b1b'; x.lineWidth = 3; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
     x.fillStyle = '#5b3a1e'; for (let i = -3; i <= 3; i++) { const yy = 4.57 - Math.abs(i) * 0.15; if (yy < y0) continue; const a = P(i * hw / 4 * 0.75, yy), s = Math.max(2, a[2] * 0.03); x.beginPath(); x.moveTo(a[0], a[1] - s * 1.6); x.lineTo(a[0] - s * 0.5, a[1]); x.lineTo(a[0] + s * 0.5, a[1]); x.fill(); }
-    quad(P(-gw, y1, 0.9), P(gw, y1, 0.9), P(gw, y1, 0), P(-gw, y1, 0), '#0b0c10');                          // the pit
+    quad(P(-gw, y1, 0.9), P(gw, y1, 0.9), P(gw, y1, 0), P(-gw, y1, 0), '#0b0c10', x);                          // the pit
     // pins, far ones first
     for (const p of [...pins].filter(p => p.in).sort((a, b) => b.y - a.y)) {
       const a = P(p.x, p.y), r = a[2] * B.PIN.r;
@@ -196,6 +212,53 @@ function openBowling(D, cv, x, B, o) {
     const bx = ball ? ball.x : stand, by = ball ? ball.y : 0;
     if (!ball || !ball.gone) { const a = P(bx, by, B.BALL.r), r = a[2] * B.BALL.r, s = P(bx, by); x.fillStyle = 'rgba(0,0,0,.3)'; x.beginPath(); x.ellipse(s[0], s[1], r * 1.1, r * 0.35, 0, 0, 7); x.fill();
       const gr = x.createRadialGradient(a[0] - r * 0.35, a[1] - r * 0.4, r * 0.1, a[0], a[1], r); gr.addColorStop(0, '#7f8cff'); gr.addColorStop(1, '#1b1f6b'); x.fillStyle = gr; x.beginPath(); x.arc(a[0], a[1], r, 0, 7); x.fill(); }
+    const { sy, sx, top, cw, radius: s, px, py } = lens;
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#0b1320'; x.fillRect(0, 0, W, top);
+    for (let i = 0; i < 10; i++) {
+      const w = cw * (i === 9 ? 1.5 : 1) - 2, left = sx + i * cw, mid = left + w / 2;
+      const current = i + 1 === frame, fr = sheet[i];
+      x.fillStyle = current ? '#2d4053' : '#152234';
+      x.fillRect(left, sy, w, top - 2 * sy);
+      if (current) { x.fillStyle = '#f5c542'; x.fillRect(left, sy, w, 2); }
+      x.font = '600 12px system-ui, sans-serif'; x.fillStyle = current ? '#ffdf7d' : '#becfe1';
+      x.fillText(String(i + 1), mid, sy + 9);
+      if (!fr) continue;
+      x.fillStyle = '#f8fafc'; x.fillText(marks[i], mid, top / 2 + 1, w - 2);
+      if (fr.total != null) {
+        x.fillStyle = '#ffdf7d';
+        x.font = 'bold 14px system-ui, sans-serif';
+        x.fillText(String(fr.total), mid, top - sy - 8, w - 2);
+      }
+    }
+    x.fillStyle = '#0a1323da';
+    x.fillRect(px - 5*s, py - 8.3*s, s * 10, s * 10);
+    for (const q of rack) {
+      x.beginPath();
+      x.arc(px + q.x / B.PITCH * s * 2.2, py - (q.y - B.LANE) / B.ROW * s * 2.2, s * .78, 0, 7);
+      x.fillStyle = pins.some(p => p.n === q.n && p.up) ? '#ecf7ff' : '#36445a';
+      x.fill();
+    }
+  }
+  function draw() {
+    // While aiming, only the guide and meter change. During the roll the
+    // boards still fill the same rays, but the deck and pins approach.
+    if (brush) {
+      x.clearRect(0, 0, W, H);
+      if (phase === 'roll' || phase === 'end') {
+        if (backing !== 'boards') {
+          const hw = B.WIDE / 2;
+          brush.fillStyle = '#141d2d';
+          brush.fillRect(0, 0, W, H);
+          boards(brush, hw, hw + B.GUTTER, camY - CAM.back + .4, camY + 10000);
+          backing = 'boards';
+        }
+        scene(x, true);
+      } else if (backing !== stand) {
+        scene(brush, false);
+        backing = stand;
+      }
+    } else scene(x, false);
     if (phase === 'stand' || phase === 'aim' || phase === 'power') {
       const ang = phase === 'aim' ? Math.sin(sweepT * 3.6) * SWING : phase === 'power' ? aim : 0;
       const v = phase === 'power' ? strength() : .5;
@@ -230,34 +293,8 @@ function openBowling(D, cv, x, B, o) {
         x.fillRect(start+w*v-1, y-2, 2, 18);
       }
     }
-    const { sy, sx, top, cw, radius: s, px, py } = lens;
-    x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillStyle = '#0b1320'; x.fillRect(0, 0, W, top);
-    for (let i = 0; i < 10; i++) {
-      const w = cw * (i === 9 ? 1.5 : 1) - 2, left = sx + i * cw, mid = left + w / 2;
-      const current = i + 1 === frame, fr = sheet[i];
-      x.fillStyle = current ? '#2d4053' : '#152234';
-      x.fillRect(left, sy, w, top - 2 * sy);
-      if (current) { x.fillStyle = '#f5c542'; x.fillRect(left, sy, w, 2); }
-      x.font = '600 12px system-ui, sans-serif'; x.fillStyle = current ? '#ffdf7d' : '#becfe1';
-      x.fillText(String(i + 1), mid, sy + 9);
-      if (!fr) continue;
-      x.fillStyle = '#f8fafc'; x.fillText(marks[i], mid, top / 2 + 1, w - 2);
-      if (fr.total != null) {
-        x.fillStyle = '#ffdf7d';
-        x.font = 'bold 14px system-ui, sans-serif';
-        x.fillText(String(fr.total), mid, top - sy - 8, w - 2);
-      }
-    }
-    x.fillStyle = '#0a1323da';
-    x.fillRect(px - 5*s, py - 8.3*s, s * 10, s * 10);
-    for (const q of rack) {
-      x.beginPath();
-      x.arc(px + q.x / B.PITCH * s * 2.2, py - (q.y - B.LANE) / B.ROW * s * 2.2, s * .78, 0, 7);
-      x.fillStyle = pins.some(p => p.n === q.n && p.up) ? '#ecf7ff' : '#36445a';
-      x.fill();
-    }
     if (noteT > 0) {
+      x.textAlign = 'center'; x.textBaseline = 'middle';
       x.font = 'bold ' + Math.min(38, Math.max(18, Math.round(H * .08))) + 'px system-ui, sans-serif';
       x.lineWidth = 5; x.strokeStyle = '#151b29'; x.fillStyle = '#ffdf7d';
       const cy = (H + top) * .5;
@@ -274,7 +311,7 @@ function openBowling(D, cv, x, B, o) {
       camY = Math.min(B.LANE - 2.4, Math.max(camY, ball.gone ? camY : ball.y));
       if (!moving) { wait += dt; if (wait > 0.9) settle(); }
     }
-    if (W && H) draw();
+    if (!closed && W && H) draw();
     // An idle player can line up a shot without a permanent canvas loop.
     raf = 0;
     if (!closed && (noteT > 0 || phase === 'aim' || phase === 'power' || phase === 'roll'))

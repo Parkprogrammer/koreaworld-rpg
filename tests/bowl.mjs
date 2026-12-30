@@ -87,7 +87,12 @@ assert.ok(fs.readFileSync(new URL('../public/ui/things-to-do.js', import.meta.ur
       append(...children) { children.forEach(c => this.appendChild(c)); },
       remove() { if (this.parentNode) this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1); this.parentNode = null; },
       querySelectorAll: () => [], setAttribute() {}, addEventListener() {}, removeEventListener() {},
-      getContext: () => canvas ? {} : null,
+      clientWidth: 364, clientHeight: 510, paints: 0,
+      getContext: (_, opts) => {
+        if (!canvas || (!layer && opts?.alpha === false)) return null;
+        const gradient = { addColorStop() {} };
+        return new Proxy({}, { get: () => () => { e.paints++; return gradient; } });
+      },
     };
     nodes.push(e);
     return e;
@@ -107,7 +112,7 @@ assert.ok(fs.readFileSync(new URL('../public/ui/things-to-do.js', import.meta.ur
   globalThis.cancelAnimationFrame = n => frames.delete(n);
   globalThis.dispatchEvent = e => { if (e.type === 'koop:act') events.push(e.detail.fx); };
   globalThis.setTimeout = (f, ms) => { if (ms === 1500) timers.push(f); return { unref() {} }; };
-  let wallet = 12000, life = { n: { uuid: 'a', age: 30 } }, wait, canvas = true;
+  let wallet = 12000, life = { n: { uuid: 'a', age: 30 } }, wait, canvas = true, layer = true;
   const st = { mode: 'walk', pos: { x: 0, z: 0 } };
   const account = { stats: () => ({ won: wallet }), addWon(n) { wallet += n; } };
   const ci = await createCityInteract({ st, npc: () => ({ life }), toXZ: () => [0, 0], toLL: () => [37.5, 127],
@@ -128,6 +133,32 @@ assert.ok(fs.readFileSync(new URL('../public/ui/things-to-do.js', import.meta.ur
   assert.ok(![...frames.values()].includes(draw), 'no animation loop while choosing a stance');
   lane().children.find(e => e.className === 'ci-bowl-bar').firstChild.onclick();
   assert.ok([...frames.values()].includes(draw), 'wake the lane when the player moves');
+  const floor = lane().children.find(e => e.className === 'ci-bowl-floor'), front = lane().firstChild;
+  const tick = () => {
+    const [key, cb] = [...frames].find(([,f]) => f === draw);
+    frames.delete(key);
+    cb(performance.now());
+  };
+  assert.ok(floor.paints > 0);
+  const beforeMove = floor.paints;
+  tick();
+  assert.ok(floor.paints > beforeMove, 'changing stance moves the ball');
+  const go = lane().children.find(e => e.className === 'ci-bowl-bar').children[2];
+  go.onclick();
+  const a = floor.paints, b = front.paints;
+  tick();
+  go.onclick();
+  tick();
+  assert.equal(floor.paints, a, 'aim and speed reuse the alley');
+  assert.ok(front.paints > b, 'guide repaints while the background rests');
+  front.clientWidth = 300;
+  tick();
+  assert.ok(floor.width === 300 && floor.paints > a, 'resize refreshes both layers');
+  go.onclick();
+  tick();
+  const moving = floor.paints;
+  tick();
+  assert.equal(floor.paints, moving, 'the rolling camera reuses the boards');
   assert.equal(ci.use(), true);
   assert.ok(!ci.open, 'another F cannot buy a second game');
   for (const serve of timers) serve();
@@ -135,6 +166,7 @@ assert.ok(fs.readFileSync(new URL('../public/ui/things-to-do.js', import.meta.ur
   assert.deepEqual(events, ['bowl']);
   lane().children.find(e => e.className === 'ci-x').onclick();
   assert.ok(!lane());
+  assert.equal(floor.width + front.width, 0, 'release both buffers');
   assert.ok(![...frames.values()].includes(draw), 'closing cancels the pending frame');
   for (const change of ['close', 'body', 'travel']) {
     const confirm = await purchase();
@@ -157,7 +189,11 @@ assert.ok(fs.readFileSync(new URL('../public/ui/things-to-do.js', import.meta.ur
   assert.equal(wallet, 6000);
   assert.ok(!lane() && ci.open && notices.at(-1) === J.t.shopRetry);
   canvas = true;
+  layer = false;
   await (await purchase())();
+  const [, fallback] = [...frames].find(([, f]) => f.name === 'loop');
+  fallback(performance.now());
+  assert.ok(lane().firstChild.paints > 0, 'one canvas still works without a second context');
   assert.ok(lane());
   assert.equal(wallet, 0);
   assert.deepEqual(events, ['bowl', 'bowl']);
