@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { lcAt } from '../scripts/lib/korea-landcover.mjs';
+import { xz } from '../public/visit/kit.js';
+import { createFall } from '../public/waterfalls/visit.js';
 import { FALLS, jiktangLip } from '../public/waterfalls/falls.js';
 import { pillars } from '../public/waterfalls/ice.js';
 import { WATERFALLS } from '../public/waterfalls/list.js';
@@ -65,5 +68,30 @@ for (const [id, fall] of Object.entries(FALLS)) {
   water.freeze(0);
   assert.equal(water.meshes().length, 1, 'the ice is gone in spring');
   water.dispose();
+}
+// A dry viewpoint for the river-wide falls. The ordinary prompt at the foam stays available.
+{
+  const fall = FALLS.jiktang, scene = new THREE.Scene(), [x, z] = xz(...fall.at);
+  const G = () => ({ st: { pos: { x, z } } }), out = [];
+  const it = createFall({ THREE, scene, xz, G, kst: () => new Date(0), L: text => text, onFoot: () => true }, fall);
+  assert.equal(it.destination(), null);
+  const model = new THREE.Group();
+  model.name = 'lm-near-' + fall.model;
+  model.position.set(x, 0, z);
+  model.add(new THREE.Group());
+  scene.add(model);
+  it.step(1);
+  const at = it.destination();
+  assert.notEqual(lcAt(at.x, at.z), 13, 'viewpoint stands on dry land');
+  it.near(x, z, out);
+  assert.equal(out.length, 0, 'not at the river centre');
+  it.near(at.x, at.z, out);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].label, at.label);
+  const [fx, , fz] = fall.parts[0].foot;
+  it.near(x + fx, z + fz, out);
+  assert.equal(out.length, 2);
+  it.dispose();
+  assert.equal(it.destination(), null);
 }
 console.log(`[OK] ${WATERFALLS.length} waterfalls run, swell and freeze`);

@@ -1,5 +1,6 @@
 // One cave while the player is near its gate: board, ticket, the way in, what a visitor can do inside, and closing time.
 import { makeKit } from '../visit/kit.js';
+import { daySale, hasDay, rememberDay } from '../visit/day-sale.js';
 import { pause } from '../visit/pause.js';
 import { createDay } from '../visit/east/when.js';
 import { visitor } from '../lib/visitor.js';
@@ -7,6 +8,7 @@ import { createPortal } from './portal.js';
 import { asleep, hoursOn, stateOf } from './rules.js';
 import { airLine, boardLines, closedText, sightLines } from './text.js';
 const { abs, cos, hypot, sin } = Math;
+const REACH = 5;
 const TICK = .5, READ = 2600, WARN = 1 / 6; // seconds between two looks at the clock; ms for a line; hours before closing time
 
 const RIDE = {
@@ -26,27 +28,37 @@ export function createSite({ THREE, scene }, cave) {
     state = stateOf(cave, day, { storm: K.G().weather?.mode === 'storm' });
   }
   look();
-  const row = () => hoursOn(cave, day), paid = () => K.kept.ticket === day.n;
+  const row = () => hoursOn(cave, day), paid = () => hasDay(K.kept, 'ticket', day.n);
 
   async function read(lines) {
     if (reading) return;
     reading = true;
     try { for (const [text, slots] of lines) { if (K.signal.aborted) return; K.say(text, slots); await pause(K.signal, READ); } } finally { reading = false; }
   }
-  async function buy() {
-    const current = visitor(K), date = day.n;
-    if (!await K.pay(cave.fee)) return current() && K.say('가진 돈이 모자랍니다');
-    K.kept.ticket = date; K.save();
-    if (current()) K.say('🎫 {name} 입장권을 샀습니다', { name: K.L(cave.ko) });
+  function atGate() {
+    const date = day.n, trip = K.G().st.activityTrip;
+    return () => {
+      look();
+      const { pos, activityTrip } = K.G().st;
+      return !dead && !room && date === day.n && trip === activityTrip && state === 'open' &&
+        hypot(at.x - pos.x, at.z - pos.z) <= REACH;
+    };
   }
-  async function enter() {
-    if (room || entering || dead || !K.onFoot()) return;
-    look();
-    if (state !== 'open' || !paid()) return;
+  function ticket() {
+    const here = atGate(), fee = cave.fee;
+    return daySale(K, 'ticket', day.n, fee, () => !entering && fee === cave.fee && here(),
+      K.L('🎫 {name} 입장권을 샀습니다', { name: K.L(cave.ko) }));
+  }
+  function entry() {
+    const current = visitor(K), here = atGate();
+    return () => enter(() => current() && K.onFoot() && here() && paid());
+  }
+  async function enter(ready) {
+    if (entering || !ready()) return;
     entering = true;
     try {
       const { enterCave } = await import('./room.js');
-      if (dead) return;
+      if (!ready()) return;
       const g = K.G(), low = !!g.mobile?.lowSpecActive || g.env?.quality === 'low';
       room = await enterCave({ K, cave, low, asleep: asleep(cave, day), onStep, near: inside, onLeave });
       if (dead) room?.leave(true);
@@ -58,7 +70,7 @@ export function createSite({ THREE, scene }, cave) {
   }
   function onLeave(c, back) {
     if (room === c) room = null;
-    if (back && c.walker.far > cave.open * .9 && K.kept.seen !== day.n) { K.kept.seen = day.n; K.save(); K.say('🕯️ {name} 관람 구간 {m}m를 끝까지 걸었습니다', { name: K.L(cave.ko), m: cave.open.toLocaleString('en-US') }); K.reward(30); }
+    if (back && c.walker.far > cave.open * .9 && !hasDay(K.kept, 'seen', day.n)) { rememberDay(K.kept, 'seen', day.n); K.save(); K.say('🕯️ {name} 관람 구간 {m}m를 끝까지 걸었습니다', { name: K.L(cave.ko), m: cave.open.toLocaleString('en-US') }); K.reward(30); }
   }
   /** each frame inside: closing time */
   function onStep(c, dt) {
@@ -82,7 +94,7 @@ export function createSite({ THREE, scene }, cave) {
   }
 
   return {
-    cave, K, portal, enter, buy, get room() { return room; }, get state() { return state; }, get day() { return day; }, at,
+    cave, K, portal, enter: () => entry()(), buy: () => ticket()(), get room() { return room; }, get state() { return state; }, get day() { return day; }, at,
     step(dt) {
       if (room) return;
       portal?.step(state !== 'open');
@@ -91,14 +103,21 @@ export function createSite({ THREE, scene }, cave) {
     },
     near(x, z, out) {
       if (room || entering || !K.onFoot()) return;
-      const d = hypot(at.x - x, at.z - z), r = 5;
+      const d = hypot(at.x - x, at.z - z), r = REACH;
       if (d > r) return;
       const add = (k, icon, label, run, slots) => out.push({ kind: 'visit', x: at.x, z: at.z, d: d + k, r: r + k, low: -4, icon, label: K.L(label, slots), run });
       const name = { name: K.L(cave.ko) };
       if (state !== 'open') add(0, '🚧', '{name}: 닫힌 까닭 보기', () => K.say(...closedText(state, row())), name);
-      else if (!paid()) add(0, '🎫', '{name} 입장권 {won}원', buy, { ...name, won: cave.fee.toLocaleString('en-US') });
-      else if (gate.ride) add(0, RIDE[gate.ride][0], RIDE[gate.ride][1], enter);
-      else add(0, '🕯️', '{name}에 들어가기', enter, name);
+      else if (!paid()) {
+        const trip = K.G().st.activityTrip, buy = ticket(), slots = { ...name, won: cave.fee.toLocaleString('en-US') };
+        if (!trip?.id && trip?.name === cave.ko && trip.close?.()) {
+          const go = entry();
+          add(0, '🎫', '{name} 바로 입장 ({won}원)', async () => {
+            if (trip.close() && await buy() && trip.close()) await go();
+          }, slots);
+        } else add(0, '🎫', '{name} 입장권 {won}원', buy, slots);
+      } else if (gate.ride) add(0, RIDE[gate.ride][0], RIDE[gate.ride][1], entry());
+      else add(0, '🕯️', '{name}에 들어가기', entry(), name);
       add(.1, '🪧', '{name} 안내판 보기', () => read(boardLines(cave, row(), K.L)), name);
     },
     dispose() { dead = true; room?.leave(true); portal?.dispose(); K.clear(); },

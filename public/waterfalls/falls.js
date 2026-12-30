@@ -49,6 +49,7 @@ function slide(y) {
 /** parts: as FALLS of public/nature/jeju-falls.js. frost: metres that a pillar of ice stands out. basin: day's share of water between rains */
 export const FALLS = {
   jiktang: {
+    bank: [48, 16], // dry ground on the east bank. The map puts all five pools in the river.
     model: 'waterfall-cheorwon-jiktang', at: [38.209925, 127.266268], name: '직탕폭포', height: 105, basin: .72,
     parts: [[-35, -20], [-20, -5], [-5, 10], [10, 24], [24, 38]].map(q => stretch(...q)),
     facts: ['한탄강이 너비 약 80m, 높이 약 3m의 현무암 턱을 넘어 떨어져요', '검은 현무암 기둥인 주상절리가 강바닥을 가로질러 턱을 이뤄요'],

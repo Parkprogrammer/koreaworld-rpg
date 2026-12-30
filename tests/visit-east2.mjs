@@ -24,6 +24,17 @@ assert.ok(Moon.boatsOut(day(2026, 12, 26, 23.5)) && !Moon.boatsOut(day(2026, 12,
 assert.ok(Dano.inSeason(day(2026, 6, 15)) && Dano.inSeason(day(2026, 6, 22)) && !Dano.inSeason(day(2026, 6, 14)) && !Dano.inSeason(day(2026, 6, 23))); assert.equal(Dano.nextDano(day(2026, 12, 26)).md, '0609'); assert.equal(Dano.nextDano(day(2032, 1, 1)), null);
 { const lunar = new Intl.DateTimeFormat('en-u-ca-dangi', { timeZone: 'UTC', month: 'numeric', day: 'numeric' }); for (const [y, md] of Object.entries(Dano.DANO)) assert.equal(lunar.format(Date.UTC(y, md.slice(0, 2) - 1, md.slice(2))), '5/5', y); }
 
+// A beginner can recover from tapping too fast. A bad rhythm should
+// delay a bite, never build up minutes of invisible negative progress.
+{
+  const h = Ice.createHole(() => .5);
+  for (let i = 0; i < Ice.SKIM; ++i) h.press();
+  h.step(2);
+  for (let i = 0; i < 80; ++i) { h.step(.15); h.press(); }
+  assert.equal(h.state, 'wait');
+  for (let i = 0; i < 12 && h.state === 'wait'; ++i) { h.step(1); if (h.state === 'wait') h.press(); }
+  assert.equal(h.state, 'bite');
+}
 // ---- the hole: an even hand is bitten sooner than a hasty one, a late strike loses the fish, slack line too
 function fish(gap, react = .4, pull = .5) { const h = Ice.createHole(() => .5); let last = -9, bitten = 0; for (let t = 0; t < 240; t += .05) { const e = h.step(.05); if (e === 'bite') bitten = t; if (h.state === 'done') return { t, h }; const due = { skim: .3, wait: gap, bite: 9, pull }[h.state]; if (h.state === 'bite' ? t - bitten >= react : due && t - last >= due) { h.press(); last = t; } } return { t: 240, h }; }
 { const good = fish(1.1), slow = fish(4), hasty = fish(.3), late = fish(1.1, 1.6), slack = fish(1.1, .4, 3); assert.ok(good.t < 30, `caught after ${good.t} s`); for (const r of [slow, hasty, late, slack]) assert.equal(r.t, 240); assert.ok(good.h.size >= 20 && good.h.size <= 35); good.h.again(); assert.equal(good.h.state, 'sink'); }
@@ -53,8 +64,165 @@ for (const [id, ...at] of RUN) {
   w.go(w.pos.x + 3000, w.pos.z).run(1); assert.equal(w.shown.size, 0, id + ' is put away'); assert.equal(w.G.streamer.collider.extra.length, 0); w.P.dispose();
 }
 const open = async (id, ...at) => { const [, lat, lon, , load] = EAST.find(e => e[0] === id), w = await visit(id, load, lat, lon); w.set(...at).run(6); w.press = async (i, why = i) => { const o = w.offers().find(o => o.icon === i); assert.ok(o, `${id}: ${why}`); o.run(); await new Promise(r => setTimeout(r, 20)); }; w.sit = s => { for (let t = 0; t < s; t += .05) { w.G.st.seat?.(.05); w.run(.05); } }; return w; };
+// Start from the same app button a player sees, with no visit to the kiosk.
+for (const [month, day, hour, live] of [[7, 3, 15, false], [12, 30, 3, false], [1, 10, 23, false], [1, 10, 10, true]]) {
+  const w = await open('icefish', 2027, month, day, hour);
+  const { THINGS, goThing } = await import('../public/ui/things-to-do.js');
+  const [what, , [pin]] = THINGS.flatMap(g => g[1]).find(t => t[0] === '얼음낚시');
+  w.G.ensureSearch = async () => ({ visit: row => { w.go(row[3], row[4]); return { ok: true }; } });
+  await goThing(w.G, what, pin);
+  w.run(3);
+  assert(!wet(w.pos.x, w.pos.z), 'app arrival is on the bank');
+  const first = w.offers()[0], st = w.G.st;
+  assert(first?.quick && first.label.includes('얼음낚시'), 'first prompt starts fishing');
+  assert.equal(first.label.includes(Ice.FEE.toLocaleString()), live);
+  assert.equal(w.won, 1e6, 'a jump never buys a ticket');
+  await Promise.all([first.run(), first.run()]);
+  assert(w.P.ride && w.P.hole, 'one tap seats the player, even in the off season');
+  assert.equal(w.won, 1e6 - (live ? Ice.FEE : 0));
+  assert.equal(w.K.kept.voucher, live ? Ice.BACK : undefined);
+  assert.equal(w.K.kept.ticket, live ? w.P.day.n : undefined);
+  for (let i = 0; i < 3; ++i) await w.press('🥄');
+  w.sit(2.5);
+  assert.equal(w.P.hole.state, 'wait');
+  w.G.keys = new Set(['KeyW']);
+  w.sit(.2);
+  assert(!st.seat);
+  assert.deepEqual([w.P.day.y, w.P.day.m, w.P.day.d], [2027, month, day]);
+  if (!live) assert.equal(w.xp || 0, 0);
+  w.G.keys.clear();
+  await goThing(w.G, what, pin);
+  w.run(2);
+  assert(w.offers()[0].quick);
+  await w.offers()[0].run();
+  assert(w.P.hole);
+  assert.equal(w.won, 1e6 - (live ? Ice.FEE : 0), 'second visit honours the day ticket');
+  w.P.dispose();
+}
+// A festival pass is valid for one day. Closing time, rain or a new day
+// can turn an occupied seat into practice, but never back into a paid one.
+for (const edge of ['closing', 'weather', 'day', 'opening', 'paid']) {
+  const w = await open('icefish', 2027, 1, 10, edge === 'opening' ? 8.95 : 20.95);
+  const { THINGS, goThing } = await import('../public/ui/things-to-do.js');
+  const [what, , [pin]] = THINGS.flatMap(g => g[1]).find(t => t[0] === '얼음낚시');
+  w.G.ensureSearch = async () => ({ visit(row) { w.go(row[3], row[4]); return { ok: true }; } });
+  await goThing(w.G, what, pin); w.run(2);
+  await w.offers()[0].run();
+  const wallet = w.won, redeemed = w.K.kept.voucher;
+  if (edge === 'closing') w.set(2027, 1, 10, 21.02);
+  if (edge === 'day') w.set(2027, 1, 11, 12);
+  if (edge === 'opening') w.set(2027, 1, 10, 9.02);
+  if (edge === 'weather') w.G.weather.mode = 'rain';
+  w.sit(.4);
+  if (edge === 'weather') w.G.weather.mode = 'clear';
+  const tap = () => w.offers()[0].run();
+  for (let i = 0; i < Ice.SKIM; ++i) {
+    assert.ok(w.offers()[0].label.includes((Ice.SKIM - i) + '번 남음'));
+    tap();
+  }
+  w.sit(2.7);
+  for (let i = 0; i < 12 && w.P.hole.state === 'wait'; i++) { tap(); w.sit(.95); }
+  assert.equal(w.P.hole.state, 'bite', edge);
+  tap();
+  for (let i = 0; i < Ice.PULL; ++i) {
+    w.sit(.2);
+    assert.ok(w.offers()[0].label.includes((Ice.PULL - i) + '번 남음'));
+    tap();
+  }
+  assert.equal(w.P.hole.state, 'done', edge);
+  assert.equal(w.K.kept.fish || 0, edge === 'paid' ? 1 : 0, edge);
+  assert.equal(w.xp || 0, edge === 'paid' ? 45 : 0, edge);
+  assert.equal(w.won, wallet); assert.equal(w.K.kept.voucher, redeemed);
+  w.P.dispose();
+}
 // ---- a ticket, a hole, a fish
 { const w = await open('icefish', 2027, 1, 9, 12); const at = w.P.gate; assert.ok(!wet(F.x + at.x, F.z + at.z)); w.go(F.x + at.x + 1.4, F.z + at.z); await w.press('🎫'); assert.equal(w.won, 1e6 - Ice.FEE); const h = Ice.HOLES.find(h => { w.go(F.x + h[0], F.z + h[1] + .8); return w.offers().some(o => o.icon === '🎣'); }); assert.ok(h, 'a free hole'); await w.press('🎣'); assert.ok(w.P.ride && w.P.hole); for (let i = 0; i < 3; i++) await w.press('🥄'); w.sit(2.5); assert.equal(w.P.hole.state, 'wait'); w.G.keys = new Set(['KeyW']); w.sit(.2); assert.ok(!w.P.ride && !w.G.st.seat, 'walking gets up'); w.P.dispose(); }
+// ---- Direct routes from the activity app. Run the selected prompt, not a hidden alternative.
+async function tripTo(id, ...at) {
+  const { THINGS, goThing } = await import('../public/ui/things-to-do.js');
+  const [what, , pins] = THINGS.flatMap(g => g[1]).find(t => Array.isArray(t[2]) && t[2].some(p => p.at(-1) === id));
+  const [, lat, lon, , load] = EAST.find(e => e[0] === id), w = await visit(id, load, lat, lon);
+  if (id === 'gaetbae') {
+    // Only the landmark mesh is a stand-in. Use the actual moving deck, wire, banks and fares.
+    const { Group, Mesh, BoxGeometry } = w.K.THREE, [x, z] = w.K.xz(lat, lon);
+    const nearObj = new Group(), hull = new Mesh(new BoxGeometry(9, .4, 3));
+    hull.position.set(-6.5, .25, 0); nearObj.add(hull); nearObj.position.set(x, 0, z);
+    w.G.landmarks.entries.push({ id: 'sokcho-abai-gaetbae', nearObj, x, z, y: 0 });
+  }
+  w.G.ensureSearch = async () => ({ visit: row => { w.go(row[3], row[4]); return { ok: true }; } });
+  w.G.visit = { get: key => key === id ? w.P : null };
+  const pay = w.K.pay; w.K.pay = async (price, valid) => { await Promise.resolve(); return valid() && pay(price); };
+  await goThing(w.G, what, pins.find(p => p.at(-1) === id));
+  w.set(...at).run(4);
+  w.first = () => {
+    const list = w.offers().map(o => ({ ...o, placeId: id }));
+    return w.G.st.activityTrip?.select(list) || list[0];
+  };
+  assert.ok(w.first()?.quick, id + ' starts at the app pin');
+  assert.equal(w.won, 1e6);
+  return w;
+}
+{
+  const w = await tripTo('snowfest', 2027, 1, 30, 12), first = w.first(), pin = w.pos.clone();
+  assert.equal(first.icon, '🛷'); assert.equal(w.P.destination().label, first.label);
+  w.set(2027, 1, 30, 17).run(1); first.run(); assert.ok(!w.P.ride); assert.match(w.said.at(-1), /오전 10시/);
+  w.set(2027, 1, 30, 12).run(1);
+  const clear = w.P.free; w.P.free = () => false; w.first().run(); assert.ok(!w.P.ride); w.P.free = clear;
+  w.first().run(); w.G.st.seat(.05); assert.ok(Math.abs(w.pos.y - 3 - Snow.RUN.high) < .1);
+  w.P.ride.stop(); assert.ok(!w.K.kept.fast && !w.xp, 'an interrupted slide was not a finish');
+  w.pos.copy(pin);
+  let options;
+  w.G.interact = { show: (_, __, list) => { options = list; } };
+  w.first().run(); assert.match(options[0][0], /눈썰매/); assert.match(options[1][0], /눈덩이/);
+  options[0][2](); const from = w.P.run;
+  for (let i = 0; i < 400 && w.G.st.seat; i++) w.G.st.seat(.05);
+  assert.ok(!w.P.ride && w.K.kept.fast > 0 && Math.hypot(w.pos.x - from.x, w.pos.z - from.z) > 30);
+  w.P.dispose();
+}
+{
+  const w = await tripTo('snowfest', 2027, 1, 24, 12);
+  assert.equal(w.first().icon, '⛏️'); w.first().run(); w.run(.5); w.first().run();
+  assert.equal(w.P.cube.done, 2, 'can keep carving at the block during the contest');
+  assert.ok(!w.P.run && !w.P.ride); w.P.dispose();
+}
+{
+  const w = await tripTo('snowfest', 2026, 12, 26, 12); w.first().run();
+  assert.match(w.said.at(-1), /1월 30일/); assert.ok(!w.P.ride); w.P.dispose();
+}
+{
+  const w = await tripTo('moonbridge', 2026, 12, 26, 20.5), d = w.P.dock;
+  const offer = w.first(); assert.equal(offer.label, w.P.destination().label); assert.ok(offer.label.includes(Moon.PRICE.toLocaleString()));
+  const wetting = offer.run(); w.G.weather.mode = 'rain'; await wetting; assert.match(w.said.at(-1), /비나 눈/);
+  w.G.weather.mode = 'clear'; w.set(2026, 12, 26, 10).run(1); await w.first().run(); assert.match(w.said.at(-1), /토요일/);
+  w.set(2026, 12, 26, 20.5).run(1);
+  const pin = w.pos.clone(), leaving = w.first().run(); w.pos.x += 40; await leaving; w.pos.copy(pin);
+  assert.equal(w.won, 1e6); assert.ok(!w.P.mine);
+  const wallet = w.won; w.won = 0; await w.first().run(); assert.ok(!w.P.mine && !w.P.ride); w.won = wallet;
+  const buy = w.first(); await Promise.all([buy.run(), buy.run()]); assert.equal(w.won, 1e6 - Moon.PRICE);
+  assert.ok(w.P.mine && w.P.ride); w.G.camera.rotation.set(0, d.yaw + Math.PI, 0); w.G.camera.updateMatrixWorld();
+  for (let i = 0; i < 240; i++) w.G.st.seat(.05);
+  assert.ok(wet(w.pos.x, w.pos.z)); assert.match(w.first().label, /돌아가기/); w.first().run();
+  assert.ok(!w.P.ride && !wet(w.pos.x, w.pos.z)); w.P.dispose();
+}
+{
+  const w = await tripTo('gaetbae', 2027, 1, 30, 12), start = w.pos.clone(), board = w.first();
+  assert.match(board.label, /도착 후 500/);
+  w.set(2027, 1, 30, 23).run(1); board.run(); assert.ok(!w.P.aboard); w.first().run(); assert.match(w.said.at(-1), /운항 시간/);
+  w.set(2027, 1, 30, 12).run(1); w.first().run(); assert.ok(w.P.aboard);
+  const pull = w.first(); assert.equal(pull.icon, '🪝'); pull.run(); w.run(70, 0, .2);
+  assert.ok(w.P.aboard && w.pos.x > start.x + 30 && w.K.kept.owed); assert.equal(w.won, 1e6);
+  pull.run(); assert.equal(w.P.raft.side, 1, 'a stale pull cannot evade the fare');
+  const shore = w.pos.clone(), settle = w.first().run(); w.pos.x += 40; await settle; w.pos.copy(shore);
+  assert.ok(w.K.kept.owed); assert.equal(w.won, 1e6);
+  const fare = w.first(); await Promise.all([fare.run(), fare.run()]); await fare.run();
+  assert.equal(w.won, 999500); assert.ok(!w.K.kept.owed && !w.K.kept.ticket);
+  assert.match(w.first().label, /표 사기/); await w.first().run(); assert.equal(w.won, 999000);
+  w.first().run(); w.run(70, 0, .2); assert.equal(w.P.raft.side, -1);
+  assert.ok(!w.K.kept.ticket && !w.K.kept.owed);
+  w.G.st.activityTrip = null; w.pos.copy(start); w.run(.2);
+  assert.ok(!w.P.aboard && !w.first().quick); w.first().run(); assert.ok(w.P.aboard, 'ordinary ramp boarding');
+  w.P.dispose();
+}
 // ---- the sled run lies on free ground and carries the player down
 { const w = await open('snowfest', 2027, 1, 30, 12), r = w.P.run; for (let s = 0; s < 55; s += 3) { const x = r.x + Math.sin(r.a) * s, z = r.z + Math.cos(r.a) * s; assert.ok(!wet(x, z) && !inBuilding(x, z, .5) && !onRoad(x, z), `sled run free at ${s} m`); } const b = w.P.spot.block; w.go(b.x, b.z + 1.2); for (let i = 0; i < Snow.PIECES.length; i++) { await w.press('⛏️'); w.run(.45); } assert.equal(w.P.cube.done, w.P.cube.all); assert.ok(w.said.some(s => s.includes('토끼')));
   w.go(r.x + Math.sin(r.a) * 1.2, r.z + Math.cos(r.a) * 1.2); w.pos.y = 3 + Snow.RUN.high; const from = [w.pos.x, w.pos.z]; await w.press('🛷'); w.sit(20); assert.ok(!w.P.ride && Math.hypot(w.pos.x - from[0], w.pos.z - from[1]) > 30); w.P.dispose(); }

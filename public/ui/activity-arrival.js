@@ -1,0 +1,120 @@
+// Loaded by the activity list and named walking arrivals. Use the city's
+// usual interaction scan and the existing HUD pin, including on touch.
+import { visitor, samePlayer } from '../lib/visitor.js';
+
+const tr = s => globalThis.__i18n?.tr?.(s) ?? s;
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const valid = p => p && Number.isFinite(p.x) && Number.isFinite(p.z);
+const starts = new WeakMap();
+const failure = '순간이동에 실패했어요. 다시 시도해 주세요.';
+
+export function requestActivity(g) {
+  const { st } = g, key = {}, ctx = { G: () => g };
+  const same = samePlayer(ctx), here = visitor(ctx), metro = st.metro;
+  starts.set(st, key);
+  const latest = () => starts.get(st) === key && same();
+  // A jump already selected on a train may leave it. A trip begun while
+  // search was loading cancels the old request, even after coming back.
+  return { latest, ready: () => latest() && (metro ? st.metro === metro : here()) };
+}
+
+// A search result can be 40 m from the rack. Accept the matching map
+// destination only here, never a similarly named beach in another town.
+export function atLandmark(g, label, from, toXZ) {
+  const { st } = g;
+  if (st.mode !== 'walk' || st.tpFrom !== from || !valid(st.pos)) return;
+  const name = label.replace(/\s/g, '');
+  const p = /죽도(해변|해수욕장)/.test(name) ? ['surf', 37.9754, 128.7596]
+    : /아리힐스|병방치/.test(name) ? ['zip', 37.362101, 128.635701]
+    : /화천.*산천어/.test(name) ? ['icefish', 38.104986, 127.710461] : null;
+  if (!p) return;
+  const [x, z] = toXZ(p[1], p[2]);
+  if (distance({ x, z }, st.pos) <= 145) return arrive(g, p[0], label, st.pos);
+}
+
+export function arrive(g, id, name, at, shop) {
+  const { st } = g, origin = st.pos;
+  if (!valid(origin) || !valid(at) || distance(origin, at) > 81) return;
+  const context = { G: () => g }, owner = visitor(context), same = samePlayer(context);
+  const start = { x: origin.x, z: origin.z };
+  const alive = () => st.activityTrip === trip && owner() && st.mode === 'walk' &&
+    !st.home?.active && !g.interact?.inside && !g.traffic?.riding;
+  const clear = () => { if (st.activityTrip === trip) st.activityTrip = null; };
+  let moving = false, left = false;
+  const trip = st.activityTrip = {
+    id, name, waypoint: null,
+    // Leaving the arrival area gives back the regular on-site controls.
+    close: () => !moving && !left && alive() && !st.seat && distance(st.pos, start) < 24,
+    select(out) {
+      trip.waypoint = null;
+      // A local jump changes tpFrom before the scenery is ready.
+      if (moving) return;
+      if (!alive()) return clear();
+      if (st.seat) return;
+      const away = distance(st.pos, start);
+      if (away >= 24) left = true;
+      if (away > 650) return clear();
+      if (id === 'naro') {
+        if (left) return clear();
+        if (typeof globalThis.__spaceGo !== 'function') return;
+        return { kind: 'visit', quick: true, x: start.x, z: start.z, d: 0, r: 1,
+          icon: '🚀', label: tr('나로호 타기'), run() {
+            if (!trip.close()) return;
+            clear();
+            return globalThis.__spaceGo?.();
+          } };
+      }
+      if (!id) {
+        // A trailhead, museum or ride has its own ordinary entrance offer.
+        // Do not manufacture an action or invoke a ticket from a distance.
+        if (left) return clear();
+        return out.find(o => (o.kind === 'visit' || o.kind === 'ride') && o.d <= o.r);
+      }
+      if (shop) {
+        // A step away restores the ordinary stacked-floor and companion controls.
+        if (away > .75) return clear();
+        const door = out.find(shop.matches);
+        if (door) return door;
+      }
+      const direct = !shop && out.find(o => o.quick && (!o.placeId || o.placeId === id) && o.d <= o.r);
+      if (direct && trip.close()) return direct;
+      const dest = () => shop ? shop.entry() : id === 'swim' ? g.swim?.on ? null : { x: -3920, z: 4124, r: 2, label: tr('물가에서 수영 시작') }
+        : id === 'pedalo' || id === 'picnic' ? g.scene?.userData?.sights?.destination?.(id)
+        : g.visit?.get(id)?.destination?.();
+      const target = dest();
+      const d = valid(target) ? distance(st.pos, target) : Infinity;
+      // Keep the route for a player walking to the sign. Do not replace
+      // their normal actions if they choose a different direction.
+      if (left && (!valid(target) || d > distance(start, target) + 12)) return clear();
+      const local = out.find(o => o.placeId === id && o.d <= o.r && (!target || o.label === target.label));
+      if (local) return local;
+      if (!valid(target) || distance(start, target) > 650) return;
+      if (d <= target.r) return !shop && out.find(o => o.d <= o.r && (o.label === target.label || o.placeId === id));
+      trip.waypoint = { x: target.x, z: target.z, kind: 'pin' };
+      if (!g.teleport || !target.label || d < 1 || left) return;
+      // A press moves to the actual entrance. Payment and play still
+      // require the live action at the new location.
+      const shown = { x: target.x, z: target.z, label: target.label };
+      const label = tr('{action} 위치로 이동').replace('{action}', shown.label);
+      return { kind: 'visit', icon: '📍', label, x: target.x, z: target.z, d: 0, r: 1, low: -3,
+        async run() {
+          if (!trip.close()) return;
+          const now = dest();
+          if (!valid(now) || distance(now, shown) > .5 || now.label !== shown.label) return;
+          moving = true;
+          try {
+            const ok = await g.teleport(now.x, now.z);
+            if (st.activityTrip !== trip) return;
+            if (ok === false || !same() || distance(st.pos, now) > 12) return clear();
+            if (id === 'swim') clear();
+            else arrive(g, id, name, now, shop);
+          } catch {
+            clear();
+            if (same()) g.toast?.(tr(failure), true);
+          } finally { moving = false; }
+        },
+      };
+    },
+  };
+  return trip;
+}

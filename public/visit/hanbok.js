@@ -137,6 +137,22 @@ export function create(K) {
 
   let close = shops[0], away = 1e9;
   return {
+    destination() {
+      const s = held?.shop || close;
+      if (dead || busy || !s.mesh || s.open == null) return null;
+      const at = (a, b, label) => {
+        const [x, z] = W(s, a, b);
+        return { x, z, r: .75, label };
+      };
+      if (wearing()) return at(COUNTER, 1.28, L(s.open ? '한복 돌려주기' : '반납함에 한복 돌려주기'));
+      if (!s.open) return at(0, .85, L('한복대여: 아침 9시에 문을 열어요'));
+      if (held) {
+        const h = R.HOURS[0];
+        return at(COUNTER + CARDS[0], 1.31, L('{h}시간 빌리기, {n}원', { h, n: won(R.price(h, held.set)) }));
+      }
+      const mine = sex(), i = R.SETS.findIndex(q => q.sex === mine);
+      return i < 0 ? null : at(FIRST + PITCH * i, OUT + .68, L('{name} 꺼내기', { name: L(R.SETS[i].name) }));
+    },
     get wearing() { return wearing(); }, get held() { return held?.set.id || null; }, shops,
     near(x, z, out) {
       const s = close; if (away > 9 || !s.mesh || busy || !K.onFoot()) return; const [a, b] = own(s, x, z); if (b < -.3 || b > 2.4 || abs(a) > 3) return;

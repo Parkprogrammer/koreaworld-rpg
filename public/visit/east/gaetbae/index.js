@@ -2,6 +2,7 @@
 //   One mesh: the raft out of the landmark model, both wires, passengers with their hooks and those who wait on the quays. The cashier is a
 //   real body while the player is near the desk.
 import * as R from './plan.js';
+import { visitor as onVisit } from '../../../lib/visitor.js';
 import { takeRaft, deckParts } from './raft.js';
 import { createSite } from '../site.js';
 import { visitor, poseVisitor, player, posePlayer, VISITOR, PLAYER } from '../people.js';
@@ -35,7 +36,7 @@ export function create(K) {
       S.solid([[desk.x - .3, desk.z - .5], [desk.x + .3, desk.z - .5], [desk.x + .3, desk.z + .5], [desk.x - .3, desk.z + .5]].map(([x, z]) => [e.x + x, e.z + z]), e.y + 2.45);
     },
     step(S, dt) {
-      const p = S.P, m = S.R; open = R.running(S.day.m, S.day.h) && !S.wind; aboard = !!deck && solidsOf()?.under(p) === deck && K.onFoot();
+      const p = S.P, m = S.R; open = running(); aboard = onDeck();
       const n = open ? riders.length : 0, before = raft.side, alone = open && !aboard && !S.busy;
       // the others leave by themselves when the five minutes are over, or when the player has begun to pull
       if (raft.side && alone && raft.wait > R.EVERY / 5) raft.side = 0;
@@ -52,17 +53,60 @@ export function create(K) {
       if (open && desk < 16) S.host('cashier', { id: 'gaetbae-cashier', age: 63, body: 'f', x: e.x + R.BOOTH.x + .75, z: e.z + R.BOOTH.z, y: e.y + 1.4, yaw: -Math.PI / 2 }); else if (desk > 24 || !open) S.dismiss('cashier');
     },
     offers(S, offer) {
-      const x = e.x + R.BOOTH.x, z = e.z + R.BOOTH.z, p = S.P, k = K.kept;
-      if (aboard) {
-        if (raft.side === 1 && !k.ticket) return offer(p.x, p.z, 1, '🎫', '뱃삯 {w}원 내기', pay, { w: R.FARE });
-        if (!open && raft.side) return;
-        return offer(p.x, p.z, 1, '🪝', '쇠줄 당기기', pull);
+      const a = action(false);
+      offer(a.x, a.z, a.r, a.icon, a.label, a.run, fare);
+      if (onDeck()) return;
+      const x = e.x + R.BOOTH.x, z = e.z + R.BOOTH.z, debt = !!K.kept.owed, r = debt ? 3.2 : 2.2;
+      if (debt || running() && !K.kept.ticket) {
+        const current = onVisit(K), day = S.day.n;
+        const here = () => current() && day === S.day.n && K.onFoot() && !onDeck() && Math.hypot(S.P.x - x, S.P.z - z) < r;
+        offer(x, z, r, '🎫', debt ? '뱃삯 {w}원 내기' : '갯배 표 사기 {w}원', () => pay(debt, here), fare);
       }
-      if (k.owed) offer(x, z, 3.2, '🎫', '뱃삯 {w}원 내기', pay, { w: R.FARE }); else if (!k.ticket) offer(x, z, 2.2, '🎫', '갯배 표 사기 {w}원', pay, { w: R.FARE });
       offer(e.x + R.SIGN.x, e.z + R.SIGN.z, 2, '⛴️', '갯배 안내 보기', about);
     },
     leave() { solidsOf()?.remove(deck); deck = null; model?.leave(); model = null; aboard = false; },
   });
+
+  const fare = { w: R.FARE };
+  const running = () => R.running(S.day.m, S.day.h) && G().weather?.mode !== 'storm';
+  const onDeck = () => !!deck && solidsOf()?.under(S.P) === deck && K.onFoot();
+  const wait = () => K.say('⛴️ 선착장에 배가 닿으면 탈 수 있습니다');
+  S.direct?.(offer => {
+    const a = action(true);
+    offer(a.icon, a.label, a.run, fare);
+  });
+  S.guide?.(() => {
+    const { x, z, r, label } = action(false);
+    return { x, z, r, label: K.L(label, fare) };
+  });
+  // The market side takes no money. Pay on arrival at the village, then
+  // deliberately buy a separate ticket if making the return crossing.
+  function action(quick) {
+    const afloat = onDeck(), side = S.P.x < e.x ? -1 : 1, day = S.day.n, k = K.kept;
+    const x = afloat ? S.P.x : e.x + side * 21.5, z = afloat ? S.P.z : e.z, r = afloat ? 1 : 3.5;
+    const current = onVisit(K), trip = G().st.activityTrip, way = raft.way;
+    const here = () => S.on && current() && S.day.n === day && K.onFoot() && afloat === onDeck() &&
+      (quick ? trip === G().st.activityTrip && S.quick() : afloat || Math.hypot(S.P.x - x, S.P.z - z) < r);
+    const choice = (icon, label, run) => ({ x, z, r, icon, label, run: () => { if (here() && !S.busy) return run(); } });
+    if (afloat && !raft.side) return choice('🪝', '쇠줄 당기기', () => { if (!raft.side && raft.way === way) pull(); });
+    if (side === 1 && k.owed) return choice('🎫', '뱃삯 {w}원 내기', () => pay(true, here));
+    if (!running()) return choice('⛴️', '갯배 안내 보기', about);
+    if (raft.side !== side || !deck) return choice('⛴️', '갯배 기다리기', wait);
+    const ready = () => here() && raft.side === side && running() && deck;
+    if (side === 1 && !k.ticket) return choice('🎫', '갯배 표 사기 {w}원', () => pay(false, ready, !afloat));
+    if (afloat) return choice('🪝', '쇠줄 당기기', () => { if (ready() && (side < 0 || k.ticket)) pull(); });
+    return choice('⛴️', side < 0 ? '갯배 타기 (도착 후 {w}원)' : '갯배 타기', () => {
+      if (ready() && (side < 0 || k.ticket)) board();
+    });
+  }
+  function board() {
+    // A clear patch beside the centre bench. The moving deck carries the
+    // walker from here, just as when stepping onto it from the ramp.
+    const p = { x: deck.x, y: deck.y + R.DECK, z: deck.z - .9 };
+    if (solidsOf()?.under(p) !== deck) return wait();
+    S.P.set(p.x, p.y, p.z); G().st.yaw = raft.way * Math.PI / 2; G().st.vy = 0; G().velVec?.set(0, 0, 0);
+    aboard = true;
+  }
 
   /** the two at the wire: reach forward, hook, lean back and walk three steps against the way of the raft */
   function pullStep(m, c, dt, here, up) {
@@ -84,13 +128,24 @@ export function create(K) {
     const r = raft.pull(); if (r === 'soon') return; stroke = 1; G().hands?.react?.('broom', { seconds: .9 }); sound('wire', .5); sound('slosh', r === 'good' ? .5 : .3, .15);
     if (raft.strokes === 6 && raft.good < 3) K.say('갈고리를 다시 걸고 한 박자 쉬었다가 당기세요');
   }
-  function pay() {
-    S.act(async () => {
-      const k = K.kept; if (!await K.pay(R.FARE)) return K.say('뱃삯이 모자랍니다. {w}원입니다', { w: R.FARE }); globalThis.__koopSfx?.cue?.('card_pay', .4);
-      const A = S.person('cashier'); if (A) K.keepDoing(A, 'nod', { seconds: 1.2 }); if (k.owed) { delete k.owed; K.say('🎫 뱃삯 {w}원을 냈습니다. 속초 시민은 무료입니다', { w: R.FARE }); } else { k.ticket = 1; K.say('🎫 표를 샀습니다. 배에 올라 쇠줄을 당기세요'); } K.save();
+  function pay(debt, here, embark = false) {
+    return S.act(async live => {
+      const k = K.kept;
+      const valid = () => live() && here() && (debt ? !!k.owed : !k.owed && !k.ticket && running());
+      if (!valid()) return;
+      if (!await K.pay(R.FARE, valid)) {
+        if (valid()) K.say('뱃삯이 모자랍니다. {w}원입니다', fare);
+        return;
+      }
+      if (!valid()) return;
+      globalThis.__koopSfx?.cue?.('card_pay', .4);
+      const A = S.person('cashier'); if (A) K.keepDoing(A, 'nod', { seconds: 1.2 });
+      if (debt) { delete k.owed; K.say('🎫 뱃삯 {w}원을 냈습니다. 속초 시민은 무료입니다', fare); }
+      else { k.ticket = 1; K.say('🎫 표를 샀습니다. 배에 올라 쇠줄을 당기세요'); if (embark) board(); }
+      K.save();
     });
   }
-  function about() { const [a, b] = R.hours(S.day.m); K.say(open ? '⛴️ 갯배 {a}~{b}, 어른 {w}원, 아이 300원. 배는 탄 사람들이 직접 당깁니다' : '⛴️ 지금은 쉽니다. 운항 시간 {a}~{b}', { a: clock(a), b: clock(b), w: R.FARE }); }
+  function about() { if (G().weather?.mode === 'storm') return K.say('⛴️ 강풍으로 갯배 운항을 쉽니다'); const [a, b] = R.hours(S.day.m); K.say(running() ? '⛴️ 갯배 {a}~{b}, 어른 {w}원, 아이 300원. 배는 탄 사람들이 직접 당깁니다' : '⛴️ 지금은 쉽니다. 운항 시간 {a}~{b}', { a: clock(a), b: clock(b), w: R.FARE }); }
   return S.expose({ raft, get aboard() { return aboard; } });
 }
 

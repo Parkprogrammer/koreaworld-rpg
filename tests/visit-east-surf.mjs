@@ -5,6 +5,7 @@ import { visit } from './helpers/east-world.mjs';
 import { personDouble } from './helpers/person-double.mjs';
 import { EAST } from '../public/visit/east/list.js';
 import { PLACES } from '../public/visit/places.js';
+import { THINGS } from '../public/ui/things-to-do.js';
 import * as R from '../public/visit/east/surf/plan.js';
 
 assert.equal(PLACES.filter(p => p.id === 'surf').length, 1); assert.equal(R.RENT, 30000, 'rental as listed');
@@ -52,9 +53,36 @@ assert.ok(w.mesh(), 'built'); const tri = [...w.shown].reduce((n, o) => n + (o.g
 assert.equal(w.shown.size, 1, 'one mesh'); assert.ok(tri <= 9000, `${tri} triangles`); assert.ok(mb <= 1, `${mb} MB`);
 const F = w.P.F, sea = w.P.sea; assert.ok(sea && sea.H > .3 && sea.H < 2.2); assert.equal(w.G.coverAt(...w.P.world(30, 0)), 3, 'the sea is where the waves run'); assert.notEqual(w.G.coverAt(...w.P.world(-8, 0)), 3, 'and the beach behind the waterline');
 { const [u, v] = w.P.uv(...w.P.world(37, -12)); assert.ok(Math.abs(u - 37) < 1e-6 && Math.abs(v + 12) < 1e-6); assert.notEqual(w.G.coverAt(w.P.spot.x, w.P.spot.z), 3, 'the rack stands on land'); }
-w.go(w.P.spot.x + 1, w.P.spot.z); assert.ok(w.offers().some(o => o.icon === '🎫')); w.P.enter(); assert.equal(w.P.me, null, 'no board, no surfing'); assert.ok(/빌리세요/.test(w.said.at(-1)));
-await w.P.rent(); assert.equal(w.won, 1e6 - 30000); assert.ok(!w.offers().some(o => o.icon === '🎫')); w.go(...w.P.world(-3, 0)); assert.ok(w.offers().some(o => o.icon === '🌊'), 'the sea is offered at the waterline');
-w.P.enter(); const m = w.P.me; assert.ok(m && w.G.st.seat, 'on the board'); assert.ok(!w.offers().length);
+// E and a tap both run the first candidate. A second, tied rental behind the info action is unreachable.
+const first = () => w.offers().sort((a, b) => (a.low || 0) - (b.low || 0) || a.d - b.d).find(o => o.d <= o.r);
+const at = p => w.go(p.x, p.z), [, jumpLat, jumpLon] = THINGS.flatMap(g => g[1]).find(r => r[0] === '서핑')[2][0];
+const jump = w.K.xz(jumpLat, jumpLon); assert.ok(jump.every(Number.isFinite));
+w.K.onFoot = () => w.G.st.mode === 'walk' && !w.G.st.seat && !w.G.st.metro;
+at(w.P.spot); const ticket = first(); assert.equal(ticket?.icon, '🎫', 'the first button rents the board');
+w.P.enter(); assert.equal(w.P.me, null, 'no board, no surfing'); assert.match(w.said.at(-1), /빌리세요/);
+w.go(...jump); const rack = w.P.destination();
+assert.equal(rack.label, ticket.label); assert.equal(rack.x, w.P.spot.x); assert.equal(rack.z, w.P.spot.z);
+w.go(...w.P.world(-50, 0)); await ticket.run(); assert.equal(w.won, 1e6, 'a stale tap cannot rent from afar');
+at(rack); w.G.st.metro = true; await ticket.run(); assert.equal(w.won, 1e6); w.G.st.metro = false;
+w.hour = 18; await ticket.run(); assert.equal(w.won, 1e6); assert.match(w.said.at(-1), /빌려주지 않습니다/);
+w.hour = 13;
+const pay = w.K.pay;
+w.K.pay = async (won, valid) => { await Promise.resolve(); return valid() && pay(won); };
+const pending = first().run(); w.G.weather.mode = 'storm'; await pending;
+assert.equal(w.won, 1e6, 'no charge if the beach closes before debit'); w.G.weather.mode = 'clear';
+await Promise.all([first().run(), ticket.run()]); assert.equal(w.won, 1e6 - R.RENT, 'one charge on a double tap');
+const shore = w.P.destination(); assert.notEqual(shore.label, rack.label); assert.notEqual(w.G.coverAt(shore.x, shore.z), 3);
+w.go(...jump); assert.deepEqual(w.P.destination(), shore, 'a returning renter goes to the water, not the counter');
+at(rack); await ticket.run(); assert.equal(w.won, 1e6 - R.RENT); assert.ok(!w.offers().some(o => o.icon === '🎫'));
+w.go(w.P.spot.x + 1, w.P.spot.z); assert.equal(first()?.icon, '🌊', 'boarding wins where the two areas overlap');
+at(shore); const boardHere = first(); assert.equal(boardHere?.icon, '🌊'); assert.equal(boardHere.label, shore.label);
+w.go(...w.P.world(-50, 0)); boardHere.run(); assert.equal(w.P.me, null, 'no boarding from a stale tap inland');
+at(shore); w.G.st.metro = true; boardHere.run(); assert.equal(w.P.me, null); w.G.st.metro = false;
+w.hour = 18; boardHere.run(); assert.equal(w.P.me, null);
+assert.equal(first()?.icon, '🏄'); assert.equal(w.P.destination().label, first().label); w.hour = 13;
+w.G.weather.mode = 'storm'; boardHere.run(); assert.equal(w.P.me, null); w.G.weather.mode = 'clear';
+first().run(); const m = w.P.me; assert.ok(m && w.G.st.seat, 'on the board'); assert.ok(!w.offers().length);
+assert.equal(w.P.destination(), null, 'stop guiding while riding');
 assert.equal(w.G.st.costume?.id, 'surf'); w.G.st.seat(.05); w.run(.05);
 assert.equal(w.G.st.seat.doing.sit, .3, 'seated while waiting for a set');
 const o = {}, play = secs => { for (let t = 0; t < secs && w.G.st.seat && m.mode !== 'ride'; t += .05) { const [steer, go] = bot(w.P.sea, m, o); w.G.keys = new Set([...(steer > 0 ? ['KeyA'] : steer < 0 ? ['KeyD'] : []), ...(go ? ['KeyW'] : [])]); w.G.st.seat(.05); w.run(.05); } };
@@ -81,17 +109,70 @@ for (const body of ['m', 'f']) {
 w.G.keys = new Set(['KeyW']); for (let t = 0; t < 90 && w.G.st.seat; t += .05) { w.G.st.seat(.05); w.run(.05); } w.G.keys = new Set();
 assert.equal(w.G.st.seat, null, 'the ride ends on the beach'); assert.equal(w.P.me, null); assert.ok(m.last.stood > 3, 'stood up'); assert.ok(/서서 탔습니다|일어서서 파도를 탔습니다/.test(w.said.join(' ')), w.said.slice(-3).join(' | ')); assert.ok(/물가로 나왔습니다/.test(w.said.at(-1)));
 assert.ok(w.P.uv(w.pos.x, w.pos.z)[0] < 6, 'set down at the waterline'); assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), 'bones');
+assert.notEqual(w.G.coverAt(w.pos.x, w.pos.z), 3, 'dismount on dry sand');
+assert.equal(first()?.icon, '🌊', 'immediately in range to paddle back out');
 assert.equal(w.G.st.costume, null, 'returns the suit with the board');
 // a jump on the map lets go of the board; nothing is rented in the evening
 const uniform = w.G.st.costume = { id: 'job' };
-w.go(...w.P.world(-3, 0)); w.P.enter(); assert.ok(w.P.me); const far = w.pos.x + 900; w.G.st.pos.x = far; w.G.st.seat?.(.05); assert.equal(w.P.me, null); assert.equal(w.G.st.pos.x, far);
+w.go(...w.P.world(-3, 0)); first().run(); assert.ok(w.P.me); const far = w.pos.x + 900; w.G.st.pos.x = far; w.G.st.seat?.(.05); assert.equal(w.P.me, null); assert.equal(w.G.st.pos.x, far);
 assert.equal(w.G.st.costume, uniform, 'never changes an existing outfit on another visit');
 w.G.st.costume = null; w.go(...w.P.world(-3, 0)).run(1);
-w.P.enter(); w.G.st.seat(.05);
+first().run(); w.G.st.seat(.05);
 const destination = w.pos.x + 3000; w.go(destination, w.pos.z).run(1); // unload before a seat tick
 assert.equal(w.pos.x, destination); assert.equal(w.G.st.seat, null); assert.equal(w.G.st.costume, null);
 assert.equal(w.shown.size, 0, 'put away');
 w.K.kept.rent = null; w.go(bx, bz).set(2026, 10, 10, 20).run(3); assert.equal(w.shown.size, 1, 'one fresh mesh on return');
-await w.P.rent(); assert.ok(/빌려주지 않습니다/.test(w.said.at(-1))); assert.equal(w.won, 1e6 - 30000);
+const closed = w.P.destination(); at(closed); assert.equal(first()?.icon, '🏄'); assert.equal(closed.label, first().label);
+first().run(); assert.match(w.said.at(-1), /빌려주지 않습니다/); assert.equal(w.won, 1e6 - R.RENT);
+// From the activity app one explicit purchase includes launching the board.
+{
+  const { goThing } = await import('../public/ui/things-to-do.js');
+  const [name, , [pin]] = THINGS.flatMap(g => g[1]).find(r => r[0] === '서핑');
+  w.G.ensureSearch = async () => ({ visit(row) { w.go(row[3], row[4]); return { ok: true }; } });
+  await goThing(w.G, name, pin);
+  assert(first().quick);
+  first().run();
+  assert(!w.P.me && w.won === 1e6 - R.RENT, 'night arrival does not rent');
+  w.set(2026, 10, 11, 13).run(3);
+  const H = w.P.sea.H;
+  w.P.sea.H = R.FLAT / 2;
+  assert.match(first().label, /패들 연습.*30,000/, 'warn of flat water before paying');
+  w.P.sea.H = H;
+  const offer = first(), cash = w.won;
+  assert(offer.quick && offer.label.includes(R.RENT.toLocaleString('en-US')));
+  await Promise.all([offer.run(), offer.run()]);
+  assert(w.P.me && w.G.st.seat && w.won === cash - R.RENT, 'one tap starts surf, one charge');
+  w.G.st.seat(.05); w.run(.1);
+  assert.equal(w.G.st.costume?.id, 'surf');
+  assert.match(w.said.at(-1), /W.*서퍼/);
+  w.P.ride.stop();
+  const { classList } = document.body, saved = classList.contains;
+  classList.contains = k => k === 'mb-touch';
+  await goThing(w.G, name, pin);
+  await first().run();
+  assert(w.P.me && w.won === cash - R.RENT, 'same day borrowed board');
+  assert.match(w.said.at(-1), /스틱.*서퍼/);
+  const from = w.said.length;
+  function hold(key, frames) {
+    w.G.keys = new Set([key]);
+    for (let n = 0; n < frames && w.G.st.seat; n++) { w.G.st.seat(.1); w.run(.1); }
+  }
+  // Approach with the camera looking inland. Dragging or just waiting must leave the view alone.
+  const { st } = w.G, away = w.P.F.yaw;
+  st.camYaw = away; st.camPitch = 1.25;
+  hold('', 2); assert.equal(st.camYaw, away);
+  st.lastMouse = performance.now();
+  hold('KeyW', 1); assert.equal(st.camYaw, away); assert.equal(st.camPitch, 1.25);
+  st.lastMouse = 0;
+  hold('KeyW', 20);
+  assert.ok(Math.cos(st.camYaw - st.yaw) < -.98 && st.camPitch < .45, 'face the lineup while paddling');
+  hold('KeyW', 1579);
+  assert.equal(w.said.slice(from).filter(t => t.includes('이제 스틱')).length, 1, 'one cue at the lineup');
+  assert.match(w.said.at(-1), /여기까지.*스틱/, 'continuing forward should still lead back to shore');
+  hold('KeyA', 24);
+  assert.ok(Math.cos(st.camYaw - st.yaw) < -.8, 'follow the turn toward shore');
+  assert.match(w.said.at(-1), /해변을 향했어요.*스틱/);
+  classList.contains = saved;
+}
 w.P.dispose(); assert.equal(w.shown.size, 0);
 console.log('visit-east-surf ok:', tri, 'triangles');

@@ -19,7 +19,7 @@ export function createVisit({ THREE }, scene) {
         const current = visitor(p.kit);
         for (let i = first; i < out.length; i++) {
           const q = out[i];
-          if (q.run) out[i] = { ...q, run: (...args) => current() && q.run(...args) };
+          if (q.run) out[i] = { ...q, placeId: p.id, run: (...args) => current() && q.run(...args) };
         }
       } catch (e) { out.length = first; fail(p, e); }
     }

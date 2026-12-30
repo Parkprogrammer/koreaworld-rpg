@@ -12,7 +12,28 @@ import { openGround } from './crowd.js';
 export function createSite(K, site) {
   const { THREE, G } = K, [ax, az] = site.at, day = createVisitDay(), night = { value: 0 }, nearby = [], solids = [], people = new Map();
   let job = null, T = null, phase = '', tick = 0, lastH = null, lastT = 0, lamp = null, dead = false, faulty = false;
+  let guide, direct;
   const S = {
+    // Only a deliberate activity jump gets the shortcut. The pass belongs
+    // to the arriving character and expires on walking away or travelling.
+    quick() {
+      const trip = G().st.activityTrip;
+      return !!(S.on && !dead && !S.ride && trip?.id === K.place.id && trip.close() && K.onFoot());
+    },
+    direct(fn) { direct = fn; },
+    guide(fn) { guide = fn; },
+    destination() {
+      if (!S.on || S.busy || S.ride || !K.onFoot()) return null;
+      if (guide) return guide();
+      // A seasonal site can move its gate with the actual bank. Ask the
+      // same offers that drive E, only while its trip is selected.
+      let target, best = Infinity;
+      site.offers(S, (x, z, r, icon, label, run, slots) => {
+        const d = Math.hypot(S.P.x - x, S.P.z - z);
+        if (d < best) { target = { x, z, r, label: K.L(label, slots) }; best = d; }
+      });
+      return target || null;
+    },
     // slow: true in one frame every half second, for whatever need not be asked each time
     K, THREE, G, on: false, slow: true, R: null, busy: null, ride: null, t: 0, far: 1e9, day: null, wet: false, wind: false, night, crowd: null, extra: [],
     /** hours of the clock that pass in a real second: 1/90 when one plays alone, 1/3600 together with others */
@@ -48,10 +69,11 @@ export function createSite(K, site) {
     // Lock the whole counter (including alternative prices) until the
     // ticket is issued or the ride starts. K.pay rechecks before debit.
     buy(counter, radius, won, available, issue) {
+      const trip = S.quick() && G().st.activityTrip;
       return S.act(async live => {
         const current = visitor(K), day = S.day.n;
         const valid = () => live() && current() && K.onFoot() && S.day.n === day && counter &&
-          Math.hypot(S.P.x - counter.x, S.P.z - counter.z) < radius && available();
+          (trip ? trip === G().st.activityTrip && S.quick() : Math.hypot(S.P.x - counter.x, S.P.z - counter.z) < radius) && available();
         if (!valid()) return;
         if (await K.pay(won, valid)) issue();
         else if (valid()) K.say('💸 돈이 모자랍니다');
@@ -65,7 +87,15 @@ export function createSite(K, site) {
   };
   const loaded = () => {
     const st = G().streamer, f = Math.floor, r = site.r; if (!st?.collider?.extra || !st.roadsOfChunk) return false;
-    for (let a = f((ax - r) / 500); a <= f((ax + r) / 500); a++) for (let b = f((az - r) / 500); b <= f((az + r) / 500); b++) if (st.roadsOfChunk(a, b, true) === null) return false;
+    for (let a = f((ax - r) / 500); a <= f((ax + r) / 500); a++) for (let b = f((az - r) / 500); b <= f((az + r) / 500); b++) {
+      if (st.roadsOfChunk(a, b, true) !== null) continue;
+      // Lite can keep a neighbour at mid detail after travel. Only an
+      // explicit arrival can use it, with local roads and terrain ready.
+      const trip = G().st.activityTrip, { x, z } = S.P;
+      if (!globalThis.__koopLean || trip?.id !== K.place.id || !trip.close() || !K.onFoot() ||
+        st.roadsOfChunk(f(x / 500), f(z / 500), true) === null || !st.groundReady?.(x, z) ||
+        !st.isChunkLoaded?.(a, b) || !st.groundReady?.(a * 500 + 250, b * 500 + 250)) return false;
+    }
     return st.collider.warmAt?.(ax, az, 3) !== false && (site.ready?.(S) ?? true);
   };
   function takeDown() {
@@ -84,10 +114,47 @@ export function createSite(K, site) {
     if (!S.on && !job && !faulty && S.far < site.seen && loaded()) { T = shapes(THREE); phase = site.phase?.(S) ?? ''; job = site.build(S, T); }
     if (S.far > site.seen * 1.2) takeDown();
   }
+  function collect(x, z, out) {
+    if (direct && S.quick()) {
+      const n = out.length, trip = G().st.activityTrip, day = S.day.n;
+      direct((icon, label, run, slots) => {
+        out.push({ kind: 'visit', x, z, d: 0, r: 1, low: -4, quick: true, icon, label: K.L(label, slots),
+          run: () => { if (trip === G().st.activityTrip && S.quick() && !S.busy && day === S.day.n) return run(); } });
+      });
+      if (out.length > n) return;
+    }
+    site.offers(S, (px, pz, r, icon, label, run, slots) => {
+      const d = Math.hypot(px - x, pz - z);
+      if (d < r) out.push({ kind: 'visit', x: px, z: pz, d, r, low: -2, icon, label: K.L(label, slots), run });
+    });
+  }
+  // E and tap share one prompt. Keep alternatives at one counter
+  // selectable, preserving the price shown at the moment of selection.
+  function choose(list) {
+    const current = visitor(K), day = S.day.n, trip = G().st.activityTrip;
+    return G().interact.show(K.L(site.choice || '활동 선택'), '', list.map(item => [item.icon + ' ' + item.label, null, () => {
+      if (!current() || !S.on || S.busy || S.ride || !K.onFoot() || day !== S.day.n || trip !== G().st.activityTrip) return;
+      const fresh = [];
+      collect(S.P.x, S.P.z, fresh);
+      const same = fresh.find(a => a.icon === item.icon && a.label === item.label && a.quick === item.quick &&
+        (a.quick || a.x === item.x && a.z === item.z));
+      return same?.run();
+    }]));
+  }
   return Object.assign(S, {
     near(x, z, out) {
       if (!S.on || !(K.onFoot() || S.ride)) return;
-      nearby.length = 0; site.offers(S, (px, pz, r, icon, label, run, slots) => { const d = Math.hypot(px - x, pz - z); if (d < r) nearby.push({ kind: 'visit', x: px, z: pz, d, r, low: -2, icon, label: K.L(label, slots), run }); });
+      nearby.length = 0;
+      collect(x, z, nearby);
+      if (nearby.length > 1 && !S.ride && G().interact?.show) {
+        for (let i = 0; i < nearby.length; i++) {
+          const a = nearby[i];
+          const list = nearby.filter(b => b.x === a.x && b.z === a.z);
+          if (list.length < 2) continue;
+          nearby[i] = { ...a, label: K.L(site.choice || '활동 선택'), run: () => choose(list) };
+          for (let j = nearby.length - 1; j > i; --j) if (list.includes(nearby[j])) nearby.splice(j, 1);
+        }
+      }
       out.push(...nearby);
     },
     step(dt) {

@@ -71,7 +71,7 @@ const load1 = id => () => CABLEWAYS.find(c => c[0] === 'cable-' + id)[4]();
   const Y = line('yeosu'), [x, z] = xz(...Y.ends[0].at), W = await visit('cable-yeosu', load1('yeosu'), ...Y.ends[0].at); W.set(2026, 12, 27, 12).run(2);
   assert.ok(W.mesh(), 'the line is built'); assert.ok(W.triangles() < 20000, W.triangles() + ' triangles'); assert.equal(W.shown.size, 1, 'one draw'); assert.equal(W.mesh().castShadow, false);
   const g = W.P.gate(0); assert.ok(Math.hypot(g.x - x, g.z - z) < 95 && !inBuilding(g.x, g.z)); W.go(g.x, g.z).run(.6);
-  let o = W.offers(); const buy = o.filter(e => e.label.includes('표 사기')); assert.equal(buy.length, 4); const won = W.won;
+  let o = W.offers(); assert.match(o[0].label, /표 사기/); const buy = o.filter(e => e.label.includes('표 사기')); assert.equal(buy.length, 4); const won = W.won;
   const charge = W.K.pay;
   W.K.pay = async (price, valid) => { await Promise.resolve(); return valid() && charge(price); };
   const pending = buy[0].run();
@@ -80,7 +80,7 @@ const load1 = id => () => CABLEWAYS.find(c => c[0] === 'cable-' + id)[4]();
   W.G.weather.mode = 'clear'; W.K.pay = charge;
   const glass = buy.find(e => e.label.includes('왕복') && e.label.includes('유리'));
   await Promise.all([glass.run(), buy[0].run()]); await buy[1].run(); assert.equal(won - W.won, 24000);
-  o = W.offers(); const go = o.find(e => e.label.includes('방면 타기')); assert.ok(go && go.label.includes('자산정류장') && go.label.includes('2')); go.run(); ride(W, 40); assert.ok(W.P.me, 'in a cabin'); assert.ok(isGlass(Y, W.P.me.i), 'with a glass floor'); assert.equal(W.P.tickets.now.left, 1);
+  o = W.offers(); const go = o.find(e => e.label.includes('방면 타기')); assert.equal(o[0], go); assert.ok(go && go.label.includes('자산정류장') && go.label.includes('2')); go.run(); ride(W, 40); assert.ok(W.P.me, 'in a cabin'); assert.ok(isGlass(Y, W.P.me.i), 'with a glass floor'); assert.equal(W.P.tickets.now.left, 1);
   assert.equal(W.G.st.airView != null, true, 'eyes in the cabin'); let high = 0; for (let i = 0; i < 24; i++) { ride(W, 10); high = Math.max(high, W.pos.y); } assert.ok(high > 24, `${high.toFixed(0)} m over the harbour`); assert.ok(W.said.some(s => s.includes('여수항')));
   ride(W, 120); assert.equal(W.P.me, null); const [ux, uz] = xz(...Y.ends[1].at); assert.ok(Math.hypot(W.pos.x - ux, W.pos.z - uz) < 95, 'at the other station'); assert.equal(W.G.st.airView, null); assert.ok(W.said.at(-1).includes('자산정류장'));
   // a gale: nobody boards, the cabins stand still, the ticket stays
@@ -97,4 +97,75 @@ const load1 = id => () => CABLEWAYS.find(c => c[0] === 'cable-' + id)[4]();
   let off = null; for (let i = 0; i < 400 && !off; i++) { ride(W, 1); off = W.offers().find(e => e.label.includes('내리기')); } assert.ok(off && off.label.includes('유달산'), 'a stop on the way'); off.run(); ride(W, 6); assert.equal(W.P.me, null); const [x, z] = xz(...M.ends[1].at); assert.ok(Math.hypot(W.pos.x - x, W.pos.z - z) < 95); assert.equal(W.P.tickets.now.left, 2); W.P.dispose();
 }
 for (const l of D.lines) { const W = await visit('cable-' + l.id, load1(l.id), ...l.ends.at(-1).at); W.set(2026, 10, 14, 12).run(3); assert.ok(W.mesh(), l.id); assert.ok(W.triangles() < 20000, `${l.id}: ${W.triangles()} triangles`); W.P.dispose(); }
+// An activity jump is north of the station, not at the physical booth.
+// A single fare selection includes the direction at Sacheon's middle stop.
+{
+  const W = await visit('cable-sacheon', load1('sacheon'), 34.93425, 128.0532);
+  W.set(2026, 12, 27, 12).run(2);
+  const g = W.P.gate(1), won = W.won, st = W.G.st, { x, z } = st.pos;
+  assert.deepEqual(W.P.destination(), { ...g, r: 5, label: '케이블카 승차권 선택' });
+  const trip = st.activityTrip = { id: 'cable-sacheon', close: () => Math.hypot(st.pos.x - x, st.pos.z - z) < 24 };
+  const fares = W.offers();
+  assert.ok(fares.every(o => o.quick && o.low === -4));
+  assert.equal(fares.length, W.P.tickets.kinds.length * 2);
+  assert.ok(fares.some(o => o.label.includes('각산정류장')));
+  const rideToIsland = fares.find(o => o.label.includes('초양정류장') && o.label.includes('12,000원'));
+  const charge = W.K.pay;
+  W.K.pay = async (price, valid) => { await Promise.resolve(); return valid() && charge(price); };
+  const pending = rideToIsland.run(); st.activityTrip = { ...trip }; await pending;
+  assert.equal(W.won, won); assert.ok(!W.P.tickets.now && !W.P.waiting && !st.seat);
+  W.G.weather.mode = 'wind'; await rideToIsland.run(); W.offers()[0].run();
+  assert.match(W.said.at(-1), /바람/); assert.equal(W.won, won);
+  W.G.weather.mode = 'clear';
+  let list;
+  W.G.interact = { show: (_title, _text, options) => { list = options; } };
+  assert.equal(W.offers().length, 1); W.offers()[0].run();
+  const choose = list.find(([label]) => label.includes(rideToIsland.label))[2];
+  W.P.T = W.P.cycle().phases.find(f => f.at === 1 && f.dir === -1).t0;
+  await Promise.all([choose(), choose()]);
+  assert.equal(won - W.won, 12000); assert.equal(W.P.me.start, 1); assert.equal(W.P.me.goal, 0);
+  assert.ok(st.seat && !W.P.destination() && !W.P.tickets.now);
+  W.P.dispose();
+}
+// A real cabin can be minutes away. Losing the shortcut cannot drag the
+// next body into that cabin or consume the previous visitor's ticket.
+{
+  const W = await visit('cable-daedunsan', load1('daedunsan'), 36.11704, 127.32978);
+  W.set(2026, 12, 27, 12).run(2);
+  const st = W.G.st, won = W.won;
+  st.activityTrip = { id: 'cable-daedunsan', close: () => true };
+  W.G.npc = { life: { n: { uuid: 'a' } } };
+  W.P.T = W.P.cycle().stand + 1;
+  await W.offers()[0].run();
+  assert.ok(W.P.waiting && !st.seat); assert.equal(W.P.tickets.now.left, 2);
+  W.offers()[0].run(); assert.ok(!W.P.waiting);
+  W.offers()[0].run(); assert.ok(W.P.waiting);
+  // A more detailed terrain height arrives while we wait for the cabin.
+  const old = W.P.O.sum, top = W.P.O.at[1], height = W.G.heightAt;
+  W.G.heightAt = (x, z) => height(x, z) + (Math.hypot(x - top.x, z - top.z) < 10 ? 4 : 0);
+  W.run(5);
+  assert.ok(W.P.O.sum > old && W.P.waiting, 'rebuilding the towers keeps this queue place');
+  W.G.npc.life.n.uuid = 'b'; W.P.T = 0; W.run(.6);
+  assert.ok(!W.P.waiting && !st.seat); assert.equal(W.P.tickets.now.left, 2);
+  W.G.npc.life.n.uuid = 'a'; W.offers()[0].run();
+  assert.ok(st.seat); assert.equal(W.P.tickets.now.left, 1); assert.equal(won - W.won, 16000);
+  W.P.dispose();
+}
+// A visit can wake on one side of the bay and still be waiting for its
+// first near road tile when we pick the app pin on the opposite shore.
+{
+  const near = read('streamer-shaders.json').ui.lods.low.nearR;
+  const local = w => (i, j) => Math.hypot(i * 500 + 250 - w.pos.x, j * 500 + 250 - w.pos.z) <= near ? [] : null;
+  const W = await visit('cable-yeosu', load1('yeosu'), ...line('yeosu').ends[1].at);
+  W.G.streamer.roadsOfChunk = local(W);
+  W.set(2026, 12, 27, 12).go(...xz(34.731, 127.7415)).run(1);
+  assert.ok(!W.P.on && W.P.needsRefresh?.(), 're-anchor at the selected station');
+  W.P.dispose();
+  const next = await visit('cable-yeosu', load1('yeosu'), 34.731, 127.7415);
+  next.G.streamer.roadsOfChunk = local(next);
+  next.G.st.activityTrip = { id: 'cable-yeosu', close: () => true };
+  next.set(2026, 12, 27, 12).run(2);
+  assert.ok(next.P.on && !next.P.needsRefresh() && next.offers()[0]?.quick);
+  next.P.dispose();
+}
 console.log(`cableways ok: ${D.lines.length} lines`);

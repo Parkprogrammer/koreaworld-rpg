@@ -1,5 +1,7 @@
 // Outdoor action picker. Each system still decides whether its action is in range
 // and handles activation. Never forward a delayed tap to a different target.
+import { visitor } from '../lib/visitor.js';
+
 const $ = id => document.getElementById(id);
 const local = s => globalThis.__i18n?.tr?.(s) ?? s;
 const active = el => el?.style.display === 'block' && !el.disabled;
@@ -36,9 +38,9 @@ export function nearbyActions(game, doc = document) {
   const c = game.interact?.current, person = game.npc?.nearest;
   if (active(city) && c) {
     // Subway, cab and crossing coordinates follow the player as they walk.
-    const target = c.s ?? c.L ?? (c.kind === 'taxi' || c.kind === 'down'
+    const target = c.quick ? game.st.activityTrip : c.s ?? c.L ?? (c.kind === 'taxi' || c.kind === 'down'
       ? c.kind : [c.kind, c.x, c.z, c.label].join('|'));
-    out.push({ id: 'city', target, d: c.d ?? 0,
+    out.push({ id: 'city', target, d: c.activity ? 0 : c.d ?? 0,
       icon: symbols[c.kind] || 'hand', text: caption(city), run: () => city.click() });
   }
   if (active(npc) && person) {
@@ -75,6 +77,7 @@ export function mountNearby(game) {
   const button = $('use-action'), more = $('use-more'), list = $('use-list');
   more.setAttribute('aria-label', local('다른 행동 보기'));
   let actions = [], timer, pressed, held = false, elapsed = 1, lastMode;
+  const context = { G: () => game };
   const walking = () => game.st.mode === 'walk' && !game.traffic?.riding &&
     !document.body.matches('.hm-in,.ci-inside');
   const blocked = () => game.map.bigOpen || game.subway?.modalOpen || game.cj?.busy ||
@@ -87,7 +90,7 @@ export function mountNearby(game) {
   };
   function activate(action) {
     close();
-    if (!walking() || blocked() || !action) return;
+    if (!walking() || blocked() || !action?.current()) { refresh(); return; }
     const match = nearbyActions(game).find(a => a.id === action.id && a.target === action.target && a.text === action.text);
     if (match) match.run();
     refresh();
@@ -118,11 +121,17 @@ export function mountNearby(game) {
     const outdoor = walking();
     document.body.classList.toggle('nearby-mode', outdoor);
     const next = !outdoor || blocked() ? [] : nearbyActions(game);
-    if (next.length === actions.length && next.every((a, i) => {
+    if (next.length === actions.length && (!actions.length || actions[0].current()) && next.every((a, i) => {
       const b = actions[i];
       return a.id === b.id && a.target === b.target && a.text === b.text;
     })) return;
     close();
+    // A second visitor can see the identical caption at the same counter.
+    // Keep the original owner on pointerdown and expanded list items.
+    if (next.length) {
+      const current = visitor(context);
+      for (const a of next) a.current = current;
+    }
     actions = next;
     root.hidden = !next.length;
     more.hidden = next.length < 2;
@@ -166,6 +175,9 @@ export function mountNearby(game) {
       if (!walking()) return false;
       if (blocked()) return true;
       if (game.streamer?.collider?.airport?.inside) refresh();
+      // Only accept the offer already shown. When the site loads between
+      // scans, show it first instead of acting on the earlier passer-by.
+      if (game.interact?.current?.activity && actions[0]?.id !== 'city') { refresh(); return true; }
       if (!actions.length) return false;
       activate(actions[0]);
       return true;

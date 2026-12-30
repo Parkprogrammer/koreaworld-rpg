@@ -46,10 +46,165 @@ for (const what of ['집라인', '서핑', '스카이다이빙', '패러글라�
   assert.equal(await goThing(g, '스키, 스노보드', ['용평', 37.6442, 128.6805], o), true); { const r = went.pop(); assert.deepEqual(r.slice(0, 2), ['용평', '스키, 스노보드']); }
   assert.equal(await goThing(g, 'x', ['', 'no-such-place'], o), false); }
 
+// A guide is local to one walk. Its own second move must survive the city
+// scan while landmarks stream, but not a new trip or a change of body.
+{
+  const { arrive, atLandmark } = await import('../public/ui/activity-arrival.js');
+  const { goThing } = await import('../public/ui/things-to-do.js');
+  const { xz } = await import('../public/visit/places.js');
+  const pos = { x: 0, z: 0 }, st = { pos, mode: 'walk' }, player = { uuid: 'mountain' };
+  let target = { label: '입구', x: 100, z: 0, r: 2 }, release, moves = 0;
+  const g = { st, npc: { life: { n: player } }, setMode(m) { st.mode = m; },
+    visit: { get: () => ({ destination: () => target }) },
+    teleport: async (x, z) => {
+      moves++; st.tpFrom = [pos.x, pos.z]; pos.x = x; pos.z = z;
+      await new Promise(r => { release = r; });
+    } };
+  const t = arrive(g, 'trial', '입구', pos), first = t.select([]);
+  assert.equal(t.waypoint.x, 100);
+  target.x += 5;
+  await first.run();
+  assert.equal(moves, 0, 'a changed entrance invalidates its old button');
+  const move = t.select([]), pending = move.run();
+  assert.equal(t.select([]), undefined);
+  assert.equal(t.waypoint, null);
+  await move.run();
+  assert.equal(moves, 1);
+  release(); await pending;
+  const second = st.activityTrip;
+  assert.notEqual(second, t); assert.ok(second.close());
+  const local = { d: 1, r: 2, label: '입구', placeId: 'trial' };
+  assert.equal(second.select([local]), local);
+  pos.x += 29; second.select([]);
+  pos.x -= 29;
+  assert.equal(st.activityTrip, null, 'walking away gives the controls back');
+  assert.equal(second.close(), false);
+  const search = st.tpFrom;
+  assert.equal(atLandmark(g, '죽도해변', search, xz), undefined);
+  [pos.x, pos.z] = xz(37.97562, 128.75956);
+  assert.equal(atLandmark(g, '죽도해변', [], xz), undefined);
+  assert.equal(atLandmark(g, '죽도해변', search, xz)?.id, 'surf');
+  player.uuid = 'field';
+  assert.equal(st.activityTrip.close(), false);
+  st.activityTrip.select([]);
+  assert.equal(st.activityTrip, null);
+  const jump = () => goThing(g, '집라인', ['', 'zip']);
+  st.mode = 'fly';
+  g.ensureSearch = async () => ({ visit: () => ({ ok: false, cancelled: true }) });
+  assert.equal(await jump(), false);
+  assert.equal(st.mode, 'fly');
+  let finish;
+  g.ensureSearch = () => new Promise(done => { finish = done; });
+  const old = jump(); await new Promise(resolve => setImmediate(resolve));
+  player.uuid = 'river';
+  finish({ visit() { throw Error('wrong citizen'); } });
+  assert.equal(await old, false);
+  assert.equal(st.mode, 'fly');
+  assert.equal(st.activityTrip, null);
+}
+
+// Search loads only on demand. Changing one's mind while it loads must
+// not take the player away from a new seat or a different choice.
+{
+  const { interruptVisitors } = await import('../public/lib/visitor.js');
+  const { goThing } = await import('../public/ui/things-to-do.js');
+  for (const next of ['train', 'seat', 'shop']) {
+    const st = { mode: 'walk', pos: { x: 0, z: 0 } }, log = [];
+    const search = { openModal: q => log.push(q), visit: row => log.push(row[0]) };
+    let release;
+    const g = { st, ensureSearch: () => new Promise(resolve => { release = resolve; }) };
+    const old = goThing(g, '승마', ['', 'horse']);
+    await new Promise(resolve => setImmediate(resolve));
+    if (next === 'train') interruptVisitors(st);
+    if (next === 'seat') st.seat = () => true;
+    if (next === 'shop') {
+      g.ensureSearch = async () => search;
+      assert.equal(await goThing(g, '볼링', ['볼링장', '?']), true);
+    }
+    release(search);
+    assert.equal(await old, false);
+    assert.deepEqual(log, next === 'shop' ? ['볼링장'] : []);
+  }
+}
+
+// Reuse the regular launch action once, even with a second tap.
+{
+  const { goThing } = await import('../public/ui/things-to-do.js');
+  const spot = activities.find(([what]) => what === '로켓 발사와 우주 비행');
+  const pos = {}, st = { mode: 'walk', pos };
+  const g = { st, ensureSearch: async () => ({ visit: r => { [pos.x, pos.z] = r.slice(3,5); } }) };
+  let launches = 0;
+  globalThis.__spaceGo = () => { launches++; };
+  try {
+    assert.ok(await goThing(g, spot[0], spot[2][0]));
+    const launch = st.activityTrip.select([]);
+    assert.equal(launch.label, '나로호 타기');
+    assert.equal(launches, 0);
+    launch.run(); launch.run();
+    assert.equal(launches, 1);
+  } finally { delete globalThis.__spaceGo; }
+}
+
+// A shop button keeps the actual floor and activity through map preview.
+// Opening a different search, walking away or changing citizens releases it.
+{
+  const { goThing } = await import('../public/ui/things-to-do.js');
+  for (const [label, kind, name] of [['노래방','kara','코인노래연습장'], ['헬스장','gym','동네휘트니스'],
+    ['PC방','pc','동네PC방'], ['볼링장','bowl','볼링센터']]) {
+    const sign = [20, 7, 6.4, name, 4, 0, 1, 2], signs = [[20, 7, 3, '카페', 0, 0, 1, 1], sign];
+    const st = { mode: 'fly', pos: { x: 0, z: 0 } }, n = { uuid: 'one' };
+    let places;
+    const g = { st, npc: { life: { n } }, setMode: mode => { st.mode = mode; },
+      interact: { activityShop: k => s => k === kind && s === name },
+      streamer: { root: { children: [{ children: [{ userData: { signInfo: signs } }] }] },
+        collider: { hits: p => p.z < 9 } }, surfaceAt: () => 0, coverAt: () => 0,
+      ensureSearch: async () => ({ openModal(q, pick, app) { assert.equal(q, label); assert(!pick); places = app; } }) };
+    assert(await goThing(g, label, [label, '?']));
+    const [row] = places.rows([]);
+    assert.deepEqual(row.slice(3), [20, 9.5], 'the first two points are obstructed');
+    assert.equal(await places.move(row, async () => false), false);
+    assert.equal(st.mode, 'fly', 'cancelled jump restores flight');
+    await places.move(row, async (x,z) => { st.pos = { x, z }; st.tpFrom = []; });
+    assert.equal(st.mode, 'walk');
+    const door = { kind: 'shop', name, sk: kind === 'bowl' ? 'sport' : kind, x: 20, z: 7, d: 2.5, r: 5, signY: 6.4 };
+    const out = [{ kind: 'taxi', d: .1 }, { ...door, signY: 3 }, { ...door, x: 21 }, door];
+    assert.equal(st.activityTrip.select(out), door);
+    assert(!st.activityTrip.select(out.slice(0, -1)), 'no substitution on a different floor');
+    if (kind === 'pc') n.uuid = 'other';
+    else st.pos.z -= 1;
+    assert(!st.activityTrip.select(out));
+    assert.equal(st.activityTrip, null);
+  }
+}
+
 // ---- a ride: holds the player, follows its own path, and lets go on a jump
 { const pos = { x: 0, y: 3, z: 0, set(x, y, z) { pos.x = x; pos.y = y; pos.z = z; } }, st = { pos, mode: 'walk', yaw: 0 }, G = { st, keys: new Set() }, S = { G: () => G, ride: null }; let left = 0;
   const r = startRide(S, { free: Infinity, place(dt, o) { o.x += 10 * dt; return true; }, leave(o) { left++; pos.set(-5, 3, -5); } });
   assert.ok(r && st.seat && st.seat.jump); for (let i = 0; i < 20; i++) assert.equal(st.seat(.05), true); assert.ok(Math.abs(pos.x - 10) < 1e-9);
   pos.set(5000, 12, -300); assert.equal(st.seat(.05), false); assert.equal(st.seat, null); assert.equal(S.ride, null); assert.equal(left, 1);
   assert.deepEqual([pos.x, pos.y, pos.z], [5000, 12, -300], 'stays where the jump put them'); }
+// Short jumps and new citizens are still interruptions. Teardown can
+// happen either in the walking loop or in the unload before that loop.
+for (const reason of ['travel', 'citizen']) {
+  const pos = { x: 0, y: 3, z: 0, set(x, y, z) { Object.assign(this, { x, y, z }); } };
+  const st = { pos, mode: 'walk', yaw: 0, camYaw: 0, camPitch: .2, tpFrom: [] };
+  const body = { uuid: 'first' }, game = { st, npc: () => ({ life: { n: body } }) }, S = { G: () => game };
+  const ends = [];
+  const ride = startRide(S, {
+    place(dt, o) { o.x += 1; },
+    leave(o, interrupted) { ends.push(interrupted); pos.set(-5, 3, -5); st.yaw = st.camYaw = st.camPitch = -1; },
+  });
+  assert.ok(st.seat(.05));
+  pos.set(2, 7, 3); st.yaw = 1; st.camYaw = 2;
+  if (reason === 'travel') { st.tpFrom = []; assert.equal(st.seat(.05), false); }
+  else { body.uuid = 'second'; ride.stop(); }
+  ride.stop();
+  assert.equal(S.ride, null); assert.equal(st.seat, null);
+  assert.deepEqual(ends, [true]);
+  assert.deepEqual([pos.x, pos.y, pos.z, st.yaw, st.camYaw, st.camPitch], [2, 7, 3, 1, 2, .2]);
+  // A completed ride may itself write a distant endpoint. Keep the normal exit.
+  startRide(S, { place(dt, o) { o.x = 300; return false; }, leave(o, cut) { ends.push(cut); pos.x = o.x; } });
+  assert.equal(st.seat(.05), false); assert.equal(pos.x, 300);
+  assert.deepEqual(ends, [true, false]);
+}
 console.log('things-jump ok:', rows, 'rows,', n, 'places');

@@ -186,7 +186,8 @@ function nearTick() {
   if (mode || !G.st) return;
   const [x, z] = naroXZ(), d = M.hypot(G.st.pos.x - x, G.st.pos.z - z);
   if (d < 2600) { if (!pad && (d > 900 || findSite())) { if (site) buildPad(); } else if (pad) placePad(); } else if (d > 4200 && pad) dropPad();
-  if (d < 450 && pad) { const b = el('sp-btn', '🚀 나로호 타기<small>Shift+L</small>', 'button'); b.onclick = () => go(); } else rmEl('sp-btn');
+  const trip = G.st.activityTrip;
+  if (d < 450 && pad && !(trip?.id === 'naro' && typeof globalThis.__spaceGo === 'function' && trip.close())) { const b = el('sp-btn', '🚀 나로호 타기<small>Shift+L</small>', 'button'); b.onclick = () => go(); } else rmEl('sp-btn');
 }
 
 // ---------- 입력 ----------

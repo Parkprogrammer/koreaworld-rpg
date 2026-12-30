@@ -1,0 +1,160 @@
+// The real activity app, local site registration, E prompt and touch/F control.
+// Calibration fixture for the river. The terrain and real land-cover cases
+// are checked separately by visit-east2.mjs.
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+export const views = { pc: [1280, 720, false], mobile: [390, 844, true] };
+
+async function boot({ touch, lang }) {
+  const THREE = await import('/three.module.js');
+  const [{ createPhone }, { createCityInteract }, { createVisit }, { mountNearby }] = await Promise.all([
+    import('/phone/phone.js'), import('/interact/city-interact.js'), import('/visit/index.js'), import('/ui/nearby.js')
+  ]);
+  if (touch) document.body.classList.add('mb-touch', 'mb-port');
+  window.__god = { s: { gift: true }, sv() {} };
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1.6, .1, 5000);
+  const pos = new THREE.Vector3(0, 0, 0), person = new THREE.Group(), velVec = new THREE.Vector3();
+  const st = { pos, mode: 'walk', yaw: 0, camYaw: 0, camPitch: 0, onGround: true, walkPhase: 0 };
+  const toLL = (x,z) => [37.5665 - z / 110950, 126.978 + x / 88237.38];
+  const toXZ = (lat,lon) => [(lon - 126.978)*88237.38, (37.5665 - lat)*110950];
+  const coverAt = (x,z) => Math.abs(x - 64670) < 36 && Math.abs(z + 59745) < 95 ? 3 : 0;
+  const ground = (x,z) => coverAt(x,z) === 3 ? 0 : 3;
+  const wallet = window.wallet = { state: { won: 100000 }, stats() { return this.state; },
+    addWon(n) { if (this.state.won + n < 0) return false; this.state.won += n; return true; } };
+  const teleport = async (x,z) => { st.tpFrom = [pos.x, pos.z]; pos.set(x, ground(x,z), z); return true; };
+  const empty = () => null, toast = text => window.lastMessage = text;
+  const coll = { extra: [], kindAt: () => 0, hits: () => false, warmAt: () => true, roofAt: empty, roadAt: empty };
+  const streamer = { collider: coll, roadsOfChunk: () => [], nearestRoad: empty };
+  const G = window.__game = { THREE, scene, camera, streamer, coll, st, velVec, toast, teleport, toLL, toXZ, keys: new Set(),
+    map: {}, env: {}, heightAt: ground, surfaceAt: ground, coverAt, getPerson: () => person,
+    manifest: { origin: { lat: 37.5665, lon: 126.978, kx: 88237.38, kz: 110950 } },
+    renderer: { domElement: document.createElement('canvas') }, landmarks: { entries: [] },
+    clockH: () => 13, ensureQuests: async () => wallet, weather: { mode: 'clear' },
+    ensureSearch: async () => ({ visit: async row => { await teleport(row[3], row[4]); return { ok: true }; } }) };
+  G.interact = await createCityInteract({ ...G, traffic: empty, subway: empty, avatar: empty, npc: empty, weather: () => G.weather, quests: G.ensureQuests, guAt: empty });
+  const near = mountNearby(G);
+  window.useNearby = () => near.use();
+  createVisit({ THREE }, scene);
+  window.step = (n = 1) => {
+    for (let i = 0; i < n; i++) {
+      st.seat?.(.05);
+      scene.userData.nearby.step(.05, pos);
+      G.interact.update(.05);
+      near.update(.05);
+    }
+  };
+  if (lang === 'en') { await import('/i18n/i18n.js'); await window.__i18n.enable(); }
+  window.phone = await createPhone({ G, THREE, toast });
+  phone.toggle(true);
+}
+
+export async function run({ page, device, side = 'after', url = 'http://localhost/', capture, lang = 'ko' }) {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const touch = device === 'mobile', before = side === 'before';
+  const index = readFileSync('index.html', 'utf8');
+  const colors = index.match(/:root\s*\{[^}]*--ink-2:[^}]*\}/)?.[0] || '';
+  const fixture = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>${colors}body{margin:0;background:#18202b}*{box-sizing:border-box}</style>
+    <body class="explore"><div id="ph"></div>`;
+  const three = new URL(import.meta.resolve('three'));
+  await page.route('**/*', route => {
+    const { origin, pathname } = new URL(route.request().url());
+    if (origin !== new URL(url).origin) return route.abort();
+    if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: fixture });
+    if (pathname === '/three.module.js' || pathname === '/three.core.js')
+      return route.fulfill({ path: fileURLToPath(new URL(pathname.slice(1), three)) });
+    const path = resolve('public', '.' + pathname);
+    if (!path.startsWith(resolve('public') + sep) || !existsSync(path)) return route.fulfill({ status: 404, body: '' });
+    return route.fulfill({ path });
+  });
+  await page.goto(url);
+  for (const path of ['src/ui/ui.css', 'src/mobile-touch.css', 'src/ui/exploration.css']) await page.addStyleTag({ path });
+  await page.clock.setFixedTime(new Date('2027-07-03T04:00:00Z'));
+  await page.evaluate(boot, { touch, lang });
+  const press = locator => touch ? locator.tap() : locator.click();
+  await press(page.locator('[data-app="play"]'));
+  const row = page.getByText(lang === 'en' ? /^Ice fishing$/i : '얼음낚시', { exact: true }).first();
+  await row.waitFor();
+  if (!before) {
+    const help = await page.locator('#ph').innerText();
+    assert.match(help, lang === 'ko' ? /동작과 요금/ : /action and any fee/);
+    assert.match(help, touch ? lang === 'en' ? /hand on the right/ : /오른쪽 손 모양/ : /press F|F 키/);
+  }
+  await row.scrollIntoViewIfNeeded();
+  await capture?.('activity-list', '#ph');
+  await press(row);
+  await page.waitForFunction(() => __game.st.pos.x > 64000);
+  await page.evaluate(() => step(25));
+  await page.waitForFunction(() => !!__game.visit?.get('icefish'));
+  await page.evaluate(() => step(80));
+  const snapshot = () => page.evaluate(() => {
+    const site = __game.visit.get('icefish');
+    return [site?.on, __game.interact.current?.label, site?.hole?.state, wallet.state.won, !!__game.st.seat];
+  });
+  const entry = await snapshot();
+  if (capture) console.log(device, lang, side, entry);
+  await capture?.('ice-start', '#explore-use', { allowMissing: true });
+  if (before) return;
+  assert.equal(entry[0], true);
+  assert.equal(entry[3], 100000);
+  assert.match(entry[1], lang === 'ko' ? /얼음낚시 연습 시작 \(무료\)/ : /ice fishing \(free\)/i);
+  const action = page.locator('#use-action');
+  if (touch) await press(action);
+  else assert.equal(await page.evaluate(() => useNearby()), true);
+  await page.evaluate(() => step(8));
+  assert.equal((await snapshot())[2], 'skim');
+  for (let i = 0; i < 3; i++) { await press(action); await page.evaluate(() => step(6)); }
+  await page.evaluate(() => step(45));
+  const waiting = await snapshot();
+  assert.deepEqual(waiting.slice(2), ['wait', 100000, true]);
+  await page.evaluate(() => { __game.keys.add('KeyW'); step(10); __game.keys.clear(); });
+  assert.equal((await snapshot())[4], false);
+  // A day ticket from the selected gate takes the same visitor all the
+  // way into the room. They can leave and go back in on the same ticket.
+  if (touch && !capture) {
+    await page.evaluate(async () => {
+      const { createCaves } = await import('/caves/index.js');
+      const g = window.__game;
+      createCaves(g, g.scene);
+      phone.toggle(true);
+    });
+    if (!await page.getByText('환선굴', { exact: true }).isVisible()) await press(page.locator('[data-app="play"]'));
+    await press(page.getByText('환선굴', { exact: true }).first());
+    await page.waitForFunction(() => __game.st.activityTrip?.name === '환선굴');
+    await page.evaluate(() => step(24));
+    await page.waitForFunction(() => !!__game.scene.userData.caves.get('hwanseon')?.it);
+    await page.evaluate(() => step(18));
+    assert.match((await snapshot())[1], /환선굴 바로 입장 .*4,500원/);
+    assert.equal((await snapshot())[3], 100000);
+    for (let i = 0; i < 2; i++) {
+      await press(action);
+      await page.waitForFunction(() => __game.st.home?.active && !!__game.st.seat);
+      assert.equal((await snapshot())[3], 95500);
+      await page.evaluate(() => step(12));
+      assert.match((await snapshot())[1], /밖으로 나가기/);
+      await press(page.locator('#cv-ui button').filter({ hasText: '밖으로 나가기' }));
+      await page.waitForFunction(() => !__game.st.home && !__game.st.seat);
+      await page.evaluate(() => step(8));
+      assert.equal((await snapshot())[1], '환선굴에 들어가기');
+    }
+  }
+  assert.deepEqual(errors, []);
+}
+async function main() {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  try {
+    for (const [device,[width,height,touch]] of Object.entries(views)) {
+      const page = await browser.newPage({ viewport:{ width, height }, isMobile:touch, hasTouch:touch });
+      page.setDefaultTimeout(25000);
+      await run({ page, device, lang: touch ? 'ko' : 'en' });
+      await page.close();
+    }
+  } finally { await browser.close(); }
+  console.log('[PASS] Activity app, ice fishing seat and two cave visits on one ticket');
+}
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) await main();

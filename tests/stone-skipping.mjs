@@ -77,6 +77,96 @@ assert.equal(cd.skipNow(px, pz - 40), null);
 const card = cd.skipCard();
 assert.equal(card.title, '🏆 물수제비 (최고 10번)'); assert.equal(card.got, true); assert.ok(card.desc.includes('<small>최고 10번</small>'), card.desc);
 
+// 2b. Drive the existing actor layer and a scaled, turned hand, without a WebGL context.
+{
+  const THREE = await import('three'), { createActor } = await import('../public/people/gestures.js');
+  const host = new THREE.Group(), index = new THREE.Bone(), thumb = new THREE.Bone();
+  host.position.set(px, .5, pz); host.rotation.y = -.43; host.scale.setScalar(.84);
+  index.name = 'Index4R'; thumb.name = 'Thumb3R'; host.add(index, thumb);
+  index.position.set(-.42, 1.32, -.2); thumb.position.set(-.45, 1.29, -.19);
+  const frames = new Map(), scene = new THREE.Scene();
+  let id = 0, target, waterQueries = 0;
+  globalThis.requestAnimationFrame = f => (frames.set(++id, f), id);
+  globalThis.cancelAnimationFrame = i => frames.delete(i);
+  Object.assign(G, { THREE, scene, getPerson: () => host, velVec: new THREE.Vector3(),
+    swim: { waterAt() { waterQueries++; return { S: .25 }; } }, hands: { look: p => { target = p; } } });
+  function step(ms) {
+    T += ms;
+    const job = G.st.doing, pose = { scale: .84, w: 1, joint: () => [.10, .09, 0], foot() {}, spine(...v) { this.turn = v[1]; }, hips(...v) { this.shift = v[0]; },
+      hand(s, v) { this[s] = v; }, shoulders() {}, head() {}, fingers(s, name, weight) { this.open = weight; } };
+    if (job?.arg?.poseRide) {
+      const actor = createActor();
+      actor.start(job.do, { arg: job.arg, seconds: 1e9 });
+      actor.step(.4)[0].run(pose);
+    }
+    const active = [...frames.values()]; frames.clear(); active.forEach(f => f());
+    return pose;
+  }
+  const clean = () => { assert.equal(scene.children.length, 0); assert.equal(frames.size, 0); };
+  const pinch = () => index.getWorldPosition(new THREE.Vector3()).lerp(thumb.getWorldPosition(new THREE.Vector3()), .35);
+  cd.checkSkip(px, pz); clean();
+  T += 5000; assert.ok(cd.skipNow().wind); assert.equal(G.st.doing.over, true);
+  const stone = scene.getObjectByName('journey-skip-stone'), load = step(600);
+  assert.ok(target.z > pz && load.shift < 0 && load.turn < 0 && load.R.off[2] < 0 && load.L.off[2] > 0);
+  assert.ok(stone.position.distanceTo(pinch()) < 1e-7);
+  Math.random = () => 0; const result = cd.skipNow(); Math.random = R0;
+  assert.equal(result.n, 10); assert.equal(paid.length, 1, 'score and reward are independent of the visual');
+  index.position.z = .22; step(200);
+  assert.equal(waterQueries, 0); assert.ok(stone.position.distanceTo(pinch()) < 1e-7);
+  index.position.z = .31; thumb.position.z = .32;
+  const release = step(20), origin = pinch();
+  assert.ok(release.shift > 0 && release.turn > 0 && release.R.off[2] > 0 && !release.open);
+  assert.ok(stone.position.distanceTo(origin) < 1e-7, 'launch from this frame of the scaled skeleton');
+  const rings = scene.getObjectByName('journey-skip-ripples');
+  assert.equal(rings.instanceMatrix.count, result.n + 1);
+  const follow = step(160);
+  assert.ok(follow.R.off[0] < 0 && follow.open > .95 && stone.position.z > origin.z);
+  step(215); assert.equal(rings.count, 1); assert.equal(G.st.doing, null, 'locomotion resumes during skips');
+  let disposed = 0;
+  for (const item of [stone.geometry, stone.material, rings.geometry, rings.material]) item.addEventListener('dispose', () => disposed++);
+  step(4200); clean(); assert.equal(disposed, 4); assert.equal(waterQueries, 1);
+
+  cd.skipNow(); const other = G.st.doing = { do: 'reach' }; step(20); clean();
+  assert.equal(G.st.doing, other, 'do not clear a replacement action');
+  T += 6100; cd.skipNow(); assert.equal(G.st.doing, other); clean();
+  G.st.doing = null; T += 6100; cd.skipNow(); G.velVec.x = 2; step(25); clean();
+  assert.equal(G.st.doing, null);
+  G.velVec.x = 0; T += 6100; cd.skipNow(); step(6100); clean();
+  cd.skipNow(); G.st.mode = 'drive'; cd.checkSkip(px, pz); clean(); assert.equal(G.st.doing, null);
+  G.st.mode = 'walk';
+  // A target that moves forward does not mean the pebble actually leaves
+  // along the hand's tangent. Check the last centimetres on the real rigs.
+  const { personDouble, rigs } = await import('./helpers/person-double.mjs');
+  const { createSkipThrow } = await import('../public/journey/skip-throw.js');
+  for (const rig of Object.keys(rigs)) {
+    const body = personDouble({ body: rig === 'woman' ? 'f' : 'm' }, { rig });
+    const cast = createSkipThrow({ ...G, getPerson: () => body.obj, swim: null });
+    const ray = { dx: 0, dz: 6 }, pos = name => body.joints[name].getWorldPosition(new THREE.Vector3());
+    body.obj.position.set(px, 0, pz);
+    cast.press(ray, { wind: true }, T);
+    const job = G.st.doing, pebble = scene.getObjectByName('journey-skip-stone');
+    assert.equal(pebble.visible, false, 'do not draw a pebble inside a pocket');
+    body.acts.start(job.do, { arg: job.arg, seconds: 1e9 });
+    const tick = ms => {
+      T += ms; body.step(ms / 1000);
+      const active = [...frames.values()]; frames.clear(); active.forEach(f => f());
+      return pebble.position.clone();
+    };
+    tick(20); assert.equal(pebble.visible, false);
+    tick(140); assert.ok(pebble.visible, 'the hand draws the pebble during windup');
+    tick(220); tick(220);
+    assert.ok(pos('Foot.L').z > pos('Foot.R').z + .1, 'brace on the lead foot');
+    cast.press(ray, { n: 5, pw: 1 }, T);
+    const before = tick(200), release = tick(10);
+    const grip = pos('Index4.R').lerp(pos('Thumb3.R'), .35);
+    assert.ok(release.distanceTo(grip) < 1e-6, 'follow the real pinch through release');
+    const after = tick(10), angle = release.clone().sub(before).angleTo(after.sub(release));
+    assert.ok(angle < Math.PI / 9, rig + ': no abrupt turn on release');
+    cast.cancel(); body.dispose(); clean();
+  }
+  delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame;
+}
+
 // 3. 연결
 const cdSrc = rd('public/journey/city-discovery.js'), qs = rd('public/quests/quests.js');
 assert.ok(cdSrc.includes('safe.checkFestPins(G.st.pos.x, G.st.pos.z); safe.checkSkip(G.st.pos.x, G.st.pos.z);'));

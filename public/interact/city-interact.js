@@ -599,9 +599,16 @@ export async function createCityInteract(g) {
     // walking pair only takes priority when both are safely at that door.
     const walker = !inside && cur?.kind === 'shop' && g.npc()?.life?.lastWalk;
     const doorStop = walker && !walker.entered && walker.shop;
-    const pair = doorStop && out.find(c => c.kind === 'shop' && c.name === doorStop.name &&
+    let pair = doorStop && out.find(c => c.kind === 'shop' && c.name === doorStop.name &&
       c.x === doorStop.x && c.z === doorStop.z && c.d <= c.r && g.npc()?.takeCompanion?.(c,true));
     if (pair) cur = pair;
+    if (st.activityTrip && !inside && !open && !seatAt) {
+      try {
+        const action = st.activityTrip.select(out);
+        if (action) { if (pair !== action) pair = null; cur = action; cur.activity = true; }
+      }
+      catch (err) { st.activityTrip = null; console.warn('[activity]', err); }
+    }
     if (cur && (!held || held.c !== cur || keep)) held = { c: cur, t: cur === held?.c ? held.t : now, x: p.x, y: p.y, z: p.z }; else if (!cur) held = null;
     if (keep) held.t = now;
     // 걷는 NPC가 바로 옆이면 낮은 우선순위(택시,보행자 버튼)는 NPC 대화에 양보
@@ -1916,6 +1923,12 @@ export async function createCityInteract(g) {
   return {
     metroQuote, metroRun, metroEnter, metroExit, railTell, busQuote, busEnter, metroHour:hourNow,
     register: p => providers.push(p), show,
+    // The activities app must agree with the first matching sign rule and the actual menu.
+    activityShop(kind) {
+      const key = kind === 'bowl' ? 'sport' : kind, rule = shopRe.find(r => r[0] === key);
+      return rule && (name => rule[1].test(name) && shopRe.find(r => !r[1] || r[1].test(name)) === rule &&
+        subKind(key, J, name) === kind);
+    },
     mealStops(x,z) {
       const out = [];
       shopNear(x,z,out,false,true);

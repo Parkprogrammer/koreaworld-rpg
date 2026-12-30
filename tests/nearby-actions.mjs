@@ -1,7 +1,8 @@
 // Validate the outdoor actions independently of WebGL and OS touch synthesis.
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { nearbyActions } from '../public/ui/nearby.js';
+import { interruptVisitors } from '../public/lib/visitor.js';
+import { mountNearby, nearbyActions } from '../public/ui/nearby.js';
 
 const calls = [], station = { labelName: 'Central' }, pos = new Vector3();
 const game = {
@@ -42,6 +43,13 @@ game.npc.nearest = { x: 1, z: 0 };
 const npc = prompt('npc-prompt', 'Mina');
 npc.childNodes.push({ classList: { contains: key => key === 'np-sub' }, textContent: 'Artist' });
 assert.deepEqual(read().map(a => a.text), ['Mina', '차 타기']);
+// F and tap must honour the chosen activity, even with a nearer pedestrian.
+city.style.display = 'block';
+game.interact.current = { kind: 'visit', x: 1.5, z: 0, d: 1.5, activity: true };
+assert.equal(read()[0].id, 'city');
+game.interact.current.activity = false;
+assert.equal(read()[0].id, 'npc');
+city.style.display = 'none';
 read()[1].run();
 assert.equal(calls.at(-1), 'own');
 const car = prompt('cj-prompt', 'F  Enter car');
@@ -56,4 +64,38 @@ assert.equal(calls.at(-1), 'cj-prompt');
 car.style.display = 'none';
 game.cj.busy = true;
 assert.deepEqual(read().map(a => a.id), ['npc']);
+// Hold a finger down across a re-scan of the same counter, or press
+// F just as a free practice session changes to a paid opening.
+{
+  const el = () => ({ classList: { toggle() {} }, style: { setProperty() {} }, dataset: {},
+    append() {}, matches: () => false, querySelector: () => ({}), setAttribute() {} });
+  const nodes = { 'use-action': el(), 'use-list': el(), 'use-more': el() };
+  const button = nodes['use-action'], sign = { ...city, style: { display: 'block' } };
+  globalThis.window = { addEventListener() {} };
+  globalThis.document = { body: el(), createElement: el, addEventListener() {},
+    getElementById: k => nodes[k], querySelector: k => k === '.ci-prompt' ? sign : null };
+  const st = { pos, mode: 'walk' }, person = { uuid: 'first' };
+  const g = { st, interact: {}, map: {}, npc: { life: { n: person } } };
+  let paid = 0;
+  function offer(free) {
+    const label = free ? 'Practice' : '25,000';
+    sign.childNodes = [{ textContent: label }];
+    sign.click = () => { if (!free) paid++; };
+    g.interact.current = { kind: 'visit', x: 0, z: 0, label, activity: true };
+  }
+  offer(true);
+  const hud = mountNearby(g);
+  offer(false);
+  assert.ok(hud.use());
+  assert.equal(paid, 0, 'F cannot accept a price that was not visible');
+  assert.equal(button.title, '25,000');
+  for (const interrupt of [() => { person.uuid = 'next'; }, () => { st.tpFrom = []; }, () => interruptVisitors(st)]) {
+    button.onpointerdown({ button: 0 });
+    interrupt();
+    offer(false); hud.update(.15); button.onpointerup(); button.onclick({ detail: 1 });
+    assert.equal(paid, 0, 'the new visitor did not press the button');
+  }
+  assert.ok(hud.use());
+  assert.equal(paid, 1, 'fresh input works on the new visit');
+}
 console.log('[PASS] Nearby actions, station options, priority and delayed activation');

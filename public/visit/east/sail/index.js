@@ -7,6 +7,7 @@ import * as R from './plan.js';
 import { hull, sail, rudder, vane, pontoon, flag, mark, rigged, crewAt, boomCode } from './build.js';
 import { board } from '../para/build.js';
 import { createSite } from '../site.js';
+import { visitor } from '../../../lib/visitor.js';
 import { startRide } from '../ride.js';
 import { sound } from '../sound.js';
 
@@ -16,6 +17,7 @@ const POINT = ['바람 정면 (돛이 펄럭임)', '클로즈 홀드', '빔 리�
 
 export async function create(K) {
   const { G } = K, at = K.xz(...R.SITE.at), name = R.SITE.name, down = k => k.some(c => G().keys?.has(c)), wet = (x, z) => G().coverAt(x, z) === 3, F = { x: 0, z: 0, ox: 0, oz: 1, yaw: 0, y: 0 }, wind = { x: 0, z: 0, speed: 0 }, marks = [];
+  const radius = 3, info = '딩기 요트 안내 보기', ticket = '딩기 요트 빌려 나가기 ({won}원)', price = { won: R.PRICE.toLocaleString('en-US') };
   let spot = null, me = null, gauge = null, shown = 0, told = -99, lean = 0, base = [4, 200];
   const world = (u, v) => [F.x + F.ox * u - F.oz * v, F.z + F.oz * u + F.ox * v], sea = (x, z) => G().heightAt(x, z);
   /** where the water lies from the slip, the waterline before it, and marks out on open water */
@@ -45,22 +47,44 @@ export async function create(K) {
       if (me) show(dt);
     },
     offers(S, offer) {
-      if (!spot) return; const [hx, hz] = world(LONG + 6, 0);
-      if (me) { const b = me.b; if (hypot(b.x - hx, b.z - hz) < 30 && abs(b.u) < 2) offer(S.P.x, S.P.z, 3, '🛟', '폰툰에 대고 내리기', () => me?.ride.stop()); return; }
-      offer(spot.x, spot.z, 3, '⛵', '딩기 요트 안내 보기', about); offer(spot.x, spot.z, 3, '🎫', '딩기 요트 빌려 나가기 ({won}원)', go, { won: R.PRICE.toLocaleString('en-US') });
+      if (me) {
+        const aboard = me;
+        if (canDock(aboard)) offer(S.P.x, S.P.z, 3, '🛟', '폰툰에 대고 내리기', () => { if (canDock(aboard)) aboard.ride.stop(); });
+        return;
+      }
+      if (ready()) choices((...args) => offer(spot.x, spot.z, radius, ...args));
     },
     leave() { me = null; gauge?.remove(); gauge = null; spot = null; },
   });
-  const how = () => R.state(K.hour(), base[0], S.wind), say = (text, slots, gap = 0) => { if (S.t - told < gap) return; told = S.t; K.say(text, slots); };
-  function about() {
-    const s = how(), slots = { name, w: base[0].toFixed(1) };
+  const ready = () => S.on && !me && spot && K.onFoot();
+  const near = direct => ready() && (direct ? direct() : hypot(S.P.x - spot.x, S.P.z - spot.z) < radius);
+  const speed = () => { const w = G().weather?.liveData; return w?.windSpeedMs > 0 || (w?.live && w.windSpeedMs === 0) ? +w.windSpeedMs : base[0]; };
+  const how = () => R.state(K.hour(), speed(), S.wind || G().weather?.mode === 'storm');
+  S.guide?.(() => ready() ? { x: spot.x, z: spot.z, r: radius, label: how() === 'on' ? K.L(ticket, price) : K.L(info) } : null);
+  function canDock(r) {
+    const [x, z] = world(LONG + 6, 0);
+    return me === r && S.ride === r.ride && G().st.mode === 'walk' && !moved(r.ride.o) && hypot(r.b.x - x, r.b.z - z) < 30 && abs(r.b.u) < 2;
+  }
+  const say = (text, slots, gap = 0) => { if (S.t - told < gap) return; told = S.t; K.say(text, slots); };
+  S.direct?.(offer => {
+    const trip = G().st.activityTrip, current = visitor(K);
+    choices(offer, () => trip === G().st.activityTrip && current() && S.quick());
+  });
+  function choices(offer, direct) {
+    if (how() === 'on') offer('🎫', ticket, () => go(direct), price);
+    else offer('⛵', info, () => about(direct));
+  }
+  function about(direct) {
+    if (!near(direct)) return;
+    const s = how(), slots = { name, w: speed().toFixed(1) };
     K.say(s === 'on' ? '⛵ {name}: 오늘 바람 초속 약 {w}m. 1인승 딩기를 빌려 직접 돛과 키를 잡습니다. 바람을 정면으로는 못 가니 비스듬히 올라가며 방향을 바꾸고, 주황 부표 셋을 돌아오세요. 9시~18시'
       : s === 'calm' ? '⛵ {name}: 지금은 바람이 초속 약 {w}m로 너무 약해 배를 내지 않습니다' : s === 'strong' ? '⛵ {name}: 지금은 바람이 초속 약 {w}m로 너무 세어 배를 내지 않습니다' : '⛵ {name}: 지금은 배를 내지 않습니다. 9시~18시에 엽니다', slots);
   }
   const moved = o => { const p = G().st.pos; return hypot(p.x - o.x, p.z - o.z) > 80; };
-  function go() {
-    if (me) return; if (how() !== 'on') return about();
-    return S.buy(spot, 3, R.PRICE, () => !me && how() === 'on', launch);
+  function go(direct) {
+    if (!near(direct)) return; if (how() !== 'on') return about(direct);
+    const current = visitor(K), valid = () => current() && near(direct) && how() === 'on';
+    return S.buy(spot, radius, R.PRICE, valid, () => { if (valid()) launch(); });
   }
   function launch() {
     // pushed off from the head of the pontoon, the bow to where the water is open furthest, but never closer to the wind than a boat can sail
@@ -82,9 +106,12 @@ export async function create(K) {
         o.x = b.x + seat.x; o.z = b.z + seat.z; o.y = sea(b.x, b.z) + seat.y; o.yaw = b.yaw; seen.lean = b.heel; seen.down = boomCode(b.boom);
         return true;
       },
-      leave(o) {
-        if (me !== r) return; me = null; gauge?.remove(); gauge = null; S.R?.hide(HULL, 4); if (r.gone) return;
-        const [x, z] = world(LONG - 2, 0); o.x = x; o.z = z; S.P.set(x, F.y + .42, z); sound('slosh', .3);
+      leave(o, interrupted) {
+        if (me !== r) return; me = null; gauge?.remove(); gauge = null; S.R?.hide(HULL, 4); if (interrupted || r.gone || moved(o)) return;
+        // The floating pier is visual only. Step ashore on the dry end, never into unwalkable water.
+        const [px, pz] = S.clear(...world(-2, 0), .45, 8);
+        const { x, z } = S.free(px, pz) ? { x: px, z: pz } : spot;
+        o.x = x; o.z = z; S.P.set(x, S.ground(x, z), z); sound('slosh', .3);
         K.say('⛵ 폰툰에 배를 댔습니다. {far}m를 달렸고 가장 빠를 때 {kn}노트였습니다', { far: round(b.far).toLocaleString('en-US'), kn: (b.top * 1.944).toFixed(1) });
       },
     });
