@@ -430,6 +430,59 @@ pool.free(terrStep.value);
   assert.ok(second.packed && second.idx[0] === 0);
   sky.free(h);
 }
+// A worker has already split these triangles. A wall without a second
+// reader can keep its own array. A facade, partial view or road cannot.
+{
+  const scene = new Scene(), root = new Group(), pool = createShellPool(root, scene), seen = new Set(), values = new Map();
+  const gl2 = { ...gl, canvas: new EventTarget(), bindBuffer() {},
+    bufferSubData(_, offset, array) { if (array.length === 9216) values.set(offset, array.slice()); } };
+  const drain = () => {
+    for (let pass = 0; pass < 2; pass++) {
+      scene.onBeforeRender({ getContext: () => gl2 }, scene, camera);
+      for (const { geometry: g } of root.children) for (const a of [...Object.values(g.attributes), g.index]) if (!seen.has(a)) { seen.add(a); a.onUploadCallback(); }
+    }
+  };
+  const ready = () => ({ ...pack(9216), norm: new Float32Array(9), packed: new Int16Array(12), cut: new Uint32Array(8) });
+  const stage = (p, spare = ['idx'], facade = false) => pool.prepare('wall', material, true, true, p, new Object3D(), true, spare, facade);
+  const finish = job => { let r; do r = job.next(); while (!r.done); return r.value; };
+  const pinned = finish(stage(ready(), null));
+  const own = ready(), ref = own.idx.slice(), full = finish(stage(own));
+  assert.ok(full.vs > 0);
+  assert.equal(full.q.at(-1)[2] === own.idx, true, 'do not copy a disposable worker array');
+  assert.equal(full.q.at(-1)[3], false, 'do not recycle a worker buffer as scratch');
+  const kept = ready(), shared = finish(stage(kept, null, true));
+  const view = ready();
+  view.idx = new Uint32Array(ref.length + 1).subarray(1);
+  view.idx.set(ref);
+  const part = finish(stage(view));
+  const road = ready(), keptRoad = finish(stage(road, ['col']));
+  const small = ready();
+  small.idx = Uint16Array.from(ref);
+  const wide = finish(stage(small));
+  assert.deepEqual(kept.idx, ref);
+  assert.deepEqual(view.idx, ref);
+  drain();
+  for (const r of [full, shared, part, keptRoad, wide]) assert.deepEqual(values.get(r.is*4), ref.map(i => i+r.vs));
+  assert.deepEqual(view.idx, ref);
+  assert.deepEqual(kept.idx, ref);
+  assert.deepEqual(road.idx, ref);
+  if (ArrayBuffer.prototype.transfer) assert.equal(own.idx.length, 0);
+  for (const r of [full, shared, part, keptRoad, wide]) pool.free(r);
+
+  const next = ready(), job = stage(next);
+  let r;
+  do { r = job.next(); } while (!r.done && !next.idx[0]);
+  assert.equal(r.done, false, 'can stop part way through an owned array');
+  job.return();
+  if (ArrayBuffer.prototype.transfer) assert.equal(next.idx.length, 0);
+  assert.equal(pool.pending, 0);
+  const last = finish(stage(ready()));
+  assert.equal(last.vs, full.vs);
+  drain();
+  assert.deepEqual(values.get(last.is*4), ref.map(i => i+last.vs));
+  pool.free(last);
+  pool.free(pinned);
+}
 // One crowded corner spans several pauses. Its lowest and highest
 // points land in different slices, with a second cell in the same job.
 {

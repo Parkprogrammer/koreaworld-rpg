@@ -564,10 +564,13 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
     const r = { page, vs, nv, is, ni, cast, vis, box: pack.box, x: b[0], y: b[1], z: b[2], rad: b[3], bands, firsts: cut, runs: cut && new Float32Array(cut.buffer) };
     page.ranges.add(r);
     let indices = src, done = false;
-    // A local terrain sort owns its output. Leave source packs and
-    // survey bands alone. They may still have readers or be cancelled.
+    // Rebase only fresh output or a disposable worker array in place.
+    // Preserve survey bands and local indices still needed for a later
+    // split, facade details or queries on the road.
     const sorted = src !== pack.idx && !bands;
-    const pooled = !sorted && (!!vs || !(src instanceof Uint32Array));
+    const direct = sorted || (pack.packed && !wait && !shared && src === pack.idx &&
+      spare?.includes('idx') && whole(src) && src.buffer instanceof ArrayBuffer);
+    const pooled = !(src instanceof Uint32Array) || (!!vs && !direct);
     try {
       // In flight, check the deadline between page reservation, index
       // allocation and the first loop. A new buffer can take a slice.
@@ -607,7 +610,7 @@ export function createShellPool(root, scene, present, fast, horizon, now = () =>
       if (!done) {
         if (rgb) spent(rgb);
         if (pooled && indices !== src) recycle(indices);
-        if (sorted) spent(src);
+        if (sorted || (direct && !pooled && vs)) spent(src);
         free(r);
       }
     }
