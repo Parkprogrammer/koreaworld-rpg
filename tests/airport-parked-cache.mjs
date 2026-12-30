@@ -54,16 +54,26 @@ console.log('Decoded parked jet',full,'→',compactBytes,'bytes');
   }
   delta(0,v,3,0,65535);
   delta(0,v,3,1,-65535);
-  delta(3*v,v,3,65536,65534);
-  delta(9*v,v,2,65536,-1023);
+  // The skipped vertices still advance all six accumulators. The last
+  // visible vertex uses deltas from the preceding hidden one.
+  delta(3*v,v,3,65535,65535);
+  delta(3*v,v,3,65536,-1);
+  delta(6*v,v,3,2,8);
+  delta(6*v,v,3,65536,-5);
+  delta(9*v,v,2,2,1023);
+  delta(9*v,v,2,65536,-2046);
   delta(11*v,v,2,1,-1023);
   delta(11*v,v,2,2,1023);
-  delta(13*v,v,2,65536,1);
+  delta(13*v,v,2,65535,1);
   const indices=[0,1,65535,65536,0,1,1,0,65536];
   indices.forEach((n,i)=>delta(15*v,3*t,3,i,n-(indices[i-1]??0)));
+  const full=decode(raw).body;
+  assert.deepEqual(full.idx,Uint32Array.from(indices));
+  assert.deepEqual([...full.pos.slice(-6)],[0,65535,8,0,65534,3]);
+  assert.deepEqual([...full.norm.slice(-6)],[1,0,0,-1,0,0]);
   const {idx,pos,norm,col}=decode(raw,true).body;
   assert.deepEqual(idx,new Uint16Array([0,1,2,2,1,0]));
-  assert.deepEqual([...pos],[0,65534,0,65535,0,0,0,0,0]);
+  assert.deepEqual([...pos],[0,65534,3,65535,0,0,0,0,0]);
   assert.deepEqual([...norm],[-1,0,0,0,0,1,0,-1,0]);
   assert.deepEqual([...col],[1,0,0,0,0,0,0,0,0]);
   for(const a of [idx,pos,norm,col])assert.equal(a.buffer.byteLength,a.byteLength);
