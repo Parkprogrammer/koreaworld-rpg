@@ -39,9 +39,9 @@ export function lawn(THREE, M, strips) {
 }
 
 /** How many things have a place in the tables at once: those near enough to be seen */
-export const SLOTS = 3000;
+export const SLOTS = 4000;
 
-/** list: { s: shape, x, y, z, yaw, tint: [r, g, b] linear, pick: herb, k: size, w: stretch along x, to: [x, y, z] for wires, seen: metres, when: 1 only while open, 0 only while closed }[] */
+/** list: { s: shape, x, y, z, yaw, tint: [r, g, b] linear, pick: herb, k: size, w: stretch along x, to: [x, y, z] for wires, seen: metres, rise: how much higher its right end lies than its left, for one metre, lean: the same towards the front, when: 1 only while open, 0 only while closed }[] */
 export function draw(THREE, M, list, { name, night = () => 0, lit = () => 1, open = () => true, day = 0, sky = () => null }) {
   const all = list.length, n = Math.min(all, SLOTS), places = table(THREE, n, 16), tints = table(THREE, n, 4), order = table(THREE, n, 1, true), m4 = new THREE.Matrix4(), u = { gdNight: { value: 0 }, gdOpen: { value: 1 }, gdDay: { value: .5 }, gdShop: { value: day }, gdWet: { value: 0 }, gdSnow: { value: 0 } };
   const O = [0, 1, 2].map(a => { let lo = Infinity, hi = -Infinity; for (const q of list) { const v = [q.x, q.y, q.z][a]; lo = Math.min(lo, v); hi = max(hi, v); } return (lo + hi) / 2; });
@@ -53,7 +53,7 @@ export function draw(THREE, M, list, { name, night = () => 0, lit = () => 1, ope
   function write({ q, slot }) {
     const f = (q.k || 1) * M.scale, c = Math.cos(q.yaw || 0), s = Math.sin(q.yaw || 0), X = q.x - O[0], Y = q.y - O[1], Z = q.z - O[2], w = q.w || 1, S = M.scale;
     if (q.to) { const [dx, dy, dz] = [q.to[0] - q.x, q.to[1] - q.y, q.to[2] - q.z], l = hypot(dx, dz); places.image.data.set([dx * S, dy * S, dz * S, 0, 0, S, 0, 0, -dz * S / l, 0, dx * S / l, 0, X, Y, Z, 1], slot * 16); }
-    else places.image.data.set([c * f * w, 0, -s * f * w, 0, 0, f, 0, 0, s * f, 0, c * f, 0, X, Y, Z, 1], slot * 16);
+    else places.image.data.set([c * f * w, (q.rise || 0) * f, -s * f * w, 0, 0, f, 0, 0, s * f, (q.lean || 0) * f, c * f, 0, X, Y, Z, 1], slot * 16);
     tints.image.data.set([...(q.tint || [1, 1, 1]), q.pick || 0], slot * 4);
   }
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, map: M.map, roughness: .86, metalness: 0, envMapIntensity: .7 });

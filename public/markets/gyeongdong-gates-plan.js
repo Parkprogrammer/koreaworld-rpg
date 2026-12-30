@@ -1,8 +1,12 @@
 // Where the canopies, entrances and hanging signs of Gyeongdong Market stand. Walls are the map's own (x, z of the left and right end seen from the street).
 //   Read from road views: Gosanja-ro and entrances 4 and 5 in June 2026, Gyeongdongsijang-ro in July 2026, the lanes in November 2025.
-//   Which name hangs over which shop is an estimate (추정). The boards name goods, no real shop.
+//   The names over the shops, how wide each front is and what it sells follow the signs read one by one (gyeongdong-signs.js, gyeongdongmore-signs.js); where no sign could be read the board stays bare.
 import { LANES } from '../props-ext/market-lanes.js';
-const { sin, cos, atan2, hypot, floor, max, PI } = Math;
+import { GYEONGDONG_EW } from './gyeongdong-signs.js';
+import { LANE_SIGNS, KERB, KERB_SIGNS } from './gyeongdongmore-signs.js';
+import { read, sign, hanging } from './gyeongdong-boards.js';
+import { wood, strip, octagon, cloth } from './kit/real-signs.js';
+const { sin, cos, atan2, hypot, floor, max, min, abs, round, PI } = Math;
 /** both sides of 경동시장로: blue canopies */
 export const ROAD = [
   [5566.5,-1394.5,5557.5,-1420.3],
@@ -88,25 +92,54 @@ export const SHOPS = [
 /** entrances on 고산자로: number, middle, facing west */
 export const GATES = [{ no: 5, x: 5351.4, z: -1587.6, yaw: -1.62 }, { no: 4, x: 5347.9, z: -1480.4, yaw: -1.62 }];
 const lin = h => [h >> 16, h >> 8, h].map(v => { v = (v & 255) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
-const GREEN = lin(0x3f6656), BEIGE = lin(0x8d8674), BLUE = lin(0x2a5f9c), RED = lin(0xa32430), YELLOW = lin(0xf0c22c);
-// words of the name boards, by number (gen_gyeongdong_market.py): 0 청과 채소 과일 나물 농산물 5 건어물 잡곡 버섯 마늘고추 산나물 10 건고추 도라지더덕 밤대추 견과 수산 15 정육
+const GREEN = lin(0x3f6656), BEIGE = lin(0x8d8674), BLUE = lin(0x2a5f9c), RED = lin(0xa32430), TEAL = lin(0x1f9a86);
 /** the goods of the pictures, in their order: name, won for one basket (추정) */
 export const GOODS = [['사과', 5000], ['귤', 5000], ['햇배', 10000], ['단감', 5000], ['양파', 3000], ['감자', 3000], ['고구마', 5000], ['마늘', 5000], ['당근', 2000], ['김장무', 2000], ['풋고추', 2000], ['홍고추', 3000], ['배추', 3000], ['대파', 3000], ['표고버섯', 5000]];
-// what one line of shop sells: goods, words over the shop
-const TRADES = { fruit: [[0, 1, 2, 3], [0, 2]], greens: [[13, 12, 9, 8, 10, 5], [1, 3, 4]], roots: [[4, 7, 5, 6, 8, 9], [8, 4, 11]], chilli: [[11, 7, 10, 14], [10, 8]], dried: [[14, 7, 11], [5, 7, 13, 6]], forest: [[14, 6, 3, 13], [9, 11, 12, 7]] };
+// what one line of shop sells
+const TRADES = { fruit: [0, 1, 2, 3], greens: [13, 12, 9, 8, 10, 5], roots: [4, 7, 5, 6, 8, 9], chilli: [11, 7, 10, 14], dried: [14, 7, 11], forest: [14, 6, 3, 13], meat: [], fish: [], other: [], way: [] };
+// the letters of the lists: v greens, r roots ...
+const SOLD = { v: 'greens', r: 'roots', c: 'chilli', d: 'dried', f: 'fruit', n: 'forest', m: 'meat', s: 'fish', x: 'other', p: 'way' };
 // the look of each lane: colour of the name boards, of the letters, of the slats above, and which trades it holds (추정)
 const LOOKS = {
-  ew: [0x6b4c38, 0xffffff, 0xc2c6c8, ['dried', 'chilli', 'forest', 'roots', 'greens']], ns: [0xe6dfc4, 0x17181a, 0xb9b3a4, ['greens', 'roots', 'forest', 'chilli', 'fruit']], n: [0x6b4a32, 0xf2c02c, 0xc2c6c8, ['forest', 'dried', 'roots']],
-  e2: [0xe9efe6, 0x1b2f6c, 0xd4d8d6, ['greens', 'fruit', 'roots', 'forest']], wide: [0xe9efe6, 0x1b2f6c, 0xd4d8d6, ['fruit', 'fruit', 'greens']], m1: [0x64452f, 0xf2c02c, 0xb4bbc0, ['fruit', 'fruit', 'greens', 'roots']], m2: [0x64452f, 0xf2c02c, 0xb4bbc0, ['fruit', 'greens', 'roots']],
+  ew: [0x6b4c38, 0xffffff, 0xc2c6c8, ['dried', 'chilli', 'forest', 'roots', 'greens']], ns: [0xe6dfc4, 0x17181a, 0xe4e2da, ['greens', 'roots', 'forest', 'chilli', 'fruit']], n: [0x6b4a32, 0xf2c02c, 0xc2c6c8, ['forest', 'dried', 'roots']],
+  e2: [0xe9efe6, 0x1b2f6c, 0xd4d8d6, ['greens', 'fruit', 'roots', 'forest']], wide: [0xe9efe6, 0x1b2f6c, 0xd4d8d6, ['fruit', 'fruit', 'greens']], m1: [0x64452f, 0xf2c02c, 0xe6eaec, ['fruit', 'fruit', 'greens', 'roots']], m2: [0x64452f, 0xf2c02c, 0xe6eaec, ['fruit', 'greens', 'roots']],
   s: [0x553a2a, 0xf6efe0, 0x9c8a78, ['greens', 'dried', 'chilli', 'roots']], sq: [0x6e4c33, 0xf2c02c, 0xb9b3a4, ['fruit', 'greens', 'roots', 'chilli']],
 };
-const OTHER = [[0xf0c422, 0x16307c], [0xf2efe6, 0xa8231f], [0x2c7a5e, 0xffffff], [0x9c1f28, 0xffffff]], TUB = [0xb8231f, 0xb8231f, 0x2f8f5a, 0x2458a8, 0xe0c02c].map(lin), CRATE = [0x2458a8, 0xe0b81c, 0x3f7f4a, 0xb8231f, 0x2458a8].map(lin);
+const CLOTH = [0x2f63a8, 0xd8d2c2, 0x3f7f5a, 0xe4e0d4, 0x8c2f2c].map(lin), BOX = [0xf0d23a, 0xf2efe6, 0xe8b83a, 0xd9c3a0, 0xf2efe6].map(lin), TARP = [0x24447c, 0x2f5a8f, 0x3a6a4a].map(lin), FLOORS = { ew: 'stones', e2: 'stones', wide: 'slabs', m1: 'slabs', m2: 'slabs', ns: 'cement', n: 'cement', s: 'cement', sq: 'cement' };
+const TUB = [0xb8231f, 0xb8231f, 0x2f8f5a, 0x2458a8, 0xe0c02c].map(lin), CRATE = [0x2458a8, 0xe0b81c, 0x3f7f4a, 0xb8231f, 0x2458a8].map(lin);
 export const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ h >>> 13) >>> 0; };
 const along = (L, d) => { for (let i = 0; i + 1 < L.length; i++) { const [a, b] = L[i], [c, e] = L[i + 1], l = hypot(c - a, e - b); if (d <= l || i + 2 === L.length) return [a + (c - a) * d / l, b + (e - b) * d / l, (c - a) / l, (e - b) / l]; d -= l; } };
 
-/** shapes, solids, shops, people; fronts: ground floors that are ours [x, z, yaw, half width, back, front, metres above the street] */
+// Hangs the signs of a street, given in metres along its middle line, on the walls beside it: [{ q, i: wall, u: metres along it, W, x, z, yaw }]. Walls run from the left to the right end seen from the street
+export function onWalls(walls, line, lists, near = 9) {
+  const out = []; for (const [side, text] of lists) for (const q of read(text)) {
+    const [x, z, ux, uz] = along(line, (q.a + q.b) / 2), px = x - uz * side * 7, pz = z + ux * side * 7; let best = null;
+    for (const [i, [x0, z0, x1, z1]] of walls.entries()) { const l = hypot(x1 - x0, z1 - z0), vx = (x1 - x0) / l, vz = (z1 - z0) / l; if ((x0 - x) * -uz * side + (z0 - z) * ux * side < 1) continue; const u = (px - x0) * vx + (pz - z0) * vz, d = hypot(px - x0 - vx * max(0, min(l, u)), pz - z0 - vz * max(0, min(l, u))); if (!best || d < best.d) best = { d, i, u, l, vx, vz, x0, z0 }; }
+    if (!best || best.d > near) continue; const W = min(q.b - q.a, best.l); if (best.u < -W * .6 || best.u > best.l + W * .6) continue; out.push({ q, W, ...best, a: max(0, min(best.l - W, best.u - W / 2)) });
+  }
+  // two signs that would meet share the wall
+  out.sort((a, b) => a.i - b.i || a.a - b.a); for (let k = 1; k < out.length; k++) { const p = out[k - 1], n = out[k]; if (p.i !== n.i) continue; const over = p.a + p.W - n.a; if (over > 0) { const c = max(p.a + .5, n.a + over / 2 - .02), end = n.a + n.W; p.W = c - p.a; n.W = end - c; n.a = c; } }
+  return out.filter(o => o.W > 1.5).map(o => { const u = o.a + o.W / 2; return { q: o.q, i: o.i, u, W: o.W, l: o.l, x: o.x0 + o.vx * u, z: o.z0 + o.vz * u, yaw: -atan2(o.vz, o.vx) }; });
+}
+
+// The fronts of the covered lanes: those whose sign was read, each as wide as its sign, and between them the bays of SHOPS that no sign covers
+function bays() {
+  const out = [], paths = LANES.filter(l => l.id.startsWith('gyeongdong')), clear = (id, x, z) => paths.every(p => p.id === 'gyeongdong-' + id || p.line.slice(1).every((b, k) => { const a = p.line[k], dx = b[0] - a[0], dz = b[1] - a[1], t = max(0, min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return hypot(x - a[0] - dx * t, z - a[1] - dz * t) > 2.3; }));
+  for (const [id, s, list] of SHOPS) {
+    const L = LANES.find(l => l.id === 'gyeongdong-' + id).line, T = L.slice(1).reduce((n, p, i) => n + hypot(p[0] - L[i][0], p[1] - L[i][1]), 0), old = []; for (let i = 0; i < list.length; i += 3) old.push({ d: list[i], W: list[i + 1], off: list[i + 2] });
+    const text = LANE_SIGNS[id]?.slice(2).find(q => q[0] === s)?.[1], own = LANE_SIGNS[id]?.[1] || {}, signs = id === 'ew' ? GYEONGDONG_EW.filter(q => q[0] === s).map(([, a, b, kind, sign, sold, more = {}]) => ({ a: a - 5353, b: b - 5353, name: sign.name, kind, sign, more, sold: more.shut ? '-' : { veg: 'v', dried: 'd', fish: 's', fruit: 'f' }[sold], o: {} })) : text ? read(text).map(q => ({ ...q, o: { ...own, ...q.o } })) : [];
+    const offAt = d => { const n = old.reduce((p, q) => (abs(q.d - d) < abs(p.d - d) ? q : p)); return abs(n.d - d) < 9 ? n.off : max(n.off, id === 's' ? 3.4 : 3); }, add = (a, b, off, sold, q) => { const n = max(1, round((b - a) / 4.4)), W = (b - a) / n; for (let k = 0; k < n; k++) { const d = a + W * (k + .5), [x, z, ux, uz] = along(L, d), ok = [-W / 2, 0, W / 2].every(e => [0, 1.4].every(o => clear(id, x + ux * e - uz * s * (off - o + .9), z + uz * e + ux * s * (off - o + .9)))); if (ok) out.push({ id, s, L, d, W, off, sold, q, wide: b - a, first: q && !out.some(p => p.q === q) ? { m: (a + b) / 2 } : null }); } };
+    for (const q of signs) if (q.b <= T + .6) add(q.a, min(q.b, T), offAt((q.a + q.b) / 2), q.sold, q);
+    for (const p of old) { // what is left between the signs
+      let free = [[p.d - p.W / 2, p.d + p.W / 2]]; for (const q of out) if (q.id === id && q.s === s) free = free.flatMap(([a, b]) => { const c = q.d - q.W / 2, e = q.d + q.W / 2; return e <= a || c >= b ? [[a, b]] : [[a, c], [e, b]]; }); for (const [a, b] of free) if (b - a > 1.9) add(a + .02, b - .02, p.off, '', null);
+    }
+  }
+  return out;
+}
+
+/** signs: boards for gyeongdong-boards.js. shapes, solids, shops, people; fronts: ground floors that are ours [x, z, yaw, half width, back, front, metres above the street] */
 export function lay() {
-  const shapes = [], solids = [], shops = [], people = [], fronts = []; let nr = 0;
+  const shapes = [], solids = [], shops = [], people = [], fronts = [], signs = []; let nr = 0;
   const at = (F, x, z) => [F.x + cos(F.yaw) * x + sin(F.yaw) * z, F.z - sin(F.yaw) * x + cos(F.yaw) * z];
   const put = (F, s, x, z, y = 0, o = {}) => { const [X, Z] = at(F, x, z); shapes.push({ s, x: X, z: Z, y, yaw: F.yaw + (o.turn || 0), ...o }); };
   const post = (F, x, z, r, top) => solids.push({ pts: [[-r, -r], [r, -r], [r, r], [-r, r]].flatMap(([a, b]) => at(F, x + a, z + b)), top });
@@ -114,35 +147,58 @@ export function lay() {
   const box = (F, x0, x1, z0, z1, top, when) => solids.push({ pts: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].flatMap(([a, b]) => at(F, a, b)), top, when });
   // Goods in rows before a shop. z: where the first step begins, rows: how many steps, far: the height falls towards the lane
   function goods(F, r, trade, W, z, rows) {
-    const list = TRADES[trade][0], g = { when: 1, seen: 46 }, n = max(1, floor((W - .15) / 1.08)), w = (W - .3) / 3.3, one = (W - .3) / n; put(F, 'bench' + rows, 0, z, 0, { when: 1, w, seen: 90 });
+    const list = TRADES[trade], g = { when: 1, seen: 46 }, n = max(1, floor((W - .15) / 1.08)), w = (W - .3) / 3.3, one = (W - .3) / n; put(F, 'bench' + rows, 0, z, 0, { when: 1, w, seen: 90 });
     for (let a = 0; a < n; a++) for (let b = 0; b < rows; b++) {
       const h = r >>> (a * 3 + b * 2), tub = (h + b) % 3 > (trade === 'fruit' ? 0 : 1) || (trade === 'fruit' && b === rows - 1), pick = list[(r + a * 2 + b * (1 + (r >>> 5) % 2)) % list.length];
       put(F, tub ? 'tubs' : 'bins', -W / 2 + .15 + one * (a + .5), z + .42 + b * .4, .66 - b * .15, { ...g, pick, tint: tub ? TUB[(h >>> 2) % 5] : CRATE[(h >>> 1) % 5], turn: ((h >>> 3) % 5 - 2) * .02 });
     }
   }
-  const sell = (F, r, id, trade, z) => { const x = ((r >>> 6) % 5 - 2) * .4, [a, b] = at(F, x, z), [c, d] = at(F, x, z + 2.1); people.push({ id, x: a, z: b, yaw: F.yaw, trade: { fruit: 'fruit', greens: 'greens', roots: 'greens', chilli: 'dried', dried: 'dried', forest: 'dried' }[trade] }); shops.push({ id, trade, x: c, z: d, face: [a, b], yaw: F.yaw, goods: TRADES[trade][0] }); };
-  // the covered lanes
-  for (const [id, s, list] of SHOPS) {
-    const L = LANES.find(l => l.id === 'gyeongdong-' + id).line, [bg, ink, slat, trades] = LOOKS[id];
-    for (let i = 0; i < list.length; i += 3) {
-      const [d, W, off] = [list[i], list[i + 1], list[i + 2]], [x, z, ux, uz] = along(L, d), F = { x: x - uz * s * off, z: z + ux * s * off, yaw: atan2(uz * s, -ux * s) }, r = hash(id + s + i), w = W / 3.6, key = 'lane' + nr++, trade = trades[(r >>> 3) % trades.length], shut = (r >>> 9) % 9 === 0, odd = (r >>> 13) % 7 === 0 && OTHER[(r >>> 17) % 4];
-      put(F, 'bay', 0, 0, 0, { w, tint: lin(odd ? odd[0] : bg), seen: 170 }); put(F, 'louv', 0, 0, 0, { w, tint: lin(slat), seen: 170 }); put(F, 'roll', 0, 0, 0, { w, when: shut ? undefined : 0, seen: 120 });
-      fronts.push([F.x, F.z, F.yaw, W / 2 + .3, -4, 1.4, 5.3]); const words = TRADES[trade][1]; put(F, 'name' + words[(r >>> 4) % words.length], ((r >>> 15) % 3 - 1) * .3, .09, 3.03, { tint: lin(odd ? odd[1] : ink), seen: 60, k: .95 });
-      if (shut) { box(F, -W / 2, W / 2, -2.3, .06, 5.4); continue; }
-      put(F, 'in' + (r >>> 7 & 3 ? 0 : 1), 0, 0, 0, { w, when: 1, seen: 120 }); put(F, 'bulbs', 0, .62, 0, { w, when: 1, seen: 70 });
-      const rows = off >= 2.9 ? 3 : off >= 2.3 ? 2 : 0, deep = rows ? .36 + rows * .4 : 0;
-      if (rows) goods(F, r, trade, W - ((r >>> 11) % 3 ? 0 : .95), .14, rows);
-      if (rows && !((r >>> 11) % 3)) { const o = ['nets', 'stack', 'tank', 'psack'][trade === 'roots' ? 0 : trade === 'fruit' ? 1 : trade === 'chilli' ? 3 : (r >>> 19) % 4]; put(F, o, W / 2 - .5, .55, 0, { when: 1, seen: 60, pick: TRADES[trade][0][0] }); if (o === 'psack') put(F, o, W / 2 - .45, 1.05, 0, { when: 1, seen: 60, pick: TRADES[trade][0][1] }); }
-      if ((r >>> 21) % 3 === 0) put(F, 'hung', 0, .12, 0, { w: w * .95, when: 1, seen: 40 });
-      if ((r >>> 23) % 3 === 0 && rows) put(F, 'scale', W / 2 - 1.25, .2, .63, { when: 1, seen: 30 });
-      box(F, -W / 2, W / 2, -2.3, .06 + deep, 5.4, 1); box(F, -W / 2, W / 2, -2.3, .06, 5.4, 0);
-      sell(F, r, key, trade, .1);
-    }
+  // The other ways to lay goods out. Each gives how far it reaches from z
+  const row_ = (F, list, W, n, z, y, h, tubs) => { const one = W / n; for (let a = 0; a < n; a++) { const k = h >>> (a * 3 % 24), tub = tubs && k % 3 > 0; put(F, tub ? 'tubs' : 'bins', -W / 2 + one * (a + .5), z, y, { when: 1, seen: 46, pick: list[(h + a * 2) % list.length], tint: tub ? TUB[(k >>> 2) % 5] : CRATE[(k >>> 1) % 5], turn: ((k >>> 3) % 5 - 2) * .03 }); } };
+  function show(F, r, trade, W, z, id) {
+    const list = TRADES[trade], one = max(1, floor((W - .15) / 1.08)), w = (W - .3) / 3.3, kind = trade === 'fruit' ? ['boxes', 'boxes', 'table', 'boxes', 'bench'] : id === 'm2' && trade !== 'dried' ? ['mound', 'nets', 'mound', 'ground', 'table'] : id === 'ew' ? ['bench', 'table', 'ground', 'bench', 'table'] : id === 'ns' ? ['table', 'bench', 'table', 'ground', 'bench'] : ['ground', 'table', 'bench', 'ground', trade === 'roots' ? 'nets' : 'table'], k = kind[(r >>> 13) % 5];
+    if (k === 'bench') { const rows = r >>> 17 & 1 ? 3 : 2; goods(F, r, trade, W, z, rows); return rows * .4 + .22; }
+    if (k === 'table') { put(F, 'table', 0, z, 0, { when: 1, w, seen: 90, tint: CLOTH[(r >>> 17) % 5] }); row_(F, list, W - .3, one, z + .26, .7, r >>> 3, true); row_(F, list, W - .3, one, z + .71, .7, r >>> 6, true); return 1.02; }
+    if (k === 'mound' && W > 1.9) { const n = max(1, floor(W / 1.85)), c = trade === 'greens' ? [7, 12] : trade === 'chilli' ? [11, 7] : [7, 4]; for (let a = 0; a < n; a++) put(F, 'mound', -W / 2 + W * (a + .5) / n, z + .55, 0, { when: 1, seen: 90, w: min(1.15, W / n / 1.8), pick: c[(r >>> 5) % 3 ? 0 : 1], turn: ((r >>> a * 4) % 5 - 2) * .04 }); return 1.12; }
+    if (k === 'nets' || k === 'mound') { const n = max(1, floor(W / 1.2)); for (let a = 0; a < n; a++) put(F, a % 3 === 2 ? 'foams' : 'rednets', -W / 2 + W * (a + .5) / n, z + (a % 3 === 2 ? .3 : .1), 0, { when: 1, seen: 80, turn: (a % 2 ? .06 : -.05) }); return .9; }
+    if (k === 'boxes') { const n = max(1, floor(W / 1.5)); for (let b = 0; b < 2; b++) for (let a = 0; a < n; a++) { const h = r >>> (a * 4 + b * 3) % 25; put(F, 'fruitbox', -W / 2 + W * (a + .5) / n, z + .22 + b * .46, b ? -.16 : .05, { when: 1, seen: 80, pick: list[(h + b) % list.length], tint: BOX[h % 5] }); } return .92; }
+    row_(F, list, W - .3, one, z + .22, .3, r >>> 4, false); for (let a = 0; a < one; a++) put(F, 'foams', -W / 2 + .15 + (W - .3) * (a + .5) / one, z + .2, -.95, { when: 1, seen: 50 }); row_(F, list, W - .3, one, z + .64, .15, r >>> 8, false); row_(F, list, W - .3, one, z + .64, 0, r >>> 11, false); row_(F, list, W - .3, one, z + 1.03, 0, r >>> 2, true); return 1.24;
   }
+  const sell = (F, r, id, trade, z) => { const x = ((r >>> 6) % 5 - 2) * .4, [a, b] = at(F, x, z), [c, d] = at(F, x, z + 2.1); people.push({ id, x: a, z: b, yaw: F.yaw, trade: { fruit: 'fruit', greens: 'greens', roots: 'greens', chilli: 'dried', dried: 'dried', forest: 'dried' }[trade] }); shops.push({ id, trade, x: c, z: d, face: [a, b], yaw: F.yaw, goods: TRADES[trade] }); };
+  // the covered lanes
+  for (const { id, s, L, d, W, off, sold, q, first, wide } of bays()) {
+    const [bg, , slat, trades] = LOOKS[id], [x, z, ux, uz] = along(L, d), F = { x: x - uz * s * off, z: z + ux * s * off, yaw: atan2(uz * s, -ux * s) }, r = hash(id + s + round(d * 10)), w = W / 3.6, key = 'lane' + nr++, trade = SOLD[sold] || trades[(r >>> 3) % trades.length], shut = sold === '-' || (!q && (r >>> 9) % 3 === 0), way = trade === 'way';
+    put(F, 'bay', 0, 0, 0, { w, tint: lin(q?.o?.S || q?.kind === 'strip' ? 0xe6dfc4 : bg), seen: 170 }); put(F, id === 'ns' || id === 'm1' || id === 'm2' ? 'milk' : 'louv', 0, 0, 0, { w, tint: lin(slat), seen: 170 }); put(F, 'roll', 0, 0, 0, { w, when: shut ? undefined : 0, seen: 120 });
+    fronts.push([F.x, F.z, F.yaw, W / 2 + .3, -4, 1.4, 5.3]);
+    if (first) { // one sign over the whole front, however many bays it covers
+      const [X, Z] = along(L, first.m), G = { x: X - uz * s * off, z: Z + ux * s * off, yaw: F.yaw }, hang = (u, y, o, turn, b) => { const [px, pz] = at(G, u, o); signs.push({ x: px, z: pz, y, yaw: G.yaw + turn, ...b }); };
+      if (id === 'ew') { const more = q.more, wd = q.kind === 'wood'; hang(0, 3.04, .115, 0, { parts: (wd ? wood : strip)(q.sign, wide, .78).parts }); if (more.oct) hang(wide / 2 - .3, 4, .7, PI / 2, octagon(...more.oct)); if (more.cloth) { const [n, c, i] = more.cloth, cw = min(wide - .5, 3); hang(0, 2.44, .2, 0, cloth(cw, .4, c, [[n, .02, .02, .5, .5, i, 7, .05]])); } }
+      else { const K = LANE_SIGNS[id]?.[0] || 'Y'; hang(0, 3.03, .1, 0, { parts: sign(K, q, wide) }); if (q.name) for (const h of hanging(K, q, id)) hang(wide / 2 - .3, h.y, .62, PI / 2 + h.turn, { ...h, turn: undefined }); }
+    }
+    const room = off - 1.55; // the lane keeps three metres free
+    if (shut) { box(F, -W / 2, W / 2, -2.3, .06, 5.4); if (r >>> 14 & 1 && room > .9) { put(F, 'tarp', 0, .62, 0, { w: min(W - .2, 3) / 2.1, tint: TARP[(r >>> 15) % 3], seen: 80 }); box(F, -W / 2, W / 2, .06, 1.15, .8); } continue; }
+    const inner = trade === 'other' || way ? r >>> 7 & 3 ? 2 : 1 : trade === 'fish' || trade === 'meat' ? [2, 3, 2, 1][r >>> 7 & 3] : trade === 'dried' || trade === 'chilli' ? [0, 1, 2, 0][r >>> 7 & 3] : [3, 2, 1, 3][r >>> 7 & 3];
+    put(F, 'in' + inner, 0, 0, 0, { w, when: 1, seen: 120 }); put(F, (r >>> 9) % 3 ? 'tubes' : 'bulbs', 0, .1, 0, { w, when: 1, seen: 70 });
+    const sells = TRADES[trade].length > 0, rows = sells && room > .7; let deep = 0; const lone = rows && !((r >>> 11) % 3) && W > 2.6;
+    if (rows) deep = .1 + (room < (id === 'm2' ? .9 : 1.05) ? room > .95 ? (goods(F, r, trade, W - (lone ? .95 : 0), .1, 2), 1.02) : (row_(F, TRADES[trade], W - (lone ? 1.2 : .3), max(1, floor((W - (lone ? 1.1 : .15)) / 1.08)), .32, .15, r >>> 4, false), row_(F, TRADES[trade], W - (lone ? 1.2 : .3), max(1, floor((W - (lone ? 1.1 : .15)) / 1.08)), .32, 0, r >>> 8, false), .5) : show(lone ? { x: F.x - cos(F.yaw) * .45, z: F.z + sin(F.yaw) * .45, yaw: F.yaw } : F, r, trade, W - (lone ? .95 : 0), .1, id));
+    if (lone) { const o = trade === 'roots' ? 'rednets' : trade === 'fruit' ? 'stack' : trade === 'chilli' ? 'psack' : ['foams', 'cart', 'tank', 'stack'][(r >>> 19) % 4]; put(F, o, W / 2 - .5, o === 'cart' ? .8 : .42, 0, { when: 1, seen: 60, pick: TRADES[trade][0], turn: o === 'cart' ? PI + .3 : 0 }); if (o === 'psack') put(F, o, W / 2 - .45, .95, 0, { when: 1, seen: 60, pick: TRADES[trade][1] }); }
+    if (trade === 'fish' || trade === 'meat') { deep = .8; for (let k = 0, n = max(1, floor((W - .3) / 1.15)); k < n; k++) put(F, ['foams', 'tank', 'foams', 'stack'][(r + k) % 4], -W / 2 + .15 + (W - .3) * (k + .5) / n, .42, 0, { when: 1, seen: 60 }); }
+    if (trade === 'other' && (r >>> 11) % 2 && off > 2.3) { put(F, r >>> 16 & 1 ? 'stack' : 'cart', W / 2 - .7, .38, 0, { when: 1, seen: 60 }); box(F, W / 2 - 1.3, W / 2 - .1, .06, .62, 1.2, 1); }
+    if ((r >>> 21) % 3 === 0) put(F, 'hung', 0, .12, 0, { w: w * .95, when: 1, seen: 40 });
+    if (way) continue;
+    box(F, -W / 2, W / 2, -2.3, .06 + deep, 5.4, 1); box(F, -W / 2, W / 2, -2.3, .06, 5.4, 0);
+    if (!sells && (trade === 'fish' || trade === 'meat' || r >>> 24 & 1)) { const [a, b] = at(F, ((r >>> 6) % 5 - 2) * .3, .12); people.push({ id: key, x: a, z: b, yaw: F.yaw, trade: trade === 'other' ? 'goods' : trade }); }
+    if (sells) sell(F, r, key, trade, .1);
+  }
+  // the way into the farm and fish market from the road: letters on red boards under the end of the roof, green cloths below
+  { const [x, z, ux, uz] = along(LANES.find(l => l.id === 'gyeongdong-e2').line, 0), F = { x: x - ux * .5, z: z - uz * .5, yaw: atan2(-ux, -uz) }; for (const e of [-1, 0, 1]) put(F, 'cloth', e * 2.75, .1, 3.75, { w: .93, tint: TEAL, seen: 160 });
+    signs.push({ x: F.x - ux * .1, z: F.z - uz * .1, y: 4.95, yaw: F.yaw, parts: [['box', 0, 0, 8.3, 1.1, .12, '#6a2f24', 2.62, '#3c1a14'], ...[-.3, 0, .3].map(v => ['band', 0, v, 8.26, .02, .123, '#45201a', .4]), ['raise', '청량리', -3.05, -.02, 1.7, .56, .12, .2, '#f4f1ea', '#8a8c8e', 2.9, 12, .02], ['raise', '농수산,축산물시장', .95, 0, 5.9, .68, .12, .22, '#ffd92e', '#a8740e', 2.9, 12, .02]] }); }
+  // the floor of the lanes: tiles of two metres that lean with the ground. mid: the middle of the lane where the tile begins and ends
+  for (const [id, f] of Object.entries(FLOORS)) { const { line } = LANES.find(l => l.id === 'gyeongdong-' + id), rows = id === 's' || id === 'wide' ? 4 : 3; let e = 0; for (let i = 0; i + 1 < line.length; i++) { const [a, b] = line[i], [c, d] = line[i + 1], l = hypot(c - a, d - b), n = max(1, round(l / 2)), ux = (c - a) / l, uz = (d - b) / l, w = l / n / 2; for (let k = 0; k < n; k++) for (let j = 0; j < rows; j++) { const x = a + ux * l * k / n, z = b + uz * l * k / n, o = (j - rows / 2) * 2; shapes.push({ s: f, x: x - uz * o, z: z + ux * o, y: .055 + (e % 4) * .002, yaw: atan2(-uz, ux), w: w * 1.006, mid: [x, z, x + ux * 2 * w, z + uz * 2 * w], seen: 110, flat: 1 }); } e++; } }
   // a shop under a canopy of the road: jambs, the shop behind, goods up to the kerb side of the canopy
   function stall(F, W, key, r, trade, rows) {
     fronts.push([F.x, F.z, F.yaw, W / 2 + .3, -1.2, 4, 3.8]); const shut = (r >>> 9) % 8 === 0; put(F, 'jamb', 0, 0, 0, { w: W / 3, seen: 120 }); put(F, 'roll', 0, .45, 0, { w: W / 3.6, when: shut ? undefined : 0, seen: 120 }); if (shut) return box(F, -W / 2, W / 2, 0, .5, 3);
-    put(F, 'in' + (r >>> 7 & 3 ? 0 : 1), 0, .44, 0, { w: W / 3.6, when: 1, seen: 120 }); put(F, 'bulbs', 0, 1.3, .2, { w: W / 3.6, when: 1, seen: 70 }); goods(F, r, trade, W, .95, rows); box(F, -W / 2, W / 2, 0, 1.19 + rows * .4, 3, 1); box(F, -W / 2, W / 2, 0, .5, 3, 0);
+    put(F, 'in' + [3, 0, 2, 1][r >>> 7 & 3], 0, .44, 0, { w: W / 3.6, when: 1, seen: 120 }); put(F, r >>> 10 & 1 ? 'bulbs' : 'tubes', 0, 1.3, .2, { w: W / 3.6, when: 1, seen: 70 }); const deep = show(F, r, trade, W, .95, 'road'); box(F, -W / 2, W / 2, 0, .97 + deep, 3, 1); box(F, -W / 2, W / 2, 0, .5, 3, 0);
     if ((r >>> 11) % 4 === 0) put(F, ['stack', 'nets', 'tank'][(r >>> 13) % 3], ((r >>> 15) % 3 - 1) * .8, 2.75, 0, { when: 1, seen: 60, turn: .1 }); sell(F, r, key, trade, .86);
   }
   const row = (walls, size, f) => { for (const [i, [x0, z0, x1, z1]] of walls.entries()) { const l = hypot(x1 - x0, z1 - z0), n = max(1, floor(l / size + .25)), w = l / n / size, yaw = -atan2(z1 - z0, x1 - x0); for (let k = 0; k < n; k++) f({ x: x0 + (x1 - x0) * (k + .5) / n, z: z0 + (z1 - z0) * (k + .5) / n, yaw }, w, k, n, i); } };
@@ -152,19 +208,14 @@ export function lay() {
     if ((k + i) % 3 === 1) { put(F, 'parasol', .3, 4.7, 0, { tint: RED, seen: 130 }); post(F, .3, 4.7, .06, 2.7); }
     const r = hash('g' + i + '/' + k); for (const e of [-1, 1]) stall({ x: F.x + cos(F.yaw) * e * w, z: F.z - sin(F.yaw) * e * w, yaw: F.yaw }, 2 * w, 'gosanja' + nr++, r + e * 977 >>> 0, ['fruit', 'fruit', 'greens', 'roots', 'dried'][(r >>> 5) % 5], 2);
   });
-  // 경동시장로
+  // 경동시장로: each sign goes to the piece of wall it hangs on
+  const kerb = onWalls(ROAD, KERB, KERB_SIGNS); for (const { q, x, z, yaw, W } of kerb) { const F = { x, z, yaw }, [X, Z] = at(F, 0, q.o.cloth ? 1.62 : .575); signs.push({ x: X, z: Z, y: q.o.cloth ? 2.42 : 3.31, yaw, parts: q.o.cloth ? [['print', q.name, 0, 0, W * .8, .26, .01, '#eef2ee', 13, .1, .5]] : sign('Y', q, W).filter((p, i) => q.o.red || i > 6) }); }
   row(ROAD, 3, (F, w, k, n, i) => {
-    const h = (i * 7 + k * 5) % 10, north = F.z < -1590; put(F, 'blue', 0, .02, 0, { w, seen: 200 }); put(F, 'name' + h, 0, .57, 3.3, { seen: 80, tint: YELLOW });
+    const north = F.z < -1590; put(F, 'blue', 0, .02, 0, { w, seen: 200 });
     if (k % 2 === 0) { put(F, 'bpost', -1.5 * w, .02, 0, { seen: 120 }); post(F, -1.5 * w, 2.92, .1, 4.5); } if (k === n - 1) { put(F, 'bpost', 1.5 * w, .02, 0, { seen: 120 }); post(F, 1.5 * w, 2.92, .1, 4.5); }
     if ((i + k) % 5) put(F, 'cloth', 0, .55, 2.86, { w, tint: north ? i % 3 === 1 ? BLUE : GREEN : BEIGE, seen: 130 });
     if ((i * 3 + k) % 7 === 2) put(F, 'cart', 1, 3.4, 0, { turn: PI + k * .3 });
-    const r = hash('r' + i + '/' + k); stall(F, 3 * w, 'road' + nr++, r, ['roots', 'greens', 'chilli', 'greens', 'fruit', 'forest'][(r >>> 5) % 6], 3);
+    const r = hash('r' + i + '/' + k), over = kerb.find(q => q.i === i && abs(q.u - (k + .5) * 3 * w) < q.W / 2 + .3), t = over && SOLD[over.q.sold]; stall(F, 3 * w, 'road' + nr++, r, t && TRADES[t].length ? t : t ? 'dried' : ['roots', 'greens', 'chilli', 'greens', 'fruit', 'forest'][(r >>> 5) % 6], 3);
   });
-  // signs that hang into the lanes, on alternate sides
-  for (const [id, a, b, step] of [['gyeongdong-ns', 0, 6, 7], ['gyeongdong-e2', 1, 5, 8], ['gyeongdong-m1', 2, 4, 6], ['gyeongdong-m2', 2, 4, 6], ['gyeongdong-wide', 1, 5, 8]]) {
-    const L = LANES.find(l => l.id === id); if (!L) continue; let d = 6, k = 0;
-    for (let j = 0; j + 1 < L.line.length; j++) { const [x0, z0] = L.line[j], [x1, z1] = L.line[j + 1], l = hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l;
-      for (; d < l - 4; d += step, k++) { const s = k & 1 ? 1 : -1, F = { x: x0 + ux * d - uz * s * (L.w / 2 - .1), z: z0 + uz * d + ux * s * (L.w / 2 - .1), yaw: atan2(uz * s, -ux * s) }; put(F, 'hang' + (a === 2 ? 2 + k % 2 : [0, 1, 4, 5][(k + b) % 4]), 0, 0, 3.05, { seen: 60 }); } d -= l; }
-  }
-  return { shapes, solids, shops, people, fronts };
+  return { shapes, solids, shops, people, fronts, signs };
 }

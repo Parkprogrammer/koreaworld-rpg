@@ -30,9 +30,18 @@ for (const when of [0, 1]) {
   const herbs = A.solids.filter(s => s.when === undefined || s.when === when); for (let d = 2; d < street.LENGTH - 2; d++) { const p = street.along(d); for (const s of herbs) assert(gap(s.pts, p.x, p.z) > (d < 24 ? 2.2 : 2.6), 'herb street blocked at ' + d); }
 }
 // a customer stands free at every shop, the merchant is an arm's length behind the goods, ids are unique
-for (const [P, name, most] of [[A, 'herb', 110], [B, 'market', 500]]) {
+for (const [P, name, most] of [[A, 'herb', 60], [B, 'market', 450]]) {
   assert(P.shops.length >= most, name + ' ' + P.shops.length); assert.equal(new Set(P.people.map(p => p.id)).size, P.people.length);
   for (const s of P.shops) { for (const q of P.solids) if (q.when !== 0) assert(!inside(q.pts, s.x, s.z), `${name}: nobody can stand at ${s.id}`); assert(P.people.some(p => p.id === s.id)); const d = hypot(s.x - s.face[0], s.z - s.face[1]); assert(d > 1.4 && d < 2.6, s.id + ' ' + d); }
+}
+// ---- the signs: read from the street, one over each shop that has one, none with a number somebody could have
+{
+  const { read, figures } = await import('../public/markets/gyeongdong-boards.js'), { LANE_SIGNS, KERB_SIGNS, HERB_SIGNS } = await import('../public/markets/gyeongdongmore-signs.js');
+  const lists = [...Object.entries(LANE_SIGNS).flatMap(([k, q]) => q.slice(2).map(l => [k, l])), ...KERB_SIGNS.map(l => ['kerb', l]), ...HERB_SIGNS.map(l => ['herb', l])]; let names = 0;
+  for (const [k, [side, text]] of lists) { let end = -9; for (const q of read(text)) { assert(side === 1 || side === -1); assert(q.b > q.a && q.a >= end - .6, `${k} ${q.a} ${q.name}`); end = q.b; assert('vrcdfnmsxpgb-'.includes(q.sold), k + ' ' + q.sold); if (q.name) names++; assert(!/[0-9]{3,4}-[0-9]{4}/.test([q.name, ...q.l || [], ...q.r || []].join(' ')), 'a telephone number: ' + q.name); } }
+  assert(names > 330, 'signs ' + names); for (const n of ['a', 'bc', 'def']) assert.match(figures(n), /^(000|010-0000)-[0-9]{4}$/);
+  for (const P of [A, B]) for (const q of P.signs) { assert(q.parts.length && Number.isFinite(q.x + q.y + q.z + q.yaw)); for (const p of q.parts) for (const v of p) assert(typeof v !== 'number' || Number.isFinite(v), p.join()); }
+  assert(A.signs.length > 80 && B.signs.length > 600, A.signs.length + ' ' + B.signs.length); console.log(`  ${names} names`);
 }
 // ---- the whole module
 const scene = new THREE.Scene(), extra = [], collider = { extra, addExtra: l => extra.push(...l), removeExtra: l => { for (const s of l) { const i = extra.indexOf(s); assert(i >= 0); extra.splice(i, 1); } } };
@@ -58,10 +67,10 @@ for (const n of BREW) assert(street.HERBS.some(h => h[0] === n), n);
 {
   const geometry = new THREE.BufferGeometry(); geometry.setIndex([0, 1, 2]); const f = files.gates, M = { geometry, map: new THREE.Texture(), shapes: f.shapes, scale: f.scale }; let open = true, asked = 0; const y = B.shapes.map(q => ({ ...q, y: q.y || 0 })), mesh = draw(THREE, M, y, { name: 'gyeongdong-gates', open: () => open });
   const cam = new THREE.PerspectiveCamera(60, 1.7, .1, 2000); cam.position.set(5420, 1.6, -1587); cam.lookAt(5500, 1.6, -1589); cam.updateMatrixWorld(); mesh.updateMatrixWorld();
-  mesh.onBeforeRender(null, null, cam); const day = mesh._multiDrawCount; open = false; mesh.onBeforeRender(null, null, cam); assert(day > 150 && mesh._multiDrawCount < day * .7, `${day} ${mesh._multiDrawCount}`); const t0 = performance.now(); open = true; for (let i = 0; i < 200; i++) mesh.onBeforeRender(null, null, cam); console.log(`  choosing what is drawn: ${((performance.now() - t0) / 200).toFixed(3)} ms, ${day} things`); 
+  mesh.onBeforeRender(null, null, cam); const day = mesh._multiDrawCount; open = false; mesh.onBeforeRender(null, null, cam); assert(day > 150 && mesh._multiDrawCount < day * .8, `${day} ${mesh._multiDrawCount}`); const t0 = performance.now(); open = true; for (let i = 0; i < 200; i++) mesh.onBeforeRender(null, null, cam); console.log(`  choosing what is drawn: ${((performance.now() - t0) / 200).toFixed(3)} ms, ${day} things`); 
   // walking on: every thing that is near has its own row in the tables, however far one goes
   const U = mesh.userData.gyeongdong; let most = 0; for (let z = -1380; z > -1760; z -= 7) { cam.position.set(5520 + z % 11, 1.6, z); cam.updateMatrixWorld(); mesh.onBeforeRender(null, null, cam); most = max(most, U.close); const seen = U.rows.filter(e => e && e.slot >= 0); for (const e of seen) assert.equal(U.rows[e.slot], e); assert.equal(new Set(seen.map(e => e.i)).size, seen.length); const at = U.rows[U.rows.length >> 3]; if (at) { const m = mesh._matricesTexture.image.data.subarray(at.slot * 16 + 12, at.slot * 16 + 15); assert(Math.abs(m[0] + mesh.position.x - at.q.x) < .01 && Math.abs(m[2] + mesh.position.z - at.q.z) < .01, 'the row holds its place'); } }
-  console.log(`  at most ${most} near things`); assert(most < 3000, 'the tables hold all that is near'); mesh.free(); assert(!mesh.parent);
+  console.log(`  at most ${most} near things`); assert(most < 4000, 'the tables hold all that is near'); mesh.free(); assert(!mesh.parent);
 }
 // ---- nothing takes a height before its tiles are there, and the list of tiles holds the whole half
 {

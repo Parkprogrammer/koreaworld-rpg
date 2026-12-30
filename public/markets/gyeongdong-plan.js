@@ -1,6 +1,8 @@
 // Where the herb street (서울약령시, 약령중앙로) stands: its middle line, the walls of the shops along it, and what stands in front of each.
-//   Walls are the map's own. Which shop sells what is an estimate (추정), the look of the street is read from road views of July 2026.
-//   No shop here is a real one: the boards name the kind of goods.
+//   Walls are the map's own. Names, widths, colours and awnings of the shops follow road views of July 2026, read one by one (gyeongdongmore-signs.js). What lies before each shop is an estimate (추정).
+import { HERB_SIGNS, HERB_HIGH } from './gyeongdongmore-signs.js';
+import { sign } from './gyeongdong-boards.js';
+import { onWalls } from './gyeongdong-gates-plan.js';
 export const LINE = [[5188.7, -1301.7], [5189.2, -1310.7], [5194.1, -1363.6], [5195.6, -1380.3], [5198.2, -1409.7], [5201.2, -1444.9], [5204.9, -1488.2], [5206.6, -1507.6], [5209.3, -1538.3], [5211.2, -1560.4], [5214, -1593.4], [5217.9, -1638.4], [5221.9, -1683.7], [5225.9, -1729.2], [5229.5, -1770.8], [5231.4, -1793.8], [5233.4, -1816.8]];
 // x, z of the left and of the right end seen from the street, height of the house
 export const WALLS = [
@@ -73,10 +75,10 @@ export const WALLS = [
 ];
 export const GATE = { x: 5191.2, z: -1321.2, yaw: Math.atan2(5188.9 - 5190.6, 28) + .02 };        // looks south, to Wangsan-ro
 
-const { sin, cos, atan2, hypot, floor, round, PI, min, max } = Math;
+const { sin, cos, atan2, hypot, round, PI, min, max } = Math;
 export const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ h >>> 13) >>> 0; };
 const lin = h => [h >> 16, h >> 8, h].map(v => { v = (v & 255) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
-const CLOTH = [0x1f8a78, 0x2a5fa8, 0x2f7a4a, 0x1f8a78, 0xb8322a, 0x2f6fae, 0x6a6e72].map(lin), GIFT = [0xa8231f, 0xc9a23a, 0x7a1a24, 0x3a2418, 0xd8cdb4].map(lin), PAPER = [[1, .72, .12], [.95, .16, .3], [1, .72, .12], [.92, .2, .38]];
+const GIFT = [0xa8231f, 0xc9a23a, 0x7a1a24, 0x3a2418, 0xd8cdb4].map(lin), PAPER = [[1, .72, .12], [.95, .16, .3], [1, .72, .12], [.92, .2, .38]];
 /** the herbs of the pictures, in their order: name, won for a bag of 600 g (추정) */
 export const HERBS = [['감초', 14000], ['당귀', 18000], ['황기', 20000], ['작약', 17000], ['백출', 16000], ['구기자', 24000], ['산수유', 25000], ['오미자', 26000], ['대추', 12000], ['맥문동', 28000], ['결명자', 8000], ['영지버섯', 32000], ['계피', 9000], ['수삼', 38000], ['진피', 9000]];
 
@@ -88,21 +90,20 @@ export const LENGTH = LINE.slice(1).reduce((n, p, i) => n + hypot(p[0] - LINE[i]
 
 /** Everything of the street. Shapes: what gyeongdong-draw.js sets out. open: shops and goods, or shutters and covers. Same for every player. */
 export function lay() {
-  const shapes = [], people = [], solids = [], shops = [], fronts = []; let nr = 0;
+  const shapes = [], people = [], solids = [], shops = [], fronts = [], signs = []; let nr = 0;
   const put = (F, s, x, z, y = 0, o = {}) => { const c = cos(F.yaw), n = sin(F.yaw); shapes.push({ s, x: F.x + c * x + n * z, z: F.z - n * x + c * z, y, yaw: F.yaw + (o.turn || 0), ...o }); };
   const at = (F, x, z) => [F.x + cos(F.yaw) * x + sin(F.yaw) * z, F.z - sin(F.yaw) * x + cos(F.yaw) * z];
   const solid = (F, x, z, w, d, top, when) => solids.push({ pts: [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].flatMap(([a, b]) => at(F, x + a, z + b)), top, when });
   put(GATE, 'gate', 0, 0, 0, { seen: 400 }); for (const x of [-4.35, 4.35]) solid(GATE, x, 0, 1.62, 1.62, 6);
-  for (const [i, [x0, z0, x1, z1, h]] of WALLS.entries()) {
-    const l = hypot(x1 - x0, z1 - z0), n = max(1, floor((l + .35) / 3.6)), w = min(1.12, max(.92, (l - .1) / n / 3.6)), yaw = atan2(z1 - z0, x1 - x0) * -1;
+  for (const [j, { q, x, z, yaw, W: span }] of onWalls(WALLS, LINE, HERB_SIGNS, 12).entries()) {
+    const n = max(1, round(span / 4.3)), w = span / n / 3.6, B = { x, z, yaw }, P = !!q.o.P, [bx, bz] = at(B, 0, P ? .83 : .8); if (z > -1334) continue; // the gate stands there
+    signs.push({ x: bx, z: bz, y: 3.06, yaw, parts: sign(P ? 'P' : 'H', q, span) });
     for (let k = 0; k < n; k++) {
-      const t = (k + .5) / n, F = { x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t, yaw }, r = hash('herb' + i + '/' + k), id = 'herb' + nr++, kind = ['sacks', 'stand', 'sacks', 'ginseng', 'stand', 'brew', 'sacks', 'closed'][r % 8], W = 3.6 * w;
-      if (F.z > -1334) continue;                                    // the gate stands there
+      const [fx, fz] = at(B, (k + .5 - n / 2) * span / n, 0), F = { x: fx, z: fz, yaw }, r = hash('herb' + j + '/' + k), id = 'herb' + nr++, kind = q.sold === '-' ? 'closed' : q.sold === 'x' ? 'other' : q.sold === 'g' ? 'ginseng' : q.sold === 'b' ? 'brew' : ['sacks', 'stand'][r & 1], W = 3.6 * w;
       const shut = kind === 'closed'; fronts.push([F.x, F.z, yaw, W / 2 + .3, -1.2, 3.4, 3.8]);
-      put(F, 'shut', 0, .02, 0, { w, when: shut ? undefined : 0, seen: 170 }); if (!shut) put(F, 'shop', 0, .02, 0, { w, when: 1, seen: 170 });
-      put(F, 'word' + (kind === 'ginseng' ? [2, 7][r >>> 5 & 1] : kind === 'brew' ? [3, 5, 9][(r >>> 5) % 3] : [0, 1, 4, 6, 8][(r >>> 5) % 5]), 0, .8, 3.04, { seen: 90 });
-      if ((r >>> 9) % 5 && !shut) put(F, 'awning', 0, .8, 2.6, { tint: CLOTH[(r >>> 11) % 7], w, seen: 130 });
-      if (h >= 7 && (r >>> 13) % 3 === 0) put(F, 'blade' + (kind === 'ginseng' ? [1, 2][r >>> 15 & 1] : kind === 'brew' ? [3, 5][r >>> 15 & 1] : [0, 4][r >>> 15 & 1]), W / 2 - .2, 0, 5.4, { seen: 110 });
+      put(F, 'shut', 0, .02, 0, { w, when: shut ? undefined : 0, seen: 170 }); if (!shut) put(F, kind === 'other' || r >>> 20 & 1 && kind !== 'brew' ? 'glass' : 'shop', 0, .02, 0, { w, when: 1, seen: 170 });
+      if (q.o.awn && !shut) put(F, 'awning', 0, .8, 2.6, { tint: lin(parseInt(q.o.awn.slice(1), 16)), w, seen: 130 });
+      if (kind === 'other') { if (r >>> 4 & 1) put(F, 'boxes', -W / 2 + .8, 1.4, 0, { when: 1, tint: GIFT[4], turn: .05, k: .9 }); if (r >>> 5 & 1) put(F, 'cart', W / 2 - .7, 1.35, 0, { turn: PI + .2 }); continue; }
       if (shut) { if (r >>> 16 & 1) put(F, 'cart', .9, 1.3, 0, { turn: PI + .2 }); continue; }
       const pick = j => (r + j * 7 + (j * j) % 5) % 15, g = { when: 1 };
       if (kind === 'sacks') {
@@ -125,12 +126,18 @@ export function lay() {
       people.push({ id, x: mx, z: mz, yaw, trade: 'dried' }); shops.push({ id, kind, x: sx, z: sz, face: [mx, mz], yaw, herbs: [...new Set(kind === 'ginseng' ? [13, 8] : [0, 1, 2, 3, 4].map(pick))] });
     }
   }
+  // boards high on the walls
+  for (const [side, text] of HERB_HIGH) for (const l of text.split('\n')) {
+    const [at4, name, sub, bg, ink] = l.split(';'), [d, W, up, H] = at4.split(',').map(Number), [o] = onWalls(WALLS, LINE, [[side, `${d - W / 2}-${d + W / 2};x;;;x`]], 12); if (!o) continue; const X = o.x + sin(o.yaw) * .06, Z = o.z + cos(o.yaw) * .06, w = min(W, o.l - .1), two = !!sub, h = H * (two ? .52 : bg ? .66 : .9), dot = sub.replaceAll('|', '\u00b7');
+    signs.push({ x: X, z: Z, y: up + H / 2, yaw: o.yaw, parts: [...(bg ? [['box', 0, 0, w, H, .12, bg, 2.62, '#6d6a62']] : [['box', 0, -H * .6, w, .12, .1, '#7f98ac', .3]]), bg ? ['print', name, 0, two ? H * .14 : 0, w * .9, h, .126, ink, 9, .12, 2.62] : ['raise', name, 0, 0, w * .9, h, .04, .1, ink, '#5d6164', .7, 9, .12], ...(two ? [['print', dot, 0, -H * .3, w * .84, H * .2, .126, ink, 9, .1, 2.62]] : [])] });
+  }
   // lamp posts on both kerbs in turn, stone posts between, lanterns on wires over the street
-  for (let d = 44, k = 0; d < LENGTH - 8; d += 15, k++) { const P = along(d), s = k & 1 ? 1 : -1, nx = -P.uz, nz = P.ux, F = { x: P.x + nx * 3.55 * s, z: P.z + nz * 3.55 * s, yaw: atan2(P.ux, P.uz) }; put(F, 'lamp', 0, 0, 0, { seen: 150 }); solid(F, 0, 0, .26, .26, 4); for (const e of [-6, 6]) { put(F, 'bollard', 0, e, 0, { seen: 60 }); solid(F, 0, e, .36, .36, .4); } }
+  for (let d = 44, k = 0; d < LENGTH - 8; d += 15, k++) { const P = along(d), s = k & 1 ? 1 : -1, nx = -P.uz, nz = P.ux, F = { x: P.x + nx * 3.55 * s, z: P.z + nz * 3.55 * s, yaw: atan2(P.ux, P.uz) }; put(F, 'lamp', 0, 0, 0, { seen: 150 }); solid(F, 0, 0, .26, .26, 4); for (const e of [-6, 6]) { put(F, 'bollard', 0, e, 0, { seen: 60 }); solid(F, 0, e, .36, .36, .4); }
+    if (k % 3 === 1) for (const e of [-3.6, -2.5, 3.2].slice(k % 2)) { put(F, 'plant', .1, e, 0, { seen: 110, turn: e, k: .9 + (k * 7 + e * 10) % 5 * .05 }); solid(F, .1, e, .5, .5, 1.5); } }
   for (let d = 38, k = 0; d < LENGTH - 6; d += 13, k++) {
     const P = along(d), nx = -P.uz, nz = P.ux, A = k & 1 ? 1.5 : -1.5, p = t => ({ x: P.x + nx * (t * 2 - 1) * 6.4 + P.ux * A * (t * 2 - 1), z: P.z + nz * (t * 2 - 1) * 6.4 + P.uz * A * (t * 2 - 1), y: 6.3 - 4 * .55 * t * (1 - t) });
     for (let i = 0; i < 6; i++) { const a = p(i / 6), b = p((i + 1) / 6); shapes.push({ s: 'wire', over: P, x: a.x, y: a.y, z: a.z, to: [b.x, b.y, b.z], seen: 80 }); }
     for (let i = 0; i < 5; i++) { const a = p((i + .5) / 5); shapes.push({ s: 'lantern', over: P, x: a.x, y: a.y, z: a.z, yaw: i, tint: PAPER[(k + i) % 4], seen: 120, k: 1.1 }); }
   }
-  return { shapes, people, solids, shops, fronts };
+  return { shapes, people, solids, shops, fronts, signs };
 }

@@ -9,7 +9,7 @@ Compared by eye with road views of June and July 2026 and with photographs of th
 import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
-from gyeongdong_kit import Shape, write, PLAIN, PICK, LAMP, LIT, INSIDE, SKY, TINT, ROUGH, SATIN, GLOSS
+from gyeongdong_kit import Shape, write, PLAIN, PICK, LAMP, LIT, INSIDE, FLOOR, SKY, TINT, ROUGH, SATIN, GLOSS
 from gyeongdong_art import RECT, GATES, HERBS, uv, herb, tag, S as SHEET
 from mathutils import Vector, noise
 
@@ -376,8 +376,36 @@ def tile(q, r, name):
     s = Shape(name); s.shade = False; s.poly([(0, 0, 1), (1, 0, 1), (1, 0, 0), (0, 0, 0)], 'ffffff', [(r[0], r[1]), (r[2], r[1]), (r[2], r[3]), (r[0], r[3])]); return s
 
 
-HERB = {'gate': gate, 'shop': front, 'shut': lambda q: front(q, True), 'awning': awning, 'sack': sack, 'crate': crate, 'tray': tray, 'stand': stand, 'shelf': shelf, 'boxes': boxes, 'antlers': antlers, 'jar': jar, 'pot': pot, 'tarp': tarp, 'lamp': lamp, 'lantern': lantern, 'bollard': bollard, 'cart': cart, 'wire': wire,
-        **{'word%d' % i: (lambda q, i=i: word(i, q)) for i in range(len(WORDS))}, **{'blade%d' % i: (lambda q, i=i: blade(i, q)) for i in range(len(SIDES))}}
+def glass(q):
+    """the same timber front with aluminium and glass doors: clinics, makers of brewing machines, offices"""
+    s = Shape('glass'); frame(s, q, False); x0, x1 = -B / 2 + .18, B / 2 - .08; z = .08
+    u = R['inside']; s.poly([(x0, .05, z), (x1, .05, z), (x1, 2.5, z), (x0, 2.5, z)], 'e8ecea', [(u[0] + (u[2] - u[0]) * .12, u[1]), (u[0] + (u[2] - u[0]) * .88, u[1]), (u[0] + (u[2] - u[0]) * .88, u[3]), (u[0] + (u[2] - u[0]) * .12, u[3])], INSIDE)
+    if q == 2: return s
+    Z = DEEP - .22; W = x1 - x0; s.box('ffffff', 0, 2.44, .3, 2.2, .04, .08, None, LAMP)
+    for i in range(5): s.box('70777a', x0 + W * i / 4, .05, Z, .05, 2.45, .05, None, SATIN, skip='bt')
+    for i in range(4):
+        x = x0 + W * (i + .5) / 4; w = W / 8 - .025; g = lambda a, b, y0, y1, c, d=0: s.poly([(x + a, y0, Z + d), (x + b, y0, Z + d), (x + b, y1, Z + d), (x + a, y1, Z + d)], c, None, GLOSS)
+        if i == 1: continue                                                              # one door stands open
+        s.box('70777a', x, .05, Z, W / 4, .1, .04, None, SATIN, skip='bew'); s.box('70777a', x, 2.42, Z, W / 4, .08, .04, None, SATIN, skip='tew'); s.box('70777a', x, 1.95, Z, W / 4, .05, .04, None, SATIN, skip='ew')
+        g(-w, w, 2.0, 2.42, '6a7472')                                                     # dark glass, the sky and the other side of the street faintly in it
+        for k, (y0, y1, c) in enumerate(((.15, .55, '33383a'), (.55, 1.0, '40474a'), (1.0, 1.5, '565f62'), (1.5, 1.95, '69736f'))): g(-w, w, y0, y1, c)
+        g(-w, w, 1.16, 1.2, 'dfe5e4', .004); g(-w, w, 1.36, 1.4, 'dfe5e4', .004)
+        if i == 2: s.box('c9ced0', x - w + .06, .95, Z + .04, .025, .5, .03, None, SATIN)
+    return s
+
+
+def plant(q):
+    """a young tree in a big red tub, as they stand along the kerb"""
+    s = Shape('plant'); n = [16, 10, 6][q]; s.lathe(['5e2320', '6a2824', '74302a', '7d3a32', '3a2c20'], [(.19, 0), (.24, .3), (.25, .42), (.28, .5), (.22, .46)], n, SATIN); s.lathe('3a2c20', [(.24, .45), (0, .47)], n); r = random.Random(9)
+    for i in range(3 if q < 2 else 1): a = i * 2.1; s.path('6b5138', [(0, .45, 0), (.05 * math.cos(a), .9, .05 * math.sin(a)), (.18 * math.cos(a), 1.35, .18 * math.sin(a))], .018, 5 if q == 0 else 3)
+    m = [230, 90, 26][q]; k = [.085, .14, .27][q]
+    for i in range(m):
+        a, b = r.uniform(0, 2 * math.pi), math.acos(r.uniform(-.75, 1)); d = r.uniform(.55, 1) ** .6; c = Vector((.42 * d * math.sin(b) * math.cos(a), 1.25 + .5 * d * math.cos(b) + .05 * math.sin(a * 3), .42 * d * math.sin(b) * math.sin(a))); u = Vector((r.uniform(-1, 1), r.uniform(-.5, .5), r.uniform(-1, 1))).normalized(); v = u.cross(Vector((math.sin(b) * math.cos(a), .6, math.sin(b) * math.sin(a)))).normalized()
+        P = [c - u * k, c - v * k * .5, c + u * k, c + v * k * .5]; col = '%02x%02x%02x' % tuple(int(t * (.6 + .5 * d + r.uniform(-.1, .1))) for t in (62, 98, 48)); s.poly(P, col); s.poly(P[::-1], col)
+    return s
+
+
+HERB = {'gate': gate, 'shop': front, 'shut': lambda q: front(q, True), 'awning': awning, 'sack': sack, 'crate': crate, 'tray': tray, 'stand': stand, 'shelf': shelf, 'boxes': boxes, 'antlers': antlers, 'jar': jar, 'pot': pot, 'tarp': tarp, 'lamp': lamp, 'lantern': lantern, 'bollard': bollard, 'cart': cart, 'wire': wire, 'glass': glass, 'plant': plant}
 
 
 
@@ -533,11 +561,11 @@ def bay(q):
     return s
 
 
-def louv(q):
+def louv(q, milky=False):
     """grey slats above the name boards, up to the roof of the lane, on steel posts"""
-    s = Shape('louv'); W = LANE
+    s = Shape('louv'); W = LANE; kind = TINT | (SKY if milky else 0)
     for i in range(2 if q < 2 else 1):
-        u = G['louvre']; n = 2 if q < 2 else 1; x = -W / 2 + W / n * (i + .5); s.box('ffffff', x, 3.46, -.04, W / n - .06, 1.95, .05, u, TINT, skip='nbt' + ('ew' if q else ''))
+        u = G['glass' if milky else 'louvre']; n = 2 if q < 2 else 1; x = -W / 2 + W / n * (i + .5); s.box('ffffff', x, 3.46, -.04, W / n - .06, 1.95, .05, u, kind, skip='nbt' + ('ew' if q else ''))
     if q < 2: [s.box('8b8f90', x, 3.46, 0, .07, 1.95, .09, None, SATIN, skip='tbn') for x in (-W / 2 + .03, 0)]
     s.box('8b8f90', 0, 5.38, -.02, W, .07, .12, None, SATIN); s.poly([(-W / 2, 5.4, .02), (W / 2, 5.4, .02), (W / 2, 5.4, -2.3), (-W / 2, 5.4, -2.3)], '77756e'); return s
 
@@ -554,7 +582,7 @@ def inside(k, q):
 
 def carton(s, x, y, z, n, w=.46, d=.34, seed=1, k='carton', h=.3):
     r = random.Random(seed + n)
-    for i in range(n): o = Shape('c'); o.box('ffffff', 0, 0, 0, w, h - .01, d, None, skip='bs', top='d9d2c2' if k == 'carton' else 'f2f3f2'); u = G[k]; o.poly([(-w / 2, 0, d / 2), (w / 2, 0, d / 2), (w / 2, h - .01, d / 2), (-w / 2, h - .01, d / 2)], 'ffffff', [(u[0], u[1]), (u[2], u[1]), (u[2], u[3]), (u[0], u[3])]); s.add(o, x + r.uniform(-.02, .02), y + i * h, z, r.uniform(-.08, .08))
+    for i in range(n): o = Shape('c'); o.box(['b39166', 'a98a62', 'b99a70'][(seed + i) % 3] if k == 'carton' else 'ffffff', 0, 0, 0, w, h - .01, d, None, skip='bs', top='bb9b70' if k == 'carton' else 'f2f3f2'); u = G[k]; o.poly([(-w / 2, 0, d / 2), (w / 2, 0, d / 2), (w / 2, h - .01, d / 2), (-w / 2, h - .01, d / 2)], 'ffffff', [(u[0], u[1]), (u[2], u[1]), (u[2], u[3]), (u[0], u[3])]); s.add(o, x + r.uniform(-.02, .02), y + i * h, z, r.uniform(-.08, .08))
     if k == 'carton':
         for i in range(len(s.C)): pass
 
@@ -655,9 +683,139 @@ def hung(q):
     return s
 
 
+def doors(q):
+    """a shop behind aluminium sliding doors, white and bright inside, the middle two pushed open"""
+    s = Shape('in2'); m = LANE / 2 - .1; z = -.15
+    u = G['store']; w = u[2] - u[0]; p = lambda t: u[0] + w * t; s.poly([(-m, .06, z), (m, .06, z), (m, 2.56, z), (-m, 2.56, z)], 'ffffff', [(p(.02), u[1]), (p(.68), u[1]), (p(.68), u[3]), (p(.02), u[3])], INSIDE); s.poly([(-m, .062, z), (m, .062, z), (m, .062, 0), (-m, .062, 0)][::-1], '8d8a80', None, INSIDE)
+    for x in (-m, m): s.poly([(x, .06, z), (x, .06, 0), (x, 2.56, 0), (x, 2.56, z)][::1 if x < 0 else -1], 'cfd5d2', None, INSIDE)
+    if q == 2: return s
+    s.box('f2f5f4', 1.15, .06, z + .06, .8, 1.75, .1, None, INSIDE, skip='bn'); s.box('6f96a6', 1.15, .3, z + .112, .68, 1.38, .02, None, INSIDE | GLOSS, skip='bn')     # a tall fridge
+    s.box('ffffff', 0, 2.44, .02, 2.4, .04, .1, None, LAMP)
+    for x in (-m + .03, -m + .78, m - .78, m - .03): s.box('b6bcbe', x, .06, 0, .05, 2.5, .05, None, SATIN, skip='bt')
+    for a in (-m + .405, m - .405):
+        for y, h in ((.06, .5), (1.02, .05), (2.48, .08)): s.box('c3c9ca' if h > .4 else 'b6bcbe', a, y, 0, .7, h, .035, None, SATIN)
+        s.poly([(a - .35, .56, 0), (a + .35, .56, 0), (a + .35, 1.02, 0), (a - .35, 1.02, 0)], '9fb2b4', None, INSIDE | GLOSS); s.poly([(a - .35, 1.07, 0), (a + .35, 1.07, 0), (a + .35, 2.48, 0), (a - .35, 2.48, 0)], 'aebfbf', None, INSIDE | GLOSS)
+    s.box('f0e6b8', -m + .42, 1.3,   .022, .26, .36, .004); s.box('b3332c', -m + .42, 1.56,   .026, .22, .05, .004); return s
+
+
+def cave(q):
+    """an open store with block walls, cartons and foam boxes piled to the ceiling, a jacket on a nail, one tube lamp"""
+    s = Shape('in3'); m = LANE / 2 - .1; z = -.15
+    s.poly([(-m, .06, z), (m, .06, z), (m, 2.56, z), (-m, 2.56, z)], '8f887b', None, INSIDE); s.poly([(-m, .062, z), (m, .062, z), (m, .062, 0), (-m, .062, 0)][::-1], '716c62', None, INSIDE)
+    for x in (-m, m): s.poly([(x, .06, z), (x, .06, 0), (x, 2.56, 0), (x, 2.56, z)][::1 if x < 0 else -1], '857e72', None, INSIDE)
+    if q == 2: carton(s, -.8, .06, z + .2, 5, .8, .4, 3); carton(s, .6, .06, z + .2, 4, .8, .4, 4, 'foam'); return s
+    for y in (.45, .85, 1.25, 1.65, 2.05): s.box('6f695f', 0, y, z + .004, 2 * m, .012, .004, None, INSIDE, skip='nbt')
+    for y in range(6):
+        for i in range(9): s.box('6f695f', -1.6 + i * .4 + (y % 2) * .2, .06 + y * .4, z + .004, .012, .39, .004, None, INSIDE, skip='nbt')
+    for x, n, k, sd in ((-1.45, 7, 'carton', 1), (-.98, 8, 'foam', 2), (-.5, 6, 'carton', 3), (-.03, 7, 'carton', 8), (.45, 5, 'foam', 5), (1.45, 8, 'carton', 6)): carton(s, x, .06, z + .19, n, .45, .3, sd, k, .3 if k == 'carton' else .27)
+    s.sheet('2f4a78', lambda u, v: Vector((.98 + (u - .5) * (.3 + .14 * v), 1.95 - .72 * v, z + .05 + .06 * math.sin(u * math.pi))), 4 if q == 0 else 2, 2, SATIN); s.box('ffffff', -.2, 2.46, .05, 1.2, .04, .08, None, LAMP); return s
+
+
+def tubes(q):
+    """bare tube lamps under the name board"""
+    s = Shape('tubes'); s.shade = False
+    for x in (-.8, .75): s.box('c9cdcd', x, 2.52, .1, 1.1, .022, .05, None, SATIN); s.box('ffffff', x, 2.498, .1, 1.06, .022, .024, None, LAMP)
+    return s
+
+
+def mound(q):
+    """a load of one crop heaped on a pallet, as high as the hip: garlic in summer, cabbage in autumn"""
+    s = Shape('mound'); W, D, H = 1.75, 1.05, .78; c = herb(0); nx, nz = [(6, 5), (4, 3), (2, 2)][q]
+    for x in (-.6, 0, .6): s.box('8a9a4a', x, 0, 0, .12, .1, D, None, SATIN)
+    s.box('93a352', 0, .1, 0, W, .03, D, None, SATIN)
+    def f(u, v): x, z = (u - .5) * 2, (.5 - v) * 2; e = max(abs(x), abs(z)); k = min(1, (1 - e) * 2.6) ** .7; n = noise.noise(Vector((x * 2.4, z * 1.7, 4))); g = noise.noise(Vector((x * 11, z * 8, 2))) if q == 0 else 0; return Vector((x * W / 2 * (1.0 - .16 * k) + .03 * g, .13 + k * (H + .16 * n + .05 * g), z * D / 2 * (1.0 - .16 * k)))
+    for i in range(3):                                                                    # the picture of the crop lies on it in six pieces, so that a bulb keeps its size
+        for j in range(2): s.sheet('f4f4f4', lambda u, v, i=i, j=j: f((i + u) / 3, (j + v) / 2), nx, nz, PICK, ((c[0] + 4) / SHEET, (c[3] - 6) / SHEET, (c[2] - 4) / SHEET, (c[1] + 6) / SHEET))
+    return s
+
+
+def rednets(q):
+    """net sacks of onions and chillies, red, laid three deep and three high"""
+    s = Shape('rednets'); u = G['net']; n = [10, 7, 4][q]
+    for k in range(3):
+        for i in range(3 - (k == 2)):
+            o = Shape('n'); P = [(0, 0), (.15, .03), (.18, .2), (.17, .42), (.1, .52), (.02, .58)] if q < 2 else [(0, 0), (.18, .3), (.02, .58)]
+            o.lathe(['ff7a62', 'f0604c', 'ff8a6a'][(i + k) % 3], P, n, 0, lambda p: (u[0] + (u[2] - u[0]) * (.5 + .42 * p.x / .19), u[1] + (u[3] - u[1]) * min(.94, p.y / .6))); s.add(o, -.4 + i * .36 + k * .1, .15 + k * .25, .3 - .02 * i, (i - 1) * .06, 1, -math.pi / 2 + .05)
+    return s
+
+
+def fruitbox(q):
+    """open cartons of fruit, three high, the lid flaps up; the colour of the instance is that of the carton"""
+    s = Shape('fruitbox'); W, D = .44, .33; n = [8, 5, 2][q]; c = herb(0); r = ((c[0] + 2) / SHEET, (c[3] - 40) / SHEET, (c[2] - 2) / SHEET, (c[1] + 14) / SHEET)
+    for i, up in ((-1, 3), (0, 2), (1, 3)):
+        o = Shape('b')
+        for k in range(up): o.box('ffffff' if k % 2 else 'f2efe6', 0, k * .17, 0, W, .165, D, None, TINT | SATIN, skip='b' + ('n' if q else '')); o.box('b8322a' if i else '2f7a4a', 0, k * .17 + .05, D / 2 + .002, W * .62, .07, .003, None, SATIN, skip='nbt')
+        y = up * .17 - .02; o.sheet('f4f4f4', lambda u, v: Vector(((u - .5) * (W - .03), y + min(1, 6 * min(u, 1 - u), 6 * min(v, 1 - v)) * (.07 + .02 * noise.noise(Vector((u * 9 + i, v * 7, 1)))), (.5 - v) * (D - .03))), n, max(1, n * 3 // 4), PICK, r)
+        if q < 2: o.sheet('ffffff', lambda u, v: Vector(((u - .5) * W, y + .02 + .1 * v, -D / 2 - .05 * v)), 1, 1, TINT, None, True); o.sheet('ffffff', lambda u, v: Vector(((.5 - u) * W, y + .02 + .05 * v, D / 2 + .07 * v)), 1, 1, TINT, None, True)
+        s.add(o, i * .47, 0, 0, i * .05)
+    if q < 2: label(s, .0, .4, .02, 0, .26, -.15)
+    return s
+
+
+def table(q):
+    """a plain table on steel legs with a cloth hanging down in front"""
+    s = Shape('table'); W = 3.3; s.box('d9cfb8', 0, .66, .5, W, .035, .95, G['pine']); s.sheet('ffffff', lambda u, v: Vector(((u - .5) * W, .68 - .5 * v, .98 + .02 * math.sin(u * 40) * v)), [22, 8, 1][q], 1, TINT | SATIN)
+    for x in (-1.6, 0, 1.6):
+        for z in (.08, .92): s.box('8f979a', x, 0, z, .04, .66, .04, None, SATIN, skip='tb')
+    carton(s, -.9, 0, .4, 1, .5, .4, 1); carton(s, .7, 0, .4, 1, .5, .4, 2, 'foam'); return s
+
+
+def foams(q):
+    """foam boxes of fish and greens on the ground, five and three high"""
+    s = Shape('foams'); carton(s, -.27, 0, 0, 5, .5, .34, 4, 'foam', .25); carton(s, .26, 0, .03, 3, .5, .34, 7, 'foam', .25); return s
+
+
+def stones(q):
+    """two metres of the lane floor laid with broken slabs, pale joints between them"""
+    s = Shape('stones'); s.shade = False; s.poly([(0, 0, 2), (2, 0, 2), (2, 0, 0), (0, 0, 0)], 'b9b0a0' if q < 2 else '917f6e', None, FLOOR)
+    if q == 2: return s
+    r = random.Random(12); P = [((i + r.uniform(.12, .88)) * .4, (j + r.uniform(.12, .88)) * .4) for i in range(5) for j in range(5)]; A = [(x + a, y + b) for x, y in P for a in (-2, 0, 2) for b in (-2, 0, 2)]      # the pattern goes on from tile to tile
+    for i, (x, y) in enumerate(P):
+        C = [(x - 1, y - 1), (x + 1, y - 1), (x + 1, y + 1), (x - 1, y + 1)]
+        for a, b in A:
+            dx, dy = a - x, b - y; l = math.hypot(dx, dy)
+            if not 0 < l < 1.6: continue
+            nx, ny = dx / l, dy / l; h = l / 2 - .011; out = []; f = lambda p: (p[0] - x) * nx + (p[1] - y) * ny - h
+            for k in range(len(C)):
+                p, e = C[k], C[(k + 1) % len(C)]; fp, fe = f(p), f(e)
+                if fp <= 0: out.append(p)
+                if fp * fe < 0: t = fp / (fp - fe); out.append((p[0] + (e[0] - p[0]) * t, p[1] + (e[1] - p[1]) * t))
+            C = out
+        for ox in (-2, 0, 2):
+            for oy in (-2, 0, 2):                                                          # cut at the edge of the tile
+                D = [(a + ox, b + oy) for a, b in C]
+                for ax, lim, sg in ((0, 0, -1), (0, 2, 1), (1, 0, -1), (1, 2, 1)):
+                    out = []
+                    for k in range(len(D)):
+                        p, e = D[k], D[(k + 1) % len(D)]; fp, fe = (p[ax] - lim) * sg, (e[ax] - lim) * sg
+                        if fp <= 0: out.append(p)
+                        if fp * fe < 0: t = fp / (fp - fe); out.append((p[0] + (e[0] - p[0]) * t, p[1] + (e[1] - p[1]) * t))
+                    D = out
+                    if not D: break
+                if len(D) > 2: s.poly([(a, .003, b) for a, b in D[::-1]], ['93816f', '8a7868', '9c8974', '847466', '95816a'][i % 5], None, FLOOR)
+    return s
+
+
+def slabs(q):
+    """two metres of grey cement blocks, 25 cm square, worn"""
+    s = Shape('slabs'); s.shade = False; s.poly([(0, 0, 2), (2, 0, 2), (2, 0, 0), (0, 0, 0)], '6a665e' if q < 2 else '98938a', None, FLOOR); r = random.Random(5)
+    if q == 2: return s
+    for i in range(8):
+        for j in range(8): a, b = i * .25 + .006, j * .25 + .006; c = r.choice(['a09b90', '9a9588', 'a7a297', '928d82', '9d988c']); s.poly([(a, .003, b + .238), (a + .238, .003, b + .238), (a + .238, .003, b), (a, .003, b)], c, None, FLOOR)
+    return s
+
+
+def cement(q):
+    """two metres of bare cement floor, patched and swept"""
+    s = Shape('cement'); s.shade = False; n = [4, 2, 1][q]; r = random.Random(3); g = [[r.uniform(-7, 7) for _ in range(n + 1)] for _ in range(n + 1)]
+    for i in range(n):
+        for j in range(n): w = 2 / n; k = g[i][j]; s.poly([(i * w, 0, (j + 1) * w), ((i + 1) * w, 0, (j + 1) * w), ((i + 1) * w, 0, j * w), (i * w, 0, j * w)], '%02x%02x%02x' % (int(150 + k * .12), int(142 + k * .12), int(130 + k * .12)), None, FLOOR)
+    return s
+
+
 GATE_SHAPES = {'portal': portal, 'cube': cube, 'no4': lambda q: number(4, q), 'no5': lambda q: number(5, q), 'porch': porch, 'blue': blue, 'bpost': bpost, 'cloth': cloth, 'parasol': parasol, 'cart': cart,
-               'bay': bay, 'louv': louv, 'in0': lambda q: inside(0, q), 'in1': lambda q: inside(1, q), 'roll': roll, 'jamb': jamb, 'bulbs': bulbs, 'bench2': bench, 'bench3': lambda q: bench(q, 3), 'tubs': tubs, 'bins': bins, 'psack': bagsack, 'nets': nets, 'stack': stack, 'tank': tank, 'scale': scale, 'hung': hung, 'tarp': tarp,
-               **{'hang%d' % i: (lambda q, i=i: hang(i, q)) for i in range(len(HANG))}, **{'name%d' % i: (lambda q, i=i: name(i, q)) for i in range(len(NAMES))}}
+               'bay': bay, 'louv': louv, 'milk': lambda q: louv(q, True), 'in0': lambda q: inside(0, q), 'in1': lambda q: inside(1, q), 'roll': roll, 'jamb': jamb, 'bulbs': bulbs, 'bench2': bench, 'bench3': lambda q: bench(q, 3), 'tubs': tubs, 'bins': bins, 'psack': bagsack, 'nets': nets, 'stack': stack, 'tank': tank, 'scale': scale, 'hung': hung, 'tarp': tarp,
+               'in2': doors, 'in3': cave, 'tubes': tubes, 'mound': mound, 'rednets': rednets, 'fruitbox': fruitbox, 'table': table, 'foams': foams, 'stones': stones, 'slabs': slabs, 'cement': cement}
 
 
 def main():
@@ -666,7 +824,7 @@ def main():
         shapes = {}
         for n, f in {'herb': HERB, 'gates': GATE_SHAPES}[name].items():
             shapes[n] = [f(q) for q in ((0, 0, 2) if n in ('gate', 'portal') else range(3))]
-            for q, s in enumerate(shapes[n]): s.occlude([32, 32 if n in ('gate', 'portal') else 20, 12][q], 1.6 if n == 'gate' else .6, floor=n not in ('gate', 'awning', 'lantern') and not n.startswith('blade') and n not in ('porch', 'blue', 'cloth', 'louv', 'hung'))
+            for q, s in enumerate(shapes[n]): s.occlude([32, 32 if n in ('gate', 'portal') else 20, 12][q], 1.6 if n == 'gate' else .6, floor=n not in ('gate', 'awning', 'lantern') and not n.startswith('blade') and n not in ('porch', 'blue', 'cloth', 'louv', 'milk', 'hung'))
         info = write(f'{out}/gyeongdong-{name}.glb', shapes, WHITE if name == 'herb' else GWHITE, {'name': 'gyeongdong-' + name, **({'pave': R['pave'], 'road': R['road'], 'white': WHITE} if name == 'herb' else {})}, f'{art}/{name}-sheet.webp'); print(info['vertices'], info['bytes'], 'gpu', info['gpu'])
         for k, v in info['triangles'].items(): print(' ', k, v)
 
