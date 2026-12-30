@@ -6,11 +6,10 @@ import { visitor } from '../lib/visitor.js';
 const pending = new WeakSet();
 
 export function daySale(K, key, date, price, available, message) {
-  const current = visitor(K);
+  // Bind the displayed offer before a save can be restored or replaced.
+  const current = visitor(K), receipt = K.kept;
   return async () => {
-    if (!current()) return;
-    const receipt = K.kept;
-    if (pending.has(receipt)) return;
+    if (!current() || pending.has(receipt)) return;
     const valid = () => current() && K.onFoot() && receipt === K.kept &&
       !hasDay(receipt, key, date) && available(K.G().st.pos);
     if (!valid()) return;
@@ -23,6 +22,7 @@ export function daySale(K, key, date, price, available, message) {
         return;
       }
       rememberDay(receipt, key, date);
+      if (receipt !== K.kept) return; // never save or notify the replacement
       K.save();
       if (current()) K.say(message);
       return true;

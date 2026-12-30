@@ -50,8 +50,9 @@ export function createSite({ THREE, scene }, cave) {
       K.L('🎫 {name} 입장권을 샀습니다', { name: K.L(cave.ko) }));
   }
   function entry() {
-    const current = visitor(K), here = atGate();
-    return () => enter(() => current() && K.onFoot() && here() && paid());
+    // A restored save can have the same name, position and valid pass.
+    const current = visitor(K), here = atGate(), receipt = K.kept;
+    return () => enter(() => current() && K.onFoot() && here() && receipt === K.kept && paid());
   }
   async function enter(ready) {
     if (entering || !ready()) return;
