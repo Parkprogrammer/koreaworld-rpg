@@ -566,7 +566,7 @@ export function createStreetScenes(o) {
     for (const a of s.cast) {
       const st = s.held.get(a); if (st && a.st === st) { a.st = 0; a.wt = 0; }
       // A reaction may already have taken over this person's hands.
-      if ((cancelled || a.act?.hold) && (!a.act || s.poses.get(a) === a.act)) a.act = null;
+      if ((cancelled || a.act?.hold) && (!s.poses || !a.act || s.poses.get(a) === a.act)) a.act = null;
       if (cancelled && said.get(a)?.bubble && speechAge(a) !== undefined) a.gm = 0;
       said.delete(a); met.set(a, T);
     }
@@ -581,7 +581,10 @@ export function createStreetScenes(o) {
     const a = s.cast[0]; return !a ? 'over' : hypot(a.x - px, a.z - pz) > GONE ? 'far' : null;
   };
   function begin(kind, c) {
-    const s = { kind, cast: c.cast, loud: !!SCENES[kind].loud, held: new Map(), poses: new Map(), w: 0, until: null, at: T, it: null, undo: null };
+    // Incidents can replace poses continuously inside their own update.
+    // Ordinary scenes issue requests only when advancing the script.
+    const loud = !!SCENES[kind].loud;
+    const s = { kind, cast: c.cast, loud, held: new Map(), poses: loud ? null : new Map(), w: 0, until: null, at: T, it: null, undo: null };
     for (const a of c.cast) met.set(a, T); s.it = SCENES[kind].play(s, c.cast, c); live.push(s); last[kind] = T; stats.started++; stats.by[kind] = (stats.by[kind] || 0) + 1; run(s); return s;
   }
   function run(s) {
@@ -590,7 +593,7 @@ export function createStreetScenes(o) {
       if (s.until) { const r = s.until(); if (r === null || T - s.since > (s.until.long || 14)) return finish(s, 'no way'); if (!r) return; s.until = null; }
       else if (s.w > 0) return;
       const q = s.it.next();
-      for (const [a, st] of s.held) if (st) s.poses.set(a, a.act);
+      if (s.poses) for (const a of s.cast) if (s.held.get(a)) s.poses.set(a, a.act);
       if (q.done) return finish(s, null);
       if (typeof q.value === 'function') { s.until = q.value; s.since = T; } else s.w += q.value;
     }
