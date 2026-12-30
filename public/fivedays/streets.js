@@ -28,13 +28,27 @@ export function shareAlong(pts, lines) {
   return all ? along / all : 0;
 }
 
+function edgeLength({ pts }) {
+  let total = 0;
+  for (let i = 0; i + 3 < pts.length; i += 2) total += Math.hypot(pts[i + 2] - pts[i], pts[i + 3] - pts[i + 1]);
+  return total;
+}
+
+function isMarketEdge(e, market) {
+  return e.kr && !e.dead && !e.cf && e.c >= 3 &&
+    Math.hypot(e.mx - market.x, e.mz - market.z) <= 400 &&
+    shareAlong(e.pts, market.closed) >= HALF;
+}
+
 export function createClosures(traffic) {
   let mine = [];
+  let status = { active: false, market: null, edges: 0, metres: 0 };
   let graph = null;
   let done = '';
   function open() {
     for (const e of mine) e.cf = 0;
     mine = [];
+    status = { active: false, market: null, edges: 0, metres: 0 };
   }
   return {
     get closed() { return mine; },
@@ -50,10 +64,18 @@ export function createClosures(traffic) {
       open();
       if (!on) return;
       for (const e of edges) {
-        if (!e.kr || e.dead || e.cf || e.c < 3 || Math.hypot(e.mx - market.x, e.mz - market.z) > 400) continue;
-        if (shareAlong(e.pts, market.closed) >= HALF) { e.cf = 1; mine.push(e); }
+        if (!isMarketEdge(e, market)) continue;
+        e.cf = 1;
+        mine.push(e);
       }
+      status = {
+        active: true,
+        market: market.name ?? market.no,
+        edges: mine.length,
+        metres: Math.round(mine.reduce((sum, e) => sum + edgeLength(e), 0) * 10) / 10,
+      };
     },
+    get status() { return status; },
     dispose() { open(); done = ''; },
   };
 }

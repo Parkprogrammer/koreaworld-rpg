@@ -99,6 +99,8 @@ function tellJourney({ markets }, scene, signal) {
     },
     /** A bargain struck at the stalls of a market: share off what is bought there today */
     bargain: null,
+    /** Active market-road closures after the nearby traffic graph has been updated */
+    roadClosures: () => data.live?.closures?.status || null,
   };
   // Journey queries remain available in Seoul until this nature layer retires.
   signal?.addEventListener('abort', () => {
