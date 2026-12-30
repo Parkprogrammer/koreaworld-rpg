@@ -34,6 +34,8 @@ import { kumgol } from '../../public/app-ext/north-world.js';
 import { chilbo } from '../../public/app-ext/north-world.js';
 import { kowon } from '../../public/app-ext/north-world.js';
 import { unhung } from '../../public/app-ext/north-world.js';
+import { myongsasimni } from '../../public/app-ext/north-world.js';
+import { songgok } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1529,6 +1531,8 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...chilbo,key:'chilbo'},
   {...kowon,key:'kowon'},
   {...unhung,key:'unhung'},
+  {...myongsasimni,key:'myongsasimni'},
+  {...songgok,key:'songgok'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -4063,7 +4067,33 @@ for(const p of heritage) {
         assert.ok(Math.abs(d-(10.52+k*.055))<.001);
       }
     }
+    const yard=scene.getObjectByName('KP Chongjin forecourt');
+    const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const deck=(u,v)=>local.deck(p.x+u*c-v*s,p.z+u*s+v*c)-p.y;
+    assert.ok(yard&&yard.material.emissiveMap);
+    for(const [u,v,h] of [[-29.614,12.817,.12],[29.84,12.518,.12],
+      [-19.204,-17.465,.28],[19.204,-17.465,.28],[0,12.2,.92],[0,-10.6,.92]]){
+      assert.ok(Math.abs(deck(u,v)-h)<.001);
+    }
+    assert.ok(Number.isFinite(deck(0,-41)));
+    const g=yard.geometry;
+    local.update({x,z},new Map(),collider,()=>({k:'bare'}));
+    assert.ok(yard.material.emissiveIntensity>1&&g.drawRange.count<g.index.count);
+    const porter=scene.getObjectByName('KP Chongjin porter');
+    const pos={x:p.x-2*c-51*s,z:p.z-2*s+51*c};
+    local.vehicles.frame(17000,pos);
+    assert.ok(porter&&!porter.visible);
     displayHour=12;
+    local.update({x,z},new Map(),collider,()=>({k:'summer'}));
+    assert.equal(g.drawRange.count,g.index.count);
+    assert.ok(yard.material.emissiveIntensity<.25);
+    local.vehicles.frame(17000,pos);
+    assert.ok(porter.visible);
+    const axle=porter.skeleton.bones[0].position,first=axle.clone();
+    local.vehicles.frame(18000,pos);
+    assert.ok(axle.distanceTo(first)>.9);
+    local.vehicles.frame(17000,pos);
+    assert.ok(axle.distanceTo(first)<1e-6);
   }
   if(p.key==='puhungMetro')await checkStairs(p,nearby,-.88,26,16.8,.8);
   if(p.key==='yonggwangMetro') {
@@ -5072,6 +5102,86 @@ for(const p of heritage) {
   displayHour=saved;
 }
 
+// Myongsasimni. Lighting presets may change the hall lights, but
+// the entrance clock and the concourse board follow game time.
+{
+  const {x,z}=myongsasimni,pos={x:44641.52166,z:-175999.33438};
+  const name='KP Myongsasimni concourse',game=globalThis.__game;
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour,env=game.env;
+  try{
+    for(const start of [11,13]){
+      displayHour=start;
+      await local.prime(x,z,collider);
+      const update=k=>local.update(pos,new Map(),collider,()=>({k}));
+      update('summer');
+      const row=scene.getObjectByName(name);
+      assert.ok(row&&Math.abs(local.deck(x,z)-1.663)<.016);
+      const g=row.geometry,attr=g.attributes;
+      const full=g.drawRange.count;
+      const light=row.material.emissiveIntensity;
+      const version=[attr.position.version,attr.uv.version];
+      game.env={pinnedTod:'night'};update('bare');
+      assert.ok(g.drawRange.count<full&&row.material.emissiveIntensity>light);
+      assert.deepEqual([attr.position.version,attr.uv.version],version);
+      game.env={pinnedTod:'noon'};displayHour=19.25;
+      update('summer');
+      assert.equal(row.material.emissiveIntensity,light);
+      assert.deepEqual([attr.position.version,attr.uv.version],version.map(v=>v+1));
+      await local.prime(0,0,collider);
+      assert.ok(!row.parent&&!scene.getObjectByName(name));
+      assert.equal(local.deck(x,z),undefined);
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
+    displayHour=saved;
+  }
+}
+// Songgok. The season affects fruit, workers and truck load.
+// Time of day and wet weather affect the workers alone.
+{
+  const {x,z}=songgok,pos={x:-177197.10597,z:-94384.09938};
+  const name='KP Songgok orchard',game=globalThis.__game;
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour,env=game.env,weather=game.weather;
+  try{
+    for(const start of [9,15]){
+      displayHour=start;
+      game.env=undefined;game.weather={mode:'clear'};
+      await local.prime(x,z,collider);
+      function update(k){
+        local.update(pos,new Map(),collider,()=>({k}));
+        local.vehicles.frame(280,pos);
+      }
+      update('autumn');
+      const row=scene.getObjectByName(name),crew=scene.getObjectByName('KP Songgok sorters');
+      assert.ok(row&&crew.visible);
+      const g=row.geometry,uv=g.attributes.uv;
+      const fall=uv.array.slice(),v=uv.version;
+      assert.equal(g.drawRange.count,g.index.count);
+      game.weather={mode:'rain'};update('autumn');
+      assert.ok(!crew.visible&&g.drawRange.count===g.index.count);
+      game.weather={mode:'clear'};update('spring');
+      assert.ok(!crew.visible&&g.drawRange.count<g.index.count);
+      assert.equal(uv.version,v+1);
+      update('bare');update('autumn');
+      assert.ok(crew.visible);
+      assert.deepEqual(uv.array,fall);
+      await local.prime(0,0,collider);
+      assert.ok(!row.parent&&!crew.parent&&!scene.getObjectByName(name));
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
+    if(weather===undefined)delete game.weather;else game.weather=weather;
+    displayHour=saved;
+  }
+}
 // Tanchon station. Unload while the apron module is in flight, then
 // come back twice. The hall, plank crossing and stairs share one datum.
 {

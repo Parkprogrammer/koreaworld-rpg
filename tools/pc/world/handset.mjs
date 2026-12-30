@@ -5,7 +5,7 @@ import { createProps,shapeOf } from '../../../public/people/props.js';
 import { jointsOf,measure } from '../../../public/people/poser.js';
 
 export const holdsPhone=name=>name==='phone' || name==='photo' || name==='selfie' ||
-  name==='text' || name==='call';
+  name==='text' || name==='call' || name==='map_point';
 
 // One immutable, session-local mesh for all wearers, in UE centimetres.
 export function handsetTable(session,kind='phone') {

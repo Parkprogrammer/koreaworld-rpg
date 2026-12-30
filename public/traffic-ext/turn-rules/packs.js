@@ -53,18 +53,40 @@ export function createTurnRules(graph, get, agents = []) {
       x0 -= REACH; x1 += REACH; z0 -= REACH; z1 += REACH;
       const c = v => Math.floor(v / TILE);
       for (let i = c(x0); i <= c(x1); i++) for (let j = c(z0); j <= c(z1); j++) ids.push(i + '_' + j);
-      const packs = await Promise.all(ids.map(rulesOf));
-      if (now !== turn) return 0;
       const rules = [];
-      for (const pack of packs) for (const r of pack) {
-        if (r.x >= x0 && r.x <= x1 && r.z >= z0 && r.z <= z1) rules.push(r);
+      let pending;
+      function apply() {
+        pending = null;
+        if (now !== turn) return;
+        // Two tiles can name the same junction. Recheck ways in and out together:
+        // a later tile can invalidate a ban that was safe on its own.
+        const { pairs } = resolveTurns(rules, graph, fromEdge, fromNode);
+        graph.tb ||= new Set();
+        // Only remove restrictions added here, even when another source
+        // already banned the same turn before the first tile arrived.
+        let keep = 0;
+        for (const k of own) {
+          if (pairs.has(k)) own[keep++] = k;
+          else graph.tb.delete(k);
+        }
+        own.length = keep;
+        const before = graph.tb.size;
+        for (const k of pairs) if (!graph.tb.has(k)) {
+          graph.tb.add(k);
+          own.push(k);
+        }
+        if (graph.tb.size > before) chooseAgain(agents, (e, f) => graph.tb.has(e.id * PAIR + f.id));
       }
-      if (!rules.length) return 0;
-      own = [...resolveTurns(rules, graph, fromEdge, fromNode).pairs];
-      graph.tb ||= new Set();
-      for (const k of own) graph.tb.add(k);
-      chooseAgain(agents, (e, f) => graph.tb.has(e.id * PAIR + f.id));
-      return own.length;
+      await Promise.all(ids.map(id => rulesOf(id).then(pack => {
+        if (now !== turn) return;
+        const before = rules.length;
+        for (const r of pack) {
+          if (r.x >= x0 && r.x <= x1 && r.z >= z0 && r.z <= z1) rules.push(r);
+        }
+        // Resolve cached tiles in one pass without waiting on network requests.
+        if (rules.length > before) return pending ||= Promise.resolve().then(apply);
+      })));
+      return now === turn ? own.length : 0;
     },
     leave,
     get size() { return own.length; },
