@@ -4,7 +4,9 @@
 export function outerParts(T,body) {
   const {index,attributes,drawRange}=body.geometry;
   const {position,normal,color}=attributes, ids=index.array;
-  const {start,count}=drawRange, end=Math.min(ids.length,start+count);
+  const {start,count,drawn}=body.cabinRange||drawRange;
+  if(drawn&&body.userData.sharedGeo)return sharedCut(T,body.cabinRange);
+  const end=Math.min(ids.length,start+count);
   // Zero means unused. Even a large joined mesh can have a short draw.
   const MapIndex=Math.min(position.count,end-start)<=65535?Uint16Array:Uint32Array;
   const remap=new MapIndex(end>start?position.count:0);
@@ -52,4 +54,51 @@ export function outerParts(T,body) {
   }
   out.setIndex(new T.BufferAttribute(faces,1));
   return out;
+}
+
+// A fleet body already rendered outside owns the GPU vertex buffers.
+// Filter only the indices and keep the original winding and source IDs.
+function windowIndices(ids,x,start,count){
+  const end=Math.min(ids.length,start+count);
+  const visible=new Uint32Array(Math.ceil((end-start)/96));
+  let size=0;
+  for(let i=start,f=0;i<end;i+=3,f++){
+    if(Math.abs(x[ids[i]*3])<1.99&&Math.abs(x[ids[i+1]*3])<1.99&&Math.abs(x[ids[i+2]*3])<1.99)continue;
+    visible[f>>>5]|=1<<(f&31);
+    size+=3;
+  }
+  const faces=ids.BYTES_PER_ELEMENT===2?new Uint16Array(size):new Uint32Array(size);
+  let n=0;
+  for(let w=0;w<visible.length;w++){
+    for(let bits=visible[w];bits;bits&=bits-1){
+      const i=start+w*96+(31-Math.clz32(bits&-bits))*3;
+      faces[n++]=ids[i];faces[n++]=ids[i+1];faces[n++]=ids[i+2];
+    }
+  }
+  return faces;
+}
+
+function sharedCut(T,range){
+  const {drawn:source,start,count}=range;
+  // The joined mesh preserves both original ranges. Keep only the three
+  // possible index lists on this aircraft, never on the shared fleet model.
+  const cuts=range.cuts??=new Map();
+  let faces=cuts.get(start);
+  if(!faces){
+    faces=windowIndices(source.index.array,source.attributes.position.array,start,count);
+    cuts.set(start,faces);
+  }
+  const out=new T.BufferGeometry();
+  for(const key of ['position','normal','color'])out.setAttribute(key,source.attributes[key]);
+  out.setIndex(new T.BufferAttribute(faces,1));
+  if(source.boundingSphere)out.boundingSphere=source.boundingSphere.clone();
+  out.addEventListener('dispose',detach);
+  return out;
+}
+
+// Detach the fleet attributes before Three releases the cut's own index.
+function detach({target}){
+  target.deleteAttribute('position');
+  target.deleteAttribute('normal');
+  target.deleteAttribute('color');
 }
