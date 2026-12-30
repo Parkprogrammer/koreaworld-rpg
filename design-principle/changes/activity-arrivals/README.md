@@ -199,3 +199,20 @@ Chromium, `npm run ui:visual`, 1280 x 720 PC and 390 x 844 touch, device scale 1
 | Rate ko mobile | ![Rate ko mobile before](rate-ko/mobile-before.png) | ![Rate ko mobile after](rate-ko/mobile-after.png) | ![Rate ko mobile diff](rate-ko/mobile-diff.png) |
 | Rate en pc | ![Rate en pc before](rate-en/pc-before.png) | ![Rate en pc after](rate-en/pc-after.png) | ![Rate en pc diff](rate-en/pc-diff.png) |
 | Rate en mobile | ![Rate en mobile before](rate-en/mobile-before.png) | ![Rate en mobile after](rate-en/mobile-after.png) | ![Rate en mobile diff](rate-en/mobile-diff.png) |
+
+### 목록으로 돌아오기 / Return to the activity list
+
+Before `6a4ab3d33aba6e30a37c34d7a6c7d6059990d7b2`
+
+After `af1d73415ac3808e93dc278c0cfe19a730035bd6`
+
+한영 PC 1280 x 720, 모바일 390 x 844에서 2027년 7월 3일 오후 1시로 맞췄습니다. 얼음낚시를 가운데 놓고 눌러 화천에 갔다가 휴대폰을 다시 열었습니다. 매번 목록의 맨 위로 돌아갔던 화면이 이제 네 조건 모두 같은 자리에 열립니다. 홈에서 앱을 새로 실행하면 처음부터 보입니다.
+
+We used Chromium at device scale 1 and the same flat test site as the first arrival. After 85 steps of 50 ms, we reopened the phone and checked the list 700 ms later. All four original views reset to zero. Korean now retains 1,373 px on desktop and 1,257 px on mobile. English retains 1,908 px and 1,694 px. The clock stayed at 13:00 KST on July 3, 2027. The subsequent main revision `3f4534efb58991f9e17345a4b818e7f1a459be0d` changed only contributor records and documentation.
+
+| View | Before | After | Diff |
+|---|---|---|---|
+|Return ko pc|![B](reopen-ko/pc-before.png)|![A](reopen-ko/pc-after.png)|![D](reopen-ko/pc-diff.png)|
+|Return ko mobile|![B](reopen-ko/mobile-before.png)|![A](reopen-ko/mobile-after.png)|![D](reopen-ko/mobile-diff.png)|
+|Return en pc|![B](reopen-en/pc-before.png)|![A](reopen-en/pc-after.png)|![D](reopen-en/pc-diff.png)|
+|Return en mobile|![B](reopen-en/mobile-before.png)|![A](reopen-en/mobile-after.png)|![D](reopen-en/mobile-diff.png)|
