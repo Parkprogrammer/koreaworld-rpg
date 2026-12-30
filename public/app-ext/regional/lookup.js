@@ -175,8 +175,20 @@ export async function lookup(index, { kind, query, pos, romanize, signal, area, 
     const rows = await get(leaf[leaf.length - 1], signal, assetUrl);
     signal.throwIfAborted();
     count++;
-    const start = kind ? 0 : lowerBound(rows, mixed ? mixed.low : prefix, key, index.sources);
-    let end = rows.length, exactEnd = -1;
+    let start = 0, end = rows.length, exactEnd = -1;
+    // Broad prefixes often cover entire rural stop pages. The directory
+    // bounds can be abbreviated, so confirm the actual endpoints before
+    // skipping the seeks. Only the exact/longer split may remain inside.
+    if (!kind && !mixed && end > 16 && leaf[0].startsWith(prefix) && leaf[1].startsWith(prefix)) {
+      validate(rows[0], index.sources);
+      validate(rows[end - 1], index.sources);
+      const first = key(rows[0][0]), last = key(rows[end - 1][0]);
+      if (first.startsWith(prefix) && last.startsWith(prefix)) {
+        exactEnd = first !== prefix ? 0 : last === prefix ? end :
+          lowerBound(rows, prefix + '\0', key, index.sources, 1, end - 1);
+      }
+    }
+    if (!kind && exactEnd < 0) start = lowerBound(rows, mixed ? mixed.low : prefix, key, index.sources);
     for (let i = start; i < end; i++) {
       const row = rows[i];
       validate(row, index.sources, kind);
