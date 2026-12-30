@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {decodeChunk} from '../src/chunk-format.js';
+import {heroLandmarkExclusion,inHeroLandmarkExclusion} from '../src/districts.js';
 import {isHiddenFootprint} from '../scripts/lib/carriageway-buildings.mjs';
 import {checkCivic} from './helpers/civic-landmark.mjs';
 
@@ -24,9 +25,16 @@ for(const tile of ['16_15','16_16']){
     for(let i=2;i<pts.length;i+=2)roads.push([pts[i-2],pts[i-1],pts[i],pts[i+1],w/2]);
   }
 }
-const signs=JSON.parse(readFileSync('public/chunks/s_16_15.json'));
-for(const [u,v]of [[8286.3,7857.6],[8309.3,7861.6]])
-  assert.ok(signs.some(([a,b])=>Math.hypot(u-a,v-b)<.05),'retain the mapped shops');
+// Shop pins used by the generic building renderer need a surviving
+// facade. A pin inside the new landmark would float in the hall.
+const {origin:o,chunks}=JSON.parse(readFileSync('public/chunks/manifest.json'));
+const hall=JSON.parse(readFileSync('public/data/world-static.json')).heroLandmarks.find(b=>b.id==='setec');
+const plot=heroLandmarkExclusion(hall,lon=>(lon-o.lon)*o.kx,lat=>(o.lat-lat)*o.kz);
+const tile=chunks['16,15'];
+const signs=JSON.parse(readFileSync('public/chunks/'+tile.sFile));
+assert.ok(signs.length>0,'keep the other shops on the block');
+assert.equal(signs.length,tile.s);
+for(const [a,b]of signs)assert.ok(!inHeroLandmarkExclusion(plot,a,b),'shop sign inside SETEC');
 
 await checkCivic({
   id:'setec',x,z,ry,h:18.24,dem:19.3,hidden:[],seoul:{roads,buildings},

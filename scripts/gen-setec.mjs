@@ -5,6 +5,8 @@
 // flanking a 40 by 42 m floor. Roofs, finishes and grades are estimates.
 // Run with --write to replace the three outlines on the Seoul map.
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 import {addBlob,mulberry32} from './lib/heritage-park-kit.mjs';
 import {farBox,flat,prism,rect,rib,wallFrame} from './lib/modern-kit.mjs';
 import {conventionKit} from './lib/convention-kit.mjs';
@@ -643,8 +645,8 @@ for(const side of [-1,1])for(let k=0;k<5;k++){
 
 // Follow both outlines in a single loop. The short connection crosses
 // the service lane between the two buildings and avoids the two sheds.
-// The old entrance, halls and convention building stay at their indices.
-// Their point footprints leave the sign records and road graph intact.
+// Keep the three indices and road graph. The two shop pins inside
+// the old halls have no street facade once the halls are replaced.
 const plan=project([
   ...one.slice(0,1),[-32.964,-4.58],foyer[1],[-8.995,-13.53],two[0],two[1],
   [31.147,-13.53],foyer[2],[54.14,-5.81],three[1],three[2],three[3],
@@ -658,7 +660,16 @@ hideParcels('16_15',[
   {index:31,key:'d311e09a075594f79ca6502feca318eb3de1e51a30afd499d924e2689a19afc4'},
   {index:32,key:'90b4611734543f183197e99d52be6eda7aa3d6d603da52386a61aaeb3d8c9f74'},
   {index:33,key:'d9895cefaba4d38f1034e0f238d4b254cdda9413f51e71239d46650ee4ee9212'},
-]);
+],false);
+
+// The Seoul school field bake also fingerprints building outlines.
+// No field should move when the exhibition halls change.
+if(process.argv.includes('--write')){
+  const fields=()=>JSON.parse(readFileSync('public/chunks/manifest.json')).playgrounds;
+  const before=fields();
+  execFileSync(process.execPath,['scripts/build-playgrounds.mjs'],{stdio:'inherit'});
+  assert.deepEqual(fields(),before,'unexpected school field change near SETEC');
+}
 await writeOffice({id,name,title:'Seoul Trade Exhibition & Convention Center (SETEC)',
   gu:'강남구',seoul:true,x,z,ry,top,deck,dem,plan,coll,plat,viewColl,far,
   walls:far.map(()=>0),radius:142,treeRadius:17.143,
