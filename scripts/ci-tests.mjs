@@ -899,6 +899,7 @@ const owners = [
   [/^public\/metro\/metro-signs\.js$/, ['metro-sign-rest']],
   [/^public\/ui\/read-target\.js$/, ['read-target', 'stripped-three-calls']],          // stills read a frame later on WebGL2
   [/^(?:public\/lib\/geometry-rest\.js|src\/spent\.js|scripts\/vite-three-lean\.mjs)$/, ['geometry-rest', 'webgpu-memory']],
+  [/^scripts\/(?:three-plain-rows|vite-three-lean|vite-webgpu)\.mjs$/, ['three-plain-rows', 'geometry-rest', 'webgpu-memory']],
   [/^public\/mobile\/mobile\.js$/, ['phone-quality']],
   [/^(?:public\/app-ext\/first-files\.js|src\/(?:glb-lite|steady-fetch|props\/rooftop-props)\.js)$/, ['first-files']],
   [/^(?:src\/fleet\/(?:packed-shape|models)\.js|public\/traffic-ext\/sign-wheel\.js|public\/models\/traffic-pack\.fmb)$/, ['packed-shapes', 'car-draw']],
@@ -1158,6 +1159,7 @@ const owners = [
   [/^(?:src\/(?:model-module|glb-lite|gltf-lazy|landmarks\/index|fleet\/models)|public\/lib\/(?:meshopt_decoder|gltf-loader|fmb2))\.js$/, ['model-module']],
   [/^(?:src\/gltf-three\.js|scripts\/build-gltf-ext\.mjs|public\/lib\/(?:gltf-loader|picture-release|picture-stream)\.js)$/, ['gltf-release']],
   [/^(?:src|public)\/landmarks\//, ['landmark-anchors', 'landmark-merge']],
+  [/^(?:src\/landmarks\/merge-glb|public\/(?:lib\/corner-rows|props\/landmark-ground))\.js$/, ['corner-rows', 'landmark-merge', 'regional-hanok-ground-fit', 'regional-haenggung-fit', 'regional-street-props-fit']],
   [/^public\/landmarks\//, ['project-atlas']],
   [/^public\/landmarks\/(?:seokjojeon|shapes)\.js$/, ['seokjojeon-facade']],
   [/^public\/app-ext\/fountains\.js$/, ['webgpu-parity']],

@@ -993,6 +993,38 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-chilbo-print.js', './north-chilbo-wall.js']);
   } else if (f === 'public/app-ext/north-chilbo-sign.js') {
     assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-chilbo-clay.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-chilbo-canvas.js') {
+    assert.deepEqual(imps, ['./north-chilbo-twigs.js', './north-chilbo-clay.js']);
+  } else if (f === 'public/app-ext/north-chilbo-net.js') {
+    assert.deepEqual(imps, ['./north-chilbo-clay.js', './north-chilbo-canvas.js']);
+  } else if (f === 'public/app-ext/north-chilbo-bench.js') {
+    assert.deepEqual(imps, ['./north-chilbo-canvas.js', './north-chilbo-clay.js']);
+  } else if (f === 'public/app-ext/north-chilbo-play.js') {
+    assert.deepEqual(imps, ['./north-chilbo-pines.js', './north-chilbo-match.js', './north-display-kit.js', './north-park-kit.js', './north-chilbo-clay.js', './north-chilbo-canvas.js', './north-chilbo-net.js', './north-chilbo-bench.js']);
+  } else if (f === 'public/app-ext/north-chilbo-rally.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-chilbo-approach.js') {
+    assert.deepEqual(imps, ['./north-chilbo-rally.js']);
+  } else if (f === 'public/app-ext/north-chilbo-palms.js') {
+    assert.deepEqual(imps, ['./north-chilbo-rally.js']);
+  } else if (f === 'public/app-ext/north-chilbo-stance.js') {
+    assert.deepEqual(imps, ['./north-pedestrian.js', './north-chilbo-rally.js', './north-chilbo-palms.js', './north-chilbo-approach.js', './north-chilbo-elbow.js']);
+  } else if (f === 'public/app-ext/north-chilbo-shirts.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-arm-poses.js', './north-chilbo-approach.js']);
+  } else if (f === 'public/app-ext/north-chilbo-kit.js') {
+    assert.deepEqual(imps, ['./north-arm-poses.js', './north-chilbo-approach.js', './north-chilbo-shirts.js']);
+  } else if (f === 'public/app-ext/north-chilbo-ball.js') {
+    assert.deepEqual(imps, ['./north-chilbo-rally.js']);
+  } else if (f === 'public/app-ext/north-chilbo-match.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-pedestrian.js', './north-rigid-skin.js', './north-chilbo-clay.js', './north-chilbo-rally.js', './north-chilbo-stance.js', './north-chilbo-kit.js', './north-chilbo-ball.js']);
+  } else if (f === 'public/app-ext/north-chilbo-pines.js') {
+    assert.deepEqual(imps, ['./north-chilbo-twigs.js', './north-kimchaek-kit.js', './north-chilbo-clay.js']);
+  } else if (f === 'public/app-ext/north-chilbo-twigs.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-chilbo-elbow.js') {
+    assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-apple-picker.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
   } else if (f === 'public/app-ext/north-musan-centre.js') {
@@ -1253,7 +1285,8 @@ for (const f of walk('public/app-ext')) {
       'access/nearby.js': ['../lookup.js', '../indexing.js', '../place.js', './plan.js'],
       'access/plan.js': [],
       'access/view.js': ['./plan.js', './nearby.js'],
-      'district/query.js': ['../indexing.js', '../lookup.js', '../place.js', './directory.js'],
+      'district/scoped-units.js': ['../indexing.js'],
+      'district/query.js': ['./scoped-units.js', '../indexing.js', '../lookup.js', '../place.js', './directory.js'],
       'district/directory.js': ['../lookup.js', '../indexing.js'],
       'district/guide.js': ['../place.js', './directory.js', './park-bus-guide.js', './rural-guide.js'],
       'district/rural-guide.js': ['../../../lib/kr-holidays.js', '../lookup.js', './rural-index.js', './rural-service.js', './rural-view.js'],
@@ -1383,6 +1416,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/prop-wear.js') {
     // Only the promise of the page's THREE.
     assert.deepEqual(imps, ['./prop-levels.js', './street-glow.js']);
+  } else if (f === 'public/app-ext/lm-shadow.js') {
+    // How one part is made ready, and where it lies on the card. Only this batch uses either.
+    assert.deepEqual(imps, ['./lm-shadow-bake.js', './lm-shadow-rows.js']);
   } else if (f === 'public/app-ext/flight-feel.js') {
     // The AI assist view of the suit, fetched the first time somebody looks through its eyes.
     assert.deepEqual(imps, ['./suit-view.js']);
