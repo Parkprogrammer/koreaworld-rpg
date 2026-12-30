@@ -1,6 +1,13 @@
 import { releasePin, setPin } from '../map-pins.js';
 
 export const reach = 120;
+// Allow a short walk from the fast-travel spawn, not the water between pins.
+export function atLanding(p,x,z) {
+  if (!p) return false;
+  const dx = x-p[0], dz = z-p[1];
+  return dx*dx + dz*dz <= 20*20;
+}
+
 export function createPass({ saved, save, map, toXZ, toast, english }, onComplete) {
   // Keep the last 500 stamps per catalogue.
   const read = ids => Array.isArray(ids)
@@ -46,7 +53,9 @@ export function createPass({ saved, save, map, toXZ, toast, english }, onComplet
   function target(category, route, index) {
     const stop = route.stops[index];
     const [x,z] = toXZ(stop[2],stop[3]);
-    active = { category, route, index, stop, x, z };
+    const point = category === 'ferry' && route.landings?.[index];
+    const landing = point ? toXZ(point[0],point[1]) : undefined;
+    active = { category, route, index, stop, x, z, landing };
     saved.passTrip = { category, id:route.id, index };
   }
   let disposed = false;
@@ -71,7 +80,7 @@ export function createPass({ saved, save, map, toXZ, toast, english }, onComplet
   function step(x,z) {
     if (!active) return false;
     const dx = x-active.x, dz = z-active.z;
-    if (!(dx*dx + dz*dz <= reach*reach)) {
+    if (!(dx*dx + dz*dz <= reach*reach || atLanding(active.landing,x,z))) {
       syncPin(map());
       return false;
     }
