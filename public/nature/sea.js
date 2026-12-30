@@ -504,9 +504,19 @@ export function createSea({ THREE, json }) {
       const u = U?.uSea.value; if (!tex || !stats.on) return null;
       const d = tex.image.data, i = round((x - u[0]) / CELL), j = round((z - u[1]) / CELL);
       // The estuary fade controls reflection. Any positive sea share still needs tide warnings.
-      if (i >= 0 && j >= 0 && i < N && j < N) { const o = (j * N + i) * 4; if (d[o + 3] === 0) return 0; if (d[o] < 250) return max(0, d[o] / 2 - 24); }
-      const a = round((x - u[4]) / WIDE), b = round((z - u[5]) / WIDE); if (a < 0 || b < 0 || a >= M || b >= M) return null;
-      const o = ((N + b) * N + a) * 4; return d[o + 3] === 0 ? 0 : max(d[o] * 10, 100);
+      const near = i >= 0 && j >= 0 && i < N && j < N;
+      if (near) {
+        const o = (j * N + i) * 4;
+        if (d[o + 3] === 0) return 0;
+        if (d[o] < 250) return max(0, d[o] / 2 - 24);
+      }
+      // A saturated 10 m sample is already at least 100 m out. The 128 m
+      // grid can extend that range, but may sample a river across a bank.
+      const a = round((x - u[4]) / WIDE), b = round((z - u[5]) / WIDE);
+      if (a < 0 || b < 0 || a >= M || b >= M) return near ? 100 : null;
+      const o = ((N + b) * N + a) * 4;
+      if (d[o + 3] === 0) return near ? 100 : 0;
+      return max(d[o] * 10, 100);
     },
     /** The flat at a point as the ground shader reads it, between the cells: [0 at the shore to 1 at the lowest water, mud, creeks, a flat at all], or null */
     flat(x, z) {

@@ -84,6 +84,18 @@ function coast() {
     assert.equal(warning({ rising: true, dry: .1, shore }, {}, 1), 'close');
     assert.ok(sea.at(92740, 283120) >= 100, 'offshore distance in the wide estuary map');
     assert.equal(sea.at(92740, 282900), 0, 'freshwater stays outside the tidal area');
+
+    // Before fine terrain arrives the atlas near Incheon has a wet flat
+    // over 100 m out. The coarser cell samples a freshwater neighbour.
+    sea.tick(-38420, -7020);
+    await flush();
+    const a = -38860, b = -7000;
+    assert.equal(land(a, b), 1);
+    const mud = groundOf(sea.flat(a, b), a, b);
+    const walk = footing(mud, .05, sea.stats.tide.range);
+    assert.ok(mud.firm >= .5 && walk.dry > .45);
+    assert.equal(warning({ rising: true, dry: walk.dry, shore: sea.at(a, b) }, {}, 1), 'turned');
+    assert.ok(sea.at(a, b) >= 100, 'a coarse freshwater cell cannot erase an offshore warning');
   } finally {
     sea.dispose();
     delete globalThis.__game;
