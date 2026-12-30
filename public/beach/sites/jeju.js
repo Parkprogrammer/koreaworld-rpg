@@ -6,7 +6,7 @@
 //   ESTIMATED: which half of Jungmun is which, every row, tower and rope, the slope of the bed.
 import { BEACHES } from '../../props/beaches-data.js';
 import { LINES } from '../local/jeju.js';
-import { mappedShore } from './jeju-mapped.js';
+import { mappedShore } from '../local/jeju-mapped.js';
 
 const lonlat = (id, x, z) => { const [, [cx, cz]] = BEACHES.find(b => b[0] === id); return [126.978 + (cx + x) / 88237.38, 37.5665 - (cz + z) / 110950]; };
 const SUN = [0xe2683c, 0x2f6fae, 0xf0ece0], ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], REST = [1, 2, 3, 4, 5, 9, 10, 11, 12];
