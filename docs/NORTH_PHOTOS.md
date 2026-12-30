@@ -1377,6 +1377,17 @@ The field and road layout follow OSM. The crop name comes from the mapped farm t
 
 The street and district follow OpenStreetMap. Figure 6 of the 38 North article shows the change from smaller houses to longer blocks. The thirteen building placements, façade details, thresholds and hours are interpretations. Shop contents, stall fabric and work clothing draw on photos from other cities. Only original geometry and procedural textures ship with the game.
 
+<a id="chilbo-courts"></a>
+### 명천군 해칠보 민박마을 / Haechilbo homestay village, Myongchon
+
+[2013년 방문기](https://josephferrispics.wordpress.com/2013/09/12/mt-chibo-homestay/)의 숙소배치 안내도에서 1번부터 20번까지의 줄과 길이 갈라지는 방향을 읽었다. [마을 사진의 지오태그](https://www.flickr.com/photos/zaruka/6205743594)는 해변 쪽이다. 그 주변에서 © OpenStreetMap contributors의 [주거지](https://www.openstreetmap.org/way/808437692), [중앙 건물](https://www.openstreetmap.org/way/1558992700), [북쪽 진입로](https://www.openstreetmap.org/way/1558992703)와 [남쪽 진입로](https://www.openstreetmap.org/way/1558992687)를 대조했다. Copernicus Sentinel-2 L2A 52TEL의 2025년 9월 27일과 11월 22일, 2026년 6월 2일과 10월 8일 영상으로 바다와 산 사이의 평지를 비교했다. 10m 화소로 각각의 집을 특정하기는 어렵다.
+
+[측면과 텃밭](https://www.flickr.com/photos/moreska/6846657501/)에서 기와의 곡선, 박공의 작은 통기구, 기둥과 담 옆 해바라기를 봤다. [마루와 대문](https://koryogroup.com/travel-guide/north-korea-homestay-chilbosan-north-korea-travel-guide)에서는 노란 창틀, 흰 울타리, 녹색 문짝과 옥수수, 고추를 참고했다. 기존 일곱 동의 윤곽을 단순화하고 골목을 따라 17채를 배치했다. 지도의 위치와 방향, 건물 용도와 높이, 안내판의 위치, 농작물의 계절 변화와 조명 시각은 게임에서 추정했다. 원본 사진과 위성 영상은 넣지 않았다.
+
+The [2013 photograph of the lodging sign](https://josephferrispics.wordpress.com/2013/09/12/mt-chibo-homestay/) shows the order of numbers and the forks in the lanes. The [photo location](https://www.flickr.com/photos/zaruka/6205743594) is near the beach. We compared the plan with nearby roads and a residential area mapped by OpenStreetMap contributors. Four Sentinel-2 observations help locate the coastal plain. Ten metre pixels cannot identify individual homes.
+
+The veranda, windows, garden walls, gates and drying produce take their cues from the [exterior](https://www.flickr.com/photos/moreska/6846657501/) and [homestay guide](https://koryogroup.com/travel-guide/north-korea-homestay-chilbosan-north-korea-travel-guide). Seven mapped footprints are simplified. The seventeen additional homes, pin, building uses, sign position, crops and lighting schedule are estimates. The game draws its own geometry, sign and materials.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane

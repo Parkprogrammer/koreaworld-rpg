@@ -53,7 +53,8 @@ export function adaptiveDpr(renderer) {
       // enlarge it or restore more than our own earlier reduction.
       const cap = automatic ? renderer.getPixelRatio() : Infinity;
       base = ratio > cap ? Math.min(base, ratio) : 0;
-      if (ratio < cap) renderer.setPixelRatio(ratio);
+      // WebGLRenderer.setPixelRatio resets the canvas even when given its current value.
+      if (ratio < cap && (!globalThis.__koopLite || renderer.getPixelRatio() !== ratio)) renderer.setPixelRatio(ratio);
     },
     sample(fps) {
       // The WebGPU renderer keeps the pace itself, by resolution (webgpu/light/tiers.js).

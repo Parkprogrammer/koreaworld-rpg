@@ -26,11 +26,39 @@ v=vec3(uv.x,t,uT-t);vY=p.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1
   fragmentShader: `uniform float uA,uN,uW;varying vec3 v;varying float vY;
 float h(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*19.7);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-void main(){if(vY<uW)discard;float t=v.y,w=.065+.19*t,f=abs(fract(v.x)-.5),avg=min(1.,1.77*w),far=smoothstep(.25,.9,fwidth(v.x));
-float j=mix(exp(-f*f/(w*w)),avg,far),e=mod(v.z,512.),br=n(vec2(v.x*5.,e*11.))*.6+n(vec2(v.x*13.,e*27.))*.4;br=mix(br,.5,clamp(fwidth(v.x)*4.,0.,1.));
-float a=j*mix(.95,.5,t/2.75)*mix(1.,smoothstep(.12,.75,br)*1.35,clamp(t*.8,0.,1.));a+=.10*smoothstep(.8,2.4,t);a*=uA*smoothstep(0.,1.6,vY-uW);
-float hue=v.x/190.*2.+v.z*.05;vec3 rb=clamp(abs(fract(hue+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);rb=mix(rb,vec3(1.),.12);
-vec3 day=mix(vec3(.62,.68,.72),vec3(.95,.97,1.),j*br+.25),c=mix(day,rb*(1.5*exp(-t*.42)+.22),uN);a=clamp(a,0.,1.);gl_FragColor=vec4(c*a,a*mix(1.,.45,uN));}`,
+void main(){
+  // Work in nozzle spacings and seconds since launch. Filter before clipping the waterline.
+  float t=v.y, z=vY-uW, e=mod(v.z,512.);
+  vec2 px=max(fwidth(v.xy),vec2(.0001));
+  if(z<0.)discard;
+  float spread=smoothstep(.23,2.32,t);
+  float plume=n(vec2(v.x*3.7,e*9.));
+  float grains=n(vec2(v.x*26.,e*42.));
+  grains=mix(grains,.5,smoothstep(.36,1.,max(px.x*26.,px.y*42.)));
+  plume=mix(plume,.5,smoothstep(.36,1.,max(px.x*3.7,px.y*9.)));
+  float foam=.52*plume+.48*grains;
+  // The solid core thins into filaments. Integrate its coverage when a pixel spans a row of jets.
+  float shift=(plume-.5)*(.025+.26*spread);
+  float f=abs(fract(v.x+shift)-.5);
+  float w=.043+.095*spread;
+  float blur=sqrt(w*w+.19*px.x*px.x);
+  float core=exp(-f*f/(blur*blur))*w/blur;
+  float mist=exp(-f*f/(.036+.13*spread));
+  float far=smoothstep(.22,.84,px.x);
+  core=mix(core,1.77*w,far);
+  mist=mix(mist,.34+.33*spread,far);
+  float jet=core*mix(.96,.39,spread)+mist*(.08+.39*spread)*smoothstep(.19,.76,foam);
+  // A broken fringe of pale spray at the river. No extra particles or transparent pass.
+  float impact=1.-smoothstep(.04,.62+1.5*plume,z);
+  float spray=impact*(.30+.60*foam);
+  float a=clamp(uA*(jet*(1.-.63*impact)+spray),0.,1.);
+  float hue=v.x/190.*2.+v.z*.05;
+  vec3 lamp=clamp(abs(fract(hue+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);
+  vec3 white=vec3(.88,.94,1.);
+  vec3 day=mix(vec3(.55,.63,.70),white,clamp(.25+foam*.54+core*.4+impact*.24,0.,1.));
+  vec3 lit=mix(lamp,white,.23+.27*spread+.23*impact)*(1.38*exp(-t*.59)+.2+.16*impact);
+  gl_FragColor=vec4(mix(day,lit,uN)*a,a*mix(1.,.64,uN));
+}`,
   transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
 });
 // Roadway of the decks, drawn in metres like the streets on land. Until 2026-12 it was a picture of 120 pixels across the whole deck, 25 cm

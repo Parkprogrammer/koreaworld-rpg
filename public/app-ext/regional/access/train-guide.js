@@ -1,10 +1,9 @@
 import { loadStations, trainsBetween, services, arrivals } from './rail-pairs.js';
-import { clock, trainStop, types } from './rail-data.js';
+import { clock, trainStop, types, railDays as days, weekdayLabel } from './rail-data.js';
 import { insertRide } from './link-pairs.js';
 import { button, itinerary } from './view.js';
 import { units } from './plan.js';
 
-const days = ['일', '월', '화', '수', '목', '금', '토'];
 const hours = [0, 6, 9, 12, 15, 18, 21, 24];
 const back = button('back', '뒤로');
 const warning = '<b>열차 운행일 기준, 2026.09.08~11.13 자료, 실시간 정보 아님</b>';
@@ -81,7 +80,7 @@ export async function trainGuide(command, value, state, context) {
 
   const ordered = arrivals(calls, hours[window]);
   if (command === 'trainpage') page = pick(value, Math.ceil(ordered.length / SIZE));
-  let html = list + back + '<b>' + label(pair) + ' (' + days[day] + ')</b>' + warning;
+  let html = list + back + '<b>' + label(pair) + ' (' + weekdayLabel(day) + ')</b>' + warning;
   html += '<b>선택 시각 이후 출발, 도착이 빠른 순서</b>';
   hours.forEach((hour, i) => {
     html += button('trainhour:' + i, (window === i ? '✓ ' : '') + clock(hour * 60), window === i);

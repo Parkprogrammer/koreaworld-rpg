@@ -31,6 +31,7 @@ import { onjong } from '../../public/app-ext/north-world.js';
 import { tungam } from '../../public/app-ext/north-world.js';
 import { insam } from '../../public/app-ext/north-world.js';
 import { kumgol } from '../../public/app-ext/north-world.js';
+import { chilbo } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1523,6 +1524,7 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...tungam,key:'tungam'},
   {...insam,key:'insam'},
   {...kumgol,key:'kumgol'},
+  {...chilbo,key:'chilbo'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -4939,6 +4941,36 @@ for(const p of heritage) {
     assert.ok(!team.parent&&!row.parent);
     assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(moving));
     assert.equal(local.deck(162204.802,-373106.50422),undefined);
+  }
+  displayHour=saved;
+}
+
+// Cancel the approach from the coast. Revisit after the first
+// request resolves and make sure the lodging stairs retire too.
+{
+  const {x,z}=chilbo,pos={x:241684.33802,z:-384639.02228};
+  const name='KP Chilbo lodging',landing=[241661.57722,-384647.06812];
+  assert.ok(!scene.getObjectByName(name));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour;
+  for(const hour of [11,13]){
+    displayHour=hour;
+    await local.prime(x,z,collider);
+    local.update(pos,new Map(),collider,()=>({k:'summer'}));
+    const row=scene.getObjectByName(name);
+    assert.ok(row);
+    const summer=row.geometry.drawRange.count;
+    assert.ok(Math.abs(local.deck(...landing)-7.81)<.016);
+    displayHour=22;
+    local.update(pos,new Map(),collider,()=>({k:'bare'}));
+    assert.ok(row.geometry.drawRange.count<summer);
+    assert.ok(row.material.emissiveIntensity>.4);
+    await local.prime(0,0,collider);
+    assert.ok(!row.parent&&!scene.getObjectByName(name));
+    assert.equal(local.deck(...landing),undefined);
   }
   displayHour=saved;
 }

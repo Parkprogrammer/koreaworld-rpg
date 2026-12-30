@@ -79,7 +79,9 @@ export async function checkBlock(anchor, ids, limits) {
 }
 
 // Profiles use the streamed grid spacing of 10 m. Store heights as
-// decimetres with X moving first, followed by the next Z row.
+// decimetres with X moving first, followed by the next Z row. The last
+// pair, if present, gives the stone height above the sampled ground
+// at each end. Always test that landing against the keyboard driver.
 export async function checkApproach(id, box, from, to, profiles) {
   // The walking harness serves one catalogue entry. Restore fetch and
   // document before a later block check tries to decode GLB image blobs.
@@ -87,12 +89,13 @@ export async function checkApproach(id, box, from, to, profiles) {
   let path;
   try {
     path = await approach(id, ...box);
-    const { walk, load, probe, citizen } = path;
-    for (const [elevation, samples] of profiles) {
+    const { walk, load, probe, citizen, heightAt, world } = path;
+    for (const [elevation, samples, start = 0, end = 0] of profiles) {
       const stats = load(samples, elevation);
+      const target = (pt, rise) => [...pt, rise ? heightAt(...world(...pt)) + rise - elevation : null];
       for (const fps of [20, 60]) for (const fast of [true, false]) {
-        walk(from, [...to, null], fast, fps);
-        walk(to, [...from, null], fast, fps);
+        walk(from, target(to, end), fast, fps);
+        walk(to, target(from, start), fast, fps);
       }
       for (let i = 0; i <= 24; i++) {
         const [x, z] = to.map((v, k) => from[k] + (v - from[k]) * i / 24);
