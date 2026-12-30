@@ -11,6 +11,24 @@ const rd = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const F = await import('../public/journey/fish-core.js');
 const { createFishing, waterKind, fishIn, pickFish, FISH, FISH_KEY, WAIT_S, BITE_S, MAX_S, FISH_XP, WIDE_R, FLOAT_PARTS } = F;
 const { claimed } = await import('../src/key-claims.js');
+// Restoring a journey replaces the log inside an already running game.
+{
+  const { applyInPlace } = await import('../public/journey/save-code.js');
+  const saved = {}, game = createFishing(saved, () => 0);
+  const cast = () => game.cast({ city: '부산', kind: 'sea', month: 12 }, 2000);
+  const entry = { n: 2, best: 12, first: 1, city: '부산' };
+  const line = cast();
+  applyInPlace(saved, { fish: { casts: 5, log: { 붕어: entry, 산천어: { ...entry }, future: { ...entry } } } });
+  const result = game.hook(line.bite);
+  assert.equal(result.name, '우럭');
+  assert.equal(result.n, 3);
+  assert.equal(game.hook(cast().bite).n, 3);
+  applyInPlace(saved, { fish: { casts: 1, log: { 우럭: { ...entry } } } });
+  const repeat = game.hook(cast().bite);
+  assert.equal(repeat.first, false);
+  assert.equal(repeat.n, 1);
+}
+
 
 // 1. 규칙
 {

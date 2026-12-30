@@ -75,13 +75,12 @@ export function createFishing(saved, rnd = () => Math.random()) {
   if (!saved.fish || typeof saved.fish !== 'object' || Array.isArray(saved.fish)) saved.fish = {};
   const S = saved.fish;
   if (!S.log || typeof S.log !== 'object' || Array.isArray(S.log)) S.log = {};
-  let collected = 0;
+  let countedLog, collected;
   // Ignore species from newer saves without erasing them.
   for (const [name] of FISH) {
     const entry = S.log[name];
     if (entry !== undefined && (!Number.isSafeInteger(entry?.n) || entry.n < 1 ||
         !Number.isFinite(entry.best) || entry.best <= 0)) delete S.log[name];
-    else if (entry) collected++;
   }
   if (!Number.isInteger(S.casts) || S.casts < 0) S.casts = 0;
   let line = null;
@@ -96,7 +95,13 @@ export function createFishing(saved, rnd = () => Math.random()) {
     const [name] = f, prev = S.log[name], first = !prev;
     const e = prev || (S.log[name] = { n: 0, best: 0, first: now, city });
     e.n++; const rec = cm > e.best; if (rec) e.best = cm;
-    if (first) collected++;
+    // Import replaces S.log in place on the fishing state, even mid-cast.
+    // Only count known species, and reuse the total for repeat catches.
+    if (first || countedLog !== S.log) {
+      countedLog = S.log;
+      collected = 0;
+      for (const species of FISH) if (countedLog[species[0]]) collected++;
+    }
     return { first, rec: rec && !first, n: collected };
   }
   // 챔질: 입질 전이면 early(빈 바늘), 입질 BITE_S 안이면 catch, 지나면 late
