@@ -1,7 +1,7 @@
 import { routes } from './ticket-routes.js';
 import { resolveTrip } from './ticket-course.js';
-import { progress,readBook,stations } from './ticket-progress.js';
-import { walker,loadTickets,saveTickets } from './ticket-player.js';
+import { advanceBook,readBook,stations } from './ticket-progress.js';
+import { walker,ticketSnapshot,saveTickets } from './ticket-player.js';
 
 const tr = s=>globalThis.__i18n?.tr?.(s) ?? s;
 const escape = s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
@@ -107,7 +107,8 @@ function sameTrip(a,b) {
 
 export async function ticketGuide(key,{previous,signal,enN: name=escape},load,day) {
   const prev = previous?.ticket;
-  let book = readBook(loadTickets());
+  const snapshot = ticketSnapshot();
+  let book = readBook(snapshot?.book);
   let trip = book.active?.trip, status, confirm = false;
   if (key.startsWith('route')) {
     const id = Number(key.slice(5));
@@ -132,10 +133,10 @@ export async function ticketGuide(key,{previous,signal,enN: name=escape},load,da
       const player = walker();
       if (!player && action!=='cancel') status = 'walk';
       else {
-        const result = progress(book,trip,player,action);
+        const result = advanceBook(book,trip,player,action);
         status = result.status;
         if (['started','visited','earned','cancelled'].includes(status)) {
-          if (saveTickets(result.book)) {
+          if (saveTickets(result.book,snapshot)) {
             if (status==='started') remember(null);
             book = result.book;
             trip = book.active?.trip;

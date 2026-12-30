@@ -156,6 +156,43 @@ test('a saved trip from before run IDs can still be stamped and completed',async
   assert.deepEqual(loadTickets(),{active:null,earned:[trip.station[0]]});
 });
 
+test('a second tab advancing during cancellation keeps its newer stamp',async t=>{
+  const {click,reopen,walkTo,stats} = play(t);
+  const preview = await click(await reopen(),'route0');
+  walkTo(preview,'station');
+  const active = await click(preview,'start');
+  const prompt = await click(active,'cancel');
+  const newer = loadTickets();
+  newer.active.step = 'return';
+  // Simulate the other tab committing just after this tab took its snapshot.
+  const read = localStorage.getItem;
+  localStorage.getItem = key=>{
+    const old = read(key);
+    localStorage.getItem = read;
+    assert.ok(saveTickets(newer));
+    return old;
+  };
+  const result = await click(prompt,'confirm');
+  assert.deepEqual(loadTickets(),newer);
+  assert.equal(stats.writes,2);
+  assert.doesNotMatch(result.head,/진행 중인 여행을 취소했습니다/);
+});
+
+test('a failed read at departure cannot erase previously earned tickets',async t=>{
+  const {click,reopen,walkTo,stats} = play(t);
+  const original = {active:null,earned:['강촌역']};
+  assert.ok(saveTickets(original));
+  const preview = await click(await reopen(),'route0');
+  walkTo(preview,'station');
+  const read = localStorage.getItem;
+  localStorage.getItem = ()=>{ throw Error('unavailable'); };
+  const result = await click(preview,'start');
+  localStorage.getItem = read;
+  assert.deepEqual(loadTickets(),original);
+  assert.equal(stats.writes,1);
+  assert.match(result.head,/저장하지 못했습니다/);
+});
+
 test('boarding a vehicle, distance and failed storage never advance the saved step',async t=>{
   const {click,reopen,walkTo,traffic,stats} = play(t);
   const preview = await click(await reopen(),'route0');

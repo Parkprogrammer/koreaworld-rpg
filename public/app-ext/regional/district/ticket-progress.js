@@ -53,7 +53,13 @@ function near(player,pin) {
 
 // A new selection in the directory cannot redirect a journey already in progress.
 export function progress(raw,selection,player,action) {
-  const book = readBook(raw);
+  return advanceBook(readBook(raw),selection,player,action);
+}
+
+// The guide has already validated this snapshot to check for stale controls.
+// Keep its original state available if the storage write fails.
+export function advanceBook(current,selection,player,action) {
+  const book = {active:current.active,earned:current.earned};
   const result = status=>({book,status});
   if (action==='start') {
     if (book.active) return result('busy');
@@ -77,11 +83,11 @@ export function progress(raw,selection,player,action) {
   const {step,trip} = book.active;
   if (step==='village') {
     if (!near(player,trip.village)) return result('far');
-    book.active.step = 'return';
+    book.active = {...book.active,step:'return'};
     return result('visited');
   }
   if (!near(player,trip.back)) return result('far');
-  book.earned.push(trip.station[0]);
+  book.earned = [...book.earned,trip.station[0]];
   book.active = null;
   return result('earned');
 }
