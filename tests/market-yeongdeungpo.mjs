@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { decodeChunk } from '../src/chunk-format.js';
-import { ROOFS, LINES, GATES, GOODS, SHEETS, TEXT, WORDS, bays, beside, counter, free, local, openAt, people } from '../public/markets/yeongdeungpo-plan.js';
+import { ROOFS, LINES, GATES, GOODS, SHEETS, bays, beside, counter, free, local, openAt, people } from '../public/markets/yeongdeungpo-plan.js';
+import { HOUSE_NAME, SHOPS, TEXT, WEST } from '../public/markets/yeongdeungpo-signs.js';
 
 const { hypot, min, max } = Math, at = f => new URL('../public/' + f, import.meta.url);
 const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
@@ -18,14 +19,16 @@ for (const b of all) {
   assert.ok(b.f > (b.k === 'd' ? 2 : 3), b.id + ' leaves the street free'); assert.ok(b.deep >= 0 && b.f + b.deep <= free(b.k, b.side, (b.s0 + b.s1) / 2), b.id + ' reaches into its house');
   const [cx, cz, hl, hd] = counter(b); assert.ok(hl > .2, b.id);
   for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [x, z] = local(b, cx + i * hl, cz + j * hd); assert.ok(!house(x, z), 'counter in a house ' + b.id); }
-  for (const w of b.words) assert.ok(w.length); assert.ok(WORDS[b.trade]);
+  assert.ok(b.name === null || b.name.replace('/', '').length > 2 || b.name === '봉닭', b.id); assert.ok(!b.name || b.trade, 'a sign over a shop that sells nothing ' + b.id);
 }
 for (const p of men) assert.ok(!house(p.x, p.z), 'merchant in a house ' + p.id);
 for (const k in ROOFS) for (let s = .5; s < LINES[k].length; s += .5) for (const o of [-1, 0, 1]) { const [x, z] = beside(k, s, 1, o); assert.ok(!house(x, z), `a house in ${k} at ${s}`); }
 assert.equal(GATES.length, 6); assert.ok(!openAt('main', 3) && openAt('main', 10) && !openAt('main', 21) && openAt('d', 21) && !openAt('d', 23));
 // every letter on a sign is on the letter sheet, every heap on a picture sheet
-const sheet = JSON.parse(readFileSync(at('markets/yeongdeungpo/letters.json'), 'utf8')), letters = JSON.stringify([WORDS, TEXT]).replace(/[^가-힣0-9A-Za-z,]/g, ''), { b, r } = sheet.faces;
-for (const v of [...Object.values(WORDS).flat(2), ...Object.values(TEXT).flat()]) for (const c of v) if (c !== ' ') assert.ok(b[c] || r[c], 'no letter ' + c); assert.ok(letters.length > 100);
+const sheet = JSON.parse(readFileSync(at('markets/yeongdeungpo/letters.json'), 'utf8')), { b, r, s: brush } = sheet.faces, flat = o => typeof o === 'string' ? [o] : Object.values(o).flatMap(flat);
+for (const c of [...Object.values(SHOPS).map(q => q[0] || ''), HOUSE_NAME, ...TEXT.inn].join('')) if (c !== '/') assert.ok(brush[c], 'no letter ' + c); for (const c of flat(TEXT).join('')) if (!' /'.includes(c)) assert.ok(b[c] || r[c] || brush[c], 'no letter ' + c);
+// signs carry the shops' real names, each once, no telephone number and no maker's mark; every bay is in the list, and more than half of them have a name
+const names = all.map(q => q.name).filter(Boolean); assert.equal(new Set(names).size, names.length, 'a name twice'); assert.ok(names.length > 50, names.length + ' names'); assert.deepEqual(Object.keys(SHOPS).sort(), all.map(q => q.id).sort()); assert.ok(!/\d/.test(names.join('')) && !/[A-Z]/.test(names.join('')));
 const piles = Object.assign({}, ...await Promise.all(SHEETS.map(async s => (await import(`../public/markets/sheets/${s}.js`)).default))); for (const n of Object.values(GOODS).flat()) assert.ok(piles[n], 'no goods ' + n);
 
 // ---- run with a stand-in for the city
@@ -41,7 +44,7 @@ const quiet = console.error; console.error = () => {}; const M = await create(K)
 run(400); const { mesh, S: W } = M.test, own = () => scene.children.filter(o => o === mesh || o === M.test.heaps).length; assert.ok(mesh, 'built'); assert.equal(own(), 2, 'the market and its goods: two meshes');
 // its own roofs over four streets, the shared shops only in the west; the made up boards of the map keep off the ground floors
 assert.deepEqual([...scene.userData.marketRoofs].sort(), ['yeongdeungpo', 'yeongdeungpo-d', 'yeongdeungpo-x', 'yeongdeungpo-xe']); assert.ok(__marketFloor(...LINES.main.at(40), 3)); assert.ok(!__marketFloor(-6310, 5139, 9));
-assert.ok(extra.length >= all.length + 4, 'counters and tables are solid');
+assert.ok(extra.length >= all.filter(b => b.trade).length + 4, 'counters and tables are solid');
 // walk everywhere: never out of room, only finite corners, and few triangles
 let most = [0, 0, 0];
 for (const k in LINES) for (let s = 0; s < LINES[k].length; s += 6) { const [x, z] = LINES[k].at(s); st.pos.set(x, 0, z); run(40); const h = M.test.heaps?.geometry.index.count / 3 || 0; most = [max(most[0], W.verts), max(most[1], W.index / 3), max(most[2], h)]; }
@@ -55,5 +58,10 @@ for (let i = 0; i < 80; i++) { st.seat?.(.05); M.step(.05); } assert.ok(M.test.e
 hour = 21; globalThis.__game.hour = 21; run(40); assert.ok(lights.areaFronts.get('market-yeongdeungpo').every(q => q.length === 9)); const late = lights.areaFronts.get('market-yeongdeungpo').length; assert.ok(late < 30, 'only the alley is lit after 20:30');
 hour = 3; run(20); assert.ok(!lights.areaFronts.size, 'dark at night'); assert.equal(near().length, 0, 'no soup at night'); assert.equal(M.test.U.yO.value, 0);
 hour = 12; run(20); M.dispose(); scene.remove(mesh); assert.equal(scene.children.length, 0, 'goods left behind'); assert.equal(extra.length, 0, 'collisions left behind'); assert.ok(!crowd.outdoorVisitors?.length, 'people left behind'); assert.ok(!scene.userData.marketRoofs.size && !globalThis.__marketFloor, 'the street of the map is back'); assert.ok(!lights.areaFronts.size);
+// the older west part: each named front in a gap of the shared row, off the houses' ground floors and the middle of the lane, no trade word on a shared board
+const { WEST_BAYS, WEST_ROWS } = await import('../public/markets/yeongdeungpo-west.js'), { ROWS } = await import('../public/markets/rows.js'); assert.equal(WEST_BAYS.length, WEST.length);
+for (const q of WEST_BAYS) { const o = ROWS[q.row].gaps[q.side]; assert.ok(o.some(([a, c]) => a <= q.s0 + .01 && c >= q.s1 - .01), 'no gap for ' + q.id); const [cx, cz, hl, hd] = counter(q); for (const i of [-1, 1]) { const [x, z] = local(q, cx + i * hl, cz + hd); assert.ok(!house(x, z), 'in a house ' + q.id); } assert.ok(q.f - cz - hd > .8, 'lane shut by ' + q.id); }
+for (const id of WEST_ROWS) for (const t of Object.values(ROWS[id].goods)) assert.deepEqual(t.boards, ['']);
+for (const [, , , , , q] of WEST) for (const t of [q.name || '', q.sub?.[0] || '', ...(q.round?.[2] || []), ...(q.hang || []).slice(2)]) for (const c of t) if (c !== ' ') assert.ok(b[c] || r[c] || brush[c], 'no letter ' + c);
 console.error = quiet; void node; void min; void hypot;
 console.log(`market-yeongdeungpo ok: ${all.length} shops, most ${most[0]} corners, ${most[1]} + ${most[2]} triangles`); process.exit(0);

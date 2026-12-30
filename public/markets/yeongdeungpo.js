@@ -6,39 +6,39 @@ import { stock } from './yeongdeungpo-goods.js';
 import { goodsMaterial } from './kit/sheets.js';
 import { maker } from './kit/build.js';
 import { LINES, ROOFS, SHEETS, bays, people, counter, local, openAt } from './yeongdeungpo-plan.js';
+import { WEST_ROWS, WEST_BAYS, plainRows } from './yeongdeungpo-west.js';
 import { furnish, meals, guests, corners, ROOM } from './yeongdeungpo-house.js';
 import { merchants } from './merchants.js';
 import { keepers } from './keepers.js';
 import { holdFloor, ownRoof, strip } from './floor.js';
 import { nightOf, solids, block } from '../visit/market-table.js';
-// the older west part and its two alleys keep the shared shops (./rows.js): nobody could look at them from close by
-const WEST = ['yeongdeungpo-w', 'yeongdeungpo-g1', 'yeongdeungpo-g2'], OWN = { main: 'yeongdeungpo', x: 'yeongdeungpo-x', xe: 'yeongdeungpo-xe', d: 'yeongdeungpo-d' };
-const { hypot, min, max } = Math, HOME = [-6240, 5140], NEAR = 14, FAR = 62, STEP = 5, PLAIN = { sundae: 560, jokbal: 560, kitchen: 1700, cloth: 950, rice: 700 }, FINE = { kitchen: 4800, cloth: 2400, rice: 3400, jokbal: 3000, sundae: 2600, _: 1600 };
+const OWN = { main: 'yeongdeungpo', x: 'yeongdeungpo-x', xe: 'yeongdeungpo-xe', d: 'yeongdeungpo-d' };
+const { hypot, min, max } = Math, HOME = [-6240, 5140], NEAR = 14, FAR = 62, STEP = 5, PLAIN = { sundae: 560, jokbal: 560, meal: 560, meat: 700, chicken: 700, kitchen: 1700, cloth: 950, rice: 700, toys: 900 }, FINE = { kitchen: 4800, cloth: 2400, rice: 3400, jokbal: 3000, sundae: 2600, meal: 2600, meat: 1900, chicken: 3000, toys: 2600, _: 1750 };
 
 export async function create(K) {
-  const { THREE } = K, U = uniforms(), file = f => new URL('./yeongdeungpo/' + f, import.meta.url).href; let dead = false, mesh = null, undo = null, made = null, job = null, at = null, slow = 0, tail = [0, 0], fed = false, clear = null; const west = keepers(K, 'yeongdeungpo', { rows: WEST, most: 6 });
+  const { THREE } = K, U = uniforms(), file = f => new URL('./yeongdeungpo/' + f, import.meta.url).href; let dead = false, mesh = null, undo = null, made = null, job = null, at = null, slow = 0, tail = [0, 0], fed = false, clear = null; plainRows(); const west = keepers(K, 'yeongdeungpo', { rows: WEST_ROWS, most: 6 });
   const [sheet, picture] = await Promise.all([fetch(file('letters.json')).then(r => r.json()), new Promise((yes, no) => { const i = new Image(); i.onload = () => yes(i); i.onerror = no; i.src = file('letters.webp'); })]); if (K.signal.aborted) return {};
   { const c = document.createElement('canvas'); c.width = sheet.w; c.height = sheet.h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(picture, 0, 0); const d = x.getImageData(0, 0, sheet.w, sheet.h).data, a = new Uint8Array(sheet.w * sheet.h); for (let i = 0; i < a.length; i++) a[i] = d[i * 4]; const t = new THREE.DataTexture(a, sheet.w, sheet.h, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.unpackAlignment = 1; t.needsUpdate = true; U.yL.value = t; }
   // rows of the sheet run downwards here: DataTexture is not turned over, letters() counts from above
   const food = goodsMaterial(K, SHEETS); await food.ready; if (K.signal.aborted) { food.release(); return {}; } let heaps = null;
-  const S = writer(), T = lettering(sheet), all = bays(), men = merchants(K, { prefix: 'ydp' }), O = [HOME[0], 0, HOME[1]], H = () => made.y.d(19.05), eat = meals(K, S, O, H, h => openAt('d', h));
+  const S = writer(), T = lettering(sheet), all = [...bays(), ...WEST_BAYS], men = merchants(K, { prefix: 'ydp' }), O = [HOME[0], 0, HOME[1]], H = () => made.y.d(19.05), eat = meals(K, S, O, H, h => openAt('d', h));
   const { material, depth } = paint(THREE, U);
   const inside = { at: S.at, push: S.push }; S.at = (x, y, z, yaw) => inside.at(x - O[0], y - O[1], z - O[2], yaw);
   const ready = () => { const s = K.G().streamer; return [[-6146, 5061], [-6243, 5157], [-6176, 5214], [-6345, 5122]].every(([x, z]) => s.isChunkLoaded(Math.floor(x / 500), Math.floor(z / 500))); };
   function* first() {
     O[1] = Math.round(K.ground(...HOME)); const r = yield* build(S, T, (x, z) => K.ground(x, z)); made = { ...r, v: S.verts, i: S.index };
-    men.set([...people(), ...guests()].map(p => ({ ...p, y: K.ground(p.x, p.z) })));
-    undo = solids(all.map(b => { const [cx, cz, hl, hd] = counter(b), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => local(b, cx + a * hl, cz + c * hd)); return block(q, K.ground(b.x, b.z) + .9); }).concat(corners().map(q => block(q, H() + .74))));
+    men.set([...people(), ...people(WEST_BAYS), ...guests()].map(p => ({ ...p, y: K.ground(p.x, p.z) })));
+    undo = solids(all.filter(b => b.trade).map(b => { const [cx, cz, hl, hd] = counter(b), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => local(b, cx + a * hl, cz + c * hd)); return block(q, K.ground(b.x, b.z) + .9); }).concat(corners().map(q => block(q, H() + .74))));
     yield* goods(); const g = geometry(THREE, S); g.setDrawRange(0, S.index); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 6, 0), 150); mesh = new THREE.Mesh(g, material); mesh.name = 'market-yeongdeungpo'; mesh.position.set(...O); mesh.castShadow = mesh.receiveShadow = true; mesh.customDepthMaterial = depth; K.show(mesh);
     const mine = Object.keys(OWN).map(k => strip(ROOFS[k].line, ROOFS[k].half + 1.2, ROOFS[k].eave)), off = [ownRoof(K.scene, Object.values(OWN)), holdFloor(K.scene, (x, z, h) => mine.some(t => t(x, z, h)))]; clear = () => off.forEach(f => f());
   }
   function* goods() {
-    const P = K.G().st.pos; at = [P.x, P.z]; const off = {}; for (const k in LINES) { let m = 1e9; for (let s = 0; s <= LINES[k].length; s += 2) { const [x, z] = LINES[k].at(s); m = min(m, hypot(x - P.x, z - P.z)); } off[k] = m < 7 ? 1 : 2; } /* houses hide the other streets */
-    const list = all.map(b => [hypot(b.x - P.x, b.z - P.z) * off[b.k], b]).filter(q => q[0] < FAR).sort((a, b) => a[0] - b[0]); S.reset(made.v, made.i).near(0, [P.x - O[0], P.y - O[1], P.z - O[2]]); let n = 0; const room = S.P.length / 4 - 1300; /* kept for a meal */ const M = maker({ x: O[0], y: O[1], z: O[2] }, SHEETS);
+    const P = K.G().st.pos; at = [P.x, P.z]; const off = {}; for (const k in LINES) { let m = 1e9; for (let s = 0; s <= LINES[k].length; s += 2) { const [x, z] = LINES[k].at(s); m = min(m, hypot(x - P.x, z - P.z)); } off[k] = m < 7 ? 1 : 2; } off.w = P.x < -6225 ? 1 : 2; /* houses hide the other streets */
+    const list = all.map(b => [hypot(b.x - P.x, b.z - P.z) * off[b.k], b]).filter(q => q[0] < FAR && q[1].trade).sort((a, b) => a[0] - b[0]); S.reset(made.v, made.i).near(0, [P.x - O[0], P.y - O[1], P.z - O[2]]); let n = 0; const room = S.P.length / 4 - 1300; /* kept for a meal */ const M = maker({ x: O[0], y: O[1], z: O[2] }, SHEETS);
     const inn = hypot(ROOM.x - P.x, ROOM.z - P.z) * off.d < 26; if (inn) { S.near(hypot(ROOM.x - P.x, ROOM.z - P.z) < 14); furnish(S, T, H()); S.near(0); }
     // who gets how much: first a plain one for every shop up to 26 m, then the full one from the nearest on, as long as there is room
-    let left = room - S.verts; const level = list.map(([d, b]) => { const k = d < 26 && left > 0 ? 1 : 0; left -= k ? PLAIN[b.trade] || 420 : 90; return k; }); list.forEach(([d, b], i) => { const more = (FINE[b.trade] || FINE._) - (PLAIN[b.trade] || 420); if (d < NEAR && level[i] && more < left) { level[i] = 2; left -= more; } });
-    for (const [i, [, b]] of list.entries()) { S.near(level[i] > 1); stock(S, T, b, made.y[b.k]((b.s0 + b.s1) / 2), level[i], M.tray); if (!(++n % 3)) yield; }
+    let left = room - S.verts; const level = list.map(([d, b]) => { const k = d < 26 && left > 0 ? 1 : 0; left -= k ? PLAIN[b.trade] || 480 : 90; return k; }); list.forEach(([d, b], i) => { const more = (FINE[b.trade] || FINE._) - (PLAIN[b.trade] || 480); if (d < NEAR && level[i] && more < left) { level[i] = 2; left -= more; } });
+    for (const [i, [, b]] of list.entries()) { S.near(level[i] > 1); stock(S, T, b, made.y[b.k]?.((b.s0 + b.s1) / 2) ?? K.ground(b.x + Math.sin(b.yaw) * .5, b.z + Math.cos(b.yaw) * .5), level[i], M.tray); if (!(++n % 3)) yield; }
     S.near(1); tail = [S.verts, S.index]; { const h = M.triangles ? M.mesh(THREE, food) : null; heaps?.geometry.dispose(); heaps?.removeFromParent(); heaps = h; if (h) { h.visible = U.yO.value > .5; K.scene.add(h); } }
     U.yA.value = S.near(1).anchor; if (mesh) send(made.v, made.i);
   }
@@ -49,7 +49,7 @@ export async function create(K) {
   }
   // light of the shops on the street at night: one row for each open bay (app-ext/street-glow.js): x, z, y, name, trade, facing x, facing z, lit, strength
   let lit = null; const KEY = 'market-yeongdeungpo';
-  function lamps(on) { const l = K.G()?.streetlights; if (!l || lit === (on || null)) return; lit = on || null; if (!on) { l.areaFronts?.delete(KEY); return; } (l.areaFronts ||= new Map()).set(KEY, all.filter(b => on === 'all' || b.k === 'd').map(b => [b.x + Math.sin(b.yaw) * .6, b.z + Math.cos(b.yaw) * .6, K.ground(b.x, b.z) + 2.6, '', 0, Math.sin(b.yaw), Math.cos(b.yaw), 1, 1.1])); }
+  function lamps(on) { const l = K.G()?.streetlights; if (!l || lit === (on || null)) return; lit = on || null; if (!on) { l.areaFronts?.delete(KEY); return; } (l.areaFronts ||= new Map()).set(KEY, all.filter(b => b.trade && (on === 'all' || b.k === 'd')).map(b => [b.x + Math.sin(b.yaw) * .6, b.z + Math.cos(b.yaw) * .6, K.ground(b.x, b.z) + 2.6, '', 0, Math.sin(b.yaw), Math.cos(b.yaw), 1, 1.1])); }
   const cook = () => men.list.filter(q => /-dL/.test(q.id)).sort((a, b) => hypot(a.x - ROOM.x, a.z - ROOM.z) - hypot(b.x - ROOM.x, b.z - ROOM.z))[0];
   return {
     near(x, z, out) { if (mesh && !dead) eat.near(x, z, out, K.hour(), t => { const q = cook(); if (q) men.say(q, t, 5); }); },

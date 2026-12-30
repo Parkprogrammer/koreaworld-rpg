@@ -1,7 +1,8 @@
 // The eating house of the sundae alley: a room open to the alley, three guests, and a bowl of sundaeguk for the player at the first table.
 //   The meal is written into the same mesh behind everything else, so it needs no draw of its own. Price, dishes and furniture are estimates (추정).
 import { KIND as K, OPEN } from './yeongdeungpo-kit.js';
-import { HOUSE, ROOFS, TEXT, beside, LINES } from './yeongdeungpo-plan.js';
+import { HOUSE, ROOFS, beside, LINES } from './yeongdeungpo-plan.js';
+import { TEXT } from './yeongdeungpo-signs.js';
 import { takeSeat, chopsticks, toWorld, cue } from '../visit/market-table.js';
 const { sin, cos, PI, atan2, hypot, min, max } = Math, TOP = .74, SEAT = .45, BITES = 9, STEEL = 0xc3c7c8;
 export const PRICE = 9000;
@@ -24,7 +25,7 @@ export function room(S, T, y) {
   S.box(0, 0, -D + .3, W - .1, 1.05, .5, 0x8a5f38, K.slats, 'db'); S.box(0, 1.05, -D + .3, W, .04, .56, STEEL, K.brush, 'db'); S.box(0, 1.95, -D + .05, W - .5, .5, .05, 0x2b2522, K.matte, 'b'); [...TEXT.pane].slice(0, 4).forEach((t, i) => T.write(S, 'b', t, -w + .72 + i * (W - .55) / 4, 2.2, -D + .08, .2, 0xfff2cf, { max: (W - .7) / 4 }));
   S.when(OPEN); for (const z of [-1.4, -3.4]) S.box(0, H - .07, z, 1.2, .05, .16, 0xfff4dc, K.lamp, 'u'); S.when(0);
   for (const e of [-1, 1]) S.box(e * (w - .04), 0, -.04, .08, H, .1, 0xc6c9c8, K.metal).box(e > 0 ? w + .16 : -w - .6, 0, -.1, e > 0 ? .32 : 1.2, ROOFS.d.g[1] + .3, .06, 0xb9bcb8, K.shutter, 'db');
-  T.write(S, 'b', '순대국밥', 0, ROOFS.d.g[1] - .3, .2, .44, 0xffffff, { lit: true, deep: .04, max: 2.6 }); S.box(0, ROOFS.d.g[0], .1, W, .62, .09, 0x2b2522, K.matte, 'b');
+  S.box(0, ROOFS.d.g[0], .1, W, .62, .09, 0x6f777d, K.metal, 'b');
 }
 /** tables, stools and what stands on them: only while the player is near */
 export function furnish(S, T, y) {
