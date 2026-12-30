@@ -2,7 +2,7 @@ import { WALK } from './local-cells.js';
 import { separation } from './plan.js';
 
 const integer = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
-const unsafe = /[<>\p{Cc}\p{Cf}]/u, exitBay = /(?:\(하차전용\)| 하차장?)$/;
+const unsafe = /[<>\p{Cc}\p{Cf}]/u, pickupBay = /\(승차전용\)$/, exitBay = /(?:\(하차전용\)| 하차장?)$/;
 const safe = s => typeof s === 'string' && s.trim() && s.length <= 100 && !unsafe.test(s);
 const compare = (a, b) => a.access - b.access || a.hops - b.hops || a.estimate - b.estimate;
 
@@ -77,7 +77,7 @@ function nearby(row, a, b, c, source, left, right, i, areas) {
   const name = row[4];
   let sign = 0;
   if (name.includes('차')) {
-    if (name.endsWith('(승차전용)')) sign = PICKUP_ONLY;
+    if (pickupBay.test(name)) sign = PICKUP_ONLY;
     else if (exitBay.test(name)) sign = DROP_ONLY;
   }
   if (Math.min(start, end) <= WALK) retain(left, i, stop, start, end, sign);
