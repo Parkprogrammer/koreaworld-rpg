@@ -1217,6 +1217,16 @@ Search for **Tongchon Department Store**. At the roundabout beyond the bridge, w
 
 In dry weather outside winter, a shopper walks towards the trees and back between 7 am and 6.30 pm. Two customers read a notice while two sit on the steps. Reduced motion holds all five figures still. [Sources and estimates](NORTH_PHOTOS.md#tongchon)
 
+### 락산 바닷마을 / Raksan coastal village
+
+**락산 바닷마을**을 검색하면 평라선과 바다 사이에 난 마을길에 도착한다. 언덕 쪽으로 올라가면 낮은 담 너머로 기와지붕, 안테나와 장독이 보인다. 열린 대문 여섯 곳을 지나 마당으로 들어갈 수 있다. 가을에 비가 그치면 처마 밑에 고추와 옥수수를 넌다.
+
+길을 내려와 밭을 지나면 모래밭에 세운 두 나무 기둥 사이에 그물이 걸려 있다. 목선의 뱃머리 너머로 바다에 솟은 바위가 보인다. 검색명은 가까운 역에서 따왔다. [사진과 위치 추정 근거](NORTH_PHOTOS.md#raksan)
+
+Search for **Raksan coastal village** to start between the Pyongra line and the sea. Look uphill over the low walls for tiled roofs, aerials and glazed jars. Six gates lead into the yards. Strings of peppers and maize dry under the eaves in clear autumn weather.
+
+Follow the lane down past the vegetable beds to a net hanging between posts on the sand. Look out past the beached boat for a rock rising from the sea. The game takes its name for the village from a nearby station. [Photographs and location estimate](NORTH_PHOTOS.md#raksan)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
