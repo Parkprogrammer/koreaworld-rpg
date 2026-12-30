@@ -6,6 +6,7 @@ import { visit, wet, inBuilding, onRoad } from './helpers/east-world.mjs';
 import { near } from '../scripts/lib/korea-cells.mjs';
 import { xz } from '../public/visit/places.js';
 import { CABLEWAYS } from '../public/cableways/list.js';
+import { createTickets } from '../public/cableways/ticket.js';
 import { createCycle, isGlass, rideTime } from '../public/cableways/cycle.js';
 import { createLine } from '../public/cableways/line.js';
 import { planTowers, RULE } from '../public/cableways/towers.js';
@@ -109,6 +110,9 @@ const load1 = id => () => CABLEWAYS.find(c => c[0] === 'cable-' + id)[4]();
   assert.equal(W.won, won, 'the previous visitor cannot buy a ticket for the new arrival');
   assert.equal(W.P.tickets.now, null);
 
+  // Identify the buyer before the charge and keep the same passenger
+  // until the boarding prompt has been made.
+  W.G.npc = { life: { n: { uuid: 'one' } } };
   await glass().run();
   const C = W.P.cycle();
   // Choose a gap between glass cabins, independent of the test machine's clock.
@@ -118,10 +122,11 @@ const load1 = id => () => CABLEWAYS.find(c => c[0] === 'cable-' + id)[4]();
     if (next.wait > 2) { W.P.T = t; break; }
   }
   assert.ok(next.wait > 2);
-  W.G.npc = { life: { n: { uuid: 'one' } } };
   const rideOffer = () => W.offers().find(o => o.label.includes('방면 타기'));
   const previousRider = rideOffer();
+  assert.ok(previousRider, 'the buyer can board');
   W.G.npc.life.n.uuid = 'two';
+  assert.equal(rideOffer(), undefined, 'no boarding offer on a different wallet');
   previousRider.run();
   assert.ok(!W.P.waiting && !W.P.me, 'a saved offer cannot board a new citizen');
   W.G.npc.life.n.uuid = 'one';
@@ -219,11 +224,75 @@ for (const l of D.lines) { const W = await visit('cable-' + l.id, load1(l.id), .
   W.G.heightAt = (x, z) => height(x, z) + (Math.hypot(x - top.x, z - top.z) < 10 ? 4 : 0);
   W.run(5);
   assert.ok(W.P.O.sum > old && W.P.waiting, 'rebuilding the towers keeps this queue place');
+  const original = W.P.tickets.now;
   W.G.npc.life.n.uuid = 'b'; W.P.T = 0; W.run(.6);
-  assert.ok(!W.P.waiting && !st.seat); assert.equal(W.P.tickets.now.left, 2);
-  W.G.npc.life.n.uuid = 'a'; W.offers()[0].run();
+  assert.ok(!W.P.waiting && !st.seat); assert.equal(original.left, 2);
+  assert.equal(W.P.tickets.now, null, 'the next visitor cannot board on this ticket');
+  W.G.npc.life.n.uuid = 'a';
+  assert.ok(W.P.tickets.now === original);
+  W.offers()[0].run();
   assert.ok(st.seat); assert.equal(W.P.tickets.now.left, 1); assert.equal(won - W.won, 16000);
   W.P.dispose();
+}
+// A receipt belongs to the payer even if the body changes between
+// authorizing a charge and issuing the ticket. An older save has no rider.
+{
+  let n = 10;
+  const body = { uuid: 'me' }, book = { ticket: { n, left: 2, glass: false } };
+  const K = { kept: book, save() {}, G: () => ({ npc: () => ({ life: { n: body } }) }) };
+  const tickets = createTickets(K, line('yeosu'), () => ({ n })), fare = tickets.kinds[0];
+  const legacy = tickets.use();
+  assert.equal(legacy.left, 1);
+  body.uuid = 'payer';
+  assert.equal(tickets.now, null);
+  const sale = tickets.sale();
+  body.uuid = 'next';
+  tickets.issue(fare, sale);
+  assert.equal(tickets.now, null);
+  body.uuid = 'payer';
+  assert.equal(tickets.now.left, fare.rides);
+  for (let i = 0; i < 30; i++) { body.uuid = 'resident-' + i; tickets.issue(fare); }
+  assert.equal(book.returns.length, 12, 'bound the number of stored passengers');
+  body.uuid = 'me';
+  assert.ok(tickets.now === legacy);
+  n++;
+  assert.equal(tickets.now, null);
+  tickets.issue(fare);
+  assert.equal(book.returns, undefined, 'discard expired returns on the next sale');
+}
+// Both visitors can buy, ride and cancel independently at the same station.
+{
+  const w = await visit('cable-daedunsan', load1('daedunsan'), 36.11704, 127.32978);
+  w.set(2026, 12, 27, 12).run(2);
+  const { P, G } = w, gate = P.gate(0), body = { uuid: 'a' };
+  G.npc = { life: { n: body } };
+  w.go(gate.x, gate.z);
+  const round = w.offers().find(o => o.label.includes('왕복 표 사기'));
+  await round.run();
+  const first = P.tickets.now, receipt = w.won;
+  assert.equal(first.left, 2);
+  const ride = w.offers().find(o => o.label.includes('방면 타기'));
+  body.uuid = 'b';
+  w.run(.7);
+  ride.run();
+  assert.ok(!P.waiting && !P.me);
+  const choices = w.offers();
+  assert.ok(choices.some(o => o.label.includes('왕복 표 사기')), 'new passenger can choose a fare');
+  assert.equal(P.tickets.now, null, 'unused returns are personal');
+  await choices.find(o => o.label.includes('편도 표 사기')).run();
+  assert.equal(receipt - w.won, line('daedunsan').fare[1]);
+  const second = P.tickets.now;
+  assert.equal(second.left, 1);
+  body.uuid = 'a';
+  assert.ok(P.tickets.now === first && P.tickets.now.left === 2);
+  assert.ok(P.tickets.use() === first);
+  body.uuid = 'b';
+  assert.ok(P.tickets.now === second && P.tickets.now.left === 1);
+  P.tickets.giveBack(first);
+  assert.equal(second.left, 1);
+  body.uuid = 'a';
+  assert.equal(P.tickets.now.left, 2);
+  P.dispose();
 }
 // On the smallest streaming radius some stations straddle four chunks.
 // A walk from outside the district gets no forced near tiles from a jump.

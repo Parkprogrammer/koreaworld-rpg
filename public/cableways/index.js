@@ -92,11 +92,16 @@ export function create(K, line) {
       return offer('🚪', '줄에서 나오기', () => { if (wait === w) wait = null; });
     }
     const current = visitor(K);
-    const buy = (k, dir) => S.buy(g, GATE, k.price, () => current() && !me && !wait && !tickets.now && !closed(), () => {
-      tickets.issue(k); sound('chae', .3);
-      if (trip) line_(i, dir, trip);
-      else K.say('🎫 표를 샀습니다. 오늘 {n}번 탈 수 있습니다', { n: k.rides });
-    });
+    const buy = (k, dir) => {
+      const sale = tickets.sale();
+      return S.buy(g, GATE, k.price, () => current() && sale.book === K.kept && !me && !wait && !tickets.now && !closed(), () => {
+        tickets.issue(k, sale);
+        if (!current() || sale.book !== K.kept) return;
+        sound('chae', .3);
+        if (trip) line_(i, dir, trip);
+        else K.say('🎫 표를 샀습니다. 오늘 {n}번 탈 수 있습니다', { n: k.rides });
+      });
+    };
     if (t || trip) for (const dir of [1, -1]) {
       const end = dir > 0 ? O.at.length - 1 : 0; if (end === i) continue;
       const to = K.L(O.at[end].end.name);
