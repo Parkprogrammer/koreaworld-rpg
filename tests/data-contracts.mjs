@@ -23,6 +23,7 @@ import { STATIONS } from '../public/powersites/places.js';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { urls as ruralFiles } from '../public/app-ext/regional/district/rural-index.js';
+import { urls as villageFiles } from '../public/app-ext/regional/district/village-index.js';
 import { sheets as atlasSheets } from '../public/ui/atlas-sheets.js';
 import { regions as historyRegions } from '../public/journey/community-decades/regions.js';
 import { checkPage as checkHistory } from '../public/journey/community-decades/round.js';
@@ -89,7 +90,7 @@ const buildConsumers = {
   'regional-pass/transit-bus.json': ['public/journey/regional-pass/transit-extra.js'],
   'regional-pass/market-circuits.json': ['public/journey/regional-pass/market-extra.js'],
   'regional-pass/heritage-tourism.json': ['public/journey/regional-pass/heritage-extra.js'],
-  'cycle-atlas/sites.json': ['public/journey/cycle-atlas/view.js'],
+  'cycle-atlas/sites.json': ['public/journey/cycle-atlas/register.js'],
   'regional-pass/heritage-trails.json': ['public/journey/regional-pass/heritage-extra.js'],
   // Survey layers outside Seoul (data/ngii/README.md). Each index is found from the module that reads the packs.
   'safety-zones/index.json': ['public/structs/safety-zones/page.js'],
@@ -177,6 +178,13 @@ for (const url of ruralFiles) {
   assert.equal(url.href,new URL('../public/data/'+name,import.meta.url).href);
   assert.equal(json(name).v,1);
   buildConsumers[name] = ['public/app-ext/regional/district/rural-index.js'];
+}
+for (const url of villageFiles) {
+  const name = 'village-rides/'+url.pathname.split('/').at(-1);
+  assert.match(name,/^village-rides\/[1-9]\d*-\d+\.json$/);
+  assert.equal(url.href,new URL('../public/data/'+name,import.meta.url).href);
+  assert.equal(json(name).v,1);
+  buildConsumers[name] = ['public/app-ext/regional/district/village-index.js'];
 }
 for (const [file, paths] of Object.entries(buildConsumers)) for (const path of paths) assert.ok(read(path).toString().includes(`${file}'`), `${path} must read data/${file}`);
 const staticConsumers = {
@@ -538,14 +546,16 @@ assert.equal(libraryFiles.size,15);
 const museumReader = read('public/journey/museum-directory-core.js').toString();
 for (const [id, province] of Object.entries({
   gg:'경기', gw:'강원', cb:'충북', cn:'충남', jb:'전북', jn:'전남', gb:'경북', gn:'경남', jj:'제주',
+  bs:'부산', dg:'대구', dj:'대전', gj:'광주', ic:'인천', sj:'세종', us:'울산',
 })) {
+  const district = id === 'sj' ? /^세종시$/ : ['bs','dg','dj','gj','ic','us'].includes(id) ? /[구군]$/ : /[시군]$/;
   const name = 'museum-local/' + id + '.json';
   assert.ok(museumReader.includes("'../data/" + name + "'"), name);
   const data = json(name);
   assert.equal(data.v, 1, name);
   assert.equal(data.province, province, name);
   assert.ok(rows(data.rows, row => Array.isArray(row) && row.length === 4 &&
-    text(row[0]) && /[시군]$/.test(row[0]) && text(row[1]) && row[1].length <= 72 &&
+    text(row[0]) && district.test(row[0]) && text(row[1]) && row[1].length <= 72 &&
     Number.isFinite(row[2]) && row[2] > 33 && row[2] < 39 &&
     Number.isFinite(row[3]) && row[3] > 124 && row[3] < 132), name);
   assert.ok(data.rows.length <= 180, name);

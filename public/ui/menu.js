@@ -145,7 +145,11 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     D.body.append(box); placeLite();
   }
   function pickLite(q) { save(); if (q !== 'lite') globalThis.__koopFull?.(); if (!reopen(q)) toast('이 브라우저가 설정을 저장하지 못해 화질을 바꿀 수 없습니다', true); else toast('🖥️ 있던 자리에서 다시 엽니다', true); }
-  const follow = () => G()?.mobile?.followPick?.();
+  const applyQuality = () => {
+    const q = s.q || defaultQuality;
+    env.setQuality(q);
+    G()?.mobile?.followPick?.(q);
+  };
   // What is really drawn now. The buttons only show the choice, and a slow device draws fewer pixels than the choice asks for.
   const NAMES = { low: '낮음', med: '보통', high: '높음', ultra: '최고', cinematic: '시네마틱' };
   function nowDrawn() {
@@ -563,7 +567,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     next() { $('ui-next').querySelector('button').classList.toggle('on', !choice.isNew()); if (choice.change()) toast('🖥️ 있던 자리에서 다시 엽니다', true); },
     ossJoin() { window.open('https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/OPEN-SOURCE-CREDITS.md', '_blank', 'noopener'); },
     ossAll() { window.open(new URL('../project/#leaderboard', import.meta.url).href, '_blank', 'noopener'); },
-    reset() { env.pinTod(''); globalThis.__koopMsg?.setLevel('normal'); Object.assign(s, { ...DEF, fps: defaultFps, places: s.places, guide: 1, hideGoal: false }); if (lite) { s.q = 'lite'; return pickLite(''); } save(); follow(); env.setQuality(defaultQuality); apply(); render(); },
+    reset() { env.pinTod(''); globalThis.__koopMsg?.setLevel('normal'); Object.assign(s, { ...DEF, fps: defaultFps, places: s.places, guide: 1, hideGoal: false }); if (lite) { s.q = 'lite'; return pickLite(''); } save(); applyQuality(); apply(); render(); },
   };
 
   root.addEventListener('click', e => {
@@ -602,7 +606,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     }
     if (d.g) { s[d.g] = s[d.g] ? 0 : 1; save(); apply(); return render(); }
     if (g === 'q' && (lite || d.v === 'lite')) return d.v !== s.q && pickLite(d.v);
-    if (g) { s[g] = g === 'zoom' || g === 'fps' ? +d.v : d.v; save(); if (g === 'q') { globalThis.__koopFull?.(); follow(); env.setQuality(d.v || defaultQuality); } apply(); return render(); }
+    if (g) { s[g] = g === 'zoom' || g === 'fps' ? +d.v : d.v; save(); if (g === 'q') { globalThis.__koopFull?.(); applyQuality(); } apply(); return render(); }
     if (d.rn) {
       const q = s.places[+d.rn], inp = D.createElement('input'); inp.className = 'ui-in'; inp.value = q.n; inp.maxLength = 30;
       b.parentElement.firstElementChild.replaceWith(inp); inp.focus(); inp.select();
@@ -882,7 +886,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   }
 
   const ui = {
-    cycleQuality() { if (lite) return toast('최저 화질입니다. 메뉴, 설정에서 바꿀 수 있습니다', true); s.q = env.cycleQuality(levels); save(); follow(); },
+    cycleQuality() { if (lite) return toast('최저 화질입니다. 메뉴, 설정에서 바꿀 수 있습니다', true); s.q = env.cycleQuality(levels); save(); G()?.mobile?.followPick?.(); },
     open, close, startGuide, settings: s, photo, preview, daily, share, callTaxi, storePlace, samePlace,
     onMapOpen() { if (guideStep === 2 && coach.classList.contains('open')) finishGuide(); },
     get isOpen() { return isOpen; },

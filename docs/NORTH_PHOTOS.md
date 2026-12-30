@@ -1406,6 +1406,46 @@ The veranda, windows, garden walls, gates and drying produce take their cues fro
 
 All 24 photographs have the same geotag. The shops follow four existing building outlines west of the station, linked above. We checked the town and railway against Copernicus Sentinel-2 L2A observations on 12 July and 8 October 2025 and 11 April and 8 October 2026. Ten metre pixels cannot identify these shops. Their placement, heights, unseen sides, plantings and evening lights are estimates. The game supplies its own geometry, signs and materials.
 
+<a id="kowon-court"></a>
+### 고원읍 골목과 수레 / A playground and cart in Kowon
+
+레이먼드 커닝햄의 2010년 8월 10일 [국수집 사진](https://www.flickr.com/photos/zaruka/4965232904/)에서 자전거와 노란 의자, 흰 차양을 확인했다. [다른 수레 사진](https://www.flickr.com/photos/zaruka/4965249366/)의 작은 바퀴, 푸른 천, 체크무늬 상자, 꽃무늬 가방과 초록 대야를 더했다. 상자의 글씨는 흐려서 눈꽃을 그렸다. 두 수레의 특징을 합쳤다. 판매원은 사진 속 체크무늬 옷만 참고한 가상의 인물이다.
+
+[놀이터 옆모습](https://www.flickr.com/photos/zaruka/4964635703/)에서 미끄럼틀의 세 줄과 측면 띠, 그네, 별 장식, 낮은 울타리와 뒤쪽 흰 담을 참고했다. 실제 골목 위치가 불분명해 [상점거리](#kowon-shops) 뒤 빈 곳에 넣었다. 보이지 않는 면과 벤치, 나무, 수레 위치와 시간은 추정이다. 사진 원본을 싣지 않았다.
+
+Raymond Cunningham photographed the [noodle house](https://www.flickr.com/photos/zaruka/4965232904/), [a cart](https://www.flickr.com/photos/zaruka/4965249366/) and [the playground](https://www.flickr.com/photos/zaruka/4964635703/) on 10 August 2010. The bicycle, yellow chair and white canopy follow the first image. Small wheels, a blue skirt, checked boxes, a floral bag and a green basin follow the second. Snowflakes stand in for illegible labels. The vendor is fictional.
+
+The third photograph shows the slide and its stripes, swings, stars, low railings and a white wall. The location is uncertain. The playground uses an open yard behind the [shop row](#kowon-shops). Hidden faces, trees, benches, cart position and hours are interpretations. No source images are shipped.
+
+<a id="unhung-nursery"></a>
+### 평성 운흥리 평안남도양묘장 / South Phyongan Tree Nursery in Unhung-ri
+
+[2020년 11월호 조선 화보](https://assets.korearisk.com/uploads/sites/5/2020/10/dprk-korea-2020-1101.pdf#page=17)는 평성시 운흥리에 있는 양묘장을 소개한다. 골짜기 안쪽에서 보이는 온실 네 쌍과 십자형 통로, 묘목밭, 산기슭 건물의 관계를 참고했다. [조선신보](https://chosonsinbo.com/2020/06/sinbo-k_200608-5/)와 [2020년 6월의 준공 사진](https://koreaisone.wordpress.com/2020/06/17/tree-nursery-fish-farm-inaugurated-in-south-phyongan-province/)에서는 입구 쪽에서 본 두 원형 건물의 지붕과 띠창, 경기질생산장의 박공, 물을 대는 관을 참고했다. 같은 기사 속 둥근 양어지는 안주에 있는 다른 시설이다.
+
+[운흥리](https://www.openstreetmap.org/node/9470396708) 주변에서 길과 지붕이 비슷하게 이어지는 자리를 골랐다. 코페르니쿠스 센티널 2호 영상 가운데 2025년 9월 21일과 2026년 5월 31일에 촬영한 장면을 대조했다. 위성 영상만으로 건물 용도나 개별 출입문을 확인하기 어려워 위치를 추정으로 표시했다. 건물 높이, 현관 간판, 난간, 묘목 종류와 통로 폭은 게임에 맞췄다. 게임의 기존 건물 세 동은 원래 위치를 유지한다.
+
+A [November 2020 photograph](https://assets.korearisk.com/uploads/sites/5/2020/10/dprk-korea-2020-1101.pdf#page=17) shows how four pairs of shade houses, a crossing, outdoor beds and hillside buildings fit in the valley. [Choson Sinbo](https://chosonsinbo.com/2020/06/sinbo-k_200608-5/) and [June 2020 views from the entrance](https://koreaisone.wordpress.com/2020/06/17/tree-nursery-fish-farm-inaugurated-in-south-phyongan-province/) show the round roofs, ribbon windows and twin gables. The circular fishponds in the article are in Anju.
+
+The location is an estimate near [Unhung-ri](https://www.openstreetmap.org/node/9470396708). The position of the crossing and the roof groups is consistent with Copernicus Sentinel-2 L2A scenes S2C_51SYD_20250921_0_L2A and S2A_51SYD_20260531_1_L2A. Heights, entrance sign, railings, plant varieties and path widths are interpretations. The three existing hillside footprints remain in place. The game ships no photographs or satellite tiles.
+
+<a id="unhung-stock"></a>
+### 평성 운흥리 큰나무 재배장 / The large sapling beds in Unhung-ri
+
+[평안남도양묘장 준공 사진](https://koreaisone.wordpress.com/2020/06/17/tree-nursery-fish-farm-inaugurated-in-south-phyongan-province/)에서 큰나무 재배장 표지판의 두 줄 글자, 검은 화분의 엇갈린 돌기, 갈색 지주 사이로 처지는 관, 창고 옆 환기창과 붉은 글자판을 확인했다. 노란 작업복과 파란 물통은 같은 도의 다른 현장인 [숙천군 양묘장 사진](https://koreaisone.wordpress.com/2020/06/03/rooting-rate-raised/)을 참고했다. 관리인은 가상 인물이다. 손으로 물을 주는 동작, 나무 종류, 화분 수와 통로 폭은 추정이다. 양묘장 위치도 [추정](#unhung-nursery)이다.
+
+[Photos of the new provincial nursery](https://koreaisone.wordpress.com/2020/06/17/tree-nursery-fish-farm-inaugurated-in-south-phyongan-province/) show a sign with two columns of lettering, dark planters with staggered dimples, pipes sagging between rusty posts, a clerestory and six red boards. The yellow coat and blue tank come from [views of a different nursery in Sukchon County](https://koreaisone.wordpress.com/2020/06/03/rooting-rate-raised/). The attendant is fictional. Watering by hand, tree species, spacing and the number of pots are interpretations. The [nursery location](#unhung-nursery) is approximate.
+
+<a id="myongsasimni"></a>
+### 원산 명사십리역 / Myongsasimni Station, Wonsan
+
+[2026년 6월 KPL 보도 사진](https://kpl.gov.la/en/detail.aspx?id=101808)은 기울어진 은빛 외벽, 푸른 시계탑, 차양 아래 검은 차, 주차선과 화단을 보여 준다. [8월의 준공식](https://www.spnews.co.kr/news/articleView.html?idxno=110217)과 [대합실 사진](https://chosonsinbo.com/2026/08/28-408/)에서 역명, 계단, 삼각형 천장과 시계 모양을 확인했다.
+
+[명사십리역 위치](https://www.openstreetmap.org/node/13968292523)는 [지붕 윤곽](https://www.openstreetmap.org/way/1532715323)과 2025년과 2026년 10월 8일의 센티널 2호 영상을 대조했다. 남서쪽의 [기존 갈마역 건물](https://www.openstreetmap.org/way/1435686843)과 구분했다. 승강장 간격은 게임의 철로 다섯 줄을 기준으로 삼았다. 출구 쪽 벽, 내부 동선, 안내 표기, 화단의 꽃과 밤 조명은 추정이다.
+
+The [June 2026 exterior](https://kpl.gov.la/en/detail.aspx?id=101808) shows the sloped cladding, blue clock tower, car under the canopy and planting beds. The [August opening](https://www.spnews.co.kr/news/articleView.html?idxno=110217) and [interior view](https://chosonsinbo.com/2026/08/28-408/) show the lettering, clock, staircases and folded ceiling.
+
+The [station point](https://www.openstreetmap.org/node/13968292523) and [roof outline](https://www.openstreetmap.org/way/1532715323) were checked against Copernicus Sentinel-2 L2A scenes S2C_52SCJ_20251008_0_L2A and S2B_52SCJ_20261008_0_L2A, distinguishing this site from the [Kalma building](https://www.openstreetmap.org/way/1435686843) to the southwest. The platforms follow five tracks in the game. The rear elevation, passages, signs, planting and lighting are interpretations. The game contains no photographs or satellite tiles.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane

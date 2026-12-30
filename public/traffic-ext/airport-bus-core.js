@@ -7,7 +7,7 @@
 //   하루는 bus-net.js와 같은 꼴(분)이고, 기준 정류장에서 떠나는 시각이다. 게임의 하루는 기점 출발이라 기준 정류장까지 가는 시간만큼 앞당겨 쓴다
 //   (가는 시간은 게임의 표정 속도로 셈한 추정). 공사 자료에는 날짜가 없어 오늘의 실제 시각과 다를 수 있다.
 // Listed airport bus times and fares laid over routes the game already runs. Times are departures at the anchor stop.
-import { departures } from './bus-net.js';
+import { countOf, minuteAt } from './bus-net.js';
 
 const DAY = 1440;
 /** 공항 파일 → { bus: Map(노선 id → { anchor, clear, wd, hol }), coach: Map('기점>종점' → { from, to, anchor, clear, wd, fare }) } */
@@ -49,7 +49,20 @@ export const fareTo = (set, from, to) => { const e = set.coach.get(from + '>' + 
 
 /** 하루에서 minute(하루의 분) 뒤 첫 출발까지 남은 분. 오늘 더 없으면 내일 첫차까지, 운행이 없으면 null */
 export function minutesToNext(day, minute) {
-  const D = departures(day); if (!D.length) return null;
-  const now = ((minute % DAY) + DAY) % DAY, next = D.find(t => t >= now);
-  return next !== undefined ? next - now : D[0] + DAY - now;
+  const n = countOf(day);
+  if (!n) return null;
+  const now = ((minute % DAY) + DAY) % DAY;
+  // A service day can extend past midnight. Search yesterday's remaining
+  // runs as well as today's, without expanding the headway into an array.
+  let wait = day[0] + DAY - now;
+  for (let at = now; at <= now + DAY && at <= minuteAt(day, n - 1); at += DAY) {
+    let lo = 0, hi = n - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (minuteAt(day, mid) < at) lo = mid + 1;
+      else hi = mid;
+    }
+    wait = Math.min(wait, minuteAt(day, lo) - at);
+  }
+  return wait;
 }

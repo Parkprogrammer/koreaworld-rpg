@@ -277,7 +277,11 @@ export async function createCityInteract(g) {
   function metroQuote(station, towards) {
     // The lowest rail fare is paid here, the rest at the exit (railExit). No K-Pass
     // credit or urban transfer discount on an intercity ticket.
-    if (station.intercity) return {s:station.name,sf:railGate(rider().age)};
+    if (station.intercity) {
+      // Crew can enter a shared station without a deposit. Non-KTX legs are still due at exit.
+      const { age, crew } = rider();
+      return { s: station.name, sf: crew ? 0 : railGate(age) };
+    }
     const s = station.labelName ?? station.name, h = hourNow(), service = metroService(h);
     const [h0, h1x] = regionSido(st.pos) && J.subwayHKr ? J.subwayHKr.h : service.type === 'wd' ? J.subwayH : J.subwayHWe || J.subwayH;
     const nye = !Number.isInteger(globalThis.__game?.weekday) && J.subwayNye && new Date(service.noon).toISOString().slice(5, 10) === '12-31';

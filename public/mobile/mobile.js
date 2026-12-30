@@ -53,21 +53,26 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     resetFloat();
   };
 
+  function syncMobileQuality(q, reason) {
+    small = q === 'high' || q === 'med' ? q : '';
+    lowSpecActive = small !== 'high'; lowSpecReason = lowSpecActive ? reason : '';
+    if (small !== 'med') avatar?.setShadowCast?.(!lowSpecActive);
+  }
   function applyLowSpecSafeguard(reason = 'mobile-touch', quiet = false) {
     if (disposed) return false;
-    const q = small = picked();
-    lowSpecActive = q !== 'high'; lowSpecReason = lowSpecActive ? reason : '';
-    if (q) { if (env && env.quality !== q) env.setQuality?.(q); if (!lowSpecActive) avatar?.setShadowCast?.(true); return lowSpecActive; }
+    const q = picked();
+    syncMobileQuality(q, reason);
+    if (q) { if (env && env.quality !== q) env.setQuality?.(q); return lowSpecActive; }
     const lite = globalThis.__koopLite;
-    if (!lite || env?.quality !== 'low') env?.setQuality?.('low');
+    if (env?.quality !== 'low') env?.setQuality?.('low');
     if (renderer) {
       const cap = Mn((typeof window !== 'undefined' && window.devicePixelRatio) || 1, lite?.cap?.() || 1);
       // Keep any reduction the frame guard made before the touch controls were enabled.
-      if (!lite || renderer.getPixelRatio() > cap) renderer.setPixelRatio(cap);
+      const ratio = renderer.getPixelRatio();
+      if (ratio > cap || (!lite && ratio < cap)) renderer.setPixelRatio(cap);
       renderer.shadowMap.enabled = false;
     }
     if (sun) sun.castShadow = false;
-    avatar?.setShadowCast?.(false);
     if (!quiet) onToast?.('📱 모바일 최적화 적용 (DPR ≤ 1.0, 그림자 OFF, 저화질)');
     return true;
   }
@@ -324,8 +329,12 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     return enabled;
   }
   const toggle = () => setEnabled(!enabled, false);
-  // The settings changed: the small mode follows at once, both ways.
-  const followPick = () => { if (enabled && !forceLow) applyLowSpecSafeguard('touch-device', true); };
+  // The menu owns the canvas and shadow change. Only sync touch state for an applied preset.
+  const followPick = applied => {
+    if (!enabled || forceLow || disposed) return;
+    if (applied) syncMobileQuality(applied, 'touch-device');
+    else applyLowSpecSafeguard('touch-device', true);
+  };
   const evaluateFpsSample = fps => {
     if (!Number.isFinite(fps) || fps <= 0 || lowSpecActive || picked()) return lowSpecActive;
     if (fps < 28) { if (++lowStreaks >= 2) applyLowSpecSafeguard('low-fps', false); } else lowStreaks = 0;
