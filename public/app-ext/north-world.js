@@ -1262,7 +1262,8 @@ export function districtPaint(){
     const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
     const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||s.key==='tokwonAcademy'||s.key==='hungnamRail'||
       s.key==='hamhungRail'||s.key==='rajinRail'||
-      s.key==='jongjuStation'||s.key==='unjonStation'||s.key==='aprilHall'||s.key==='tongsin');
+      s.key==='jongjuStation'||s.key==='unjonStation'||s.key==='chongjinStation'||
+      s.key==='aprilHall'||s.key==='tongsin');
     const finish=d.pack ? palette?.file||'heritage.js'
       : d.sites.some(p=>p.key==='walkway')?'north-wonsan.js':null;
     return {panel,station:station?.name.slice(0,-1),finish,shared:d.pack && (palette ? (panel?palette.panel:palette.plain) : shared)};
@@ -1827,6 +1828,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const unhungYard=streetDisplays([unhung],'north-unhung-nursery.js',596,72);
   const myongsasimniYard=streetDisplays([myongsasimni],'north-myongsasimni-concourse.js',465,76);
   const songgokYard=streetDisplays([songgok],'north-songgok-orchard.js',331,65);
+  const chongjinYard=streetDisplays(sites.filter(p=>p.key==='chongjinStation'),
+    'north-chongjin-forecourt.js',392,74);
   const rimhanYards=streetDisplays([rimhanLane],'north-rimhan-courts.js',226,36);
   const bookWalk=streetDisplays([taebong],'north-reading-walk.js',180,22);
   const pavilion=streetDisplays([taebong],'north-taebong.js',180,22);
@@ -2099,6 +2102,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     teaPlot.current?.frame(now,pos,light);
     insamField.current?.frame(now,pos,light);
     terracedHomes.current?.frame(now,pos,light);
+    chongjinYard.current?.frame(now,pos,light);
     chilboCourt.current?.frame(now,pos,light);
     kowonCourt.current?.frame(now,pos,light);
     stock.current?.frame(now,pos,light);
@@ -2196,6 +2200,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(atMyongsasimni)work.push(atMyongsasimni);
     const atSonggok=songgokYard.refresh(x,z,collider);
     if(atSonggok)work.push(atSonggok);
+    const atStation=chongjinYard.refresh(x,z,collider);
+    if(atStation)work.push(atStation);
     const yards=rimhanYards.refresh(x,z,collider);
     if(yards)work.push(yards);
     const reading=bookWalk.refresh(x,z,collider);
@@ -2439,6 +2445,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       unhungYard.release();
       myongsasimniYard.release();
       songgokYard.release();
+      chongjinYard.release();
       rimhanYards.release();
       bookWalk.release();
       pavilion.release();
@@ -2502,7 +2509,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     },
     tramGrade,
     tramTracks,
-    get vehicles() { return bus||cycles||songgokYard.current||stock.current||unhungYard.current||kowonCourt.current||kowonShops.current||chilboCourt.current||chilboYards.current||terracedHomes.current||insamField.current||teaPlot.current||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current||portHomes.current||tileAlley.current||grazing.current||diners.current||jade.current||oxLane.current||plaza?.frame||gliders?.frame||rollers?.frame||brook.current||pens.current?fleet:vehicles; },
+    get vehicles() { return bus||cycles||songgokYard.current||stock.current||unhungYard.current||kowonCourt.current||kowonShops.current||chilboCourt.current||chilboYards.current||terracedHomes.current||insamField.current||teaPlot.current||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current||portHomes.current||tileAlley.current||grazing.current||diners.current||jade.current||chongjinYard.current||oxLane.current||plaza?.frame||gliders?.frame||rollers?.frame||brook.current||pens.current?fleet:vehicles; },
     ...(!scene && {registerTread,releaseTreads}),
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water, seaMap:beachMap,
     async warm(x,z) {
@@ -2630,6 +2637,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       unhungYard.current?.watch(treeSeason,light,pos);
       myongsasimniYard.current?.watch(treeSeason,light,pos);
       songgokYard.current?.watch(treeSeason,light,pos);
+      chongjinYard.current?.watch(treeSeason,light,pos);
       rimhanYards.current?.watch(treeSeason);
       bookWalk.current?.watch(treeSeason);
       stationSquare.current?.watch(treeSeason,light,pos);

@@ -4067,7 +4067,33 @@ for(const p of heritage) {
         assert.ok(Math.abs(d-(10.52+k*.055))<.001);
       }
     }
+    const yard=scene.getObjectByName('KP Chongjin forecourt');
+    const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const deck=(u,v)=>local.deck(p.x+u*c-v*s,p.z+u*s+v*c)-p.y;
+    assert.ok(yard&&yard.material.emissiveMap);
+    for(const [u,v,h] of [[-29.614,12.817,.12],[29.84,12.518,.12],
+      [-19.204,-17.465,.28],[19.204,-17.465,.28],[0,12.2,.92],[0,-10.6,.92]]){
+      assert.ok(Math.abs(deck(u,v)-h)<.001);
+    }
+    assert.ok(Number.isFinite(deck(0,-41)));
+    const g=yard.geometry;
+    local.update({x,z},new Map(),collider,()=>({k:'bare'}));
+    assert.ok(yard.material.emissiveIntensity>1&&g.drawRange.count<g.index.count);
+    const porter=scene.getObjectByName('KP Chongjin porter');
+    const pos={x:p.x-2*c-51*s,z:p.z-2*s+51*c};
+    local.vehicles.frame(17000,pos);
+    assert.ok(porter&&!porter.visible);
     displayHour=12;
+    local.update({x,z},new Map(),collider,()=>({k:'summer'}));
+    assert.equal(g.drawRange.count,g.index.count);
+    assert.ok(yard.material.emissiveIntensity<.25);
+    local.vehicles.frame(17000,pos);
+    assert.ok(porter.visible);
+    const axle=porter.skeleton.bones[0].position,first=axle.clone();
+    local.vehicles.frame(18000,pos);
+    assert.ok(axle.distanceTo(first)>.9);
+    local.vehicles.frame(17000,pos);
+    assert.ok(axle.distanceTo(first)<1e-6);
   }
   if(p.key==='puhungMetro')await checkStairs(p,nearby,-.88,26,16.8,.8);
   if(p.key==='yonggwangMetro') {
