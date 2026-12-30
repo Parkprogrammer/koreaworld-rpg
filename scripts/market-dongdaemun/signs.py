@@ -1,5 +1,5 @@
-"""Boards of the three places, each modelled with raised letters and painted figures, then seen from the front (4 to 1).
-Words are kinds of goods, never a real name, and no telephone number stands on them. Run: python signs.py OUT [which ...]"""
+"""Banner over the way into the toy street, modelled with raised letters and seen from the front (4 to 1).
+The shop signs are drawn from what road view shows, in street-signs.mjs and fabric-signs.mjs. Run: python signs.py OUT [which ...]"""
 import sys, random, math
 from kit import *
 W, H = 3.6, .9
@@ -98,30 +98,8 @@ def board(q):
     me = bpy.data.meshes.new('d'); me.from_pydata([(-2, -.5, 0), (2, -.5, 0), (2, .5, 0), (-2, .5, 0)], [], [(0, 1, 2, 3)]); put(bpy.data.objects.new('d', me), m, (0, 0, .4)).visible_shadow = False
 
 RED, BLUE, YEL, GRN, PINK, SKY, NAVY, LIME, ORG, MINT, LILAC = '#d9322e', '#1f62b5', '#f7d117', '#1f8a55', '#e5407c', '#8fd0ea', '#1f2f66', '#b9d836', '#f2832a', '#a9dcc6', '#cdbbe6'
-CLOTH = [
- dict(t='원단 직물', c='#1f2f66', bg='#f3f2ec', f='black', st='print', w=1.7, x=-.4, h=.4, sub=['면, 린넨, 모직', '안감, 심지'], sx=1.2, sw=.8, sh=.12, sy=.1, sd=.19, sc='#b3231f', age=.7),
- dict(t='면 린넨', c='#3b332a', bg='#e8e1d2', f='song', st='metal', w=1.6, h=.42, sub=['천연 원단'], sx=0, sy=-.31, sh=.09, sw=.7),
- dict(t='안감 심지', c=WHITE, bg='#2a6aa6', f='gothic', st='print', w=1.7, h=.4, age=.6, frame='#cfd3d6'),
- dict(t='커튼 이불', c='#7a2433', bg='#f4efe6', f='black', st='box', w=1.9, h=.4, age=.5),
- dict(t='털실 뜨개', c='#fff6e6', o='#8a3b52', bg='#c2607a', f='round', w=1.8, x=.1, h=.42, fig=('thread', -1.3, 0, .72)),
- dict(t='단추 부자재', c='#fbfaf4', bg='#a23a72', f='square', st='metal', w=2.0, x=.25, h=.38, fig=('button', -1.3, .02, .8)),
- dict(t='레이스', c='#c79a3e', bg='#efece4', pan=(0, 2.4, .7, '#fbfaf6', .1), edge='#33302c', f='song', st='metal', w=1.2, y=.06, h=.4, sub=['의류 부자재'], sx=0, sy=-.24, sh=.1, sw=.9),
- dict(t='리본', t2='끈', c='#d7265e', c2='#1f8a55', bg=WHITE, f='heavy', st='print', w=1.5, x=-.3, h=.46, sub=['포장, 테이프'], sx=1.15, sy=0, sh=.14, sw=.8, sc=DARK),
- dict(t='지퍼 재봉사', c='#1b1b1f', bg='#f6d43a', f='black', st='print', w=2.2, h=.4, age=.7),
- dict(t='미싱 수리', c=WHITE, bg='#33373d', f='gothic', st='box', w=1.7, h=.38, age=.6),
- dict(t='비즈 액세서리', c='#4a3a6a', bg='#e9e2f1', f='round', st='metal', w=2.3, h=.4),
- dict(t='동대문종합시장', c=WHITE, bg='#3f78a8', f='gothic', st='metal', w=2.6, h=.36, age=.5),
-]
-SHOES = [
- dict(t='신발 도매', c='#1c2c66', bg='#f5de3c', f='black', st='print', w=1.7, x=-.3, h=.4, sub=['남화, 여화, 아동화'], sx=1.15, sy=0, sh=.13, sw=.95, sc='#b3231f', age=.7),
- dict(t='운동화', c=WHITE, bg='#4353a3', f='gothic', st='box', w=1.4, h=.42, fig=('shoe', -1.25, 0, .8), age=.6),
- dict(t='구두 단화', c=DARK, bg='#eef0f1', f='black', st='print', w=1.8, h=.4, age=.8),
- dict(t='아동화', c=RED, o=WHITE, bg='#bfe0ee', f='round', w=1.4, h=.44, age=.5),
- dict(t='등산화 안전화', c=WHITE, bg='#7a2f2a', f='gothic', st='print', w=2.5, h=.38, age=.8),
- dict(t='부츠 털신', c='#c22f2b', bg='#f4f1e8', f='heavy', st='print', w=1.8, h=.42, age=.7),
-]
 BANNER = [dict(t='문구 완구', t2='도매 종합시장', c='#1d4f97', c2='#d8306a', bg='#dbe24c', f='black', st='print', w=3.1, h=.42, y=.0, sub=['동대문 문구 완구 시장 상인회'], sx=0, sy=-.36, sh=.13, sw=2.4, sc='#1d4f97', deco='head', age=.35)]
-ALL = {'cloth': CLOTH, 'shoes': SHOES, 'banner': BANNER}
+ALL = {'banner': BANNER}
 if __name__ == '__main__':
     out = sys.argv[1]; pick = sys.argv[2:]
     for part, L in ALL.items():

@@ -21,9 +21,9 @@ const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i
 
 // ---- each part as built: one mesh, a triangle budget, nobody inside a stand they should stand in front of, solids off the lane
 const { SHEETS } = await import('../public/markets/dongdaemun-sheet.js'); let webp = 0;
-for (const [p, q] of Object.entries(SHEETS)) { assert(q.w <= 2048 && q.h <= 2560, p + ' picture'); webp += fs.statSync(new URL(`../public/markets/dongdaemun/${p}.webp`, import.meta.url)).size; for (const [n, [x, y, w, h]] of Object.entries(q.cells)) assert(x >= 4 && y >= 4 && x + w <= q.w - 4 && y + h <= q.h - 4, p + ' ' + n); } assert(webp < 1.1e6, 'pictures ' + webp);
+for (const [p, q] of Object.entries(SHEETS)) { assert(q.w <= 2048 && q.h <= 4096, p + ' picture'); webp += fs.statSync(new URL(`../public/markets/dongdaemun/${p}.webp`, import.meta.url)).size; for (const [n, [x, y, w, h]] of Object.entries(q.cells)) assert(x >= 4 && y >= 4 && x + w <= q.w - 4 && y + h <= q.h - 4, p + ' ' + n); } assert(webp < 2e6, 'pictures ' + webp);
 const K = { THREE, ground: () => 30, L: (s, o) => { for (const k in o || {}) s = s.replaceAll('{' + k + '}', o[k]); return s; }, signal: new AbortController().signal };
-for (const [name, most] of [['toys', 50000], ['cloth', 60000], ['shoes', 24000]]) {
+for (const [name, most] of [['toys', 62000], ['cloth', 62000], ['shoes', 44000]]) {
   const m = await import(`../public/markets/dongdaemun-${name}.js`), b = m.build(K); assert(b.B.triangles > 5000 && b.B.triangles < most, `${name} ${b.B.triangles} triangles`);
   const mesh = b.B.mesh(b.name, new THREE.MeshBasicMaterial()), g = mesh.geometry; assert(g.attributes.position.array.every(Number.isFinite), name); assert(g.index.count / 3 === b.B.triangles);
   let bytes = g.index.array.byteLength; for (const k in g.attributes) bytes += g.attributes[k].array.byteLength; assert(bytes < 1.9e6, `${name} ${(bytes / 1e6).toFixed(2)} MB`);

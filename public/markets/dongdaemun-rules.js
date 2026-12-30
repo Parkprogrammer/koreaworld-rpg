@@ -42,11 +42,6 @@ export function along(pts) {
 export function off(pts, x, z) { let best = 1e9; for (let i = 1; i < pts.length; i++) { const [ax, az] = pts[i - 1], dx = pts[i][0] - ax, dz = pts[i][1] - az, t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); best = min(best, hypot(x - ax - dx * t, z - az - dz * t)); } return best; }
 
 export const rand = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-// what the shops sell, as often as in the street
-export const TRADES = [
-  { id: 'toy', n: 5 }, { id: 'pen', n: 5 }, { id: 'ball', n: 1 },
-  { id: 'party', n: 1 }, { id: 'bag', n: 2 }, { id: 'doll', n: 2 }, { id: 'book', n: 1 },
-];
 // cloth of the awnings as in the street: green, pink and thin stripes, plain sheets in turquoise, blue, yellow, pink and red
 const AWN = ['awn0', '#1fa79c', 'awn1', '#2b86cf', '#f0bf2e', 'awn0', '#1f8a78', '#e8708c', 'awn2', '#c9303f', '#23b3b5', 'awn3', '#8f8780'];
 /** The bays of the toy street: { x, z, yaw (out of the wall), w, d, depth of the stand and of the awning, trade, colours, closed for good } */

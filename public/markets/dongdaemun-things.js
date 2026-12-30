@@ -7,7 +7,7 @@ export const CARTON = ['#b08a5c', '#a57f52', '#bd9a6c', '#c9a678'], CLOTHS = ['#
 export const pick = (r, a) => a[floor(r() * a.length)];
 /** Awning of w metres, from y at the wall to R metres out, sagging between its arms, with a waving hem. cloth: awn0 green, awn1 pink, awn2 thin lines, awn3 black, awn5 teal stripes, or a colour for plain cloth */
 export function awning(B, x, w, y, R, cloth, fall = .3, hem = .24) {
-  const plain = cloth[0] === '#', n = plain ? 'awn4' : cloth, hex = plain ? cloth : '#ffffff', lip = y - fall * R, m = max(1, round(w / 1.2)), e = w / m, N = 4, q = t => [y + (lip - y) * t - sin(t * Math.PI) * .05 * R, .08 + (R - .08) * t];
+  const plain = cloth[0] === '#', n = plain ? 'awn4' : cloth, hex = plain ? cloth : cloth === 'awn5' ? '#a3c8ff' : '#ffffff', lip = y - fall * R, m = max(1, round(w / 1.2)), e = w / m, N = 4, q = t => [y + (lip - y) * t - sin(t * Math.PI) * .05 * R, .08 + (R - .08) * t];
   for (let k = 0; k < m; k++) {
     const l = x - w / 2 + e * k, r = l + e; for (let i = 0; i < N; i++) { const [ya, za] = q(i / N), [yb, zb] = q((i + 1) / N); B.quad([l, yb, zb], [r, yb, zb], [r, ya, za], [l, ya, za], hex, B.pic(n, 0, 1 - (i + 1) / N, 1, 1 - i / N)); }
     for (let i = 0; i < 3; i++) { const a = l + e * i / 3, b = a + e / 3, z = v => R + .015 + .02 * sin(v * 7), d = v => hem * (.92 + .08 * sin(v * 9)); B.quad([a, lip - d(a), z(a)], [b, lip - d(b), z(b)], [b, lip, R + .012], [a, lip, R + .012], shade(hex, .9), B.pic(n, i / 3, .02, (i + 1) / 3, .16)); }

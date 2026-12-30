@@ -43,7 +43,7 @@ export const FRONTS = [
   { t: 'toy ball', a: ['#2f9c8a'], aw: 3.05, y: 3.25, wall: null, row: [.7, 'samjin', 1.2, 'ogu', .3] },
   { t: 'none', a: ['#3f66b0'], aw: 3, y: 3.2, wall: [1.5, 'tarp'], row: [] },
   { t: 'toy', a: ['#7f858a'], aw: 3.05, y: 4.5, wall: [2, 'rainbow'], row: [.1, 'toymarket', 3] },
-  { t: 'pen ball pen', a: ['#e8ab2a', '#c92f55', '#8f979b', '#3fa07c'], aw: 3.2, y: 5, wall: [1.75, '#b3afa8'], row: [.2, 'artpia', .4, 'hyup', .4, 'yeji', .9], more: [['yejiw', 3.6, 3.95], ['yejiw', 5.6, 3.95]] },
+  { t: 'pen ball pen', a: ['#e8ab2a', '#c92f55', '#8f979b', '#3fa07c'], aw: 3.2, y: 5, wall: [1.75, '#d3d5d2'], panes: 5, row: [.2, 'artpia', .4, 'hyup', .4, 'yeji', .9], more: [['yejiw', 3.6, 3.95], ['yejiw', 5.6, 3.95]] },
   { t: 'party', a: ['#d9b54a'], aw: 3.1, y: 3.4, wall: null, row: [.5, 'card', 1.2] },
   { t: 'pen pen doll', a: ['#a8324a', '#4f94cc', 'awn1'], aw: 3, y: 3.35, wall: null, row: [.1, 'gyungin', .3, 'samyoung', .8, 'samhwa', .3] },
   { t: 'toy toy', a: ['#8a7a62'], aw: 3, y: 3.2, wall: [1.25, '#eed70e'], row: [1.6, 'seungjin', 2] },
