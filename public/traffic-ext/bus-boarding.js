@@ -256,6 +256,12 @@ export function createBusBoarding(c) {
 
   // ---- 고속버스: 행선지와 건너뛰기 ----
   let places = [], placesAt, placesN, service, terminals, opening, CR, disposed = false;
+  // A coach choice belongs to the departure area, not a particular edge.
+  // Keep the coordinates through a tile reload without retaining the route.
+  let departure = null;
+  function rememberDeparture(S) {
+    departure = S.wish ? { name: S.wish, x: P.x, z: P.z } : null;
+  }
   // The optional module and its data are visit-scoped. Keep the original
   // destinations available while alias search is loading or offline.
   function clearPlaces() {
@@ -311,6 +317,7 @@ export function createBusBoarding(c) {
         if (S.target) armed = false;
         S.wish = '';
       }
+      if (S.wish && places.length) rememberDeparture(S);
     }
     return places;
   }
@@ -352,6 +359,7 @@ export function createBusBoarding(c) {
     if (S) {
       if (S.select) S.select(name, point);
       else S.wish = name;
+      rememberDeparture(S);
       if (far(name)) armed = false;
       else if (name && !armed) wait(true);
       if (call && !fits(call.bus)) release();
@@ -622,6 +630,7 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
     drawDoors(c.THREE, c.scene, fleet(), now(), G()?.camera?.position || P, c.uBusDoor, c.night(), a => a === bus && !!t?.cabinInside);
     if (step && st.seat !== control) step = null;
     if (bus) {
+      departure = null;
       armed = false; stop = null; clearPlaces();
       if (soon.length) soon = [];
       if (call) release();
@@ -647,6 +656,16 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
       }
       if ((scan -= dt) <= 0) {
         scan = .4;
+        const S = departure && !step && c.service?.();
+        if (S) {
+          if (S.wish !== departure.name) departure = null;
+          // Allow the 130 m opposite-bay search and both walking margins.
+          else if (hypot(P.x - departure.x, P.z - departure.z) > 130 + 2 * NEAR) {
+            S.wish = '';
+            departure = null;
+            armed = false;
+          }
+        }
         const e = st.mode === 'walk' && !busy() && !st.bike ? findStop() : null;
         if (!e && stop && !stop.dead && (stop.stopS > 0 || (gone += .4) < 5) && (step || armed)) { /* 정류장 자료를 다시 만드는 동안에는 기다린다 */ }
         else if (e !== stop) {

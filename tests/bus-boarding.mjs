@@ -289,7 +289,7 @@ function world({ pay = true, service, routes = [], regionalStop, fareAreaAt } = 
 // Doors can be open for the last passengers to leave. Exercise the B
 // key, automatic pickup, walking into the door and direct boarding.
 function openAtStop(service) {
-  const w = world({ service: () => service }), b = w.bus;
+  const w = world({ service: typeof service === 'function' ? service : () => service }), b = w.bus;
   b.edge = E[1];
   b.motion[0] = b.motion[4] = 100;
   b.servedStop = true;
@@ -362,5 +362,44 @@ function openAtStop(service) {
   assert.equal(w.api.stop, null);
   assert.equal(w.api.call, null);
   assert.equal(w.bus.way, null, 'a distant bus resumes its route after teleportation');
+}
+for (const gap of [false, true]) {
+  // A short walk between bays must preserve the selection. A jump to an
+  // unrelated local stop must release it, even if service was unavailable.
+  const destination = { name: '태안', kind: 'intercity', x: -59566, z: 90821, km: 140 };
+  const S = { coach: true, wish: destination.name, target: destination, due: () => [],
+    places: e => e === E[1] ? [destination] : [], at: () => ({ takes: true }), of: () => null };
+  let connected = true;
+  const w = openAtStop(() => connected ? S : null);
+  await w.run(.5);
+  assert.equal(w.api.places[0].name, destination.name);
+  w.st.pos.x += 130;
+  await w.run(.5);
+  assert.equal(S.wish, destination.name);
+  w.st.pos.x -= 130;
+  await w.run(.5);
+  assert.equal(w.api.places.length, 1);
+  assert.equal(S.wish, destination.name);
+
+  const local = edge(6, 7, 8, 3000, 0, 3200, 0, { stopS: 100, sn: '시내 정류장' });
+  E.push(local);
+  try {
+    connected = !gap;
+    w.st.pos.x = 3100;
+    if (gap) {
+      await w.run(.8);
+      assert.equal(S.wish, destination.name);
+      connected = true;
+    }
+    w.bus.edge = local;
+    await w.run(.5);
+    assert.equal(w.api.stop, local);
+    assert.deepEqual(w.api.places, []);
+    assert.equal(w.api.board(w.bus), true, 'an old coach destination must not block a local bus');
+    assert.equal(S.wish, '');
+  } finally {
+    E.pop();
+    w.api.dispose();
+  }
 }
 console.log('bus boarding ok');
