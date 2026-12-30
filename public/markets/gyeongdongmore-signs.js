@@ -3,11 +3,12 @@
 //   One line a sign: from-to in metres along the line of the lane (LANES in props-ext/market-lanes.js, LINE in gyeongdong-plan.js, KERB here); name; left; right; what is sold and marks.
 //   left, right: the small plates beside the name (on printed boards: the words of the coloured foot), / begins a new line, # a telephone number (never copied: figures of an exchange that does not exist).
 //   sold: v greens, r roots, c chilli and oil, d dried, f fruit, n nuts and wild roots, m meat, s fish, x none of these, p a way in, - shutter down. It follows the small print; without any it is an estimate (추정).
-//   Places are good to about half a metre (추정). | is the raised dot of printed Korean. A line without a name is a bare board, as there. The lane gyeongdong-m1 has no road view: its boards stay bare.
+//   Places are good to about half a metre (추정). | is the raised dot of printed Korean. A line without a name is a bare board, as there. The lane gyeongdong-m1 has no road view: two names of the shop register that lie on it hang there in the look of the next lane, bay and look are estimates (추정). Its other fronts have no board.
 /** the word on a lane sign whose small print could not be read (추정) */
 export const PLAIN = '채소';
 /** how the boards of a lane are made: Y gold letters on planks, S printed board with a foot, L white light box with green corners, F light box with a cream frame, W white letters on planks */
 export const LANE_SIGNS = {
+  m1: ['Y', {}, [1, `21.9-25.6;과일총각;과일;#;f`], [-1, `60.6-64.3;동남상회;;#;f`]],
   n: ['Y', {}, [-1, `0-1.6;마석상회;;#;v cream
 1.6-5;;;;v
 5-8;가평식당;;#;x

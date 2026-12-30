@@ -77709,17 +77709,17 @@
     {
       "path": "models/markets/gyeongdong-gates.glb",
       "watermarkId": "models/markets/gyeongdong-gates.glb",
-      "sha256": "d0d0ed9050b3056706445501d04e192de3385c6be43b3f55d1f8ca61b7086906",
-      "bytes": 824696,
+      "sha256": "a1e176c43788a24096f24f9e678be48b8d6ebd2d26fc15c7e04e3ccb9e1ca35e",
+      "bytes": 921020,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 11432,
-      "matchedBits": 6040,
-      "matchRate": 0.528341,
-      "zScore": 6.0606,
-      "tris": 18989,
+      "geomBits": 13262,
+      "matchedBits": 6936,
+      "matchRate": 0.522998,
+      "zScore": 5.2969,
+      "tris": 21657,
       "quantTransforms": [
         {
           "s": [

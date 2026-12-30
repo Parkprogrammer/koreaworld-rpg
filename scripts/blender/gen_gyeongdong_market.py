@@ -765,9 +765,9 @@ def foams(q):
     s = Shape('foams'); carton(s, -.27, 0, 0, 5, .5, .34, 4, 'foam', .25); carton(s, .26, 0, .03, 3, .5, .34, 7, 'foam', .25); return s
 
 
-def stones(q):
+def stones(q, name='stones', cols=('93816f', '8a7868', '9c8974', '847466', '95816a'), joint='b9b0a0', far='917f6e'):
     """two metres of the lane floor laid with broken slabs, pale joints between them"""
-    s = Shape('stones'); s.shade = False; s.poly([(0, 0, 2), (2, 0, 2), (2, 0, 0), (0, 0, 0)], 'b9b0a0' if q < 2 else '917f6e', None, FLOOR)
+    s = Shape(name); s.shade = False; s.poly([(0, 0, 2), (2, 0, 2), (2, 0, 0), (0, 0, 0)], joint if q < 2 else far, None, FLOOR)
     if q == 2: return s
     r = random.Random(12); P = [((i + r.uniform(.12, .88)) * .4, (j + r.uniform(.12, .88)) * .4) for i in range(5) for j in range(5)]; A = [(x + a, y + b) for x, y in P for a in (-2, 0, 2) for b in (-2, 0, 2)]      # the pattern goes on from tile to tile
     for i, (x, y) in enumerate(P):
@@ -792,7 +792,7 @@ def stones(q):
                         if fp * fe < 0: t = fp / (fp - fe); out.append((p[0] + (e[0] - p[0]) * t, p[1] + (e[1] - p[1]) * t))
                     D = out
                     if not D: break
-                if len(D) > 2: s.poly([(a, .003, b) for a, b in D[::-1]], ['93816f', '8a7868', '9c8974', '847466', '95816a'][i % 5], None, FLOOR)
+                if len(D) > 2: s.poly([(a, .003, b) for a, b in D[::-1]], cols[i % 5], None, FLOOR)
     return s
 
 
@@ -805,17 +805,70 @@ def slabs(q):
     return s
 
 
-def cement(q):
-    """two metres of bare cement floor, patched and swept"""
-    s = Shape('cement'); s.shade = False; n = [4, 2, 1][q]; r = random.Random(3); g = [[r.uniform(-7, 7) for _ in range(n + 1)] for _ in range(n + 1)]
+def blot(s, r, x, z, a, col, n=20, y=.004, long=1.0):
+    """one flat spot with a ragged edge: water, grease, a patch"""
+    f1, f2, f3 = (r.uniform(0, 6.3) for _ in range(3)); g = lambda t: .85 + .16 * math.sin(2 * t + f1) + .1 * math.sin(3 * t + f2) + .06 * math.sin(5 * t + f3); p = [(x + a * long * g(t) * math.cos(t), y, z + a * g(t) * math.sin(t)) for t in (-i / n * 2 * math.pi for i in range(n))]; s.poly([(min(1.995, max(.005, u)), v, min(1.995, max(.005, w))) for u, v, w in p], col, None, FLOOR)
+
+
+def crack(s, r, x, z, a, n, col='66605a', w=.004):
+    """a hairline that wanders from x, z"""
+    for _ in range(n):
+        a += r.uniform(-.5, .5); l = r.uniform(.12, .3); u, v = x + l * math.cos(a), z + l * math.sin(a)
+        if not (.01 < u < 1.99 and .01 < v < 1.99): return
+        dx, dz = -math.sin(a) * w / 2, math.cos(a) * w / 2; s.poly([(x + dx, .0045, z + dz), (u + dx, .0045, v + dz), (u - dx, .0045, v - dz), (x - dx, .0045, z - dz)], col, None, FLOOR); x, z = u, v
+
+
+def cement(k, q):
+    """two metres of the bare floor, trodden smooth and brown: cloudy, a saw cut across, hairlines, drops of water from the crates, a mended piece. Four that differ"""
+    s = Shape('cement%d' % k); s.shade = False; r = random.Random(31 + k); u = G['glow']; n = [8, 4, 1][q]; h = lambda x, z: noise.noise(Vector((math.cos(math.pi * x) * .9, math.sin(math.pi * x) * .9 + 7, 3))) * .5 + noise.noise(Vector((x * 1.7 + 9 * k, z * 1.7, k))) * min(1, 4 * min(x, 2 - x, z, 2 - z))     # alike along the edges, so tiles meet
     for i in range(n):
-        for j in range(n): w = 2 / n; k = g[i][j]; s.poly([(i * w, 0, (j + 1) * w), ((i + 1) * w, 0, (j + 1) * w), ((i + 1) * w, 0, j * w), (i * w, 0, j * w)], '%02x%02x%02x' % (int(150 + k * .12), int(142 + k * .12), int(130 + k * .12)), None, FLOOR)
+        for j in range(n):
+            w = 2 / n; t = 1 + .045 * h((i + .5) * w, (j + .5) * w); c = '%02x%02x%02x' % tuple(int(v * t) for v in (128, 124, 120)); e = lambda a, b: (u[0] + (u[2] - u[0]) * (.04 + .92 * a / n), u[1] + (u[3] - u[1]) * (.04 + .92 * b / n))
+            s.poly([(i * w, 0, (j + 1) * w), ((i + 1) * w, 0, (j + 1) * w), ((i + 1) * w, 0, j * w), (i * w, 0, j * w)], c, [e(i, j + 1), e(i + 1, j + 1), e(i + 1, j), e(i, j)], FLOOR)
+    if q == 2: return s
+    if k in (0, 2): s.poly([(.0, .004, 2), (.014, .004, 2), (.014, .004, 0), (0, .004, 0)], '66615b', None, FLOOR)                  # the cut
+    if k == 1: s.poly([(.7, .003, 1.5), (1.6, .003, 1.5), (1.6, .003, .75), (.7, .003, .75)], '857f78', None, FLOOR)
+    for i in range([5, 3, 6, 2][k]): blot(s, r, r.uniform(.3, 1.7), r.uniform(.3, 1.7), r.uniform(.08, .26), ['77726d', '736e69', '7a7570'][i % 3], long=r.uniform(.8, 1.6))
+    if q == 0:
+        for i in range([4, 46, 8, 60][k]): a = r.gauss(0, .3); blot(s, r, 1 + a + r.uniform(-.5, .5), 1 + r.gauss(0, .38), r.uniform(.008, .045), '625d58', 8, .0042)
+        for i in range([1, 0, 1, 0][k]): crack(s, r, r.uniform(.2, 1.8), r.uniform(.2, 1.8), r.uniform(0, 6.3), 7)
     return s
+
+
+def drain(q):
+    """two metres of the gutter along the shops, iron grates with slots, a cement edge"""
+    s = Shape('drain'); s.shade = False; s.poly([(0, 0, .3), (2, 0, .3), (2, 0, 0), (0, 0, 0)], '8f8374', None, FLOOR); s.poly([(0, .003, .27), (2, .003, .27), (2, .003, .03), (0, .003, .03)], '4a4a47', None, FLOOR)
+    if q < 2:
+        for i in range(4): s.poly([(i * .5, .0045, .27), (i * .5 + .012, .0045, .27), (i * .5 + .012, .0045, .03), (i * .5, .0045, .03)], '1c1b19', None, FLOOR)
+        for i in range(40 if q == 0 else 20): w = 2 / (40 if q == 0 else 20); s.poly([(i * w + w * .3, .0045, .23), (i * w + w * .7, .0045, .23), (i * w + w * .7, .0045, .07), (i * w + w * .3, .0045, .07)], '1f1e1c', None, FLOOR)
+    return s
+
+
+def blocks(q, name, joint, far):
+    """two metres of blocks, 33 cm square, the joints filled with sand-coloured cement, some of it cracked out"""
+    s = Shape(name); s.shade = False; s.poly([(0, 0, 2), (2, 0, 2), (2, 0, 0), (0, 0, 0)], joint if q < 2 else far, None, FLOOR); r = random.Random(17)
+    if q == 2: return s
+    for i in range(6):
+        for j in range(6): w = 1 / 3; a, b = i * w + .007, j * w + .007; e = w - .014; s.poly([(a, .003, b + e), (a + e, .003, b + e), (a + e, .003, b), (a, .003, b)], r.choice(['827c74', '7e7870', '867f77', '7a746d', '847d75']), None, FLOOR)
+    if q == 0:
+        for i in range(1): crack(s, r, 2 / 3, .4, math.pi / 2, 4, '5a544d', .005)
+        for i in range(3): blot(s, r, r.uniform(.3, 1.7), r.uniform(.3, 1.7), r.uniform(.05, .13), '746e67', y=.0042)
+    return s
+
+
+def plain(q):
+    """a front without a name: the walls of `bay`, tin sheets where a board would hang"""
+    s = Shape('plain'); W = LANE; D = 2.3
+    for f in (-1, 1): s.box('a8a294', f * (W / 2 - .05), 0, -D / 2, .1, 2.62, D, G['steel'], skip='tbn'); s.box('6f7476', f * (W / 2 - .05), 0, .02, .1, 2.62, .05, None, SATIN, skip='tbn'); s.box('a8a294', f * (W / 2 - .03), 2.62, -D / 2, .05, 2.75, D, G['louvre'], skip='tbns')
+    s.box('8d8a82', 0, 0, -.35, W - .2, .06, .7, None, skip='bnew'); s.box('55534e', 0, 2.55, -.35, W - .1, .1, .75, None, skip='nt'); u = G['louvre']
+    for x in (-W / 4, W / 4): s.box('d8d6cf', x, 2.64, .0, W / 2 - .03, .82, .05, u, skip='nbt')
+    s.box('8b8f90', 0, 2.62, .03, W, .05, .06, None, SATIN); return s
 
 
 GATE_SHAPES = {'portal': portal, 'cube': cube, 'no4': lambda q: number(4, q), 'no5': lambda q: number(5, q), 'porch': porch, 'blue': blue, 'bpost': bpost, 'cloth': cloth, 'parasol': parasol, 'cart': cart,
                'bay': bay, 'louv': louv, 'milk': lambda q: louv(q, True), 'in0': lambda q: inside(0, q), 'in1': lambda q: inside(1, q), 'roll': roll, 'jamb': jamb, 'bulbs': bulbs, 'bench2': bench, 'bench3': lambda q: bench(q, 3), 'tubs': tubs, 'bins': bins, 'psack': bagsack, 'nets': nets, 'stack': stack, 'tank': tank, 'scale': scale, 'hung': hung, 'tarp': tarp,
-               'in2': doors, 'in3': cave, 'tubes': tubes, 'mound': mound, 'rednets': rednets, 'fruitbox': fruitbox, 'table': table, 'foams': foams, 'stones': stones, 'slabs': slabs, 'cement': cement}
+               'in2': doors, 'in3': cave, 'tubes': tubes, 'mound': mound, 'rednets': rednets, 'fruitbox': fruitbox, 'table': table, 'foams': foams, 'stones': stones, 'slabs': slabs, 'cement0': lambda q: cement(0, q), 'cement1': lambda q: cement(1, q), 'cement2': lambda q: cement(2, q), 'cement3': lambda q: cement(3, q), 'drain': drain, 'plain': plain,
+               'greystones': lambda q: stones(q, 'greystones', ('7f8479', '777c72', '868b80', '72776d', '7c8176'), '4d4e47', '767a70'), 'blocks': lambda q: blocks(q, 'blocks', '94805f', '807a72'), 'sandblocks': lambda q: blocks(q, 'sandblocks', '938961', '807a71')}
 
 
 def main():
