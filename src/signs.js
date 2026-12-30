@@ -645,6 +645,16 @@ export function* planSignsGen(shops, ctx) {
     if (best === Infinity) return 0;
     occ.push([center - hw, center + hw]);
     const slot = [f, center, hw, h, yB + rise, yT + rise, fl];
+    // A shop above the street looks out from its floor, even if its
+    // lettering moves. Compact lobby panels give no clue to the storey.
+    if (fl > 1 && !compact && (storeys || f[12] || f[11].shopHead != null)) {
+      const rows = storeys || f[11].fl, roof = f[5] - .9, head = f[11].shopHead ?? f[3];
+      if (rows >= fl) {
+        const step = storeys ? (roof - f[2]) / rows : (roof - head) / (rows - 1);
+        const floor = storeys ? f[2] + step * (fl - 1) : shopBand(head, roof, rows, fl - 1);
+        if (step >= 2.1 && floor >= f[2] + 2.1) slot.floorY = floor;
+      }
+    }
     if (fl > 1 && (f[12] || f[11].shopHead != null) && !compact && !storeys && f[19] === undefined && !f[11].fittedRoof && !f[11].ridge) {
       // A tall shop can occupy two nominal floors. Match the worker's
       // fitted window spacing between its lintel and the coping.
@@ -908,6 +918,7 @@ export function shopFrontInfo(it, x, z) {
   const row = [x, z, it[4], it[8], it[7], f[6], f[7], it[6]];
   if (pin) { row.pinX = pin[0]; row.pinZ = pin[1]; }
   if (it.entryY != null) row.entryY = it.entryY;
+  if (it.floorY != null) row.floorY = it.floorY;
   return row;
 }
 

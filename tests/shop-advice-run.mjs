@@ -28,7 +28,7 @@ const toasts = [], wallet = { stats: () => ({ won: 1e5 }), addWon() {} };
 let gu = '마포구';
 let worker = null;
 let wxNow = { mode: 'clear' };
-const openPanel = (sido = null, keys = new Set(), scene = new THREE.Scene(), {root, coll} = {}) => createCityInteract({ THREE, st, keys, coll, camera: new THREE.PerspectiveCamera(), scene, velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [], regional: !!sido }), streamer: { root, nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
+const openPanel = (sido = null, keys = new Set(), scene = new THREE.Scene(), {root, coll, camera = new THREE.PerspectiveCamera()} = {}) => createCityInteract({ THREE, st, keys, coll, camera, scene, toXZ: () => [1e5, 1e5], velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [], regional: !!sido }), streamer: { root, nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
 const keys = new Set(), scene0 = new THREE.Scene(), ci = await openPanel(null, keys, scene0);
 const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
 // A paid row selects an item. Only the footer button commits the purchase.
@@ -347,6 +347,30 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   await interrupted;
   assert.ok(!ci.inside && st.pos.x === 3, 'stale shop after interrupted approach');
   st.pos.x = 0;
+  // Same entrance on the pavement, two different views through the glass.
+  {
+    const camera = new THREE.PerspectiveCamera(), scene = new THREE.Scene();
+    const shop = await openPanel(null, new Set(), scene, { camera });
+    const G = globalThis.__game;
+    G.renderer = { isWebGLRenderer: true, clearDepth() {}, render() {} };
+    for (const floorY of [4.2, undefined]) {
+      const level = floorY ?? 0;
+      await shop.run({ ...c, floorY });
+      assert.ok(shop.inside);
+      st.seat(1 / 60);
+      assert.equal(st.pos.y, level);
+      camera.position.copy(st.pos); camera.position.y += 1.6;
+      const here = camera.position.clone();
+      st.window(true);
+      assert.equal(camera.position.y, level + 1.6);
+      scene.userData.outlook.toRoom();
+      assert.ok(camera.position.equals(here));
+      shop.exitRoom();
+      assert.equal(st.pos.y, 0);
+      assert.equal(scene.userData.outlook, null);
+    }
+    delete G.renderer;
+  }
   const { recentSpend } = await import('../public/lib/spend-log.js');
   for (const counter of [false, true]) {
     await ci.run(c);

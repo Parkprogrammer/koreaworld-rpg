@@ -427,6 +427,7 @@ export async function createCityInteract(g) {
         const doors = !drive && s[7] >= 1 ? g.scene?.userData?.shopEntrances?.get(s) : undefined;
         const entrance = !probe && s[7] === 1 && doors ? atShopDoor(doors, st.pos) : undefined;
         const shop = { kind: 'shop', sk: k, clockId, x: s[0], z: s[1], d, r: drive ? 14 : 5, name: s[3], word, cat: s[4], signY, nx: s[5], nz: s[6], entrance, icon: k === 'info' ? '🏬' : icon, label: s[3] + ' ' + (k === 'info' ? T.info : verb) };
+        if (Number.isFinite(s.floorY)) shop.floorY = s.floorY;
         // The handle controls selection. A press farther back still uses this tenant's glass.
         if (doors) shop.doors = doors;
         else if (!drive && s[7] > 1) shop.doors = noGlass;
@@ -1730,7 +1731,8 @@ export async function createCityInteract(g) {
     if (!room) return;
     // The room stands inside the building, clear of the pavement, so that nobody outside walks round an unseen customer.
     const ox = at.x - at.nx * 7.4, oz = at.z - at.nz * 7.4;
-    let y = -Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.max(y, g.heightAt(ox + a * room.W / 2, oz + b * room.D / 2));
+    const floor = Number.isFinite(c.floorY) ? c.floorY : -Infinity;
+    let y = floor; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.max(y, g.heightAt(ox + a * room.W / 2, oz + b * room.D / 2));
     const { scene: rs, sun } = room.stage || roomStage(THREE, room, mod.LAYER);
     room.group.position.set(ox, y, oz); room.group.updateMatrixWorld(true);
     sun.position.add(room.group.position); sun.target.position.copy(room.group.position); rs.add(sun.target);
@@ -1773,13 +1775,15 @@ export async function createCityInteract(g) {
       const eye = cam.clone(false); eye.layers.mask = baseMask ?? 1; eye.position.set(lookout.eye[0], lookout.eye[1] + 1.6, lookout.eye[2]); eye.rotation.set(0, at.heading + Math.PI, 0); eye.fov = 90;
       return warmView(THREE, GR, g.scene, eye);
     } });
-    const lookout = { eye: [st.pos.x, st.pos.y, st.pos.z], yaw: at.heading }, sky = () => (g.weather?.()?.mode ?? '') + ' ' + (g.env?.tod ?? '');
+    // The window can be upstairs. Keep the feet at the street door for the return trip.
+    const sill = Math.max(st.pos.y, floor);
+    const lookout = { eye: [st.pos.x, sill, st.pos.z], rise: sill - st.pos.y, yaw: at.heading }, sky = () => (g.weather?.()?.mode ?? '') + ' ' + (g.env?.tod ?? '');
     const mask0 = baseMask ?? cam.layers.mask; let outlook = null;
     // The real street, drawn anew in every picture. The WebGPU renderer composes its picture differently and keeps the single shot.
     if (GR?.isWebGLRenderer && GR.clearDepth && openGlass(room)) {
       const w = at.door || (at.known ? c : { x: st.pos.x - at.nx * .9, z: st.pos.z - at.nz * .9 });
       outlook = createStreetLive({ THREE, renderer: GR, camera: cam, person: () => g.getPerson(), scene: g.scene, room, layer: mod.LAYER, mask: mask0, heading: at.heading, bright: () => 1 + .3 * lightAt(hourNow()), // estimate: by day the street outshines a room
-        front: { x: ox, y, z: oz + room.D / 2 + .06 }, out: { x: w.x + at.nx * SILL, y: st.pos.y, z: w.z + at.nz * SILL } });
+        front: { x: ox, y, z: oz + room.D / 2 + .06 }, out: { x: w.x + at.nx * SILL, y: sill, z: w.z + at.nz * SILL } });
     } else if (GR && (room.openFront || kind === 'cafe' || kind === 'rest') && await street.capture(lookout, hourNow(), sky())) street.attach(room);
     if (gone()) { scrap(); street.drop(); return; }
     door.release(); door.shut();

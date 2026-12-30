@@ -22,6 +22,7 @@ camera.position.copy(st.pos);
 const L = Math.hypot(.5, 5.1), nx = 5.1 / L, nz = -.5 / L;
 const ground = [1349.62, 3508.64, 61.1, '카바나소셜클럽', 0, nx, nz, 1];
 const upper = [1349.56, 3508.04, 63.6, '더브레드', 0, nx, nz, 2];
+upper.floorY = 62.1;
 const mesh = new THREE.Group(), geo = new THREE.BufferGeometry(), mats = { shop: new THREE.MeshBasicMaterial() };
 mesh.userData.signInfo = [upper, ground];
 group.userData.shopGeo = geo;
@@ -59,7 +60,10 @@ const scan = (x = 1350.24, y = 58.04, z = 3507.34) => {
 };
 await settle(15);
 assert.equal(scan(1351.5), upper[3]);
+assert.equal(ci.current.floorY, 62.1);
+assert.equal(ci.current.signY, 63.6);
 assert.equal(scan(), ground[3]);
+assert.equal(ci.current.floorY, undefined);
 assert.deepEqual([ci.current.x, ci.current.z, ci.current.r], [ground[0], ground[1], 5]);
 const leaf = createShopDoor({ THREE }), way = createDoorway({ D, g, st, leaf });
 // Another opening is nearer the board. Never take it, even with the

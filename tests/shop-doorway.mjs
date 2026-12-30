@@ -26,8 +26,9 @@ assert.deepEqual([doorOf({ x: 0, z: 0 }, { x: 3, y: 0, z: 4 }).x, doorOf({ x: 0,
 assert.equal(doorOf({ x: 0, z: 0, nx: 0, nz: 1 }, { x: 0, y: 0, z: -4 }).z, -4, 'never through the building');
 
 // ---- the picture outside the glass
-for (const aspect of [1100 / 620, 1, 390 / 844]) {
-  const plan = shotsFor(aspect), s = shell(10, plan), v = new THREE.Vector3();
+for (const aspect of [1100 / 620, 1, 390 / 844]) for (const rise of [0, 4.2, 7]) {
+  const plan = shotsFor(aspect), s = shell(10, { ...plan, rise }), v = new THREE.Vector3();
+  near(s.pos[1], -rise - .03, 1e-6, 'pavement stays below the window');
   assert.equal(plan.turns.length, aspect > 1.05 ? 1 : 2);
   assert.ok(s.index.length / 3 < 3000 && s.uv.every(x => x >= 0 && x <= 1));
   // Every point must show exactly what the game camera saw in that direction.
@@ -77,6 +78,13 @@ frame(0); near(G.last.yaw, stop.heading + Math.PI, 1e-6, 'turned to the street')
 assert.equal(await shot, true); assert.deepEqual([st.camYaw, st.camPitch, st.camDist, ...st.pos.toArray(), camera.fov], kept, 'nothing of it stays'); assert.equal(person.visible, true);
 assert.equal(view.attach(room), true); const pane = room.group.getObjectByName('street-view');
 assert.ok(pane.layers.isEnabled(LAYER) && !pane.layers.isEnabled(0) && pane.material.toneMapped === false && pane.material.map.colorSpace === THREE.SRGBColorSpace);
+const upstairs = createStreetView({ THREE, LAYER, renderer, aim: door.aim, doc: D });
+const shot2 = upstairs.capture({ eye: [st.pos.x, 4.2, st.pos.z], yaw: stop.heading, rise: 4.2 }, 12.5, 'clear');
+frame(0);
+assert.ok(await shot2 && upstairs.attach(room));
+near(upstairs.mesh.geometry.getAttribute('position').getY(0), -4.23, 1e-5, 'captured street below the window');
+assert.deepEqual([st.camYaw, st.camPitch, st.camDist, ...st.pos.toArray(), camera.fov], kept);
+upstairs.mesh.removeFromParent(); upstairs.drop();
 // A black or lost picture keeps the plain panes
 flat = true; const dark = createStreetView({ THREE, LAYER, renderer, aim: door.aim, doc: D }), bad = dark.capture({ eye: st.pos.toArray(), yaw: 0 }, 12); frame(0);
 assert.equal(await bad, false); assert.equal(dark.attach(room), false); flat = false;

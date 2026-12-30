@@ -1,7 +1,7 @@
 // A registered four-storey building whose shop fills nearly two nominal floors.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { planChunkSigns, setSignBrands, setSignFaces } from '../src/signs.js';
+import { planChunkSigns, setSignBrands, setSignFaces, shopFrontInfo } from '../src/signs.js';
 import { pointInPoly } from '../src/streamer.js';
 
 const { brands, look } = JSON.parse(readFileSync(new URL('../public/data/sign-brands.json', import.meta.url)));
@@ -25,6 +25,17 @@ assert.ok(before[1][4] - upper[4] > .95);
 const noHeight = rows => rows.map(it => [it[0].slice(0, 11), ...it.slice(1, 4), ...it.slice(6), it.tenant]);
 assert.deepEqual(noHeight(after), noHeight(before));
 assert.deepEqual(after[0], before[0]);
+
+// The slab follows the structure, independent of the height of the letters.
+const floor = row => shopFrontInfo(row, 2.5, 10).floorY;
+assert.equal(floor(after[0]), undefined);
+assert.equal(floor(upper), undefined, 'too little headroom above the shop');
+const tall = plan([register()], { top: 14.41 });
+assert.equal(floor(tall[1]), 4.25);
+assert.equal(floor(plan(null, { top: 14.41, flags: { shopHead: 4.75 } })[1]), 4.75);
+const signFaces = [[2.5, 5, shops[1][4], 2, 0, 1, .6, .72, 4, ['#123456', '#ffffff']]];
+const measured = plan(null, { top: 14.9, signFaces }).find(it => it[6] === 2);
+assert.equal(floor(measured), 3.5, 'four registered storeys below the coping');
 
 // An earlier registration wins even when a later one has the right count.
 for (const colors of [[], [register(4, 3.5)], [register(3)], [register(3), register()]]) {
