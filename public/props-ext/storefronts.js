@@ -42,11 +42,11 @@ export const DISTRICTS = [
 ];
 // A local module may cover just one lane. Do not reserve the entire surrounding
 // block in the JSON catalogue or hide neighbouring garages and laundries.
-const foodStreet = { box: [1216, 1457, 3488, 3526], tiles: [2, 2, 6, 7], load: () => import('./itaewon.js') };
+const foodStreet = { box: [1216, 1457, 3488, 3526], tiles: [2, 2, 6, 7], estimated: true, load: () => import('./itaewon.js') };
 export const AREAS = [
   ...DISTRICTS, foodStreet,
   { box: [6891, 6946, 2742, 2787], tiles: [13, 13, 5, 5], load: () => import('./seongsu.js') },
-  { box: [-7449, -7286, 5793, 5894], tiles: [-15, -15, 11, 11], load: () => import('./mullae.js') },
+  { box: [-7449, -7286, 5793, 5894], tiles: [-15, -15, 11, 11], estimated: true, load: () => import('./mullae.js') },
 ];
 // Upper storeys have their own, smaller catchment inside any district (including
 // a JSON district). Their program exports upper = { walls, prepare, draw }.
@@ -232,15 +232,15 @@ else totalEmissiveRadiance+=uSfN*diffuseColor.rgb*vec3(1.,.86,.68)*(.10+sfGlow);
 export function createStorefronts({ THREE }, scene) {
   const G = () => globalThis.__game, Q = new URLSearchParams(globalThis.location?.search), night = { value: 0 };
   let lane = null, detail = null, fittedAt = null, laneLoad = null, laneRetry = 0;
-  // The district supplies all mapped neighbours. A fitted bay can add a
-  // measured threshold, frame or lintel, keeping the observed wall colour.
-  // A blank or mismatched bay always falls back to the district catalogue.
+  // A surveyed front replaces an illustration. Keep the fitted frame at a
+  // stepped entrance, where the door leaf has to reach the raised pavement.
   function wallAt(x, z, nx, nz, count, height = Infinity) {
-    const wall = find?.(x, z, nx, nz)?.bays;
+    const row = find?.(x, z, nx, nz), wall = row?.bays;
     const fitted = height >= 2.65 ? fittedAt?.(x, z, nx, nz)?.bays : null;
     if (!fitted || count != null && count !== fitted.length || wall && wall.length !== fitted.length) return wall || null;
     if (!wall) return fitted;
     return fitted.map((b, i) => {
+      if (row.surveyed && wall[i] && !b?.threshold) return wall[i];
       const c = wall[i]?.c;
       return b && c ? { ...b, c } : b || wall[i];
     });

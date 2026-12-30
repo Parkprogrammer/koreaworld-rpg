@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { AREAS, UPPER_AREAS, createStorefronts } from '../public/props-ext/storefronts.js';
+import { small } from '../scripts/snu-station/fronts.mjs';
 import { STREETS } from '../public/props-ext/street-areas-list.js';
 import { stairOf } from '../public/props-ext/shop-frames.js';
 
@@ -213,6 +214,17 @@ try {
     assert.equal(matched()[0].style, mixed.bays[0].style);
     assert.equal(matched()[0].c, mapped.bays[0].c);
     assert.deepEqual(matched()[1], mapped.bays[1]);
+    // Keep a surveyed front when the same bay also has an illustrative frame.
+    const packed = note => JSON.parse(small({ walls: [{ ...mapped, note }] })).walls[0];
+    assert.ok(!packed('estimate').surveyed);
+    const seen = packed('road view of Kakao Map, August 2026');
+    assert.ok(seen.surveyed);
+    mapped.surveyed = seen.surveyed;
+    assert.deepEqual(matched(), mapped.bays);
+    const observed = mapped.bays[0];
+    mapped.bays[0] = null;
+    assert.equal(matched()[0].style, mixed.bays[0].style, 'an unrecorded bay can still use the fitted frame');
+    mapped.bays[0] = observed;
     assert.equal(stats.wallAt(...neighbour.at, 1, 0)[0].k, 'clean');
     assert.equal(mixed.bays[0].c, undefined, 'the module is reusable in another scene');
     position.x = 970; settle();
