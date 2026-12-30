@@ -11,7 +11,7 @@ import * as cloth from './dongdaemun-cloth.js';
 import * as shoes from './dongdaemun-shoes.js';
 const { hypot } = Math, WAKE = 120, SLEEP = 140;
 const PARTS = [{ key: 'toys', art: toys, line: [[3057, -617], [3112, -572], [3185, -549], [3255, -535]], hold: [[[[3066, -604], [3112, -572], [3185, -549], [3255, -535]], 7.6]] },
-  { key: 'cloth', art: cloth, line: [[2550, -440], [2560, -496], [2628, -496], [2629, -440], [2652, -381], [2700, -384]], hold: [[[[2561, -491], [2626, -494.3]], 3.4], [[[2547.6, -438], [2548.4, -459.4]], 3], [[[2572, -378.6], [2704, -387.4]], 3.4]] }, { key: 'shoes', art: shoes, line: [[2835, -389], [3050, -389.5], [3270, -393]], hold: [[[[2835, -390.2], [2949, -390.4], [3066, -391.4], [3190, -393.6], [3271, -394.3]], 3.2]] }];
+  { key: 'cloth', art: cloth, line: [[2550, -440], [2560, -496], [2628, -496], [2629, -440], [2652, -381], [2700, -384]], hold: [[[[2561, -491], [2626, -494.3]], 3.4], [[[2547.6, -438], [2547.2, -468.6]], 3.4], [[[2572, -378.6], [2704, -387.4]], 3.4]] }, { key: 'shoes', art: shoes, line: [[2835, -389], [3050, -389.5], [3270, -393]], hold: [[[[2835, -390.2], [2949, -390.4], [3066, -391.4], [3190, -393.6], [3271, -394.3]], 3.2]] }];
 // what the map paints by itself on our fronts (boards, windows, awnings, bikes) keeps off, up to the top of our boards
 const holding = p => { const t = p.hold.map(([line, reach]) => strip(line, reach, 4.7)); return (x, z, h) => t.some(f => f(x, z, h)); };
 const away = (pts, x, z) => { let b = 1e9; for (let i = 1; i < pts.length; i++) { const [ax, az] = pts[i - 1], dx = pts[i][0] - ax, dz = pts[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); b = Math.min(b, hypot(x - ax - dx * t, z - az - dz * t)); } return b; };

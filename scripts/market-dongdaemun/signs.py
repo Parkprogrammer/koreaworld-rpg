@@ -98,32 +98,6 @@ def board(q):
     me = bpy.data.meshes.new('d'); me.from_pydata([(-2, -.5, 0), (2, -.5, 0), (2, .5, 0), (-2, .5, 0)], [], [(0, 1, 2, 3)]); put(bpy.data.objects.new('d', me), m, (0, 0, .4)).visible_shadow = False
 
 RED, BLUE, YEL, GRN, PINK, SKY, NAVY, LIME, ORG, MINT, LILAC = '#d9322e', '#1f62b5', '#f7d117', '#1f8a55', '#e5407c', '#8fd0ea', '#1f2f66', '#b9d836', '#f2832a', '#a9dcc6', '#cdbbe6'
-TOYS = [
- dict(t='장난감', t2='도매', c=WHITE, c2='#7fd4ff', o=BLUE, bg='#ece9e4', pan=(0, 3.3, .62, PINK, .3), f='round', w=2.1, x=.1, h=.4, fig=('pinkbear', -1.3, .04, .52)),
- dict(t='완구나라', c=RED, o=WHITE, bg=YEL, f='fat', w=1.9, x=-.1, h=.5, fig=('bear', -1.45, .06, .62), fig2=('rabbit', 1.55, -.08, .42), sub=['캐릭터, 완구', '문구, 선물'], sx=1.06, sc=DARK, sw=.5, sh=.08),
- dict(t='문구 도매', c=WHITE, o='#173a7a', bg='#2b4f93', f='heavy', w=1.55, x=0, h=.42, sl=.12, sub=['신학기 용품', '사무용품 일체'], sx=1.3, sc=YEL, sw=.72, sh=.1, frame='#d3d6da'),
- dict(t='완구 백화점', c=YEL, o=DARK, bg=RED, f='heavy', w=2.2, x=.28, h=.46, fig=('robot', -1.4, .06, .56), sl=.1),
- dict(t='파티용품', c=PINK, o=WHITE, bg=SKY, deco='cloud', f='fat', w=1.7, x=.0, h=.46, fig=('balloon', -1.32, -.02, .72), sub=['풍선, 생일', '이벤트 소품'], sc=NAVY, sx=1.36, sw=.62),
- dict(t='체육사', c='#1c6b3e', o=WHITE, bg=LIME, deco='wave', d2='#e9f0a4', f='heavy', w=1.3, x=.05, h=.5, fig=('ball', -1.28, .03, .72), sub=['공, 줄넘기', '배드민턴'], sc=DARK, sx=1.3, sw=.7),
- dict(t='가방 도매', c=WHITE, o='#2c7f88', bg='#6ec3c6', f='round', w=1.5, x=.05, h=.42, fig=('bag', -1.28, .02, .66), sub=['책가방, 신주머니', '보조가방, 지갑'], sx=1.32, sw=.78, sc=WHITE),
- dict(t='어린이 선물', c='#7a4fb0', o=WHITE, bg=LILAC, deco='slope', d2='#e9def6', f='fat', w=1.9, x=.1, h=.42, fig=('car', -1.32, .02, .66)),
- dict(t='학용품', t2='팬시', c=ORG, c2=GRN, o=WHITE, bg='#fbf3d8', deco='dots', f='round', w=2.0, x=.2, h=.46, fig=('pencil', -1.35, 0, .85)),
- dict(t='캠핑 등산', c=WHITE, o='#1d3d2a', bg='#2f6b45', f='black', w=1.8, x=-.45, h=.4, sub=['배낭, 침낭, 버너', '수통, 우의, 모자'], sx=1.18, sw=.95, sc=YEL, frame='#b9bdb9'),
- dict(t='인형 도매', c='#e5407c', o='#fff3f6', bg='#f7c3d2', f='fat', w=1.7, x=.18, h=.46, fig=('rabbit', -1.28, -.08, .6), fig2=('pinkbear', 1.45, .03, .5)),
- dict(t='열쇠고리', c=WHITE, bg='#245fa8', f='square', st='metal', w=1.45, x=-.75, h=.4, sub=['열쇠고리, 핀버튼, 판촉물', '행사 기념품 주문 제작'], sx=.85, sw=1.4, sh=.12, sy=.11, sd=.2, sc=WHITE),
- dict(t='교재 교구', c=PINK, o=WHITE, bg='#2f9a63', deco='slope', d2='#63b98a', f='heavy', w=1.7, x=.1, h=.44, fig=('pencil', -1.3, 0, .8)),
- dict(t='풍선 만물', c=YEL, o='#8a2a1a', bg='#e4572e', f='fat', w=1.8, x=.1, h=.46, fig=('dino', -1.3, .05, .68), age=.6),
- dict(t='수입 과자', t2='완구', c='#b3231f', c2=BLUE, bg=WHITE, f='heavy', st='box', w=2.7, h=.42, deco='stripe', d2=RED),
- dict(t='사무용품', c=NAVY, bg='#e6e8ea', f='black', st='metal', w=1.6, x=-.6, h=.36, sub=['복사지, 화일, 필기구'], sx=1.0, sw=1.2, sh=.13, sy=0, sc='#555b66', frame='#9aa0a6', age=.7),
- dict(t='물총 비눗방울', c=WHITE, o='#0f6f95', bg='#27a9d2', deco='cloud', f='round', w=2.4, x=0, h=.42),
- dict(t='우산 우의', c='#ffe98a', bg='#28324a', f='song', st='print', w=1.6, x=-.5, h=.42, sub=['장화, 양산'], sx=1.15, sh=.16, sy=0, sw=.8, sc=WHITE, age=.6),
- dict(t='모형', t2='프라모델', c=WHITE, c2=YEL, bg='#25262c', f='tech', st='metal', w=2.6, h=.36, pan=(0, 3.4, .7, '#1a1b20', .03), edge='#c43a33'),
- dict(t='토이', t2='마트', c=RED, c2=BLUE, o=WHITE, bg='#ffe04d', deco='check', f='fat', w=1.8, x=.2, y=-.06, h=.46, fig=('car', -1.2, -.08, .74)),
- dict(t='부직포 색종이', c=DARK, bg='#f0ece2', f='pen', st='print', w=2.5, h=.5, age=.8),
- dict(t='뽑기 장난감', c=WHITE, o=PINK, bg='#8a62c9', deco='dots', f='round', w=2.1, x=0, h=.42),
- dict(t='보드게임', c=WHITE, bg='#c9372c', f='square', st='metal', w=1.7, x=0, h=.42, frame='#e9e4da'),
- dict(t='가죽 공예', c=DARK, bg='#eceae4', pan=(0, 3.0, .7, '#f7f5ee', .02), edge='#3a3a3e', f='brush', st='metal', w=1.7, h=.56, sub=['가죽, 부자재'], sy=-.2, sx=.95, sw=.5, sh=.08),
-]
 CLOTH = [
  dict(t='원단 직물', c='#1f2f66', bg='#f3f2ec', f='black', st='print', w=1.7, x=-.4, h=.4, sub=['면, 린넨, 모직', '안감, 심지'], sx=1.2, sw=.8, sh=.12, sy=.1, sd=.19, sc='#b3231f', age=.7),
  dict(t='면 린넨', c='#3b332a', bg='#e8e1d2', f='song', st='metal', w=1.6, h=.42, sub=['천연 원단'], sx=0, sy=-.31, sh=.09, sw=.7),
@@ -147,7 +121,7 @@ SHOES = [
  dict(t='부츠 털신', c='#c22f2b', bg='#f4f1e8', f='heavy', st='print', w=1.8, h=.42, age=.7),
 ]
 BANNER = [dict(t='문구 완구', t2='도매 종합시장', c='#1d4f97', c2='#d8306a', bg='#dbe24c', f='black', st='print', w=3.1, h=.42, y=.0, sub=['동대문 문구 완구 시장 상인회'], sx=0, sy=-.36, sh=.13, sw=2.4, sc='#1d4f97', deco='head', age=.35)]
-ALL = {'toys': TOYS, 'cloth': CLOTH, 'shoes': SHOES, 'banner': BANNER}
+ALL = {'cloth': CLOTH, 'shoes': SHOES, 'banner': BANNER}
 if __name__ == '__main__':
     out = sys.argv[1]; pick = sys.argv[2:]
     for part, L in ALL.items():

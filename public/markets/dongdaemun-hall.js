@@ -7,10 +7,10 @@ import { sideCard } from '../god/visit.js';
 import { gameDay } from '../lib/game-day.js';
 import { builder, letGo, paint, shade } from './dongdaemun-art.js';
 import { CARTON, CLOTHS, bolt, cartons, pick } from './dongdaemun-things.js';
+import { plateOf } from './dongdaemun-signs.js';
 import { CLOTH, ERRAND, FLOORS, HALL, LIFT, MA, START, hallHit, isOpen, errandOf, price, rand, stalls } from './dongdaemun-rules.js';
 const { PI, sin, cos, round, hypot, floor, random, min } = Math, won = n => n.toLocaleString('ko-KR');
-const STALLS = stalls(), PIC = { bed: ['beds', 'drapes', 'beds'], yarn: ['yarn', 'yarn', 'yarn'], button: ['tubes', 'tubes', 'ribbon'], lace: ['ribbon', 'drapes', 'swatch'], ribbon: ['ribbon', 'ribbon', 'tubes'], cloth: ['bolts', 'swatch', 'rolls'], bead: ['charms', 'strings', 'charms'] },
-  BOARD = { bed: [3], yarn: [4], button: [5, 8], lace: [6], ribbon: [7], cloth: [0, 1, 2], bead: [10] };
+const STALLS = stalls(), PIC = { bed: ['beds', 'drapes', 'beds'], yarn: ['yarn', 'yarn', 'yarn'], button: ['tubes', 'tubes', 'ribbon'], lace: ['ribbon', 'drapes', 'swatch'], ribbon: ['ribbon', 'ribbon', 'tubes'], cloth: ['bolts', 'swatch', 'rolls'], bead: ['charms', 'strings', 'charms'] };
 const LINES = { b1: ['커튼은 창 크기부터 재 오세요', '털실은 같은 번호로 한 번에 사세요'], f1: ['단추는 열 개씩 묶어 팔아요', '레이스 폭 보여 드릴까요?'], f2: ['견본 떼어 가셔도 돼요', '한 마부터 끊어 드려요', '원단은 창고에서 바로 와요'], f5: ['바구니에 골라 담으세요', '고리는 저쪽 벽에 있어요'] };
 /** which cloth a stall of the second floor sells: twelve kinds, each at one stall, the others mixed */
 export const clothAt = i => { const k = (i * 5 + 3) % 48; return k < CLOTH.length ? k : -1; };
@@ -27,12 +27,12 @@ export function floorMesh(THREE, f, mat) {
   // the way out and the lift on the near wall, a plan of the floor between them
   B.box(START.x, 0, .06, 2.6, 2.4, .1, '#2a2c2f', { sides: 'flrt' }).face(START.x, .05, .13, 2.3, 2.25, '#b9cfdc', null, true); for (const x of [-1.2, 0, 1.2]) B.box(START.x + x, 0, .14, .07, 2.35, .06, '#c9ccce', { sides: 'flr' });
   B.box(LIFT.x, 0, .06, 2.2, 2.45, .1, '#8f9497').face(LIFT.x - .5, 0, .13, .98, 2.2, '#c6cacc').face(LIFT.x + .5, 0, .13, .98, 2.2, '#bcc0c3').box(LIFT.x + 1.35, 1.05, .05, .16, .3, .05, '#3a3d41', { sides: 'flrt' }); B.box(LIFT.x, 2.5, .08, 1.5, .34, .06, '#1f5f9f'); B.face(LIFT.x, 2.5, .115, 1.5, .34, '#f4f2ea'); if (f) B.number(F.short[0], LIFT.x - .13, 2.52, .12, .3).face(LIFT.x + .14, 2.52, .12, .25, .3, '#ffffff', B.pic('digits', 280 / 384, 0, 320 / 384, 1)); else B.face(LIFT.x, 2.52, .12, .4, .3, '#ffffff', B.pic('digits', 320 / 384, 0, 1, 1));
-  B.box(5.4, .9, .05, 2.4, 1.3, .05, '#f7f5ee').board('cloth-11', 5.4, 2.24, .03, 2.4, { deep: .05 }); for (let k = 0; k < 24; k++) B.face(4.5 + (k % 8) * .26, 1.05 + floor(k / 8) * .36, .08, .22, .28, ['#cfe0ee', '#f0d9a0', '#d8e6c8'][k % 3]);
+  B.box(5.4, .9, .05, 2.4, 1.3, .05, '#f7f5ee').board('bDoor', 5.4, 2.24, .03, 2.4, { deep: .05, h: .74 }); for (let k = 0; k < 24; k++) B.face(4.5 + (k % 8) * .26, 1.05 + floor(k / 8) * .36, .08, .22, .28, ['#cfe0ee', '#f0d9a0', '#d8e6c8'][k % 3]);
   // ---- the stalls
   STALLS.forEach((q, i) => {
     B.at(q.x, 0, q.z, q.yaw); const w = q.w, d = q.d, t = F.kinds[i % F.kinds.length], shut = shutAt(f, i), blue = (i * 7 + f) % 5 < 2, own = f === 2 ? clothAt(i) : -1;
     for (const s of [-1, 1]) B.quad([s * w / 2, 0, -d], [s * w / 2, 0, 0], [s * w / 2, hi, 0], [s * w / 2, hi, -d], '#ddd8ca');
-    const kinds = BOARD[t], name = 'cloth-' + kinds[i % kinds.length], sw = min(2, w - 1.1); B.box(0, 2.34, .02, w, .5, .1, blue ? '#4a7fae' : '#e9e1cb', { sides: 'flrtbu' }).face(0, 2.84, .02, w, hi - 2.84, '#e6e1d2').board(name, -.25, 2.35, .07, sw, { deep: .035, h: .48 });
+    const name = plateOf(F.id, f, i), sw = min(2, w - 1.1); B.box(0, 2.34, .02, w, .5, .1, blue ? '#4a7fae' : '#e9e1cb', { sides: 'flrtbu' }).face(0, 2.84, .02, w, hi - 2.84, '#e6e1d2'); if (name) B.board(name, -.25, 2.36, .07, sw, { deep: .03, h: .46 }); else B.box(-.25, 2.36, .085, sw, .46, .03, blue ? '#3a6a9c' : '#f2efe4', { sides: 'flrtu' }).number(i + 1, -.25, 2.45, .102, .28);
     // number of the stall on a small hanging sign
     const no = String(i + 1), nx = w / 2 - .34; B.box(nx, 2.0, .2, .04, .24, .4, '#f7f5ee', { sides: 'flrtbu' }); for (const [s, c] of [-1, 1].map(s => [s, B.to(nx + s * .024, 0, .2)])) { B.at(c[0], 0, c[2], q.yaw + s * PI / 2); B.number(no, 0, 2.02, 0, .2); } B.at(q.x, 0, q.z, q.yaw);
     if (shut) { for (const s of [-1, 1]) B.face(s * w / 4, 0, -.04, w / 2, 2.34, '#6f9fc4', B.pic('shutter')); return; }

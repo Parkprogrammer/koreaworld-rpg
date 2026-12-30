@@ -17,6 +17,7 @@ export const isOpen = (key, hour, day) => { const h = HOURS[key]; return hour >=
 // ---- the toy street: the middle of the lane, and every wall that faces it as [x0, z0, x1, z1, metres to the middle, metres along the lane, wall height]
 export const LANE = [[3057.2, -617.1], [3061.7, -609.8], [3063.6, -606.8], [3074.8, -594.2], [3121.8, -565.2], [3140.1, -560.5], [3154.8, -556.4], [3185.2, -549], [3236.1, -536.9], [3255.4, -535.1]];
 export const GREEN = 1.45; // half the width of the green lane
+import { FRONTS } from './dongdaemun-signs.js';
 export const WALLS = [
   [3072.2,-601.6,3066.4,-607.7,2.7,17.5,10.5], [3087.5,-589.8,3073.2,-600,2.7,33.3,3.5], [3100.3,-582.6,3090.8,-588.4,3.5,51.2,7],
   [3109.7,-579.4,3102.7,-583.3,5.4,62.7,14], [3115.2,-573.9,3109.4,-576.6,3.2,70.8,7], [3130.2,-566.8,3116.7,-571.9,3.1,85,3.5],
@@ -50,14 +51,14 @@ export const TRADES = [
 const AWN = ['awn0', '#1fa79c', 'awn1', '#2b86cf', '#f0bf2e', 'awn0', '#1f8a78', '#e8708c', 'awn2', '#c9303f', '#23b3b5', 'awn3', '#8f8780'];
 /** The bays of the toy street: { x, z, yaw (out of the wall), w, d, depth of the stand and of the awning, trade, colours, closed for good } */
 export function bays() {
-  const out = [], r = rand(52), bag = TRADES.flatMap(t => Array(t.n).fill(t));
+  const out = [], r = rand(52);
   WALLS.forEach(([x0, z0, x1, z1, d, s, h], w) => {
     const l = hypot(x1 - x0, z1 - z0), n = max(1, round(l / 4.1)), tx = (x1 - x0) / l, tz = (z1 - z0) / l; let nx = -tz, nz = tx; const m = along(LANE).at(s); if ((m.x - (x0 + x1) / 2) * nx + (m.z - (z0 + z1) / 2) * nz < 0) { nx = -nx; nz = -nz; }
     for (let i = 0; i < n; i++) {
-      const k = (i + .5) / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k, t = bag[floor(r() * bag.length)], a = floor(r() * AWN.length), dd = min(off(LANE, x + tx * l / n / 2, z + tz * l / n / 2), off(LANE, x - tx * l / n / 2, z - tz * l / n / 2), off(LANE, x, z));
+      const k = (i + .5) / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k, t = (r(), FRONTS[w].t.split(' ')), sold = t[min(t.length - 1, floor((n - 1 - i) * t.length / n))], a = floor(r() * AWN.length), dd = min(off(LANE, x + tx * l / n / 2, z + tz * l / n / 2), off(LANE, x - tx * l / n / 2, z - tz * l / n / 2), off(LANE, x, z));
       // the stand is as deep as leaves the green lane and a step beside it free, at both of its corners
       let D = min(1.65, dd - 1.6); const clear = q => [-.5, 0, .5].every(e => off(LANE, x + tx * (l / n - .16) * e + nx * q, z + tz * (l / n - .16) * e + nz * q) > GREEN + .22); while (D > .3 && !clear(D)) D -= .05;
-      out.push({ id: `${w}-${i}`, x, z, yaw: atan2(nx, nz), w: l / n, d: dd, h, s, trade: t.id, stand: D - .35, roof: max(1.3, min(2.5, dd - .95)), awn: AWN[a], shut: r() < .1, look: r() });
+      out.push({ id: `${w}-${i}`, x, z, yaw: atan2(nx, nz), w: l / n, d: dd, h, s, trade: sold === 'none' ? 'toy' : sold, stand: D - .35, roof: max(1.3, min(2.5, dd - .95)), awn: AWN[a], shut: (r() < .1 && s > 45) || sold === 'none', look: r() });
     }
   });
   return out;
@@ -70,7 +71,7 @@ export const CAPSULE = { won: 1000, prizes: ['공룡 피규어', '미니카', '�
 export const prize = v => CAPSULE.prizes[min(CAPSULE.prizes.length - 1, floor(v * CAPSULE.prizes.length))];
 
 // ---- the fabric market
-export const DOORS = [{ x: 2597, z: -494.2, yaw: Math.PI, name: '종로 쪽 문' }, { x: 2664, z: -384, yaw: 0, name: '청계천 쪽 문' }];
+export const DOORS = [{ x: 2590.5, z: -493.9, yaw: Math.PI, name: '종로 쪽 문' }, { x: 2671.1, z: -384.5, yaw: 0, name: '청계천 쪽 문' }];
 export const FLOORS = [
   { id: 'b1', name: '지하 1층 커튼, 이불, 털실', short: '지하 1층', hours: 'yarn', kinds: ['bed', 'yarn', 'yarn'] },
   { id: 'f1', name: '1층 단추, 레이스, 부자재', short: '1층', hours: 'cloth', kinds: ['button', 'lace', 'ribbon', 'button'] },

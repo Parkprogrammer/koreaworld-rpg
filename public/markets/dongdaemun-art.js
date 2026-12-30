@@ -47,7 +47,7 @@ export function paint(K, part, U, more = {}) {
 const rgb = h => { const v = typeof h === 'string' ? parseInt(h.slice(1), 16) : h; return [v >> 16 & 255, v >> 8 & 255, v & 255]; };
 /** a colour made lighter or darker */
 export const shade = (h, k) => '#' + rgb(h).map(v => max(0, min(255, Math.round(v * k))).toString(16).padStart(2, '0')).join('');
-const PLAIN = [.5, .5];
+const PLAIN = [.5, .5], CUTS = {};
 
 /** Flat shapes in the frame of the last at(): x along the wall, z out of it, y up. part('open' | 'both' | 'shut') sorts them, so that opening hours only change what is drawn. */
 export function builder(THREE, part) {
@@ -87,7 +87,7 @@ export function builder(THREE, part) {
       return B;
     },
     /** has(name), size(name) in metres, ground colour of a board */
-    has: n => !!S.cells[n], size: n => S.cells[n].slice(4, 6), tint: n => S.cells[n][6],
+    has: n => !!S.cells[n], size: n => S.cells[n].slice(4, 6), tint: n => S.cells[n][6], flat1: n => typeof S.cells[n][6] === 'string',
     /** a part of a picture, in shares of it from the lower left */
     pic(n, a = 0, b = 0, c = 1, d = 1) { const [x, y, w, h] = S.cells[n]; return [(x + w * a) / S.w, (y + h * (1 - b)) / S.h, (x + w * c) / S.w, (y + h * (1 - d)) / S.h]; },
     /** a picture on a wall, repeated in its true size over w metres; `from` where to start in it, up to h metres high */
@@ -100,6 +100,15 @@ export function builder(THREE, part) {
     },
     /** A board with raised letters, w metres wide on a wall painted in its colour: middle of the lower edge */
     board(n, x, y, z, w, { deep = .1, h = w / 4, hex } = {}) { B.box(x, y, z + deep / 2, w, h, deep, hex || shade(B.tint(n), .82), { sides: 'lrtu' }); return B.face(x, y, z + deep + .002, w, h, '#ffffff', B.pic(n), true); },
+    /** What stands free of a wall (letters without a board, painted figures), cut along its outline, `deep` thick: left edge x, lower edge y */
+    cut(n, x, y, z, h, deep = .03, hex = '#2c2b31') {
+      const c = S.cells[n], w = h * c[4] / c[5], [u0, v0, u1, v1] = B.pic(n); for (const P of CUTS[part + n] ||= c[6].map(l => { const p = []; for (let i = 0; i < l.length; i += 2) p.push(new THREE.Vector2(l[i], 1 - l[i + 1])); if (THREE.ShapeUtils.isClockWise(p)) p.reverse(); return { p, f: THREE.ShapeUtils.triangulateShape(p, []) }; })) {
+        const at = q => [x + q.x * w, y + q.y * h, z + deep], uv = q => [u0 + (u1 - u0) * q.x, v0 + (v1 - v0) * q.y]; for (const f of P.f) B.quad3(...f.map(i => at(P.p[i])), ...f.map(i => uv(P.p[i])));
+        if (deep) P.p.forEach((q, i) => { const e = P.p[(i + 1) % P.p.length], a = at(q), b = at(e); if (Math.hypot(a[0] - b[0], a[1] - b[1]) > .03) B.quad([a[0], a[1], z], [b[0], b[1], z], b, a, hex); });
+      } return B;
+    },
+    /** a triangle with a picture, lit at night as a board */
+    quad3(a, b, c, ua, ub, uc) { const n = V.length / 3; for (const [p, t] of [[a, ua], [b, ub], [c, uc]]) { V.push(o[0] + cs * p[0] + sn * p[2], o[1] + p[1], o[2] - sn * p[0] + cs * p[2]); C.push(255, 255, 255, 128); U.push(...t); } I0.push(n, n + 1, n + 2); return B; },
     /** a number of up to three figures, h high */
     number(t, x, y, z, h) { const s = String(t), w = h * .58; [...s].forEach((c, i) => { const k = +c * 28 / 384; B.face(x + (i - (s.length - 1) / 2) * w, y, z, w, h, '#ffffff', B.pic('digits', k, 0, k + 28 / 384, 1)); }); return B; },
     /** One mesh. Corners alike are kept once and there are no normals (the material shades every face flat), places are whole numbers of 16 bits: about a third of the memory */
@@ -110,7 +119,7 @@ export function builder(THREE, part) {
       const g = new THREE.BufferGeometry(), all = [...I.open, ...I.both, ...I.shut].map(i => put[i]), big = P.length / 4 > 65535;
       g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(P), 4)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(D), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(T), 2, true));
       g.setIndex(new THREE.BufferAttribute(big ? new Uint32Array(all) : new Uint16Array(all), 1)); g.computeBoundingSphere();
-      const q = new THREE.Mesh(g, material); q.name = name; q.position.set(...m); q.scale.setScalar(k); q.castShadow = q.receiveShadow = true;
+      const q = new THREE.Mesh(g, material); q.name = name; q.position.set(...m); q.scale.setScalar(k); q.castShadow = q.receiveShadow = true; q.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 6 });
       const a = I.open.length, b = a + I.both.length; q.userData.open = on => on ? g.setDrawRange(0, b) : g.setDrawRange(a, all.length - a); q.userData.open(true); return q;
     },
   };
