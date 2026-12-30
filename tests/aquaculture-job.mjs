@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { create } from '../public/jobs/aquaculture.js';
 import { recordBatch } from '../public/jobs/fishery.js';
 import { RULE, resolveSites, startShift, advanceShift, deliverShift, recordShift, restoreShift } from '../public/jobs/aquaculture.js';
 
@@ -10,7 +11,6 @@ const selected = resolveSites(game, { x: 12, z: -7 });
 assert.equal(selected.farm.id, 'port:4');
 assert.equal(selected.market.source, 'daily-markets:jn');
 const s = startShift({ id: 'aquaculture:test', farm: selected.farm, market: selected.market, day: 4 });
-assert.equal(s.stage, 0);
 advanceShift(s, RULE.seconds[0] + RULE.seconds[1] + RULE.seconds[2]);
 assert.equal(s.stage, 3);
 assert.ok(s.totalKg >= RULE.harvestKg[0] && s.totalKg <= RULE.harvestKg[1]);
@@ -28,4 +28,20 @@ assert.equal(restored.finished, true);
 assert.equal(restored.stage, 4);
 assert.equal(deliverShift(restored, restored.market, 101), null);
 assert.equal(resolveSites({ portBoats: { nearest: () => [] } }, { x: 0, z: 0 }), null);
-console.log('aquaculture job tests passed');
+
+let pos = { x: 12, z: -7 }, panel = null, paid = 0;
+globalThis.__game = game;
+const job = create({}, { me: () => pos, count: 0, here() {}, show: value => { panel = value; }, say() {}, done() { paid++; } });
+assert.equal(panel, null);
+const idle = job.rest();
+assert.equal(idle.acts.length, 1);
+idle.acts[0][2]();
+assert.equal(job.shift.stage, 0);
+job.step(RULE.seconds.reduce((a, b) => a + b, 0));
+assert.equal(job.shift.stage, 3);
+assert.equal(paid, 0);
+pos = { x: job.shift.market.x, z: job.shift.market.z };
+const delivery = job.rest();
+delivery.acts[0][2]();
+assert.equal(paid, 1);
+console.log('aquaculture job and duty integration tests passed');

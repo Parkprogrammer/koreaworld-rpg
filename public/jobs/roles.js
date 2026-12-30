@@ -17,7 +17,7 @@ export const ROLES = {
   air: { icon: '🚁', name: '응급헬기 기장', car: 'heli', livery: 'medic', post: ['hospital'], calls: true, job: /(헬기|헬리콥터|회전익).*(기장|조종)/, module: () => import('./air.js') },
   tow: { icon: '🛻', name: '견인차 기사', car: 'truck_1t', calls: true, job: /견인|레커|긴급\s*출동/, module: () => import('./tow.js') },
   fish: { icon: '🎣', name: '어부', job: /어부|어업|어선|선원/, module: () => import('./fish.js') },
-  aquaculture: { icon: '🦪', name: 'Aquaculture worker', job: /양식장|양식업|수산업/, module: () => import('./aquaculture.js') },
+  aquaculture: { icon: '🦪', name: '양식장 작업자', job: /양식장|양식업|수산업/, module: () => import('./aquaculture.js') },
 };
 /** 시민의 직업 이름에 맞는 근무. 없으면 null */
 export const roleOf = occupation => ['ktx', 'air', ...Object.keys(ROLES)].find(k => ROLES[k].job.test(occupation || '')) || null; // 좁은 이름부터 본다

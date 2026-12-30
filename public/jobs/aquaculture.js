@@ -1,13 +1,14 @@
-// Regional aquaculture trial. It uses an existing fishing berth and published seafood markets.
-// No farm or market coordinate is invented; without the verified providers the job cannot start.
+// 지방 양식 직업: 기존 어항과 공개 수산시장을 사용한다.
+// 검증된 위치 provider가 없거나 어항에서 멀면 시작할 수 없으며 임의 시설을 만들지 않는다.
 import { createCatchBatch, settleCatchBatch } from './fishery.js';
 import { worth, SEC } from './pay.js';
 
 export const RULE = Object.freeze({
-  stages: ['Preparation', 'Growth care', 'Harvest', 'Regional delivery'],
+  stages: ['성장 관리', '성장 관리', '수확', '지역 시장 배송'],
   seconds: [12, 36, 8],
-  species: 'abalone',
+  species: '전복',
   harvestKg: [18, 42],
+  berthReach: 60,
   deliveryReach: 32,
 });
 const MARKETS = [
@@ -17,11 +18,13 @@ const MARKETS = [
   ['market:mokpo-seafood', '목포종합수산시장', 34.787816, 126.389837],
 ];
 const point = p => p && Number.isFinite(p.x) && Number.isFinite(p.z) && typeof p.id === 'string' && p.id && typeof p.source === 'string' && p.source;
+const tr = (key, value) => (globalThis.__i18n?.tr?.(key) ?? key).replace('{0}', String(value));
 
 export function resolveSites(game, position) {
   const berth = game?.portBoats?.nearest?.(position.x, position.z, 1)?.[0];
+  const distance = berth && Math.hypot(berth.x - position.x, berth.z - position.z);
   const toXZ = game?.streamer?.korea?.toXZ || game?.korea?.toXZ || game?.toXZ;
-  if (!berth || !toXZ) return null;
+  if (!berth || distance > RULE.berthReach || !toXZ) return null;
   const projected = MARKETS.map(([id, name, lat, lon]) => {
     const result = toXZ(lat, lon);
     const x = Array.isArray(result) ? result[0] : result?.x;
@@ -29,15 +32,12 @@ export function resolveSites(game, position) {
     return Number.isFinite(x) && Number.isFinite(z) ? { id, name, x, z, source: 'daily-markets:jn' } : null;
   }).filter(Boolean).sort((a, b) => Math.hypot(berth.x - a.x, berth.z - a.z) - Math.hypot(berth.x - b.x, berth.z - b.z));
   const market = projected[0];
-  return market ? {
-    farm: { id: 'port:' + berth.i, x: berth.x, z: berth.z, source: 'reusable-kr-fishing-ports' },
-    market,
-  } : null;
+  return market ? { farm: { id: 'port:' + berth.i, x: berth.x, z: berth.z, source: 'reusable-kr-fishing-ports' }, market } : null;
 }
 
 export function startShift({ id = 'aquaculture:shift', farm, market, day = 0 } = {}) {
   if (!point(farm) || !point(market) || !Number.isFinite(day)) return null;
-  return { id: String(id), farmId: farm.id, farm: { id: farm.id, x: farm.x, z: farm.z, source: farm.source }, marketId: market.id, market: { id: market.id, x: market.x, z: market.z, source: market.source }, day, stage: 0, elapsed: 0, totalKg: 0, batch: null, finished: false };
+  return { id: String(id), farmId: farm.id, farm: { id: farm.id, x: farm.x, z: farm.z, source: farm.source }, marketId: market.id, market: { id: market.id, name: market.name, x: market.x, z: market.z, source: market.source }, day, stage: 0, elapsed: 0, totalKg: 0, batch: null, finished: false };
 }
 
 export function advanceShift(state, seconds) {
@@ -57,6 +57,7 @@ export function advanceShift(state, seconds) {
 
 export function deliverShift(state, position, now = Date.now()) {
   if (!state?.batch || state.finished || state.stage !== 3 || !position ||
+      !Number.isFinite(position.x) || !Number.isFinite(position.z) ||
       Math.hypot(position.x - state.market.x, position.z - state.market.z) > RULE.deliveryReach) return null;
   const sale = settleCatchBatch(state.batch, { base: worth('fish', SEC.fish()) * state.totalKg / 50, buyer: 'regional-market', now });
   state.finished = true; state.stage = 4; return sale;
@@ -77,31 +78,36 @@ export function restoreShift(saved) {
 }
 
 export function create(c, D) {
-  const { st } = c;
   let state = null, stopped = false;
   const me = () => D.me();
   const rest = () => {
-    if (!state) return { name: 'Aquaculture duty', line: 'Find a verified fishing berth to start', x: me().x, z: me().z };
-    if (state.stage === 3) return { name: 'Regional delivery', line: state.totalKg + 'kg to the verified seafood market', x: state.market.x, z: state.market.z };
-    return { name: 'Aquaculture duty', line: RULE.stages[Math.min(state.stage, 3)], x: state.farm.x, z: state.farm.z };
+    if (!state) {
+      const selected = resolveSites(globalThis.__game, me());
+      return { name: '양식장 작업자', line: selected ? '지역 양식 작업을 시작하세요' : 'Verified fishing berth required', x: me().x, z: me().z, acts: selected ? [['start', '양식 시작', start]] : [] };
+    }
+    if (state.stage === 3) return { name: '지역 시장 배송', line: tr('{0}kg을 지역 시장으로 직접 운송하세요', state.totalKg) + ' - ' + state.market.name, x: state.market.x, z: state.market.z, acts: [['deliver', '배송 완료', deliver]] };
+    return { name: '양식장 작업자', line: tr('{0} 중', RULE.stages[Math.min(state.stage, 3)]), x: state.farm.x, z: state.farm.z };
   };
   const start = () => {
     if (stopped || state) return;
     const selected = resolveSites(globalThis.__game, me());
-    if (!selected) { D.say('No verified fishing berth and seafood market are available here'); return; }
+    if (!selected) { D.say('Verified fishing berth required'); return; }
     state = startShift({ id: 'aquaculture:' + D.count + ':' + selected.farm.id, farm: selected.farm, market: selected.market, day: Math.floor(Date.now() / 864e5) });
     D.here(); D.show(rest());
+  };
+  const deliver = () => {
+    if (!state) return;
+    const sale = deliverShift(state, me());
+    if (!sale) { D.say('Move to the marked seafood market before handing over'); return; }
+    state = null; D.done({ base: sale.base, xp: 180, text: sale.text });
   };
   return {
     rest, start,
     step(dt) {
       if (!state || stopped) return;
+      if (state.stage < 3 && Math.hypot(me().x - state.farm.x, me().z - state.farm.z) > RULE.berthReach) return;
       const before = state.stage; advanceShift(state, dt);
       if (state.stage !== before) D.show(rest());
-      if (state.stage === 3 && Math.hypot(me().x - state.market.x, me().z - state.market.z) <= RULE.deliveryReach) {
-        const sale = deliverShift(state, me());
-        if (sale) { state = null; D.done({ base: sale.base, xp: 180, text: sale.text }); }
-      }
     },
     stop() { stopped = true; state = null; },
     get shift() { return state; },
