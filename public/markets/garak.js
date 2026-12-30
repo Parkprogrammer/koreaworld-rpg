@@ -34,7 +34,7 @@ export async function create(K) {
   const heaps = fresh(K, origin); let food = null;
   heaps.material.ready.then(() => slices(heaps.make([...H.trays, ...D.trays]), K.signal)).then(f => { if (!f || dead) return; food = f; K.show(f.mesh); f.pick(P().x, P().z); }).catch(e => console.warn('[garak] heaps', e));
   // ---- merchants
-  const men = merchants(K, { most: 12, seen: 38, calls: null }), rows = plan.people.map(p => { const [x, z] = toWorld(p.s, p.t); return { ...p, x, z, y: yard(p.s), yaw: SOUTH + p.turn }; });
+  const men = merchants(K, { most: 20, seen: 38, calls: null }), rows = plan.people.map(p => { const [x, z] = toWorld(p.s, p.t); return { ...p, x, z, y: yard(p.s), yaw: SOUTH + p.turn }; });
   DRIVES.forEach((_, i) => rows.push({ id: 'driver-' + i, x: 0, z: 0, y: -1e4, yaw: 0, trade: 'greens', seat: .5, sex: '남자', age: 34 + i * 9, col: [0x2e6b46, 0x25406e, 0xa8432a][i], hours: [0, 24], drive: i, work: ['till'] }));
   men.set(rows); for (const q of men.list) if (/^(buyer|bidder|driver|dock|hall)-/.test(q.key)) q.duty = undefined;   // their own clothes, no apron
   const info = new Map(rows.map(r => [r.id, r])), drivers = DRIVES.map((_, i) => men.by('driver-' + i));

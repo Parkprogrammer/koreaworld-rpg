@@ -3,7 +3,7 @@
 //   pick() names the ones to draw, so the card gets a new list of corners and nothing else when the player walks on.
 import { goodsMaterial } from './kit/sheets.js';
 import { maker } from './kit/build.js';
-const { hypot, sin, cos } = Math, NEAR = 20, FAR = 95, SHEETS = ['raw', 'seafood', 'dried', 'shop'];
+const { hypot, sin, cos } = Math, NEAR = 20, FAR = 95, SHEETS = ['raw', 'seafood', 'dried', 'shop', 'meat'];
 
 export function fresh(K, origin) {
   const material = goodsMaterial(K, SHEETS), O = { x: origin[0], y: origin[1], z: origin[2] };
@@ -11,7 +11,7 @@ export function fresh(K, origin) {
   function* make(list) {
     const m = maker(O, SHEETS), at = []; let n = 0; const part = f => { const a = m.triangles * 3; f(); return [a, m.triangles * 3]; };
     for (const q of list) {
-      const { x, y, z, yaw, w, d, tilt = 0, lit = 0, up = 1.2, card } = q, all = { w, d, tilt, lit, up }, e = { x, z, near: part(() => m.tray(q.name, x, y, z, yaw, all)), far: part(() => m.tray(q.name, x, y, z, yaw, { ...all, far: true })) };
+      const { x, y, z, yaw, w, d, tilt = 0, lit = 0, up = 1.2, col, card } = q, all = { w, d, tilt, lit, up, col }, e = { x, z, near: part(() => m.tray(q.name, x, y, z, yaw, all)), far: part(() => m.tray(q.name, x, y, z, yaw, { ...all, far: true })) };
       if (card) { const f = d / 2 + .015; e.card = part(() => m.card(card, x + sin(yaw) * f, y + .03, z + cos(yaw) * f, yaw + (n % 5 - 2) * .06, { w: .24, h: .175, lean: .04, back: true, lit })); }
       at.push(e); if (++n % 30 === 0) yield;
     }

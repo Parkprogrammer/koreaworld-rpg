@@ -123,8 +123,11 @@ export function* laying(H) {
     const c = (a + b) / 2, trade = ['meat', 'fish', 'dried'][z]; for (const side of [-1, 1]) {
       for (let i = 0; i < 7; i++) {
         const s = 241.4 + i * 4.7, q = rnd(i, z * 7 + side), id = `mall-${trade}-${side < 0 ? 'n' : 's'}${i}`;
-        const t = c + side * 5.35; who(id, s + (q - .5) * 1.6, t, side < 0 ? 0 : PI, z === 2 && i > 3 ? 'greens' : trade, { hours: [8, 21] }); if (rnd(i, z * 11 + side + 60) < .4) who('buyer-' + id, s + (rnd(i, z + 70) - .5) * 2.4, c + side * 2.7, side < 0 ? PI : 0, 'goods', { hours: [9, 20], duty: 'guest', work: [null, null, 'till'] }); shops.push({ id, s, t: c + side * 2.6, line: z === 2 && i > 3 ? 'greens' : trade, w: 2, mall: 1 });
+        const t = c + side * 5.35; who(id, s + (q - .5) * 1.6, t, side < 0 ? 0 : PI, z === 2 && i > 3 ? 'greens' : trade, { hours: [8, 21] }); if (rnd(i, z * 11 + side + 60) < (z ? .55 : .8)) who('buyer-' + id, s + (rnd(i, z + 70) - .5) * 2.4, c + side * 2.7, side < 0 ? PI : 0, 'goods', { hours: [9, 20], duty: 'guest', work: [null, null, 'till'] }); shops.push({ id, s, t: c + side * 2.6, line: z === 2 && i > 3 ? 'greens' : trade, w: 2, mall: 1 });
       }
+      // a second hand at the block behind every other case, more customers before the cases, some walking down the middle
+      if (!z) for (let i = 0; i < 7; i++) { const s = 241.4 + i * 4.7; if ((i + (side > 0 ? 1 : 0)) % 2) who(`cutter-${side}${i}`, s - .45, c + side * 5.75, side < 0 ? PI : 0, 'meat', { hours: [7, 20], work: ['prep', 'prep', 'shelve'] }); if (rnd(i, side + 66) < .5) who(`buyer-meat2-${side}${i}`, s + (i % 2 ? 1.75 : -1.75), c + side * 2.55, side < 0 ? PI + .25 : .25, 'goods', { hours: [9, 20], duty: 'guest', work: [null, 'till', null] }); }
+      for (let i = 0; i < 3; i++) who(`buyer-lane-${z}${side}${i}`, 243.5 + i * 9.6 + (side > 0 ? 4.3 : 0) + rnd(i, z + side) * 2, c + side * .85, side * PI / 2 + (rnd(i, z) - .5) * .8, 'goods', { hours: [9, 20], duty: 'guest', work: [null] });
       solid(238.9, 272, side < 0 ? c - 7.1 : c + 3.4, side < 0 ? c - 3.4 : c + 7.1, M.ceil);
     }
     for (let i = 0; i < 5; i++) lights.push([236.5 + i * 8, c, 1, 1.6]);

@@ -3,7 +3,7 @@
 //   No maker's name. The boards of the shops with their real names: garak-signs.js. Which counter sells what is an estimate (추정).
 import { L } from './garak-goods.js';
 import { MESH } from './garak-kit.js';
-import { meatBoard, fishBoard, dryBoard } from './garak-signs.js';
+import { CUTS, meatBoard, fishBoard, dryBoard } from './garak-signs.js';
 const { sin, cos, PI, min, max, floor, abs, sqrt } = Math, rnd = (a, b = 0) => { const v = sin(a * 127.1 + b * 311.7) * 43758.5453; return v - floor(v); };
 const STEEL = 0xb4babc, DARK = 0x24282a, RUBBER = 0x1d1e1f, WHITE = 0xe9ebe8;
 
@@ -72,15 +72,21 @@ export function butcher(K, ink, i, no, q, name) {
   // the slogan along the front, the meat on its trays, the light over it
   const [band, tone] = [[0xb4161f, 0xffe14a], [0xf0c91c, 0xa3121b], [0x17181a, 0xffd23a]][i % 3]; K.paint({ d: .1, g: 2 }).quad([[-w / 2, .55, .502], [w / 2, .55, .502], [w / 2, .72, .502], [-w / 2, .72, .502]], band); for (const [x, k] of [[-1.35, 0], [.75, 1]]) K.text(ink, ['꽃등심 안심 채끝', '삼겹살 목살 앞다리', '갈비 불고기 국거리', '국내산 암퇘지', '한우 암소 전문'][(i * 2 + k) % 5], x, .635, .508, .16, tone, { wide: 1.9 });
   K.paint({ g: 2, d: .1 }).quad([[-w / 2 + .05, .785, .46], [w / 2 - .05, .785, .46], [w / 2 - .05, .9, -.42], [-w / 2 + .05, .9, -.42]], 0xffb0d0);
-  for (let r = 0; r < 2; r++) for (let k = 0; k < 7; k++) { const x = -1.8 + k * .6, z = .22 - r * .43, y = .83 + r * .055, m = rnd(k + i * 9, r + no.charCodeAt(0)), col = [0xc2303a, 0xa8202c, 0xe0808a, 0xd65f68, 0xe9a6a6, 0x8e1a22][floor(m * 6)]; K.paint({ g: 2, d: 0 }).block(m < .5 ? 0x26282a : 0xf3f1ee, x, y - .02, z, .54, .03, .37, .008); K.paint({ l: L.marble, g: 2, d: 0 }).sheet(6, 3, (u, v) => { const e = min(1, 5 * min(u, 1 - u), 5 * min(v, 1 - v)), g = abs(sin((u * 3.02 + m) * PI)); return [x + (u - .5) * .5, y + .012 + e * (.045 + .05 * sqrt(g) + .02 * rnd(floor(u * 6) + k, floor(v * 4))), z + (.5 - v) * .33]; }, col, { uv: [1.5, 1] }); if (m > .35) price(K, ink, x + (m - .5) * .2, y + .1, z + .15, rnd(k, i + r)); }
+  // packs in black trays in front, big cuts or loose pieces on a cloth of green behind them, or heaps the whole way (models of the Majang meat market)
+  const kind = floor(q * 3), PACK = i % 2 ? ['beefsteak', 'beefthin', 'beefsirloin', 'beefcubes'] : ['porkbelly', 'porkneck', 'porkribs', 'porkshort'], CUT = ['cutsa', 'cutsb', 'cutsc', 'cutsd'], put = (name, x, z, w, d) => K.tray(name, x, .803 + (.46 - z) * .13, z, w, d, { tilt: .13, lit: .6, up: 1.15, col: name.startsWith('beef') || name === 'cutsa' || name === 'cutsc' ? [1, .72, .7] : [1, .86, .84] });
+  for (let k = 0; k < 9; k++) put(PACK[(k + (k > 4 ? 1 : 0) + i) % 4], -1.84 + k * .46, .275, .45, .335);
+  if (kind === 2) for (let k = 0; k < 6; k++) { K.paint({ g: 2, d: 0 }).block(0xe9ebea, -1.75 + k * .7, .865, -.12, .66, .02, .4, .01); K.tray(k % 3 === 1 ? 'offal' : 'meatheap', -1.75 + k * .7, .888, -.12, .6, .36, { tilt: .1, lit: .55, up: 1.1, col: k % 3 === 1 ? [1, .92, .86] : [1, .76, .74] }); } else for (let k = 0; k < 9; k++) put(kind ? CUT[(k + i) % 4] : k % 3 === 2 ? CUT[(k + i) % 4] : PACK[(k * 3 + i) % 4], -1.84 + k * .46, -.1, .45, .35);
+  for (let k = 0; k < 6; k++) if (rnd(k, i + 60) < .7) price(K, ink, -1.72 + k * .69, .875, .085, rnd(k, i + 3));
   K.paint({ g: 3, d: 0 }).tube([[-w / 2 + .1, 1.27, -.2], [w / 2 - .1, 1.27, -.2]], .017, 0xff7fae, 5, true);
   const G = v => { const a = v * PI * .56; return [.8 + sin(a) * .5, .49 - (1 - cos(a)) * .56]; }; K.paint({ d: 0 }); for (const x of [-w / 2 + .02, -.72, .72, w / 2 - .02]) K.tube([0, .25, .5, .75, 1].map(v => [x, ...G(v)]), .013, 0xd4d9da, 5); K.tube([[-w / 2, ...G(1)], [w / 2, ...G(1)]], .016, 0xd4d9da, 5); K.block(0xd4d9da, 0, 1.3, -.3, w, .025, .34, .008);
-  K.paint({ a: .17, d: 0 }).sheet(1, 7, (u, v) => [(u - .5) * w, ...G(v)], 0xf7c9dc); for (const s of [-1, 1]) K.quad([[s * w / 2, .8, .48], [s * w / 2, .8, -.45], [s * w / 2, 1.3, -.3], [s * w / 2, 1.2, .16]], 0xdfe9ec, { back: true });
+  K.paint({ a: .17, d: 0 }).sheet(1, 7, (u, v) => [(u - .5) * w, ...G(v)], 0xf9e4ea); for (const s of [-1, 1]) K.quad([[s * w / 2, .8, .48], [s * w / 2, .8, -.45], [s * w / 2, 1.3, -.3], [s * w / 2, 1.2, .16]], 0xdfe9ec, { back: true });
   // on the case and behind it
   K.paint({ d: .15 }).block(0xe4e6e4, .9, 1.325, -.3, .34, .09, .3, .02).block(0x2c3032, .9, 1.42, -.42, .3, .17, .04, .01).paint({ g: 3 }).quad([[.79, 1.46, -.397], [1.01, 1.46, -.397], [1.01, 1.55, -.397], [.79, 1.55, -.397]], 0x3f8f5a).paint({ d: .2 }); for (let k = 0; k < 5; k++) K.block(0x1c1d1f, -1.3 + (k % 2) * .008, 1.325 + k * .035, -.3, .3, .03, .22, .006);
   K.block(0xaeb4b5, 0, 0, -2.45, 3.4, .86, .7, .02, { top: 0xe8e3d6 }).block(0xf0ead8, -.6, .86, -2.4, .7, .05, .45, .01).block(0xc9cfd0, 1.75, 0, -2.6, .75, 2.0, .7, .02).tube([[1.45, .7, -2.22], [1.45, 1.5, -2.22]], .014, 0x7d8385, 5);
   K.tube([[-1.9, 2.05, -2.1], [1.2, 2.05, -2.1]], .018, STEEL, 5, true); for (let k = 0; k < 4; k++) if (rnd(k, i + 40) < .75) { const x = -1.6 + k * .75, l = .6 + rnd(k, i) * .35; K.paint({ l: L.marble, d: 0, g: 2 }).sheet(6, 5, (u, v) => { const a = u * 2 * PI, r = (1 - abs(2 * v - 1) ** 5) ** .4 * (.42 + .1 * v + .05 * sin(v * 9 + k)); return [x + cos(a) * r * .3, 1.96 - v * l, -2.1 + sin(a) * r * .14]; }, k % 2 ? 0xe3b3aa : 0xb0484a, { flip: true, uv: [2, 2] }).paint({ d: 0 }).tube([[x, 2.05, -2.1], [x, 1.93, -2.1]], .007, STEEL, 4); }
-  K.paint({ l: L.marble, g: 2, d: 0 }).quad([[-2.1, 1.25, -2.9], [-.7, 1.25, -2.9], [-.7, 1.95, -2.9], [-2.1, 1.95, -2.9]], 0xe08a8a, { uv: [0, 0, 2, 1] });
+  // the board with the prices on the back wall, meat on the block, trays waiting on the counter
+  K.paint({ d: .15, g: 2 }).block(0xf1efe8, -1.15, 1.3, -2.9, 1.7, .82, .04, .008); K.quad([[-2, 1.94, -2.875], [-.3, 1.94, -2.875], [-.3, 2.12, -2.875], [-2, 2.12, -2.875]], 0xb4161f); K.text(ink, CUTS[7], -1.15, 2.03, -2.87, .16, 0xffffff); for (let k = 0; k < 4; k++) { K.text(ink, CUTS[(k + i) % 7], -1.62, 1.83 - k * .14, -2.87, .12, 0x2a2624); K.text(ink, ['10,000', '7,000', '5,000', '3,000'][(k * 3 + i) % 4], -.7, 1.83 - k * .14, -2.87, .11, 0xb4161f); }
+  K.tray('meatheap', -.6, .915, -2.4, .62, .4, { lit: .4 }); for (let k = 0; k < 2; k++) K.tray(PACK[(k + i) % 4], .15 + k * .5, .87, -2.35, .44, .33, { lit: .4 });
   meatBoard(K, ink, name, q);
   K.paint({ l: MESH, d: 0 }).quad([[-2.2, 3.45, .1], [2.2, 3.45, .1], [2.2, 4.3, .1], [-2.2, 4.3, .1]], 0x6d7476, { back: true, uv: [0, 0, 55, 11] }); K.paint({ g: 3, d: 0 }).tube([[-2.1, 2.54, .1], [2.1, 2.54, .1]], .018, 0xffb3cb, 5, true); hang(K, ink, 'A', no, 0xb7141f);
 }

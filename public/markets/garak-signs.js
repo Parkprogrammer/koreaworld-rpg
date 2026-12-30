@@ -125,7 +125,9 @@ export function plate(K, ink, row, i, south, y) {
 }
 
 // ---- the shops of Garak Mall: boards after press photos of the fish and meat lanes
-export const MALL_WORDS = [...MALL.flat(), '홍어전문', '수산호', '축산물', '수산물', '건어물', 'ABC0123456789', '동태포', '홍어', '한치', '산낙지 전복', '아나고.한치', '국내산 한우', '택배', '꽃등심 안심 채끝', '삼겹살 목살 앞다리', '갈비 불고기 국거리', '국내산 암퇘지', '한우 암소 전문'];
+/** cuts on the price boards of the butchers, last the head of the board */
+export const CUTS = ['꽃등심', '삼겹살', '국거리', '앞다리', '불고기', '목살', '안심', '국내산 한우'];
+export const MALL_WORDS = [...CUTS, ...MALL.flat(), '홍어전문', '수산호', '축산물', '수산물', '건어물', 'ABC0123456789', '동태포', '홍어', '한치', '산낙지 전복', '아나고.한치', '국내산 한우', '택배', '꽃등심 안심 채끝', '삼겹살 목살 앞다리', '갈비 불고기 국거리', '국내산 암퇘지', '한우 암소 전문', '10,000', '7,000'];
 /** letters cut from board, h high, standing 8 cm before the plane z */
 const raised = (K, ink, word, x, y, z, h, tone, wide) => { for (const [d, k] of [[.02, .45], [.045, .55], [.07, .65], [.085, 1]]) K.text(ink, word, x, y, z + d, h, [16, 8, 0].reduce((o, m) => o | round((tone >> m & 255) * k) << m, 0), { wide }); };
 /** butchers: a band of wire mesh on a frame, white letters standing before it, a small red box at its left */
