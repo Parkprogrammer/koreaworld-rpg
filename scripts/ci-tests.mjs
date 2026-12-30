@@ -944,6 +944,10 @@ const owners = [
   [/^(?:scripts\/(?:gen-busan-centum|lib\/(?:retail-shell|highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/busan-centum-(?:department|mall)\.glb)$/, ['busan-centum']],
   [/^(?:scripts\/(?:gen-suwon-hwaseo-mall|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/suwon-hwaseo-mall\.glb)$/, ['suwon-hwaseo-mall']],
   [/^(?:scripts\/(?:gen-ulsan-exordium|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/ulsan-exordium\.glb)$/, ['ulsan-exordium']],
+  [/^(?:scripts\/(?:gen-regional-highrises|lib\/(?:regional-tower-sites|unjeong\/[^/]+|regional-highrises\/[^/]+|leveled-glass|leveled-kit|songdo-office|residential-shell))\.mjs|public\/models\/heroes\/(?:[^/]+-rise-[a-z]|paju-unjeong-[a-z0-9-]+|goyang-y-city-10[1236])\.glb)$/, ['regional-highrises']],
+  [/^(?:scripts\/(?:gen-baekseok-centre|lib\/baekseok\/[^/]+|lib\/regional-highrises\/[^/]+|lib\/(?:leveled-glass|leveled-kit|songdo-office))\.mjs|public\/models\/heroes\/(?:goyang-(?:bellacitta(?:-annex)?|baekseok-annex|baekseok-rise-[ab]|y-city-10[1236])|cheongju-ochang-rise-[a-g])\.glb)$/, ['ilsan-ochang']],
+  [/^(?:scripts\/(?:gen-regional-highrises|lib\/unjeong\/[^/]+|lib\/regional-highrises\/(?:sites|windows|foyer|build)|lib\/(?:leveled-glass|leveled-kit|songdo-office|grounds\/shapes))\.mjs|public\/models\/heroes\/paju-unjeong-[a-z0-9-]+\.glb)$/, ['unjeong']],
+  [/^tests\/lib\/(?:landmark-(?:block|walk)|packed-surfaces)\.mjs$/, ['unjeong', 'ilsan-ochang']],
   [/^(?:scripts\/(?:asset-mark|gen-daegu-gamsam-sky|lib\/(?:highrise-atlas|heritage-park-kit|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/daegu-gamsam-sky\.glb)$/, ['daegu-gamsam-sky']],
   [/^(?:scripts\/(?:gen-cheonan-pentaport|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|public\/models\/heroes\/cheonan-pentaport-10[13]\.glb)$/, ['cheonan-pentaport']],
   [/^(?:scripts\/(?:asset-mark|gen-daegu-gamsam-westend|lib\/(?:highrise-atlas|heritage-park-kit|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/daegu-gamsam-westend\.glb)$/, ['daegu-gamsam-westend']],
@@ -1398,6 +1402,13 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
     if (available.has('webgpu-parity.mjs') && webgpuScenes().has(f)) add('webgpu-parity.mjs', f);
     const sibling = basename(f).replace(/\.[^.]+$/, '').replace(/^(?:bake|build|gen)-/, '') + '.mjs';
     if (available.has(sibling) && sibling !== 'index.mjs') add(sibling, f);
+    // public/markets/KEY.js and KEY-*.js belong to tests/market-KEY.mjs. The files all markets share run every market test.
+    const market = /^public\/markets\/([a-z]+)(?:-[\w-]+)?\.js$/.exec(f)?.[1];
+    if (market) {
+      const own = `market-${market}.mjs`, every = /^(?:list|merchants|keepers|voices|rows|walls|floor)$/.test(market);
+      for (const name of tests) if (name === own || name === 'market-merchants.mjs' || every && name.startsWith('market-')) add(name, f);
+    }
+    if (/^public\/markets\/(?:kit|sheets)\//.test(f)) for (const name of tests) if (name === 'market-kit.mjs' || name === 'market-merchants.mjs') add(name, f);
     for (const [pattern, names] of owners) {
       if (pattern.test(f)) for (const name of names) add(name + '.mjs', f);
     }

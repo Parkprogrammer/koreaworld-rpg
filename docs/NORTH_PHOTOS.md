@@ -1041,6 +1041,22 @@ The photograph by Matt Reichel just outside Kilju shows the girders deepening at
 
 We compared four crossings near Kilju using the distance and angle to the tracks, the stream course and the ridge behind the bridge. The linked OpenStreetMap crossing is one plausible fit. The three Copernicus Sentinel-2 views and GLO-30 elevations cannot identify the exact location or clearance. The deck follows roughly 41 m of mapped road. Two estimated footprints give way to the channel. All 515 mapped buildings in this tile remain.
 
+<a id="chongjin-rail"></a>
+
+### 청진청년역 광장 / Chongjin Chongnyon Station square
+
+[2014년 정면 사진](https://www.flickr.com/photos/21005841%40N04/15552634164)에서 양쪽 날개의 창을 위아래 두 층으로 나눈 흰 창턱과 시계 위의 장식 위치를 보았다. [승강장 쪽 사진](https://www.flickr.com/photos/32681890%40N06/26835254038)에는 살구색 벽과 가로로 긴 흰 띠가 보인다. [2015년 역 앞 거리](https://www.flickr.com/photos/tpeddle/22161135582)에서 둥글게 다듬은 관목과 파란 기둥 위의 구형 전등을 참고했다.
+
+[역사](https://www.openstreetmap.org/way/388618176) 앞 [둥근 녹지](https://www.openstreetmap.org/way/388728476)의 위치를 게임 안의 도로와 맞췄다. 2025년 9월과 2026년 10월의 Sentinel-2 L2A 영상은 넓은 철도 부지와 시가지 방향을 비교하는 데 썼다. 승강장의 너비와 길이, 등주 위치, 화단의 계절별 배색과 네 갈래 진입로는 추정했다.
+
+[청진 거리 사진](https://www.toonsarah-travels.blog/chongjin-a-very-different-north-korean-city/)에서 매대의 곡면 지붕과 두 폭의 풍경화가 있는 대기소를 보았다. [여러 도시의 짐수레 사진](https://www.asiapress.org/rimjin-gang/2014/07/news/handcart-porter-business/)에서 철제 손잡이와 큰 바퀴, 자루 묶는 법을 참고했다. 이 자료의 청진 사진에서 옅은 웃옷과 수레에 실린 짐가방을, [길가의 짐꾼 사진](https://www.flickr.com/photos/32681890%40N06/54220466278)에서 파란 체크 머릿수건과 장화를 보았다. 역 안팎의 배치와 짐꾼이 다니는 길, 근무 시간과 계절별 옷차림은 연출이다. 사진은 게임에 넣지 않았다.
+
+The [2014 street front](https://www.flickr.com/photos/21005841%40N04/15552634164) shows two storeys of windows with white sills and the panel above the clock. The [platform side](https://www.flickr.com/photos/32681890%40N06/26835254038) shows apricot render and a white band. The clipped bushes and blue lamps with globe heads come from a [2015 view along the avenue](https://www.flickr.com/photos/tpeddle/22161135582).
+
+The [station](https://www.openstreetmap.org/way/388618176) and [oval green](https://www.openstreetmap.org/way/388728476) follow OpenStreetMap. Modified Copernicus Sentinel data from September 2025 and October 2026 helped orient the rail yard against the city. The platform dimensions, lamp positions, four approaches and seasonal planting are estimates.
+
+[Street views in Chongjin](https://www.toonsarah-travels.blog/chongjin-a-very-different-north-korean-city/) show the curved roof of a drinks stand and two paintings on a green shelter. [Porters in several towns](https://www.asiapress.org/rimjin-gang/2014/07/news/handcart-porter-business/) supplied details of the handles, wheels and tied sacks. The Chongjin photograph shows a pale shirt and a single bag. A [side view of a porter](https://www.flickr.com/photos/32681890%40N06/54220466278) shows a blue checked scarf and boots. The arrangement at the station, the porter's path, hours and seasonal outfits are imagined. All the artwork is drawn in the game.
+
 <a id="chongjin-walk"></a>
 
 ### 청진청년공원 남쪽 정원길 / Gardens south of Chongjin Youth Park
@@ -1456,6 +1472,41 @@ The [station point](https://www.openstreetmap.org/node/13968292523) and [roof ou
 The map locates the lane and orchard northwest of Songgok-ri. Copernicus Sentinel-2 L2A scenes S2C_51SXC_20260529_0_L2A and S2A_51SXC_20261028_0_L2A show the surrounding fields. Only the footprint is known for the long building across the road. Its six gates, roof and stepped windows are estimates.
 
 The county harvest spread on pages 28 and 29 covers several villages. It informed the low branches, white trunk bases, yellow bins and work clothes. The blue truck takes its proportions from a photograph of a peach delivery. The crop at this particular plot, tree spacing, loading area and working hours are interpretations. No photograph or satellite tile ships with the game.
+
+<a id="sabong"></a>
+### 청진 사봉 전차정류장 / Sabong tram stop, Chongjin
+
+[사봉 정류장](https://www.openstreetmap.org/node/8807715255)과 기존 전차 노선을 맞췄다. 정류장 표지는 지도 지점에서 약 4.5m 떨어진 게임 속 정차 위치를 기준으로 세웠다. [청진의 전차 사진](https://www.gruzovikpress.ru/article/9912-razvitie-transportnogo-turizma-v-severnoy-koree-krayniy-sever-korei/)에 보이는 1115호에서 회백색 차체, 청록색 띠, 기울어진 앞 유리와 세 곳의 출입문을 참고했다. 가려진 쪽과 대차, 집전장치의 구조, 문이 접히는 각도는 추정했다.
+
+[청진 시내 사진 모음](https://www.flickr.com/photos/tobeyfootsteps/albums/72157711191877598/)에서 낮은 주택의 벽돌색 난간과 긴 창열, 살림집의 녹색 발코니, 푸른 가로등 받침과 흰 사슬, 나무 아래를 달리는 자전거를 살펴봤다. [다른 청진 거리 사진](https://www.toonsarah-travels.blog/chongjin-a-very-different-north-korean-city/)으로 보도와 도로의 폭을 비교했다. 사진 속 건물이 사봉에 있다는 뜻은 아니다. 개별 건물의 층수와 입면, 상점의 종류와 진열품, 뒷문과 계단, 창가의 화분과 빨래, 가로수와 의자, 게시판과 자전거의 위치, 한 주민이 상가를 한 바퀴 도는 모습은 재구성했다.
+
+[평라선 위 전차교](https://www.openstreetmap.org/way/122712886)와 [반대편 구간](https://www.openstreetmap.org/way/122712887)은 길 양 끝에서 선로 높이가 이어지게 했다. 철도 위의 높이와 접속 경사는 추정값이다. 도로 양옆 선로와 겹친 추정 건물만 비웠다. 게임에 사진이나 위성 영상은 넣지 않았다.
+
+The mapped Sabong stop is about 4.5 metres from the stopping point on the in-game track. The photograph of car 1115 informed the pale body, teal band, raked cab windows and three folding entrances. The far side, running gear, pantograph and door angles are estimates.
+
+The street albums show brick-red rails, green recessed balconies, blue lamp bases, white chains and everyday bicycles. They document Chongjin at city scale. The elevations at these two addresses, shop trades, display goods, back steps, plants, laundry, trees, benches, notice case and the rider's circuit are interpretations. Both spans above the Pyongra Line have estimated clearances and approaches. Only generated infill on the tram path was removed. The game includes no photographs or satellite imagery.
+
+<a id="munak"></a>
+### 만포 문악동 농로 / Munak Farm Lane, Manpo
+
+[문악동](https://www.openstreetmap.org/node/9515546536) 서쪽에서 [길](https://www.openstreetmap.org/way/802736240)이 굽어지는 곳 안쪽의 건물 여섯 동을 골랐다. [ㄱ자 건물](https://www.openstreetmap.org/way/802736252)에는 두 방향으로 지붕을 얹고, [긴 건물](https://www.openstreetmap.org/way/802736247)에는 창고를 가정해 하역대와 출입구 네 개를 붙였다. 지도에는 건물 용도가 없다. 2025년 8월과 9월, 2026년 10월의 위성 영상으로 주변 경작지와 마을의 관계를 비교했다. 집 앞 이랑과 나무, 담장까지 구분한 것은 아니다.
+
+[2024년 10월 만포 사진 10장](https://www.asiapress.org/rimjin-gang/2024/11/photo/manpo-2/) 중 4번에서 지붕 위 강냉이와 기와 끝을, 6번에서 마름모 담장, 연한 청록색 집, 풀단을 든 농장원의 옷차림을 봤다. 7번은 풀을 뜯는 소, 9번은 회벽의 손자국과 철문을 덮은 쇠판, 보수 중인 집의 지붕과 차양을 그릴 때 참고했다. 사진에 나온 집의 정확한 위치는 확인되지 않았다. 소와 농장원의 동작과 시간, 밭작물, 건물 외관과 농기구 배치는 추정이다. 사진과 위성 영상은 배포하지 않는다.
+
+The six outlines inside the road bend west of [Munak-dong](https://www.openstreetmap.org/node/9515546536) are OpenStreetMap ways 802736247, 802736248 and 802736251 to 802736254. The L-shaped footprint has two pitched roofs in the model. The use of the long building as a storehouse is an interpretation. Copernicus Sentinel-2 L2A scenes S2C_52TBL_20250812_0_L2A, S2C_52TBL_20250921_0_L2A and S2A_52TBL_20261028_1_L2A give field and settlement context at 10 m resolution.
+
+The [ASIAPRESS photographs of Manpo](https://www.asiapress.org/rimjin-gang/2024/11/photo/manpo-2/) were taken across the river in October 2024. Frames 4 and 6 informed the drying maize, wall colours and work clothes. Frame 7 shows grazing cattle. Frame 9 shows the door covers, handprints and work on the roof. These are regional references. The photographs cannot be tied to these particular footprints. The facades, planting, tools, motions and schedule are estimates. No photographs or satellite tiles ship with the game.
+
+<a id="tongchon"></a>
+### 통천 종합상점 / Tongchon Department Store
+
+[2010년 통천 사진](https://www.flickr.com/photos/zaruka/4951841747/) 설명에 따르면 북쪽에서 다리를 건너자마자 보이는 시가지다. 사진의 위치 표시는 [바닷가](https://www.flickr.com/photos/zaruka/4951809201/), [골목](https://www.flickr.com/photos/zaruka/4952512628/) 사진과 같다. 이 좌표를 그대로 쓰지 않고 [다리](https://www.openstreetmap.org/way/178446274)와 길의 방향, [종합상점](https://www.openstreetmap.org/way/1475435518)의 둥근 모서리, [옆 건물](https://www.openstreetmap.org/way/1475435530)의 긴 외벽을 비교했다. 2025년 6월과 9월, 2026년 6월의 센티널 위성 영상과 [통천의 다른 사진](https://commons.wikimedia.org/wiki/File:Tongchon.jpg)은 시가지와 해안의 위치 관계를 보는 데 썼다.
+
+세 층의 창, 기둥과 띠의 무늬, 현관 장식, 옆 건물 꽃무늬와 주민의 옷차림은 첫 사진을 참고했다. 상점 이름 외에 옥상과 길가의 글자는 대체 문구다. 높이, 타원형 장식 가운데와 뒷면, 나무와 빨래, 주민의 자세와 시간대는 추정했다. 건물 내부와 주민 통계는 추가하지 않았다.
+
+Ray Cunningham's [2010 street photograph](https://www.flickr.com/photos/zaruka/4951841747/) describes the town just across the bridge coming from the north. Its tag is shared with a [coastal view](https://www.flickr.com/photos/zaruka/4951809201/) and a [lane](https://www.flickr.com/photos/zaruka/4952512628/). The approach, rounded corner, signed store and neighbouring row support the match to OpenStreetMap ways 178446274, 1475435518 and 1475435530. [A separate view of Tongchon](https://commons.wikimedia.org/wiki/File:Tongchon.jpg) and Copernicus Sentinel-2 L2A scenes S2A_52SCJ_20250622_0_L2A, S2A_52SDJ_20250910_1_L2A and S2B_52SDJ_20260610_0_L2A give the coastal context at town scale.
+
+Three rows of windows, two tile patterns, the entrance, flower panels and clothing draw on the first photograph. Words other than the store name are substitutions. Heights, unseen faces, the centre of the ornament, trees, washing, poses and times are estimates. The scene adds exteriors and local figures only. No photos or satellite imagery are distributed.
 
 <a id="rajin-shore-homes"></a>
 

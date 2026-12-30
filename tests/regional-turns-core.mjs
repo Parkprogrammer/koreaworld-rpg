@@ -123,6 +123,108 @@ for (const [z, expected] of [[-25, 1], [-25.25, 0]]) {
   assert.equal(await turns.enter(0, 0), 1);
 }
 
+// Two adjacent four-tile windows share the first tile of the old window.
+{
+  const graph = { nodes: [[0, 0]], edges: [] }, asked = [];
+  const turns = createTurnRules(graph, file => {
+    if (file === 'index.json') return { tiles: ['-1_-1'] };
+    asked.push(file);
+    return encodeTurns('-1_-1', []);
+  });
+  await turns.enter(0, 0);
+  graph.nodes[0] = [-16000, -16000];
+  await turns.enter(0, 0);
+  assert.deepEqual(asked, ['-1_-1.bin'], 'a corner still in range stays cached');
+}
+
+// A stalled index or tile must not hold the next visit. A replacement graph
+// in the same step shares the request, even if the network ignores abort.
+for (const stalled of ['index.json', '0_0.bin']) {
+  const graph = graphOf(cross), asked = [];
+  let finish, pending;
+  const turns = createTurnRules(graph, (file, signal) => {
+    asked.push(file);
+    if (file === stalled && !pending) {
+      pending = signal;
+      return new Promise(resolve => { finish = resolve; });
+    }
+    return file === 'index.json' ? { tiles: ['0_0'] } : encodeTurns('0_0', [{ x: 6, z: 4, in: N, out: W }]);
+  });
+  const first = turns.enter(0, 0);
+  await new Promise(resolve => setImmediate(resolve));
+  turns.leave();
+  const replacement = turns.enter(0, 0);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(pending.aborted, false);
+  assert.equal(asked.filter(file => file === stalled).length, 1);
+  turns.leave();
+  await Promise.resolve();
+  assert.equal(pending.aborted, true);
+  assert.equal(await turns.enter(0, 0), 1);
+  finish(stalled === 'index.json' ? { tiles: ['0_0'] } : null);
+  assert.deepEqual(await Promise.all([first, replacement]), [0, 0]);
+  assert.equal(turns.size, 1);
+  assert.equal(await turns.enter(0, 0), 1);
+  assert.equal(asked.length, 3, 'only the abandoned request was repeated');
+}
+
+// A WebView without cancellation can still forget an abandoned request.
+// Completing it after a revisit must not replace the new index or tile.
+{
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'AbortController');
+  try {
+    Object.defineProperty(globalThis, 'AbortController', { configurable: true, value: undefined });
+    for (const stalled of ['index.json', '0_0.bin']) {
+      let finish;
+      const graph = graphOf(cross);
+      const turns = createTurnRules(graph, (file, signal) => {
+        assert.equal(signal, undefined);
+        if (file === stalled && !finish) return new Promise(resolve => { finish = resolve; });
+        return file === 'index.json' ? { tiles: ['0_0'] } : encodeTurns('0_0', [{ x: 6, z: 4, in: N, out: W }]);
+      });
+      const old = turns.enter(0, 0);
+      await new Promise(resolve => setImmediate(resolve));
+      turns.leave();
+      await Promise.resolve();
+      assert.equal(await turns.enter(0, 0), 1);
+      finish(stalled === 'index.json' ? { tiles: [] } : encodeTurns('0_0', []));
+      assert.equal(await old, 0);
+      assert.equal(turns.size, 1);
+      assert.equal(await turns.enter(0, 0), 1);
+      const nodes = graph.nodes;
+      graph.nodes = [[32000, 32000]]; // evict the tile and consult the index again
+      await turns.enter(0, 0);
+      graph.nodes = nodes;
+      assert.equal(await turns.enter(0, 0), 1);
+    }
+  } finally {
+    Object.defineProperty(globalThis, 'AbortController', descriptor);
+  }
+}
+
+// Move from a corner to a single tile while both binary reads are in flight.
+{
+  const graph = { nodes: [[0, 0]], edges: [] }, requests = new Map();
+  const turns = createTurnRules(graph, (file, signal) => {
+    if (file === 'index.json') return { tiles: ['-1_-1', '0_0'] };
+    assert.ok(!requests.has(file));
+    return new Promise(resolve => {
+      requests.set(file, { signal, resolve });
+      signal.addEventListener('abort', () => resolve(null), { once: true });
+    });
+  });
+  const departed = turns.enter(0, 0);
+  await new Promise(resolve => setImmediate(resolve));
+  graph.nodes[0] = [200, 200];
+  const staying = turns.enter(0, 0);
+  const shared = requests.get('0_0.bin');
+  assert.equal(shared.signal.aborted, false);
+  shared.resolve(encodeTurns('0_0', []));
+  await staying;
+  assert.equal(requests.get('-1_-1.bin').signal.aborted, true);
+  assert.equal(await departed, 0);
+}
+
 // 6. Cars that had already chosen
 {
   const e = { L: 200 }, f = {}, g = {}, car = (s, more) => ({ active: true, edge: e, nf: e, nx: f, n2: null, n2e: null, turn: 1, motion: [s], ...more });
@@ -207,4 +309,46 @@ function delayed(graph, agents = []) {
   loader.leave();
   assert.deepEqual(g.tb, existing, 'leaving must preserve a matching restriction from another source');
 }
+{
+  const g = graphOf([cross[0], cross[2], cross[3]]);
+  const { loader, release, second } = delayed(g);
+  const existing = resolveTurns([second], g).pairs;
+  assert.equal(existing.size, 1);
+  g.tb = new Set(existing);
+  const entering = loader.enter(0, 0);
+  await new Promise(setImmediate);
+  assert.deepEqual(g.tb, existing, 'the ready tile must leave an exit when the other turn is already banned');
+  release();
+  assert.equal(await entering, 0);
+  loader.leave();
+  assert.deepEqual(g.tb, existing);
+}
 console.log('[PASS] 7. tiles apply independently and shared junctions keep their ways out');
+
+// 8. The second request finishes first. A ban from the west arm belongs to
+// another source and must survive both the provisional update and the revisit.
+{
+  const g = graphOf([cross[0], cross[2], cross[3]]);
+  const { loader, release, first, asked } = delayed(g);
+  const existing = resolveTurns([{ x: 0, z: 0, in: E, out: S }], g).pairs;
+  const partial = new Set([...existing, ...resolveTurns([first], g).pairs]);
+  assert.equal(existing.size, 1);
+  assert.equal(partial.size, 2, 'the ready tile adds a distinct turn');
+  g.tb = new Set(existing);
+  const entering = loader.enter(0, 0);
+  await new Promise(setImmediate);
+  assert.deepEqual(asked, ['index.json', '-1_0.bin', '0_0.bin']);
+  assert.equal(loader.size, 1, 'the second request applies while the first is pending');
+  assert.deepEqual(g.tb, partial);
+  release();
+  assert.equal(await entering, 0, 'both bans from the south arm would close its last exit');
+  assert.deepEqual(g.tb, existing);
+  loader.leave();
+  assert.deepEqual(g.tb, existing);
+  assert.equal(await loader.enter(0, 0), 0);
+  assert.deepEqual(asked, ['index.json', '-1_0.bin', '0_0.bin'], 'neither tile is fetched again');
+  assert.deepEqual(g.tb, existing);
+  loader.leave();
+  assert.deepEqual(g.tb, existing);
+}
+console.log('[PASS] 8. adjacent tiles apply in arrival order without touching external bans');
