@@ -14,8 +14,17 @@ const listOf = data => {
     if (Array.isArray(x)) return x.forEach(v => visit(v, depth + 1));
     if (typeof x !== 'object') return;
     const n = textOf(x);
-    if (n && /(?:시|군|구)$/.test(n) && !found.some(v => v.name === n)) found.push({ name: n, region: textOf(x.region ?? x.province ?? x.do) });
-    for (const [k, v] of Object.entries(x)) if (/county|district|region|city|군|시|구/i.test(k)) visit(v, depth + 1);
+    if (n && /(?:시|군|구)$/.test(n) && !found.some(v => v.name === n)) {
+      const county = { name: n, region: textOf(x.region ?? x.province ?? x.do) };
+      for (const p of [x.point, x.entrance, x.pos]) {
+        if (Number.isFinite(p?.x) && Number.isFinite(p?.z)) {
+          county.point = { x: p.x, z: p.z };
+          break;
+        }
+      }
+      found.push(county);
+    }
+    for (const [k, v] of Object.entries(x)) if (/count(?:y|ies)|district|region|cit(?:y|ies)|군|시|구/i.test(k)) visit(v, depth + 1);
   };
   visit(data);
   const out = found.length ? found : FALLBACK.map((name, i) => ({ name, region: REGIONS[8 + (i % 9)] }));
@@ -49,7 +58,7 @@ export function createCountyLife({ g, data, toast }) {
   const finish = () => {
     const got = points(state.kind);
     state.reward += got; state.chain += 1; state.stage = 'idle'; state.adult = state.adult || state.kind === 'romance' || state.kind === 'family';
-    save(); say(toast, `${label(state.kind)} 완료 · ${target?.name || state.county} · +${got} 지역생활 포인트`);
+    save(); say(toast, `${label(state.kind)} 완료, ${target?.name || state.county}, +${got} 지역생활 포인트`);
     g?.reward?.({ type: 'county-life', points: got, county: state.county, chain: state.chain });
     target = null;
   };
@@ -67,9 +76,9 @@ export function createCountyLife({ g, data, toast }) {
   const step = dt => {
     if (!state || state.stage === 'idle') return;
     if (state.day !== day()) { state.day = day(); state.stage = 'travel'; save(); }
-    if (state.stage === 'travel') { state.stage = 'meet'; save(); say(toast, `${state.county} 도착 · 동행 NPC와 상호작용하세요.`); }
+    if (state.stage === 'travel') { state.stage = 'meet'; save(); say(toast, `${state.county} 도착, 동행 NPC와 상호작용하세요.`); }
     else if (state.stage === 'meet' && dt > 0 && g?.countyLifeAutoMeet) interact();
   };
   const restore = () => { const saved = safeRead(); if (saved?.version === 1) { state = saved; say(toast, `${state.county || '시군 생활'} 저장본을 복원했습니다.`); return true; } return false; };
-  return { start, interact, step, save, restore, stop() { if (state.stage !== 'idle') { state.stage = 'idle'; save(); } target = null; }, current, counties, label: () => state.stage === 'idle' ? '시군 생활 시작' : `${state.county} · ${label(state.kind)}`, end() { save(); } };
+  return { start, interact, step, save, restore, stop() { if (state.stage !== 'idle') { state.stage = 'idle'; save(); } target = null; }, current, counties, label: () => state.stage === 'idle' ? '시군 생활 시작' : `${state.county}, ${label(state.kind)}`, end() { save(); } };
 }
