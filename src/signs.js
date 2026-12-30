@@ -495,7 +495,7 @@ export function* planSignsGen(shops, ctx) {
           }
         }
       }
-      if (uv && isShop) f[18] = v;
+      if (isShop && (uv || ctx.shopTrim)) f[18] = v;
       // Bind only an unambiguous tenant of this exact wall. Keep it out
       // of the general wall search and respect the usual sign budget.
       if (entry) {
@@ -885,6 +885,20 @@ export function* planSignsGen(shops, ctx) {
     if (f[11].shopHead != null && it[4] !== lo) it.entryY = it[4];
     it[4] = lo; it[5] = hi;
   }
+  // Read only the near wall's profile, after the final size and height
+  // are known. The shallowest raised letters sit 7 cm off the backing.
+  // Leave 2 cm clear of trim. Door positions and tenant floors stay put.
+  if (ctx.shopTrim) for (const it of plans) {
+    const [f, t, w, , lo, hi] = it, trim = ctx.shopTrim[f[18]];
+    if (!trim || !onBand(it)) continue;
+    const [groundY, profile, wall] = trim;
+    let depth = 0;
+    for (const [u, offset, bottom, width, height, d] of ctx.fronts?.[profile]?.[wall] || []) {
+      if (groundY + bottom > hi || groundY + bottom + height < lo || Mabs(u * f[10] - t) > width / 2 + w) continue;
+      depth = Mmax(depth, offset + d / 2);
+    }
+    if (depth > .05) it.trimMount = depth - .05;
+  }
   // The two-storey glazed front on Gunam-ro carries one white wordmark.
   // Match the surveyed face only, leaving names on the map untouched.
   for (const it of plans) {
@@ -1175,6 +1189,7 @@ function signStyle(it) {
 }
 
 export function signMount(it) {
+  if (it.trimMount) return it.trimMount;
   if (it[6] === 5 && it[0][24]) return it[0][24][0] / 100;
   return it[0][it[6] === 1 || it[6] === 7 ? 20 : 19] || 0;
 }
@@ -1408,7 +1423,7 @@ function raised(B, cx, cz, nx, nz, xc, w, y, h, chars, atlas, layers, gap) {
 }
 
 function bakeForm(B, it, atlas) {
-  const [f, t, hw, h, yB, yT, , , name, , , , , form] = it, nx = f[6], nz = f[7], cx = f[0] + f[8] * t, cz = f[1] + f[9] * t, m = mix(name), y = (yB + yT) / 2, D = (f[20] || 0) + .02;
+  const [f, t, hw, h, yB, yT, , , name, , , , , form] = it, nx = f[6], nz = f[7], cx = f[0] + f[8] * t, cz = f[1] + f[9] * t, m = mix(name), y = (yB + yT) / 2, D = (it.trimMount || f[20] || 0) + .02;
   frameUv(atlas);
   const [bg, ink] = boardOf(m >>> 4), wood = HOMELY.test(name) && (form === 6 || form === 10) ? LOOK.planks[m % LOOK.planks.length] : null;
   const bgC = lin(wood ? wood[0] : bg), inkC = lin(wood ? wood[1] : ink), dark = lin('#26272a'), chars = letters(it), tr = tradeOf(name), icon = tr && '\x07' + tr[1], sub = tr && tr[m & 64 ? 2 : 3];

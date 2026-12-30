@@ -2552,6 +2552,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       yield* add('glass', mats.glass, true);
       if (sliced && built.glass) yield;
       const sp = yield* add('shop', mats.shop, false); if (sp) g.userData.shopGeo = sp.geometry;
+      if (built.shopTrim) g.userData.shopTrim = built.shopTrim;
       if (sliced && sp) yield;
       yield* add('road', mats.road, false);
       if (sliced && built.road) yield;
@@ -2820,6 +2821,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (let i = 0; i < models?.length; i += 3) if (Math.abs(models[i] - tx - 250) < 400 && Math.abs(models[i + 1] - tz - 250) < 400) near.push({ x: models[i], z: models[i + 1], r: models[i + 2] });
     const outsideModel = (x, z) => !near.some(l => inHeroLandmarkExclusion(l, x, z));
     return { plain: q => outsideModel((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2), outsideModel,
+      shopTrim: g.userData.shopTrim, fronts: init?.tables?.[20],
       shop, blds: b, pip: pointInPoly, signFaces: signFaces?.get(k), bldgColors: init?.bldgColors,
       signMountCm: manifest.signMountCm?.[k], maxSigns: shEn ? 1200 : 400, wide: manifest.chunks[k] ? null : [], trackRooms: true, rooms(colors, open, occupants) {
       shop.userData.open = open; // bays that never close, see putRoom in signs.js

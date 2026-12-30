@@ -69,7 +69,7 @@ try {
 
 const build = await nearBuilder(manifest.grid, decodeTerrainOverview(buf(manifest.terrain.overview)), data);
 const byChunk = Object.groupBy(rows, r => r.id.split('/')[0]);
-let triangles = 0, size = 0, fitted = 0;
+let triangles = 0, size = 0, fitted = 0, mounts = 0;
 for (const [chunk, entries] of Object.entries(byChunk)) {
   const [x, z] = chunk.split('_').map(Number), key = [x, z].join(',');
   const tile = buf('chunks/' + manifest.chunks[key].file), dem = buf('chunks/height_' + Math.floor(x / 2) + '_' + Math.floor(z / 2) + '.bin');
@@ -113,6 +113,17 @@ for (const [chunk, entries] of Object.entries(byChunk)) {
       // Tall shops once lost the first row of windows, including every
       // upper window of the two-storey corner house at 관악로14길 42.
       const sill = wall.tops?.[index], roof = wall.top - .9;
+      if (sill && !curtain) {
+        const pos = loaded.shop.pos;
+        for (let v = 0; v < pos.length; v += 12) {
+          if (Math.hypot(pos[v] - p[j], pos[v + 2] - p[j + 1]) > .055 ||
+              Math.hypot(pos[v + 3] - p[k], pos[v + 5] - p[k + 1]) > .055) continue;
+          const trim = loaded.shopTrim?.[v / 3];
+          assert.ok(trim && Math.abs(trim[0] - gc) < .01, e.id + ' shop trim datum');
+          assert.deepEqual(trim.slice(1), [e.frontage, Number(index)], e.id + ' shop trim edge');
+          mounts++;
+        }
+      }
       if (preserved[e.frontage]) checkTrim(e, parts, L, sill ? sill - gc : 0, roof - gc);
       if (curtain) {
         const { pos, uv } = loaded.glass;
@@ -157,6 +168,8 @@ for (const [chunk, entries] of Object.entries(byChunk)) {
   }
   const plain = await run('near'), distant = await run('far');
   for (const k of ['coll', 'shop', 'wall', 'glass', 'road']) assert.deepEqual(loaded[k], plain[k], key + ' ' + k);
+  assert.equal(far.shopTrim, undefined);
+  assert.equal(plain.shopTrim, undefined);
   assert.deepEqual(far.det, distant.det, key + ' distant geometry');
   // Also compare to the original unpatterned cladding. In particular, a
   // stone pier should not receive apartment roof plant or tenant rules.
@@ -169,5 +182,6 @@ for (const [chunk, entries] of Object.entries(byChunk)) {
   triangles += extra;
   for (const [k, a] of Object.entries(loaded.det)) if (ArrayBuffer.isView(a)) size += a.byteLength - plain.det[k].byteLength;
 }
+assert.ok(mounts > 0, 'registered shop fronts');
 assert.ok(fitted >= 7, 'sloped street coverage');
 console.log('snu-station fronts:', fitted, 'fitted elevations,', rows.length, 'buildings,', triangles, 'triangles,', size, 'bytes in the near mesh');

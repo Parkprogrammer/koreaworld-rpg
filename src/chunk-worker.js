@@ -182,6 +182,7 @@ const rect4 = (x, z, a, b, ux, uz) => PROFILE[9].flatMap(([s, t]) => [x + s * a 
 function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip, nbBufs, xw, hd, walls, crossing}, hanHit) {
   const isNear = lod == 'near', noWallDetail = 1e4;
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
+  let shopTrim;
   const dbox = (...a) => box(detB, ...a);
   const yAt=(Y,i,x,z)=>Y[i]??((survey?.apron(x,z,surveyed,ht)??ht(x,z))+Y);
   const ribbon = (P, w, dy, col, det, jFn, off = 0, uvS = .2, u0 = 0) => {
@@ -412,6 +413,10 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
             eq(wallB, base, st - 1.1, PALETTE[7]); eq(wallB, st - 1.1, st, PALETTE[8]);
             for (let f = 1; f < sb; f++) edgeQuad(wallB, f / sb - .18 / L, f / sb + .18 / L, .03, base, st - 1.1, PALETTE[9]);
           } else {
+            // The sign planner reads this same quad. Keep just the wall index
+            // and datum, not another copy of its window frames and ledges.
+            if (detailFacade && dm >>> 20 && TB[20]?.[dm >>> 20]?.[i])
+              (shopTrim ||= {})[shopB.p.length / 3] = [gc, dm >>> 20, i];
             eq(shopB, b0, st, lin(TB[1][fl(rR(mx, mz) * 7)]), undefined, u0 + sb, u0, lightV, 1 + lightV, L / sb / 500);
             const sa = max(1.6 / L, .5 - 6 / L);
             // 지방 벽돌 상가(scripts/patches/regional-walls.mjs r12Rg: 서울 상자 밖, 회청색 rb < −.075, 씨앗 해시 t45Sample(sd,−29,−31) < .6 = 씨앗 비트표 0x6578bc8,
@@ -1005,7 +1010,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
 
   return [{
     tx: ch.tx, tz: ch.tz, lod,
-    wall: pk(wallB), det: pk(detB), glass: pk(glassB), shop: pk(shopB), road,
+    wall: pk(wallB), det: pk(detB), glass: pk(glassB), shop: pk(shopB), shopTrim, road,
     archVeto: nz(veto), archRoof: nz(aroof), trees0Mats, trees1Mats, treeBs, coll: isNear ? coll : null, roadSegs,
   }, transfers];
 }

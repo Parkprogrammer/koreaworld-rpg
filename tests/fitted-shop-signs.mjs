@@ -1,7 +1,7 @@
 // A registered four-storey building whose shop fills nearly two nominal floors.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { planChunkSigns, setSignBrands, setSignFaces, shopFrontInfo } from '../src/signs.js';
+import { planChunkSigns, setSignBrands, setSignFaces, shopFrontInfo, signMount } from '../src/signs.js';
 import { pointInPoly } from '../src/streamer.js';
 
 const { brands, look } = JSON.parse(readFileSync(new URL('../public/data/sign-brands.json', import.meta.url)));
@@ -36,6 +36,19 @@ assert.equal(floor(plan(null, { top: 14.41, flags: { shopHead: 4.75 } })[1]), 4.
 const signFaces = [[2.5, 5, shops[1][4], 2, 0, 1, .6, .72, 4, ['#123456', '#ffffff']]];
 const measured = plan(null, { top: 14.9, signFaces }).find(it => it[6] === 2);
 assert.equal(floor(measured), 3.5, 'four registered storeys below the coping');
+
+// The raised metalwork crosses the final band but not the old one.
+// The lower shop and the apartment floor above it stay in place.
+const y = band - 2, profile = [[.5, .09, y - .1, 5, .2, .18], [.5, .195, y, 5, .025, 0]];
+const trim = { shopTrim: { 0: [2, 288, 4] }, fronts: { 288: { 4: profile } } };
+const mounted = plan([register()], trim);
+assert.ok(Math.abs(signMount(mounted[1]) + .07 - .215) < 1e-8, 'letter backs clear the projecting trim');
+assert.equal(signMount(mounted[0]), 0);
+assert.deepEqual(shopFrontInfo(mounted[1], 2.5, 10), shopFrontInfo(upper, 2.5, 10));
+for (const shopTrim of [{ 4: [2, 288, 4] }, { 0: [2, 288, 1] }, { 0: [3, 288, 4] }]) {
+  assert.equal(signMount(plan([register()], { ...trim, shopTrim })[1]), 0);
+}
+assert.equal(signMount(plan([register()], { ...trim, fronts: { 288: { 4: [[.01, .3, y, .02, .1, 0]] } } })[1]), 0);
 
 // An earlier registration wins even when a later one has the right count.
 for (const colors of [[], [register(4, 3.5)], [register(3)], [register(3), register()]]) {
