@@ -1218,8 +1218,12 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   }
   // 집과 하던 일은 그 몸의 것이다. 몸이 바뀌면 문밖으로 나와, 다음 몸이 남의 집에 남거나 요리 값과 욕구를 대신 받지 않게 한다
   addEventListener('koop:body', () => { if (cur) exit(true); });
+  // Capture runs before the chat input can consume its own numbers and Escape.
+  const editing = el => el?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName);
   addEventListener('keydown', e => {
-    if (!cur || !menuActs || getComputedStyle(menu).visibility === 'hidden') return;
+    if (!cur || !menuActs || e.defaultPrevented || e.repeat || e.isComposing || e.keyCode === 229 ||
+        e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || editing(e.target) || editing(D.activeElement) ||
+        getComputedStyle(menu).visibility === 'hidden') return;
     const n = +e.key; if (n >= 1 && n <= menuActs.length) { e.preventDefault(); e.stopImmediatePropagation(); pickAct(n - 1); }
     else if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeMenu(); }
   }, true);

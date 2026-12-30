@@ -117,6 +117,24 @@ try {
   assert.equal(await page.evaluate(() => h.room.act), null, 'no shortcuts under another window');
   await page.evaluate(() => { window.cover = false; });
   await sleep.waitFor({ state: 'visible' });
+  // Chat receives keys at the input. A capturing shortcut must not pick
+  // the bed action before the chat can consume a number or Escape.
+  await page.evaluate(() => {
+    const chat = document.body.appendChild(document.createElement('input'));
+    chat.id = 'test-chat';
+    chat.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') chat.blur(); };
+    chat.focus();
+  });
+  await page.keyboard.press('1');
+  assert.equal(await page.locator('#test-chat').inputValue(), '1', 'the number goes to chat');
+  await page.keyboard.press('Escape');
+  assert.ok(await sleep.isVisible(), 'closing chat leaves the bed menu open');
+  await page.locator('#test-chat').evaluate(el => el.remove());
+  await page.evaluate(() => {
+    for (const flag of ['repeat', 'isComposing', 'ctrlKey', 'altKey', 'metaKey', 'shiftKey'])
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', code: 'Digit1', [flag]: true }));
+  });
+  assert.equal(await page.evaluate(() => h.room.act), null, 'held, composing and modified keys cannot start sleep');
   await tap('#hm-menu [data-i="0"]');
   assert.equal(await page.evaluate(() => h.room.act?.k), 'sleep');
   await page.waitForFunction(() => !document.body.classList.contains('ui-modal'));
