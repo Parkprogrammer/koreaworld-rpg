@@ -37,7 +37,17 @@ const listOf = data => {
   visit(data);
   return found.length ? found : FALLBACK.flatMap(([region, ...names]) => names.map(name => ({ name, region })));
 };
-const day = () => new Date().toISOString().slice(0, 10);
+// Active quests check for a new day on each tick. Keep the existing
+// UTC save format and only format a date when the day changes.
+let epochDay, date;
+const day = () => {
+  const now = Math.floor(Date.now() / DAY);
+  if (epochDay !== now) {
+    epochDay = now;
+    date = new Date(now * DAY).toISOString().slice(0, 10);
+  }
+  return date;
+};
 const safeRead = () => { try { return JSON.parse(globalThis.localStorage?.getItem(KEY) || 'null'); } catch { return null; } };
 const safeWrite = value => { try { globalThis.localStorage?.setItem(KEY, JSON.stringify(value)); } catch {} };
 const say = (toast, line) => toast?.(line);
@@ -45,12 +55,22 @@ const points = kind => kind === 'family' ? 45 : kind === 'romance' ? 35 : 25;
 const label = kind => ({ meal: '공동 식사', romance: '성인 관계', family: '가족 연쇄' }[kind] || '시군 생활');
 
 export function countyList(data) { return listOf(data); }
-export function createCountyLife({ g, data, toast }) {
+export function createCountyLife({ g, data, toast, onLabel }) {
   const counties = listOf(data);
   let state = safeRead() || { version: 1, day: day(), county: null, kind: null, stage: 'idle', reward: 0, chain: 0, adult: false };
   if (state.version !== 1) state = { version: 1, day: day(), county: null, kind: null, stage: 'idle', reward: 0, chain: 0, adult: false };
   let target = null;
-  const save = () => safeWrite({ ...state, savedAt: Date.now() });
+  const title = () => state.stage === 'idle' ? '시군 생활 시작' : `${state.county}에서 ${label(state.kind)} 진행 중`;
+  let shown;
+  const refresh = () => {
+    if (!onLabel) return;
+    const text = title();
+    if (shown === text) return;
+    shown = text;
+    onLabel(text);
+  };
+  refresh();
+  const save = () => { safeWrite({ ...state, savedAt: Date.now() }); refresh(); };
   const current = () => state.stage === 'idle' ? null : { ...state, target: target && { ...target } };
   const pick = () => {
     const here = clean(g?.region?.name ?? g?.region ?? g?.county ?? g?.district);
@@ -86,6 +106,6 @@ export function createCountyLife({ g, data, toast }) {
     if (state.stage === 'travel') { state.stage = 'meet'; save(); say(toast, `${state.county}에 도착했습니다. 동행 NPC와 상호작용하세요.`); }
     else if (state.stage === 'meet' && dt > 0 && g?.countyLifeAutoMeet) interact();
   };
-  const restore = () => { const saved = safeRead(); if (saved?.version === 1) { state = saved; say(toast, `${state.county || '시군 생활'} 저장본을 복원했습니다.`); return true; } return false; };
-  return { start, interact, step, save, restore, stop() { if (state.stage !== 'idle') { state.stage = 'idle'; save(); } target = null; }, current, counties, label: () => state.stage === 'idle' ? '시군 생활 시작' : `${state.county}에서 ${label(state.kind)} 진행 중`, end() { save(); } };
+  const restore = () => { const saved = safeRead(); if (saved?.version === 1) { state = saved; refresh(); say(toast, `${state.county || '시군 생활'} 저장본을 복원했습니다.`); return true; } return false; };
+  return { start, interact, step, save, restore, stop() { if (state.stage !== 'idle') { state.stage = 'idle'; save(); } target = null; }, current, counties, label: title, end() { save(); } };
 }
