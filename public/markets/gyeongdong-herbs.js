@@ -41,7 +41,7 @@ export function herbs(K) {
     const floor = paving(K, M.meta), list = [];
     for (const q of plan.shapes) { const y = q.over ? K.ground(q.over.x, q.over.z) : K.ground(q.x, q.z); list.push({ ...q, y: y + (q.y || 0), ...(q.to && { to: [q.to[0], y + q.to[1], q.to[2]] }) }); }
     lawn(THREE, M, floor); for (const f of floor) list.push({ s: f.name, x: f.o[0], y: f.o[1], z: f.o[2], k: 2, seen: 260, flat: true });
-    mesh = K.show(draw(THREE, M, list, { name: 'gyeongdong-herb', night: () => nightOf(K.G()), lit: () => open() ? 1 : 0, open }));
+    mesh = K.show(draw(THREE, M, list, { name: 'gyeongdong-herb', night: () => nightOf(K.G()), lit: () => open() ? 1 : 0, open, sky: () => K.G()?.weather }));
     off = holdFloor(K.scene, ours(plan.fronts)); men.set(plan.people.map(p => ({ ...p, y: K.ground(p.x, p.z) })));
   })().catch(e => { if (!dead) console.warn('gyeongdong', e); });
   return {

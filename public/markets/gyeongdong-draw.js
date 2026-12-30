@@ -42,8 +42,8 @@ export function lawn(THREE, M, strips) {
 export const SLOTS = 3000;
 
 /** list: { s: shape, x, y, z, yaw, tint: [r, g, b] linear, pick: herb, k: size, w: stretch along x, to: [x, y, z] for wires, seen: metres, when: 1 only while open, 0 only while closed }[] */
-export function draw(THREE, M, list, { name, night = () => 0, lit = () => 1, open = () => true, day = 0 }) {
-  const all = list.length, n = Math.min(all, SLOTS), places = table(THREE, n, 16), tints = table(THREE, n, 4), order = table(THREE, n, 1, true), m4 = new THREE.Matrix4(), u = { gdNight: { value: 0 }, gdOpen: { value: 1 }, gdDay: { value: .5 }, gdShop: { value: day } };
+export function draw(THREE, M, list, { name, night = () => 0, lit = () => 1, open = () => true, day = 0, sky = () => null }) {
+  const all = list.length, n = Math.min(all, SLOTS), places = table(THREE, n, 16), tints = table(THREE, n, 4), order = table(THREE, n, 1, true), m4 = new THREE.Matrix4(), u = { gdNight: { value: 0 }, gdOpen: { value: 1 }, gdDay: { value: .5 }, gdShop: { value: day }, gdWet: { value: 0 }, gdSnow: { value: 0 } };
   const O = [0, 1, 2].map(a => { let lo = Infinity, hi = -Infinity; for (const q of list) { const v = [q.x, q.y, q.z][a]; lo = Math.min(lo, v); hi = max(hi, v); } return (lo + hi) / 2; });
   const items = list.map((q, i) => {
     const [steps, b] = M.shapes[q.s], k = (q.k || 1), c = Math.cos(q.yaw || 0), s = Math.sin(q.yaw || 0), X = q.x - O[0], Y = q.y - O[1], Z = q.z - O[2], w = q.w || 1;
@@ -63,22 +63,22 @@ export function draw(THREE, M, list, { name, night = () => 0, lit = () => 1, ope
       vec4 gdT=getBatchingColor(getIndirectIndex(gl_DrawID));vColor=vec4(color.rgb*color.rgb,1.);if(mod(floor(gdA/8.),2.)>.5)vColor.rgb*=gdT.rgb;
       if(mod(gdA,8.)==1.){float p=floor(gdT.a+.5);vMapUv+=uv.y<.6?vec2(mod(p,5.)*192.,floor(p/5.)*192.)/1024.:vec2(mod(p,8.)*128.,floor(p/8.)*64.)/1024.;}`);
     sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nif(gdK==5.)gl_Position.z-=.0012*gl_Position.w*min(1.,20./gl_Position.w);');
-    sh.fragmentShader = 'uniform float gdNight,gdOpen,gdDay,gdShop;varying float gdK;\n' + sh.fragmentShader
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nfloat gdQ=mod(gdK+.5,8.)-.5;roughnessFactor=gdK>31.5?.34:gdK>15.5?.58:roughness;')
+    sh.fragmentShader = 'uniform float gdNight,gdOpen,gdDay,gdShop,gdWet,gdSnow;varying float gdK;\n' + sh.fragmentShader
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nfloat gdQ=mod(gdK+.5,8.)-.5;roughnessFactor=gdK>31.5?.34:gdK>15.5?.58:roughness;if(abs(gdK-5.)<.5){roughnessFactor=mix(roughness,.32,gdWet);diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.45*gdWet),vec3(.78,.8,.84),gdSnow*.85);}')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if(gdQ>5.5)totalEmissiveRadiance+=diffuseColor.rgb*mix(gdDay,.05,gdNight);
         else if(gdQ>4.5)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.82,.58)*gdNight*.06;
         else if(gdQ>3.5)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.9,.74)*mix(.45,1.15,gdNight)*gdOpen;
-        else if(gdQ>2.5)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.94,.86)*max(gdNight*.7,gdShop*2.2*gdOpen);
+        else if(gdQ>2.5)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.94,.86)*max(gdNight*.7,gdShop*3.*gdOpen);
         else if(gdQ>1.5)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.5)*gdNight*2.2;
         else totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.86,.66)*(gdQ>.5?max(gdNight*.34,gdShop*2.*gdOpen):max(gdNight*.10,gdShop*gdOpen));`);
   };
-  material.customProgramCacheKey = () => 'gyeongdong-1';
+  material.customProgramCacheKey = () => 'gyeongdong-2';
   const frustum = new THREE.Frustum(), eye = new THREE.Vector3();
   const mesh = Object.assign(new THREE.Mesh(M.geometry, material), {
     name, isBatchedMesh: true, frustumCulled: false, raycast() {}, castShadow: true, receiveShadow: true, _matricesTexture: places, _colorsTexture: tints, _indirectTexture: order,
     _multiDrawStarts: new Int32Array(n), _multiDrawCounts: new Int32Array(n), _multiDrawCount: 0,
-    onBeforeRender: (r, sc, cam) => { u.gdNight.value = night(); u.gdOpen.value = lit(); pick(cam, false); }, onBeforeShadow: (r, o, cam, light) => pick(light, true),
+    onBeforeRender: (r, sc, cam) => { u.gdNight.value = night(); u.gdOpen.value = lit(); const w = sky(); u.gdWet.value = Math.min(1, w?.groundWet || 0); u.gdSnow.value = Math.min(1, w?.lying || 0); pick(cam, false); }, onBeforeShadow: (r, o, cam, light) => pick(light, true),
   });
   mesh.position.set(...O);
   const size = M.geometry.index.array.BYTES_PER_ELEMENT;
