@@ -43,10 +43,12 @@ export function arrive(g, id, name, at, shop) {
   let moving = false, left = false;
   // Ground can arrive several frames before a regional activity. An
   // early press explains the wait. It is never queued against a ticket.
+  const sight = id === 'pedalo' || id === 'picnic' || id === 'seoulham';
   const regional = id && !shop && !['swim', 'picnic', 'pedalo', 'naro'].includes(id);
   let until = regional ? performance.now() + 15000 : 0;
   function preparing() {
     if (!until || !trip.close() || performance.now() >= until || distance(st.pos, start) > 1) return false;
+    if (sight) return !g.scene?.userData?.sights?.destination?.(id);
     const site = g.visit?.get(id);
     return !site || site.on === false;
   }
@@ -88,7 +90,7 @@ export function arrive(g, id, name, at, shop) {
       const direct = !shop && out.find(o => o.quick && (!o.placeId || o.placeId === id) && o.d <= o.r);
       if (direct && trip.close()) { until = 0; return direct; }
       const dest = () => shop ? shop.entry() : id === 'swim' ? g.swim?.on ? null : { x: -3920, z: 4124, r: 2, label: tr('물가에서 수영 시작') }
-        : id === 'pedalo' || id === 'picnic' ? g.scene?.userData?.sights?.destination?.(id)
+        : sight ? g.scene?.userData?.sights?.destination?.(id)
         : g.visit?.get(id)?.destination?.();
       const target = dest();
       const d = valid(target) ? distance(st.pos, target) : Infinity;
@@ -105,9 +107,10 @@ export function arrive(g, id, name, at, shop) {
       }
       if (local) return local;
       if (!valid(target) || distance(start, target) > 650) return;
+      if (target.walkOnly && d <= target.r) return clear();
       if (d <= target.r) return !shop && out.find(o => o.d <= o.r && (o.label === target.label || o.placeId === id));
       trip.waypoint = { x: target.x, z: target.z, kind: 'pin' };
-      if (!g.teleport || !target.label || d < 1 || left) return;
+      if (target.walkOnly || !g.teleport || !target.label || d < 1 || left) return;
       // A press moves to the actual entrance. Payment and play still
       // require the live action at the new location.
       const shown = { x: target.x, z: target.z, label: target.label };

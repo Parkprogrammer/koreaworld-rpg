@@ -49,10 +49,13 @@ export function create(ctx) {
     const won = fare(age()), day = today(); if (won && !await ctx.pay(won, null, null, () => !dead && !allowed())) return; if (dead) return; paid = day; const s = ctx.save('seoulham'); s.day = day; bar(); ctx.cue('note', .3);
     ctx.say('⚓ 표를 샀어요. 다리를 건너 호위함 갑판을 둘러보세요. 길이 102 m, 30년 동안 바다를 지킨 배예요.'); if (!s.first) { s.first = 1; ctx.xp(20, '서울함 갑판에 오르기'); } ctx.keep();
   }
-  const desk = { kind: 'sight', x: foot[0], z: foot[1], r: 4.5, icon: '⚓', run: ticket };
+  const [x, z] = spot(FRIGATE, 3, QUAY[0]);
+  const deck = { x, z, r: 2, walkOnly: true };
+  const desk = { kind: 'sight', placeId: 'seoulham', x: foot[0], z: foot[1], r: 4.5, icon: '⚓', run: ticket };
   paid = ctx.save('seoulham').day || ''; open = openAt(...now()); place();
   return {
     animate: true,
+    destination: () => allowed() ? deck : desk,
     near(x, z, list) { const d = hypot(x - foot[0], z - foot[1]); if (allowed() || !ctx.foot || d > desk.r) return; desk.d = d; const won = fare(age()); desk.label = ctx.tr(open ? '서울함 관람 ({n}원)' : '서울함 관람 안내', { n: won.toLocaleString('en-US') }); desk.name = ctx.tr('서울함공원'); list.push(desk); },
     tick() {
       const P = ctx.G().st?.pos; if (P && mesh) { const d = hypot(P.x - ORG[0], P.z - ORG[1]); fine = d < (fine ? FINE + 20 : FINE); mesh.geometry.setDrawRange(...(fine ? run.full : run.coarse)); }

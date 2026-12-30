@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { hanGround } from '../scripts/lib/han-ground.mjs';
 import { createSolids } from '../public/traffic-ext/moving-solids.js';
+import { THINGS, goThing } from '../public/ui/things-to-do.js';
 import * as M from '../public/sights/seoulham-ships.js';
 import { create, closedOn, hours, openAt, fare } from '../public/sights/seoulham.js';
 
@@ -35,8 +36,29 @@ const walk = pts => {
 };
 const F = (a, b) => spot(M.FRIGATE, a, b), way = [F(M.QUAY[1] + 2, M.QUAY[0]), F(3, M.QUAY[0]), F(-4.2, -36), F(-4.2, -25.8)], top = [...way, F(-3.3, -25.4), F(-3.3, 16.6), F(-3.2, 24)];
 let q = walk(way); assert.ok(Math.hypot(q.x - way[0][0], q.z - way[0][1]) < 4, 'the way is shut without a ticket');
-const list = []; s.near(pos.x, pos.z, list); assert.equal(list.length, 1); assert.match(list[0].label, /3,000/); await list[0].run(); assert.equal(paid, 3000); assert.equal(won, 2000);
+// Travel through the phone. The old pin landed 58 m from a 4.5 m entrance.
+const [title, , [pin]] = THINGS.flatMap(([, rows]) => rows).find(([name]) => name === '서울함 갑판 관람');
+const game = globalThis.__game;
+game.scene = scene;
+game.ensureSearch = async () => ({ visit([,,, x, z]) { pos.set(x, 0, z); } });
+assert.ok(await goThing(game, title, pin));
+const list = []; s.near(pos.x, pos.z, list);
+const gap = Math.hypot(pos.x - way[0][0], pos.z - way[0][1]);
+assert.equal(list.length, 1, `phone to gangway: ${gap.toFixed(2)} m`);
+assert.ok(!wet(pos.x, pos.z) && gap < .25, 'begin the tested walk on land');
+const trip = game.st.activityTrip, earlier = trip.select([]);
+assert.match(earlier.label, /준비/);
+assert.equal(paid, 0);
+scene.userData.sights = { destination: id => id === 'seoulham' ? s.destination() : null };
+assert.equal(trip.select([{ kind: 'ride', d: 0, r: 4 }, ...list]), list[0]);
+assert.match(list[0].label, /3,000/); await list[0].run(); assert.equal(paid, 3000); assert.equal(won, 2000);
 list.length = 0; s.near(pos.x, pos.z, list); assert.equal(list.length, 0, 'a ticket is bought once');
+assert.ok(!trip.select([])); assert.ok(trip.waypoint, 'walk to the quarterdeck after paying');
+const landing = trip.waypoint;
+assert.ok(Math.hypot(landing.x - way[1][0], landing.z - way[1][1]) < .25);
+const start = pos.clone(); pos.set(landing.x, 0, landing.z);
+assert.ok(!trip.select([])); assert.ok(!game.st.activityTrip, 'do not lead visitors back to the gangway');
+pos.copy(start);
 q = walk(way.slice(0, 2)); assert.ok(Math.abs(q.y - M.WATER - M.deckAt(-42)) < .15, `on the quarterdeck: ${q.y - M.WATER}`);
 q = walk(way); assert.ok(Math.abs(q.y - M.WATER - M.UPPER) < .1, `up the stair: ${q.y - M.WATER}`);
 // closes at six: the rope is back for whoever comes later, nobody is pushed off
