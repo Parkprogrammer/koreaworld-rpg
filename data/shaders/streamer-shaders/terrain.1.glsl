@@ -627,7 +627,9 @@ if(sandK>.001){
       float a=trN(p),b=trN(q),e=.3;
       vec2 lump=vec2(a-trN(p+vec2(e,0.)),a-trN(p+vec2(0.,e)))+.45*vec2(b-trN(q+vec2(e,0.)),b-trN(q+vec2(0.,e)));
       float walked=.22+.78*used;
-      sandSlope=lump*2.1*walked*close;
+      // Trodden sand has shallow ridges, not steep rock facets. Keep a
+      // little grain under the foot even where footprints overlap.
+      sandSlope=lump*.92*walked*close;
       col*=1.+(a*.6+b*.4-.5)*.38*walked*close;
       // Hollows left by feet: soft bowls about a foot long that overlap, in two sizes. Loose dry sand keeps no sharp print.
       float deep=0.;
@@ -640,10 +642,10 @@ if(sandK>.001){
           g=vec2(co*g.x+si*g.y,(co*g.y-si*g.x)*1.5);
           float r=clamp(1.-dot(g,g)*(2.4+1.6*n),0.,1.),h=r*r*S(.75-.7*used,1.,n+.25);
           deep+=h;vec2 dh=g*vec2(1.,1.5)*r*step(.001,h)*h/max(r*r,.001);
-          sandSlope-=vec2(co*dh.x-si*dh.y,si*dh.x+co*dh.y)*.75*close;
+          sandSlope-=vec2(co*dh.x-si*dh.y,si*dh.x+co*dh.y)*.44*close;
         }
       }
-      col*=1.-.17*min(deep,1.4)*close;
+      col*=1.-.115*min(deep,1.4)*close;
       // Ripples of the wind, 12 cm apart
       float calm=(1.-used)*S(7.,14.,inland)*S(.4,.6,dune),wave=l.x*21.+l.y*47.+9.*trN(r03(l,.6,1024.)),rip=1.-S(.02,.06,px);
       sandSlope+=vec2(.41,.91)*cos(wave)*.16*calm*rip;
@@ -684,15 +686,20 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
   }
   if(sandy>.001&&d<20.){
     float s=fract(beat),reach=(1.2+5.*surge)*(.75+.5*trN(r03(l,.031,1024.)+floor(beat)*7.3));
-    float run=reach*S(0.,.24,s)*(1.-S(.22,1.,s))+.5*(trN(r03(l,.42,1024.)+floor(beat)*3.1)-.5);
-    float edge=d+run-.4*reach,soft=.12+.7*spread;
+    // Keep the fingers of the run-up attached to the beach as the next
+    // line arrives. The wet front rounds off into a thin contact edge.
+    float tongue=trN(r03(l,2.7,1024.));
+    float run=reach*S(0.,.24,s)*(1.-S(.22,1.,s))+.74*(trN(r03(l,.62,1024.)+2.4)-.5);
+    run+=.17*(tongue-.5)*(1.-S(.08,.34,foot));
+    float edge=d+run-.4*reach,soft=.055+.65*spread;
     float film=S(-soft,soft,edge);
-    late=(1.-S(.05,.3+spread,abs(edge-.12)))*(.4+.6*S(.3,.6,trN(r03(l,2.7,1024.))))*(1.-.7*S(.35,1.,s));
+    late=(1.-S(.055,.32+spread,abs(edge-.105)))*(.64+.36*tongue)*(1.-.58*S(.32,1.,s));
     cover=mix(wM,film,sandy);
     // The strip that the last waves reached stays dark until it dries.
     float damp=(1.-S(.55*reach,.8*reach+1.2,-d))*sandy;
     tL=mix(tL,beach,sandy*S(0.,.1,w0));
-    tL*=1.-.42*damp*(1.-.5*film);
+    float contact=(1.-S(.01,.074+spread,abs(edge+.035)))*(1.-S(.07,.32,foot));
+    tL*=(1.-.49*damp*(1.-.5*film))*(1.-.35*contact*sandy);
     seaWet=.8*damp*(1.-film);
     beach*=1.-.2*damp;
   }
@@ -769,23 +776,28 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
     float at=beat+d/(11.+.06*d),s=fract(at),line=floor(at);
     float where=trN(r03(l,.021,1024.)+line*17.3),fine=1.-S(.12,.6,foot);
     float zone=max(surge*(12.+44.*where),.5),broken=(1.-S(.55*zone,zone,d))*S(-1.,2.,d);
-    float body=(1.-S(.0,.32+.3*where,s))*S(0.,.03,s);
+    // The leading edge breaks up first. As the wash drains, the same
+    // two noise fields leave thin, interconnected strands further back.
     float lace=0.;
     if(broken>.001||late>.001||surge*(1.-sandy)>.01){
-      vec2 q=r03(l,1.3,1024.),q2=r03(l,4.1,1024.);
+      vec2 q=r03(l,1.55,1024.),q2=r03(l,5.3,1024.);
       float a=abs(2.*trN(q+vec2(uTime*.05,0.))-1.),b=abs(2.*trN(q2-vec2(0.,uTime*.08))-1.);
-      lace=mix(.5,1.-(.6*a+.4*b),fine);
-      grain=mix(.5,trN(q*.8+vec2(4.,line*3.))*.6+b*.4,fine);
+      lace=mix(.5,1.-(.58*a+.42*b),fine);
+      if(foot<.13)grain=mix(.5,trN(r03(l,12.4,1024.)+vec2(4.,uTime*.27)),1.-S(.022,.13,foot));
     }
-    float amount=broken*(.95*body+.2*(1.-s));
-    foam=mix(amount*.75,S(1.-amount*1.15,1.35-amount*1.05,lace+.12),fine)*sandy*S(.02,.1,surge);
+    float advance=s+(.086*(lace-.58)+.031*(grain-.5))*S(0.,.07,s);
+    float body=(1.-S(.045,.29+.24*where,advance))*S(0.,.046,advance);
+    float amount=broken*(.8*body+.21*(1.-s)*S(0.,.06,s));
+    float froth=S(.83-.49*amount,1.03-.46*amount,lace+.37*(grain-.5));
+    float wash=(.26*amount+.79*froth)*S(.008,.34,amount)*(.72+.19*body+.12*grain);
+    foam=mix(amount*.66,wash,fine)*sandy*S(.02,.1,surge);
     // The face of the wave before it breaks is steep: dark green, with light through its top.
     float face=S(.5,.93,s)*(1.-S(.96,1.,s))*(1.-.75*S(.3,2.,foot))*sandy*surge*S(4.,14.,d)*(1.-S(.9*zone+12.,1.3*zone+30.,d));
     sea=mix(sea,water*vec3(.62,.86,.8),.75*face);
     // Rocks and cliffs: white water that swells and sinks.
     float pulse=.5+.5*sin(uTime*.82+shift*5.),rock=surge*(1.-sandy)*(1.-S(1.5,6.+7.*pulse,d))*(1.-S(1.5,2.5,vTrW.y));
     foam=max(foam,mix(rock*.6,S(1.-rock*1.1,1.3-rock,lace+.1),fine)*S(.12,.3,seaS.y));
-    foam=max(foam,.8*late*sandy*cover);
+    foam=max(foam,late*sandy*cover);
   }
   // A thin seam of foam runs along the edge of the tide where there is surf. On slopes of 1 in 500 two centimetres of height are ten metres of ground.
   foam*=1.-.8*flatK*(1.-S(.0,1.2,-overM));
@@ -793,15 +805,15 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
   // A few whitecaps where the wind is stronger.
   if(d>60.&&f2>.001&&seaS.y>.3)foam=max(foam,.7*S(.8,.95,lift)*S(.62,.8,gust)*f2*seaS.y);
   foam=clamp(foam,0.,1.);
-  sea=mix(sea,vec3(.8,.83,.82)*(.7+.42*grain),foam);
+  sea=mix(sea,vec3(.71,.786,.84)*(.61+.6*grain),foam);
   // The last film of water over the sand is thin and clear.
   float thin=sandy*(1.-S(-1.5,3.5,d));
-  sea=mix(sea,mix(tL,skyC,min(fres*1.5,.6)),thin*(1.-foam)*.75);
+  sea=mix(sea,mix(tL,skyC,min(fres*1.17,.46)),thin*(1.-foam)*.75);
   tL=mix(tL,sea,seaK*cover);
   wFo=mix(wFo,uNight*uNight*uNight*(vec3(.05,.055,.06)*foam+(1.-foam)*min(fres,.6)*(uSkyTint*.95+vec3(.01,.008,.006)))*cover,seaK);
   wM=mix(wM,cover,seaK);
   wX=mix(wX,slope.x*(1.-.7*foam),seaK);wZ=mix(wZ,slope.y*(1.-.7*foam),seaK);wD*=1.-seaK;
-  seaRough=mix(.13+.24*lost,.85,foam);
+  seaRough=mix(.13+.24*lost+.095*thin,.85,foam);
 }
 /* /sea */
 /* paddy */
