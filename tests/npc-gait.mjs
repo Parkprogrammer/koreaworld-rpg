@@ -201,6 +201,34 @@ for (const solo of [false,true]) {
       props.props(all,false,t+=2);
       assert.ok(!a.soloCanopy && !umbrella.count);
     }
+    // A crossing ends the reach, not the need for headroom. The
+    // walkers are still side by side until their paths separate.
+    for (const side of [-1,1]) {
+      const a={x:0,y:0,z:0,hM:1.64,gaitMode:1,p:.17,yaw:0,_cid:'cr:20',npc:{uuid:'first',age:29}};
+      const b={...a,x:.8*side,z:.08,hM:1.75,_cid:'cr:100',npc:{uuid:'second',age:30}};
+      a._cp=b; b._cp=a;
+      a._wt=b._wt={a,b,na:a.npc,nb:b.npc,ua:a.npc.uuid,ub:b.npc.uuid};
+      let top;
+      for (let i=0;i<132;i++) {
+        b.wet=true; b.xg=i>=54;
+        if (i===99) { a._cp=b._cp=null; a._wt=b._wt=null; }
+        a.p=(a.p+1/30)%1;
+        props.props([a,b],true,i/30);
+        umbrella.getMatrixAt(0,matrix);
+        const next=new THREE.Vector3().setFromMatrixPosition(matrix);
+        if (top) assert.ok(next.distanceTo(top)<.11,'keep the same grip on separation');
+        top=next;
+        if (b._cp && Math.hypot(top.x-b.x,top.z-b.z)<.75)
+          assert.ok(top.y-.322>b.hM+.06,'raise the rim clear of the taller walker');
+        if (i===92) assert.ok(a.soloCanopy && b.wet && !a.passGrip);
+      }
+      assert.ok(top.y<a.hM+.46,'lower the umbrella again after separation');
+      a._cp=b; b._cp=a;
+      a._wt=b._wt={a,b,na:a.npc,nb:b.npc,ua:a.npc.uuid,ub:b.npc.uuid};
+      b.npc={...b.npc};
+      for (let i=132;i<=147;i++) props.props([a,b],true,i/30);
+      assert.ok(a.soloCanopy.y<a.hM+.46,'a new person in a reused slot is not the companion');
+    }
     // Bag-capable rigs keep the right arm low, even with no visible
     // bag. Someone to the left can still join under the same umbrella.
     for (const item of [{carry:{w:.1}}, {bagHand:true}]) {

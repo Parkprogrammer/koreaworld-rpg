@@ -63,17 +63,39 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
   if (!t && !shared) { a.passGrip = null; g.solo = true; }
 }
 
+// The rim sits 32 cm below the umbrella's reference point. A taller
+// companion can be under it before the reach, or still there when a
+// crossing ends the gesture. Leave room for hair and the walking bob.
+function clearRim(a,g,b,dt) {
+  const prev = a.rimLift || 0;
+  let rise = 0;
+  if (b && a.gaitMode === 1 && b.gaitMode === 1 &&
+      !a.sharedCanopy && !b.sit && !b.ab && !(b.kdT > 0) && Math.abs(a.y-b.y) < .15) {
+    const gap = (b._gy ?? b.y) + (b.hM || 1.6) + .415 - g.y;
+    if (gap > 0) {
+      const near = (1.03 - hypot(g.x-b.x,g.z-b.z)) * 4;
+      if (near > 0) rise = min(.24,gap) * min(1,near);
+    }
+  }
+  a.rimLift = min(prev + dt*1.3,max(prev - dt*.94,rise));
+  g.y += a.rimLift;
+}
+
 // Only companions already walking side by side can share a single
 // umbrella. The social clock binds this walk to both original people.
 const beside = a => a.gaitMode === 1 && a.npc?.age >= 19 && (!a._cid || a._cid.startsWith('cr:')) && !a.xg &&
   !a._crossWalk && !a.sit && !a.st && !a.ab && !(a.kdT > 0) && !a.re &&
   !a.hH && !a.hih && !a.strl && !a.trl && !a.sharedCanopy && !a._dog;
-function shelter(a, share, cy, sy) {
+function walkingPeer(a) {
   const b = a._cp, w = a._wt;
   if (!w || w !== b._wt || b._cp !== a ||
       !(w.a === a && w.b === b || w.a === b && w.b === a) ||
-      w.a.npc !== w.na || w.b.npc !== w.nb || !w.na || !w.nb || w.ua !== w.na.uuid || w.ub !== w.nb.uuid ||
-      !beside(a) || !beside(b) || a.sbg || a.smk || a.snack || a.goods || a.activity === 'dog_walk' ||
+      w.a.npc !== w.na || w.b.npc !== w.nb || !w.na || !w.nb || w.ua !== w.na.uuid || w.ub !== w.nb.uuid) return;
+  return b;
+}
+function shelter(a, b, share, cy, sy) {
+  const w = a._wt;
+  if (!beside(a) || !beside(b) || a.sbg || a.smk || a.snack || a.goods || a.activity === 'dog_walk' ||
       b.soloCanopy || b.liftGrip || b.passGrip || (hs(b._cid || b.npc.uuid) >>> 5) % 100 < share ||
       !(Math.abs(a.y - b.y) < .15) || Math.cos(b.yaw - a.yaw) < .86) return;
   const dx = b.x - a.x, dz = b.z - a.z, x = cy*dx - sy*dz, z = sy*dx + cy*dz;
@@ -1109,8 +1131,9 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (ns < 8 && a._cid?.startsWith('sn:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw + PI).setPosition(a.x + sy * 1.1, a.y, a.z + cy * 1.1); pr.sm.setMatrixAt(ns, m4); pr.sm.setColorAt(ns++, col.setHex(0xf8fafc)); }
         const sun = !rain && ps && !a.strl && !a.trl && !a.sit && !a.stall && (q >>> 3) % 100 < PS.p; // 양산 (K.psol, 추정)
         if (a.passGrip && (a.coverOwner !== q || bT < a.coverAt)) a.passGrip = null;
-        const companion = rain && a._cp && ub < 100 && (q >>> 5) % 100 < ub && nu < 96 &&
-          (a.passGrip || solo && !(a.coverPhase > 0)) && shelter(a, ub, cy, sy);
+        const peer = rain && a._cp && walkingPeer(a);
+        const companion = peer && ub < 100 && (q >>> 5) % 100 < ub && nu < 96 &&
+          (a.passGrip || solo && !(a.coverPhase > 0)) && shelter(a, peer, ub, cy, sy);
         const shared = companion || rain && a.sharedCanopy?.weight > 0 && a.sharedCanopy;
         const underAwning = a.stall && a._cid === a.stall;
         const underRoof = rain && underBusRoof(a, scene.userData?.xsS);
@@ -1146,6 +1169,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           grip.z = a.z - sy * side + cy * forward;
           grip.y = (a._gy ?? a.y) + h + sit * ((a.st?.seatHeight ?? .462) - h * .52) + .77 + (beat[1]-.38)*span;
           m4.makeRotationY(a.yaw);
+          const elapsed = retained ? bT-a.coverAt : 1;
           a.coverAt=bT; a.coverOwner=q;
           a.coverPhase=open && !(t>0) ? -(q&7)*.043 : t;
           if (open) a.shade=sun;
@@ -1178,6 +1202,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
             continue;
           }
           if (a.passGrip) { passUmbrella(a,grip,shared,side,forward,cy,sy,h,bT,m4); if (a._av) (grip.lean ||= [0,1,0]).splice(0,3,m4.elements[4],m4.elements[5],m4.elements[6]); }
+          if (peer || a.rimLift) clearRim(a,grip,!(t>0) && peer,elapsed);
           m4.setPosition(grip.x+.77*m4.elements[4],grip.y+.77*(m4.elements[5]-1),grip.z+.77*m4.elements[6]);
           // Lower the companion's shielding arm only once the cloth
           // actually covers them. npc.js checks for rain each frame.
