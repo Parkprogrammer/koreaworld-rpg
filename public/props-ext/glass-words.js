@@ -77,7 +77,7 @@ export function* glassWords(geometry, shops, px, pz, write, { night = 0, rate = 
     const own = wallAt?.(x + rx * width * bays / 2, z + rz * width * bays / 2, nx, nz);
     for (const s of near) {
       const dx = s[0] - x, dz = s[1] - z, t = dx * rx + dz * rz, i = Math.floor(t / width), bay = first + i * dir;
-      if (i < 0 || i >= bays || done.has(i) || Math.abs(dx * nx + dz * nz) > 1.2 || s[5] * nx + s[6] * nz < .9) continue;
+      if (i < 0 || i >= bays || done.has(i) || own?.[i]?.win === 'solid' || Math.abs(dx * nx + dz * nz) > 1.2 || s[5] * nx + s[6] * nz < .9) continue;
       done.add(i);
       const g = garages.on && geometry.userData?.garage?.get(bayKey(f, i));
       if (g) {

@@ -3,6 +3,7 @@
 import { followNearby } from '../lib/nearby.js';
 import { inSeoul } from './road-furniture-core.js';
 import { streetWalls } from './street-areas.js';
+import { dropTurn, nextTurn } from '../lib/build-turn.js';
 
 // 옥상 광고판(seoul-rooftop-sign, rooftop-props 슬롯 19, 위치 자체가 절차적 추정) 판면 글자: 그 건물 주변 25m 안 실제 상가 간판 상호 하나(입주 상호라는 근거 없음, 추정)
 //   상호가 없는 판은 빈 광고판에 흔한 안내 문구, 노을 그림판은 그림만. 판면(glb): 로컬 z = 0.49, x ±4.58, y 1.79~5.55.
@@ -63,11 +64,11 @@ export function createAptNumbers({ atlas, line, legendMesh }, scene, heightAt) {
       if (k == key) return;
       key = k;
       // 글자 만들기는 프레임마다 4 ms씩(rAF), 다 되면 옛 메시와 바꾼다(한 프레임에 몰면 10 ms 넘게 걸렸다)
-      const g = build(near); globalThis.cancelAnimationFrame?.(raf);
-      const run = () => { const t0 = performance.now(); let r; do r = g.next(); while (!r.done && performance.now() - t0 < 4); raf = r.done ? 0 : requestAnimationFrame(run); };
+      const g = build(near); dropTurn(raf);
+      const run = () => { const t0 = performance.now(); let r; do r = g.next(); while (!r.done && performance.now() - t0 < 4); raf = r.done ? 0 : nextTurn(run); };
       if (typeof requestAnimationFrame === 'function') run(); else for (const _ of g);
     },
-    dispose() { globalThis.cancelAnimationFrame?.(raf); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; D = []; },
+    dispose() { dropTurn(raf); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; D = []; },
   };
   function* build(near) {
     const P = [], U = [], I = [];
@@ -334,12 +335,12 @@ export function createTowerNames(deps, scene, heightAt) {
   }, 1000);
   // 소품 재배치 한 번에 다섯 모듈을 다 돌리면 한 프레임이 길어지므로 한 프레임에 하나씩 차례로 돌린다
   let q = [], raf = 0;
-  const step = () => { raf = 0; const f = q.shift(); if (dead) return; f?.(); if (q.length) raf = requestAnimationFrame(step); };
+  const step = () => { raf = 0; const f = q.shift(); if (dead) return; f?.(); if (q.length) raf = nextTurn(step); };
   return { get busy() { return !!(raf || a.busy || bb?.busy); }, update(px, pz) {
     a.update(px, pz);
     q = [() => pw?.update(px, pz), () => bb?.update(px, pz), () => rw?.update(px, pz), () => ks?.update(px, pz), () => ex?.update(px, pz), () => rs?.update(px, pz), () => hb?.update(px, pz), () => ss?.update(px, pz), () => lg?.update(px, pz), () => pe?.update(px, pz), () => me?.update(px, pz)];
-    if (!raf) raf = requestAnimationFrame(step);
-  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; nat?.dispose(); sgt?.dispose(); pzs?.dispose(); prk?.dispose(); cgl?.dispose(); cgs?.dispose(); sbs?.dispose(); rcy?.dispose(); stw?.dispose(); stc?.dispose(); bmp?.dispose(); sfl?.dispose(); a.dispose(); sh?.dispose(); sst?.dispose(); bus?.dispose(); bch?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); rpf?.dispose(); mp?.dispose(); hs?.dispose(); fls?.dispose(); nt?.dispose(); scl?.dispose(); ens?.dispose(); pst?.dispose(); flv?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); fr?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); egt?.dispose(); mal?.dispose(); leaveParks(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bdp?.dispose(); bnb?.dispose(); wst?.dispose(); tst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); stt?.dispose(); vdl?.dispose(); clearInterval(rfTick); rf?.dispose(); scene.userData.trainsApi = null; } };
+    if (!raf) raf = nextTurn(step);
+  }, dispose() { dropTurn(raf); q = []; dead = 1; nat?.dispose(); sgt?.dispose(); pzs?.dispose(); prk?.dispose(); cgl?.dispose(); cgs?.dispose(); sbs?.dispose(); rcy?.dispose(); stw?.dispose(); stc?.dispose(); bmp?.dispose(); sfl?.dispose(); a.dispose(); sh?.dispose(); sst?.dispose(); bus?.dispose(); bch?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); rpf?.dispose(); mp?.dispose(); hs?.dispose(); fls?.dispose(); nt?.dispose(); scl?.dispose(); ens?.dispose(); pst?.dispose(); flv?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); fr?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); egt?.dispose(); mal?.dispose(); leaveParks(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bdp?.dispose(); bnb?.dispose(); wst?.dispose(); tst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); stt?.dispose(); vdl?.dispose(); clearInterval(rfTick); rf?.dispose(); scene.userData.trainsApi = null; } };
 }
 // is the wall behind a tower name solid at the letters' bottom edge (1.2 m in, at the middle and both ends of the line)?
 export const wallSolid = (coll, cx, cz, nx, nz, d, hw, yb) => [0, -.6, .6].every(f => !!coll.push({ x: cx + nx * (d - 1.2) - nz * hw * f, z: cz + nz * (d - 1.2) + nx * hw * f }, .05, yb));
@@ -368,11 +369,11 @@ function towerNames({ atlas, line, legendMesh }, scene, heightAt) {
       key = k;
       const n = own.rows(px, pz, 900).length; own.want(px, pz, 900)?.then(() => { if (own.rows(px, pz, 900).length > n) key = ''; });
       // 글자 만들기는 프레임마다 4 ms씩(rAF), 다 되면 옛 메시와 바꾼다
-      const g = build(px, pz); cancelAnimationFrame(raf);
-      const run = () => { const t0 = performance.now(); let r; do r = g.next(); while (!r.done && performance.now() - t0 < 4); raf = r.done ? 0 : requestAnimationFrame(run); };
+      const g = build(px, pz); dropTurn(raf);
+      const run = () => { const t0 = performance.now(); let r; do r = g.next(); while (!r.done && performance.now() - t0 < 4); raf = r.done ? 0 : nextTurn(run); };
       run();
     },
-    dispose() { cancelAnimationFrame(raf); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; D = []; },
+    dispose() { dropTurn(raf); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; D = []; },
   };
   function* build(px, pz) {
       const P = [], U = [], I = [], dark = [];

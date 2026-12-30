@@ -27,6 +27,7 @@ import { shopEntry } from '../lib/shop-entries.js';
 import { doorSteps } from './shop-steps.js';
 import { createShopClock } from './shop-clock.js';
 import { gwanakEntrance, gwanakWall } from './gwanak-steps.js';
+import { dropTurn, nextTurn } from '../lib/build-turn.js';
 
 export const RANGE = 46, HEIGHT = 4.2, MAX = 9000;
 const STEP = 6, SHUT_DAY = .05, CLOSE = 26, LOBBY = .72;
@@ -555,7 +556,7 @@ export function createShopFrames({ THREE }, scene) {
     stats.longest = Math.max(stats.longest, performance.now() - t0);
   }
   stats.tick = tick;
-  const loop = () => { if (dead) return; raf = requestAnimationFrame(loop); tick(); };
-  if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop);
-  return { tick, dispose() { dead = true; listeners.delete(clearSills); cancelAnimationFrame?.(raf); entrance.show(null); set.dispose(); } };
+  const loop = () => { if (dead) return; raf = nextTurn(loop); tick(); };
+  if (typeof requestAnimationFrame === 'function') raf = nextTurn(loop);
+  return { tick, dispose() { dead = true; listeners.delete(clearSills); dropTurn(raf); entrance.show(null); set.dispose(); } };
 }

@@ -20,6 +20,7 @@ import { KINDS } from './storefront-kit.js';
 import { lodges } from './motels.js';
 import { shopBand } from '../lib/shop-entries.js';
 import { bandsOf, glassNames, glassRows, kindOf, tradeAt, windowRows, windowWords } from './window-words.js';
+import { dropTurn, nextTurn } from '../lib/build-turn.js';
 
 const RANGE = 300, WINDOWS = 180, TRADES = 130, BUSY = 45, FLOOR = 3.6, GROUND = 4.2, TOP = 8, GAP = .3;
 const TENANT = /(의원|병원|한의원|치과|외과|내과|안과|피부과|산부인과|이비인후과|비뇨기과|소아과|소아청소년과|정신건강의학과|정형외과|신경외과|통증의학과|재활의학과|가정의학과|학원|교습소|어학원|스터디카페|헤어|미용실|에스테틱|네일|필라테스|요가|피트니스|헬스|센터|법무사|세무사|노무사|공인중개사|사무소|노래방|노래연습장|당구장|만화카페|PC방|피씨방)/;
@@ -206,21 +207,25 @@ export function layout(wall, height, tenants, taken, open = () => true, step = 0
   return out;
 }
 
-// Only sash bays change the glass lettering. Remember the walls actually
-// queried by glassWords, including misses while a street is still loading.
+// A solid wall rules out a shop sign. A sash window carries a paper menu.
+// Track just those bays for each wall queried, even while a street is still loading.
 // Recheck them once per catalogue change, never on ordinary drawing frames.
 function glassReader() {
-  const seen = [], papers = bays => bays?.reduce((s, b, i) => (b?.win || KINDS[b?.k]?.win) === 'sash' ? s + i + ',' : s, '') || '';
+  const seen = [];
+  const marks = bays => bays?.reduce((s, b, i) => {
+    if (b?.win === 'solid') return s + 'b' + i + ',';
+    return (b?.win || KINDS[b?.k]?.win) === 'sash' ? s + i + ',' : s;
+  }, '') || '';
   let token = globalThis.__storefronts?.wallSet;
   function wallAt(x, z, nx, nz) {
     const bays = globalThis.__storefronts?.wallAt?.(x, z, nx, nz);
-    seen.push([x, z, nx, nz, papers(bays)]);
+    seen.push([x, z, nx, nz, marks(bays)]);
     return bays;
   }
   function current() {
     const fronts = globalThis.__storefronts;
     if (token === fronts?.wallSet) return true;
-    for (const [x, z, nx, nz, before] of seen) if (papers(fronts?.wallAt?.(x, z, nx, nz)) !== before) return false;
+    for (const [x, z, nx, nz, before] of seen) if (marks(fronts?.wallAt?.(x, z, nx, nz)) !== before) return false;
     token = fronts?.wallSet;
     return true;
   }
@@ -510,7 +515,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       else text(street, x, z, nx, nz, d, word, w, y, h, dark ? LIGHT : DARK);
       street.rects.push(x, z, y - h * .8, y + h * .8, w / 2, nx, nz);
       const row = shopRow(x, z, nx, nz, word, y - h * .8); if (row) open.push(row);
-    }, porches, data.wide || []);
+    }, porches, data.wide || [], wallAt);
     for (const { front, data } of tiles) glass += yield* glassWords(front, data.signInfo || [], px, pz, (x, z, nx, nz, d, word, w, y, h, ink) => text(street, x, z, nx, nz, d, word, w, y, h, rgb(ink), null, .04), { ...late(), open: front?.userData?.open, wallAt });
     const named = new Set(tiles.flatMap(t => (t.data.signInfo || []).map(s => s[3])));
     // Guessed shop fronts outside Seoul
@@ -655,7 +660,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
           do r = g.next(); while (!r.done && performance.now() - t0 < stats.budget);
           const ms = performance.now() - t0;
           stats.total += ms; stats.longest = Math.max(stats.longest, ms);
-          if (!r.done) { raf = requestAnimationFrame(run); return; }
+          if (!r.done) { raf = nextTurn(run); return; }
           if (!current()) return done();
           if (material || !r.value.idx.length) show(r.value, material);
           reader = glass; key = next; done();
@@ -665,5 +670,5 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     } finally { job = null; stats.busy = false; rays.endBatch(1024 * 1024); }
   }
   const timer = setInterval(() => tick().catch(e => { clearInterval(timer); console.warn('floor signs', e); }), 1000);
-  return { dispose() { dead = true; clearInterval(timer); cancelAnimationFrame(raf); cull?.dispose(); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; } };
+  return { dispose() { dead = true; clearInterval(timer); dropTurn(raf); cull?.dispose(); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; } };
 }

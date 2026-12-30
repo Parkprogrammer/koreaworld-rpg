@@ -31,6 +31,10 @@ for (let b = 1; b < 60; b++) {
   const shops = [0, 1, 2, 3].map(i => [i * 4.5 + 2.2, .0, 3.4, '사랑채', 0, 0, 1, 1]), out = [];
   const it = glassWords({ attributes: { position, normal, uv } }, shops, 9, 5, (...a) => out.push(a));
   while (!it.next().done);
+  const blank = glassWords({ attributes: { position, normal, uv } }, shops, 9, 5, () => assert.fail('letters on a blank wall'), {
+    wallAt: () => Array(4).fill({ k: 'clean', win: 'solid' }),
+  });
+  while (!blank.next().done);
   for (const [x, z, nx, nz, d, word, w, y, h] of out) {
     const i = Math.floor(x / 4.5);
     assert.ok(x - w / 2 > i * 4.5 && x + w / 2 < (i + 1) * 4.5 && Math.abs(z) < .01 && nz === 1 && d > 0 && d < .04 && y > 1 && y + h / 2 < 2.33, word);
@@ -117,6 +121,18 @@ try {
   assert.equal(stats.rev, before, 'do not publish a retired menu');
   await poll();
   assert.equal(menu(), false);
+
+  // A late street survey can remove the only shop without moving the camera.
+  signMesh.userData = { signInfo: [], rects: [], wide: [600, 81, '분식'] };
+  signMesh.id++; move(84); await poll();
+  assert.equal(stats.words, 1);
+  assert.equal(stats.shops.length, 1);
+  reply('jongno-euljiro', [{ ...wall, bays: [{ k: 'clean', win: 'solid' }] }]);
+  await turn(); await poll();
+  assert.equal(stats.words, 0, 'no sign when the street reveals a blank wall');
+  assert.equal(stats.shops.length, 0, 'no entrance through that wall');
+  move(88); await poll();
+  assert.equal(stats.words, 1, 'the trade sign returns outside the survey');
 } finally {
   signs.dispose(); fronts.dispose(); signMesh.material.dispose();
   Object.assign(globalThis, save);

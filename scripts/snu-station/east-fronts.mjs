@@ -1,5 +1,5 @@
 // East of the station, towards Nakseongdae. The notes and photograph
-// dates are in data/snu-station/east.json, station-back.json and north.json.
+// dates are in data/snu-station/nakseongdae.json, station-back.json and north.json.
 // Only the exposed walls get trim. The worker owns the recessed windows,
 // night lights, name boards and doors. All dimensions below are in metres.
 import { wall, rgb } from './upper-fronts.mjs';

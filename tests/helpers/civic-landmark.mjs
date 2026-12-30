@@ -5,7 +5,7 @@ import {validateBytes} from 'gltf-validator';
 import {PNG} from 'pngjs';
 import {Group,Matrix4,Raycaster,Scene,Vector3} from 'three';
 import {checkGlbStats,inspectGlb} from '../../public/contribute/asset-checks.mjs';
-import {QUANT} from '../../src/chunk-decode.js';
+import {QUANT,decodeChunk,encodeChunk} from '../../src/chunk-format.js';
 import {ChunkCollider} from '../../src/streamer.js';
 import '../../scripts/lib/world-static.mjs';
 import {createWalkCamera} from '../../public/structs/walk-camera.js';
@@ -40,7 +40,7 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
   // building. Resolve each setback before choosing the search radius.
   const setbacks=(shapes,gap)=>shapes.map(shape=>typeof gap==='function'?gap(shape.pts):gap);
   const walls=setbacks(m.coll,clearance),paths=setbacks(m.plat??[],pathClearance);
-  const radius=Math.max(50,...walls,...paths,meshClearance??0);
+  const radius=Math.max(50,...walls,...paths,typeof meshClearance==='function'?0:meshClearance??0);
   assert.ok(Number.isFinite(radius),'finite road search radius');
   const exclusion=heroLandmarkExclusion(site,X,Z),roads=K.segsNear(x,z,m.r+radius);
   assert.ok(roads.length);
@@ -66,7 +66,12 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
     for(let i=0;i<P.length;i+=2){cx+=P[i]*2/P.length;cz+=P[i+1]*2/P.length}
     if(overlapsHeroLandmark(exclusion,cx,cz,P,x0,z0,x1,z1)){
       replaced.push(P.length/2);
-      if(site.yardFootprints)mapped.push(P.map(t=>Math.round(t*QUANT)/QUANT));
+      if(site.yardFootprints){
+        const {tx,tz}=item;
+        const raw=encodeChunk(tx,tz,[{pts:P,h:1}],[]);
+        const saved=decodeChunk(raw).buildings[0].pts;
+        mapped.push(Array.from(saved,t=>Math.round(t*QUANT)/QUANT));
+      }
     }
     else kept.push(P);
   }
@@ -171,13 +176,19 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
       const count=indices?.length??vertices.length;
       for(let j=0;j<count;j+=3){
         const a=vertices[indices?.[j]??j],b=vertices[indices?.[j+1]??j+1],c=vertices[indices?.[j+2]??j+2];
-        checkMeshRoads([a.x,a.z,b.x,b.z,c.x,c.z],meshClearance);
+        // Use the same map offsets as the walking surface when
+        // a sloping verge can come closer to a road than a wall.
+        const gap=typeof meshClearance==='function'?
+          meshClearance([a,b,c].map(p=>[p.x-x,p.z-z])):meshClearance;
+        assert.ok(Number.isFinite(gap)&&gap>=0&&gap<=radius,'mesh setback within search area');
+        checkMeshRoads([a.x,a.z,b.x,b.z,c.x,c.z],gap);
       }
     }
   }
   const glass=root.listMaterials().find(m=>m.getBaseColorTexture());
   const {data,width,height}=PNG.sync.read(Buffer.from(glass.getEmissiveTexture().getImage()));
   assert.deepEqual([width,height],[512,512]);
+  let day;
   let lit=0;
   for(let u=4;u<width;u+=8)for(let v=38;v<height;v+=12)
     if(data[(v*width+u)*4]>90)lit++;
@@ -304,16 +315,26 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
       return hit;
     }
     const sight=(...args)=>firstHit(...args).object.material;
-    // Sample the actual night map through the visible surface. An
+    // Sample each texture through the visible surface. An
     // emissive material can still point at an unlit office window.
     const nightAt=(...args)=>nightTexel(firstHit(...args));
     const nightBelow=(...args)=>nightTexel(roof(...args));
     function nightTexel({uv,object}){
       assert.ok(uv&&object.material.emissiveMap,'night texture on the visible pane');
+      return texel(uv,data);
+    }
+    function dayBelow(...args){
+      const {uv,object}=roof(...args);
+      assert.ok(uv&&object.material.map,'day texture on the visible surface');
+      day??=PNG.sync.read(Buffer.from(glass.getBaseColorTexture().getImage()));
+      assert.deepEqual([day.width,day.height],[width,height]);
+      return texel(uv,day.data);
+    }
+    function texel(uv,pixels){
       const u=Math.floor(uv.x*width),v=Math.floor(uv.y*height);
       assert.ok(u>=0&&u<width&&v>=0&&v<height,'sample inside the atlas');
       const i=(v*width+u)*4;
-      return data.subarray(i,i+3);
+      return pixels.subarray(i,i+3);
     }
     assert.ok(e.farMesh);
     check({wall});
@@ -337,20 +358,20 @@ export async function checkCivic({id,x,z,ry,h,dem,hidden,clearance,pathClearance
     e.nearGroup.updateMatrixWorld(true);
     assert.ok(e.nearGroup.visible&&!e.farMesh.visible);
     assert.ok(Math.abs(e.y-dem-.24)<.01);
-    check({wall,roof,floor,sight,nightAt,nightBelow});
+    check({wall,roof,floor,sight,nightAt,nightBelow,dayBelow});
     // A fast terrain tile can be replaced while the player is on site.
     live=fallback;
     for(let i=0;i<=30;i++)manager.update(e);
     e.nearGroup.updateMatrixWorld(true);
     assert.ok(Math.abs(e.y-live)<.01);
-    check({wall,roof,floor,sight,nightAt,nightBelow});
+    check({wall,roof,floor,sight,nightAt,nightBelow,dayBelow});
     manager.update(away);
     detached();
     await manager.ensureNear(e);
     manager.update(e);
     e.nearGroup.updateMatrixWorld(true);
     assert.ok(e.nearGroup.visible&&!e.farMesh.visible);
-    check({wall,roof,floor,sight,nightAt,nightBelow});
+    check({wall,roof,floor,sight,nightAt,nightBelow,dayBelow});
     manager.update(away);
     detached();
   }finally{manager?.dispose();restore()}

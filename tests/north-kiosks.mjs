@@ -60,6 +60,8 @@ import { chilbo } from '../public/app-ext/north-world.js';
 import { createScenery as chilboVillage } from '../public/app-ext/north-chilbo-village.js';
 import { home as chilboHome } from '../public/app-ext/north-chilbo-houses.js';
 import { court as chilboCourt } from '../public/app-ext/north-chilbo-wall.js';
+import { createScenery as chilboPlay } from '../public/app-ext/north-chilbo-play.js';
+import { X as courtX,Z as courtZ,H as courtH } from '../public/app-ext/north-chilbo-clay.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -5441,6 +5443,77 @@ try{
     }finally{
       if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
     }
+  }
+  // Haechilbo. Play can pause independently of the static court.
+  {
+    const {x,z,y,angle}=chilbo,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+(courtX+u)*c-(courtZ+v)*s,z+(courtZ+v)*c+(courtX+u)*s];
+    const [u,v]=at(-10,5),pos={x:u,z:v},weather={mode:'clear'};
+    const before=globalThis.__game,media=globalThis.matchMedia,reduce={matches:false};
+    const restore=(k,value)=>{if(value===undefined)delete globalThis[k];else globalThis[k]=value;};
+    globalThis.__game={weather,clockH:()=>11};
+    globalThis.matchMedia=()=>reduce;
+    try{
+      const court=chilboPlay({T,scene,collider,sites:[chilbo],terrain:world.north.terrain});
+      await court.ready;
+      const ground=scene.getObjectByName('KP Chilbo court');
+      const team=scene.getObjectByName('KP Chilbo volleyball');
+      const pad=measure(ground,true,false,true),rally=measure(team,false,false,true);
+      const tris=pad.tris+rally.tris,bytes=pad.bytes+rally.bytes;
+      const still=collider.extra.length,foot=court.surface.floor;
+      assert.ok(tris<39300&&bytes<1620000&&still>base+20);
+      assert.equal(team.visible,false);
+      let ms=0;
+      function frame(k='summer',light=11,mode='clear',eye=pos){
+        weather.mode=mode;
+        court.watch(()=>({k}),light,eye);
+        court.frame(ms+=233,eye);
+        assert.equal(collider.extra.length,still+(team.visible?8:0));
+        return team.visible;
+      }
+      const [px,pz]=at(-6.27,-2.246);
+      assert.ok(!frame('summer',11,'clear',{x:px,z:pz}));
+      assert.ok(frame('summer',9));
+      const ball=team.skeleton.bones.at(-1),spot=()=>ball.position.toArray();
+      const first=spot();
+      assert.ok(frame());
+      assert.notDeepEqual(spot(),first);
+      reduce.matches=true;
+      assert.ok(frame('spring'));
+      const held=spot();
+      assert.ok(frame('autumn',16.99));assert.deepEqual(spot(),held);
+      reduce.matches=false;assert.ok(frame());assert.notDeepEqual(spot(),held);
+      function walk(a,b,m,n){
+        let h;
+        for(let i=0;i<=128;i++){
+          const [x,z]=at(a+(b-a)*i/128,m+(n-m)*i/128);
+          const value=foot(x,z)??surfaceAt(x,z);
+          if(h!=null)assert.ok(Math.abs(h-value)<.16);
+          assert.ok(!collider.push({x,z},.35,value+.45));
+          h=value;
+        }
+      }
+      for(const d of [-1,1]){
+        walk(d*10.34,d*10.34,8.26,-6.3);
+        walk(d*10.34,d*1.2,5.18,5.18);
+      }
+      walk(-10.34,10.34,-6.3,-6.3);
+      walk(-1.2,1.2,6.4,6.4);
+      assert.ok(collider.push({x:px,z:pz},.35,y+courtH+.5));
+      assert.ok(!frame('summer',11,'clear',{x:x-281,z}));
+      assert.ok(!frame('summer',17)&&!frame('summer',8.99));
+      assert.ok(!frame('bare')&&!frame('spring',11,'snow'));
+      assert.ok(!frame('summer',12,'storm')&&!frame('autumn',13,'rain'));
+      assert.ok(!collider.push({x:px,z:pz},.35,y+courtH+.5));
+      assert.ok(Math.abs(foot(px,pz)-y-courtH)<1e-6);
+      assert.equal(foot(...at(13,0)),undefined);
+      assert.ok(frame());
+      court.dispose();court.dispose();
+      assert.equal(pad.getReleased(),3);assert.equal(rally.getReleased(),2);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(px,pz),undefined);
+      console.log('[PASS] Chilbo volleyball, apron, net, match, reduced motion and release',tris,'triangles',bytes,'bytes');
+    }finally{restore('__game',before);restore('matchMedia',media);}
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.
