@@ -1,8 +1,9 @@
-import {buildMapo} from './mapo-bridge.js';
+import { viewRuns } from '../lib/view-runs.js';
+import {buildMapo, mapoPath, mapoLanes, ROAD_UV as ROAD} from './mapo-bridge.js';
 // Han River water and bridges, built once at the start. Moved out of the Vite bundle (2026-12-23, JS total guard):
 // src/main.js loads it by URL while the start screen loads and calls make(dependencies). Node tests and the WebGPU
 // scene get the same buildHanRiverSystem from src/han-river-build.js. River data stays in src/hanriver.js (H reads it live).
-import { bridgeParts, pierStations, JET } from './han-parts.js';
+import { bridgeParts, pierStations, mapoPiers, JET } from './han-parts.js';
 // The rainbow fountain of Banpo: 380 swinging nozzles (30 degrees up, 15 down) on both edges of the bridge.
 // ESTIMATE: 16 m/s at the nozzle and the dance patterns. About 9,100 triangles, one draw, only during a show.
 function jets(THREE, pt, f0, f1, half, y0) {
@@ -25,11 +26,39 @@ v=vec3(uv.x,t,uT-t);vY=p.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1
   fragmentShader: `uniform float uA,uN,uW;varying vec3 v;varying float vY;
 float h(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*19.7);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-void main(){if(vY<uW)discard;float t=v.y,w=.065+.19*t,f=abs(fract(v.x)-.5),avg=min(1.,1.77*w),far=smoothstep(.25,.9,fwidth(v.x));
-float j=mix(exp(-f*f/(w*w)),avg,far),e=mod(v.z,512.),br=n(vec2(v.x*5.,e*11.))*.6+n(vec2(v.x*13.,e*27.))*.4;br=mix(br,.5,clamp(fwidth(v.x)*4.,0.,1.));
-float a=j*mix(.95,.5,t/2.75)*mix(1.,smoothstep(.12,.75,br)*1.35,clamp(t*.8,0.,1.));a+=.10*smoothstep(.8,2.4,t);a*=uA*smoothstep(0.,1.6,vY-uW);
-float hue=v.x/190.*2.+v.z*.05;vec3 rb=clamp(abs(fract(hue+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);rb=mix(rb,vec3(1.),.12);
-vec3 day=mix(vec3(.62,.68,.72),vec3(.95,.97,1.),j*br+.25),c=mix(day,rb*(1.5*exp(-t*.42)+.22),uN);a=clamp(a,0.,1.);gl_FragColor=vec4(c*a,a*mix(1.,.45,uN));}`,
+void main(){
+  // Work in nozzle spacings and seconds since launch. Filter before clipping the waterline.
+  float t=v.y, z=vY-uW, e=mod(v.z,512.);
+  vec2 px=max(fwidth(v.xy),vec2(.0001));
+  if(z<0.)discard;
+  float spread=smoothstep(.23,2.32,t);
+  float plume=n(vec2(v.x*3.7,e*9.));
+  float grains=n(vec2(v.x*26.,e*42.));
+  grains=mix(grains,.5,smoothstep(.36,1.,max(px.x*26.,px.y*42.)));
+  plume=mix(plume,.5,smoothstep(.36,1.,max(px.x*3.7,px.y*9.)));
+  float foam=.52*plume+.48*grains;
+  // The solid core thins into filaments. Integrate its coverage when a pixel spans a row of jets.
+  float shift=(plume-.5)*(.025+.26*spread);
+  float f=abs(fract(v.x+shift)-.5);
+  float w=.043+.095*spread;
+  float blur=sqrt(w*w+.19*px.x*px.x);
+  float core=exp(-f*f/(blur*blur))*w/blur;
+  float mist=exp(-f*f/(.036+.13*spread));
+  float far=smoothstep(.22,.84,px.x);
+  core=mix(core,1.77*w,far);
+  mist=mix(mist,.34+.33*spread,far);
+  float jet=core*mix(.96,.39,spread)+mist*(.08+.39*spread)*smoothstep(.19,.76,foam);
+  // A broken fringe of pale spray at the river. No extra particles or transparent pass.
+  float impact=1.-smoothstep(.04,.62+1.5*plume,z);
+  float spray=impact*(.30+.60*foam);
+  float a=clamp(uA*(jet*(1.-.63*impact)+spray),0.,1.);
+  float hue=v.x/190.*2.+v.z*.05;
+  vec3 lamp=clamp(abs(fract(hue+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);
+  vec3 white=vec3(.88,.94,1.);
+  vec3 day=mix(vec3(.55,.63,.70),white,clamp(.25+foam*.54+core*.4+impact*.24,0.,1.));
+  vec3 lit=mix(lamp,white,.23+.27*spread+.23*impact)*(1.38*exp(-t*.59)+.2+.16*impact);
+  gl_FragColor=vec4(mix(day,lit,uN)*a,a*mix(1.,.64,uN));
+}`,
   transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
 });
 // Roadway of the decks, drawn in metres like the streets on land. Until 2026-12 it was a picture of 120 pixels across the whole deck, 25 cm
@@ -38,12 +67,11 @@ vec3 day=mix(vec3(.62,.68,.72),vec3(.95,.97,1.),j*br+.25),c=mix(day,rb*(1.5*exp(
 // Kinds: 0 bare asphalt, 1 the usual deck, 2 Hangang, 3 Mapo, 4 Wonhyo Bridge. The last two follow the A2 lane centres of the road survey
 // (about 3.25 m apart, a little less here so that the edge line stays off the kerb). Lane counts of the others are estimates: as many
 // lanes of about 3.5 m as fit. The carriageway takes 5/6 of the width, as the kerbs of public/nature/han-bridge.js do. Dashes, line widths and paint colours are those of the streets (road.1.1.glsl).
-const ROAD = 256;
 const paved = (kind, w) => kind << 16 | Math.round(w * 100);
 const lanes = (s0, s1, h) => [ROAD + h, s0, ROAD + h, s1, ROAD - h, s1, ROAD - h, s0];
 const ROADWAY = `
 if(vCast.z<-.5){
-  float kind=floor(vColor.r*255.+.5), wide=floor(vColor.g*255.+.5)*2.56+floor(vColor.b*255.+.5)*.01;
+  float kind=vCast.z< -1.5 ? 0. : floor(vColor.r*255.+.5), wide=floor(vColor.g*255.+.5)*2.56+floor(vColor.b*255.+.5)*.01;
   vec2 px=max(vec2(.001),fwidth(vCast.xy));
   float x=abs(vCast.x), far=max(px.x,px.y);
   // First line beside the median, lane width, lanes per direction, kerb, paved median up to here
@@ -60,7 +88,24 @@ if(vCast.z<-.5){
   // Asphalt: patches, wheel tracks a little paler, stones up close.
   float at=(x-first)/lane, wheel=1.-smoothstep(.05,.2,abs(abs(fract(at)-.5)-.24));
   vec3 base=vec3(.0405,.0410,.0430)*(.92+.2*(patchy-.5)+mid*.12*(worn-.5)+near*.3*(grain-.5)+.5*(grit-.5));
-  if(kind>.5){
+  if(vCast.z< -1.5){
+    // Surveyed cross sections. The stripes on the road are already meshes.
+    // Joint spacing and wear are visual estimates. Fade grit before it aliases.
+    base=vColor.rgb*(.96+.14*(patchy-.5)+.13*mid*(worn-.5)+.22*near*(grain-.5)+.42*(grit-.5));
+    if(vCast.z> -2.5){
+      float slot=(x-${mapoLanes.first})/${mapoLanes.step};
+      float tracks=slot>0. && slot<${mapoLanes.count}. ? 1.-smoothstep(.055,.22,abs(abs(fract(slot)-.5)-.24)) : 0.;
+      base*=.83+.07*mid*tracks;
+    }else if(vCast.z> -3.5){
+      vec2 cell=abs(fract(vCast.xy/vec2(.5,1.))-.5)*vec2(.5,1.);
+      float joint=max(castLine(.25-cell.x,.005,px.x),castLine(.5-cell.y,.005,px.y));
+      base*=1.-.36*joint*mid-.28*(1.-smoothstep(.18,.44,x));
+    }else{
+      float shoulder=smoothstep(${mapoPath.half}-.18,${mapoPath.half},x);
+      base*=.91+.12*mid*worn-.19*shoulder*mid;
+      castRough=.83+.08*grain*near;
+    }
+  }else if(kind>.5){
     base*=1.+.06*wheel*mid;
     // Footway and the paved strip of a wide median: concrete slabs.
     float path=smoothstep(-.5*px.x,.5*px.x,x-edge);
@@ -183,27 +228,86 @@ function mkBuf(hasUv, hasN, size = 8192) {
   };
   // Keep bounds in world axes and along the bridge. Use every emitted
   // corner, including the approach ramps, lamp heads and curved rails.
+  const divided = [], bins = 32;
   const n0 = () => count, box = (first, ranges, ux, uz) => {
     if (first === count) return;
-    const bounds = new THREE.Box3(), along = new THREE.Box3();
-    for (let i = first * 3; i < count * 3; i += 3) {
-      const x = p[i], y = p[i + 1], z = p[i + 2];
-      bounds.expandByPoint(_bp.set(x, y, z));
-      along.expandByPoint(_bp.set(x * ux + z * uz, y, z * ux - x * uz));
+    // Mapo's two carriageways, rails, piers and lamps run the length of
+    // the bridge in separate passes. Only group the index of a large deck.
+    const dense = count - first >= 131072;
+    const band = dense && new Uint8Array((count - first) / 4);
+    const next = dense && new Uint32Array(bins);
+    const groups = Array.from({ length: dense ? bins : 1 }, () => []);
+    const limit = ranges.multi ? 256 * 6 : Infinity;
+    let lo = Infinity, hi = -Infinity;
+    if (dense) for (let j = first * 3; j < count * 3; j += 12) {
+      const u = p[j] * ux + p[j + 2] * uz;
+      lo = Math.min(lo, u); hi = Math.max(hi, u);
     }
-    // Quads of four vertices become six indices.
-    ranges.push({ bounds, along, ux, uz, start: first * 1.5, end: count * 1.5 });
+    const scale = dense ? bins / (hi - lo + .01) : 0;
+    for (let i = first * 3, k = 0; i < count * 3; i += 12) {
+      // One corner assigns a quad to a station. All four bound its reach.
+      const id = dense ? (p[i] * ux + p[i + 2] * uz - lo) * scale | 0 : 0;
+      if (dense) band[k++] = id;
+      const group = groups[id];
+      let part = group[group.length - 1];
+      if (!part || part.size === limit) {
+        part = { bounds: new THREE.Box3(), along: new THREE.Box3(), size: 0 };
+        group.push(part);
+      }
+      part.size += 6;
+      for (let j = i; j < i + 12; j += 3) {
+        const x = p[j], y = p[j + 1], z = p[j + 2];
+        part.bounds.expandByPoint(_bp.set(x, y, z));
+        part.along.expandByPoint(_bp.set(x * ux + z * uz, y, z * ux - x * uz));
+      }
+    }
+    // Match the final index order. Multi-draw may skip short spans
+    // within a station. Other renderers draw one continuous range.
+    let cursor = first * 1.5;
+    for (let i = 0; i < groups.length; i++) {
+      if (dense) next[i] = cursor;
+      for (const { bounds: { min, max }, along, size } of groups[i]) {
+        ranges.cuts.push(min.x, min.y, min.z, cursor, max.x, max.y, max.z, size);
+        ranges.axes.push(ux, uz, along.min.x, along.min.z, along.max.x, along.max.z);
+        cursor += size;
+      }
+    }
+    if (dense) divided.push({ first, count, band, next });
   };
-  return [q, pr, () => {
+  return [q, pr, (trim = false) => {
     if (!count) return null;
     // Three reserves index 65535 for primitive restart.
     const Index = count >= 65536 ? Uint32Array : Uint16Array;
     const ix = new Index(count / 4 * 6);
-    for (let i = 0, j = 0; i < count; i += 4) {
-      ix[j++] = i; ix[j++] = i + 1; ix[j++] = i + 2;
-      ix[j++] = i; ix[j++] = i + 2; ix[j++] = i + 3;
+    let i = 0;
+    // Keep the construction order inside each station, including quads
+    // with matching depths. Unsplit bridges use their original offsets.
+    const write = (end, band, next) => {
+      for (let k = 0, j = i * 1.5; i < end; i += 4) {
+        if (band) {
+          const id = band[k++];
+          j = next[id]; next[id] = j + 6;
+        }
+        ix[j++] = i; ix[j++] = i + 1; ix[j++] = i + 2;
+        ix[j++] = i; ix[j++] = i + 2; ix[j++] = i + 3;
+      }
+    };
+    for (const part of divided) {
+      write(part.first);
+      write(part.count, part.band, part.next);
     }
-    const cut = (a, k) => a && a.subarray(0, count * k);
+    divided.length = 0;
+    write(count);
+    // Short-lived detail owns the entire allocation. Drop unused capacity
+    // now, so discard can give the whole array back even before upload.
+    const cut = (a, k) => {
+      if (!a) return a;
+      const n = count * k;
+      if (trim && n < a.length && a.buffer.transfer) {
+        return new a.constructor(a.buffer.transfer(n * a.BYTES_PER_ELEMENT));
+      }
+      return a.subarray(0, n);
+    };
     const geo = mkGeo(cut(p, 3), ix, cut(n, 3), cut(c, 3), cut(u, 2), hasN < 0);
     count = 0;
     p = n = c = u = null;
@@ -270,7 +374,7 @@ function riverMirror(scene, renderer, water, level) {
     if (off || !camera.isPerspectiveCamera || camera.position.y - level > 420) return;
     u.uMirrorClip.value.set(camera.near, camera.far);
     if (M) {
-      if (!M.ready || !M.target?.samples || M.camera !== camera || r.getRenderTarget() !== M.target) return;
+      if (!M.ready || !(M.resolved || M.target?.samples) || M.camera !== camera || r.getRenderTarget() !== M.target) return;
       u.uMirror.value = M.texture; u.uMirrorDepth.value = M.depth; u.uMirrorVP.value.copy(M.vp);
       if (M.near) u.uMirrorClip.value.x = M.near; // that picture may have had another near plane
       info.set(1, 1, M.linear ? 1 : 0, level);
@@ -378,7 +482,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       const posts=new Map(), station=(x,z)=>Math.floor(((x-b.x1)*b.ux+(z-b.z1)*b.uz)/100);
       let strip;
       const flush=()=>{ if(strip) Gp(strip.a,strip.b,strip.w,strip.w,strip.color); strip=null; };
-      buildMapo(lib.lamps,lib.mapoEdge,pt,s=>deckYAt(U,s),s=>offsetAt(b.curve,s),(a,b,c,d,color)=>{
+      buildMapo(lib.lamps,lib.mapoEdge,mapoPiers,pt,s=>deckYAt(U,s),s=>offsetAt(b.curve,s),(a,b,c,d,color,uv)=>{
         if(!colors.has(color)){
           tone.setHex(color);
           colors.set(color,(Math.round(tone.r*255)<<16)|(Math.round(tone.g*255)<<8)|Math.round(tone.b*255));
@@ -387,7 +491,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
           const key=station(a[0],a[2]);
           if(!posts.has(key))posts.set(key,[]);
           posts.get(key).push(...a,...b,...c,...d,colors.get(color));
-        } else Dq(a,b,c,d,colors.get(color));
+        } else Dq(a,b,c,d,colors.get(color),null,uv);
       },(a,b,w,color)=>{
         // Join contiguous edge lights. Lamp heads and disconnected strips stay independent.
         if(strip && strip.color===color && strip.w===w && strip.n<6 &&
@@ -806,7 +910,8 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
     else if (bi === 23) for (const sg of S) vp(Dp, sm, sg * (hw + 2.2), deckY - 1.2, deckY, 5, 26, cS, 5.2, 26);
   };
   // Deck and steel share one draw apiece, with independent extents.
-  const decks = [], trusses = [];
+  const multi = !!(renderer?.isWebGLRenderer && renderer.extensions?.has?.('WEBGL_multi_draw'));
+  const decks = { cuts: [], axes: [], multi }, trusses = { cuts: [], axes: [], multi };
   lib.G.HAN_BRIDGE_PROFILES.forEach((b, bi) => {
     const d = Dn(), a = An(), len = Math.hypot(b.ux, b.uz), ux = b.ux / len, uz = b.uz / len;
     build(b, bi);
@@ -822,7 +927,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       shader.uniforms.riverClock = waterMat.uniforms.uF;
       // uv.x above ROAD / 2 is a roadway (paved, lanes), a small positive one plain colour. Everything else is a wall, a soffit or a cap, see han-parts.js.
       shader.vertexShader = 'varying vec3 vCast;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-        `#include <begin_vertex>\nbool plan=abs(normal.y)>.7;\nvCast=vec3(uv.x<0. ? -uv.x : plan ? position.x : dot(position.xz,vec2(-normal.z,normal.x)),plan ? position.z : position.y,uv.x>0. ? 0. : 1.+uv.y+(plan ? 8. : 0.));\nif(uv.x>${ROAD / 2}.)vCast=vec3(uv.x-${ROAD}.,uv.y,-1.);`);
+        `#include <begin_vertex>\nbool plan=abs(normal.y)>.7;\nvCast=vec3(uv.x<0. ? -uv.x : plan ? position.x : dot(position.xz,vec2(-normal.z,normal.x)),plan ? position.z : position.y,uv.x>0. ? 0. : 1.+uv.y+(plan ? 8. : 0.));\nif(uv.x>${ROAD / 2}.){float channel=floor(uv.x/${ROAD}.+.5);vCast=vec3(uv.x-channel*${ROAD}.,uv.y,-channel);} else if(uv.x<0. && uv.y<0.)vCast=vec3(-uv.x,position.y,-uv.y);`);
       shader.fragmentShader = concrete[0] + shader.fragmentShader.replace('#include <color_fragment>',
         '#include <color_fragment>\n' + concrete[1] + ROADWAY).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + concrete[2]);
     };
@@ -854,7 +959,16 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
   const emptyNear = new THREE.BufferGeometry();
   const nearMesh = addM(emptyNear, deckMat, { receiveShadow: true, name: 'han-bridge-near', visible: false });
   let nearKey = '', nx0 = 1e9, nz0 = 1e9;
+  // The brackets and railings here are built for one pair of bridges.
+  // They share no attributes with the permanent deck. Never read their
+  // arrays back from storage after leaving this stretch.
+  const retireNear = g => {
+    if (g === emptyNear) return;
+    globalThis.__koopRest?.discard?.(g);
+    g.dispose();
+  };
   const nearAt = (x, z) => {
+    if (disposed) return;
     if (Math.hypot(x - nx0, z - nz0) < 15) return;
     nx0 = x; nz0 = z;
     const list = near.map(([b, p], i) => {
@@ -866,43 +980,20 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
     if (list.length) {
       const [q, pr, geo] = mkBuf(1, 1, 36e3);
       for (const v of list) v[2].detail(near[v[1]][2], q, pr, v[3]);
-      g = geo();
+      g = geo(true);
     }
-    if (nearMesh.geometry !== emptyNear) nearMesh.geometry.dispose();
+    const previous = nearMesh.geometry;
     nearMesh.geometry = g || emptyNear;
     nearMesh.visible = !!g;
     nearKey = key;
+    retireNear(previous);
   };
   const steelMesh = addM(Ag(), accentMat, { receiveShadow: true });
-  // Before each draw, with the camera of that pass (view, reflections, shadow): only the run of bridges from the first to the last in its
-  // frustum. Every other pass and every ray afterwards sees the whole buffer again.
-  const view = new THREE.Frustum(), vp = new THREE.Matrix4();
-  const visible = ({ bounds, along, ux, uz }) => {
-    if (!view.intersectsBox(bounds)) return false;
-    // The empty corners around a long diagonal deck can cover most of
-    // the river. Project each plane normal onto its two horizontal axes.
-    const { min, max } = along;
-    for (let i = 0; i < 6; i++) {
-      const plane = view.planes[i], n = plane.normal;
-      const u = ux * n.x + uz * n.z, v = ux * n.z - uz * n.x;
-      if (u * (u > 0 ? max.x : min.x) + n.y * (n.y > 0 ? max.y : min.y) +
-          v * (v > 0 ? max.z : min.z) + plane.constant < -.01) return false;
-    }
-    return true;
-  };
-  const inView = (cam, m, ranges) => {
-    vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(m.matrixWorld);
-    view.setFromProjectionMatrix(vp, cam.coordinateSystem, cam.reversedDepth);
-    let lo = 0, hi = ranges.length - 1;
-    while (lo <= hi && !visible(ranges[lo])) lo++;
-    while (lo < hi && !visible(ranges[hi])) hi--;
-    if (lo > hi) m.geometry.setDrawRange(0, 0);
-    else m.geometry.setDrawRange(ranges[lo].start, ranges[hi].end - ranges[lo].start);
-  };
-  const whole = (r, s, c, g) => g.setDrawRange(0, Infinity);
-  deckMesh.onBeforeRender = (r, s, cam) => inView(cam, deckMesh, decks);
-  deckMesh.onAfterRender = whole;
-  if (steelMesh) { steelMesh.onBeforeRender = (r, s, cam) => inView(cam, steelMesh, trusses); steelMesh.onAfterRender = whole; }
+  function clip(mesh, ranges) {
+    viewRuns(THREE, mesh, new Float32Array(ranges.cuts), multi, new Float32Array(ranges.axes));
+  }
+  clip(deckMesh, decks);
+  if (steelMesh) clip(steelMesh, trusses);
   const lightMesh = addM(Gg(), lightMat, { name: 'han-bridge-lights', visible: false, renderOrder: 2 });
   const fountainMesh = addM(fountainGeo, fountainMat, { name: 'banpo-rainbow-fountain', visible: false, renderOrder: 2 });
   scene.add(group); warmHidden(lightMesh); warmHidden(fountainMesh);
@@ -913,6 +1004,9 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
     dispose() {
       if (disposed) return;
       disposed = true;
+      retireNear(nearMesh.geometry);
+      nearMesh.geometry = emptyNear;
+      nearMesh.visible = false;
       group.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
       [waterMat, deckMat, accentMat, lightMat, fountainMat].forEach(x => x?.dispose());
       scene.remove(group);

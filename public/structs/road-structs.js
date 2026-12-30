@@ -38,6 +38,8 @@ import { walkLayer } from './footways/worker.js';
 import { isBored, boreFloor, floorAt, arcs, along as alongBore, overBore } from './korea-tunnels.js';
 export { finish } from '../lib/tile-ready.js'; // for the builder that loads this file
 import * as corners from './sidewalk-corners.js';
+import { streetWalls } from '../props-ext/street-areas.js';
+const streets = streetWalls();
 const {reset:swReset,outside,strip,zebra,registerShoulder,fitFootway,refuges,busPlatforms,supportedPlatforms,cornerFace}=corners;
 const roadFits={slip:true,forecourt:!!(registerShoulder && hdPaint.TRIPLE_STOP_STEP),
   turnBay:!!(corners.joinFootway && hdPaint.TURN_BAY_FIT),kerbed:hdPaint.KERBED_FIT};
@@ -160,6 +162,18 @@ export function sill(ep, h = ht) {
   return mid + max(0, min(.5, up - .15 - mid));
 }
 
+// The jittered trunk is checked against the chunk bounds before this runs.
+// A clearing can still reach it from outside, even across a diagonal seam.
+function chunkClearings(circles, x0, z0) {
+  const nearby = [];
+  for (let i = 0; i < circles.length; i += 3) {
+    const x = circles[i], z = circles[i + 1], r2 = circles[i + 2];
+    const dx = Math.max(x0 - x, 0, x - (x0 + 500)), dz = Math.max(z0 - z, 0, z - (z0 + 500));
+    if (dx * dx + dz * dz <= r2) nearby.push([x, z, r2]);
+  }
+  return nearby;
+}
+
 export function mk(I, b, h) {
   box = b; ht = h; TB = I.tables; han = I.hanBridges || [];
   PAVED = [TB[4][6].map(v => v ** 2.2), 1, 0, 0, 1, 3];
@@ -242,7 +256,31 @@ export function mk(I, b, h) {
     const cycle = new Map((ways || []).filter(r => r.c === 7 && r.w > 2.95 && r.w < 3.15).flatMap(r => r.pts.map(p => [p, r.w])));
     const cycleWidth = P => cycle.size && cycle.get(P.find(p => cycle.has(p)));
     const walks = (P, dy, u) => u ? u === 2 ? [] : [Object.assign(P, { p: ROYAL })] : besideRoad(P, nearby, dist, dy, forks?.marks?.station?.corridor, estate.has(P[0]));
-    f.fw = ways && nearby ? (P, dy, u) => !u && cycleWidth(P) ? [Object.assign(P, { p: [ASPHALT, .25 + cycleWidth(P) / 50] })] : walks(P, dy, u) : undefined;
+    f.fw = ways && nearby ? (P, dy, u) => {
+      if (!u && cycleWidth(P)) return [Object.assign(P, { p: [ASPHALT, .25 + cycleWidth(P) / 50] })];
+      // Seoul Station east square. The building apron and granite ground
+      // already cover these three walking links. A second, softer footpath
+      // at a slightly different height broke through them in triangles.
+      // Match both ends and trim only the paint, never the pedestrian graph.
+      if (ch.tx === -2 && ch.tz === 2 && !u && dy?.[0] == null) {
+        const a = P[0], b = P.at(-1);
+        if (near(a,-561.3,1299) && near(b,-569.4,1321.5)) return [];
+        if (near(a,-536,1298.3)) {
+          if (near(b,-561.3,1299)) return [];
+          if (near(b,-499.2,1297.4)) {
+            const i = P.findIndex(p => p[0] >= -530);
+            if (i > 0) {
+              // Western edge of the 5.2 m drop-off lane centred at -527.4.
+              const [x,z] = P[i-1], [x1,z1] = P[i];
+              const end = P.slice(i);
+              if (x1 > -530) end.unshift([-530, z + (z1-z)*(-530-x)/(x1-x)]);
+              return [end];
+            }
+          }
+        }
+      }
+      return walks(P, dy, u);
+    } : undefined;
     // OSM 226702950. The old Sorae bridge carries the path above
     // the sea. Keep its route and both dry approaches in roadSegs.
     if (f.fw && ch.tx===-43 && ch.tz===37) {
@@ -631,16 +669,29 @@ export function mk(I, b, h) {
       if (old[i] !== b) transfers[transfers.indexOf(old[i])] = b;
     }
   };
+  let nearby, treeX, treeZ;
   const registry=I.bldgColors;
+  // Walls of the shopping streets come by area, before the first tile that touches one is built.
+  f.near=(tx,tz)=>streets.want(tx*500+250,tz*500+250,350);
   f.fit=({buildings,tx,tz},veto)=>{
+    nearby=undefined; treeX=tx*500; treeZ=tz*500;
     // Registered walls of this tile and its edges: the list covers the whole city, and every building searches it.
     I.bldgColors=registry?.filter(c=>Math.max(Math.abs(c[0]-tx*500-250),Math.abs(c[1]-tz*500-250))<900);
+    // They stand on one building each (2 m), so they go before the wider circles of the older list.
+    const own=streets.rows(tx*500+250,tz*500+250,350);
+    if (own.length) I.bldgColors=[...own.filter(c=>Math.max(Math.abs(c[0]-tx*500-250),Math.abs(c[1]-tz*500-250))<900),...I.bldgColors||[]];
     joinAnnexes(buildings,I.tables?.[22]?.[tx+','+tz]);
     metroBuildings(buildings,veto);
     clearBuildings(buildings,veto);
     clearPavilions(buildings,veto);
   };
-  f.airTree=(x,z)=>airTree(x,z) || !!noTree?.(x,z);
+  f.airTree=(x,z)=>{
+    if (I.packedTreeClear) {
+      nearby ||= chunkClearings(I.packedTreeClear, treeX, treeZ);
+      for (const c of nearby) if ((x-c[0])**2+(z-c[1])**2<c[2]) return true;
+    }
+    return airTree(x,z) || !!noTree?.(x,z);
+  };
   f.roof=o=>roofGear(I.tables,o);
   // Seoul and the south. Towns north of the line have their own walls.
   f.look=houses.look;f.back=houses.back;f.piers2=houses.piers;f.skin=houses.skin;
@@ -680,6 +731,9 @@ export function mk(I, b, h) {
   ]);
   f.pr=(key,P,wall,road,coll,b)=>{
     if(isTank(b)) return storageTank(b,wall,coll,ht);
+    // The Ichon inline rink is open. Its raised track replaces this building estimate.
+    if(key==='-1,11' && P.length===20 && b.k===2 && b.h===10.5 && b.hEst===1 && b.flags===28 &&
+       near(P,-395.1,5552.7) && near([P[10],P[11]],-444.6,5523.3)) return true;
     // Seonyudo's former clear water reservoir is an open colonnade.
     // The garden supplies the columns, paths and individual collision shapes.
     if(key==='-14,5' && P.length===8 && b.k===3 && b.h===12 &&

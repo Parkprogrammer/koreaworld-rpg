@@ -23,8 +23,8 @@ const RANGE = 300, WINDOWS = 180, TRADES = 130, BUSY = 45, FLOOR = 3.6, GROUND =
 const TENANT = /(의원|병원|한의원|치과|외과|내과|안과|피부과|산부인과|이비인후과|비뇨기과|소아과|소아청소년과|정신건강의학과|정형외과|신경외과|통증의학과|재활의학과|가정의학과|학원|교습소|어학원|스터디카페|헤어|미용실|에스테틱|네일|필라테스|요가|피트니스|헬스|센터|법무사|세무사|노무사|공인중개사|사무소|노래방|노래연습장|당구장|만화카페|PC방|피씨방)/;
 // Endings that Korean signs put on a line of their own.
 const KIND = /(소아청소년과의원|이비인후과의원|정신건강의학과의원|성형외과의원|정형외과의원|신경외과의원|산부인과의원|피부과의원|비뇨기과의원|통증의학과의원|재활의학과의원|가정의학과의원|치과의원|한의원|내과의원|외과의원|안과의원|소아청소년과|이비인후과|정신건강의학과|성형외과|정형외과|신경외과|산부인과|피부과|비뇨기과|통증의학과|재활의학과|가정의학과|치과|내과|안과|외과|의원|병원|어학원|학원|헤어|미용실|에스테틱|필라테스|센터|노래방|당구장|PC방|피씨방)$/;
-// Board, letters. Typical acrylic colours seen on Korean multi-tenant buildings.
-const COLORS = [['#f4f1e8', '#1b4f9c'], ['#1c5fb8', '#fbf8f2'], ['#f4f1e8', '#b8242a'], ['#1f7a4d', '#fbf8f2'], ['#c2352b', '#fbf8f2'], ['#f4f1e8', '#5a3b8c'], ['#f2c230', '#2a2320'], ['#e07a1f', '#fbf8f2'], ['#f4f1e8', '#1f6b4a'], ['#23303f', '#f6e7bd']];
+// Board, letters: mostly white and charcoal, like the boards at street level (estimate, after road view of June 2026).
+const COLORS = [['#efeeea', '#1f3a66'], ['#efeeea', '#26282b'], ['#26282b', '#efece4'], ['#efeeea', '#a5231f'], ['#e8e6df', '#235a40'], ['#303338', '#f1eee6'], ['#efeeea', '#26282b'], ['#1e3558', '#f1eee6'], ['#e6e5e0', '#4d3a66'], ['#8f2320', '#f1eee6'], ['#22483a', '#f1eee6'], ['#cfa638', '#2a2320']];
 
 // Projecting box: gap to the wall, width, half its thickness. Wide names: board and single letters. Metres.
 export const SIDE = { gap: .16, w: .8, half: .125 }, BOARD_H = .8, LETTER = .45;
@@ -484,7 +484,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       else text(street, x, z, nx, nz, d, word, w, y, h, dark ? LIGHT : DARK);
       street.rects.push(x, z, y - h * .8, y + h * .8, w / 2, nx, nz);
       const row = shopRow(x, z, nx, nz, word, y - h * .8); if (row) open.push(row);
-    }, porches, data.wide || []);
+    }, porches, data.wide || [], globalThis.__storefronts?.wallAt);
     for (const { front, data } of tiles) glass += yield* glassWords(front, data.signInfo || [], px, pz, (x, z, nx, nz, d, word, w, y, h, ink) => text(street, x, z, nx, nz, d, word, w, y, h, rgb(ink), null, .04), { ...late(), open: front?.userData?.open, wallAt: globalThis.__storefronts?.wallAt });
     const named = new Set(tiles.flatMap(t => (t.data.signInfo || []).map(s => s[3])));
     // Guessed shop fronts outside Seoul
@@ -612,7 +612,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
           models.push({ id: o.id + ':' + walls.length + ':' + frames.length, walls, frames, x, z, r });
         }
       }
-      const g = build(px, pz, tiles, models), material = near[0]?.[2].signMesh?.material || globalThis.__signBake?.material?.();
+      const g = build(px, pz, tiles, models), shop = near[0]?.[2].signMesh?.material, material = shop?.userData.plain || shop || globalThis.__signBake?.material?.();
       await new Promise(done => {
         const run = () => {
           if (dead) return done();

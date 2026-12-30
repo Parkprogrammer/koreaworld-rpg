@@ -522,6 +522,21 @@ def record(pts, a, colour):
     return (tx, tz), struct.pack('<HBB8H', header, code, 1, *q.ravel().tolist())
 
 
+def clear_kilju(extra):
+    """Leave the bend of stream w205783845 and the sloping bank open.
+
+    Only generated footprints. See docs/NORTH_PHOTOS.md#kilju.
+    """
+    channel = geom.box(206953, -379025, 206974, -379000)
+    for (tx, tz), item in extra:
+        if (tx, tz) == (413, -759) and item[3] == 1 and item[0] & 15 == 4:
+            corners = np.frombuffer(item, '<u2', 8, 4).reshape(4, 2)
+            points = corners / 64 + (tx * 500 - 250, tz * 500 - 250)
+            if channel.intersects(geom.Polygon(points)):
+                continue
+        yield (tx, tz), item
+
+
 def library(got):
     looks = [(k, v) for *_, mixes in got for k, v in mixes]
     return np.array([k for k, _ in looks]), [v for _, v in looks]
@@ -549,8 +564,88 @@ def check(got, jobs, scale, test=.2):
     return result
 
 
+def clear_eojeok(extra):
+    """The four blocks on both sides of the lane at Eojeok.
+
+    Leave mapped houses in place. See docs/NORTH_PHOTOS.md#eojeok.
+    """
+    lots = geom.Polygon([(-216146.16, -294520.80),
+                         (-216072.09, -294578.67),
+                         (-216036.38, -294532.97),
+                         (-216110.45, -294475.09)])
+    for (tx, tz), item in extra:
+        if tx == -433 and tz in (-589, -590) and item[3] == 1 and item[0] & 15 == 4:
+            corners = np.frombuffer(item, '<u2', 8, 4).reshape(4, 2)
+            points = corners / 64 + (tx * 500 - 250, tz * 500 - 250)
+            if lots.intersects(geom.Polygon(points)):
+                continue
+        yield (tx, tz), item
+
+
+def clear_hoeryong(extra):
+    """The row of eateries on the north side of w199577919.
+
+    Keep mapped buildings, including w132158491 at the eastern end.
+    See docs/NORTH_PHOTOS.md#hoeryong-food.
+    """
+    strip = geom.box(-132, -27, 118, -14)
+    heading = np.deg2rad(51.83634)
+    c, s = np.cos(heading), np.sin(heading)
+    axes = np.array([[c, -s], [s, c]])
+    for (tx, tz), item in extra:
+        if (tx, tz) == (491, -1080) and item[3] == 1 and item[0] & 15 == 4:
+            corners = np.frombuffer(item, '<u2', 8, 4).reshape(4, 2)
+            points = corners / 64 + (tx * 500 - 250, tz * 500 - 250)
+            local = (points - (245516.23, -539600.61)) @ axes
+            if strip.intersects(geom.Polygon(local)):
+                continue
+        yield (tx, tz), item
+
+
+def clear_tanchon_platform(extra):
+    """Keep the apron of Tanchon Chongnyon clear of estimated houses.
+
+    Between the station wall (w1025520335) and track w180303150.
+    The apron ends are estimates from the platform photograph.
+    """
+    apron = geom.Polygon([(170031.32, -320401.47), (170108.57, -320390.67),
+                          (170106.35, -320374.77), (170029.01, -320384.88)])
+    for (tx, tz), record in extra:
+        if (tx, tz) == (340, -641) and record[3] == 1 and record[0] & 15 == 4:
+            corners = np.frombuffer(record, '<u2', 8, 4).reshape(4, 2)
+            points = corners / 64 + (tx * 500 - 250, tz * 500 - 250)
+            if apron.intersects(geom.Polygon(points)):
+                continue
+        yield (tx, tz), record
+
+
+def clear_musan_service_centre(extra):
+    """Reserve the forecourt and two wings of the service centre.
+
+    Estimated site on the north side of w199781702, west of
+    w203932052. Preserve mapped buildings and the nearest rear row.
+    """
+    apron = geom.Polygon([(197388.93, -517381.88), (197447.45, -517321.62),
+                          (197383.60, -517259.62), (197325.08, -517319.88)])
+    for (tx, tz), record in extra:
+        if (tx, tz) == (394, -1035) and record[3] == 1 and record[0] & 15 == 4:
+            corners = np.frombuffer(record, '<u2', 8, 4).reshape(4, 2)
+            points = corners / 64 + (tx * 500 - 250, tz * 500 - 250)
+            if apron.intersects(geom.Polygon(points)):
+                continue
+        yield (tx, tz), record
+
+
 def merge(tile, extra):
     """Mapped records byte for byte, followed by the current estimates."""
+    if tile == (12, -24):
+        extra = clear_kilju(extra)
+    if tile == (15, -34):
+        extra = clear_hoeryong(extra)
+    if tile == (10, -21):
+        extra = clear_tanchon_platform(extra)
+    if tile == (-14, -19):
+        extra = clear_eojeok(extra)
     raw = mapped.get(tile)
     slot = defaultdict(list)
     if raw:
@@ -560,9 +655,19 @@ def merge(tile, extra):
                 if raw[o+3] == 0:
                     slot[i].append(raw[o:o+size])
                 o += size
+    if tile == (12, -33):
+        extra = clear_musan_service_centre(extra)
     for (tx, tz), buf in extra:
         slot[(tz & 31)*32 + (tx & 31)].append(buf)
+    if tile == (-2, -2):
+        # Preserve the fitted houses on every rebuild, with the same
+        # estimate bit as the generated rows. Mapped outlines win.
+        from rimhan import add_rows
+        add_rows(slot)
     body, offsets = bytearray(), [4104]
+    if tile == (-8, -15):
+        from sinanju import clear_station
+        clear_station(slot)
     for i in range(1024):
         if slot.get(i):
             body.extend(struct.pack('<H', len(slot[i])) + b''.join(slot[i]))

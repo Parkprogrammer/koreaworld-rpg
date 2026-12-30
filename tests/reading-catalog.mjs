@@ -45,7 +45,16 @@ for (const {region,rows,bytes,gzip,text} of packs) {
   const file = libraryAreas.find(([area])=>area===region)[2];
   assert.equal(readFileSync(file,'utf8').replaceAll('\r\n','\n'),text);
   assert(bytes<=32768 && gzip<=10240);
-  const list = decode(JSON.parse(text),region);
+  const translated = [];
+  const list = libraryRows(JSON.parse(text),region,origin,name=>{
+    translated.push(name);
+    return englishSite(name,win.__i18n);
+  });
+  selectLibraries(list,{query:'도서관',order:'seats'});
+  selectLibraries(list,{query:'ㄷㅅㄱ',books:10000});
+  assert.equal(translated.length,0,region+' Korean browsing');
+  for (const row of list.slice(0,5)) void row.en;
+  assert.equal(translated.length,Math.min(list.length,5),region+' visible titles');
   assert.equal(list.length,rows.length);
   total += rows.length;
   let distance = -1;
@@ -64,6 +73,10 @@ for (const {region,rows,bytes,gzip,text} of packs) {
     const [entry] = entries;
     assert.deepEqual([r.date,r.seats,r.books],[entry.stamp,entry.seats,entry.books]);
   }
+  const labels = list.length + new Set(list.map(r=>r.area.name)).size;
+  assert.equal(translated.length,labels,region+' one translation per branch or district');
+  selectLibraries(list,{query:'library'});
+  assert.equal(translated.length,labels,region+' cached Latin query');
   for (const seats of [0,50,100,200]) for (const books of [0,10000,50000,100000]) {
     for (const order of ['near','seats','books']) {
       const expected = list.filter(r=>Number(r.seats)>=seats && Number(r.books)>=books);
@@ -117,8 +130,19 @@ assert.deepEqual(distinctRooms([older,later,nearby]),[later,nearby]);
 assert.deepEqual(distinctRooms([later,older]),[later]);
 assert.deepEqual(distinctRooms([later,{...older,values:older.values.with(2,10000)}]),[]);
 assert.deepEqual(distinctRooms([later,{...older,values:older.values.with(0,'다른도서관')}]),[]);
-assert.equal(total,951);
-assert.equal(districts.size,220);
-assert.equal(counties.size,79);
+// The invalid Singwang position used to suppress a different library
+// five metres away. Preserve the neighbor's own dated figures only.
+const pohang = packs.find(pack=>pack.region==='경북').rows;
+assert.deepEqual(pohang.filter(row=>row[0]==='어린이영어도서관'), [
+  ['어린이영어도서관','포항시 남구',209751,173051,'2026-03-05',43,27492],
+]);
+assert(!pohang.some(row=>row[0]==='신광면/비학산 작은도서관'));
+assert.equal(total,952);
+assert.deepEqual(pohang.filter(row=>row[0]==='칠곡군립도서관'), [
+  ['칠곡군립도서관','칠곡군',125434,176544,'2026-08-19',582,94567],
+]);
+assert(!pohang.some(row=>row[0]==='영양공공도서관' && row[2]===188231 && row[3]===100418));
+assert.equal(districts.size,219);
+assert.equal(counties.size,78);
 assert.equal(rural,171);
 console.log({total,districts:districts.size,counties:counties.size,rural,lookups});
