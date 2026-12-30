@@ -422,7 +422,7 @@ try {
       return step(.05,false);
     };
     advance();assert.ok(scenes.start(kind),kind);
-    let walking=false,letGo=false,resumed=false,bowed=false;
+    let walking=false,letGo=false,resumed=false,bowed=false,answered=false;
     const speakers=new Set();
     for (let i=0;i<700 && scenes.live.length;i++) {
       const f=advance();
@@ -448,6 +448,8 @@ try {
           if (facing) speakers.add(speaker);
         }
         if (!centre.st && right.st?.peer===centre && right.act?.name==='bow' && f.faces[2][2]>.68) bowed=true;
+        if (bowed && right.st?.peer===left && left.st?.peer===right && right.act?.name==='nod' &&
+            byIndex(f,1)?.[1]===cues.wave_small[0] && byIndex(f,1)?.[4]>.5 && f.faces[2][2]>.05) answered=true;
       }
     }
     assert.ok(!scenes.live.length);
@@ -455,6 +457,7 @@ try {
     else {
       assert.ok(speakers.size>=2,'both listeners turn to successive speakers');
       assert.ok(bowed,'one last bow to the departing colleague');
+      assert.ok(answered,'the remaining pair wave and nod in reply');
     }
     assert.equal(sample(22).gestures,undefined,'release the walking group');
   }

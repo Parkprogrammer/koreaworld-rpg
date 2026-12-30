@@ -222,9 +222,16 @@ export function createStreetScenes(o) {
         cast.forEach((a, i) => put(s, a, ...p[i], 1.7, cast[(i + 1) % 3])); yield there(s);
         const [e, m, y] = [...cast].sort((a, b) => ageOf(b) - ageOf(a)); yield* chat(s, cast, roll(4, 8));
         for (const a of cast) face(a, a === e ? toward(e, y) : toward(a, e), a === e ? y : e);
-        yield .5; say(y, '오늘 잘 먹었습니다!'); act(y, 'bow_deep'); yield .4; act(m, 'bow'); yield 1.4; act(e, 'nod'); say(e, '조심히 들어가세요!'); yield 1.2; act(e, 'wave_small'); act(m, 'bow'); yield .7; act(y, 'bow'); say(y, '네, 내일 뵙겠습니다!'); yield 2;
-        face(m, toward(m, y), y); face(y, toward(y, m), m); yield .3; act(m, 'bow'); act(y, 'bow'); yield 1.7;
-        go(s, e); yield roll(1.6, 2.4); stay(s, y, e); stay(s, m, e); yield .3; act(y, 'bow'); yield .3; act(m, 'nod'); yield 1.8; go(s, m); yield .8;
+        yield .5; say(y, '오늘 잘 먹었습니다!'); act(y, 'bow_deep'); yield .4; act(m, 'bow'); yield 1.4;
+        act(e, 'nod'); say(e, '조심히 들어가세요!'); yield 1.2; pose(e, 'wave_small', 'R');
+        yield .7; act(y, 'nod'); say(y, '네, 내일 뵙겠습니다!'); yield 2;
+        // Follow the first colleague as they leave, then turn to each other.
+        go(s, e); yield roll(.8, 1.3); stay(s, y, e); stay(s, m, e);
+        yield .4; act(y, 'bow'); yield .3; act(m, 'nod'); yield 1.7;
+        face(m, toward(m, y), y); face(y, toward(y, m), m); yield .6;
+        if (ageOf(m) - ageOf(y) < 8) { pose(m, 'wave_small', 'R'); yield .4; act(y, 'nod'); }
+        else { act(y, 'bow'); yield .4; act(m, 'nod'); }
+        yield 1.5; go(s, m); yield .8;
       },
     },
     // two friends, one with the map on the phone, one sure it is the other way
@@ -577,6 +584,7 @@ export function createStreetScenes(o) {
       const st = s.held.get(a);
       if (a.ab || a.kdT > 0 && !s.loud || a.dgT > 0) return 'hurt'; if (a.hl || a.talkT > 0 || a.specT > 0 || taken && a.npc?.uuid === taken) return 'spoken to';
       if (st ? a.st !== st : a.st) return 'busy';
+      if (st && s.poses && a.act && s.poses.get(a) !== a.act) return 'busy';
     }
     const a = s.cast[0]; return !a ? 'over' : hypot(a.x - px, a.z - pz) > GONE ? 'far' : null;
   };

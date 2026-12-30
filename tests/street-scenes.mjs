@@ -143,10 +143,12 @@ for (const hz of [10, 30, 60]) {
 // Approach from either side, including three people nearly in line.
 // Nobody should have to walk through somebody to get into the picture.
 for (const hz of [10, 60, 120]) for (const sign of [-1, 1]) for (const kind of ['photo', 'selfie', 'bye']) {
-  const a = walker(0, 8, 1, 26), b = walker(.1 * sign, 9, -1, 25), c = walker(0, 9.8, -1, 38);
+  const peers = sign > 0;
+  const a = walker(0, 8, 1, kind === 'bye' && !peers ? 34 : 26), b = walker(.1 * sign, 9, -1, 25), c = walker(0, 9.8, -1, 38);
   const all = kind === 'selfie' ? [a,b] : [a,b,c], dt = 1 / hz;
   // At the end of one shoot, another person blocks the preview spot.
   let blocked = false, posed = false, seen = false, shots = 0, last;
+  let bows = 0, farewell = 0, answer = 0, previous;
   const ok = (x,z) => Math.abs(x) < 1.65 && !(blocked && sign*x > .4 && z > 9.5);
   const scenes = createStreetScenes({ ok, wall:()=>false, rand:()=>.92 });
   const gap = (a,b) => hypot(a.x-b.x, a.z-b.z);
@@ -165,7 +167,16 @@ for (const hz of [10, 60, 120]) for (const sign of [-1, 1]) for (const kind of [
     for (const p of all) for (const q of all)
       if (p !== q && p.st && q.st) assert.ok(gap(p,q) > .44, kind + ' crossed another walker');
     if (kind === 'bye') {
-      if (a.act?.name === 'bow_deep' || b.act?.name === 'bow_deep') posed = true;
+      if (b.act !== last && b.act?.name.startsWith('bow')) bows++;
+      last = b.act;
+      if (b.act?.name === 'bow_deep') posed = true;
+      if (!c.st && a.st?.peer === b && b.st?.peer === a) {
+        const reply = peers ? b : a;
+        if (!farewell && (peers ? a.act?.name === 'wave_small' : b.act?.name === 'bow' && bows === 3)) {
+          farewell = i; previous = reply.act;
+        }
+        if (farewell && !answer && reply.act !== previous && reply.act?.name === 'nod') answer = i;
+      }
     } else if (a.act?.name === 'selfie') {
       if (last !== a.act) shots++;
       last = a.act;
@@ -185,13 +196,17 @@ for (const hz of [10, 60, 120]) for (const sign of [-1, 1]) for (const kind of [
     }
   }
   assert.ok(posed && (kind === 'bye' || seen));
+  if (kind === 'bye') {
+    assert.equal(bows, peers ? 2 : 3, 'save the last bow for a senior colleague');
+    assert.ok(farewell && (answer - farewell) / hz >= .2, 'the other colleague answers the wave or bow');
+  }
   assert.equal(shots, kind === 'selfie' ? 3 : 0);
   assert.ok(!scenes.live.includes(scene) && !scenes.stats.cancelled);
 }
 
 // A companion holding a cup can still pose. A new action from an
-// interruption belongs to its own event, not to the cancelled picture.
-{
+// interruption belongs to its own event, even between script steps.
+for (const immediate of [true, false]) {
   const a = walker(0, 8, 1, 25), b = walker(2, 8, -1, 25, { sbg: 4 });
   const scenes = createStreetScenes({ ok: pave, wall:()=>false, rand:()=>.92 });
   const all = [a,b];
@@ -203,7 +218,8 @@ for (const hz of [10, 60, 120]) for (const sign of [-1, 1]) for (const kind of [
   }
   assert.equal(b.act?.side, 'R');
   const replacement = b.act = { name: 'wave', side: 'R' };
-  scenes.leave(b);
+  if (immediate) scenes.leave(b);
+  else scenes.step(8, .05, all, 0, 0, 15);
   assert.ok(!scenes.live.includes(s) && !a.st && !b.st && !a.act);
   assert.equal(b.act, replacement);
 }
