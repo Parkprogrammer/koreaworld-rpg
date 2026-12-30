@@ -24,9 +24,17 @@ Three taller office blocks rise behind the low wings that open towards Dongjin-r
 
 From a distance the fountain and flower beds looked like solid discs. The fountain now has radial joints and metal rings, while yellow flowers rise to different heights in the beds. The entrance stays open under the gable, with camera stops at the glass.
 
+본관 쪽에서 보면 넓은 안뜰이 한 가지 색으로 보여 보행로를 찾기 어려웠다. 붉은 벽돌 사이에 밝은 돌을 두 줄로 둘러 연결통로 아래까지 길을 냈다. 동진로 쪽 잔디를 가로지르는 길은 본관과 의회동 현관에 맞췄다.
+
+From the main wing the footpath disappeared into a plain court. Two pale stone borders now run between the brick courses and continue under the bridge. Paths across the grass on the Dongjin-ro side line up with the hall and council entrances.
+
+서쪽 진입로는 경사가 바뀌는 곳에서 두 면으로 나눴다. 차선이 만나는 위치를 두 면에서 공유해 굽은 길에서도 흰 선이 이어진다. 연결통로 북쪽에서는 기존 보도와 만나는 지점을 지붕 밖으로 옮겨 통로 아래 석재가 지면에 가리지 않게 했다.
+
+The west drive crosses a change of slope. The two surfaces share the ends of the white lines so the markings follow the bend. At the north end of the covered link the stone path now meets the existing pavement beyond the roof, keeping the stone visible beneath the bridge.
+
 ## 재생성 / Reproduction
 
-GLB 1,290,308 bytes, 19,899 triangles, 2 draws.
+GLB 1,331,012 bytes, 19,957 triangles, 2 draws.
 
 ```sh
 node scripts/gen-jinju-city-hall.mjs

@@ -19,7 +19,7 @@ const shoulder=deck+35.178,crown=deck+40.945,top=48.173;
 const stone=0xd7d2c9,sill=0xc4bfb5,buff=0xe2dcd3,pearl=0xe9e7dd;
 const lead=0x52565c,ink=0x273343,steel=0x929697,silver=0xb6bcc0;
 const base=0x878887,lime=0x52876a,granite=0xb6b4ad,ash=0x605f59;
-const court=0xbd8f78,paving=0xc6b9ac,kerb=0xdbccb5;
+const paving=0xc6b9ac,kerb=0xdbccb5;
 const coll=[],viewColl=[],viewWalls=[],far=[];
 const quad=(p,c)=>b.pushQuad(0,...p,c);
 const box=(...a)=>addBox(b,...a);
@@ -52,7 +52,8 @@ function skyline(a,d,v,w,y,h,c){
 
 // Stagger the openings of the blinds in groups of neighbouring rooms.
 // The bottom of each pane reflects the darker edge of the floor plate.
-for(let j=0;j<10;j++)for(let i=0;i<32;i++){
+const columns=21;
+for(let j=0;j<10;j++)for(let i=0;i<columns;i++){
   const light=rng()<(j===9?.18:.325),blind=rng()<.36?floor(rng()*17)+3:1;
   const tone=rng()*13,warm=(i+floor(j/3))%7<4;
   for(let v=0;v<26;v++)for(let u=0;u<15;u++){
@@ -73,7 +74,7 @@ for(let i=0;i<504;i++)for(let j=0;j<64;j++){
 }
 const gates=[0,1,2].map(slot=>entrance({left:slot*126,top:470,slot,leaves:4,glow:.84}));
 function pane(f,a,d,y,h,n,rows=1,t=.047){
-  const i=floor((33-n)*rng()),j=floor((11-rows)*rng());
+  const i=floor((columns+1-n)*rng()),j=floor((11-rows)*rng());
   paint(panel(f,a,d,y,h,t),2+i*15,1+(i+n)*15,109+j*26,108+(j+rows)*26);
 }
 function clad(f,y,h,t=.018){
@@ -444,8 +445,101 @@ const entryLights=[];
 // Bring the paved court down to the grass on all four sides. The
 // passing lane below the link stays level with both front porches.
 const U=[-63.631,-47.161,131.837,144.219],V=[-23.582,-1.628,47.635,62.816];
-const low=[[-1.243,-1.2,-3.118,-3.356],[-1.321,deck,deck,-3.621],
-  [-1.472,deck,deck,-3.477],[-1.371,-1.478,-3.488,-3.617]];
+// Lift the approaches enough to clear the ground under the whole
+// bridge and at the west bend. The outside edges stay buried.
+const low=[[-1.243,-.398,-2.53,-3.356],[-.699,deck,deck,-3.621],
+  [-.654,deck,deck,-3.477],[-1.371,-1.478,-3.488,-3.617]];
+// Reserve the right of the glazing atlas for paving. The running
+// bond turns into paired light stone borders beneath the bridge.
+// Repeat whole courses so that the joints meet at the panel edges.
+const stones=mulberry32(452718126);
+function tile(left,top,width,height,sample){
+  for(let j=0;j<=height;j++)for(let i=0;i<=width;i++)
+    setPixel(left+i,top+j,sample(i,j),[0,0,0]);
+  return points=>paint(points,left,left+width,top,top+height);
+}
+const pavers=tile(323,109,112,112,(i,j)=>{
+  const row=floor(j/4),x=i+4*(row%2);
+  const band=i%28<=1||j%56<=1;
+  const grout=x%8===0||j%4===0;
+  const k=8*sin(7.38*floor(x/8)+row*9.97)+6*stones()-(grout?17:0);
+  return band?[221+k,199+k,175+k]:[190+k,144+k,120+k];
+});
+const crossing=tile(323,230,56,56,(i,j)=>{
+  const edge=min(i,56-i),r=floor(j/7);
+  const k=6*sin(5.96*floor(i/8)+r*7.5)+3*stones()-(i%8&&j%7?0:24);
+  if(edge<4)return [216+k,191+k,166+k];
+  if(edge<8)return [133+k,125+k,114+k];
+  return [187+k,179+k,167+k];
+});
+function court(a,d,v,w,walk=false){
+  const nx=walk?1:ceil((d-a)/14.41),nz=max(1,round((w-v)/(walk?6.16:12.31)));
+  const x=i=>a+(d-a)*i/nx,z=j=>v+(w-v)*j/nz;
+  const surface=walk?crossing:pavers;
+  for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)
+    surface(floorQuad(x(i),x(i+1),z(j),z(j+1),deck));
+}
+// The UVs follow A,D,C,B, keeping the diagonal used by grade().
+// Outside the level court, continue the western lane down the
+// existing slope and leave paved approaches through the south lawn.
+function lawn(i,j){
+  const k=10*sin(.19*i+.71*j)+13*stones();
+  return [106+k,131+k,67+k];
+}
+function flagstones(i,j){
+  const k=5*cos(1.78*floor(i/5)+.992*floor(j/4))-(i%5&&j%4?0:18);
+  return [202+k,188+k,169+k];
+}
+// A line crosses the two planes of a grade. Its ends are at
+// fractions l and r along opposite edges. At the diagonal the
+// length fraction t also equals l*(1-t) + r*t.
+function cut(A,D,C,B,l,r){
+  const at=(a,d,t)=>a.map((v,i)=>v+t*(d[i]-v));
+  return [at(A,D,l),at(A,C,l/(1+l-r)),at(B,C,r)];
+}
+// Turn the road markings parallel to the texel rows to keep
+// the edge lines continuous around the west turn.
+const drive=tile(323,296,182,70,(i,j)=>{
+  const d=7.57*i/182-.314;
+  if(d<0||d>6.94)return j%9?[219,204,181]:[174,166,151];
+  if(d>.196&&d<.316||d>6.583&&d<6.714)return [233,231,221];
+  const k=5*stones();
+  return [133+k,134+k,133+k];
+});
+function westRamp(A,D,C,B){
+  const edge=d=>{
+    const e=35.695+d-V[1],w=V[2]-V[1];
+    return cut(A,D,C,B,(e+4.365)/w,e/w);
+  };
+  const [a,m,p]=edge(-.314),[d,n,q]=edge(7.256);
+  b.pushTri(0,A,a,m,paving);
+  quad([A,m,p,B],paving);
+  drive([a,d,n,m]);
+  drive([m,n,q,p]);
+  quad([d,D,C,n],paving);
+  b.pushTri(0,n,C,q,paving);
+}
+const pathLeft=47.348,pathRight=52.18;
+function northRamp(A,D,C,B){
+  const side=u=>{
+    const t=(u-U[1])/(U[2]-U[1]);
+    return cut(A,B,C,D,t,t);
+  };
+  const [a,m,p]=side(pathLeft),[d,n,q]=side(pathRight);
+  b.pushTri(0,A,m,a,paving);
+  quad([A,D,p,m],paving);
+  crossing([m,n,d,a]);
+  crossing([p,q,n,m]);
+  quad([d,n,C,B],paving);
+  b.pushTri(0,n,q,C,paving);
+}
+const southRamp=tile(446,109,60,178,(i,j)=>{
+  const u=U[2]-(U[2]-U[1])*j/178;
+  const gap=min(...[-30.533,axis,49.764,center,118.92].map(x=>Math.abs(u-x)));
+  if(i<=7||i>=50||gap<2.8)return flagstones(i,j);
+  if(i===8||i===49||gap<3.65)return [218,209,192];
+  return lawn(i,j);
+});
 // Tile the two pools of light in the unused strip of the glass map.
 // The rest of the square shares one continuous walking surface.
 function entryPaving(){
@@ -455,8 +549,13 @@ function entryPaving(){
   ];
   let start=U[1];
   for(const [k,[a,d,p,q,lamps]]of sheds.entries()){
-    for(const [u,v,w,z]of [[start,a,V[1],V[2]],[a,d,V[1],p],[a,d,q,V[2]]])
-      quad(floorQuad(u,v,w,z,deck),court);
+    if(k===1){
+      court(start,pathLeft,V[1],V[2]);
+      court(pathLeft,pathRight,V[1],V[2],true);
+      court(pathRight,a,V[1],V[2]);
+    }else court(start,a,V[1],V[2]);
+    court(a,d,V[1],p);
+    court(a,d,q,V[2]);
     const fadeAt=(u,v)=>min(1,(u-a)/1.941,(d-u)/1.941,(v-p)/1.592,(q-v)/1.754);
     const lightAt=(u,v,seam=false)=>{
       let light=0;
@@ -483,11 +582,16 @@ function entryPaving(){
     }
     start=d;
   }
-  quad(floorQuad(start,U[2],V[1],V[2],deck),court);
+  court(start,U[2],V[1],V[2]);
 }
 for(let j=0;j<3;j++)for(let i=0;i<3;i++){
   const v=low[j],w=low[j+1];
-  grade(U[i],U[i+1],V[j],V[j+1],[v[i],v[i+1],w[i+1],w[i]],i===1&&j===1?entryPaving:paving);
+  let surface=paving;
+  if(i===1&&j===1)surface=entryPaving;
+  if(i===0&&j===1)surface=westRamp;
+  if(i===1&&j===0)surface=northRamp;
+  if(i===1&&j===2)surface=(...patch)=>southRamp(patch);
+  grade(U[i],U[i+1],V[j],V[j+1],[v[i],v[i+1],w[i+1],w[i]],surface);
 }
 const road=[[-47.149,35.695],[-9.611,24.733],[19.468,23.849],[46.804,23.665],[60.717,22.01]];
 for(let i=0;i<road.length-1;i++){
@@ -499,9 +603,6 @@ for(let i=0;i<road.length-1;i++){
   band(deck+.042,-.314,0,kerb);
   band(deck+.042,6.94,7.256,kerb);
 }
-for(const [a,d] of [[-42.65,19.851],[63.09,129.71]])
-  for(let u=a;u<d;u+=3.386)
-    quad(floorQuad(u-.034,u+.033,19.472,47.627,deck+.013),paving);
 
 // A flush ring of jets in front of the council can still be crossed
 // when the fountain is off. Keep the radial drains below shoe height.

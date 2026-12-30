@@ -10,7 +10,33 @@ await checkCivic({
   clearWalk:[[axis,14.963],[49.764,-11.527,'연결 통로'],[court,21.364,'의회 입구'],
     [court,34.33,'분수'],[-18.627,24.556,'서쪽 현관']],
   lookOut:[[court,door+1.01,deck,{underHood:true}]],
-  check({wall,walk,roof,sight,nightBelow}){
+  check({wall,walk,roof,sight,nightBelow,dayBelow}){
+    if(dayBelow){
+      // Follow the grey lane up the west ramp. The south slope has
+      // footpaths through grass, aligned with the hall and council.
+      for(const [u,v,y]of [[-61.25,43.329,-.415],[-55.234,41.735,.197],[-48.536,39.959,.882]]){
+        const [r,g,b]=dayBelow(u,v,y,.012,y+.31);
+        assert.ok(r>=130&&r<=142&&g===r+1&&b===r,'west lane at '+u);
+      }
+      for(const [u,y,grass]of [[-23.625,-.641,true],[axis,-.952,false],
+        [41.287,-1.37,true],[49.764,-1.465,false],[court,-1.502,false],[96.64,-1.502,true]]){
+        const [r,g,b]=dayBelow(u,56.137,y,.012,y+.31);
+        assert.ok(grass?g>r+15&&r>b+25:r>g&&g>b&&b>134,'south walk and verge at '+u);
+      }
+      for(const [v,y]of [[-13.15,.137],[-12.6,.226],[-9.945,.487],[-7.23,.663],[-2.228,.987]]){
+        const [r,g,b]=dayBelow(49.764,v,y,.01,y+.37);
+        assert.ok(r>g&&r-b<25&&b>123,'path beneath the bridge at '+v);
+      }
+      // A light footway passes between the red paving on each side.
+      for(const v of [3.373,12.374,19.226]){
+        const [r,g,b]=dayBelow(49.764,v,deck,.006,deck+.33);
+        assert.ok(r>g&&r-b<25&&b>123,'paving under the link');
+        for(const u of [45.367,53.873]){
+          const [red,green,blue]=dayBelow(u,v,deck,.006,deck+.33);
+          assert.ok(red-green>17&&green-blue>12,'brick court at '+[u,v]);
+        }
+      }
+    }
     if(roof){
       // Alternating blue and cream wedges surround the flush jets.
       // A missing colour in the mesh builder turns both stones white.
