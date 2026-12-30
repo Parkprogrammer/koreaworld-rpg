@@ -41,8 +41,17 @@ export function arrive(g, id, name, at, shop) {
     !st.home?.active && !g.interact?.inside && !g.traffic?.riding;
   const clear = () => { if (st.activityTrip === trip) st.activityTrip = null; };
   let moving = false, left = false;
+  // Ground can arrive several frames before a regional activity. An
+  // early press explains the wait. It is never queued against a ticket.
+  const regional = id && !shop && !['swim', 'picnic', 'pedalo', 'naro'].includes(id);
+  let until = regional ? performance.now() + 15000 : 0;
+  function preparing() {
+    if (!until || !trip.close() || performance.now() >= until || distance(st.pos, start) > 1) return false;
+    const site = g.visit?.get(id);
+    return !site || site.on === false;
+  }
   const trip = st.activityTrip = {
-    id, name, waypoint: null,
+    id, name, waypoint: null, preparing,
     // Leaving the arrival area gives back the regular on-site controls.
     close: () => !moving && !left && alive() && !st.seat && distance(st.pos, start) < 24,
     select(out) {
@@ -77,7 +86,7 @@ export function arrive(g, id, name, at, shop) {
         if (door) return door;
       }
       const direct = !shop && out.find(o => o.quick && (!o.placeId || o.placeId === id) && o.d <= o.r);
-      if (direct && trip.close()) return direct;
+      if (direct && trip.close()) { until = 0; return direct; }
       const dest = () => shop ? shop.entry() : id === 'swim' ? g.swim?.on ? null : { x: -3920, z: 4124, r: 2, label: tr('물가에서 수영 시작') }
         : id === 'pedalo' || id === 'picnic' ? g.scene?.userData?.sights?.destination?.(id)
         : g.visit?.get(id)?.destination?.();
@@ -87,6 +96,13 @@ export function arrive(g, id, name, at, shop) {
       // their normal actions if they choose a different direction.
       if (left && (!valid(target) || d > distance(start, target) + 12)) return clear();
       const local = out.find(o => o.placeId === id && o.d <= o.r && (!target || o.label === target.label));
+      if (until) {
+        if (!local && !target && preparing()) {
+          return { kind: 'visit', quick: true, icon: '⌛', label: tr('현장 준비 중'), d: 0, r: 1, x: start.x, z: start.z,
+            run() { if (preparing()) g.toast?.(tr('장소를 불러오고 있어요. 동작이 뜨면 다시 눌러 주세요.')); } };
+        }
+        until = 0;
+      }
       if (local) return local;
       if (!valid(target) || distance(start, target) > 650) return;
       if (d <= target.r) return !shop && out.find(o => o.d <= o.r && (o.label === target.label || o.placeId === id));

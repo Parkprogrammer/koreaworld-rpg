@@ -180,7 +180,7 @@ export function mountNearby(game) {
       if (game.interact?.current?.activity && actions[0]?.id !== 'city') { refresh(); return true; }
       // While riding, even an empty prompt between reel-in taps belongs
       // to the ride. Returning false binds the same F to call a vehicle.
-      if (!actions.length) return game.st.seat?.jump === true;
+      if (!actions.length) return game.st.seat?.jump === true || !!game.st.activityTrip?.preparing?.();
       activate(actions[0]);
       return true;
     },

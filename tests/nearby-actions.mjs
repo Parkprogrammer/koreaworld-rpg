@@ -114,5 +114,9 @@ assert.deepEqual(read().map(a => a.id), ['npc']);
   assert.equal(pulls, 1, 'the next fishing prompt still works');
   seat.stop();
   assert.equal(hud.use(), false, 'vehicle shortcut returns on foot');
+  g.st.activityTrip = { preparing: () => true };
+  assert.ok(hud.use(), 'an early press cannot call a car before the activity prompt appears');
+  g.st.activityTrip = null;
+  assert.equal(hud.use(), false);
 }
 console.log('[PASS] Nearby actions, station options, priority and delayed activation');

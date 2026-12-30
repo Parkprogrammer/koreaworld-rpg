@@ -208,3 +208,27 @@ for (const reason of ['travel', 'citizen']) {
   assert.deepEqual(ends, [true, false]);
 }
 console.log('things-jump ok:', rows, 'rows,', n, 'places');
+
+// No ticket and no ride while the first terrain cells are loading. A
+// held tap on that status may not become a later paid action.
+{
+  const { arrive } = await import('../public/ui/activity-arrival.js');
+  const pos = { x: 17, z: 29 }, st = { mode: 'walk', pos }, site = { on: false };
+  let comments = 0, launches = 0;
+  const g = { st, visit: { get: () => site }, toast() { comments++; } };
+  const t = arrive(g, 'icefish', '얼음낚시', pos);
+  const loading = t.select([]);
+  assert.match(loading?.label || '', /준비 중/);
+  loading.run();
+  assert.equal(comments, 1);
+  site.on = true;
+  const paid = { kind: 'visit', quick: true, placeId: t.id, d: 0, r: 1, run() { launches++; } };
+  assert.equal(t.select([paid]), paid);
+  loading.run();
+  assert.deepEqual([comments, launches], [1, 0], 'do not replay an early tap');
+  site.on = false;
+  assert.equal(t.select([]), undefined, 'a later rebuild cannot take over the HUD');
+  const other = arrive(g, 'zip', '집라인', pos);
+  pos.x += 2;
+  assert.equal(other.select([]), undefined, 'walking away releases the loading hint');
+}
