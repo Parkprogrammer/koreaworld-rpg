@@ -1899,6 +1899,30 @@ for(const p of heritage) {
   }
   nearby.addExtra(boxes);
   assert(!nearby.push({x,z},.35,y+.5),'blocked view '+[p.key,x,z,y]);
+  if(p.key==='amrokpark'){
+    assert(Math.abs(yaw+134.862*Math.PI/180)<.001);
+    const [far,near]=counts.get(p.key);
+    assert(far<=3200*3&&near>43000*3&&near<46200*3);
+    assert.ok(crowns.has(p.key)&&grassRanges.has(p.key));
+    const sweep=(...pts)=>crossSite(p,nearby,pts);
+    // The landing faces the wheel. Go round either side of the small ride.
+    await sweep([12.521,30.9,.13],[12.521,22.68,.116],[-39.932,22.68,.122],
+      [-39.932,-22,.122],[-39.932,.634,.14],[28.04,.634,.14]);
+    for(const u of [-13.225,1.925,21.693])
+      await sweep([u,22.68,.122],[u,u>10?-4.36:-22,.122]);
+    await sweep([-13.225,.634,.14],[-7.92,.634,.14],[-7.92,-2.724,.149],
+      [-7.92,.634,.14],[1.925,.634,.14],[1.925,-4.663,.153],[21.615,-4.663,.153]);
+    // Four steps up to the safety rail, with a narrow margin on both sides.
+    const a=5.45*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    for(const u of [-1.37,0,1.37]){
+      const step=(v,h)=>[14.3525+c*u-s*v,-13.9514+s*u+c*v,h];
+      await sweep(step(9.661,.153),step(5.257,.832));
+    }
+    for(const [u,v] of [[14.352,-13.951],[-26.008,-12.597],[-24.338,12.273],[12.716,11.878],[-6.72,-6.162]]){
+      const [x,z]=world(p,u,v);
+      assert(nearby.push({x,z},.35,p.y+1.38),'Fairground barrier '+[u,v]);
+    }
+  }
   if(p.key==='samjiyonHotel'){
     assert.equal(scene.getObjectByName('KP Chongbong lamps')?.count,12);
     assert.equal(scene.getObjectByName('KP Chongbong birches')?.count,20);
