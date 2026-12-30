@@ -151,6 +151,8 @@ def main():
                  ['강령군 등암리 은정차밭 (위치 추정)', 'Unjong tea fields, Tungam-ri, Kangryong (approximate location)', 37.727257667, 125.354231484, 'l'],
                  ['개성 고려박물관 옆 인삼밭', 'Ginseng field by the Koryo Museum, Kaesong', 37.991496636, 126.571815794, 'l'],
                  ['단천시 금골1동 비탈길 (위치 추정)', 'Kumgol 1-dong hillside, Tanchon (approximate location)', 40.929376675, 128.816336791, 'l'],
+                 ['해칠보 민박마을 (위치 추정)', 'Haechilbo homestay village (approximate location)', 41.033350368, 129.716767995, 'l'],
+                 ['고원읍 고원상점거리 (위치 추정)', 'Kowon shop street (approximate location)', 39.44066725, 127.245911711, 'l'],
                  ['라진 어촌길', 'Rajin Fishing Village Lane', 42.200861441, 130.31426363, 'l'],
                  ['단천청년역', 'Tanchon Chongnyon Station', 40.454247821, 128.90547035, 'l'],
                  ['무산군 종합봉사소 (위치 추정)', 'Musan County Service Centre (approximate location)', 42.229087772, 129.214930212, 'l'],

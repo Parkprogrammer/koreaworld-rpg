@@ -1377,6 +1377,35 @@ The field and road layout follow OSM. The crop name comes from the mapped farm t
 
 The street and district follow OpenStreetMap. Figure 6 of the 38 North article shows the change from smaller houses to longer blocks. The thirteen building placements, façade details, thresholds and hours are interpretations. Shop contents, stall fabric and work clothing draw on photos from other cities. Only original geometry and procedural textures ship with the game.
 
+<a id="chilbo-courts"></a>
+### 명천군 해칠보 민박마을 / Haechilbo homestay village, Myongchon
+
+[2013년 방문기](https://josephferrispics.wordpress.com/2013/09/12/mt-chibo-homestay/)의 숙소배치 안내도에서 1번부터 20번까지의 줄과 길이 갈라지는 방향을 읽었다. [마을 사진의 지오태그](https://www.flickr.com/photos/zaruka/6205743594)는 해변 쪽이다. 그 주변에서 © OpenStreetMap contributors의 [주거지](https://www.openstreetmap.org/way/808437692), [중앙 건물](https://www.openstreetmap.org/way/1558992700), [북쪽 진입로](https://www.openstreetmap.org/way/1558992703)와 [남쪽 진입로](https://www.openstreetmap.org/way/1558992687)를 대조했다. Copernicus Sentinel-2 L2A 52TEL의 2025년 9월 27일과 11월 22일, 2026년 6월 2일과 10월 8일 영상으로 바다와 산 사이의 평지를 비교했다. 10m 화소로 각각의 집을 특정하기는 어렵다.
+
+[측면과 텃밭](https://www.flickr.com/photos/moreska/6846657501/)에서 기와의 곡선, 박공의 작은 통기구, 기둥과 담 옆 해바라기를 봤다. [마루와 대문](https://koryogroup.com/travel-guide/north-korea-homestay-chilbosan-north-korea-travel-guide)에서는 노란 창틀, 흰 울타리, 녹색 문짝과 옥수수, 고추를 참고했다. 기존 일곱 동의 윤곽을 단순화하고 골목을 따라 17채를 배치했다. 지도의 위치와 방향, 건물 용도와 높이, 안내판의 위치, 농작물의 계절 변화와 조명 시각은 게임에서 추정했다. 원본 사진과 위성 영상은 넣지 않았다.
+
+The [2013 photograph of the lodging sign](https://josephferrispics.wordpress.com/2013/09/12/mt-chibo-homestay/) shows the order of numbers and the forks in the lanes. The [photo location](https://www.flickr.com/photos/zaruka/6205743594) is near the beach. We compared the plan with nearby roads and a residential area mapped by OpenStreetMap contributors. Four Sentinel-2 observations help locate the coastal plain. Ten metre pixels cannot identify individual homes.
+
+The veranda, windows, garden walls, gates and drying produce take their cues from the [exterior](https://www.flickr.com/photos/moreska/6846657501/) and [homestay guide](https://koryogroup.com/travel-guide/north-korea-homestay-chilbosan-north-korea-travel-guide). Seven mapped footprints are simplified. The seventeen additional homes, pin, building uses, sign position, crops and lighting schedule are estimates. The game draws its own geometry, sign and materials.
+
+<a id="chilbo-volleyball"></a>
+#### 해칠보 배구장 / Haechilbo volleyball court
+
+[고려투어의 배구장 사진 두 장](https://koryogroup.com/travel-guide/volleyball-with-north-koreans-chilbosan-north-korea-travel-guide)을 보면 흙바닥을 소나무가 둘러싸고 있고 파란색 지주에 그물이 걸려 있다. 운동복과 평상복을 입은 참가자가 섞여 있고 옆에서 경기를 보는 사람도 있다. 경기장은 [민박마을 배치도](#chilbo-courts)를 참고해 놓았다. 나무의 위치, 벤치, 물통, 선과 그물의 치수, 옷과 동작, 참가 인원과 경기 시간은 게임에서 정했다.
+
+[Two views from the court](https://koryogroup.com/travel-guide/volleyball-with-north-koreans-chilbosan-north-korea-travel-guide) show pines lining a dirt pitch, a net on blue posts and a mix of everyday clothes and sportswear. The [village plan](#chilbo-courts) helped place the court. Trees, seating, flasks, line and net dimensions, outfits, movements, team size and hours are interpretations for the game.
+
+<a id="kowon-shops"></a>
+### 고원역 서쪽 상점거리 / Shops west of Kowon station
+
+레이먼드 커닝햄이 2010년 8월 10일에 찍은 [고원 사진](https://www.flickr.com/photos/zaruka/albums/72157624894153520/)을 참고했다. [고원상점](https://www.flickr.com/photos/zaruka/4964637811/)의 팔각 창 다섯 개와 계단, [국수집](https://www.flickr.com/photos/zaruka/4965232904/)의 기둥과 금색 글자, [리발과 한증](https://www.flickr.com/photos/zaruka/4965234896/)의 적청색 바탕, [닫힌 매대](https://www.flickr.com/photos/zaruka/4965241832/)의 다섯 아치와 새 장식을 따로 그렸다. 매대의 파란 글씨는 찬단물로 읽었다. 빨간 글씨는 흐려서 빙수로 해석했다. [가로수](https://www.flickr.com/photos/zaruka/4965252162/)의 밑동이 희고 [건물 사이](https://www.flickr.com/photos/zaruka/4964635703/)로 전선이 보인다.
+
+사진 24장의 위치 정보가 모두 같아서 개별 가게의 위치를 알 수 없다. [고원역](https://www.openstreetmap.org/node/2926171307) 서쪽 도로를 따라 © OpenStreetMap contributors의 [첫째](https://www.openstreetmap.org/way/974937129), [둘째](https://www.openstreetmap.org/way/974937128), [셋째](https://www.openstreetmap.org/way/974937127), [넷째](https://www.openstreetmap.org/way/974937124) 건물 윤곽에 외관을 맞췄다. 코페르니쿠스 Sentinel-2 L2A 영상 네 장(2025년 7월 12일과 10월 8일, 2026년 4월 11일과 10월 8일)에서 시가지와 철도를 대조했다. 한 화소가 약 10 m라서 상점은 구별할 수 없다. 가게 배치, 측면과 후면, 층수, 식물과 저녁 조명은 추정했다.
+
+[Raymond Cunningham's Kowon photographs](https://www.flickr.com/photos/zaruka/albums/72157624894153520/) from 10 August 2010 show the [octagonal windows](https://www.flickr.com/photos/zaruka/4964637811/), [noodle house](https://www.flickr.com/photos/zaruka/4965232904/), [red and blue signs](https://www.flickr.com/photos/zaruka/4965234896/) and [arched counter](https://www.flickr.com/photos/zaruka/4965241832/). The sign above the kiosk reads as cold sweet drinks. The faint red word is interpreted here as shaved ice. The [whitewashed trees](https://www.flickr.com/photos/zaruka/4965252162/) and [cables](https://www.flickr.com/photos/zaruka/4964635703/) also inform the scene.
+
+All 24 photographs have the same geotag. The shops follow four existing building outlines west of the station, linked above. We checked the town and railway against Copernicus Sentinel-2 L2A observations on 12 July and 8 October 2025 and 11 April and 8 October 2026. Ten metre pixels cannot identify these shops. Their placement, heights, unseen sides, plantings and evening lights are estimates. The game supplies its own geometry, signs and materials.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane

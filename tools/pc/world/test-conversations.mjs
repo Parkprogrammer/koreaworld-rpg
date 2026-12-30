@@ -422,7 +422,7 @@ try {
       return step(.05,false);
     };
     advance();assert.ok(scenes.start(kind),kind);
-    let walking=false,letGo=false,resumed=false,bowed=false;
+    let walking=false,letGo=false,resumed=false,bowed=false,answered=false;
     const speakers=new Set();
     for (let i=0;i<700 && scenes.live.length;i++) {
       const f=advance();
@@ -448,6 +448,8 @@ try {
           if (facing) speakers.add(speaker);
         }
         if (!centre.st && right.st?.peer===centre && right.act?.name==='bow' && f.faces[2][2]>.68) bowed=true;
+        if (bowed && right.st?.peer===left && left.st?.peer===right && right.act?.name==='nod' &&
+            byIndex(f,1)?.[1]===cues.wave_small[0] && byIndex(f,1)?.[4]>.5 && f.faces[2][2]>.05) answered=true;
       }
     }
     assert.ok(!scenes.live.length);
@@ -455,6 +457,7 @@ try {
     else {
       assert.ok(speakers.size>=2,'both listeners turn to successive speakers');
       assert.ok(bowed,'one last bow to the departing colleague');
+      assert.ok(answered,'the remaining pair wave and nod in reply');
     }
     assert.equal(sample(22).gestures,undefined,'release the walking group');
   }
@@ -521,11 +524,16 @@ try {
   }
   // Let the game's original street director choose all roles, requests,
   // targets and timings. Only the approach walk is advanced to its mark.
-  for (const [kind,loaded] of [['photo'],['selfie'],['way'],['dropped'],['phone'],
+  for (const [kind,loaded,flip] of [['photo'],['selfie'],['selfie',null,true],['way'],['dropped'],['phone'],
     ['dropped',[-1,1]],['dropped',[1,-1]],['dropped',[-1,-1]],['dropped',[0,1]]]) {
     const scenes=createStreetScenes({ok:()=>true,wall:()=>false,rand:()=>.92});
     const roster=[actor(54,-2),actor(55,-1)];
     if (kind==='photo') roster.push(actor(56,3));
+    if (kind==='selfie') {
+      roster[0].yaw=0;
+      if (flip) roster[1].x=-3;
+    }
+    if (kind==='selfie' || kind==='photo') game.npc.scenes=scenes;
     // The photographer was looking at a screen on the way here.
     // habits.js suspends that walk style until the scene ends.
     if (kind==='photo') roster[2].wsPh=true;
@@ -557,7 +565,8 @@ try {
     advance();assert.ok(scenes.start(kind),kind);
     const offered=new Set(),actions=new Set();
     const owners=[];
-    let reading=false,freeThumb=false;
+    let reading=false,freeThumb=false,framed=false,glance=false,back=false;
+    const sign=flip?-1:1;
     for (let i=0;i<650 && scenes.live.length;i++) {
       const f=advance(),list=f.gestures||[];
       if (kind!=='way' && scenes.live.length) {
@@ -568,6 +577,21 @@ try {
         if (devices.length) {
           const [index,code,side,,,,,partner]=devices[0];
           if (loaded) assert.equal(side,loaded[index],'keep the phone in the free hand');
+          if (kind==='selfie') {
+            assert.equal(side,-sign,'keep the inside hand from the pose through the preview');
+            if (code===cues.selfie[0] && devices[0][3]>1.4 && devices[0][4]>.9) {
+              const [a,b]=f.faces;
+              framed=sign*a[1]>.27 && sign*b[1]<-.1 && a[3]>.25 && b[3]>.25;
+            }
+          }
+          if (kind==='photo' && code===cues.photo[0]) {
+            const heart=byIndex(f,0);
+            if (heart?.[1]===cues.big_heart[0]) {
+              const [a,b]=f.faces;
+              if (heart[3]<1) glance ||= a[1]>.2 && b[1]<-.12;
+              if (heart[3]>1.8) back ||= Math.abs(a[1])<.1 && Math.abs(b[1])<.1;
+            }
+          }
           if (index!==owners.at(-1)) owners.push(index);
           if (code===cues.thumb_up[0] && side===-1 && partner===-1) freeThumb=true;
           if (kind==='photo' && code===cues.text[0] && f.faces[1][2]>.65 && !roster[2].st) reading=true;
@@ -595,6 +619,7 @@ try {
       assert.equal(offered.size,2,'lend the phone and return it');
       assert.deepEqual(owners,[0,2,0],'hand over and return the same phone');
       assert.ok(reading && freeThumb,'signal with the free hand, then look at the picture together');
+      assert.ok(glance && back,'glance at each other and turn back to the photographer');
       for (const key of ['photo','v_sign','big_heart']) assert.ok(actions.has(cues[key][0]),key);
     }
     if (kind==='dropped') {
@@ -609,11 +634,13 @@ try {
     }
     if (kind==='selfie') {
       assert.equal(owners.length,1,'keep the same handset between shots');
+      assert.ok(framed,'both friends smile and look at the raised phone');
       for (const key of ['selfie','text','v_sign']) assert.ok(actions.has(cues[key][0]),key);
     }
     if (kind==='way') for (const key of ['text','point','shrug']) assert.ok(actions.has(cues[key][0]),key);
     if (kind==='phone') assert.ok(owners.length===1 && actions.has(cues.call[0]));
     assert.equal(sample(18).gestures,undefined,'no held object after a street scene');
+    delete game.npc.scenes;
   }
   // The walker answering a leaflet offer is not part of the cast.
   // Take the real street director through each of its three answers.

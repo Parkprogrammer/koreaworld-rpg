@@ -52,7 +52,11 @@ export const seatNear=(x,z,reach=1.5,available)=>{
 };
 
 // Light baked for a closed cabin: two ceiling coves along the aisle, daylight from the windows, darker under the seats.
-function lamps([x,y,z],[nx,ny,nz],[r,g,b]) {
+// kit.vertex consumes the three channels synchronously before shading
+// the next vertex. Keep one scratch colour for all the rows.
+const lit=[0,0,0];
+function lamps(p,n,rgb) {
+  const x=p[0],y=p[1],z=p[2],nx=n[0],ny=n[1],nz=n[2];
   let e=.26+.05*ny-.035*nz, sky=0;
   // Cabin distances are bounded in metres. Avoid generic vector scaling
   // for the four light samples at every vertex.
@@ -66,7 +70,10 @@ function lamps([x,y,z],[nx,ny,nz],[r,g,b]) {
   const low=Math.abs(x)>.36?Math.min(1,.4+Math.max(0,y)*1.15):Math.min(1,.8+y);
   e*=low;
   const warm=z<9.7?1.07:1;
-  return [r*(e*warm+sky*.9),g*(e+sky),b*(e*(z<9.7?.92:1.02)+sky*1.12)];
+  lit[0]=rgb[0]*(e*warm+sky*.9);
+  lit[1]=rgb[1]*(e+sky);
+  lit[2]=rgb[2]*(e*(z<9.7?.92:1.02)+sky*1.12);
+  return lit;
 }
 
 const white=0xeceae4,liner=0xdedfdd,grey=0x9aa4ad,dark=0x1d232b,steel=0xb9bfc4,wood=0x5f4636,cream=0xd9ccb6,navy=0x24395c,brass=0xb99a62;
@@ -388,11 +395,11 @@ function appendSeats(k,displays) {
   const {geometry,first,end,from,to,labels}=seating;
   const p=geometry.attributes.position.array,c=geometry.attributes.color.array;
   const idx=geometry.index.array,shift=(k.pos.length-first)/3;
-  for(let i=first;i<end;i+=3) {
-    k.pos.push(p[i],p[i+1],p[i+2]);
-    k.col.push(c[i],c[i+1],c[i+2]);
-  }
-  for(let i=from;i<to;i+=3)k.idx.push(idx[i]+shift,idx[i+1]+shift,idx[i+2]+shift);
+  // Copy straight into the final buffers. A second set of staging pages
+  // for every seat would coexist with both meshes during pushback.
+  k.pos.append(p.subarray(first,end));
+  k.col.append(c.subarray(first,end));
+  k.idx.append(idx.subarray(from,to),shift);
   for(const [quad,name] of labels)displays.push([quad.map(point=>point.slice()),name]);
 }
 

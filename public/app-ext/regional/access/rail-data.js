@@ -1,5 +1,15 @@
+import { checkAbort } from '../abort.js';
 import { read } from '../lookup.js';
 import { copyStop } from './plan.js';
+
+export const railDays = ['일', '월', '화', '수', '목', '금', '토'];
+
+// A translated station name is wrapped in its own element. Translate
+// the weekday before adding parentheses to the separate text node.
+export function weekdayLabel(day) {
+  const label = railDays[day];
+  return globalThis.__i18n?.tr?.(label) ?? label;
+}
 
 export const types = ['KTX', '무궁화호', 'ITX-마음', 'ITX-청춘', 'ITX-새마을', '관광열차'];
 const valid = (n, limit) => Number.isInteger(n) && n >= 0 && n < limit;
@@ -50,12 +60,12 @@ export function validate(page, anchor) {
 }
 
 export async function timetable(anchor, { signal, assetUrl }) {
-  signal.throwIfAborted();
+  checkAbort(signal);
   const [, , , x, z] = copyStop(anchor);
   const path = 'korea/rail-links/' + x + '_' + z + '.json';
   const url = assetUrl ? assetUrl(path) : new URL('../../../' + path, import.meta.url);
   const page = await read(url, signal, 32768);
-  signal.throwIfAborted();
+  checkAbort(signal);
   return validate(page, anchor);
 }
 

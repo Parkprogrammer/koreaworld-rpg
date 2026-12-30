@@ -22,6 +22,28 @@ assert.equal(picker.find('Cheonan Asan')[0].station,find('천안아산'));
 assert.equal(picker.find('KTX 경부선').length,rail.lines.find(l=>l.id==='ktx-gyeongbu').st.length);
 assert.equal(picker.find('SRT Honam Line').length,rail.lines.find(l=>l.id==='srt-honam').st.length);
 assert.equal(picker.find('not-a-station').length,0);
+// A rail journey can move the player while the same directory stays open.
+// Only new lookups and the explicit nearest-station action should resample.
+{
+  const pos = {x:from.x,z:from.z};
+  const live = stationPicker(rail.stations,pos,lang);
+  const first = live.find('');
+  assert.equal(first[0].station,from);
+  const destination = live.find(displayStation(to,lang))[0];
+  assert.equal(destination.station,to);
+  assert.ok(destination.distance>0);
+  Object.assign(pos,{x:to.x,z:to.z});
+  assert.equal(first[0].station,from);
+  assert.equal(live.nearest,to);
+  assert.equal(live.find('')[0].distance,0);
+  assert.equal(live.find(displayStation(to,lang))[0],destination,'reuse the translated entry');
+  const change = find('충주');
+  Object.assign(pos,{x:change.x+3,z:change.z+4});
+  const matches = live.find('충북선');
+  assert.equal(matches[0].station,change);
+  assert.equal(matches[0].distance,5);
+  assert.equal(live.nearest,change);
+}
 for (const s of rail.stations) {
   const name = displayStation(s,lang);
   assert.ok(name && !/[가-힣]/.test(name));
