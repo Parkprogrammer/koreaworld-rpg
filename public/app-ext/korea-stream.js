@@ -603,9 +603,26 @@ function triangulateLakePoly(outers, holes, lakeY, clipRect, outPos = [], outIdx
   return { pos: outPos, idx: outIdx };
 }
 const fetchR = async (u, s, ms) => {
-  let r = await fetch(u, s ? { signal: s } : undefined);
-  if (!r.ok && r.status !== 404) { await new Promise(f => setTimeout(f, ms)); r = await fetch(u, s ? { signal: s } : undefined); }
-  return r;
+  const options = s ? { signal: s } : undefined;
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(u, options);
+    if (r.ok) return r;
+    // Callers use only the status on failure. A proxy error page can
+    // otherwise keep streaming alongside the retry or the next region.
+    r.body?.cancel().catch(() => {});
+    if (r.status === 404 || attempt) return r;
+    s?.throwIfAborted();
+    await new Promise(resolve => {
+      const timer = setTimeout(done, ms);
+      function done() {
+        clearTimeout(timer);
+        s?.removeEventListener('abort', done);
+        resolve();
+      }
+      s?.addEventListener('abort', done, { once: true });
+    });
+    s?.throwIfAborted();
+  }
 };
 
 function decodeMVT(buf) {
@@ -1688,7 +1705,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
   const deckSurvey = createDeckSurvey({ assetUrl, tileFiles }); // surveyed viaducts and bridges
   const plazas = createPlazaGround(); // surveyed toll plazas and rest areas, kept clear of trees
   const trackside = createTrackside({ assetUrl, tileFiles }); // no trees on the railways
-  const walkSurvey = createWalkSurvey({ assetUrl, tileFiles, roadPack: k => roadFiles(k) }); // measured pavements and cycle tracks
+  const walkSurvey = createWalkSurvey({ assetUrl, tileFiles, roadPack: roadFiles }); // measured pavements and cycle tracks
   // Ground at both mouths, from the same DEM tiles as the terrain. A sample taken from the 2 km overview is not kept.
   const mouthGround = async ([x, z], sig) => {
     const [la, lo] = toLL(x, z), fx = l2x(lo, 14), fy = l2y(la, 14), mx = Mf(fx), my = Mf(fy), h16 = await getH16(14, mx, my, sig);
@@ -1789,21 +1806,65 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       !m.layers?.some(([files, name]) => !files.waiting(name));
     return Date.now() < m.t + Mn(DEM_RETRY_MAX, DEM_RETRY_MS * 2 ** (m.n - 1));
   };
-  const getH16 = (z, mx, my, sig) => cached(demC, demI, `${z}/${mx}/${my}`, async () => {
+  // One elevation image often serves multiple 1 km terrain tiles and
+  // the distant hills. A caller owns its wait, never another tile's fetch.
+  async function getH16(z, mx, my, sig) {
+    sig?.throwIfAborted();
+    const key = `${z}/${mx}/${my}`, hit = lruG(demC, key);
+    if (hit !== undefined) return hit;
+    let job = demI.get(key);
+    if (!job) {
+      job = { owner: new AbortController(), readers: 0 };
+      demI.set(key, job);
+      job.result = loadElevation(key, job.owner).finally(() => {
+        if (demI.get(key) === job) demI.delete(key);
+      });
+    }
+    job.readers++;
+    try { return await waitForMap(sig, () => job.result); }
+    finally {
+      if (!--job.readers && demI.get(key) === job) {
+        demI.delete(key);
+        job.owner.abort();
+      }
+    }
+  }
+
+  async function loadElevation(key, owner) {
+    const { signal } = owner;
+    // Keep the retry timeout independent of the order readers joined,
+    // including browsers without AbortSignal.any.
+    const deadline = globalThis.AbortSignal?.timeout?.(DEM_TIMEOUT_MS);
+    const expire = () => owner.abort(new DOMException('Elevation timed out', 'TimeoutError'));
+    const timer = deadline ? null : setTimeout(expire, DEM_TIMEOUT_MS);
+    deadline?.addEventListener('abort', expire, { once: true });
     try {
       const ctx = getCtx(); if (!ctx || typeof createImageBitmap > 'u' || !urls[1]) return null;
-      // a request that never answers (stalled network) times out into a recorded miss instead of holding the tile unbuilt
-      const AS = globalThis.AbortSignal, to = AS?.timeout ? AS.timeout(DEM_TIMEOUT_MS) : null, s2 = sig && to && AS.any ? AS.any([sig, to]) : sig || to;
-      const res = await fetchR(`${urls[1]}${z}/${mx}/${my}.png`, s2, 220);
-      if (!res.ok) return res.status === 404 ? lruS(demC, `${z}/${mx}/${my}`, null, 96) : null;
-      const bmp = await createImageBitmap(await res.blob());
-      ctx.clearRect(0, 0, 256, 256); ctx.drawImage(bmp, 0, 0); bmp.close?.();
+      const res = await fetchR(`${urls[1]}${key}.png`, signal, 220);
+      signal.throwIfAborted();
+      if (!res.ok) return res.status === 404 ? lruS(demC, key, null, 96) : null;
+      const image = await res.blob();
+      signal.throwIfAborted();
+      const bmp = await createImageBitmap(image);
+      try {
+        // The platform decoder cannot be cancelled. A return trip may
+        // already own this key by the time the old bitmap arrives.
+        signal.throwIfAborted();
+        ctx.clearRect(0, 0, 256, 256);
+        ctx.drawImage(bmp, 0, 0);
+      } finally { bmp.close?.(); }
       const d = ctx.getImageData(0, 0, 256, 256).data, h16 = new Int16Array(65536);
       for (let i = 0, p = 0; i < 65536; i++, p += 4) h16[i] = Mx(-500, Mn(32700, Mr((d[p] * 256 + d[p + 1] + d[p + 2] / 256 - 32768) * 10)));
       fillPits(h16);
-      return lruS(demC, `${z}/${mx}/${my}`, h16, 96);
-    } catch (e) { if (e?.name === 'AbortError') throw e; return null; }
-  });
+      return lruS(demC, key, h16, 96);
+    } catch (e) {
+      if (e?.name === 'AbortError' && signal.reason?.name !== 'TimeoutError') throw e;
+      return null;
+    } finally {
+      if (timer !== null) clearTimeout(timer);
+      deadline?.removeEventListener('abort', expire);
+    }
+  }
 
   // The regular 10 m ground and 20 m relief grids share one projection
   // per row. This cursor lives only for the current build, including retries.
