@@ -201,6 +201,9 @@ views(buildOvMesh(new Scene(),base,{kr:1,multi:true}).mesh,base.nx,'Korea, short
     for (const swap of [world.enableNorth, world.disableNorth]) {
       const current = scene.getObjectByName('korea-horizon-skirt');
       assert.ok(current?.isBatchedMesh);
+      const shader = { vertexShader: '#include <common>', fragmentShader: '', uniforms: {} };
+      current.material.onBeforeCompile(shader);
+      assert.match(shader.vertexShader, /#undef USE_BATCHING/);
       let disposed = 0;
       for (const tex of [current._matricesTexture, current._indirectTexture]) tex.addEventListener('dispose', () => disposed++);
       await swap();
