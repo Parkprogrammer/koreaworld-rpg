@@ -65,36 +65,45 @@ const surfaceAt = (x, z, ref = Infinity, rise = 1.2) =>
   Math.max(heightAt(x, z), collider.solids?.top(x, z, ref + rise) ?? -Infinity);
 globalThis.cancelAnimationFrame = () => {};
 const game = globalThis.__game = { scene, streamer, heightAt, surfaceAt, env: { quality: 'high' }, camera: { position: pos } };
-const savedFetch = globalThis.fetch;
-globalThis.fetch = async url => ({ ok: true, json: () => JSON.parse(readFileSync(url)) });
+async function loadFronts(fronts, fixture) {
+  const savedFetch = globalThis.fetch;
+  globalThis.fetch = async url => ({ ok: true, json: () =>
+    fixture && url.pathname.endsWith('/north.json') ? fixture : JSON.parse(readFileSync(url)) });
+  try {
+    fronts.tick();
+    await new Promise(resolve => setImmediate(resolve));
+    for (let i = 0; i < 18; i++) fronts.tick(Infinity);
+    assert.equal(globalThis.__storefronts.bays, 9);
+  } finally { globalThis.fetch = savedFetch; }
+}
 const frames = createShopFrames({ THREE }, scene);
 const fronts = createStorefronts({ THREE }, scene);
 // Suspend the ordinary frame reader after its first eight open shops.
 // Neither the tile nor the sign changes when the fitted fronts arrive.
 for (let i = 0; i < 6; i++) frames.tick(0);
 assert.ok(globalThis.__shopFrames.busy);
-fronts.tick();
-await new Promise(resolve => setImmediate(resolve));
-for (let i = 0; i < 18; i++) fronts.tick(Infinity);
-globalThis.fetch = savedFetch;
-assert.equal(globalThis.__storefronts.bays, 9);
+await loadFronts(fronts);
 frames.tick(Infinity);
 assert.equal(globalThis.__shopFrames.boards, 0, 'no old boards over the nine new fronts');
 assert.ok(scene.userData.shopDoors.length && collider.solids.list.length === 1, 'doors and steps stay');
-// The roadside banner and planter beside the final pair rest on sloping
-// ground. They used to snap back up to the door level beyond an .8 m drop.
-const front = scene.getObjectByName('storefronts'), vertices = front.geometry.attributes.position;
-let planted = 0, signFeet = 0;
-for (let j = 0; j < vertices.count; j++) {
-  const vx = front.position.x + vertices.getX(j), vz = front.position.z + vertices.getZ(j);
-  const a = (vx - x) * rx + (vz - z) * rz, d = (vx - x) * nx + (vz - z) * nz;
-  if (d < .13 || vertices.getY(j) > y + 2) continue;
-  const bay = Math.floor(a / w), gap = Math.abs(vertices.getY(j) - heightAt(vx, vz));
-  if (bay === 7 && gap < .035) signFeet++;
-  if (bay === 8 && gap < .035) planted++;
-  if (bay >= 2) assert.ok(Math.abs(a - centre(bay)) >= .49, 'shop furniture in door');
+function checkPavement(front) {
+  assert.ok(front?.visible && front === scene.getObjectByName('storefronts'), 'current front in scene');
+  const vertices = front.geometry.attributes.position;
+  let planted = 0, signFeet = 0;
+  for (let j = 0; j < vertices.count; j++) {
+    const vx = front.position.x + vertices.getX(j), vz = front.position.z + vertices.getZ(j);
+    const a = (vx - x) * rx + (vz - z) * rz, d = (vx - x) * nx + (vz - z) * nz;
+    if (d < .13 || vertices.getY(j) > y + 2) continue;
+    const bay = Math.floor(a / w), gap = Math.abs(vertices.getY(j) - heightAt(vx, vz));
+    if (bay === 7 && gap < .035) signFeet++;
+    if (bay === 8 && gap < .035) planted++;
+    if (bay >= 2) assert.ok(Math.abs(a - centre(bay)) >= .49, 'shop furniture in door');
+  }
+  return { signFeet, planted };
 }
-assert.ok(signFeet >= 2 && planted >= 2);
+// The surveyed white panels have no furniture. Check the actual wall and
+// all door clearances before testing the former layout on the same slope.
+assert.deepEqual(checkPavement(fronts.mesh), { signFeet: 0, planted: 0 });
 function settle() { for (let i = 0; i < 15; i++) frames.tick(Infinity); }
 settle();
 const mesh = scene.getObjectByName('shop-frames'), registry = collider.solids;
@@ -214,6 +223,17 @@ pos.x += 240; settle(); assert.equal(registry.list.length, 0);
 pos.x -= 240; settle(); assert.equal(registry.list.length, 1);
 tiles.clear(); settle(); assert.equal(registry.list.length, 0);
 tiles.set(key, tile); settle(); assert.equal(registry.list.length, 1);
-frames.dispose(); fronts.dispose(); assert.equal(registry.list.length, 0); assert.ok(!mesh.parent);
+// Only change the two pavement props in a fresh test copy. On this wall
+// a drop beyond .8 m used to put them back up at the door level.
+fronts.dispose();
+const district = JSON.parse(readFileSync(new URL('../public/data/storefronts/north.json', import.meta.url)));
+const wall = district.walls.find(({ at: [a, b] }) => Math.hypot(a - mx, b - mz) < .01);
+wall.bays[7].out = ['banner'];
+wall.bays[8].out = ['planter'];
+const dressed = createStorefronts({ THREE }, scene);
+await loadFronts(dressed, district);
+const { signFeet, planted } = checkPavement(dressed.mesh);
+assert.ok(signFeet >= 2 && planted >= 2);
+frames.dispose(); dressed.dispose(); assert.equal(registry.list.length, 0); assert.ok(!mesh.parent);
 delete globalThis.__storefronts; delete globalThis.__game;
 console.log('[PASS] Gwanak-ro', { probes, full, low, signFeet, planted, surfaces: stone.length, rails: rails.length, maxRise });

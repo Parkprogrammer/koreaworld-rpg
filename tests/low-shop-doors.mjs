@@ -66,7 +66,10 @@ for (const [tx, tz, args] of [
   };
   shift(Array(n).fill(true));
   fit.tick();
-  await AREAS.find(a => a.tiles[0] === tx).load();
+  // A lane can share its 500 m tile with a wider JSON district.
+  const modules = AREAS.filter(({ load, box: [x0, x1, z0, z1] }) => load && X >= x0 && X <= x1 && Z >= z0 && Z <= z1);
+  assert.equal(modules.length, 1, "one fitted lane covers this wall");
+  await modules[0].load();
   await settle();
   assert.equal(view.bays, n);
   assert.equal(view.leaves.length, n);

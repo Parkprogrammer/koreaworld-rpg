@@ -7,7 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { shopWallBoxes } from './shop-wall-boxes.mjs';
+import { shopWallBands } from './shop-wall-boxes.mjs';
 
 function emit(name, value) {
   const out = path.resolve(import.meta.dirname, '..', name);
@@ -25,6 +25,6 @@ function emit(name, value) {
 
 // The many consumers of WORKER_TABLES can read the small precomputed list
 // without opening hundreds of map tiles at startup.
-emit('data/shop-wall-boxes.json', shopWallBoxes());
+emit('data/shop-wall-boxes.json', await shopWallBands());
 const { WORKER_TABLES } = await import('../src/worker-tables.js');
 emit('public/data/worker-tables.json', WORKER_TABLES);

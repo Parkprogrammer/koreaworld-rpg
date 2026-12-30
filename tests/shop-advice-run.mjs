@@ -326,7 +326,9 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   globalThis.localStorage = { getItem: k => store.get(k), setItem: (k,v) => store.set(k,v) };
   globalThis.ResizeObserver = class { observe() {} };
   globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
-  globalThis.setTimeout = f => queueMicrotask(f);
+  // With no rendered frames the doorway timer passes true to complete the walk.
+  const fastTimer = (f, ms, ...args) => queueMicrotask(() => f(...args));
+  globalThis.setTimeout = fastTimer;
   Date.now = () => Date.UTC(2026,11,16,5);
   const c = { kind: 'shop', sk: 'food', name: '와플샵', x: 0, z: 0, cat: 0, icon: '🍚' };
   // Entering waits for modules and a fade. A later possession or warp takes precedence.
@@ -339,6 +341,12 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     assert.ok(!ci.inside && st.pos.x === (swap ? 0 : 45), swap ? 'stale shop after possession' : 'stale shop after warp');
     st.pos.x = 0; worker = priorWorker;
   }
+  // A sudden step cancels the approach even within the shop's seven-metre entry range.
+  const interrupted = ci.run(c);
+  st.pos.x = 3; st.seat(1 / 60);
+  await interrupted;
+  assert.ok(!ci.inside && st.pos.x === 3, 'stale shop after interrupted approach');
+  st.pos.x = 0;
   const { recentSpend } = await import('../public/lib/spend-log.js');
   for (const counter of [false, true]) {
     await ci.run(c);
@@ -379,7 +387,7 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     const [ox, y, oz] = ci.people().o;
     ci.run({ kind: 'seat', x: ox + sx, z: oz + sz, yaw, y, seatHeight });
     await ci.run({ ...cafe, inRoom: true });
-    globalThis.setTimeout = (f, ms) => ms === 1500 ? (serve = f) : queueMicrotask(f);
+    globalThis.setTimeout = (f, ms, ...args) => ms === 1500 ? (serve = () => f(...args)) : fastTimer(f, ms, ...args);
     await pay(all('ci-row')[0]);
     assert.deepEqual(paid.splice(0), [-3500]); assert.equal(savedSeat, undefined);
     if (!receive) { keys.add('KeyW'); st.seat(1 / 60); keys.clear(); }
@@ -399,7 +407,7 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   assert.equal(toasts.at(-1), J.t.oldSeatLeft);
   ci.exitRoom();
   // 후불 식당에서 받았으면 나갈 때 기억한다. 다시 들어가 먼저 스친 옆자리 문구에 묶이지 않아야 한다.
-  globalThis.setTimeout = f => queueMicrotask(f);
+  globalThis.setTimeout = fastTimer;
   await ci.run(c);
   const [ox, y, oz] = ci.people().o;
   ci.run({ kind: 'seat', x: ox - 3.25, z: oz + 4.1, yaw: Math.PI, y, seatHeight: .47 });

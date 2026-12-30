@@ -70,7 +70,12 @@ export function writer() {
   return { P, N, C, U, F, I, quad, box, block, slope, cyl, bulb, bush,
     put(frame, s = 0) {
       f = frame; seed = s; shade = 1; foot = null;
-      lift = Math.max(0, Math.min(.32 * f.ky, 2.22 - 2.42 * f.ky));
+      lift = 0;
+    },
+    // Only the standard profile has a 2.42 m door under a 3.06 m transom.
+    // A fitted folding front already clears the handle and its sign.
+    set standardHead(standard) {
+      lift = standard ? Math.max(0, Math.min(.32 * f.ky, 2.22 - 2.42 * f.ky)) : 0;
     },
     // things on the pavement stand on the ground there, not at the foot of the wall
     stand(a, d) { foot = a === null ? null : f.ground ? f.ground(f.x + f.rx * a + f.nx * d, f.z + f.rz * a + f.nz * d) : f.y; }, set closed(v) { closed = v; }, set shade(v) { shade = v; }, get triangles() { return I.length / 3; } };
@@ -129,6 +134,7 @@ export function sashes(o, w, bay) {
 export function front(W, o, w, bay, lv = 2, can = () => true, open = true, height = 4.2, grade) {
   W.closed = !open;
   const k = { ...KINDS[o.k], ...o }, wall = S[k.wall] ?? 0, c = rgb(k.c), trim = rgb(k.trim), [da, db] = doorOf(w, bay), left = da < w / 2, e = .19;
+  W.standardHead = k.win !== 'lowfold';
   if (k.win === 'lowfold') return lowFoldingFront(W, k, w, da, db, lv, can, open);
   const near = lv > 1, x0 = left ? db + .05 : e, x1 = left ? w - e : da - .05, seed = o.s || 0, H = 3.06, dep = .11;
   let hood = k.hood && k.hood !== 'none' ? k.hood : null, deep = hood ? k.deep || .9 : 0;

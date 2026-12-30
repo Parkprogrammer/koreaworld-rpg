@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import './lib/world-static.mjs';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN as O, heroLandmarkExclusion } from '../src/districts.js';
 import { decodeChunk } from '../src/chunk-decode.js';
-import { WALL_REACH } from '../public/props-ext/storefronts.js';
+import { UPPER_AREAS, WALL_REACH } from '../public/props-ext/storefronts.js';
 import SIGNS from '../public/data/sign-brands.json' with { type: 'json' };
 import MANIFEST from '../public/chunks/manifest.json' with { type: 'json' };
 import REAL_SHOPS from '../data/real-shops.json' with { type: 'json' };
@@ -58,4 +58,21 @@ export function shopWallBoxes() {
     }
   }
   return [...used].sort(([a, b, c, d], [x, z, u, v]) => a - x || b - z || c - u || d - v);
+}
+
+// The authored upper walls are lazy in the game. Here, at bake time, keep
+// their anchors together with the prescribed sign mounts. Store only
+// coordinates, including the edge of a neighbouring chunk. Rebuild with
+// node scripts/gen-worker-tables.mjs whenever either catalogue changes.
+export async function shopWallBands() {
+  const protectedWalls = new Set(Object.values(MANIFEST.signMountCm).flatMap(Object.keys));
+  for (const area of UPPER_AREAS) {
+    const { upper } = await area.load();
+    for (const { at } of upper.walls) protectedWalls.add(at.map(v => Math.round(v * 10)).join(','));
+  }
+  return { v: 2, boxes: shopWallBoxes(), pad: WALL_REACH + .1, dm: [...protectedWalls].sort().map(key => {
+    const pair = key.split(',').map(Number);
+    if (pair.length !== 2 || !pair.every(Number.isInteger)) throw Error('Invalid shop wall anchor ' + key);
+    return pair;
+  }) };
 }
