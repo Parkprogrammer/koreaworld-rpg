@@ -178,7 +178,9 @@ export function mountNearby(game) {
       // Only accept the offer already shown. When the site loads between
       // scans, show it first instead of acting on the earlier passer-by.
       if (game.interact?.current?.activity && actions[0]?.id !== 'city') { refresh(); return true; }
-      if (!actions.length) return false;
+      // While riding, even an empty prompt between reel-in taps belongs
+      // to the ride. Returning false binds the same F to call a vehicle.
+      if (!actions.length) return game.st.seat?.jump === true;
       activate(actions[0]);
       return true;
     },

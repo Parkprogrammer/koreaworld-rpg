@@ -1,6 +1,7 @@
 // Validate the outdoor actions independently of WebGL and OS touch synthesis.
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
+import { startRide } from '../public/visit/east/ride.js';
 import { interruptVisitors } from '../public/lib/visitor.js';
 import { mountNearby, nearbyActions } from '../public/ui/nearby.js';
 
@@ -97,5 +98,21 @@ assert.deepEqual(read().map(a => a.id), ['npc']);
   }
   assert.ok(hud.use());
   assert.equal(paid, 1, 'fresh input works on the new visit');
+  // City hides the used offer until the next scan. F must not switch
+  // to a vehicle during that interval or during a ride with no prompts.
+  const clear = () => { g.interact.current = null; sign.style.display = 'none'; };
+  const seat = startRide({ G: () => g }, { doing: 'rod', place() {} });
+  sign.click = clear;
+  assert.ok(hud.use());
+  assert.ok(hud.use(), 'a second F between fishing prompts must not call the car');
+  let pulls = 0;
+  sign.style.display = 'block';
+  offer(true);
+  sign.click = () => { pulls++; clear(); };
+  hud.update(.16);
+  assert.ok(hud.use());
+  assert.equal(pulls, 1, 'the next fishing prompt still works');
+  seat.stop();
+  assert.equal(hud.use(), false, 'vehicle shortcut returns on foot');
 }
 console.log('[PASS] Nearby actions, station options, priority and delayed activation');
