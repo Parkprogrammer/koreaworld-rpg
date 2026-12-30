@@ -42,6 +42,7 @@ test('the boarding pass uses game seconds across midnight for onward guidance', 
     document.documentElement.lang=english?'en':'ko';
     const trip=english?{flight:{...flight,transfer:{pass:transfer}}}:{flight,transfer};
     assert.match(render(trip,midnight-1),/KO207.*B3/);
+    assert.doesNotMatch(render({flight,transfer:{pass:null}},midnight-1),/undefined|null|KO207|B3/);
     const expired=render(trip,midnight);
     assert.doesNotMatch(expired,/KO207|B3/);
     assert.match(expired,english?/information desk/:/안내 데스크/);
@@ -50,4 +51,37 @@ test('the boarding pass uses game seconds across midnight for onward guidance', 
     assert.equal(transferGuidance(transfer,english,midnight-600).status,'urgent');
     assert.equal(transferGuidance(transfer,english,midnight).status,'expired');
   }
+});
+
+test('international destinations enforce the longer window, including across midnight',()=>{
+  const at=86400-3600;
+  const first={...f,at};
+  const abroad={...onward,dest:{code:'HND',abroad:true}};
+  const issue=(seconds,international)=>createTransferPass({
+    flight:first,onward:{...abroad,at:at+seconds},international,
+  });
+  assert.equal(issue(5399),null);
+  assert.equal(issue(2700,false),null);
+  assert.equal(issue(5400).minimum,90);
+  assert.equal(issue(5400).international,true);
+  assert.equal(createTransferPass({flight:first,onward:{...onward,at:at+2700}}).minimum,45);
+  assert.equal(createTransferPass({flight:first,onward:{...onward,at:at+2700},international:true}),null);
+});
+
+test('missing schedules and damaged passes never advertise an onward gate',()=>{
+  for(const at of [null,false,'','  ',NaN,Infinity]){
+    assert.equal(connectionWindow({arrival:at,departure:7200}).valid,false);
+    assert.equal(createTransferPass({flight:{...f,at},onward}),null);
+  }
+  assert.equal(createTransferPass({flight:f,onward:{...onward,number:''}}),null);
+  assert.equal(createTransferPass({flight:f,onward:{...onward,dest:{}}}),null);
+  assert.equal(createTransferPass({flight:f,onward,now:pass.expiresAt}),null);
+  assert.equal(transferGuidance({pass:null}),null);
+  for(const broken of [{expiresAt:NaN},{expiresAt:null},{minutes:44},{minimum:0},{onward:''},{to:null}]){
+    const damaged={...pass,...broken};
+    assert.equal(transferPassStatus(damaged,110),'invalid');
+    for(const en of [false,true])assert.doesNotMatch(transferGuidance(damaged,en,110).steps.join(' '),/KO207|B3|undefined|null/);
+  }
+  assert.equal(transferPassStatus(pass,NaN),'unknown');
+  assert.doesNotMatch(transferGuidance(pass,true,NaN).steps.join(' '),/KO207|B3/);
 });

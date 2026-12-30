@@ -24,13 +24,13 @@ const stripe = ['', ' 0h1v46h-1Z', ' 0h2v46h-2Z', ' 0h3v46h-3Z', ' 0h4v46h-4Z'];
 export function hubUi() {
   let dialog = null, styled = false, lineKey = '', act = null;
   const usable = () => typeof document !== 'undefined' && !!document.body?.append && !!document.head;
-  function open(cls, title) {
+  function open(cls, title, defer = false) {
     close(); if (!styled) { styled = true; const s = make('style'); s.id = 'hub-css'; s.textContent = CSS; if (!document.getElementById('hub-css')) document.head.append(s); }
     const d = dialog = make('dialog', 'hub-desk ' + cls), head = make('header'), x = make('button', 'x', '×'), body = make('div', 'body'), foot = make('footer');
     d.setAttribute('aria-label', tr(title)); x.setAttribute('aria-label', tr('닫기')); x.onclick = () => d.close(); head.append(make('h2', '', tr(title)), x); d.append(head, body, foot); document.body.append(d);
     d.onclose = () => { d.remove(); if (dialog === d) dialog = null; }; d.onclick = e => { if (e.target === d) d.close(); };
     d.onkeydown = e => { e.stopPropagation(); if (e.code === 'Escape') { e.preventDefault(); d.close(); } };
-    document.exitPointerLock?.(); globalThis.__game?.keys?.clear?.(); card.hide(); lineKey = ''; d.showModal();
+    document.exitPointerLock?.(); globalThis.__game?.keys?.clear?.(); card.hide(); lineKey = ''; if (!defer) d.showModal();
     return { d, body, foot };
   }
   function close() { const d = dialog; dialog = null; if (d) { try { d.close(); } catch { /* already shut */ } d.remove(); } }
@@ -51,7 +51,7 @@ export function hubUi() {
     const go = make('button', 'go', tr(staffed ? '체크인하고 탑승권 받기' : '탑승권 받기')); go.onclick = () => { d.close(); done({ ...row, bag, seat: (9 + row.slot % 14) + side }); }; foot.append(go); mark(); go.focus(); { const b = list.children[rows.indexOf(row)]; list.scrollTop = b.offsetTop - list.offsetTop - 30; } void plan;
   }
   function pass(J, plan, now) {
-    if (!usable() || !J.flight) return; const f = J.flight, { d, body, foot } = open('hub-pass', '탑승권');
+    if (!usable() || !J.flight) return; const f = J.flight, { d, body, foot } = open('hub-pass', '탑승권', true);
     const top = make('div', 'top'); top.append(make('b', '', placeName(f)), make('span', '', f.code)); body.append(top);
     const dl = make('dl'), put = (k, v, c) => { const w = make('div', c); w.append(make('dt', '', tr(k)), make('dd', '', v)); dl.append(w); };
     put('탑승구', String(f.gate), 'gate'); put('좌석', J.seat || '-', 'gate'); put('편명', f.number, ''); put('출발 시각', f.time); const wait = Math.ceil((f.at - 150 - now) / 60); put('탑승 시작', wait > 0 ? en() ? `in ${wait} min` : `${wait}분 뒤` : tr('지금')); put('수하물', J.bag === 'sent' ? tr('부침') : J.bag === 'with' ? en() ? `Counter ${f.letter}` : `${f.letter} 카운터` : tr('들고 탐')); body.append(dl);
@@ -75,7 +75,7 @@ export function hubUi() {
     const transferText=transferNotice(J.transfer||f.transfer, en(), now);
     if(transferText) body.append(make('p', '', tr(transferText)));
     body.append(make('p', '', cabinSafetyBriefing('boarding', en()).join(' ')));
-    const go = make('button', 'go', tr('닫기')); go.onclick = () => d.close(); foot.append(go); go.focus();
+    const go = make('button', 'go', tr('닫기')); go.onclick = () => d.close(); foot.append(go); go.autofocus = true; d.showModal(); go.focus();
   }
   /** One quiet line under the minimap, or a card with a button when something can be done here. */
   function line({ title, far, wait, act: offer }) {

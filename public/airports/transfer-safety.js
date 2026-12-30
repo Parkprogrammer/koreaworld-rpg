@@ -1,13 +1,16 @@
 // Passenger transfer pass and cabin safety guidance.
 // Pure data helpers: no DOM, network or persistent state. Callers can use these
 // for regional airports, hubs and future ferry/rail interchanges alike.
-const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+// Missing timetable fields are not midnight. Preserve numeric strings from saves.
+const seconds=value=>typeof value==='number'?value:
+  typeof value==='string' && value.trim()?Number(value):NaN;
+const named=value=>typeof value==='string' && !!value.trim();
 const text=(ko,en,english)=>english?en:ko;
 
 export const MIN_CONNECTION_MINUTES=Object.freeze({domestic:45,international:90});
 
 export function connectionWindow({arrival,departure,international=false}={}){
-  const a=Number(arrival), d=Number(departure);
+  const a=seconds(arrival), d=seconds(departure);
   if(!Number.isFinite(a)||!Number.isFinite(d))return {minutes:null,valid:false};
   const minutes=Math.max(0,(d-a)/60);
   const minimum=international?MIN_CONNECTION_MINUTES.international:MIN_CONNECTION_MINUTES.domestic;
@@ -16,16 +19,21 @@ export function connectionWindow({arrival,departure,international=false}={}){
 
 export function createTransferPass({flight, onward, now=0, international=false}={}){
   if(!flight||!onward)return null;
-  const arrive=Number(flight.at), depart=Number(onward.at);
+  const arrive=seconds(flight.at), depart=seconds(onward.at);
+  international=!!(international || flight.dest?.abroad || onward.dest?.abroad);
+  const to=onward.dest?.code||onward.dest?.id;
+  const number=String(onward.number||'');
+  if(!named(to)||!named(number))return null;
   const window=connectionWindow({arrival:arrive,departure:depart,international});
   if(!window.valid)return null;
-  const issued=Number.isFinite(Number(now))?Number(now):0;
+  const issued=seconds(now);
+  if(!Number.isFinite(issued)||issued>=depart-60)return null;
   return Object.freeze({
     kind:'air-transfer',
     from:flight.dest?.code||flight.dest?.id||'',
     arriveAt:arrive,
-    onward: String(onward.number||''),
-    to:onward.dest?.code||onward.dest?.id||'',
+    onward:number,
+    to,
     gate:onward.gate??null,
     issuedAt:issued,
     minutes:Math.round(window.minutes),
@@ -37,11 +45,14 @@ export function createTransferPass({flight, onward, now=0, international=false}=
 
 export function transferPassStatus(pass,now=0){
   if(!pass||pass.kind!=='air-transfer')return 'missing';
-  const t=Number(now);
+  const t=seconds(now);
   if(!Number.isFinite(t))return 'unknown';
-  if(t>=Number(pass.expiresAt))return 'expired';
-  if(Number(pass.minutes)<Number(pass.minimum))return 'invalid';
-  return Number(pass.expiresAt)-t<=600?'urgent':'valid';
+  const expires=seconds(pass.expiresAt), minutes=seconds(pass.minutes);
+  const required=pass.international?MIN_CONNECTION_MINUTES.international:MIN_CONNECTION_MINUTES.domestic;
+  if(!Number.isFinite(expires)||!Number.isFinite(minutes)||seconds(pass.minimum)!==required||
+    minutes<required||!named(pass.onward)||!named(pass.to))return 'invalid';
+  if(t>=expires)return 'expired';
+  return expires-t<=600?'urgent':'valid';
 }
 
 export function cabinSafetyBriefing(stage='boarding',english=false){
@@ -57,9 +68,10 @@ export function cabinSafetyBriefing(stage='boarding',english=false){
 export function transferGuidance(pass,english=false,now=0){
   if(!pass)return null;
   const status=transferPassStatus(pass,now);
+  if(status==='missing')return null;
   const gate=pass.gate==null?'':text(` ${pass.gate}번 게이트`,` gate ${pass.gate}`,english);
   const help=text('시간이 부족하면 공항 안내 데스크에서 도움을 요청하세요.','If time is short, ask the airport information desk for help.',english);
-  const steps=status==='expired'?[help]:[
+  const steps=status!=='urgent' && status!=='valid'?[help]:[
     text('도착 후 환승 표지와 보안검색 안내를 따라가세요.','After arrival, follow the transfer signs and security instructions.',english),
     text(`다음 항공편 ${pass.onward}편(${pass.to})${gate}을 확인하세요.`,`Check onward flight ${pass.onward} to ${pass.to}${gate}.`,english),
     help,
