@@ -164,19 +164,33 @@ try {
       await drawer.chat(id,ui.st[0]);
       mark();
       window.at += 86400000;
+      const plan = social.journal.snapshot();
+      plan.people.find(p => p.id === id).promise = {phase:'agreed',place:S.curGu,at:window.at-86400000,wave:0};
+      social.journal = citizenMemory(plan);
+      S.active.push({...actor,npc:friend,x:2});
+      const cheer = async kept => {
+        await drawer.sendUtterance(ui.st[0]); // a normal exchange checks relief independently of the greeting
+        if (el('st').textContent.includes('파이팅!') !== kept) throw Error('offered a greeting in the wrong place');
+        await drawer.sendUtterance('파이팅!');
+        const phase = social.journal.recall(id).promise.phase;
+        const witness = !!social.journal.recall(friend.uuid)?.cheer;
+        if (phase !== (kept ? 'kept' : 'agreed') || witness !== kept)
+          throw Error('greeting at '+actor.x+' m, boarded '+!!S.ride?.boarded+': '+phase+' witness '+witness);
+      };
       actor.x = 30; // the directory stays open as the speaker walks away
       const lines = chatMap.get(id).length;
       drawer.openDrawer(id);
       if (chatMap.get(id).length !== lines) throw Error('the directory repeated a greeting');
-      await drawer.sendUtterance(ui.st[0]);
+      await cheer(false);
       mark();
       actor.x = 1;
-      S.ride = {m:0,n:friend,ag:{npc:friend,ab:true},boarded:true};
-      await drawer.sendUtterance(ui.st[0]);
+      const driver = {...friend,uuid:'driver'};
+      S.ride = {m:0,n:driver,ag:{npc:driver,ab:true},boarded:true};
+      await cheer(false);
       mark();
       // A driver may offer a lift and speak before anyone gets in.
       S.ride.ag.ab = S.ride.boarded = false;
-      await drawer.sendUtterance(ui.st[0]);
+      await cheer(true);
       mark();
       window.at += 61000;
       S.ride.m = 1; // directions for a walk are not a passenger trip

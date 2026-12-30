@@ -659,13 +659,13 @@ export function create(X) {
       if (news) lines.unshift(memoryLine(news));
       const promise = person?.promise;
       const hint = !space && promiseHint(promise,now);
-      const near = nearbyAdult(n), offerBond = canChat(n,near);
+      const near = nearbyAdult(n), here = onFootWith(n,near), offerBond = here && !S.ride?.ag;
       cls(drawerEl, 'at-table', !!(S.room && near?.table));
       const note = offerBond && !space && !visit && checkIn(n,now);
       if (session && (!offerBond || session.n !== n || session.journal !== journal)) session = null;
-      const heldStory = near && privateStory(person,S.curGu,now);
-      const options = promise && near ? promiseReplies(promise,now,S.curGu) : undefined;
-      const rumour = rumourReplies(news,near && S.curGu);
+      const heldStory = here && privateStory(person,S.curGu,now);
+      const options = promise && here ? promiseReplies(promise,now,S.curGu) : undefined;
+      const rumour = rumourReplies(news,here && S.curGu);
       const outing = onS ? null : person?.outing;
       const way = stop && !onS && nextWaterway(route,outing,st?.pos || null);
       if (session) {
@@ -1677,7 +1677,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     const [question,response,again] = note ? checkInLines(note) : [];
     const answerNote = note && text === question;
     const news = journal.heard(n.uuid,now);
-    const actor = !remote && (history?.visits || history?.cheer || news?.hops) && nearbyAdult(n);
+    const actor = metHere && n.age >= 19 && speaker;
     const route = destinations(n);
     const back = text !== ui.gr && reverseStart(route,history?.outing);
     const story = !invite && text.endsWith('얘기하기') && walkStory(n,journal,findNpc);
@@ -1802,16 +1802,16 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
       }
     } else if (recall && turn?.rumour) {
       const r = turn.news;
-      if (S.curGu !== district || !nearbyAdult(n) || !journal.apply({type:'rumour',action:turn.rumour,
+      if (!faceToFace || !actor || !journal.apply({type:'rumour',action:turn.rumour,
         id:n.uuid,at:now,place:district,origin:r.origin,received:r.at}))
         reply = (choice || turn.rumour === 'cancelOne') ? '지금은 부탁을 바꿀 수 없어요. 가까이서 다시 확인해 주세요.' : '';
     } else if (recall && turn?.action) {
-      const to = turn.action === 'answer'
+      const to = faceToFace && actor && turn.action === 'answer'
         ? greetingWitness(journal,S.room || S.active.concat(S.crowd.filter(a => a.npc?.npc_id)),actor,st.pos,now)
         : undefined;
       const witness = to && present(to)?.npc;
       const tie = witness && introductionTie(n,witness);
-      if (S.curGu !== district || !nearbyAdult(n) ||
+      if (!faceToFace || !actor ||
           !journal.apply({type:'promise',action:turn.action,id:n.uuid,at:now,place:district,to,tie})) reply = '';
     }
     res.reply = reply || regionText(n, res.reply);
