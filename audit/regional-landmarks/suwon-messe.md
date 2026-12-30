@@ -2,9 +2,9 @@
 
 ![교체 전과 교체 후 / Before and after replacement](suwon-messe-review.jpg)
 
-각 행은 같은 위치와 방향, 화각에서 촬영한 게임 화면이다. 왼쪽은 교체 전 지도(`cd691324a`), 오른쪽은 새 모형(`cfbee72ec`)이다. 위에서부터 수원역 환승센터 쪽 보행로, 2홀 입구, 후면 하역구와 지붕이다. 입구 앞에 있던 주차면을 비워 보도와 연결했다.
+각 행은 같은 위치와 방향, 화각에서 촬영한 게임 화면이다. 왼쪽은 교체 전 지도(`6d7f1aaac`), 오른쪽은 새 모형(`b184b164e`)이다. 위에서부터 수원역 환승센터 쪽 보행로, 2홀 입구, 후면 하역구와 지붕이다. 입구 앞에 있던 주차면을 비워 보도와 연결했다.
 
-Each row uses the same camera position, direction and field of view. The left column shows the original map (`cd691324a`), the right the new model (`cfbee72ec`). From the top, the path from the Suwon Station transfer centre, the Hall 2 entrance, the loading bay and the roof. Space for the entrance walk replaces the parking stalls by the doors.
+Each row uses the same camera position, direction and field of view. The left column shows the original map (`6d7f1aaac`), the right the new model (`b184b164e`). From the top, the path from the Suwon Station transfer centre, the Hall 2 entrance, the loading bay and the roof. Space for the entrance walk replaces the parking stalls by the doors.
 
 맨 아래 줄은 게임 시각 13시, 맑은 날에 촬영했다. 카메라 입력값은 위도 37.2656633, 경도 126.9982895, 방향 -33.30°, 지면 위 82.00m, 상하각 -26.51°, 화각 49.00°다.
 
@@ -48,6 +48,20 @@ Low wing walls turn towards the doors to mark the entrances between the repeated
 보행로에 놓은 소나무 아홉 그루의 낮은 가지를 줄여 눈높이에서 문을 볼 수 있게 했다. 벤치 다섯 개는 벽 가까이에 뒀다. 옆 쇼핑몰과 서쪽 주차장은 기존 위치를 유지한다.
 
 The nine pines on the approach have sparse lower branches so pedestrians can see the doors. Five benches stand close to the wall. The neighbouring shopping centre and west car parks stay in place.
+
+![2홀 모서리의 지형 수정 전후 / Terrain at Hall 2 before and after grading](suwon-messe-corner.jpg)
+
+왼쪽은 전시장을 처음 배치한 뒤의 모습(`cfbee72ec`), 오른쪽은 지형을 다듬은 뒤의 모습(`b184b164e`)이다. 두 화면 모두 맑은 날 게임 시각 13시에 같은 위치와 방향, 화각으로 촬영했다.
+
+The left view shows the first placement of the hall (`cfbee72ec`). The right view shows the same corner after grading (`b184b164e`). Both views use the same camera position, direction and field of view in clear weather at 13:00 in the game.
+
+처음에는 건물 모서리를 비스듬히 깎은 자리에 뾰족한 흙더미가 남았다. 지형 격자 세 곳을 낮추자 건물 쪽 차도 가장자리와 인도가 모서리까지 이어졌다. 도로 중심선과 반대편 높이는 그대로다.
+
+A pointed bank of earth stuck out at the chamfered corner. Lowering three terrain samples let the near edge of the road and the pavement meet the corner. The centre line and the far side of the road stayed at their original heights.
+
+같은 162개 경로를 왕복해 비교했다. 이전에 한 걸음으로 7.84cm를 내려가던 곳에서 지금은 약 0.52cm를 내려간다. 2홀 모서리를 지나는 한 경로에서만 보행 높이가 0.1mm 넘게 달라졌다.
+
+We compared both directions of the same 162 routes. Where one stride used to drop 7.84 cm, it now drops about 0.52 cm. Only the route past the corner of Hall 2 changed in walking height by more than 0.1 mm.
 
 ## 보행과 시야 / Walking and camera clearance
 
