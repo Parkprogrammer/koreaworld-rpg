@@ -122,3 +122,23 @@ The last cabin comparison uses clear weather at 17:59 KST on December 27, 2026. 
 ![Hwacheon poses after 62b9cfbe6fc1dc7dd9ea2c9642bd1824b9c0d9c4](ice-pose-after.png)
 
 ![Stone skipping, instrumented character render / 물수제비 자세](stone-skip-poses.png)
+
+## 나로호와 휴대폰 / Launch and distance
+
+Before `2098e2d161e3662675025265a76a23a6b150556a`. After `4a6d21ba63ad11207c1eb04c9856f7cbe2b188ac` (Naro), `79428e5f160a74d1828b43677bac7f8baf932d5e` (phone). Chromium, 1280 x 720 and 390 x 844, device scale 1, Korean and English, `npm run ui:visual`.
+
+- 2026년 12월 27일 17시 59분, 높이 25m의 평탄 지형에서 나로호 기능을 처음 불러올 때 요청을 한 번 차단했다. 기존 화면에는 액티비티용 버튼이 없어 기존 발사 함수를 불렀다. 빈 화면은 이때 재시도할 안내가 없다는 뜻이다. 변경 뒤에는 모바일 손 모양 버튼과 PC의 F 키 처리 함수로 각각 재시도했다. 카운트다운이 시작된 뒤 취소할 수 있었다.
+- 2027년 7월 3일 13시, 가상 잔액 25억원과 죽도해변 12.7km를 표시했다. 영어로 거리가 잘리면 다음 줄로 내린다. 한국어에서는 한 줄에 들어간다. 배경은 게임 장면 대신 단색이며 캐릭터, 실기기, 통신 품질은 이 비교로 확인할 수 없다.
+- December 27, 2026 at 17:59 KST. On level ground at 25 m, block the first request for the launch module. The earlier screen has no activity button, so the test calls its existing launch function. The blank image shows the lack of a retry prompt. After the change we retried with the hand button on mobile and invoked the F interaction handler on desktop. The countdown started and could be cancelled.
+- July 3, 2027 at 13:00 KST. Pin Jukdo Beach 12.7 km away and set a test balance of 2,500,000,000 won. The distance wraps in English and fits in one line in Korean. The plain background isolates controls. These captures do not test scenery, hardware or the reliability of a real connection.
+
+| Screen | Before | After | Difference |
+| --- | --- | --- | --- |
+| Naro retry ko (pc) | [before](naro-retry-ko/pc-before.png) | [after](naro-retry-ko/pc-after.png) | [diff](naro-retry-ko/pc-diff.png) |
+| Naro retry ko (mobile) | [before](naro-retry-ko/mobile-before.png) | [after](naro-retry-ko/mobile-after.png) | [diff](naro-retry-ko/mobile-diff.png) |
+| Naro retry en (pc) | [before](naro-retry-en/pc-before.png) | [after](naro-retry-en/pc-after.png) | [diff](naro-retry-en/pc-diff.png) |
+| Naro retry en (mobile) | [before](naro-retry-en/mobile-before.png) | [after](naro-retry-en/mobile-after.png) | [diff](naro-retry-en/mobile-diff.png) |
+| Phone distance ko (pc) | [before](agenda-ko/pc-before.png) | [after](agenda-ko/pc-after.png) | [diff](agenda-ko/pc-diff.png) |
+| Phone distance ko (mobile) | [before](agenda-ko/mobile-before.png) | [after](agenda-ko/mobile-after.png) | [diff](agenda-ko/mobile-diff.png) |
+| Phone distance en (pc) | [before](agenda-en/pc-before.png) | [after](agenda-en/pc-after.png) | [diff](agenda-en/pc-diff.png) |
+| Phone distance en (mobile) | [before](agenda-en/mobile-before.png) | [after](agenda-en/mobile-after.png) | [diff](agenda-en/mobile-diff.png) |
