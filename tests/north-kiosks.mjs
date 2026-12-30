@@ -49,6 +49,9 @@ import { plots as onjongPlots,wing as onjongWing } from '../public/app-ext/north
 import { tungam } from '../public/app-ext/north-world.js';
 import { createScenery as teaHill } from '../public/app-ext/north-tungam-hill.js';
 import { routes as teaPaths } from '../public/app-ext/north-tungam-trail.js';
+import { insam } from '../public/app-ext/north-world.js';
+import { createScenery as insamPlot } from '../public/app-ext/north-insam-plot.js';
+import { ways as insamWays } from '../public/app-ext/north-insam-footway.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -223,6 +226,7 @@ try{
   points.push([jangja.x,jangja.z],[jangja.x-90,jangja.z-20],[jangja.x+80,jangja.z+60]);
   points.push([onjong.x,onjong.z],[onjong.x-90,onjong.z-20],[onjong.x+80,onjong.z+60]);
   points.push([tungam.x,tungam.z],[tungam.x-90,tungam.z-20],[tungam.x+80,tungam.z+60]);
+  points.push([insam.x,insam.z],[insam.x-90,insam.z-20],[insam.x+80,insam.z+60]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -5155,6 +5159,108 @@ try{
       assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
       assert.equal(foot(X,Z),undefined);
       console.log('[PASS] Tungam paths, tea picking, seasons and release',tris,'triangles',bytes,'bytes');
+    }finally{
+      if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+  }
+  // Walk both openings in the wall. Fruit, leaves and the two
+  // people have different cutoffs, but share one local visit.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='개성 고려박물관 옆 인삼밭');
+    assert.equal(place?.en,'Ginseng field by the Koryo Museum, Kaesong');
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X+35845.84283,Z+47149.63001)<.08);
+    assert.ok(Math.cos(Math.atan2(5.21247,3.74679)+yaw)>.999);
+    const {x,z}=insam;
+    const pos={x:X,z:Z},weather={mode:'clear'};
+    const old=globalThis.__game,media=globalThis.matchMedia,pref={matches:false};
+    globalThis.__game={weather,clockH:()=>12};
+    globalThis.matchMedia=()=>pref;
+    try{
+      const row=insamPlot({T,scene,collider,sites:[insam],terrain:n.terrain});
+      await row.ready;
+      const still=scene.getObjectByName('KP Kaesong ginseng'),team=scene.getObjectByName('KP Insam growers');
+      assert.ok(still&&team&&!team.visible);
+      const bed=measure(still,true,false,true),move=measure(team,false,false,true);
+      const tris=bed.tris+move.tris,bytes=bed.bytes+move.bytes;
+      assert.ok(tris<=42600&&bytes<1810000);
+      const g=still.geometry,foot=row.surface.floor;
+      const count=collider.extra.length;
+      const step=(ms,k='summer',hour=12,p=pos)=>{
+        row.watch(()=>({k}),hour,p);row.frame(ms,p,hour);
+      };
+      function clear(x,z){
+        const h=foot(x,z)??surfaceAt(x,z);
+        assert.ok(h>=surfaceAt(x,z)-.016);
+        assert.ok(!collider.push({x,z},.379,h+.453),[x,z].join(','));
+        return h;
+      }
+      assert.ok(foot(X,Z)!=null);
+      clear(X,Z);
+      assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+      const a=insam.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+      for(const [along,lo,hi,w,line]of insamWays){
+        for(const offset of [0,w-.276,.276-w]){
+          let prev;
+          for(let t=lo;t<=hi;t+=.22){
+            const l=line(t)+offset,u=along?l:t,v=along?t:l;
+            const h=clear(x+u*c-v*s,z+v*c+u*s);
+            assert.ok(Math.abs(h-(prev??h))<.214);
+            prev=h;
+          }
+        }
+      }
+      assert.equal(team.skeleton.bones.length,30);
+      const bones=Object.fromEntries(team.skeleton.bones.map(b=>[b.name,b]));
+      const point=(id,...p)=>new T.Vector3(...p).applyMatrix4(bones[id].matrixWorld);
+      step(3236);
+      const full=g.drawRange.count;
+      assert.ok(team.visible&&full===g.index.count);
+      assert.equal(collider.extra.length,count+2);
+      for(const d of [-1,1])for(const i of [0,1]){
+        const cuff=point(i+'/cuff'+d,0,-.277,0);
+        assert.ok(cuff.distanceTo(point(i+'/hand'+d))<.001);
+      }
+      const heldRoot=point('0/root1',.051,-.184,.023);
+      assert.ok(heldRoot.distanceTo(point('1/hand-1'))<.036);
+      const held=point('0/hand1');
+      const colours=g.attributes.color.array,green=colours.slice();
+      step(3519,'autumn');
+      const leaf=g.drawRange.count;
+      assert.ok(leaf<full&&colours.some((v,i)=>green[i]!==v));
+      step(3737,'spring');
+      assert.ok(leaf===g.drawRange.count&&colours.every((v,i)=>green[i]===v));
+      pref.matches=true;
+      step(4256);
+      const wrist=point('0/hand1');
+      step(7124);
+      assert.ok(held.distanceTo(wrist)>.016&&wrist.equals(point('0/hand1')));
+      pref.matches=false;
+      weather.mode='rain';
+      step(7298);
+      const damp=g.drawRange.count;
+      assert.ok(!team.visible&&damp===full&&collider.extra.length===count);
+      weather.mode='clear';
+      step(7421,'bare');
+      assert.ok(!team.visible&&g.drawRange.count<leaf);
+      step(7479,'summer',8.95);
+      assert.ok(!team.visible);
+      step(7537,'summer',9);
+      assert.ok(team.visible);
+      step(7643,'summer',16.5);
+      assert.ok(!team.visible);
+      step(7942,'spring',19);
+      assert.ok(!team.visible);
+      step(8107,'summer',13,{x:x-146,z});
+      assert.ok(!team.visible&&collider.extra.length===count);
+      step(8233,'summer',13);
+      assert.ok(team.visible);
+      row.dispose();row.dispose();
+      assert.equal(bed.getReleased(),3);assert.equal(move.getReleased(),2);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(foot(X,Z),undefined);
+      console.log('[PASS] Kaesong ginseng, field paths, roots, berries, leaf colours and release',tris,'triangles',bytes,'bytes');
     }finally{
       if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
       if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;

@@ -1353,6 +1353,19 @@ A [2020 photograph from Kangryong](https://www.mt.co.kr/politics/2020/11/05/2020
 
 The [track](https://www.openstreetmap.org/way/1216211445) and [field](https://www.openstreetmap.org/way/1216215143) are from © OpenStreetMap contributors. Copernicus Sentinel-2 L2A tile 51SXB from 28 July and 10 November 2025 and 28 June and 8 October 2026 helped orient the hillside near the village. The 10 m imagery cannot confirm the crop or resolve individual rows. The parcel choice, thirty rows, paths inside the field, bench and visiting hours are estimates.
 
+<a id="kaesong-insam"></a>
+### 개성 고려박물관 옆 인삼밭 / Kaesong ginseng field
+
+© OpenStreetMap contributors의 [인삼밭](https://www.openstreetmap.org/way/1333387226)에는 `landuse=farmland`, `crop=ginseng`, `produce=ginseng`이 기록되어 있다. [고려박물관](https://www.openstreetmap.org/way/1097281033)과 [서쪽 길](https://www.openstreetmap.org/way/36406551), [남쪽 길](https://www.openstreetmap.org/way/138630709)에 맞춰 두둑을 배치했다. [밭 동남쪽 건물](https://www.openstreetmap.org/way/1079128574)은 외곽선만 참고했다. 용도와 층수는 확인되지 않았다.
+
+[개성의 인삼 재배 사진](https://bannedthought.net/Korea-DPRK/PictorialKorea/2020/PK2020-12-OCR.pdf#page=20)에서 해가림틀, 뿌리의 갈래, 둥근 목과 무늬 띠가 있는 웃옷을 살폈다. [밭과 지주](https://bannedthought.net/Korea-DPRK/ForeignTradeMagazine/2021/ForeignTrade-2021-3-OCR.pdf#page=7)와 [붉은 열매](https://www.bannedthought.net/Korea-DPRK/PictorialKorea/2014/PK2014-08-OCR.pdf#page=32)도 참고했다. [개성의 가을 인삼밭에 관한 기사](https://regimewatch.com/nk/article/koryo-insam-cultural-tourist-resort-in-kaesong-municipality-5ce90e9f)는 잎 색과 관람 장면을 구성하는 데 썼다. 이 필지와 기사 속 장소가 같은지는 알 수 없다.
+
+[박물관 일대 사진](https://theramblingwombat.com/category/north-korea-dprk/kaesong/)의 둥근 돌이 드러난 흰 담장, 기와와 서까래, [개성 거리 사진](https://www.ericlafforgue.com/gallery/Places/North%20Korea%20-%20Kaesong)의 철망 바구니와 낮은 차대를 참고했다. 작업대와 인물, 문과 담장의 위치, 건물의 마감, 방문 시간은 게임을 위해 구성했다.
+
+[Sentinel-2 L2A](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a) 52SBH, 2025-07-12, 2025-11-05, 2026-05-31, 2026-09-16, 2026-10-08. Contains modified Copernicus Sentinel data (2025, 2026).
+
+The field and road layout follow OSM. The crop name comes from the mapped farm tags. The 10 m satellite views give context for the surrounding blocks. They cannot resolve individual shade frames. Other Kaesong photographs informed the woven mats, sweater, roots, stonework, tiled eaves and bicycle. The building use is unknown. The bench, a fictional grower and visitor, hours and interior paths are reconstructed. No photographs or satellite images ship in the game.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
