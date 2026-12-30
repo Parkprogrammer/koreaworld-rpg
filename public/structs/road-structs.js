@@ -1532,6 +1532,7 @@ const seoraeStripe = [
   [613.98,6842.12],[452.43,6878.31]
 ];
 const seoraeBore = p => near(p,839.9,6721.1) || near(p,670.5,6818.8);
+const seoraePassage = P => near(P.at(-1),911.9,6679.1);
 
 // Reuse the normal road material. Duplicate only the boundary row of
 // each run so packed style and lane count never interpolate across it.
@@ -1716,7 +1717,8 @@ function build(items, ch, [B, ways], rg, overpass) {
   };
   // 보행 지하보도 (type 8): 화강석 바닥, 계단 디딤판, 열린 구덩이는 땅 위 1 m 난간벽과 손잡이, 덮인 통로는 타일 벽, 천장, 조명, 입구 윗벽
   const pedTube = (P, Y, W) => {
-    const [Q, Hs] = dense(P, Y, 1), G = Q.map(p => bankHt(...p)), h2 = W / 2, GR = [.46, .44, .41], runs = [];
+    const seorae = seoraePassage(P), ground = seorae ? ht : bankHt;
+    const [Q, Hs] = dense(P, Y, 1), G = Q.map(p => ground(...p)), h2 = W / 2, GR = [.46, .44, .41], runs = [];
     let a = -1;
     for (let i = 1; i <= Q.length; i++) {
       const ok = i < Q.length && inCh([(Q[i][0] + Q[i - 1][0]) / 2, (Q[i][1] + Q[i - 1][1]) / 2]);
@@ -1732,7 +1734,14 @@ function build(items, ch, [B, ways], rg, overpass) {
         const o = h2 * sd, f = v => sd > 0 ? v : v.slice().reverse();
         ext(q, h, f([[o, 0], [o, top]]), TILE);
         ext(q, h, f([[o, top], [o + .3 * sd, top], [o + .3 * sd, gl]]), conc);
-        ext(q, h, f([[o + .08 * sd, hr], [o + .2 * sd, hr]]), steel);
+        // Only the two open ends need handrails at Seorae. Continuing
+        // them above the ceiling puts steel bars through Olympic-daero.
+        const rail = (p, y, r) => ext(p, y, f([[o + .08 * sd, r], [o + .2 * sd, r]]), steel);
+        if (seorae && cov.includes(true)) {
+          const end = cov.indexOf(true) + 1, start = cov.lastIndexOf(true);
+          if (end > 1) rail(q.slice(0, end), h.slice(0, end), hr.slice(0, end));
+          if (start < q.length - 1) rail(q.slice(start), h.slice(start), hr.slice(start));
+        } else rail(q, h, hr);
       }
       for (let i = 0; i < q.length; i++) {
         const [ux, uz] = dir(q[max(0, i - 1)], q[min(q.length - 1, i + 1)]), nx = -uz, nz = ux;

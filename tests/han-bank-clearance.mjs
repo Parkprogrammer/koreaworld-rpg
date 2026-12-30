@@ -131,6 +131,32 @@ for (const [tx,tz] of [[-5,11],[-4,11],[-4,9],[-3,9],[-3,10]]) {
       }
     }
   }
+  // Both levels of Seoraeseom underpass. The former road floor
+  // was only 1.1 m above the path. A rail also ran above the roof.
+  const {pos:p,idx,detail}=meshes[0], section=[];
+  for (let i=0;i<idx.length;i+=3) {
+    const a=idx[i];
+    if (Math.abs(p[3*a]-916)>17 || Math.abs(p[3*a+2]-6701)>30) continue;
+    section.push([3*a,3*idx[i+1],3*idx[i+2],detail[a]]);
+  }
+  for (const s of [6,12,19,30,35]) for (const d of [-1.93,0,1.93]) {
+    const x=911.9+.184*s+.983*d, z=6679.1+.983*s-.184*d;
+    let floor=-Infinity, roof=-Infinity, road=-Infinity, top=-Infinity;
+    for (const [a,b,c,kind] of section) {
+      const y=triHitY(p,a,b,c,x,z);
+      if (!(y>10 && y<17)) continue;
+      if (kind>10) road=Math.max(y,road);
+      if (kind!==-1) continue;
+      top=Math.max(y,top);
+      if (y<12) floor=Math.max(y,floor);
+      else if (y<14) roof=Math.max(y,roof);
+    }
+    if (!d) assert.ok(roof-floor>2.6 && roof-floor<2.8,'Closed passage at '+[x,z,floor,roof]);
+    if (s<20) {
+      assert.ok(top>13 && road-top>.4 && road<15,'Rail above road at '+[x,z,road,top]);
+      if (!d) assert.ok(road-floor>3.3,'Road crosses footpath at '+[x,z,road,floor]);
+    }
+  }
   // NGII B223AD000313, 835, 836, 838, 314 in game metres. Read
   // the material coordinates after the HD overlay has split its faces.
   function divider(x,z,lanes,slot=1,solid=false) {

@@ -235,6 +235,17 @@ function finishPaths(banks, paths) {
     if (p.free) slope.push([p, node(x, z - 1), node(x, z + 1), node(x - 1, z), node(x + 1, z)]);
   }
   for (let n = 0; n < 30; n++) for (const [p, a, b, c, d] of slope) p.h = (a.h + b.h) * .43 + (c.h + d.h) * .07;
+  // The four metre link to Seoraeseom underpass meets the cycleway
+  // at 11.18 m. Leave a landing across the whole 3.6 m mouth before
+  // returning to the steep bank. Keep the road's support intact.
+  for (let x = 906; x <= 918; x++) for (let z = 6676; z <= 6681; z++) {
+    const p = node(x, z);
+    if (!p.free || held.has(x * 10000 + z)) continue;
+    const u = x - 911.9, v = z - 6679.1;
+    const s = .184 * u + .983 * v, d = .983 * u - .184 * v;
+    const weight = fade((Math.abs(d) - 2.4) / 3) * fade(max((-s - 1.4) / 1.4, (s - .8) / 1.5));
+    p.h += weight * (11.2 - p.h);
+  }
   for (const { tile } of banks) for (const [key, data] of tile.fine) {
     const a = Math.floor(key / 2048) * 50, b = key % 2048 * 50;
     if (a < 800 || a > 1150 || b < 6550 || b > 6700) continue;

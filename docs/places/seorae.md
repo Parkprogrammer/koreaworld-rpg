@@ -50,9 +50,13 @@ The bank profiles, tree positions, rail dimensions and colours are estimates. Th
 
 올림픽대로 서쪽 방향 두 차로는 지하차도를 지난 뒤 세 차로로 늘어납니다. 정밀도로지도의 1차로와 2차로를 나누는 선을 따라 점선 간격을 재고 진로 변경을 제한하는 구간에서는 실선으로 잇습니다. 차선은 지상과 진입로, 지하차도에서 같은 포장 재질을 씁니다. 벽과 차로 사이의 여유 폭, 합류부와 높이는 기존 게임 지형에 맞춘 추정치입니다.
 
+동쪽 진입로 아래로 서래섬나들목이 지납니다. 차량 진입로와 보행로의 높이를 따로 잡고 중앙분리대 아래도 천장이 이어지게 했습니다. 강 쪽 출구와 자전거길을 잇는 4 m 구간은 출구 폭 전체에 걸쳐 단차를 줄였습니다. 차량 진입로는 국토지리정보원 A2 링크의 높이와 기존 지하차도 양 끝을 참고했습니다. 보행 통로의 바닥 높이, 경사와 난간은 추정치입니다.
+
 On each approach the final span reaches past the cut in the ground road. The last 10 m rise to meet the asphalt layer. At the west end the source terrain drops roughly 60 cm to either side of the centre strip. The metre grid carries the longitudinal grade across the road and blends into the original ground outside it.
 
 The two westbound lanes become three beyond the covered section. The first divider provides the distance along the road for the regular dash pattern. A solid line replaces the dashes where lane changes are restricted. Ground, approach and tunnel share one road material. Shoulders, joins and elevations are estimates for this terrain.
+
+Seoraeseom underpass runs below the eastern approach. The road rises from the existing bore toward NGII A2 link heights. The pedestrian floor dips slightly to keep the roof continuous below the median. The four metre path to the cycleway meets the full width of the north landing. The gradients, pedestrian floor heights and railings are estimates.
 
 - [국토교통부 국토지리정보원 정밀도로지도 / NGII HD Map](https://www.vworld.kr/) (V-World WFS, 공공누리 제1유형 / KOGL Type 1), [data-hdmap](https://github.com/yj-yu/koreaworld-rpg/tree/657649b55caa501460f009686f20dc0753d8617b) A223AD000389 to A223AD000393, B223AD000313, 314, 835, 836 and 838.
 - [동쪽 진입로 / East approach](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/203142/447085), [서쪽 합류부 / West merge](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/203144/447079) (Esri World Imagery).
@@ -79,6 +83,9 @@ do
   git show "18b1049692159fbedf2605e8868daa10b42b2089:public/chunks/$tile" > "$bank/$tile"
 done
 node scripts/fit-seorae.mjs --check "$bank"
+node scripts/refit-underpasses.mjs --check
+node scripts/add-park-passages.mjs --check
+node tests/park-passages.mjs
 node scripts/build-han-bank.mjs --check
 node scripts/build-bank-heights.mjs --check
 node tests/han-banks.mjs
@@ -87,6 +94,10 @@ node tests/sights-banpo.mjs
 node tests/han-reflections.mjs
 node tests/han-bank-survey.mjs
 ```
+
+높이를 바꾸면 `node scripts/refit-underpasses.mjs`로 차량 진입로를 먼저 맞춘 뒤 `node scripts/add-park-passages.mjs`로 보행 통로와 출입구를 갱신합니다. 두 명령은 다른 지하차도와 나들목도 검사하므로 생성된 변경 범위를 확인합니다.
+
+After changing elevations, run `node scripts/refit-underpasses.mjs` for the road first, then `node scripts/add-park-passages.mjs` for the path and openings. Review the changes to other underpasses, since both commands cover more than this site.
 
 지형이나 물길을 바꿨다면 `node scripts/build-bank-heights.mjs --write`로 개발 서버용 길 높이 보정표를 갱신합니다. `node scripts/nature/han-park.mjs`는 한강공원 전체의 시설을 새 물가와 산책로에 맞춰 다시 배치합니다. 생성 후 위의 검사로 다리 접속부와 구조 장비의 위치를 확인하고 다른 공원의 변경도 검토합니다.
 
