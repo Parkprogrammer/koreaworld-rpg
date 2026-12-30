@@ -39,12 +39,15 @@ export async function create(K, id = R.HOME) {
   const high = (x, z) => G().heightAt(x, z), down = k => k.some(c => G().keys?.has(c)), gauge = l => l.gauge;
   let y0 = 0, season = false, slopes = null, crowd = null, skiers = null, side = null, was = null, mist = null; const shown = [], seats = new Map(); let glide = null, lift = null, clockL = 0, release = null, ran = 0, tick = 0, look = 0, near = null, swish = 0, onRun = true, lastRun = null, bones = null, bindings = null;
   // The lifts run by the time of day that all devices share, so that players of one channel see each other on the same chairs. mates: who of them is on which
-  const service = serviceClock(), mates = new Map(), time = () => service.now() / 1e3 % 86400, late = () => R.behind(clockL, time()); clockL = time();
+  const shared = typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
+  const service = serviceClock(), mates = new Map(), time = () => service.now() / 1e3 % 86400, late = () => R.behind(clockL, time(), R.liftRound(id)); clockL = time();
   /** seconds that the lifts go on in dt. In a hurry they run ahead on this device alone; afterwards they fall back into step a little slower or faster */
   function run(dt) {
     // by the wall clock: a frame that took long is not counted in full in dt
     const t = performance.now() / 1e3; if (ran && t - ran < 20) dt = max(dt, t - ran); ran = t;
     if (lift && down(GO) && !crew(lift.l, lift.m).length) return dt * R.HURRY;
+    // Offline the service clock cannot synchronize. Let the simulation advance even when local time pauses.
+    if (!shared) return dt;
     const most = dt * (lift ? .1 : .3); return dt + max(-most, min(most, late()));
   }
   /** the other players on chair m of a lift */
@@ -153,7 +156,7 @@ export async function create(K, id = R.HOME) {
   function about() {
     const d = S.day, k = K.kept; if (!season) { const a = dateOf(R.first(d.y, id)); return K.say('🎿 {name}: 지금은 쉬는 철입니다. 다음 시즌은 {m}월 {d}일쯤 엽니다', { name, m: a.m, d: a.d }); }
     const open = R.session(d, id), left = k.pass > R.clock(d) ? Math.ceil((k.pass - R.clock(d)) * 60) : 0;
-    K.say(open ? '🎿 {name}: 슬로프 {runs}면, 리프트 {lifts}기. 주간 {a}~{b}, 야간 {c}~{d}. {pass}' : '🎿 {name}: 지금은 정설 시간입니다. 주간 {a}~{b}, 야간 {c}~{d}. {pass}', { name, ...R.hoursSaid(id), runs: runs.filter(r => r.name).length || runs.length, lifts: lifts.length, pass: left ? K.L('리프트권 {n}분 남음', { n: left }) : K.L('리프트권 없음') });
+    K.say(open ? '🎿 {name}: 슬로프 {runs}면, 리프트 {lifts}기. 주간 {a}~{b}, 야간 {c}~{d}. {pass}' : '🎿 {name}: 지금은 정설 시간입니다. 주간 {a}~{b}, 야간 {c}~{d}. {pass}', { name, ...R.hoursSaid(id), runs: new Set(runs.filter(r => r.name && !r.closed).map(r => r.trail || r.name)).size || runs.length, lifts: lifts.length, pass: left ? K.L('리프트권 {n}분 남음', { n: left }) : K.L('리프트권 없음') });
   }
   // A lift pass and either rental share one till. Do not overwrite a
   // previous purchase if its prompt was still visible when E was pressed.
@@ -253,7 +256,7 @@ export async function create(K, id = R.HOME) {
         bones[o + 8] = dx; bones[o + 9] = dy; bones[o + 10] = dz; bones[o + 11] = 0; bones[o + 12] = a.x + nx * k - at[0]; bones[o + 13] = top(a) - y0; bones[o + 14] = a.z + nz * k - at[1]; bones[o + 15] = 1;
       }
     }
-    if (glide) { const hit = R.runAt(runs, glide.x, glide.z, WIDE); onRun = !slopes || slopes.at(glide.x, glide.z) > .3; if (hit && hit !== lastRun && glide.v > 2) { lastRun = hit; K.say('⛷️ {name} 슬로프 ({grade}, {m}m)', { name: hit.name, grade: K.L(R.gradeOf(hit)), m: hit.length }); } }
+    if (glide) { const hit = R.runAt(runs, glide.x, glide.z, WIDE); onRun = !slopes || slopes.at(glide.x, glide.z) > .3; const trail = hit && (hit.trail || hit.name); if (hit && trail !== lastRun && glide.v > 2) { lastRun = trail; K.say('⛷️ {name} 슬로프 ({grade}, {m}m)', { name: trail, grade: K.L(hit.rating || R.gradeOf(hit)), m: hit.metres || hit.length }); } }
   }
   // ---- what stands and moves beside the runs
   const some = (list, p, n, reach) => { const out = []; for (const o of list) { const d = hypot(o.x - p.x, o.z - p.z); if (d < reach) out.push([d, o]); } return out.sort((a, b) => a[0] - b[0]).slice(0, n).map(e => e[1]); };
@@ -293,11 +296,20 @@ export async function create(K, id = R.HOME) {
   function seat(a, out) {
     const l = a.at.l, i = seats.get(l)?.get(a.m);
     if (i === undefined || crowd.given(a)) return false;
-    const off = R.seatAt(l.rule, a.seat).side;
+    const off = R.seatAt(l.rule, a.seat).side / benchWidth(l);
     out.x = at[0] + bones[i + 12] - bones[i] * off; out.y = y0 + bones[i + 13];
     out.z = at[1] + bones[i + 14] - bones[i + 2] * off;
     out.u = bones[i + 8]; out.v = bones[i + 10]; out.sp = 0;
     return true;
+  }
+  // Reuse the same near and far meshes. Scale just the bench axis of each
+  // bone, leaving the rope height and forward direction unchanged.
+  const benchWidth = l => l.kind === 'chair_lift' ? l.rule.seats / 4 : 1;
+  function fitBench(b, l) {
+    const k = benchWidth(l);
+    if (k === 1) return;
+    const i = b * 16;
+    bones[i] *= k; bones[i + 1] *= k; bones[i + 2] *= k;
   }
   /** each frame: the chairs of the nearest lift, on both ropes; those farther along it and on the other lifts in a simpler shape */
   function chairs() {
@@ -311,7 +323,7 @@ export async function create(K, id = R.HOME) {
       for (let j = 0; j < half; j++) {
         const s0 = (m0 + j) * gap + run, s = side ? L - s0 : s0, b = pool[0] + side * half + j; if (s < 0 || s > L) { Rg.hide(b); continue; }
         if (crowd && !side && l.kind === 'chair_lift') note(l, m0 + j, b);
-        const c = l.line.at(s, q), k = side ? -g : g; Rg.put(b, c.x + c.v * k - at[0], ropeY(l, s) - l.rule.hang - y0, c.z - c.u * k - at[1], l.dir + (side ? PI : 0));
+        const c = l.line.at(s, q), k = side ? -g : g; Rg.put(b, c.x + c.v * k - at[0], ropeY(l, s) - l.rule.hang - y0, c.z - c.u * k - at[1], l.dir + (side ? PI : 0)); fitBench(b, l);
       }
     }
   }
@@ -323,7 +335,7 @@ export async function create(K, id = R.HOME) {
         const along = side ? L - me - run : me - run, m0 = round(along / gap - (CHAIRS / 2 - 1) / 2), mid = m0 + (CHAIRS / 2 - 1) / 2;
         for (let j = 0; j < n && b < end; j++) { const m = own ? (j & 1 ? m0 - 1 - (j >> 1) : m0 + CHAIRS / 2 + (j >> 1)) : round(mid) + (j & 1 ? -1 - (j >> 1) : j >> 1), s0 = m * gap + run, s = side ? L - s0 : s0; if (s < 0 || s > L) continue;
           if (crowd && !side) note(l, m, b);
-          const c = l.line.at(s, q), k = side ? -g : g; Rg.put(b++, c.x + c.v * k - at[0], ropeY(l, s) - l.rule.hang - y0, c.z - c.u * k - at[1], l.dir + (side ? PI : 0)); }
+          const c = l.line.at(s, q), k = side ? -g : g; Rg.put(b, c.x + c.v * k - at[0], ropeY(l, s) - l.rule.hang - y0, c.z - c.u * k - at[1], l.dir + (side ? PI : 0)); fitBench(b++, l); }
       }
     }
     if (b < end) Rg.hide(b, end - b);
@@ -354,7 +366,7 @@ export async function create(K, id = R.HOME) {
         if (lift === me) lift = null; if (me.s < L - 1) return;          // taken down on the way: stays where they hang
         // out of the station house, which the map draws as a building: the nearest open ground beyond it
         const c = l.line.at(L, w), st = G().st, [x, z] = S.clear(c.x + c.u * 12, c.z + c.v * 12, 1.2, 45);
-        st.pos.set(x, high(x, z), z); st.yaw = l.dir; const names = [...new Set(runs.filter(r => r.name && hypot(r.pts[0] - x, r.pts[1] - z) < 160).map(r => r.name))];
+        st.pos.set(x, high(x, z), z); st.yaw = l.dir; const names = [...new Set(runs.filter(r => r.name && !r.closed && hypot(r.pts[0] - x, r.pts[1] - z) < 160).map(r => r.trail || r.name))];
         K.say(names.length ? '🏔️ {name} 정상 {y}m. 여기서 {runs} 슬로프가 시작합니다' : '🏔️ {name} 정상 {y}m', { name: l.name || '', y: round(st.pos.y), runs: names.slice(0, 3).join(', ') });
         // Wait for the seat to clear, but never start a new run for a different
         // visitor, with a replaced rental, or after a jump away from the summit.
