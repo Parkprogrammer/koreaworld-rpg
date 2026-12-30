@@ -25,6 +25,7 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
     const behind = max(0,min(1,(-gz-.14)*7));
     g.tx = Math.sign(gx) * max(.42*behind,min(reach,Math.abs(gx)));
     const clear = .34-.67*max(0,Math.abs(g.tx)-.27), dx = 2*gx-g.tx;
+    g.beside = shared === a._wt?.canopy;
     const radius = shared.radius ?? .83;
     g.tz = min(2*gz + Math.sqrt(max(0,radius*radius-dx*dx)),max(clear,min(.21,gz)));
     g.ty = h+.3 + (shared.y-a.y-h-.3)/w;
@@ -46,7 +47,7 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
   g.y += (a.y+g.ty-g.y)*k;
   const span = 1+.55*k, m = matrix.elements;
   m[0]*=span; m[2]*=span; m[8]*=span; m[10]*=span;
-  if (held(a)) {
+  if (held(a) && !g.beside) {
     const lower = k * min(.19,max(0,g.y-a.y-.77-h*.74));
     m[5] += lower/.56;
     g.y -= lower;
@@ -72,10 +73,13 @@ function shelter(a, share, cy, sy) {
   if (!w || w !== b._wt || b._cp !== a ||
       !(w.a === a && w.b === b || w.a === b && w.b === a) ||
       w.a.npc !== w.na || w.b.npc !== w.nb || !w.na || !w.nb || w.ua !== w.na.uuid || w.ub !== w.nb.uuid ||
-      !beside(a) || !beside(b) || held(a) || a.sbg || a.smk || a.snack ||
+      !beside(a) || !beside(b) || a.sbg || a.smk || a.snack || a.goods || a.activity === 'dog_walk' ||
       b.soloCanopy || b.liftGrip || b.passGrip || (hs(b._cid || b.npc.uuid) >>> 5) % 100 < share ||
       !(Math.abs(a.y - b.y) < .15) || Math.cos(b.yaw - a.yaw) < .86) return;
   const dx = b.x - a.x, dz = b.z - a.z, x = cy*dx - sy*dz, z = sy*dx + cy*dz;
+  // The right hand can be fixed by the walking model even without
+  // a visible bag. Only reach on the side of the existing free hand.
+  if (held(a) && x <= 0) return;
   const h = a.y + (a.hM || 1.6), k = b.y + (b.hM || 1.6);
   // If the companion has changed sides, settle the first handover
   // before reaching across the body again. Distances in m (estimates).

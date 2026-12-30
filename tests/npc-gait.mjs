@@ -201,6 +201,34 @@ for (const solo of [false,true]) {
       props.props(all,false,t+=2);
       assert.ok(!a.soloCanopy && !umbrella.count);
     }
+    // Bag-capable rigs keep the right arm low, even with no visible
+    // bag. Someone to the left can still join under the same umbrella.
+    for (const item of [{carry:{w:.1}}, {bagHand:true}]) {
+      const a={...item,x:0,y:1,z:0,yaw:0,hM:1.66,gaitMode:1,p:.2,_av:1,_cid:'cr:20',npc:{uuid:'a',age:35}};
+      const b={x:-.81,y:1,z:0,yaw:0,hM:1.78,gaitMode:1,p:.4,_cid:'cr:100',npc:{uuid:'b',age:32}};
+      const w={a,b,na:a.npc,nb:b.npc,ua:'a',ub:'b'};
+      a._cp=b; b._cp=a; a._wt=b._wt=w;
+      let t=0;
+      props.props([],true,t); // already raining on approach
+      const step=()=>{
+        b.wet=true;
+        props.props([a,b],true,t+=1/30);
+        assert.equal(umbrella.count,1);
+        assert.ok((a.passGrip||a.soloCanopy).x>a.x);
+        assert.ok(!a.passGrip?.exchange,'never ask the right hand to help');
+      };
+      for(let i=0;i<30;i++) step();
+      assert.ok(!a.passGrip && b.wet && !w.canopy);
+      b.x=.81;
+      for(let i=0;i<36;i++) step();
+      assert.ok(a.passGrip?.mix===1 && !b.wet && w.canopy.now===t);
+      umbrella.getMatrixAt(0,matrix);
+      const top=new THREE.Vector3().setFromMatrixPosition(matrix);
+      assert.ok(top.y>b.y+b.hM+.32 && Math.hypot(top.x-b.x,top.z-b.z)<.59);
+      b.x=-.81;
+      for(let i=0;i<36;i++) step();
+      assert.ok(!a.passGrip && a.soloCanopy && b.wet);
+    }
     // The usual metre between walkers is just outside the reach of
     // one umbrella. They may step closer, never teleport their feet.
     for (const [side,obstacle] of [[-1],[1],[1,{_arc:2}],[-1,{_np:{}}],[1,{vi:0}],[-1,{d:-1}]]) {

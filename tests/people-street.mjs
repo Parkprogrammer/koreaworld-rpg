@@ -173,6 +173,25 @@ for (const x of [.33, -.33]) { const c = citizen({}); c.passGrip = { ...at(c, x,
     assert.ok(place().distanceTo(nearby) < .001, 'changing hands at a distance');
     assert.equal(far.tables,before);
   }
+  // One arm stays with the bag even as the umbrella widens over a companion.
+  body.distance = 15;
+  c.carry = office;
+  let sharedTables;
+  c.soloCanopy = null;
+  for (const mix of [.15,.55,1,.55,.15]) {
+    c.passGrip={...at(c,.2+.22*mix,.3),y:c.y+2.07,weight:1,mix,exchange:0};
+    r.run(.1);
+    const things=r.acts.needs(),u=things.find(n=>n.name==='umbrella');
+    assert.equal(things.length,2);
+    assert.equal(u.side,'L');
+    assert.equal(u.to.axis.assist,0);
+    assert.equal(things.find(n=>n.name!=='umbrella').side,'R');
+    show();
+    assert.equal(later.length,2);
+    sharedTables ??= far.tables;
+    assert.ok(sharedTables<=before+1);
+    assert.equal(far.tables,sharedTables,'reuse the same bag table at every angle');
+  }
   levels.walks.used = 1e6; assert.equal(far.show(body, 'brisk', [{ name: 'stroller', side: 'R' }], [], []), 'brisk', 'no room for more walks'); far.dispose();
 }
 
