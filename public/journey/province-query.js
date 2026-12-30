@@ -32,7 +32,7 @@ export function localQuery(query, key) {
   if (!pattern) {
     // Abbreviations must be separate words: 제주 must not consume 제주시.
     // Allow a joined address only after a long form and before a 시/군.
-    const full = names[key].source + '(?=[가-힣]{1,5}[시군]|\\s|$)';
+    const full = names[key].source + /(?=[가-힣]{1,5}[시군]|\s|$)/.source;
     const latin = '(?:' + english[key] + ')(?:-?do|\\s+province)?';
     pattern = new RegExp('(^|\\s)(?:' + full + '|(?:' + key + '|' + latin + ')(?=\\s|$))\\s*', 'i');
     patterns.set(key, pattern);
