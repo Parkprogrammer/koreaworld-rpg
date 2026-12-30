@@ -1,6 +1,42 @@
 import { roadBook, journey } from '../public/journey/postcard/road.js';
 import { mountRoad, roadArt } from '../public/journey/postcard/screen.js';
-import { mount } from '../public/journey/postcard/index.js';
+import { mount, createArrival } from '../public/journey/postcard/index.js';
+import assert from 'node:assert/strict';
+
+function checkArrival(){
+  const pos={x:0,z:0}, st={pos,mode:'walk'}, traffic={};
+  const watch=createArrival({st,traffic});
+  const sample=()=>watch.sample();
+  st.tpFrom=[0,0,0,'spawn',0,0];
+  assert.equal(sample(),true);
+  for(const kind of ['search','travel']){
+    st.tpFrom=[500,300,42,kind,0,0];
+    pos.x=0;
+    assert.equal(sample(),false);
+    pos.x=29;
+    assert.equal(sample(),false);
+    pos.x=30;
+    assert.equal(sample(),true);
+    pos.x=0;
+    assert.equal(sample(),true);
+  }
+  for(const flight of [{mode:'fly'},{airRide:{}}]){
+    Object.assign(st,flight);
+    assert.equal(sample(),false);
+    pos.z+=500;
+    st.mode='walk';
+    st.airRide=null;
+    assert.equal(sample(),false);
+    pos.z+=31;
+    assert.equal(sample(),true);
+  }
+  traffic.busTrip={};
+  st.tpFrom=[0,0,55,'travel',pos.x,pos.z];
+  assert.equal(sample(),false);
+  traffic.busTrip=null;
+  assert.equal(sample(),true);
+}
+checkArrival();
 
 function verify(roadBook,journey){
   const book=roadBook();

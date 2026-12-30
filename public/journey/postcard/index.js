@@ -1,6 +1,38 @@
 import { journey, roadBook } from './road.js';
 import { mountRoad, roadStyle, roadArt } from './screen.js';
 
+// The phone samples once a second even when closed. Keep no panel references
+// and leave the single trail tracker available for a concurrent walk.
+export function createArrival(game){
+  let lastJump, airborne=false, blockedAt;
+  function sample(){
+    const st=game?.st, p=st?.pos;
+    if(!p)return false;
+    const jump=st.tpFrom;
+    if(jump && jump!==lastJump){
+      lastJump=jump;
+      // main.js writes target world coordinates at offsets 4 and 5.
+      blockedAt=jump[3]==='search'||jump[3]==='travel'
+        ? {x:jump[4]??p.x,z:jump[5]??p.z} : undefined;
+    }
+    if(st.mode==='fly'||st.airRide){
+      airborne=true;
+      return false;
+    }
+    if(airborne){
+      airborne=false;
+      blockedAt={x:p.x,z:p.z};
+    }
+    if(game.traffic?.busTrip||st.busRide){
+      blockedAt=undefined;
+      return false;
+    }
+    if(blockedAt && Math.hypot(p.x-blockedAt.x,p.z-blockedAt.z)>=30)blockedAt=undefined;
+    return !blockedAt;
+  }
+  return {sample};
+}
+
 // Rail entrances from rail-data.js and rail-points.js. Market areas from
 // rural/places.js, piers from islands/piers.js, lookout from world-static.json.
 export function mount(root,ctx){
@@ -20,7 +52,7 @@ export function mount(root,ctx){
   const current=()=>live&&ctx.current()&&ctx.active()===owner;
   function atStop(id){
     const p=ctx.position();
-    if(!current()||ctx.mode()!=='foot'||!p)return false;
+    if(!current()||ctx.arrival?.sample()===false||ctx.mode()!=='foot'||!p)return false;
     const [lat,lon]=points[id];
     return Math.hypot((p.lat-lat)*111000,(p.lon-lon)*111000*Math.cos(lat*Math.PI/180))<=250;
   }
