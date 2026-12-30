@@ -19,7 +19,7 @@ function city() {
   const canvas = { width: 640, height: 360 }, idle = () => {};
   const ctx = {
     renderer: { domElement: canvas }, D: {}, G: {}, st: {}, window: {}, ldEl: { style: {} }, streamer: {},
-    worldFrames: 0, unseen: true, contextLost: false, pacer: null, toastCur: false, frameDue: frameLimit(), focusCap: awayCap(),
+    worldFrames: 0, unseen: true, contextLost: false, pacer: null, toastCur: false, frameDue: frameLimit(), focusCap: awayCap(), panelHides: () => false,
     frames: 0, fpsT: 0, exploration: null, Mn: Math.min, Mx: Math.max, performance: { now: () => now },
     clock: { getDelta: () => .016 }, requestAnimationFrame(cb) { next = cb; },
     lead: { later: () => false, reset: idle, beforeDraw: idle, submitted() { data.lead++; } },
@@ -87,5 +87,32 @@ assert.equal(data.pictures, 13, 'no drawing in a hidden tab');
   for (let i = 0; i < 6; i++) second();
   assert.equal(second(), 30);
   assert.equal(ctx.st.away, false);
+}
+// The big map or the place search covers the whole window (public/lib/panel-cover.js). The street goes on at every frame, but
+// the picture nobody sees is drawn only now and then, as behind the loading screen, and again at once when the panel closes.
+{
+  const { data, ctx, frame, finish } = city();
+  ctx.st.fpsCap = 60; ctx.unseen = false;
+  const second = () => { const before = [data.steps, data.pictures]; for (let i = 0; i < 60; i++) { finish(); frame(1000 / 60); } return [data.steps - before[0], data.pictures - before[1]]; };
+  for (let i = 0; i < 3; i++) second();
+  assert.deepEqual(second(), [60, 60], 'in play every frame is a picture');
+  assert.equal(ctx.st.covered, false);
+  ctx.panelHides = () => true;
+  second();
+  const [steps, pictures] = second();
+  assert.equal(steps, 60, 'the street goes on behind the map');
+  assert.ok(pictures >= 1 && pictures <= 2, 'about one picture a second behind the map, got ' + pictures);
+  assert.equal(ctx.st.covered, true, 'and what judges the device by its frames is told');
+  ctx.request();
+  const before = data.pictures; finish(); frame(1000 / 60);
+  assert.equal(data.pictures, before + 1, 'a picture that was asked for is drawn');
+  ctx.panelHides = () => false;
+  finish(); frame(1000 / 60);
+  assert.equal(data.pictures, before + 2, 'the first frame after the panel closes draws');
+  assert.deepEqual(second(), [60, 60]);
+  // The loading screen keeps its own rule and is not reported as a panel.
+  ctx.unseen = true; ctx.panelHides = () => { throw Error('not asked behind the loading screen'); };
+  second();
+  assert.equal(ctx.st.covered, false);
 }
 console.log('Loading updates keep their turn, only drawn pictures use GPU fences');

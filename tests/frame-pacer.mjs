@@ -130,7 +130,7 @@ console.log('frame-pacer ok');
   assert.match(menu, /const fps = D\.hidden \|\| st\.away \|\|/, 'the frame guard does not judge held frames');
   assert.match(menu, /choice\.second\(D\.hidden \|\| st\.away \|\|/, 'nor does the graphics choice');
   const traffic = read('src/traffic/index.js');
-  assert.match(traffic, /if \(!globalThis\.__game\?\.st\?\.away\) \{\n\s+devK = [^\n]+\n\s+trK = [^\n]+\n\s+\}/, 'traffic shares stay while frames are held');
+  assert.match(traffic, /if \(!globalThis\.__game\?\.st\?\.away && !globalThis\.__game\?\.st\?\.covered\) \{\n\s+devK = [^\n]+\n\s+trK = [^\n]+\n\s+\}/, 'traffic shares stay while frames are held');
   assert.match(traffic, /\(performance\.now\(\), lowSpec, globalThis\.__game\?\.st\?\.fpsCap\)/, 'and the device share knows a chosen cap (tests/traffic-device-scale.mjs)');
   assert.match(read('src/webgpu/pipeline.js'), /&& !globalThis\.__game\?\.st\?\.away\) scale = pacer\.step\(/, 'the WebGPU picture scale stays as well');
 }

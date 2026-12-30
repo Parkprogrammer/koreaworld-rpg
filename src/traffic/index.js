@@ -3676,8 +3676,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     // [BLDG-B] Friday and Saturday nights in the regional downtowns: every taxi runs (traffic-ext/nightlife.js via regional.js nightTaxi)
     // 비 오는 날 다니는 택시가 조금 준다 (regional.js taxiWx s, 서울 택시 리포트)
     // 22차 비평: 기기에 맞춘 차 줄임('Fewer cars on the road (50% fewer)')은 소식이 아니라 알림 대신 설정의 그래픽 화질 줄에 조용히 적는다
-    // Frames held back while another window is in use (st.away, src/main.js) say nothing about the device: both shares stay as they are.
-    if (!globalThis.__game?.st?.away) {
+    // Frames held back while another window is in use, and frames without a picture behind the big map (st.away, st.covered, src/main.js),
+    // say nothing about the device: both shares stay as they are.
+    if (!globalThis.__game?.st?.away && !globalThis.__game?.st?.covered) {
       devK = RX?.devTraffic ? (devF ||= RX.devTraffic(m => { const e = document.getElementById('pref-traffic'); if (e) { e.textContent = m; e.hidden = false; } }))(performance.now(), lowSpec, globalThis.__game?.st?.fpsCap) : 1;
       trK = RX?.extraShare ? (trF ||= RX.extraShare())(dt, trMs, devK, lowSpec, devF?.ema) : 0;
     }

@@ -36,6 +36,7 @@ import { cityTime } from './motion-clock.js';
 import { Mn, Mx, Ma, Mr, Mh, Ms, Mc, Mat, PI } from './player-math.js';
 import { claimed } from './key-claims.js';
 import { awayCap, frameLimit } from '../public/lib/frame-pacer.js';
+import { panelCover } from '../public/lib/panel-cover.js';
 import { weakChip } from '../public/lib/weak-chip.js';
 import './ui/ui.css';
 import './ui/exploration.css';
@@ -1243,6 +1244,9 @@ const focusCap = awayCap({ off: !!navigator.webdriver || qP.get('away') === '0' 
 addEventListener('blur', () => focusCap.blur(performance.now()));
 addEventListener('focus', focusCap.focus);
 if (!D.hasFocus()) focusCap.blur(performance.now());
+// The big map, once painted, is an opaque canvas. While it lies over the whole window the city cannot be seen (public/lib/panel-cover.js).
+let mapCanvas;
+const panelHides = panelCover(renderer.domElement, () => [map.bigPainted && (mapCanvas ||= D.getElementById('bigc'))]);
 let worldFrames = 0, contextLost = false, unseen = false; // unseen: the loading screen hides the city, so the time goes into building it
 function resumeFrames(n) {
   clock._t = performance.now();
@@ -1328,8 +1332,10 @@ function loop(now) {
   if (ready) { lead.beforeDraw(); zeroHitch.beginFrame(); }
   piece('world', stepWorld, dt, fdt, 1); keepBody(); piece('hud', updateHud, dt); piece('minimap', stepMini);
   // Behind the loading screen a picture only shows what is still missing. It gets a quarter of the time on a slow graphics card, but one a second while tiles wait to go up with it.
+  // The same while the big map covers the whole window: the street goes on, the picture nobody sees waits.
   if (ready && !hidMs) hidMs = t0 - hidAt;
-  const show = ready && (blank || requested || !unseen || ldEl.style.display === 'none' || worldFrames > hidN + 2 && t0 - hidAt > Mn(Mx(750, hidMs * 4), streamer.pendingUploads ? 1200 : 4000));
+  st.covered = !unseen && panelHides(t0);
+  const show = ready && (blank || requested || !unseen && !st.covered || unseen && ldEl.style.display === 'none' || worldFrames > hidN + 2 && t0 - hidAt > Mn(Mx(750, hidMs * 4), streamer.pendingUploads ? 1200 : 4000));
   if (show) hidAt = t0, hidN = worldFrames, hidMs = 0, requested = false;
   if (show) try { drawWorld(); } catch (e) { fault('picture', e); plainPicture(); }
   if (G.phonePreview) piece('phone', G.phonePreview, renderer.domElement);
