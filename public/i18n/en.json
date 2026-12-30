@@ -34987,6 +34987,12 @@
   "구미코": "GumiCo",
   "청주오스코": "Cheongju OSCO",
   "수원메쎄": "Suwon Messe",
+  "봉양역 시간표 페이지가 아닙니다": "This is not a Bongyang timetable page.",
+  "봉양역 시간표 크기 초과": "Bongyang timetable is too large.",
+  "잘못된 봉양역 열차 행": "Invalid Bongyang train row.",
+  "잘못된 봉양역 정차 행": "Invalid Bongyang stop row.",
+  "잘못된 요일": "Invalid weekday.",
+  "잘못된 경유지 제한": "Invalid waypoint limit.",
   "서울무역전시컨벤션센터": "Seoul Trade Exhibition & Convention Center (SETEC)",
   "벡스코 제2전시장": "BEXCO Exhibition Center 2",
   "정부세종컨벤션센터": "Government Sejong Convention Center"
