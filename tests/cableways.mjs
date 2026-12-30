@@ -96,6 +96,73 @@ const load1 = id => () => CABLEWAYS.find(c => c[0] === 'cable-' + id)[4]();
   const M = line('mokpo'), W = await visit('cable-mokpo', load1('mokpo'), ...M.ends[0].at); W.set(2026, 12, 28, 12).run(2); const g = W.P.gate(0); W.go(g.x, g.z).run(.6); await W.offers().find(e => e.label.includes('왕복')).run(); W.offers().find(e => e.label.includes('방면')).run(); ride(W, 70); assert.ok(W.P.me);
   let off = null; for (let i = 0; i < 400 && !off; i++) { ride(W, 1); off = W.offers().find(e => e.label.includes('내리기')); } assert.ok(off && off.label.includes('유달산'), 'a stop on the way'); off.run(); ride(W, 6); assert.equal(W.P.me, null); const [x, z] = xz(...M.ends[1].at); assert.ok(Math.hypot(W.pos.x - x, W.pos.z - z) < 95); assert.equal(W.P.tickets.now.left, 2); W.P.dispose();
 }
+// Offers may outlive the visitor or ticket that was at the gate.
+{
+  const Y = line('yeosu'), W = await visit('cable-yeosu', load1('yeosu'), ...Y.ends[0].at);
+  W.set(2026, 12, 27, 12).run(2);
+  const g = W.P.gate(0);
+  W.go(g.x, g.z).run(.6);
+  const glass = () => W.offers().find(o => o.label.includes('왕복') && o.label.includes('유리'));
+  const previous = glass(), won = W.won;
+  W.G.st.tpFrom = {};
+  await previous.run();
+  assert.equal(W.won, won, 'the previous visitor cannot buy a ticket for the new arrival');
+  assert.equal(W.P.tickets.now, null);
+
+  await glass().run();
+  const C = W.P.cycle();
+  // Choose a gap between glass cabins, independent of the test machine's clock.
+  let next;
+  for (let t = 1; t < C.round; t++) {
+    next = C.next(t, 0, 1, i => isGlass(Y, i));
+    if (next.wait > 2) { W.P.T = t; break; }
+  }
+  assert.ok(next.wait > 2);
+  W.G.npc = { life: { n: { uuid: 'one' } } };
+  const rideOffer = () => W.offers().find(o => o.label.includes('방면 타기'));
+  const previousRider = rideOffer();
+  W.G.npc.life.n.uuid = 'two';
+  previousRider.run();
+  assert.ok(!W.P.waiting && !W.P.me, 'a saved offer cannot board a new citizen');
+  W.G.npc.life.n.uuid = 'one';
+  let menu;
+  W.G.interact = { show: (_title, _text, options) => { menu = options; } };
+  W.offers()[0].run();
+  const oldChoice = menu.find(([text]) => text.includes('방면 타기'))[2];
+  W.K.kept.ticket = { ...W.P.tickets.now };
+  oldChoice();
+  assert.ok(!W.P.waiting && !W.P.me, 'an identical fare in a menu is not the same ticket');
+  W.offers()[0].run();
+  menu.find(([text]) => text.includes('방면 타기'))[2]();
+  assert.ok(W.P.waiting);
+  const replacement = { ...W.P.tickets.now };
+  W.K.kept.ticket = replacement;
+  ride(W, next.wait + 2);
+  assert.ok(!W.P.waiting && !W.P.me, 'replacing a ticket cancels its boarding queue');
+  assert.equal(replacement.left, 2, 'the new ticket keeps both rides');
+  W.P.dispose();
+}
+
+// A saved stop action must not redirect a cabin after leaving Yudalsan.
+{
+  const M = line('mokpo'), W = await visit('cable-mokpo', load1('mokpo'), ...M.ends[0].at);
+  W.set(2026, 12, 28, 12).run(2);
+  const g = W.P.gate(0);
+  W.go(g.x, g.z).run(.6);
+  await W.offers().find(o => o.label.includes('왕복')).run();
+  W.offers().find(o => o.label.includes('방면')).run();
+  let stop;
+  for (let i = 0; i < 470 && !stop; i++) {
+    ride(W, 1);
+    stop = W.offers().find(o => o.label.includes('내리기'));
+  }
+  assert.ok(stop && stop.label.includes('유달산'));
+  ride(W, W.P.now.left + 1);
+  assert.ok(W.P.now.ride);
+  stop.run();
+  assert.equal(W.P.me.goal, M.ends.length - 1, 'a stop left behind cannot change the destination');
+  W.P.dispose();
+}
 for (const l of D.lines) { const W = await visit('cable-' + l.id, load1(l.id), ...l.ends.at(-1).at); W.set(2026, 10, 14, 12).run(3); assert.ok(W.mesh(), l.id); assert.ok(W.triangles() < 20000, `${l.id}: ${W.triangles()} triangles`); W.P.dispose(); }
 // An activity jump is north of the station, not at the physical booth.
 // A single fare selection includes the direction at Sacheon's middle stop.
@@ -133,12 +200,19 @@ for (const l of D.lines) { const W = await visit('cable-' + l.id, load1(l.id), .
   const W = await visit('cable-daedunsan', load1('daedunsan'), 36.11704, 127.32978);
   W.set(2026, 12, 27, 12).run(2);
   const st = W.G.st, won = W.won;
-  st.activityTrip = { id: 'cable-daedunsan', close: () => true };
+  const startX = st.pos.x;
+  st.activityTrip = { id: 'cable-daedunsan', close: () => Math.abs(st.pos.x - startX) < 24 };
   W.G.npc = { life: { n: { uuid: 'a' } } };
   W.P.T = W.P.cycle().stand + 1;
   await W.offers()[0].run();
   assert.ok(W.P.waiting && !st.seat); assert.equal(W.P.tickets.now.left, 2);
-  W.offers()[0].run(); assert.ok(!W.P.waiting);
+  const cancel = W.offers()[0];
+  cancel.run(); assert.ok(!W.P.waiting);
+  W.offers()[0].run(); assert.ok(W.P.waiting);
+  cancel.run(); assert.ok(W.P.waiting, 'a stale cancel cannot leave the next queue');
+  st.pos.x += 25; W.run(.7);
+  assert.ok(!W.P.waiting && !st.seat && W.P.tickets.now.left === 2, 'walking away keeps both rides');
+  st.pos.x = startX;
   W.offers()[0].run(); assert.ok(W.P.waiting);
   // A more detailed terrain height arrives while we wait for the cabin.
   const old = W.P.O.sum, top = W.P.O.at[1], height = W.G.heightAt;

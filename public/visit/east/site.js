@@ -138,7 +138,8 @@ export function createSite(K, site) {
       collect(S.P.x, S.P.z, fresh);
       const same = fresh.find(a => a.icon === item.icon && a.label === item.label && a.quick === item.quick &&
         (a.quick || a.x === item.x && a.z === item.z));
-      return same?.run();
+      // Two identical cable fares can refer to different tickets or passengers.
+      return same && (site.keepOffer ? item : same).run();
     }]));
   }
   return Object.assign(S, {

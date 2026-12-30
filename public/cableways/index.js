@@ -29,7 +29,7 @@ export function create(K, line) {
 
   let built = 0;
   const S = createSite(K, {
-    choice: '케이블카 승차권 선택',
+    choice: '케이블카 승차권 선택', keepOffer: true,
     at, r: 60, seen: O.length + 2600, phase: () => version,
     *build(S, shapes) {
       built = version;
@@ -91,7 +91,8 @@ export function create(K, line) {
       const w = wait;
       return offer('🚪', '줄에서 나오기', () => { if (wait === w) wait = null; });
     }
-    const buy = (k, dir) => S.buy(g, GATE, k.price, () => !me && !wait && !tickets.now && !closed(), () => {
+    const current = visitor(K);
+    const buy = (k, dir) => S.buy(g, GATE, k.price, () => current() && !me && !wait && !tickets.now && !closed(), () => {
       tickets.issue(k); sound('chae', .3);
       if (trip) line_(i, dir, trip);
       else K.say('🎫 표를 샀습니다. 오늘 {n}번 탈 수 있습니다', { n: k.rides });
@@ -99,7 +100,7 @@ export function create(K, line) {
     if (t || trip) for (const dir of [1, -1]) {
       const end = dir > 0 ? O.at.length - 1 : 0; if (end === i) continue;
       const to = K.L(O.at[end].end.name);
-      if (t) offer(t.glass ? '💎' : '🚡', '{to} 방면 타기 (표 {n}장)', () => { if (tickets.now === t) line_(i, dir, trip); }, { to, n: t.left });
+      if (t) offer(t.glass ? '💎' : '🚡', '{to} 방면 타기 (표 {n}장)', () => { if (current() && tickets.now === t) line_(i, dir, trip); }, { to, n: t.left });
       else for (const k of tickets.kinds) offer(k.icon, K.L(k.label, tickets.slots(k)) + ' → ' + to, () => buy(k, dir));
     }
     else for (const k of tickets.kinds) offer(k.icon, k.label, () => buy(k), tickets.slots(k));
@@ -108,14 +109,17 @@ export function create(K, line) {
   function offers(S, offer) {
     const P = S.P;
     if (me) {
-      if (!me.done && c.at > 0 && c.at < O.legs.length && !c.ride && me.went) offer(P.x, P.z, 3, '🚏', '{name}에서 내리기', () => { me.goal = c.at; }, { name: K.L(O.at[c.at].end.name) });
-      if (me.went) for (const v of views) offer(P.x, P.z, 3, v.high ? '⛰️' : '🏛️', v.high ? '{name} {high}m 보기 ({dir} {km}km)' : '{name} 보기 ({dir} {km}km)', () => turnTo(v), { name: K.L(v.name), high: Math.round(v.high).toLocaleString('en-US'), dir: K.L(v.dir), km: v.km });
+      const ride = me, station = c.at;
+      if (!me.done && c.at > 0 && c.at < O.legs.length && !c.ride && me.went) offer(P.x, P.z, 3, '🚏', '{name}에서 내리기', () => {
+        if (me === ride && !ride.done && !c.ride && c.at === station) ride.goal = station;
+      }, { name: K.L(O.at[c.at].end.name) });
+      if (me.went) for (const v of views) offer(P.x, P.z, 3, v.high ? '⛰️' : '🏛️', v.high ? '{name} {high}m 보기 ({dir} {km}km)' : '{name} 보기 ({dir} {km}km)', () => { if (me === ride) turnTo(v); }, { name: K.L(v.name), high: Math.round(v.high).toLocaleString('en-US'), dir: K.L(v.dir), km: v.km });
       return;
     }
     const i = station();
     if (distance(O.at[i]) > NEAR) return;
     const g = gate(i);
-    choices(i, (...args) => offer(g.x, g.z, GATE, ...args));
+    if (distance(g) < GATE) choices(i, (...args) => offer(g.x, g.z, GATE, ...args));
   }
   const WHY = { rest: '🚡 {name}: 오늘은 쉬는 날입니다', early: '🚡 {name}: {a}에 문을 엽니다', late: '🚡 {name}: 오늘 운행이 끝났습니다. {a}부터 {b}까지 다닙니다', wind: '💨 {name}: 바람이 세서 멈췄습니다. 바람이 잦아들면 다시 다닙니다', bolt: '⚡ {name}: 번개가 쳐서 멈췄습니다' };
   function about(i, why) {
@@ -135,7 +139,7 @@ export function create(K, line) {
     if (!current() || !K.onFoot() || tickets.now !== ticket ||
         (trip ? trip !== G().st.activityTrip || !S.quick() || distance(O.at[i]) > NEAR : distance(gate(i)) > 25)) { wait = null; return; }
     if (why) { about(i, why); wait = null; return; }
-    const glass = !!tickets.now.glass, n = C.next(T, wait.i, wait.dir, j => !line.glass || isGlass(line, j) === glass); if (!n) { wait = null; return; }
+    const glass = !!ticket.glass, n = C.next(T, i, wait.dir, j => !line.glass || isGlass(line, j) === glass); if (!n) { wait = null; return; }
     if (n.wait > 0) { if (!wait.told) { wait.told = true; K.say(n.wait > 90 ? '🚡 다음 캐빈이 {m}분 뒤에 들어옵니다' : '🚡 다음 캐빈이 {s}초 뒤에 들어옵니다', { m: Math.round(n.wait / 60), s: Math.ceil(n.wait) }); } return; }
     const w = wait; wait = null; board(n.i, w.i, w.dir);
   }
