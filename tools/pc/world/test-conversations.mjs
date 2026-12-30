@@ -86,6 +86,13 @@ try {
     assert.ok(Math.abs(shared[7]-.19)<1e-6 && Math.abs(shared[8]-1.22)<1e-6 && Math.abs(shared[9]-.35)<1e-6);
     assert.ok(Math.abs(shared[10]-.15)<1e-6 && Math.abs(shared[11]-.14)<1e-6);
     assert.equal(shared[12],.6);
+    holder.passGrip.exchange=-1;
+    assert.equal(now()[13],-1,'a second hand helps move the grip');
+    holder.sbg=1;
+    assert.equal(now()[13],0,'keep hold of the shopping bag');
+    holder.sbg=0;
+    holder.passGrip.mix=1;
+    assert.equal(now()[13],0,'release the second hand after the transfer');
     assert.equal(view().gestures.length,1);
     holder.passGrip=holder.sharedCanopy=null;
     holder.coverPhase=.7;

@@ -11,7 +11,7 @@ const { sin, cos, PI, min, max, abs } = Math, TURN = 2 * PI;
 const upright = { dx: 0, dy: 1, dz: 0, assist: 0, shift: 0, other: 0 };
 export function umbrellaGrip(x, side, t, mix, helper, tilt, pitch) {
   const sharing = mix >= 0;
-  if (!sharing && !t && !tilt && !pitch) return upright;
+  if (!t && !tilt && !pitch && !helper) return upright;
   const r = sharing ? 1 / Math.hypot(tilt, 1, pitch) : cos(tilt);
   const dx = sharing ? tilt * r : -sin(tilt), dy = sharing ? r : r * cos(pitch), dz = sharing ? pitch * r : r * sin(pitch);
   // Start raising the second arm before the handle crosses the chest.

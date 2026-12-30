@@ -95,8 +95,9 @@ export function installConversations({origin,budget,cues}) {
       const pitch=shared?clamp(s*lx+c*lz,-.4,.4):grip.pitch??0;
       // Go from one hand to two before letting go. An occupied
       // second hand never leaves its own grip.
-      const assist=right || left?0:shared?Math.sign(grip.exchange||0):phase>0?1:0;
       const mix=shared?clamp(shared.mix??shared.weight??0):-1;
+      const help=shared ? mix>0 && mix<1 && grip.exchange : phase>0 ? 1 : 0;
+      const assist=help && !right && !left && !a.sbg && !a.trl ? Math.sign(help) : 0;
       const colour=Number.isInteger(a._umb)?a._umb&0xffffff:0x2b3a55;
       const action=[face[0],cues.umbrella[0],side,phase,weight,0,0,x,y,z,tilt,pitch,mix,assist,colour];
       if (!action.every(Number.isFinite) || Math.abs(tilt)>.8 || Math.abs(pitch)>2.23) return;

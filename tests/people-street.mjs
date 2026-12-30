@@ -103,11 +103,14 @@ for (const sign of [-1, 1]) {
     const grip = { ...at(c, x, z), y:c.y + 1.74 * c._size + .39, mix, exchange:-sign };
     c.soloCanopy = t ? null : grip;
     c.passGrip = t ? grip : null;
+    c._umb = i < 45 ? 0 : i < 75 ? 0x23b4a7 : undefined;
     habits.step(c, step);
     pose.apply({ clip:'stand', phase:.2 }, live.step(step));
     const needs = live.needs();
     assert.equal(needs.length, 1, 'carry only one umbrella while changing hands');
     assert.equal(needs[0].side, x > 0 ? 'L' : 'R');
+    assert.equal(needs[0].colour, i < 45 ? '#000000' : i < 75 ? '#23b4a7' : undefined);
+    if (t === 0 || t === 1) assert.ok(habits.free.L || habits.free.R, 'one supporting hand at rest');
     if (Math.abs(x) < .03 && !habits.free.L && !habits.free.R) helped = true;
     held.begin(step); owners[1].show(needs, [], base, c.yaw, c._size, step); held.end();
     assert.equal(held.meshes[0]._multiDrawCount, 1);

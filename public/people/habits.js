@@ -58,7 +58,7 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         // under an umbrella: one's own, one held over two people, or one that is just changing hands
         const own = c.soloCanopy || c.liftGrip, handed = c.passGrip || c.sharedCanopy;
         const handle = handed || own;
-        if (Number.isFinite(handle?.x) && (free.L || free.R)) {
+        if (handle && Number.isFinite(handle.x) && (free.L || free.R)) {
           const p = near(handle), side = pick(p[0] > 0 ? 'L' : 'R'), sign = side === 'L' ? -1 : 1;
           const fold = handed ? 0 : clamp(c.coverPhase || 0, 0, 2.5);
           const mix = handed ? clamp(handed.mix ?? handed.weight ?? 0, 0, 1) : -1;
@@ -70,15 +70,17 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
           const lean = handed?.lean || STRAIGHT;
           const tilt = handed ? clamp(lean[0] * cy - lean[2] * sy, -.4, .4) : own.tilt || 0;
           const pitch = handed ? clamp(lean[0] * sy + lean[2] * cy, -.4, .4) : own.pitch || 0;
-          const busy = !free.L || !free.R || c.carry || c.bagHand || c.sbg || c.smk || c.activity === 'dog_walk';
-          const helper = busy ? 0 : handed ? handed.exchange || 0 : fold > 0 ? 1 : 0;
+          let helper = handed ? mix > 0 && mix < 1 && handed.exchange || 0 : fold > 0 ? 1 : 0;
+          if (helper && (!free.L || !free.R || c.carry || c.bagHand || c.sbg || c.trl || c._dog || c.smk || c.activity === 'dog_walk')) helper = 0;
           const axis = umbrellaGrip(p[0] / k, sign, fold, mix, helper, tilt, pitch);
           p[1] -= .77 * k;
-          const arg = { point:p, axis, unit:k };
-          const a = keep('umbrella', name, side, { colour:c._umb == null ? undefined : hex(c._umb),
-            wide:handed ? 1 + .2 * mix : 1, fold:clamp((fold - .15) / 1.1, 0, 1),
-            weight:handle === c.liftGrip ? handle.weight ?? 1 : 1, to:arg, arg });
+          const a = keep('umbrella', name, side);
           if (a) {
+            a.to = a.arg = { point:p, axis, unit:k };
+            if (a.cloth !== c._umb) { a.cloth = c._umb; a.colour = c._umb == null ? undefined : hex(c._umb); }
+            a.wide = handed ? 1 + .2 * mix : 1;
+            a.fold = clamp((fold - .15) / 1.1, 0, 1);
+            a.weight = handle === c.liftGrip ? handle.weight ?? 1 : 1;
             habits.drawn |= DRAWN.umbrella;
             if (axis.assist) free.L = free.R = false;
             if (fold > .02) { a.seconds = Infinity; a.t = .5 + fold * 1.05; }
