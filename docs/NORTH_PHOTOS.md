@@ -1406,6 +1406,17 @@ The veranda, windows, garden walls, gates and drying produce take their cues fro
 
 All 24 photographs have the same geotag. The shops follow four existing building outlines west of the station, linked above. We checked the town and railway against Copernicus Sentinel-2 L2A observations on 12 July and 8 October 2025 and 11 April and 8 October 2026. Ten metre pixels cannot identify these shops. Their placement, heights, unseen sides, plantings and evening lights are estimates. The game supplies its own geometry, signs and materials.
 
+<a id="kowon-court"></a>
+### 고원읍 골목과 수레 / A playground and cart in Kowon
+
+레이먼드 커닝햄의 2010년 8월 10일 [국수집 사진](https://www.flickr.com/photos/zaruka/4965232904/)에서 자전거와 노란 의자, 흰 차양을 확인했다. [다른 수레 사진](https://www.flickr.com/photos/zaruka/4965249366/)의 작은 바퀴, 푸른 천, 체크무늬 상자, 꽃무늬 가방과 초록 대야를 더했다. 상자의 글씨는 흐려서 눈꽃을 그렸다. 두 수레의 특징을 합쳤다. 판매원은 사진 속 체크무늬 옷만 참고한 가상의 인물이다.
+
+[놀이터 옆모습](https://www.flickr.com/photos/zaruka/4964635703/)에서 미끄럼틀의 세 줄과 측면 띠, 그네, 별 장식, 낮은 울타리와 뒤쪽 흰 담을 참고했다. 실제 골목 위치가 불분명해 [상점거리](#kowon-shops) 뒤 빈 곳에 넣었다. 보이지 않는 면과 벤치, 나무, 수레 위치와 시간은 추정이다. 사진 원본을 싣지 않았다.
+
+Raymond Cunningham photographed the [noodle house](https://www.flickr.com/photos/zaruka/4965232904/), [a cart](https://www.flickr.com/photos/zaruka/4965249366/) and [the playground](https://www.flickr.com/photos/zaruka/4964635703/) on 10 August 2010. The bicycle, yellow chair and white canopy follow the first image. Small wheels, a blue skirt, checked boxes, a floral bag and a green basin follow the second. Snowflakes stand in for illegible labels. The vendor is fictional.
+
+The third photograph shows the slide and its stripes, swings, stars, low railings and a white wall. The location is uncertain. The playground uses an open yard behind the [shop row](#kowon-shops). Hidden faces, trees, benches, cart position and hours are interpretations. No source images are shipped.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
