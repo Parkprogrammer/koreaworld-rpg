@@ -8,6 +8,13 @@ const game = {
   portBoats: { nearest: () => { nearestCalls++; return [{ i: 4, x: 12, z: -7 }]; } },
   streamer: { korea: { toXZ: (lat, lon) => [lat * 100, lon * 10] } },
 };
+const origin = { lat: 35, lon: 127, kx: 91000, kz: 111000 };
+const live = { manifest: { origin }, portBoats: game.portBoats };
+const fromOrigin = resolveSites(live, { x: 12, z: -7 });
+assert.equal(fromOrigin.market.id, 'market:mokpo-seafood');
+assert.equal(fromOrigin.market.x, (126.389837 - origin.lon) * origin.kx);
+assert.equal(fromOrigin.market.z, (origin.lat - 34.787816) * origin.kz);
+assert.equal(resolveSites(live, { x: NaN, z: -7 }), null);
 const selected = resolveSites(game, { x: 12, z: -7 });
 assert.equal(selected.farm.id, 'port:4');
 assert.equal(selected.market.source, 'daily-markets:jn');
@@ -50,4 +57,21 @@ pos = { x: job.shift.market.x, z: job.shift.market.z };
 const delivery = job.rest();
 delivery.acts[0][2]();
 assert.equal(paid, 1);
+// A pending action must recheck the berth if the player moved.
+globalThis.__game = live;
+pos = { x: 12, z: -7 };
+const stale = job.rest().acts[0][2];
+pos.x = 73;
+stale();
+assert.equal(job.shift, null);
+pos.x = 12;
+job.rest().acts[0][2]();
+pos.x = NaN;
+job.step(60);
+assert.equal(job.shift.elapsed, 0);
+pos.x = 12;
+job.step(60);
+assert.equal(job.shift.market.id, fromOrigin.market.id);
+assert.equal(paid, 1);
+job.stop();
 console.log('aquaculture job and duty integration tests passed');

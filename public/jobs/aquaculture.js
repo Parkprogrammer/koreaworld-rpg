@@ -24,9 +24,12 @@ export function resolveSites(game, position) {
   const berth = game?.portBoats?.nearest?.(position.x, position.z, 1)?.[0];
   const distance = berth && Math.hypot(berth.x - position.x, berth.z - position.z);
   const toXZ = game?.streamer?.korea?.toXZ || game?.korea?.toXZ || game?.toXZ;
-  if (!berth || distance > RULE.berthReach || !toXZ) return null;
+  if (!Number.isFinite(distance) || distance > RULE.berthReach) return null;
+  // The live game exposes the projection origin, but not main.js's local toXZ.
+  const o = game?.manifest?.origin;
+  if (!toXZ && !(o?.kx > 0 && o.kz > 0)) return null;
   const projected = MARKETS.map(([id, name, lat, lon]) => {
-    const result = toXZ(lat, lon);
+    const result = toXZ ? toXZ(lat, lon) : [(lon - o.lon) * o.kx, (o.lat - lat) * o.kz];
     const x = Array.isArray(result) ? result[0] : result?.x;
     const z = Array.isArray(result) ? result[1] : result?.z;
     return Number.isFinite(x) && Number.isFinite(z) ? { id, name, x, z, source: 'daily-markets:jn' } : null;
@@ -90,8 +93,8 @@ export function create(c, D) {
   };
   const rest = () => {
     if (!state) {
-      const p = me(), ready = probe();
-      return { name: '양식장 작업자', line: ready ? '지역 양식 작업을 시작하세요' : '지역 양식 작업을 시작하세요', x: p.x, z: p.z, acts: ready ? [['start', '양식 시작', start]] : [] };
+      const ready = probe();
+      return { name: '양식장 작업자', line: ready ? '지역 양식 작업을 시작하세요' : '어항 찾기', acts: ready ? [['start', '양식 시작', start]] : [] };
     }
     if (state.stage === 3) return { name: '지역 시장 배송', line: tr('{0}kg을 지역 시장으로 직접 운송하세요', state.totalKg) + ' - ' + state.market.name, x: state.market.x, z: state.market.z, acts: [['deliver', '배송 완료', deliver]] };
     return { name: '양식장 작업자', line: tr('{0} 중', RULE.stages[Math.min(state.stage, 3)]), x: state.farm.x, z: state.farm.z };
@@ -99,7 +102,7 @@ export function create(c, D) {
   const start = () => {
     if (stopped || state) return;
     const selected = resolveSites(globalThis.__game, me());
-    if (!selected) { D.say('지역 양식 작업을 시작하세요'); return; }
+    if (!selected) { lastReady = null; D.say('어항 찾기'); return; }
     state = startShift({ id: 'aquaculture:' + D.count + ':' + selected.farm.id, farm: selected.farm, market: selected.market, day: Math.floor(Date.now() / 864e5) });
     lastReady = true; lastShown = true; D.here(); D.show(rest());
   };
@@ -117,8 +120,9 @@ export function create(c, D) {
         if (ready !== lastShown) { lastShown = ready; D.show(rest()); }
         return;
       }
-      if (!state || stopped) return;
-      if (state.stage < 3 && Math.hypot(me().x - state.farm.x, me().z - state.farm.z) > RULE.berthReach) return;
+      if (stopped || state.stage >= 3) return;
+      const p = me();
+      if (!(Math.hypot(p.x - state.farm.x, p.z - state.farm.z) <= RULE.berthReach)) return;
       const before = state.stage; advanceShift(state, dt);
       if (state.stage !== before) D.show(rest());
     },
