@@ -34,6 +34,7 @@ import { kumgol } from '../../public/app-ext/north-world.js';
 import { chilbo } from '../../public/app-ext/north-world.js';
 import { kowon } from '../../public/app-ext/north-world.js';
 import { unhung } from '../../public/app-ext/north-world.js';
+import { myongsasimni } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1529,6 +1530,7 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...chilbo,key:'chilbo'},
   {...kowon,key:'kowon'},
   {...unhung,key:'unhung'},
+  {...myongsasimni,key:'myongsasimni'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -5072,6 +5074,44 @@ for(const p of heritage) {
   displayHour=saved;
 }
 
+// Myongsasimni. Lighting presets may change the hall lights, but
+// the entrance clock and the concourse board follow game time.
+{
+  const {x,z}=myongsasimni,pos={x:44641.52166,z:-175999.33438};
+  const name='KP Myongsasimni concourse',game=globalThis.__game;
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour,env=game.env;
+  try{
+    for(const start of [11,13]){
+      displayHour=start;
+      await local.prime(x,z,collider);
+      const update=k=>local.update(pos,new Map(),collider,()=>({k}));
+      update('summer');
+      const row=scene.getObjectByName(name);
+      assert.ok(row&&Math.abs(local.deck(x,z)-1.663)<.016);
+      const g=row.geometry,attr=g.attributes;
+      const full=g.drawRange.count;
+      const light=row.material.emissiveIntensity;
+      const version=[attr.position.version,attr.uv.version];
+      game.env={pinnedTod:'night'};update('bare');
+      assert.ok(g.drawRange.count<full&&row.material.emissiveIntensity>light);
+      assert.deepEqual([attr.position.version,attr.uv.version],version);
+      game.env={pinnedTod:'noon'};displayHour=19.25;
+      update('summer');
+      assert.equal(row.material.emissiveIntensity,light);
+      assert.deepEqual([attr.position.version,attr.uv.version],version.map(v=>v+1));
+      await local.prime(0,0,collider);
+      assert.ok(!row.parent&&!scene.getObjectByName(name));
+      assert.equal(local.deck(x,z),undefined);
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
+    displayHour=saved;
+  }
+}
 // Tanchon station. Unload while the apron module is in flight, then
 // come back twice. The hall, plank crossing and stairs share one datum.
 {

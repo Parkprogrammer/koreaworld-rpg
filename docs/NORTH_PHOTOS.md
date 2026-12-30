@@ -1435,6 +1435,17 @@ The location is an estimate near [Unhung-ri](https://www.openstreetmap.org/node/
 
 [Photos of the new provincial nursery](https://koreaisone.wordpress.com/2020/06/17/tree-nursery-fish-farm-inaugurated-in-south-phyongan-province/) show a sign with two columns of lettering, dark planters with staggered dimples, pipes sagging between rusty posts, a clerestory and six red boards. The yellow coat and blue tank come from [views of a different nursery in Sukchon County](https://koreaisone.wordpress.com/2020/06/03/rooting-rate-raised/). The attendant is fictional. Watering by hand, tree species, spacing and the number of pots are interpretations. The [nursery location](#unhung-nursery) is approximate.
 
+<a id="myongsasimni"></a>
+### 원산 명사십리역 / Myongsasimni Station, Wonsan
+
+[2026년 6월 KPL 보도 사진](https://kpl.gov.la/en/detail.aspx?id=101808)은 기울어진 은빛 외벽, 푸른 시계탑, 차양 아래 검은 차, 주차선과 화단을 보여 준다. [8월의 준공식](https://www.spnews.co.kr/news/articleView.html?idxno=110217)과 [대합실 사진](https://chosonsinbo.com/2026/08/28-408/)에서 역명, 계단, 삼각형 천장과 시계 모양을 확인했다.
+
+[명사십리역 위치](https://www.openstreetmap.org/node/13968292523)는 [지붕 윤곽](https://www.openstreetmap.org/way/1532715323)과 2025년과 2026년 10월 8일의 센티널 2호 영상을 대조했다. 남서쪽의 [기존 갈마역 건물](https://www.openstreetmap.org/way/1435686843)과 구분했다. 승강장 간격은 게임의 철로 다섯 줄을 기준으로 삼았다. 출구 쪽 벽, 내부 동선, 안내 표기, 화단의 꽃과 밤 조명은 추정이다.
+
+The [June 2026 exterior](https://kpl.gov.la/en/detail.aspx?id=101808) shows the sloped cladding, blue clock tower, car under the canopy and planting beds. The [August opening](https://www.spnews.co.kr/news/articleView.html?idxno=110217) and [interior view](https://chosonsinbo.com/2026/08/28-408/) show the lettering, clock, staircases and folded ceiling.
+
+The [station point](https://www.openstreetmap.org/node/13968292523) and [roof outline](https://www.openstreetmap.org/way/1532715323) were checked against Copernicus Sentinel-2 L2A scenes S2C_52SCJ_20251008_0_L2A and S2B_52SCJ_20261008_0_L2A, distinguishing this site from the [Kalma building](https://www.openstreetmap.org/way/1435686843) to the southwest. The platforms follow five tracks in the game. The rear elevation, passages, signs, planting and lighting are interpretations. The game contains no photographs or satellite tiles.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
