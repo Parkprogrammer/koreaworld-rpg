@@ -325,33 +325,30 @@ function delayed(graph, agents = []) {
 }
 console.log('[PASS] 7. tiles apply independently and shared junctions keep their ways out');
 
-
-// 8. A later adjacent tile may arrive first. It must be applied immediately,
-// then recomputed with the slower tile and an unrelated pre-existing ban.
+// 8. The second request finishes first. A ban from the west arm belongs to
+// another source and must survive both the provisional update and the revisit.
 {
   const g = graphOf([cross[0], cross[2], cross[3]]);
-  const first = { x: 1, z: 2, in: N, out: W };
-  const second = { x: -1, z: 2, in: N, out: E };
-  const existing = resolveTurns([second], g).pairs;
+  const { loader, release, first, asked } = delayed(g);
+  const existing = resolveTurns([{ x: 0, z: 0, in: E, out: S }], g).pairs;
+  const partial = new Set([...existing, ...resolveTurns([first], g).pairs]);
+  assert.equal(existing.size, 1);
+  assert.equal(partial.size, 2, 'the ready tile adds a distinct turn');
   g.tb = new Set(existing);
-  let release;
-  const requested = [];
-  const later = encodeTurns('-1_0', [second]);
-  const earlier = encodeTurns('0_0', [first]);
-  const loader = createTurnRules(g, file => {
-    requested.push(file);
-    if (file === 'index.json') return { tiles: ['0_0', '-1_0'] };
-    if (file === '-1_0.bin') return later;
-    return new Promise(resolve => { release = () => resolve(earlier); });
-  });
   const entering = loader.enter(0, 0);
-  await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(g.tb, existing, 'the ready adjacent tile must not erase an unrelated ban');
-  assert.equal(loader.size, 0, 'the unrelated ban is not counted as this visit');
+  await new Promise(setImmediate);
+  assert.deepEqual(asked, ['index.json', '-1_0.bin', '0_0.bin']);
+  assert.equal(loader.size, 1, 'the second request applies while the first is pending');
+  assert.deepEqual(g.tb, partial);
   release();
-  assert.equal(await entering, 0, 'the combined bans still preserve an exit');
-  assert.deepEqual(g.tb, existing, 'only this visit\'s provisional bans are withdrawn');
-  assert.deepEqual(requested, ['index.json', '-1_0.bin', '0_0.bin'], 'completion order does not change the request set');
+  assert.equal(await entering, 0, 'both bans from the south arm would close its last exit');
+  assert.deepEqual(g.tb, existing);
   loader.leave();
+  assert.deepEqual(g.tb, existing);
+  assert.equal(await loader.enter(0, 0), 0);
+  assert.deepEqual(asked, ['index.json', '-1_0.bin', '0_0.bin'], 'neither tile is fetched again');
+  assert.deepEqual(g.tb, existing);
+  loader.leave();
+  assert.deepEqual(g.tb, existing);
 }
 console.log('[PASS] 8. adjacent tiles apply in arrival order without touching external bans');
