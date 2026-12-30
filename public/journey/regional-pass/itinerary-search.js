@@ -1,6 +1,6 @@
 // Explore displaced prefixes without using shortlist slots. Both planners
 // cap depth at five. Charge rejected edges against the same visit budget.
-export function itinerarySearch(starts, count, width, compare, links, extend, canExplore) {
+export function itinerarySearch(starts, count, width, compare, links, extend, canExplore, budget) {
   let best, length = 0, spare = 1200;
   function consider(state, depth) {
     if (depth > length || (depth === length && compare(state,best) < 0)) {
@@ -38,10 +38,9 @@ export function itinerarySearch(starts, count, width, compare, links, extend, ca
     if (list.length > width) explore(list.pop(),depth);
   }
   let current = [];
-  // All origins share one budget before the shortlist fallback.
   if (canExplore) {
-    spare = 32000;
-    for (const state of starts()) {
+    spare = budget;
+    for (const state of starts(true)) {
       if (!state) continue;
       consider(state,1);
       explore(state,1);

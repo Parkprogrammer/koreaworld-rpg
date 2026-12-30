@@ -83,20 +83,24 @@ export function planDeliveries(routes, options = {}) {
     if (state.distance + node.km + km > totalKm || seen(state, node)) return null;
     const slot = nextSlot(state.last + 1, node.pickup[4], node.delivery[4]);
     if (!slot) return null;
-    if (best && repeated === best.repeated) {
-      const last = slot.last + trips - depth - 1;
-      if (last > best.last || last === best.last && state.transfer + km > best.transfer) return null;
-    }
+    if (best && repeated === best.repeated &&
+        !fits(slot.last, depth + 1, state.transfer + km, best)) return null;
     return extend(state, node, km, slot, totalKm);
   }
   const links = state => state.last + 1 >= settings.days ? [] : after(state.node);
-  // Later pickups require separate dates.
   function canExplore(state, depth, best) {
     if (state.repeated !== best.repeated) return state.repeated < best.repeated;
-    const earliest = state.last + trips - depth;
-    return earliest < best.last || (earliest === best.last && state.transfer <= best.transfer);
+    return fits(state.last, depth, state.transfer, best);
+  }
+  function fits(last, depth, transfer, best) {
+    const earliest = last + trips - depth;
+    return earliest < best.last || (earliest === best.last && transfer <= best.transfer);
   }
   const deep = trips >= (startId ? 4 : 3);
-  return itinerary(itinerarySearch(deep ? starts : starts(), trips, FRONTIER,
-    better, links, advance, deep && canExplore), trips);
+  // Restart in ID order after the early pickups.
+  const open = !startId && trips === 5;
+  const seeds = early => early && open
+    ? [...starts()].filter(Boolean).sort((a,b) => a.first - b.first) : starts();
+  return itinerary(itinerarySearch(deep ? seeds : starts(), trips, FRONTIER,
+    better, links, advance, deep && canExplore, open ? 4096 : 32000), trips);
 }
