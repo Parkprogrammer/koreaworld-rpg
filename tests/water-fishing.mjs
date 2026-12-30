@@ -262,4 +262,66 @@ assert.equal(cd.fishNow(),null,'a keypress must sample again before casting');
 assert.equal(cd.fishing.line,null);
 tick();
 assert.ok(!box.classList.contains('on'));
+// Real City stamp boundaries and dry shoreline samples on the 10 m game grid.
+// These points test reachability, not fishing rights or observed species.
+{
+  const bankWater = (x, z) => lcAt(Math.round(x / 10) * 10, Math.round(z / 10) * 10) === 13;
+  const banks = [
+    [64730, -59840, 1, '산천어'], [152050, -9770, 2, '무지개송어'],
+    [155390, 74990, 8, '은어'], [122960, 64720, 9, '쏘가리'],
+    [133840, -90990, 12, '도루묵'], [214770, 66100, 4, '가자미'],
+    [128820, 302450, 8, '참돔'], [145120, 296100, 3, '도다리'],
+    [-23050, 174880, 10, '광어'], [-2910, 456030, 1, '대방어'],
+    [60360, 312130, 9, '갈치'],
+  ];
+  const saved = {};
+  for (const [x, z, month, name] of banks) {
+    const city = cd.core.cityAt(x, z).id;
+    const kind = waterKind(bankWater, x, z);
+    assert(waterRay(bankWater, x, z), city);
+    const pool = fishIn(kind, month, city);
+    const fish = pool.find(row => row[0] === name);
+    assert(fish, city + ' ' + name);
+    assert(!fishIn(kind, month).includes(fish), 'commercial job keeps its own catch table');
+    assert(!fishIn(kind, month, '물가').includes(fish));
+    assert(!fishIn(kind, month, city + ' 외곽').includes(fish));
+    const off = Array.from({ length: 12 }, (_, i) => i + 1).find(m => !fish[2].includes(m));
+    assert(!fishIn(kind, off, city).includes(fish));
+    const weight = rows => rows.reduce((s, f) => s + f[4], 0);
+    const roll = (weight(pool.slice(0, pool.indexOf(fish))) + fish[4] / 2) / weight(pool);
+    G.st.pos = { x, z };
+    G.coverAt = (a, b) => bankWater(a, b) ? 3 : 1;
+    T = Date.UTC(2026, month - 1, 15);
+    const previousRewards = paid.length;
+    Math.random = () => roll;
+    const line = cd.fishNow(T);
+    assert.equal(line?.city, city);
+    const catchHere = cd.fishNow(line.bite);
+    assert.equal(catchHere.name, name);
+    assert.equal(paid.length, previousRewards + 1);
+    assert(tr(all.at(-1)).includes(dict[name]), tr(all.at(-1)));
+    for (let n = 1; n <= 2; n++) {
+      const draws = [0, roll, 0.5];
+      const game = createFishing(saved, () => draws.shift());
+      const cast = game.cast({ city, kind, month }, T);
+      const landed = game.hook(cast.bite);
+      assert.equal(landed.name, name);
+      assert.equal(landed.first, n === 1);
+      assert.equal(saved.fish.log[name].city, city);
+      assert.equal(saved.fish.log[name].n, n);
+      assert.equal(draws.length, 0);
+    }
+  }
+  assert(!fishIn('sea', 12, '경남 고성군').some(f => f[0] === '도루묵'));
+  // Completion of the original collection survives an update.
+  const log = cd.fishing.saved.log;
+  const snapshot = { ...log };
+  for (const name of Object.keys(log)) delete log[name];
+  for (const [name,,,,,area] of FISH) if (!area) log[name] = { n: 1, best: 21, first: T, city: '부산' };
+  assert(cd.fishCard().got);
+  delete log[FISH[0][0]];
+  assert(!cd.fishCard().got);
+  for (const name of Object.keys(log)) delete log[name];
+  Object.assign(log, snapshot);
+}
 process.exit(0);
