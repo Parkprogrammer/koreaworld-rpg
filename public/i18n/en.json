@@ -34855,5 +34855,10 @@
 "는 얼마일까요?": " at this station?",
 "수첩에서 ": "Check the ledger for ",
 " 칸을 보세요.": ".",
-". 차이는 ": ". Difference: "
+". 차이는 ": ". Difference: ",
+  "2025년 간선열차 승차 {0}, 하차 {1}": "2025 intercity train board {0}, alight {1}",
+  "이 역 수첩의 첫 기록인 ‘{0}’은 몇 년일까요?": "What year is the first record in this station book, ‘{0}’?",
+  ". 차이는 {0}입니다.": ". The difference is {0}.",
+  "2025년 이 역의 간선열차 {0}는 얼마일까요?": "How many intercity trains did this station have in 2025, {0}?",
+  "수첩에서 {0} 칸을 보세요.": "Look at box {0} in the book."
 }
