@@ -99,6 +99,21 @@ try {
   for (const key of groups) assert.equal(asked.get(key), 1, key + ': one request per shared roof file');
   const bad = E.filter(e => e.collF !== 3 || JSON.stringify(e.coll) !== JSON.stringify(orig.get(e.id).coll) || e.footprints.length !== e.coll.length);
   assert.deepEqual(bad.map(e => `${e.id}:${e.collF}:${e.collErr || ''}`), [], 'every collF: 1 entry got its outline back through the loader');
+  // A packed box can override the building's rotation, even with zero.
+  // Keep all four corners in order. A sloped roof starts on its first edge.
+  let boxes = 0;
+  for (const e of E) for (const [i, c] of e.coll.entries()) {
+    if (!Array.isArray(c)) continue;
+    const [x0, x1, z0, z1, , angle] = c, ry = angle ?? (e.ry || 0);
+    const cs = Math.cos(ry), sn = Math.sin(ry), { pts } = e.footprints[i];
+    const points = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    for (const [j, [x, z]] of points.entries()) {
+      assert.equal(pts[2 * j], Math.fround(e.x + x * cs + z * sn), e.id);
+      assert.equal(pts[2 * j + 1], Math.fround(e.z - x * sn + z * cs), e.id);
+    }
+    boxes++;
+  }
+  assert.ok(boxes > 0, 'read packed rectangular outlines');
   assert.ok(E.every(e => asked.has(e.collG || e.id)), 'each outline was fetched from data/lm-coll');
   assert.equal(extra.length - extra0, E.reduce((s, e) => s + e.coll.length, 0), 'outline footprints added to the collider');
   console.log(`[PASS] regional-landmark-coll-build: scripts/pack-chunks-v2.mjs split ${split.length} outlines; all came back through the landmark loader (${extra.length - extra0} footprints)`);
