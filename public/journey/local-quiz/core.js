@@ -49,7 +49,7 @@ function catalogue(rows, en) {
     const stem = en ? town.split(',')[0].replace(/ City$/, '') : cityId.split(' ').at(-1).replace(/[시군]$/, '');
     const mentionsTown = normalize(name).includes(normalize(stem));
     places.push({
-      cityId, kind, town, name, aliases, mentionsTown, source,
+      cityId, kind, town, name, aliases, mentionsTown, source, row,
       fact: en ? factEn : factKo, key: JSON.stringify([cityId, source, ref]),
     });
   }
@@ -84,6 +84,20 @@ export function makeRound(rows, { cityId, en = false, random = Math.random, limi
     return true;
   }
 
+  const pool = shuffled(distinct.filter(inScope), random);
+  // One field note per town round, two different registers per province.
+  // Share the same key, map pin and review history as the original card.
+  if (limit >= 3) {
+    const sources = new Set();
+    for (const p of pool) {
+      if (!available(p) || sources.has(p.source)) continue;
+      const q = recordQuestion(p, distinct, en, random);
+      if (!q || !add(p, choice(q.question, q.correct, q.wrong, random))) continue;
+      sources.add(p.source);
+      if (cityId || sources.size === 2) break;
+    }
+  }
+
   // In a city round the town is already on screen. Jeju has only two
   // municipalities. Neither case should ask for a town from three names.
   const canAskTown = !cityId && towns.length >= 3;
@@ -106,7 +120,6 @@ export function makeRound(rows, { cityId, en = false, random = Math.random, limi
 
   // Prefer places whose names do not spell out their category. Retain
   // an easier question for small packs where no geographical clue works.
-  const pool = shuffled(distinct.filter(inScope), random);
   for (const easy of [false, true]) {
     for (const p of pool) {
       if (!available(p) || categoryHint.test(p.name) !== easy) continue;
@@ -118,4 +131,72 @@ export function makeRound(rows, { cityId, en = false, random = Math.random, limi
     }
   }
   return cards;
+}
+
+// Use only paired excerpts in the selected province. A new wording, an
+// untranslated figure or a short list falls back to the usual place card.
+// The first capture is the entire answer. Leave its unit in the question.
+const fields = {
+  '15012894': [
+    [/끝자리가 (\d 또는 \d)인/, /(?:ending in|end in) (\d or \d)\./],
+    [/개설 연도는 (\d{4})년/, /opening year is (\d{4})\./],
+  ],
+  khs: [[/지정 연도는 (\d{4})년/, /designated as .+ in (\d{4})\.$/]],
+  '15012890': [
+    [/면적이 ([\d,]+(?:\.\d+)?)㎡/, /covers ([\d,]+(?:\.\d+)?) square meters/],
+    [/공원 지정 고시 연도는 (\d{4})년/, /notice dates to (\d{4})\./],
+  ],
+  '15013109': [
+    [/열람 좌석 ([\d,]+)석/, /([\d,]+) reading seats/],
+    [/도서 ([\d,]+)권/, /([\d,]+) books/],
+  ],
+  '15013111': [[/수용 인원은 ([\d,]+)명/, /capacity of ([\d,]+)\./]],
+  '15021141': [[/주차 공간이 ([\d,]+)면/, /([\d,]+) parking spaces/]],
+  '15017323': [[/어른 관람료는 ([\d,]+)원/, /([\d,]+) won for adults/]],
+};
+
+function excerpt(row, pair, en) {
+  const ko = pair[0].exec(row[4]), english = pair[1].exec(row[5]);
+  if (!ko || !english || ko[1].replace(/ 또는 /, ' or ') !== english[1]) return;
+  return en ? english : ko;
+}
+
+// Jeju has only two municipalities. Its opening and designation years
+// can share a timeline even when neither register has three entries.
+const years = new Map([
+  ['15012894', fields['15012894'][1]],
+  ['15012890', fields['15012890'][1]],
+  ['khs', fields.khs[0]],
+]);
+
+// A market date and an opening year must never share alternatives.
+// Keep only two other values, even for a province with dozens of libraries.
+export function recordQuestion(place, places, en, random) {
+  if (!Object.hasOwn(fields, place.source)) return;
+  const pairs = fields[place.source];
+  const first = Math.floor(random() * pairs.length);
+  for (let offset = 0; offset < pairs.length; offset++) {
+    const pair = pairs[(first + offset) % pairs.length];
+    const hit = excerpt(place.row, pair, en);
+    if (!hit) continue;
+    const start = hit.index + hit[0].indexOf(hit[1]);
+    const prompt = place.fact.slice(0, start) + '___' + place.fact.slice(start + hit[1].length);
+    // Don't give the answer away in another sentence of the same fact.
+    if (prompt.includes(hit[1])) continue;
+    const wrong = [];
+    const from = Math.floor(random() * places.length);
+    for (let i = 0; i < places.length; i++) {
+      const other = places[(from + i) % places.length];
+      if (other.key === place.key) continue;
+      const field = other.source === place.source ? pair :
+        pair === years.get(place.source) && years.get(other.source);
+      if (!field) continue;
+      const value = excerpt(other.row, field, en)?.[1];
+      if (!value || value === hit[1] || wrong.includes(value)) continue;
+      wrong.push(value);
+      if (wrong.length === 2) {
+        return { question: place.town + ' / ' + place.name + '\n' + prompt, correct: hit[1], wrong };
+      }
+    }
+  }
 }
