@@ -1530,6 +1530,17 @@ The other photographs above show aerials near Rajin, crops and walls on the east
 
 The 2008, 2011 and 2018 views above show a braced rim, open half-round cabins and a suspended chair ride. Of 12 to 16 evenly spaced cabins projected into two oblique views, 14 best fit the visible centres. OpenStreetMap contributors (ODbL) supply four ride centres and two building footprints. Matching a ride to each outline is an estimate. The smaller ride, seats, stairs, ticket office lettering, planting, roof and window details are interpretations. A separate ride gives a reference for the cream walls and dark window bands. Copernicus Sentinel-2 scenes help place the wooded riverbank. The 10 m pixels cannot resolve individual rides. The stationary display refers to historical views and says nothing about operation today. No photo pixels are included.
 
+<a id="songo"></a>
+### 신천군 송오리 탈곡마당 / Songo-ri threshing yard, Sinchon
+
+[황해남도 신천군 송오리](https://www.openstreetmap.org/node/10966079645)의 주택들 동쪽에 길쭉한 건물이 세 동 있다. [북쪽 건물](https://www.openstreetmap.org/way/1137882944)의 두 날개와 [뒤편 건물](https://www.openstreetmap.org/way/1137882945), [남쪽 건물](https://www.openstreetmap.org/way/1137882943)의 윤곽은 지도에서 가져왔다. 2025년과 2026년의 위성 영상으로 마을과 논 사이의 빈터, 들로 이어지는 길의 방향을 살폈다. [신천읍 가을걷이 위성사진 비교](https://www.dailynk.com/20251014-3/)는 같은 군에서도 벼를 베는 시기가 달라짐을 보여 준다.
+
+[송오농장 가을걷이 사진](https://www.news1.kr/photos/8122502)에 보이는 포대의 겹과 바느질선, 밀짚모자, 작업복, 앞쪽 볏단을 참고했다. [밀과 보리 수확 사진](https://www.news1.kr/photos/6718940)은 여름 작업의 참고 자료다. [곡산군 등 다른 농장의 사진](https://www.joongang.co.kr/article/25016825)에서 파란 적재함과 앞뒤 바퀴 크기, 벼를 묶어 세운 모양을 참고했다. 사진의 촬영 지점과 건물의 실제 용도는 확인되지 않았다. 농장원의 모습과 동작, 건조 자리, 수레와 창고의 재료와 배치는 추정이다.
+
+Three OpenStreetMap outlines east of the houses in [Songo-ri](https://www.openstreetmap.org/node/10966079645) frame this yard. Ways 1137882943 to 1137882945 include the two short wings on the north side. Copernicus Sentinel-2 L2A scenes S2C_51SYC_20250623_0_L2A, S2C_51SYC_20250921_0_L2A, S2B_51SYC_20260514_0_L2A and S2C_51SYC_20260916_0_L2A show the fields and settlement at 10 m resolution. [Daily NK](https://www.dailynk.com/20251014-3/) compares harvest dates near Sinchon town.
+
+The [Songo farm photograph](https://www.news1.kr/photos/8122502) informed the sack seams and stacks, straw hat, clothes and foreground bundles. [Wheat and barley harvesting](https://www.news1.kr/photos/6718940) informed the summer scene. The [regional photographs](https://www.joongang.co.kr/article/25016825) show a blue trailer with unequal wheels and upright sheaves at other farms. The image locations and use of these buildings are unconfirmed. The workers are fictional. Their movements, hours, equipment and the shed finishes are interpretations. No photographs or satellite images ship with the game.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
