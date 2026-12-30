@@ -16,7 +16,16 @@ export async function extend(key,signal,id) {
   signal?.throwIfAborted();
   const mod = await loader[1]();
   signal?.throwIfAborted();
-  return mod.extraRoutes(key,{id,signal});
+  if (key !== 'bus' || (id && !id.startsWith('transit-extra-rail-'))) {
+    return mod.extraRoutes(key,{id,signal});
+  }
+  const [routes, {railRelays}] = await Promise.all([
+    mod.extraRoutes(key,{signal}),
+    import('./rail-relay.js')
+  ]);
+  signal?.throwIfAborted();
+  const relays = railRelays(routes,id);
+  return id ? relays : routes.concat(relays);
 }
 
 // A saved trip is read before the player can reopen the pass. Release the
