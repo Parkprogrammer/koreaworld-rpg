@@ -1,6 +1,6 @@
 // Panels of the big terminals: the check-in screen, the boarding pass, and one line that says where to go next.
 import { card } from '../life/carried.js';
-import { transferNotice } from './transfer-safety.js';
+import { cabinSafetyBriefing, transferNotice } from './transfer-safety.js';
 const tr = s => globalThis.__i18n?.tr?.(s) ?? s, en = () => document.documentElement?.lang === 'en';
 const CSS = `.hub-desk{box-sizing:border-box;margin:auto;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:1px solid #d1e6ff42;border-radius:18px;background:#0b1a2bf7;color:#f6f9fd;box-shadow:0 18px 60px #000a;font:500 15px/1.4 "Pretendard Variable",system-ui,sans-serif;overflow:hidden}
 .hub-desk[open]{display:flex;flex-direction:column}.hub-desk::backdrop{background:#07142470}
@@ -57,6 +57,7 @@ export function hubUi() {
     body.append(make('p', '', tr(J.bag === 'with' ? '바닥의 화살표를 따라 수하물을 부친 뒤 출국장으로 가세요.' : J.stage >= 3 ? '바닥의 화살표를 따라 탑승구로 가세요.' : plan.passports && f.abroad ? '바닥의 화살표를 따라 보안검색과 출국심사를 지나 탑승구로 가세요.' : '바닥의 화살표를 따라 보안검색을 지나 탑승구로 가세요.')));
     const transferText=transferNotice(J.transfer||f.transfer, en());
     if(transferText) body.append(make('p', '', tr(transferText)));
+    body.append(make('p', '', cabinSafetyBriefing('boarding', en()).join(' ')));
     const go = make('button', 'go', tr('닫기')); go.onclick = () => d.close(); foot.append(go); go.focus();
   }
   /** One quiet line under the minimap, or a card with a button when something can be done here. */
