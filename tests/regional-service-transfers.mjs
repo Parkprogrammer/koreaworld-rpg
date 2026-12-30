@@ -251,6 +251,35 @@ const line = (stops, departures, offsets, extra = {}) => ({ stops, departures, o
   assert.deepEqual(trip.legs.map(l => [l.from, l.to, l.depart, l.arrive]), [
     [584, 52, 911, 1018], [52, 345, 1200, 1261]
   ]);
+  // Jeomchon to Salpojeong. Both buses call at the same bay, so the
+  // passenger can skip a 117 m crossing and still reach the last bus.
+  const stop = code => pack.stops.findIndex(s => s.id === 'boryeong-CNB' + code);
+  const through = createPlanner(pack).plan(stop(287011083), stop(287004041), 663);
+  assert.deepEqual(through.legs.map(l => [l.type, l.from, l.to, l.depart, l.arrive]), [
+    ['bus', stop(287011083), stop(296000062), 677, 687],
+    ['bus', stop(296000062), stop(287017558), 711, 728],
+    ['bus', stop(287017558), stop(287004041), 808, 810]
+  ]);
+}
+
+{
+  // At the second boarding the wait starts at 620, not the 600 query.
+  // The old eight-minute gap at the next stop permits 628 but not 629.
+  function transfer(depart, extra = {}) {
+    const routes = [
+      line([0, 1], [600], [0, 20]),
+      line([2, 3], [625], [0, 10]),
+      line([1, 3], [depart], [0, 8], extra),
+      line([3, 4], [643], [0, 10])
+    ];
+    return createPlanner({ stops, routes }).plan(0, 4, 600);
+  }
+  assert.deepEqual(transfer(628).legs.map(l => [l.from, l.to, l.depart, l.arrive]), [
+    [0, 1, 600, 620], [1, 3, 628, 636], [3, 4, 643, 653]
+  ]);
+  for (const original of [transfer(629), transfer(628, { areaId: 'other' }), transfer(628, { orderEstimated: true })]) {
+    assert.deepEqual(original.legs.map(l => l.type), ['bus', 'walk', 'bus', 'bus']);
+  }
 }
 
 // Reference search enumerates every run of every route in every round,
