@@ -17,7 +17,7 @@ export function returnView(sheet, ctx, ui, state, handlers) {
     text(stops(trip), panel);
     for (const [i, line] of trip.legs.entries()) {
       const gap = i && line.start - trip.legs[i - 1].end;
-      const wait = gap ? t('환승 대기') + ' ' + duration(gap) + ' · ' : '';
+      const wait = gap ? t('환승 대기') + ' ' + duration(gap) + ', ' : '';
       const times = clock(line.start) + ' → ' + clock(line.end);
       // Each road connection changes piers. Give the next sailing's
       // departure pier only when boarding resumes, including after midnight.

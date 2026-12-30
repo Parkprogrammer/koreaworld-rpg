@@ -20,15 +20,15 @@ function notices(from, sheet = { kind: 'home' }) {
   return routes.map(row => row.filter(line => /선착장 간 이동|다음 배 출발 예정/.test(line)));
 }
 
-const sailing = wait => '환승 대기 ' + wait + ' 분 · 다음 배 출발 예정: jeju 10:45 → 13:25 / wando';
+const sailing = wait => '환승 대기 ' + wait + ' 분, 다음 배 출발 예정: jeju 10:45 → 13:25 / wando';
 const fromSeong = '선착장 간 이동 / 08:00 → 09:40 / seong → jeju';
 assert.deepEqual(notices('seong'), [[fromSeong, sailing(65)]]);
 assert.deepEqual(notices('sani'), [[
   '선착장 간 이동 / 08:00 → 08:20 / sani → unjin',
-  '환승 대기 15 분 · 선착장 간 이동 / 08:35 → 10:15 / unjin → jeju',
+  '환승 대기 15 분, 선착장 간 이동 / 08:35 → 10:15 / unjin → jeju',
   sailing(30),
 ]]);
-assert.deepEqual(notices('udo'), [['환승 대기 15 분 · 선착장 간 이동 / 08:45 → 10:25 / seong → jeju', sailing(20)]]);
+assert.deepEqual(notices('udo'), [['환승 대기 15 분, 선착장 간 이동 / 08:45 → 10:25 / seong → jeju', sailing(20)]]);
 const [outbound, back] = notices('seong', {
   kind: 'stay', plan: { stops: ['seong', 'jeju', 'wando'], index: 0 }, stay: 60,
 });
