@@ -15,7 +15,7 @@ export function openExpedition(root, ctx, exit, rows, open, region) {
   const cancel = () => { request?.abort(); request = null; };
   const back = () => region ? render(null) : exit();
   const count = c => t('완주한 구간') + ' ' + c.done + '/' + c.legs.length +
-    ' · ' + t('전망대') + ' ' + c.seen;
+    ', ' + t('전망대') + ' ' + c.seen;
   function render(id, message) {
     if (!current()) return;
     cancel();
@@ -35,7 +35,7 @@ export function openExpedition(root, ctx, exit, rows, open, region) {
       root.append(status);
     }
     if (!selected) {
-      root.append(title(t('세 길 답사기') + ' · ' + state.earned + '/' + chapters.length),
+      root.append(title(t('세 길 답사기') + ', ' + state.earned + '/' + chapters.length),
         paragraph(t('지역마다 세 구간을 걷고 전망대 한 곳을 발견하세요. 순서는 자유예요. 이미 걸은 구간도 인정돼요.')));
       for (const c of state.chapters) {
         const card = button(t(c.chapter.title), () => render(c.chapter.id));
@@ -58,7 +58,7 @@ export function openExpedition(root, ctx, exit, rows, open, region) {
         const { row, leg } = item, card = panel();
         if (!row) { root.append(muted(t('경로를 불러올 수 없어요.'))); continue; }
         card.append(title(label(row, t)), muted(summary(row, t)), paragraph(t(leg.clue)));
-        if (item.done) card.append(muted(t('구간 완주') + ' · ' + t('전망대') + ' ' + item.seen + '/' + row.views),
+        if (item.done) card.append(muted(t('구간 완주') + ', ' + t('전망대') + ' ' + item.seen + '/' + row.views),
           paragraph(t(leg.note)));
         else if (item.at) card.append(muted(metres(item.at) + ' / ' + metres(row.length)));
         const action = item.done ? '완주한 길 보기' : item.at ? '이어 걷기' : '출발 준비';
@@ -87,14 +87,14 @@ export function openExpedition(root, ctx, exit, rows, open, region) {
       ...item, chapter: c.chapter, day: book.legs[item.row.key].day
     }))).sort((a, b) => a.day - b.day);
     root.append(muted(metres(pages.reduce((sum, p) => sum + p.row.length, 0)) +
-      ' · ' + t('전망대') + ' ' + state.chapters.reduce((sum, c) => sum + c.seen, 0)));
+      ', ' + t('전망대') + ' ' + state.chapters.reduce((sum, c) => sum + c.seen, 0)));
     const printed = new Set();
     for (const page of pages) {
       if (!printed.has(page.chapter)) {
         root.append(reward(page.chapter));
         printed.add(page.chapter);
       }
-      root.append(muted(t('완주일') + ' ' + page.day + ' · ' + label(page.row, t)), paragraph(t(page.leg.note)));
+      root.append(muted(t('완주일') + ' ' + page.day + ', ' + label(page.row, t)), paragraph(t(page.leg.note)));
     }
     root.append(credits(t));
   }
@@ -117,7 +117,7 @@ export function openExpedition(root, ctx, exit, rows, open, region) {
       if (!spots.length) return render(region);
       root.replaceChildren(returnButton(), title(label(row, t)), paragraph(t('길 안내를 따라 걸어간 뒤 전망대에서 25 m 안에 들어가 발견을 기록하세요.')));
       for (const spot of spots) {
-        const name = t('전망대') + ' · ' + metres(spot.at);
+        const name = t('전망대') + ', ' + metres(spot.at);
         const box = panel(), status = muted('');
         status.setAttribute('role', 'status');
         box.append(title(name), muted(t('출발점부터의 거리') + ' ' + metres(spot.at)),
