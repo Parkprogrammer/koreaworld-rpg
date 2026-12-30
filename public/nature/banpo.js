@@ -11,9 +11,11 @@
 //   docks, planters, the name wall, the board and its place.
 import { hash, tint, mix } from './kit.js';
 import { boat } from './marina-boats.js';
+import { BRIDGES, WY, crossing } from './banpo-far.js';
+export { BRIDGES, WY };
 export const id = 'banpo', R = 210, FINE = 65;
 const { sin, cos, PI, atan2, hypot, min, max, round, abs, floor } = Math;
-export const WY = 3.55, DECK = WY + .85, DOCK = WY + .5;
+export const DECK = WY + .85, DOCK = WY + .5;
 const STONE = [.66, .64, .6], KERB = [.27, .28, .29], WOOD = [.52, .42, .32], PALE = [.74, .7, .62], ZINC = [.63, .65, .66], IRON = [.2, .21, .23], WHITE = [.86, .86, .84], FLOAT = [.24, .26, .28], PLANK = [.5, .47, .42], SHRUB = [.2, .3, .15], NAVY = [.1, .15, .27];
 
 export const DISC = { x: 1655.13, z: 6075.72, r: 12.4, h: .3 };
@@ -28,7 +30,6 @@ export const TRIS = [
 // docks: spine and fingers [x0, z0, x1, z1, width]; boats: stern x, z, bow x, z, beam, kind. The free berth at the west end is the tour yacht's (../sights/banpo.js)
 export const DOCKS = [[1455.6, 6079.6, 1421.2, 6071.9, 3.4], [1454.6, 6080.5, 1453.2, 6087.4, 2], [1444.4, 6078.7, 1442.8, 6086.4, 2], [1436, 6077, 1435.3, 6085.6, 1.9], [1429.8, 6075.6, 1428, 6083.8, 2.2], [1446.6, 6074, 1447.4, 6066.8, 2], [1436.6, 6072, 1436.6, 6064.4, 2.2], [1430, 6071, 1431, 6063.3, 2.4]];
 const MOOR = [[1449, 6080.9, 1447.4, 6090.6, 3.3, 'm'], [1440.6, 6079, 1439, 6089.4, 3.4, 'm'], [1432.7, 6077.3, 1431.3, 6086.7, 3, 's'], [1441.8, 6071.6, 1442.8, 6061.2, 3.6, 'm'], [1451.4, 6073.7, 1452.6, 6065.6, 2.6, 'o']];
-export const BRIDGES = [[1244.9, 6404.3, 1269.5, 6431.3, '서래1교'], [1001.7, 6593.4, 1016.2, 6628.3, '서래2교'], [794.9, 6602.3, 780.8, 6643, '서래3교']];
 // Estimated broadleaf groups by the landings in photos 06O02704 and
 // 06O02707. Position in metres and height, east to west like BRIDGES.
 const SHADE = [
@@ -278,19 +279,6 @@ function* docks(s, env, out) {
 // Ground photos 06O02714Da30000 and 06O02718Da80000 and aerial photo
 // 06O02704Da22000, Seoul Institute, June 2020. The bridge alignment
 // is from OSM. Sizes, colours, arch, blossom months and fittings estimated.
-function crossing({ b }, { H, cover }) {
-  const [x, z, u, v] = b, mx = (x + u) / 2, mz = (z + v) / 2;
-  const m = H(mx, mz), a = H(x, z), c = H(u, v);
-  if (min(a, c) - m < .8 && cover(mx, mz) !== 3) return;
-  const lo = max(a, WY + 1) + .05, hi = max(c, WY + 1) + .05;
-  const L = hypot(u - x, v - z), yaw = atan2(z - v, u - x);
-  const P = Array.from({ length: 7 }, (_, i) => {
-    const t = i / 6;
-    return [t * L, lo + (hi - lo) * t + .55 * 4 * t * (1 - t)];
-  });
-  return { x, z, L, yaw, P, foot: m - .5 };
-}
-
 // The bridge by the western tip has straight white rails, planters
 // on timber brackets and a gate folded to one side. Photo in May 2025,
 // Jeon Gap-nam, OhmyNews, A0003127127. See docs/places/seorae.md.

@@ -4,6 +4,10 @@
 
 서래1교부터 서래3교까지 동쪽에서 서쪽 순서입니다. 세 다리는 각각 하나의 보행면을 유지합니다. 다리 난간에 달리는 화분과 꽃은 가까이 왔을 때 추가합니다. 플레이어가 떠나거나 자세한 모형을 그릴 여유가 없으면 장식만 먼저 빠집니다. 꽃을 보이는 기간은 5월부터 9월로 추정했습니다. 서래3교에는 흰색 난간과 접어 놓은 차단기, 공원에서 들어갈 때 오른쪽에 있는 표지를 넣었습니다.
 
+상세 모형을 그리지 못하는 거리에서는 같은 위치와 경사를 가진 상판과 교각 두 개를 그립니다. 이때 다리 하나에 삼각형 96개를 씁니다. 세 다리의 간이 모형은 한 번에 그리며 보행면, 충돌 판정, 나무, 표지판을 추가하지 않습니다. 해당 다리의 상세 모형을 그리는 순간 그 다리의 간이 모형은 빠집니다.
+
+높이 476m에서 내려다보면 동쪽 물길을 가로지르는 띠가 보였습니다. 물에 잠긴 지형에도 강둑의 녹색이 섞여 먼 산의 숲처럼 솟아올랐습니다. 이제 한강의 수면을 포함하는 구역에서는 지형 높이 4m까지 이 효과를 끄고 8m까지 점차 원래 높이로 되돌립니다. 이 범위를 벗어나면 1km에 걸쳐 해안 숲의 높이를 복원합니다. 실제 나무와 충돌 지형은 그대로입니다.
+
 기존 수면의 직선 경계가 섬 남쪽 물길을 잘랐습니다. 같은 수면의 남쪽 삼각형 하나에 정점 6개를 추가해 물길을 덮습니다. 발밑 높이가 수면보다 낮을 때만 수영할 수 있습니다. 다리 위의 보행면과 둑에서는 수영을 시작하지 않습니다.
 
 지천을 그릴 때 이 물길은 제외합니다. 한강과 지천 수면이 두 겹으로 그려지던 곳입니다. 주변 40m 안의 물 비율 때문에 섬 끝 산책로와 맞은편 둑이 물색으로 보이기도 했습니다. 1m 격자가 사방에 있고 지면이 수면보다 45cm 넘게 높은 곳에서만 10m 격자에 마른 땅을 표시합니다. 서래섬 수로와 반포공원, 양화공원에서 물에 잠기거나 보이지 않던 구조 장비, 표지판, 긴 의자와 그네, 데크를 마른 땅으로 옮겼습니다. 자전거 표지판은 길을 따라 세웠습니다. 시설물 18곳의 위치는 추정치입니다.
@@ -17,6 +21,10 @@
 ## Crossing the channel
 
 The bridges run east to west, numbered 1 to 3. Each has a single walkable deck. The local Banpo batch adds brackets and flowers near the visitor. Seasonal changes or a full batch can remove the trim while the deck stays in place. May through September is an estimate. Bridge 3 has straight white rails, an open barrier and a sign on the right when entering from the park.
+
+When the detailed model is outside its range or the park batch is full, a deck and two piers follow the same six slopes. Each distant bridge uses 96 triangles. All three share the existing distant scenery draw. The substitutes add no collision, paths, trees or signs. A substitute disappears in the same frame that the matching bridge enters the draw list.
+
+From 476 m up, a brown bar crossed the east channel. The riverbed inherited enough green from the bank for the distant forest effect to lift it above the water. Within the bounds of the Han mesh, canopy displacement now fades in from 4 to 8 m above the map datum. Beyond these bounds, a 1 km transition restores the coastal forest effect. The actual trees, water level and collision surface are unchanged.
 
 A straight edge in the old river mesh cut across the channel. Six more vertices in the existing mesh extend its south edge. The swimmer uses the water height and local depth away from the main current. The dry banks and the decks stay walkable. The lower path south of Bridge 2 meets the landing. The upper path keeps its separate grade.
 

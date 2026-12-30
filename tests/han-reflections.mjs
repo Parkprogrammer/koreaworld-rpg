@@ -19,7 +19,7 @@ import { waveLake } from '../src/tree-wind.js';
 
 const json = f => JSON.parse(readFileSync(new URL('../public/' + f, import.meta.url)));
 const {origin} = json('chunks/manifest.json');
-const {hanWater:shader, lake} = json('data/streamer-shaders.json');
+const {hanWater:shader, lake, terrain:groundShaders} = json('data/streamer-shaders.json');
 for(const [key,fresh] of Object.entries(hanWater())) assert.equal(JSON.stringify(shader[key]),JSON.stringify(fresh));
 // Rebaking the shared waves must leave the local bridge, ice and
 // atmospheric depth injections intact, including on a second pass.
@@ -395,6 +395,16 @@ assert.equal((shader.f.match(/sevit\(shine,nearest,/g)||[]).length,3);
 // The Seorae channel extends beyond the river ribbon. Test both the
 // rendered surface and the water a swimmer finds under each footbridge.
 {
+  // The distant canopy used to raise the bed past the river level.
+  // Keep the whole ribbon in the protected area, even at its tips.
+  const crown = groundShaders[5];
+  assert.ok(crown.includes('edge=abs(ground.xz-vec2(2000.,1000.))-vec2(21500.,6500.);'));
+  assert.ok(crown.includes('dry=max((ground.y-4.)*.25,max(edge.x,edge.y)*.001);'));
+  assert.ok(crown.includes('7.*wood*smoothstep(0.,1.,dry)*smoothstep(480.,860.,distance(ground,cameraPosition))'));
+  const p = water.geometry.attributes.position;
+  for (let v = 0; v < p.count; v++) {
+    assert.ok(Math.abs(p.getX(v) - 2000) < 21500 && Math.abs(p.getZ(v) - 1000) < 6500 && p.getY(v) < 4);
+  }
   // A downward ray at the Han alone misses the independent stream
   // mesh. No local stream may draw another level over this inlet.
   const tiles = [];
@@ -409,6 +419,14 @@ assert.equal((shader.f.match(/sevit\(shine,nearest,/g)||[]).length,3);
     const k = idx.find(v => pos[3 * v] === x && pos[3 * v + 2] === z);
     assert(k != null && pos[k * 3 + 1] > han.waterY + .45);
     assert(col[k * 3 + 1] > 1.5 * col[k * 3 + 2], 'blue grass on the bank at ' + [x, z]);
+    // The aerial view from (1064, 476, 6557) used to show a bar
+    // across the east channel even though the bed was submerged.
+    if (i === 1) {
+      const v = idx.find(v => pos[v * 3] === 1300 && pos[v * 3 + 2] === 6364);
+      assert.ok(v != null && pos[v * 3 + 1] < han.waterY, 'east channel bed');
+      probe.ray.origin.set(1300, 476, 6364);
+      assert.equal(probe.intersectObject(water).length, 1);
+    }
     if (!lake) continue;
     for (let k = 0; k < lake.pos.length; k += 3) {
       const x = lake.pos[k], z = lake.pos[k + 2];
