@@ -44562,16 +44562,16 @@
     {
       "path": "models/heroes/konkuk-street.glb",
       "watermarkId": "models/heroes/konkuk-street.glb",
-      "sha256": "622c649006d768bca99d178174618bb0b6829b970dd91046df7f969d86d36ed7",
-      "bytes": 273128,
+      "sha256": "1cefd1959315fbd2f29145569296562b917c7203976a357a05ef4a2bd41847fa",
+      "bytes": 273172,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2767,
-      "matchedBits": 1984,
-      "matchRate": 0.717022,
-      "zScore": 22.8317,
+      "geomBits": 2786,
+      "matchedBits": 1994,
+      "matchRate": 0.715721,
+      "zScore": 22.7727,
       "tris": 27585,
       "quantTransforms": [
         {
@@ -72526,17 +72526,17 @@
     {
       "path": "models/heroes/ulsan-ganjeolgot-lighthouse.glb",
       "watermarkId": "models/heroes/ulsan-ganjeolgot-lighthouse.glb",
-      "sha256": "4083871b0780c2ccd8b176945996c5064c6b721bfc86c3425f49fceabed06f32",
-      "bytes": 209152,
+      "sha256": "6c55d25a996bf56a916990349686c21c38354b00e1321810fb751a6c9be4b791",
+      "bytes": 258832,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 798,
-      "matchedBits": 692,
-      "matchRate": 0.867168,
-      "zScore": 20.7442,
-      "tris": 7590,
+      "geomBits": 1003,
+      "matchedBits": 864,
+      "matchRate": 0.861416,
+      "zScore": 22.8922,
+      "tris": 9258,
       "quantTransforms": [
         {
           "s": [
@@ -72861,17 +72861,17 @@
     {
       "path": "models/heroes/ulsan-ulgi-lighthouse.glb",
       "watermarkId": "models/heroes/ulsan-ulgi-lighthouse.glb",
-      "sha256": "7724f61b16e048c6f34cb934d975d186abaadc5f7f0e2c8c35ab7c93fa31de39",
-      "bytes": 143168,
+      "sha256": "f24246d78d2e1d7af17c36b4286ae9abad5fa475523e728d1852b109fa58f7dd",
+      "bytes": 169920,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 511,
-      "matchedBits": 428,
-      "matchRate": 0.837573,
-      "zScore": 15.2619,
-      "tris": 5562,
+      "geomBits": 604,
+      "matchedBits": 499,
+      "matchRate": 0.826159,
+      "zScore": 16.0316,
+      "tris": 6548,
       "quantTransforms": [
         {
           "s": [

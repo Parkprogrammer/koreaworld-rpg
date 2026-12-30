@@ -51,6 +51,7 @@ const jangjaBoat=new URL('./north-jangja-mooring.js',import.meta.url).href;
 const onjongHomes=new URL('./north-onjong-gables.js',import.meta.url).href;
 const insamHall=new URL('./north-insam-hall.js',import.meta.url).href;
 const chilboHall=new URL('./north-chilbo-hall.js',import.meta.url).href;
+const kowonBlock=new URL('./north-kowon-block.js',import.meta.url).href;
 const shoreHomes=new URL('./north-rajin-homes.js',import.meta.url).href;
 const samjiyonHomes=new URL('./north-samjiyon.js',import.meta.url).href;
 const musanRoofs=new URL('./north-musan-market.js',import.meta.url).href;
@@ -244,6 +245,10 @@ const cabins=[
 export const chilbo={x:241650,z:-384650,y:6.8,angle:-69.25,lat:41.03338,cabins,
   clear:[[1,2,36,32],[-28.86,29.37,25,16],[2,24,13,19],
     ...cabins.map(([,x,z,w,d])=>[x,z+2.5,w+5.4,d+12.8])]};
+
+// Four existing footprints on the road west of Kowon station.
+export const kowon={x:23657,z:-207923,y:4,angle:-7,lat:39.440524,
+  clear:[[18,-16,211,25]]};
 
 export const shoreYards={x:294359,z:-514192,angle:21.95,lat:42.201,y:5,clear:[
   [-.47,-11.9,122,14.4],[-.47,10.2,122,11.3],[105,-12.89,58,16.71],[105,10.94,58,12.84]
@@ -912,6 +917,7 @@ function siteGrades(sites) {
   sites.push(insam);
   sites.push(kumgol);
   sites.push(chilbo);
+  sites.push(kowon);
   sites.push(rimhan);
   sites.push(onjong);
   sites.push(jangja);
@@ -1429,6 +1435,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     insam: [37.991462866, 126.571756721, 54.2909156, -0.067],
     kumgol: [40.929248477, 128.816184489, 43.3747879, 0.082],
     chilbo: [41.033278029, 129.717024394, -70.4673402, 0.08],
+    kowon: [39.440580322, 127.246035226, -59.5456764, 0.026],
     rimhanLane: [37.805698019, 126.637876091, -4.627, -0.102],
     manpoVillage: [41.110280446, 126.194694294, 150.2, -0.113],
     tanchonStation: [40.454127845, 128.905305779, 47.4892629, -0.211],
@@ -1511,6 +1518,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '개성 고려박물관 옆 인삼밭' ? 'insam'
       : name === '단천시 금골1동 비탈길 (위치 추정)' ? 'kumgol'
       : name === '해칠보 민박마을 (위치 추정)' ? 'chilbo'
+      : name === '고원읍 고원상점거리 (위치 추정)' ? 'kowon'
       : name === '개성 림한리 살림집' ? 'rimhanLane'
       : name === '만포 강변마을' ? 'manpoVillage'
       : name === '해주려관' ? 'haejuHotel'
@@ -1781,6 +1789,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const terracedHomes=streetDisplays([kumgol],'north-kumgol-slope.js',868,123);
   const chilboCourt=streetDisplays([chilbo],'north-chilbo-play.js',324,68);
   const chilboYards=streetDisplays([chilbo],'north-chilbo-village.js',934,102);
+  const kowonShops=streetDisplays([kowon],'north-kowon-fronts.js',432,93);
   const rimhanYards=streetDisplays([rimhanLane],'north-rimhan-courts.js',226,36);
   const bookWalk=streetDisplays([taebong],'north-reading-walk.js',180,22);
   const pavilion=streetDisplays([taebong],'north-taebong.js',180,22);
@@ -2135,6 +2144,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(atCourt)work.push(atCourt);
     const atChilbo=chilboYards.refresh(x,z,collider);
     if(atChilbo)work.push(atChilbo);
+    const atKowon=kowonShops.refresh(x,z,collider);
+    if(atKowon)work.push(atKowon);
     const yards=rimhanYards.refresh(x,z,collider);
     if(yards)work.push(yards);
     const reading=bookWalk.refresh(x,z,collider);
@@ -2372,6 +2383,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       terracedHomes.release();
       chilboCourt.release();
       chilboYards.release();
+      kowonShops.release();
       rimhanYards.release();
       bookWalk.release();
       pavilion.release();
@@ -2435,7 +2447,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     },
     tramGrade,
     tramTracks,
-    get vehicles() { return bus||cycles||chilboCourt.current||chilboYards.current||terracedHomes.current||insamField.current||teaPlot.current||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current||portHomes.current||tileAlley.current||grazing.current||diners.current||jade.current||oxLane.current||plaza?.frame||gliders?.frame||rollers?.frame||brook.current||pens.current?fleet:vehicles; },
+    get vehicles() { return bus||cycles||kowonShops.current||chilboCourt.current||chilboYards.current||terracedHomes.current||insamField.current||teaPlot.current||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current||portHomes.current||tileAlley.current||grazing.current||diners.current||jade.current||oxLane.current||plaza?.frame||gliders?.frame||rollers?.frame||brook.current||pens.current?fleet:vehicles; },
     ...(!scene && {registerTread,releaseTreads}),
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water, seaMap:beachMap,
     async warm(x,z) {
@@ -2463,6 +2475,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if(tx===-28&&tz===-364)return onjongHomes;
       if(tx===-72&&tz===-95)return insamHall;
       if(tx===483&&(tz===-770||tz===-769))return chilboHall;
+      if(tx===47&&tz===-416)return kowonBlock;
       if(shopCells.has(tx*65536+tz))return shops;
       if(tx===-243 && tz===-452)return sinanjuHomes;
       if(tx===97 && (tz===-496 || tz===-497))return ryonphoHomes;
@@ -2553,6 +2566,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       terracedHomes.current?.watch(treeSeason,light,pos);
       chilboCourt.current?.watch(treeSeason,light,pos);
       chilboYards.current?.watch(treeSeason,light,pos);
+      kowonShops.current?.watch(treeSeason,light,pos);
       rimhanYards.current?.watch(treeSeason);
       bookWalk.current?.watch(treeSeason);
       stationSquare.current?.watch(treeSeason,light,pos);
