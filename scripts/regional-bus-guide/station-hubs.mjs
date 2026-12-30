@@ -65,9 +65,15 @@ function reachable(squares, endpoint, step) {
 
 export async function stationHubs(pages) {
   const data = read('app-ext/regional-index.json');
+  // Keep existing station links nationwide. For the additional services,
+  // use the destination's recorded district, never a substring of its name.
+  const services = ['machinery', 'school', 'clinic', 'pharmacy'];
+  const regional = /^(강원|충북|충남|전북|전남광주|경북|경남|제주|세종시|대전|부산|대구|울산) /;
   const places = kind => data.nearby[kind].flatMap(box =>
-    read('korea/regional-pages/' + box.at(-1) + '.json')).map(([, x, z]) => pin(x, z));
-  const stations = places('rail');
+    read('korea/regional-pages/' + box.at(-1) + '.json'))
+    .filter(row => !services.includes(kind) || regional.test(data.areas[row[4]]))
+    .map(([, x, z, , area]) => ({ point: pin(x, z), county: data.areas[area]?.endsWith('군') }));
+  const stations = places('rail').map(row => row.point);
   const grid = read('app-ext/regional/bus-cells.json');
   const tiles = new Map();
   function tile(path) {
@@ -86,22 +92,25 @@ export async function stationHubs(pages) {
     const ids = groups.find(([ends]) => ends.includes(target))?.[1] ?? [];
     const plan = transferPlanner(grid, start, end);
     if ((await findLocal(start, end, context, planTiles(grid, start, end))).rides.length) return;
-    for (const id of ids) {
-      const centre = pin(points[2 * id], points[2 * id + 1]);
-      if ((await findTransfer(start, centre, end, context, plan)).pairs.length) return;
-    }
     if (hub !== station) {
       hub = station;
       arrivals = departures = undefined;
     }
     const left = start === station ? (departures ??= reachable(squares, start, 1)) : reachable(squares, start, 1);
+    if (!left.size) return;
     const right = end === station ? (arrivals ??= reachable(squares, end, -1)) : reachable(squares, end, -1);
-    const options = [];
+    if (!right.size) return;
+    const options = [], direct = separation(start, end);
     for (const [key, { point, distance }] of left) {
       const other = right.get(key);
-      if (other && distance + other.distance < separation(start, end)) {
+      if (other && distance + other.distance < direct) {
         options.push({ point, walk: distance + other.distance });
       }
+    }
+    if (!options.length) return;
+    for (const id of ids) {
+      const centre = pin(points[2 * id], points[2 * id + 1]);
+      if ((await findTransfer(start, centre, end, context, plan)).pairs.length) return;
     }
     for (const { point } of options.sort((a, b) => a.walk - b.walk)) {
       const result = await findTransfer(start, point, end, context, plan);
@@ -114,17 +123,39 @@ export async function stationHubs(pages) {
   const seen = new Set();
   const kinds = ['village', 'hamlet', 'market', 'traditional', 'fishery', 'civic',
     'touristinfo', 'forest', 'heritage', 'temple', 'museum', 'attraction', 'waterfall',
-    'homestay', 'library', 'bookstore', 'monument', 'sport', 'lighthouse'];
-  for (const kind of kinds) for (const place of places(kind)) {
-    const key = place[3] + '/' + place[4];
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const station = stations.reduce((a, b) => separation(a, place) <= separation(b, place) ? a : b);
-    const distance = separation(station, place);
-    if (distance <= WALK || distance > 30000) continue;
+    'homestay', 'library', 'bookstore', 'monument', 'sport', 'lighthouse',
+    ...services];
+  function nearest(place, skip) {
+    let best, distance = Infinity;
+    for (const station of stations) {
+      if (skip && station[3] === skip[3] && station[4] === skip[4]) continue;
+      const gap = separation(station, place);
+      if (gap < distance) {
+        best = station;
+        distance = gap;
+      }
+    }
+    return { station: best, distance };
+  }
+  async function connect(place, { station, distance }) {
+    if (distance <= WALK || distance > 30000) return;
     await add(place, station, station);
     await add(station, place, station);
   }
+
+  const counties = [];
+  for (const kind of kinds) for (const { point: place, county } of places(kind)) {
+    const key = place[3] + '/' + place[4];
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const first = nearest(place);
+    if (county) counties.push([place, first.station]);
+    await connect(place, first);
+  }
+
+  // The closest station in a rural area can be on a different bus
+  // network. Try the second distinct station in both directions too.
+  for (const [place, first] of counties) await connect(place, nearest(place, first));
 }
 
 // Rebuild just these links against the committed hub pages. An update to
