@@ -25,6 +25,12 @@ export function directory(data) {
         !integer(row[1], -450000, 450000) || !integer(row[2], -510000, 510000) ||
         !integer(row[3], 0, 320)) throw Error('Invalid coach stop');
   }
+  for (const [key, other] of Object.entries(data.twins ?? {})) {
+    const id = Number(key), a = places[id], b = places[other];
+    if (!integer(id, 0, places.length - 1) || !integer(other, 0, places.length - 1) ||
+        id === other || data.twins[other] !== id ||
+        a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2]) throw Error('Invalid shared terminal');
+  }
   let last = -1;
   for (const entry of pages) {
     if (!Array.isArray(entry) || !integer(entry[0], last + 1, places.length - 1) || !validFile(entry[1])) {
@@ -84,7 +90,10 @@ export function loadBoard(data, id, context) {
 }
 
 async function board(data, id, context, pages) {
-  const [first, hash] = data.pages.findLast(([start]) => start <= id);
+  if (!integer(id, 0, data.places.length - 1)) throw Error('Invalid coach stop');
+  let index = data.pages.length - 1;
+  while (index > 0 && data.pages[index][0] > id) index--;
+  const [first, hash] = data.pages[index];
   const request = pages?.get(hash) ?? load(hash, context);
   pages?.set(hash, request);
   const page = await request;
@@ -110,9 +119,10 @@ function callsAt(rows, target, incoming, endpoint) {
   return byKerb.values();
 }
 
-export async function changeDetails(data, { from, via, to }, context, stops, leg) {
+export async function changeDetails(data, { from, via, to, boardAt = via }, context, stops, leg) {
   const pages = new Map();
-  const [a, b] = await Promise.all([from, via].map(id => board(data, id, context, pages)));
+  if (boardAt !== via && data.twins?.[via] !== boardAt) throw Error('Invalid shared terminal');
+  const [a, b] = await Promise.all([from, boardAt].map(id => board(data, id, context, pages)));
   context.signal.throwIfAborted();
   const onward = [...callsAt(b, to, false)];
   let best;

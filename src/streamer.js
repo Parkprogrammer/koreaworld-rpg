@@ -37,7 +37,7 @@ import { STRIPS, softenHighlights, roadDepth, wetFrontage, streetLight, tracePas
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
   TERRAIN_TILE_SIZE, terrainTileKey,
-  decodeTerrainTile, prepareSurvey, fineHeight, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
+  decodeTerrainTile, prepareSurvey, refineMeter, fineHeight, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
 } from './chunk-format.js';
 import { buildSignChunkMesh, createSignChunkTask, setSignBrands, setSignFaces } from './signs.js';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
@@ -50,6 +50,7 @@ import { createTilePresentation, attachTrees, detachTrees, isTilePresented } fro
 import { createShellPool, SMALL, planes } from './shell-pool.js';
 import { restBuilders } from './builder-rest.js';
 import { createHorizon } from './horizon.js';
+import { signView } from './sign-view.js';
 import { skylineBox, skylineView } from './skyline-view.js';
 import { loadWorkerData, packTreeClear, shopRows } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
@@ -683,8 +684,42 @@ export function decodeSurfaceTile(buf) {
   tileSources.set(tile, source);
   return tile;
 }
-import {refineMeter} from './meter-mesh.js';
-export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached, compact = false) {
+// Neighbours can finish in either order. Remember the rendered posts
+// (decimetres) only while the decoded tile is cached. Never request or
+// retain another DEM to complete a boundary. The second mesh owns it.
+const terrainRims = new WeakMap();
+function sharedRims(tile, pos, grids) {
+  const { tx, tz } = tile, rim = new Int16Array(404);
+  let joins, owned = 0;
+  for (let side = 0; side < 4; side++) {
+    const vertical = side >= 2, sign = side & 1 ? 1 : -1;
+    const other = grids.get(terrainTileKey(tx + (vertical ? sign : 0), tz + (vertical ? 0 : sign)));
+    const match = tileSources.get(other)?.spine === HAN_RIVER_SPINE && terrainRims.get(other);
+    const prev = match?.rim;
+    const a = side * 101, b = (side ^ 1) * 101;
+    let diff = !!(tile.fine || other?.fine);
+    const first = sign < 0 ? 0 : vertical ? 100 : 10100;
+    for (let i = 0; i <= 100; i++) {
+      rim[a+i] = Mr(pos[(first + i*(vertical ? 101 : 1))*3+1]*10);
+      if (prev && rim[a+i] !== prev[b+i]) diff = true;
+    }
+    // A rebuild must not draw a second copy over a neighbour's face.
+    if (prev && diff && !(match.owned & (1 << (side ^ 1)))) {
+      owned |= 1 << side;
+      // Always compare west to east or south to north, including
+      // when revisiting a previously evicted tile in the other order.
+      const x = tx + (side === 3 ? 1 : 0), z = tz + (side === 1 ? 1 : 0);
+      const here = { grid: rim.subarray(a, a+101), fine: tile.fine };
+      const there = { grid: prev.subarray(b, b+101), fine: other.fine };
+      (joins ||= []).push(side === 0 || side === 3
+        ? { x, z, vertical, from: here, to: there }
+        : { x, z, vertical, from: there, to: here });
+    }
+  }
+  terrainRims.set(tile, { rim, owned });
+  return joins;
+}
+export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached, compact = false, grids) {
   // Regional meshes read the unmodified DEM. A Han bank correction sets wf
   // and can change both cover and height, so never borrow that surface here.
   const source = tileSources.get(buf);
@@ -751,7 +786,11 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
   }
   const cx = (x0 + x1) * .5, cy = (y0 + y1) * .5, cz = (z0 + z1) * .5; let r2 = 0;
   for (k = 0; k < pos.length; k += 3) r2 = Mx(r2, (pos[k] - cx) ** 2 + (pos[k + 1] - cy) ** 2 + (pos[k + 2] - cz) ** 2);
-  return refineMeter({ tx, tz, empty: false, pos, norm, col, idx, bs: [cx, cy, cz, r2 ** .5], lake }, fine, bX, bZ, stp, compact && 'packed');
+  const mesh = { tx, tz, empty: false, pos, norm, col, idx, bs: [cx, cy, cz, r2 ** .5], lake };
+  const rims = isSeoul && reuse && grids && stp === 100 && sharedRims(cached, pos, grids);
+  if (!fine && !rims) return mesh;
+  if (!fine) await prepareSurvey();
+  return refineMeter(mesh, fine, bX, bZ, stp, compact && 'packed', rims);
 }
 
 function recipeTex(k) {
@@ -1950,7 +1989,7 @@ export function jobStages(inFl, tInFl, now = () => performance.now()) {
   };
 }
 
-export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch = null, msaa = false) {
+export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch = null, msaa = false, multi = false) {
   const UI = SH.ui, SS = UI.stS, NM = SS.nm;
   const root = Object.assign(new THREE.Group(), { name: NM[1] }), tGrp = Object.assign(new THREE.Group(), { name: NM[2] });
   scene.add(root, tGrp);
@@ -2805,7 +2844,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // 시작과 순간이동 때 한꺼번에 읽는 청크들은 같은 글자 아틀라스를 쓴다.
   // 글자를 모두 채운 뒤 한 번만 전송하고 밉맵을 만든다.
   let initialAtlas;
-  const attSign = (e, sm, batch = false) => { sgRev++; if (batch) initialAtlas = sm.material.map; else zeroHitch?.initTexture?.(sm.material?.map); e.group.add(sm); e.signMesh = sm; e.ps = null; };
+  const attSign = (e, sm, batch = false) => { sgRev++; if (multi) signView(sm, horizon); if (batch) initialAtlas = sm.material.map; else zeroHitch?.initTexture?.(sm.material?.map); e.group.add(sm); e.signMesh = sm; e.ps = null; };
   const reqDefSigns = (k, e) => {
     if (e.sf || !(e.m?.sFile || commSignsMap.has(k)) || (!e.m.kr && seoulShops.waiting(k))) return;
     e.sf = true;
@@ -2851,7 +2890,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (lod === 'near') {
       if ((m.sFile || commSignsMap.has(k)) && sg === null) ps = undefined;
       else if (sg?.length || group.userData.shopGeo) {
-        if (i && signWidthsReady) { signMesh = buildSignChunkMesh(sg, heightAt, sgI, sCtx(group, b.coll, k)); if (signMesh) { initialAtlas = signMesh.material.map; group.add(signMesh); } }
+        if (i && signWidthsReady) { signMesh = buildSignChunkMesh(sg, heightAt, sgI, sCtx(group, b.coll, k)); if (signMesh) { if (multi) signView(signMesh, horizon); initialAtlas = signMesh.material.map; group.add(signMesh); } }
         else ps = sg || [];
       }
     }
@@ -2924,7 +2963,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (trace) performance.mark(trace + '/start');
     const start = trace && performance.now();
     for (const show of batch) show();
-    packTrees(camera);
+    // The tick already packed the trees. A terrain mask alone changes
+    // no stands. Street changes still reach this very draw.
+    if (treeDirty) packTrees(camera);
     if (trace) {
       const end = performance.now();
       performance.mark(trace + '/end');
@@ -3017,7 +3058,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const dr = await fetchTRaw(tx, tz, !i); if (!dr) return tClr(k, tk);
     if (!i && !tCur(k, tk)) return;
     stages.dem(k, tk, 'mesh');
-    const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k), SMALL && lodCfg === UI.lods.low);
+    const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k), SMALL && lodCfg === UI.lods.low, tDataC);
     if (!tSet.has(k)) await krMod?.dressTile?.(b, COVER_COL);
     if (!i && (!tCur(k, tk) || (hasP && farUnp(tMid(tx), tMid(tz), lodCfg.evictR + 500)))) return drop(b), tClr(k, tk);
     const p = { t: 1, k, tx, tz, b, i, tk, ground: pendingGround.get(dr), s: it.s ?? it.d ?? 0, y: upBytes(b) };

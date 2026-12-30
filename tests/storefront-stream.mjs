@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { AREAS, UPPER_AREAS, createStorefronts } from '../public/props-ext/storefronts.js';
+import { STREETS } from '../public/props-ext/street-areas-list.js';
 import { stairOf } from '../public/props-ext/shop-frames.js';
 
 const scene = new THREE.Scene(), position = new THREE.Vector3(), tiles = new Map();
@@ -15,7 +16,8 @@ globalThis.__game = { camera: { position }, streamer, env: { quality: 'high' } }
 globalThis.cancelAnimationFrame = () => {};
 const layer = createStorefronts({ THREE }, scene), stats = globalThis.__storefronts;
 const settle = () => { for (let i = 0; i < 24; i++) layer.tick(Infinity); };
-const leave = () => { position.set(0, 2, 0); layer.tick(); tiles.clear(); };
+// The city origin is itself a shopping street (Mugyo).
+const leave = () => { position.set(50000, 2, 0); layer.tick(); tiles.clear(); };
 const cases = new Map();
 for (const area of AREAS) if (area.load && [1216, -7449, 6891].includes(area.box[0])) {
   const { walls } = await area.load();
@@ -227,6 +229,40 @@ try {
   } finally {
     AREAS.pop();
     globalThis.fetch = savedFetch;
+  }
+
+  // Walk out of the first street before the next file arrives. Crossing
+  // the overlap again must not cancel a shared request or fetch it twice.
+  const adjacent = { first: [50000, 50400, 50000, 50400], second: [50405, 50800, 50000, 50400] };
+  const before = globalThis.fetch, callsByFile = [], replies = new Map();
+  const crossing = async x => {
+    position.set(x, 2, 50200);
+    layer.tick(Infinity);
+    await new Promise(done => setImmediate(done));
+  };
+  Object.assign(STREETS, adjacent);
+  globalThis.fetch = (url, { signal }) => new Promise(resolve => {
+    const name = url.pathname.split('/').pop().split('.')[0];
+    callsByFile.push(name);
+    replies.set(name, { signal, send: walls => resolve(Response.json({ walls })) });
+  });
+  try {
+    await crossing(50200); await crossing(50390);
+    const a = replies.get('first'), b = replies.get('second');
+    await crossing(50600);
+    assert.ok(a.signal.aborted && !b.signal.aborted, 'cancel only the street left behind');
+    const wall = { at: [50405, 50200], face: 90, bays: [{ k: 'clean', c: '#e4e4e4' }] };
+    a.send([wall]); await crossing(50600);
+    assert.ok(!stats.ready && !stats.wallAt(...wall.at, 1, 0), 'ignore a late reply for the old street');
+    await crossing(50390);
+    b.send([wall]); await crossing(50390);
+    assert.deepEqual(stats.wallAt(...wall.at, 1, 0), wall.bays);
+    assert.deepEqual(callsByFile, ['first', 'second', 'first']);
+    leave();
+    assert.ok(replies.get('first').signal.aborted && !stats.ready);
+  } finally {
+    for (const k of Object.keys(adjacent)) delete STREETS[k];
+    globalThis.fetch = before;
   }
 } finally {
   layer.dispose();

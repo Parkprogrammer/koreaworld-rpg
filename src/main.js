@@ -32,6 +32,7 @@ import { nightRoads } from './night-flight.js';
 import { landmarkModule, modelModule, modelTask } from './model-module.js';
 import { createAutoFly, FLY_MAX, createFlightStep } from './autofly.js';
 import { createSuitUp } from './suit-up.js';
+import { cityTime } from './motion-clock.js';
 import { Mn, Mx, Ma, Mr, Mh, Ms, Mc, Mat, PI } from './player-math.js';
 import { claimed } from './key-claims.js';
 import { frameLimit } from '../public/lib/frame-pacer.js';
@@ -137,10 +138,11 @@ try {
   initTerrainOverview(manifest.grid, overviewBuf);
   farShadow = (await farMod)?.createFarShadow?.({ THREE, scene, sun, renderer, version: () => streamer?.committedCount });
   await step(UI.st[0], .5);
-  const terrainOverview = buildTerrainOverview(scene, renderer.isWebGLRenderer && renderer.getContext().getExtension('WEBGL_multi_draw'));
+  const multi = renderer.isWebGLRenderer && renderer.getContext().getExtension('WEBGL_multi_draw');
+  const terrainOverview = buildTerrainOverview(scene, multi);
   hanRiver = (await hanMod)?.default(hanRiverDeps()).buildHanRiverSystem(scene, manifest.origin, undefined, renderer, camera.position) ?? null; // without it the game runs with no river
   await step(UI.st[1], .6);
-  streamer = createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch, renderer.getContextAttributes().antialias);
+  streamer = createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch, renderer.getContextAttributes().antialias, multi);
   coll = streamer.collider;
   for (const z of manifest.zones || []) {
     coll.addExtra((z.b || []).map(a => {
@@ -276,7 +278,7 @@ const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
   mergeSubwayStations, getRoofProgress, updateCamera, updateHud, fleet, traffic, avatar, weather, subway,
   quests, zones, landmarks, () => univOnline, ensureFleet, a => { streetProps = a; }, () => streetProps,
   assetUrl, () => getJ('data/subway-stations.json'), toXZ, WB, velVec, p => { photo = p; }, border,
-  () => !contextLost && !photo && !changingWorld, (dt, fdt) => piece('world', stepWorld, dt, fdt, 0),
+  () => !contextLost && !photo && !changingWorld, (dt, fdt, whole) => piece('world', stepWorld, dt, fdt, 0, !whole),
 ])));
 const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => {
   const load = () => getLazy().then(L => L[k]());
@@ -968,8 +970,7 @@ function updateHud(dt) {
 await step(UI.st[4], .96);
 await streamer.ensurePbrTextures();
 const cA = zones.sharedAssets?.(), M = streamer.mats;
-zeroHitch.prewarmShaders([M.wall, M.glass, M.shop, M.road, M.tree0, M.tree1, M.trunk, streamer.hlod?.mat, cA?.bldgMat],
-  [...labelAtlasTextures, ...streamer.getPbrTextures(), M.wall.map, M.wall.emissiveMap, M.glass.map, M.glass.emissiveMap, M.shop.map, M.shop.emissiveMap, cA?.bldgMat?.map, cA?.bldgMat?.emissiveMap]);
+zeroHitch.prewarmShaders([...labelAtlasTextures, ...streamer.getPbrTextures(), M.wall.map, M.wall.emissiveMap, M.glass.map, M.glass.emissiveMap, M.shop.map, M.shop.emissiveMap, cA?.bldgMat?.map, cA?.bldgMat?.emissiveMap]);
 if (!firstPin?.defer) { streamer.update(P, null, true, camera); zones.update(P); }
 updateHud(1);
 
@@ -1051,6 +1052,7 @@ function enterCity(pk, bs, named, loading) {
     catch (e) { console.warn('[shell]', e); }
     const fallback = hideStandIn(skins.casual, avatar);
     clock._t = performance.now();
+    zeroHitch.cover(true);
     requestAnimationFrame(loop);
     // 로딩 화면은 셰이더 준비로 빠진 물체 없이 두 번 그리면 걷는다.
     await zeroHitch.whenWhole();
@@ -1071,7 +1073,7 @@ function enterCity(pk, bs, named, loading) {
     }
     const fade = loading.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240, easing: 'ease-in' });
     const enter = () => {
-      frameWork.cover(0);
+      frameWork.cover(0); zeroHitch.cover(false);
       loading.style.display = 'none'; playBegins();
       if (fallback && !avatar.ready) setTimeout(fallback, 800);
     };
@@ -1109,7 +1111,8 @@ const propNames = [], keepBody = steadyBody({ st, vel: velVec, camera, car: C })
 function stepFlightFx(dt) {
   if (flightFx?.update(dt, st.mode === 'fly', P, st.flyVel, skimY, FLY_MAX, env.tod === 'night')) toast('💥 소닉붐! 베이퍼 콘 (마하 0.82)', 'tip');
 }
-function stepWorld(dt, fdt, live) {
+const cityT = cityTime();
+function stepWorld(dt, fdt, live, brief) {
   if (border.busy || changingWorld) return;
   const prevX=P.x, prevY=P.y, prevZ=P.z;
   syncTime();
@@ -1179,7 +1182,11 @@ function stepWorld(dt, fdt, live) {
     person.rotation.set(0,st.yaw,0);
   }
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) piece('walk', updateWalk, dt, palaceGuide?.forward(dt)); else if (st.mode === 'fly') piece('fly', updateFly, dt);
-  part('fleet', fleet, dt, keys, velVec); part('racing', R.racing, dt, env.tod); part('traffic', traffic, dt, P, C.pos, R.npc); if (st.seat?.late) piece('seat', st.seat.late, dt);
+  part('fleet', fleet, dt, keys, velVec); part('racing', R.racing, dt, env.tod);
+  // On the road the other cars move as finely as one's own. So does the car or helicopter that carries the player.
+  const carT = cityT.cars(dt, brief && st.mode !== 'drive' && !traffic.riding && !st.seat);
+  if (carT || !brief) part('traffic', traffic, carT, P, C.pos, R.npc);
+  if (st.seat?.late) piece('seat', st.seat.late, dt);
   if (border.needed(P.x,P.z,true)) {
     const target = P.clone();
     P.set(prevX,prevY,prevZ);
@@ -1200,7 +1207,12 @@ function stepWorld(dt, fdt, live) {
   part('avatar', avatar, dt, st, fleet, velVec);
   if (live && st.mode === 'drive') setReading($(HP[15]), String(Ma(Mr(C.speed * 3.6))));
   piece('flight', stepFlightFx, dt);
-  piece('camera', updateCamera, dt); st.window?.(1); flightFx?.shakeCam(camera); part('streamer', streamer, P, st.seat?.vel || velVec, false, camera); part('zones', zones, P); part('landmarks', landmarks, P, camera, clock.elapsedTime);
+  piece('camera', updateCamera, dt); st.window?.(1); flightFx?.shakeCam(camera); part('streamer', streamer, P, st.seat?.vel || velVec, false, camera);
+  // Turns that only move the player end here, with the next street on its way. The city catches up in one go: its people know long turns, everything else gets at most 100 ms.
+  const all = cityT.rest(dt, brief);
+  if (brief) return;
+  dt = Mn(.1, all);
+  part('zones', zones, P); part('landmarks', landmarks, P, camera, clock.elapsedTime);
   if (live) part('river', hanRiver, clock.elapsedTime, su.sunPosition.value, env.tod, isLow(), weather, env.sunShade);
   part('streetlights', R.streetlights, dt, P, env.tod); part('busStops', R.busStops, dt, P, env.tod); part('rooftops', R.rooftops, dt, P, env.tod);
   part('mountainDecks', R.mountainDecks, dt, P, env.tod); part('tunnels', R.tunnels, dt, P, env.tod);
@@ -1219,7 +1231,7 @@ function stepWorld(dt, fdt, live) {
       palaceRetry = performance.now()+30000;
     });
   }
-  if (live) part('online', univOnline, dt); part('quests', quests, dt); part('npc', R.npc, dt, P, env.tod, weather.mode);
+  if (live) part('online', univOnline, dt); part('quests', quests, dt); part('npc', R.npc, all, P, env.tod, weather.mode);
 }
 
 // The loading overlay hands off to this loop once, after the citizen is ready.

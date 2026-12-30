@@ -10,6 +10,8 @@ import { gwanakWall } from './gwanak-steps.js';
 import { partsOff } from './box-set.js';
 import { shortLeaf, sameLeaves, recessedSill } from './low-glass.js';
 import { front, writer } from './storefront-kit.js';
+import { streetsNear } from './street-areas.js';
+import { STREETS } from './street-areas-list.js';
 
 // Districts with fronts: their data files, the box round them [x0, x1, z0, z1] in metres and the 500 m tiles they touch. Only the files of the district
 //   the player is in are fetched. Another district is one more line here (at least 400 m from the others) and its areas in fronts.mjs.
@@ -17,17 +19,27 @@ export const DISTRICTS = [
   { files: ['sharosu', 'station-back', 'gwanak-west', 'north', 'nakseongdae'], box: [-2760, -1480, 9120, 9960], tiles: [-6, -3, 18, 19] },
   { files: ['hongdae-red-road', 'hongdae-station', 'hongdae-club'], box: [-5300, -4400, 850, 2250], tiles: [-11, -9, 1, 4] },
   { files: ['jongno-nakwon', 'jongno-insadong', 'jongno-donhwamun', 'jongno-avenue', 'jongno-samga', 'jongno-euljiro'], box: [380, 2060, -1250, 330], tiles: [0, 4, -3, 0] },
+  { place: 'ansan', files: ['ansan-rodeo'], box: [-12630, -12150, 27320, 27725], tiles: [-26, -25, 54, 55] }, // 안산중앙역로데오거리
   { files: ['gangnam-east', 'gangnam-west', 'gangnam-south'], box: [4060, 4800, 6940, 8000], tiles: [8, 9, 13, 16] }, // round Gangnam Station: scripts/gangnam/README.md
   // Myeongdong lies inside the south west corner of the Jongno box, which has no fronts there: the last district that fits counts, up to pad metres outside its box.
+  { place: 'pyeongtaek', files: ['pyeongtaek-sinjang'], box: [6340, 6700, 53780, 54035], tiles: [12, 13, 107, 108] }, // 송탄신장쇼핑몰
   { files: ['myeongdong'], box: [345, 735, 180, 690], pad: 95, tiles: [0, 1, 0, 1] },
+  { place: 'goyang', files: ['goyang-lafesta'], box: [-18600, -18110, -10740, -10230], tiles: [-38, -37, -22, -21] }, // 일산라페스타
   { files: ['sinchon-yonsei', 'sinchon-myeongmul', 'sinchon-south'], box: [-3990, -3040, 720, 1480], tiles: [-8, -7, 1, 2] },
+  { place: 'bucheon', files: ['bucheon-rodeo'], box: [-17470, -17120, 8800, 9110], tiles: [-35, -35, 17, 18] }, // 부천역북부로데오거리
   { files: ['konkuk-food', 'konkuk-rodeo', 'konkuk-lamb'], box: [7690, 8340, 2440, 3200], tiles: [15, 16, 4, 6] }, // round Konkuk Univ. Station: scripts/konkuk/README.md
+  { place: 'uijeongbu', files: ['uijeongbu-budae'], box: [6100, 6510, -19900, -19510], tiles: [12, 13, -40, -40] }, // 부대찌개거리
   { files: ['seongsu-station', 'seongsu-yeonmu', 'seongsu-east'], box: [6600, 7285, 2370, 2880], tiles: [13, 14, 4, 5] }, // round Seongsu Station: scripts/seongsu/README.md
+  { place: 'anyang', files: ['anyang-first'], box: [-5200, -4730, 18315, 18740], tiles: [-11, -10, 36, 37] }, // 안양일번가
   { files: ['itaewon-north', 'itaewon-west', 'itaewon-east'], box: [1040, 1780, 3410, 3850], tiles: [2, 3, 6, 7] }, // round Itaewon Station: scripts/itaewon/README.md
+  { files: ['jeongja-cafe'], box: [11050, 11450, 21300, 22050], tiles: [22, 22, 42, 44] }, // 정자카페거리
   { files: ['seomyeon-youth', 'seomyeon-first', 'seomyeon-jeonpo', 'seomyeon-north'], box: [183270, 184300, 266900, 268100], tiles: [366, 368, 533, 536] }, // Seomyeon, Busan: scripts/seomyeon/README.md
+  { place: 'yongin', files: ['yongin-bojeong'], box: [11530, 11820, 27070, 27340], tiles: [23, 23, 54, 54] }, // 보정동카페거리
   { files: ['dongseongno-north', 'dongseongno-middle', 'dongseongno-south'], box: [142540, 143115, 187690, 188705], tiles: [285, 286, 375, 377] }, // Dongseongno, Daegu: scripts/dongseongno/README.md
+  { files: ['ingye-nahye'], box: [4770, 5140, 33435, 33750], tiles: [9, 10, 66, 67] }, // 나혜석거리
+  { place: 'eunhaeng', files: ['eunhaeng-skyroad'], box: [39520, 39890, 137180, 137575], tiles: [79, 79, 274, 275] }, // eunhaeng, Daejeon
+  { place: 'dunsan', files: ['dunsan-timeworld'], box: [35000, 35390, 134535, 134930], tiles: [70, 70, 269, 269] }, // dunsan, Daejeon
 ];
-export const FILES = DISTRICTS.flatMap(d => d.files);
 // A local module may cover just one lane. Do not reserve the entire surrounding
 // block in the JSON catalogue or hide neighbouring garages and laundries.
 const foodStreet = { box: [1216, 1457, 3488, 3526], tiles: [2, 2, 6, 7], load: () => import('./itaewon.js') };
@@ -45,6 +57,16 @@ export const UPPER_AREAS = [
   { box: [-7375, -7356, 5862, 5893], load: () => import('./mullae-loft.js') },
 ];
 export const WALL_REACH = 1.2;
+// The other shopping streets (data/streets/, scripts/streets/README.md) have one file each. They may touch one another and a district above:
+//   every area within PAD metres counts at once, so the fronts on both sides of a border stand together.
+export const FILES = [...DISTRICTS.flatMap(d => d.files), ...Object.keys(STREETS)];
+const PAD = 120, inTiles = (t, e) => e.tx >= t[0] && e.tx <= t[1] && e.tz >= t[2] && e.tz <= t[3];
+/** What the player is near: files to have, and the tiles they touch */
+export function around(x, z, streets = STREETS) {
+  const d = AREAS.findLast(({ files, box: b, pad = PAD }) => files && x > b[0] - pad && x < b[1] + pad && z > b[2] - pad && z < b[3] + pad), near = streetsNear(x, z, PAD, streets);
+  // two metres more: the building of a wall at the edge of a tile may belong to the next one
+  return { files: [...d ? d.files : [], ...near], tiles: [...d ? [d.tiles] : [], ...near.map(k => { const b = streets[k]; return [b[0] - 2, b[1] + 2, b[2] - 2, b[3] + 2].map(v => Math.floor(v / 500)); })] };
+}
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
 const cell = x => Math.round(x / 4);
 
@@ -90,34 +112,61 @@ function wallMap() {
   return { add, find };
 }
 
-// One district spans several streets. Publish a street as soon as it arrives.
-// Retry only the missing ones, without polling after all files have loaded.
-function loadDistrict(files, publish) {
-  const { add, find } = wallMap(), controller = new AbortController(), { signal } = controller;
-  const pending = new Map();
-  async function load(name, i, delay = 5000) {
+// Publish each street when it arrives. Adjacent sets share both downloads
+// and their retry timers. Only a file that leaves the set is cancelled.
+function streetFiles(publish) {
+  const active = new Map(), pending = new Set();
+  let index = wallMap();
+  async function load(file, delay = 5000) {
+    const { name, controller: { signal } } = file;
     try {
       const r = await fetch(new URL(`../data/storefronts/${name}.json`, import.meta.url), { signal });
       if (!r.ok) throw Error(name);
       const data = await r.json();
       if (signal.aborted) return;
       if (!Array.isArray(data?.walls) || data.walls.some(w => !Array.isArray(w?.at) || !Array.isArray(w.bays))) throw Error(name);
-      add(data, i);
+      index.add(data, file.order);
+      file.data = data;
     } catch {
-      if (!signal.aborted) pending.set(i, { at: performance.now() + delay, delay: Math.min(delay * 2, 60000) });
+      if (!signal.aborted) {
+        file.at = performance.now() + delay;
+        file.delay = Math.min(delay * 2, 60000);
+        pending.add(file);
+      }
       return;
     }
-    publish(find);
+    publish(index.find);
   }
-  files.forEach((name, i) => load(name, i));
   return {
-    stop: () => controller.abort(),
+    loaded: name => !!active.get(name)?.data,
+    select(files) {
+      for (const [name, file] of active) if (!files.includes(name)) {
+        active.delete(name);
+        pending.delete(file);
+        file.controller.abort();
+      }
+      // Reindex retained walls in catalogue order, independent of arrival time.
+      index = wallMap();
+      let ready = false;
+      files.forEach((name, order) => {
+        const file = active.get(name);
+        if (file) {
+          file.order = order;
+          if (file.data) { index.add(file.data, order); ready = true; }
+        } else {
+          const next = { name, order, controller: new AbortController() };
+          active.set(name, next);
+          load(next);
+        }
+      });
+      publish(ready ? index.find : null);
+    },
     retry() {
       if (!pending.size) return;
       const now = performance.now();
-      for (const [i, slot] of pending) if (now >= slot.at) {
-        pending.delete(i);
-        load(files[i], i, slot.delay);
+      for (const file of pending) if (now >= file.at) {
+        pending.delete(file);
+        load(file, file.delay);
       }
     },
   };
@@ -197,9 +246,10 @@ export function createStorefronts({ THREE }, scene) {
     });
   }
   let upperArea = null, upperLoad = null, upper = null, upperRetry = 0;
-  let here = null, find = null, request = null, mesh = null, job = null, key = '', dead = false, raf = 0, wait = 0, rev = 0;
+  let here = null, spots = [], find = null, mesh = null, job = null, key = '', dead = false, raf = 0, wait = 0, rev = 0;
   const listeners = globalThis.__storefrontsChanged ||= new Set(); // whoever draws things a front replaces
   let known = new Map();
+  const district = streetFiles(lookup => { find = lookup; reread(); });
   const slot = (x, z) => Math.round(x / 2) + ',' + Math.round(z / 2);
   function changed() { rev++; for (const f of listeners) f(); }
   // Keep this index independent of UV/room order. Inside a streamed tile
@@ -221,9 +271,8 @@ export function createStorefronts({ THREE }, scene) {
   // change twice while a reader is suspended, even without camera movement.
   function sources(tiles) {
     const all = [];
-    const within = ({ tx, tz }, [a, b, c, d]) => tx >= a && tx <= b && tz >= c && tz <= d;
     tiles.forEach((tile, slot) => {
-      if (!within(tile, here.tiles) && !(detail && within(tile, lane.tiles))) return;
+      if (!spots.some(box => inTiles(box, tile)) && !(detail && inTiles(lane.tiles, tile))) return;
       const e = shown(tile), geo = e?.group?.userData.shopGeo;
       if (geo) all.push([slot, geo, e.signMesh, upper?.faces?.(slot)]);
     });
@@ -433,33 +482,36 @@ export function createStorefronts({ THREE }, scene) {
     // district's tiles. Also invalidate any pending wall index fetch.
     useUpper(null);
     useLane(null);
-    request?.stop();
-    here = find = request = null;
-    reread();
+    here = null; spots = [];
+    district.select([]);
     drop();
   }
   function tick(budget = 1.2) {
     const g = G(), p = g?.camera?.position;
     if (dead) return;
     const tiles = g?.streamer?.relief?.tiles;
-    if (!p || !tiles) { if (here) leave(); return; }
+    if (!p || !tiles) { if (here !== null) leave(); return; }
     const close = area => {
       const b = area.box, pad = area === lane ? 150 : (area.pad ?? 120);
       return p.x > b[0] - pad && p.x < b[1] + pad && p.z > b[2] - pad && p.z < b[3] + pad;
     };
     const nextLane = AREAS.find(a => a.load && close(a)) || null;
-    const at = AREAS.findLast(a => a.files && close(a)) || nextLane;
-    if (!at || Q.get('relief') === '0') { if (here) leave(); return; }
-    if (at !== here) { if (here) leave(); here = at; }
+    const next = around(p.x, p.z);
+    if ((!next.files.length && !nextLane) || Q.get('relief') === '0') { if (here !== null) leave(); return; }
+    const want = next.files.join();
+    if (want !== here) {
+      // A teleport retires the old geometry immediately. At a shared
+      // boundary retain the drawing until its replacement is ready.
+      if (here !== null && !(detail && lane === nextLane) && !next.files.some(district.loaded)) drop();
+      here = want; spots = next.tiles;
+      district.select(next.files);
+    }
     useLane(nextLane);
     useUpper(UPPER_AREAS.find(area => {
       const [x0, x1, z0, z1] = area.box, pad = upperArea === area ? 150 : 120;
       return p.x > x0 - pad && p.x < x1 + pad && p.z > z0 - pad && p.z < z1 + pad;
     }) || null);
-    if (here.files) {
-      request ||= loadDistrict(here.files, lookup => { find = lookup; reread(); });
-      request.retry();
-    }
+    district.retry();
     if (!find && !detail) return;
     night.value = g.streamer.relief.night?.value ?? 0;
     // Keep the last drawing through a pending upload. Once all its walls
