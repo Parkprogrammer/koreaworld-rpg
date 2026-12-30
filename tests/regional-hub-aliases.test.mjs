@@ -112,3 +112,43 @@ test('a transfer centre sign must match the station and stay inside its own radi
     assert.deepEqual(search(pack, '복합환승센터', 'rail'), [stops[4]]);
   }
 });
+
+test('regional station gates, stands and numbered sides retain separate platform IDs', () => {
+  for (const [area, name, code] of [
+    ['kr-chungcheong-cheongju', '오송역북문', 'cheongju-CJB270000571'],
+    ['kr-gyeongbuk-daegu', '서부정류장역북편2', 'daegu-DGB7041057700'],
+    ['kr-gyeongbuk-gyeongsan', '하양역1', 'gyeongsan-GYB360016800'],
+    ['kr-jeolla-gimje', '김제역3승강장', 'gimje-TSB311001462'],
+    ['kr-jeolla-gwangju', '평동역주차장', 'gwangju-NJB1363'],
+    ['kr-jeolla-suncheon', '순천역서측', 'suncheon-SCB326010299']
+  ]) {
+    const pack = load(area);
+    for (const role of ['board', 'exit']) {
+      const origin = pack.stops.find(s => s.id === code);
+      assert.ok(search(pack, name, 'rail', role, origin).includes(origin), name + ' ' + role);
+    }
+  }
+});
+
+test('bare bay labels require the right station within reach and do not match housing or villages', () => {
+  const stops = ['가', '나', '다', '라', '하양역1', '하양역A', '하양역2.3', '하양역B',
+    '서하양역1', '하양역북문아파트', '하양역3리', '자유무역지역북문', '하양역방향'].map((n, i) => point(i * 50, n, i));
+  const pack = { stops, routes: [{ stops: [...stops.keys(), 0] }], hubs: [hub('station', '하양역', 0, 300)] };
+  assert.deepEqual(search(pack, '역', 'rail'), [stops[0], stops[1], ...stops.slice(4, 7)]);
+  assert.deepEqual(search({ ...pack, hubs: [] }, '역', 'rail'), []);
+});
+
+test('station links follow the usable platform when an overnight arrival expires', () => {
+  const stops = [point(-2, '시장', 0), point(100, '학교', 1), point(800, '마을', 2)];
+  const pack = {
+    stops, hubs: [hub('station', '한빛', 0, 120)],
+    routes: [
+      { stops: [0, 2], departures: [], previousDepartures: [1450], offsets: [0, 5] },
+      { stops: [1, 2], departures: [600], offsets: [0, 5] }
+    ]
+  };
+  const at = minute => findStops(pack, stops[0], '한빛역', String, match, 'rail', 'board', minute).map(([s]) => s.id);
+  assert.deepEqual(at(10), ['p0']);
+  assert.deepEqual(at(11), ['p1']);
+  assert.deepEqual(at(10), ['p0']);
+});
