@@ -100,7 +100,7 @@ export function roofMaterial(THREE) {
         {vec3 al=diffuseColor.rgb;bool sheet=mgK>3.5&&mgK<4.5;float up=normalize(vNormal).y;
         if(mgK>9.5&&mgK<10.5)totalEmissiveRadiance+=al*mix(.55,3.2,uLit);
         else if(sheet)totalEmissiveRadiance+=al*mgGlow*(uDay*1.15+.05*uLit);
-        else totalEmissiveRadiance+=al*(uDay*(mgK>.5&&mgK<2.5?.16:.24)+uLit*.55*vec3(1.,.90,.74))+al*mgGlow*uDay*.6;}`);
+        else totalEmissiveRadiance+=al*(uDay*(mgK>.5&&mgK<2.5?.16:.24)+uLit*.8*vec3(1.,.90,.74))+al*mgGlow*uDay*.6;}`);
   };
   m.customProgramCacheKey = () => 'mangwon-roof-2';
   // the sun comes through the milky sheets, only what is solid throws a shadow
@@ -216,7 +216,7 @@ export function buildRoof(M, id, y0) {
   } else {
     const white = lin(0xf1f1ec); gb(0, 4.95, 0, 9.4, 4.9, .3, white, 0); face(-4.5, 5.15, 4.5, 9.65, .16, white, KIND.field, [0, 0, 9, 4.5]); gb(-1.35, 6.05, .2, 4.3, 3.0, .12, lin(0xe6b81c), 0); gb(-1.35, 6.17, .22, 4.06, 2.76, .12, lin(0x1c3a22), 0);
     { const c = at(-1.05, 8.2, .29), u = .52; M.quad([c[0] - rt[0] * u, c[1] - u, c[2] - rt[1] * u], [c[0] + rt[0] * u, c[1] - u, c[2] + rt[1] * u], [c[0] + rt[0] * u, c[1] + u, c[2] + rt[1] * u], [c[0] - rt[0] * u, c[1] + u, c[2] - rt[1] * u], white, KIND.ball, [-1, -1, 1, 1]); for (const e of [0, .22, .44]) M.bar(at(-1.62, 8.42 - e, .3), at(-2.9 + e * 1.4, 7.75 - e * .6, .3), .045, white); }
-    gs(-1.35, 7.18, .30, { w: 3.7, h: .78, text: '월드컵시장', kind: 'letters', ink: '#ffffff', face: 12 }); gs(-.1, 7.72, .30, { w: .9, h: .3, text: '망원동', kind: 'letters', ink: '#ffffff', face: 12 }); gs(-1.35, 6.52, .30, { w: 3.4, h: .3, text: 'Mangwondong Worldcup Market', kind: 'letters', ink: '#ffffff', face: 2 }); ['망원동', '월드컵', '시  장'].forEach((text, i) => gs(2.85, 7.72 - i * .5, .19, { w: 1.3, h: .46, text, kind: 'letters', ink: '#e8f0e0', face: 2 })); for (const [a, b, c, d] of [[2.05, 6.38, 3.65, 6.38], [2.05, 8.08, 3.65, 8.08], [2.05, 6.38, 2.05, 8.08], [3.65, 6.38, 3.65, 8.08]]) M.bar(at(a, b, .19), at(c, d, .19), .022, lin(0xdfe8d8));
+    gs(-1.35, 7.18, .30, { w: 3.7, h: .78, text: '월드컵시장', kind: 'letters', ink: '#ffffff', face: 12 }); gs(-.1, 7.72, .30, { w: .9, h: .3, text: '망원동', kind: 'letters', ink: '#ffffff', face: 12 }); gs(-1.35, 6.52, .30, { w: 3.4, h: .3, text: 'Mangwondong Worldcup Market', kind: 'letters', ink: '#ffffff', face: 2 }); ['망원동', '월드컵', '시 장'].forEach((text, i) => gs(2.85, 7.72 - i * .5, .19, { w: 1.3, h: .46, text, kind: 'letters', ink: '#e8f0e0', face: 2 })); for (const [a, b, c, d] of [[2.05, 6.38, 3.65, 6.38], [2.05, 8.08, 3.65, 8.08], [2.05, 6.38, 2.05, 8.08], [3.65, 6.38, 3.65, 8.08]]) M.bar(at(a, b, .19), at(c, d, .19), .022, lin(0xdfe8d8));
     M.quad(at(-5.0, 4.3, 1.1), at(5.0, 4.3, 1.1), at(4.7, 4.95, .1), at(-4.7, 4.95, .1), lin(0x51453c), KIND.corrugated); gs(0, 3.72, 1.0, { w: 8.8, h: 1.05, text: '즐겨라! 망원동 월드컵시장!', kind: 'flex', bg: '#f2dc3e', ink: '#1f2a5a', strip: '#e64a86', face: 12, age: 4 }); gs(0, 3.03, 1.0, { w: 8.8, h: .34, text: 'Feel the Worldcup Market!', kind: 'flex', bg: '#f2dc3e', ink: '#1f2a5a', face: 2, age: 4 });
     for (const e of [-3.7, 3.7]) { gb(e, 0, .5, .26, 4.4, .26, lin(0x8f8a80), 0); gb(e, 1.5, .66, .3, .95, .05, lin(0x2a5cab), 0); const q = at(e, 0, .5); posts.push([q[0], q[2], .15, O[1] + 4.4]); }
   }

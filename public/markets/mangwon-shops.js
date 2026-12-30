@@ -16,7 +16,7 @@ const rnd = seed => { let s = seed % 2147483646 + 1; return (a = 0, b = 1) => a 
 
 /** far: from about 45 m on, fewer pieces and coarse heaps. open: lit and served, else the curtain is down */
 export function dress(m, q, P, { far = false, open = true, night = 0 } = {}) {
-  const R = rnd(q.h), W = q.w - .14, yw = P.yaw, Y = P.y, b = (r, y, f, w, h, d, col, o) => { const [x, z] = P.at(r, f); m.box(x, Y + y, z, yw, w, h, d, col, o); }, tray = (n, r, y, f, w, d, o = {}) => { const [x, z] = P.at(r, f); m.tray(n, x, Y + y, z, yw, { w, d, far, ...o }); }, card = (n, r, y, f, w, h, o) => { const [x, z] = P.at(r, f); m.card(n, x, Y + y, z, yw, { w, h, ...o }); };
+  const R = rnd(q.h), W = q.w - .14, yw = P.yaw, Y = P.y, b = (r, y, f, w, h, d, col, o) => { const [x, z] = P.at(r, f); m.box(x, Y + y, z, yw, w, h, d, col, { ...o, lit: max(.24, o?.lit || 0) }); }, tray = (n, r, y, f, w, d, o = {}) => { const [x, z] = P.at(r, f); m.tray(n, x, Y + y, z, yw, { w, d, far, ...o, lit: max(.52, o.lit || 0) }); }, card = (n, r, y, f, w, h, o) => { const [x, z] = P.at(r, f); m.card(n, x, Y + y, z, yw, { w, h, ...o, lit: max(.4, o?.lit || 0) }); };
   const seller = R(-.3, .3), lit = open ? .55 : .12;
   // the wall behind and the piers to the neighbours
   b(0, 0, .02, q.w, 3.72, .06, q.kind === 'food' || q.kind === 'meat' ? TILE : CREAM, { lit: lit * .5 });

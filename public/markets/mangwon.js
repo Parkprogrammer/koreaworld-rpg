@@ -14,17 +14,18 @@ export function create(K) {
   const { THREE } = K, G = K.G, look = roofMaterial(THREE), roofs = [], solid = []; let wait = 0, dead = false;
   const coll = () => G()?.streamer?.collider;
   const ready = id => { const F = frame(id), S = G().streamer; return [0, F.length / 2, F.length].every(s => { const q = F.at(s); return S.isChunkLoaded(Math.floor(q.x / 500), Math.floor(q.z / 500)); }); };
-  function raise(id) {
-    const F = frame(id), m = F.at(F.length / 2), g = G(), y0 = (x, z) => K.ground(x, z), O = [m.x, g.heightAt(m.x, m.z), m.z], M = mesher(O), R = buildRoof(M, id, y0);
-    const mesh = new THREE.Mesh(M.geometry(THREE), look.m); mesh.position.set(...O); mesh.name = 'mangwon-roof'; mesh.castShadow = true; mesh.customDepthMaterial = look.depth; mesh.receiveShadow = true; K.scene.add(mesh); roofs.push({ id, mesh, R });
-    for (const [x, z, r, top] of R.posts) solid.push({ pts: new Float32Array([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r]), x0: x - r, z0: z - r, x1: x + r, z1: z + r, top, mgate: 1 });
+  // both streets in one go: one draw for the roofs, one for all boards
+  function raise() {
+    const g = G(), y0 = (x, z) => K.ground(x, z), m = frame(IDS[0]).at(0), O = [m.x, g.heightAt(m.x, m.z), m.z], M = mesher(O), built = IDS.map(id => ({ id, R: buildRoof(M, id, y0) }));
+    const mesh = new THREE.Mesh(M.geometry(THREE), look.m); mesh.position.set(...O); mesh.name = 'mangwon-roof'; mesh.castShadow = true; mesh.customDepthMaterial = look.depth; mesh.receiveShadow = true; K.scene.add(mesh); for (const { id, R } of built) roofs.push({ id, mesh, R });
+    for (const [x, z, r, top] of built.flatMap(b => b.R.posts)) solid.push({ pts: new Float32Array([x - r, z - r, x + r, z - r, x + r, z + r, x - r, z + r]), x0: x - r, z0: z - r, x1: x + r, z1: z + r, top, mgate: 1 });
     const ex = coll()?.extra; if (ex) for (const s of solid) if (!ex.includes(s)) ex.push(s);
     return M.triangles;
   }
   // ---- shops: those near the player in full, those further along the street plain, made again after some steps
   const goods = goodsMaterial(K, SHEETS), NEAR = 34, FAR = 120, AGAIN = 12; let ready2 = false, stock = null, job = null, made = null, key = '';
   goods.ready.then(() => { ready2 = true; });
-  const all = shops().map(q => ({ q, P: null })), open = q => isOpen(q, K.hour(), K.kst().getUTCDay()), men = merchants(K, { prefix: 'mangwon', most: G().mobile?.enabled ? 8 : 13, seen: 30 }), folk = crowd(), eat = table(K, all, a => men.by(a.q.id)), signs = new Map(), held = []; let served = -1, slow = 0;
+  const all = shops().map(q => ({ q, P: null })), open = q => isOpen(q, K.hour(), K.kst().getUTCDay()), men = merchants(K, { prefix: 'mangwon', most: G().mobile?.enabled ? 8 : 13, seen: 30 }), folk = crowd(), eat = table(K, all, a => men.by(a.q.id)), held = []; let served = -1, slow = 0, signs = null;
   const mark = () => all.reduce((n, a) => (n * 3 + (open(a.q) ? 1 : 0)) % 1000003, 7);
   // merchants behind their counters, and customers who stand before them and look or wait (추정: about every second shop)
   function serve(n) {
@@ -37,7 +38,6 @@ export function create(K) {
     for (const a of all) { if (!roofs.some(r => r.id === a.q.lane)) continue; const P = a.P ||= place(a.q, (x, z) => K.ground(x, z)), [x, z] = P.at(0, 1), d = Math.hypot(x - p.x, z - p.z); if (d > FAR) continue; dress(m, a.q, P, { far: d > NEAR, open: open(a.q) }); if (d < NEAR || ++n % 5 === 0) yield; }
     yield; const mesh = m.mesh(THREE, goods); mesh.name = 'mangwon-goods'; if (stock) { stock.removeFromParent(); stock.geometry.dispose(); } K.scene.add(stock = mesh); made = { x: p.x, z: p.z, open: mark() };
   }
-  const R = id => roofs.find(r => r.id === id).R.signs;
   return {
     roofs, men, folk, eat, get stock() { return stock; },
     step(dt) {
@@ -45,9 +45,11 @@ export function create(K) {
       goods.userData.shop.value = .30 + .62 * n;
       const p = G().st?.pos; if (ready2 && p && roofs.length) { if (!job && (!made || Math.hypot(p.x - made.x, p.z - made.z) > AGAIN)) job = restock({ x: p.x, z: p.z }); if (job) { const t = performance.now(); while (performance.now() - t < 1.5) if (job.next().done) { job = null; break; } } }
       if (roofs.length) { if ((slow -= dt) <= 0) { slow = .5; const k = mark(); if (k !== served) { serve(k); if (made && made.open !== k) made = null; } folk.step(true); } men.step(dt, true); eat.step(dt); }
-      if ((wait -= dt) > 0) return; wait = .5; const id = IDS.find(q => !roofs.some(r => r.id === q) && ready(q)); if (id) { raise(id); made = null; served = -1; const F = frame(id), line = Array.from({ length: Math.floor(F.length / 4) + 1 }, (_, i) => { const q = F.at(i * 4); return [q.x, q.z]; }); held.push(holdFloor(K.scene, strip(line, 6.2, 4.9))); for (const a of all) if (a.q.lane === id) a.P ||= place(a.q, (x, z) => K.ground(x, z)); signs.set(id, boards(K, [...boardsOf(all.filter(a => a.q.lane === id)), ...R(id)])); }
+      if ((wait -= dt) > 0) return; wait = .5; if (roofs.length || !IDS.every(ready)) return; raise(); made = null; served = -1;
+      for (const id of IDS) { const F = frame(id), line = Array.from({ length: Math.floor(F.length / 4) + 1 }, (_, i) => { const q = F.at(i * 4); return [q.x, q.z]; }); held.push(holdFloor(K.scene, strip(line, 6.2, 4.9))); }
+      for (const a of all) a.P ||= place(a.q, (x, z) => K.ground(x, z)); signs = boards(K, [...boardsOf(all), ...roofs.flatMap(r => r.R.signs)]);
     },
     near(x, z, out) { eat.near(x, z, out, open); },
-    dispose() { dead = true; men.clear(); folk.clear(); eat.dispose(); for (const s of signs.values()) s.dispose(); for (const f of held) f?.(); const ex = coll()?.extra; if (ex) for (const s of solid) { const i = ex.indexOf(s); if (i >= 0) ex.splice(i, 1); } for (const r of roofs) { r.mesh.removeFromParent(); r.mesh.geometry.dispose(); } look.m.dispose(); look.depth.dispose(); stock?.removeFromParent(); stock?.geometry.dispose(); goods.release(); },
+    dispose() { dead = true; men.clear(); folk.clear(); eat.dispose(); signs?.dispose(); for (const f of held) f?.(); const ex = coll()?.extra; if (ex) for (const s of solid) { const i = ex.indexOf(s); if (i >= 0) ex.splice(i, 1); } for (const r of roofs) { r.mesh.removeFromParent(); r.mesh.geometry.dispose(); } look.m.dispose(); look.depth.dispose(); stock?.removeFromParent(); stock?.geometry.dispose(); goods.release(); },
   };
 }
