@@ -337,7 +337,7 @@ if(uRoadAge>.5){
   col=mix(col,vec3(.021,.021,.022),.82*age.seam);
   col*=1.-.8*age.crack;
 }
-col*=(1.-.19*wt-.05*boxW)*(1.+stGrain*1.85)*(1.-stWear);\
+col*=(1.-.19*wt-.05*boxW)*(1.+stGrain*1.85*(1.-.85*uScans*stRoad))*(1.-stWear);\
 rdRough=clamp(.93-.15*wt-.03*boxW+(grit-.5)*.05-.34*age.seam,.55,.96);\
 rdAsp=1.;\
 rdWt=max(wt,boxW*.6);
@@ -512,7 +512,7 @@ if(rdDet>.25&&rdDet<.5){
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.41,.03),centre*wear*thin);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.56,.54),rim*wear*thin);
 }
-diffuseColor.rgb*=(1.+stGrain*1.85)*(1.-stWear);
+diffuseColor.rgb*=(1.+stGrain*1.85*(1.-.85*uScans*stRoad))*(1.-stWear);
 rdRough=.88+.06*(grit-.5);
 // Hillside alleys. Asphalt creeps on a steep grade and tyres slip on it, so Seoul's hill lanes are cast in concrete and stamped
 // with rings while it is still wet. Estimates (추정): no survey of alley surfacing is packed, so the rule is the plain narrow
@@ -626,10 +626,12 @@ vec2 walkSlope=vec2(0.);
 vec2 sight=groundView(cameraPosition-vR01W,normalize(vR01N));
 float grainMix=uScans*stRoad*rdAsp*(1.-rdSn)*(1.-S(.023,.12,rdFw));
 if(grainMix>.001){
-  SurfaceSample aggregate=groundScan(vec2(0.),stPos*.25,stDx*.25,stDy*.25,sight,.72*(1.-rdPud));
+  // Finer aggregate. Match both gradients to the new repeat distance so
+  // that subpixel chips fade smoothly at a grazing angle.
+  SurfaceSample aggregate=groundScan(vec2(0.),stPos*.55,stDx*.55,stDy*.55,sight,.58*(1.-rdPud));
   float grit=dot(aggregate.tint,vec3(.25,.6,.15))-1.;
   roadScan=vec3(aggregate.slope,aggregate.rough-.35*grit)*grainMix;
-  diffuseColor.rgb*=mix(vec3(1.),clamp(aggregate.tint+.78*grit,.53,1.58),grainMix);
+  diffuseColor.rgb*=mix(vec3(1.),clamp(aggregate.tint-.12*grit,.68,1.36),grainMix);
 }
 // Concrete aggregate sits under the existing herringbone and tactile ribs.
 float poreMix=uScans*stPaved*(1.-rdSn)*(1.-.8*walkSeal)*(1.-S(.017,.085,rdFw));
