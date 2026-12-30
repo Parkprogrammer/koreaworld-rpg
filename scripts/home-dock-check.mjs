@@ -23,7 +23,13 @@ try {
     document.body.classList.add('explore');
     document.body.insertAdjacentHTML('beforeend', '<canvas id="mini" width="68" height="68"></canvas>');
   });
-  await page.evaluate(async () => {
+  const markup = readFileSync('index.html', 'utf8').match(/<div id="topbar"[\s\S]*?(?=<div id="loading")/)[0];
+  await page.evaluate(async markup => {
+    const host = document.createElement('div');
+    host.hidden = true; host.innerHTML = markup;
+    host.querySelector('#mini')?.remove();
+    document.body.append(host);
+    const { createUi } = await import('/ui/menu.js');
     const THREE = await import('/three.module.js'), { createHome } = await import('/home/home.js');
     const st = { pos: new THREE.Vector3(), mode: 'walk', camDist: 3 };
     const G = { THREE, st, keys: new Set(), scene: new THREE.Scene(), renderer: { render() {}, clearDepth() {} }, heightAt: () => 0 };
@@ -31,6 +37,12 @@ try {
     localStorage.setItem('seoulworld-rpg.life.v1', JSON.stringify({ room: { it: [['console']] } }));
     const player = new THREE.Group();
     player.name = 'player'; G.scene.add(player);
+    G.ui = createUi({ P: st.pos, st, keys: G.keys, map: {}, env: {}, toast() {}, anyOpen: () => !!window.cover, toLL: () => [37, 127] });
+    window.drift = () => {
+      const { lx, lz } = h.room;
+      G.keys.add('KeyW'); st.seat(.2); G.keys.clear();
+      return [h.room.lx - lx, h.room.lz - lz];
+    };
     const h = window.h = await createHome(G);
     await h.enter({ type: 'studio' });
     window.sight = () => {
@@ -63,7 +75,7 @@ try {
       return document.querySelector('#hm-bar i').getBoundingClientRect().width;
     };
     st.seat(1 / 60);
-  });
+  }, markup);
   assert.ok(await page.locator('#mini').isVisible(), 'show the surrounding area at home');
   const entry = await page.evaluate(() => sight());
   assert.ok(entry.top < -0.4 && entry.y <= 2.0001, 'see over the player at the entrance ' + JSON.stringify(entry));
@@ -84,6 +96,26 @@ try {
     });
     assert.deepEqual(problems, [], label + ' ' + problems.join('\n'));
   };
+  // The real menu samples busy panels every 300 ms. The old test ran with
+  // no game UI, so it could tap a choice that disappears on the next poll.
+  await page.evaluate(() => move('bed'));
+  await tap('.ci-prompt');
+  await page.waitForFunction(() => document.body.classList.contains('ui-modal'));
+  await page.waitForTimeout(350);
+  const sleep = page.locator('#hm-menu [data-i="0"]');
+  assert(await sleep.isVisible(), 'sleep stays available after two menu polls');
+  assert.deepEqual(await page.evaluate(() => drift()), [0, 0], 'held key while choosing');
+  await page.evaluate(() => { window.cover = true; });
+  await sleep.waitFor({ state: 'hidden' });
+  await page.keyboard.press('1');
+  assert.equal(await page.evaluate(() => h.room.act), null, 'no shortcuts under another window');
+  await page.evaluate(() => { window.cover = false; });
+  await sleep.waitFor({ state: 'visible' });
+  await tap('#hm-menu [data-i="0"]');
+  assert.equal(await page.evaluate(() => h.room.act?.k), 'sleep');
+  await page.waitForFunction(() => !document.body.classList.contains('ui-modal'));
+  await tap('#hm-up');
+  assert.equal(await page.evaluate(() => h.room.act), null);
   for (const [w, h, b, side] of [[320,568,0,0], [568,320,0,0], [390,700,34,0], [812,375,21,44]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.evaluate(({ w, h, b, side }) => {
@@ -101,24 +133,20 @@ try {
     await check('read ' + w);
     assert.equal(await page.evaluate(() => h.room.act.k), 'read');
     assert.equal(await page.locator('#hm-up:visible,.ci-prompt:visible').count(), 1);
+    // The avatar now owns the book (the real rig is covered by
+    // tests/home-reading.mjs). A room sends a fresh reading request
+    // on each tap and must clear it when the player stands up.
     assert(await page.evaluate(() => {
-      const b = h.room.act.book;
-      if (!window.firstBook) {
-        window.firstBook = b;
-        window.disposed = [];
-        for (const k of ['geometry', 'material']) b[k].addEventListener('dispose', () => disposed.push(k));
-      }
-      // The real rig is exercised in tests/home-reading.mjs. Here a stand-in parent
-      // lets a touch cancellation exercise the actual room's detach and reuse path.
-      h.room.scene.add(b);
-      b.visible = true;
-      return b === firstBook && !disposed.length;
+      const a = h.room.act;
+      if (a === window.previousRead || a.book !== true || a.pose !== 'sit') return false;
+      window.previousRead = a;
+      return true;
     }));
     const [p, q] = await page.evaluate(() => [progress(), progress()]);
     assert.ok(p > 0 && q > p, 'visible progress on successive ticks');
     assert.ok(await page.evaluate(() => sight().distance > 1.7), 'reader visible from inside the room');
     await tap('#hm-up');
-    assert(await page.evaluate(() => !firstBook.visible && !firstBook.parent && !disposed.length));
+    assert.equal(await page.evaluate(() => h.room.act), null, 'stop reading on touch');
     await page.evaluate(() => move('fridge'));
     await check('fridge ' + w);
     await tap('.ci-prompt');
@@ -147,7 +175,7 @@ try {
   assert.equal(await page.evaluate(() => h.room.act.k), 'read');
   await tap('#hm-up'); await tap('[data-u="0"]');
   assert.equal(await page.evaluate(() => h.active), false);
-  assert.deepEqual(await page.evaluate(() => disposed.sort()), ['geometry', 'material']);
+  assert.equal(await page.evaluate(() => h.room), null, 'release the room on exit');
   // Outdoors-only prompts pause in both interiors. Simulate 30 seconds of
   // reading plus a room/camera change without counting them as a walk or turn.
   await page.goto('http://home.test/');
@@ -166,7 +194,7 @@ try {
     indoorUi({ cls: 'hm-in', id: 'hm-ui', active: () => false });
     window.changeRoom = cls => { document.body.classList.toggle(cls); P.x += 50; st.camYaw += 1.3; };
     window.guideState = () => [document.getElementById('uc-n').textContent, !!document.getElementById('ui-coach').getClientRects().length];
-  }, readFileSync('index.html', 'utf8').match(/<div id="topbar"[\s\S]*?(?=<div id="loading")/)[0]);
+  }, markup);
   for (const cls of ['hm-in', 'ci-inside']) {
     await page.evaluate(() => guide.startGuide());
     await page.clock.fastForward(5000);

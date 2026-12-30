@@ -781,7 +781,7 @@ export function homeGeometry(THREE, ITEMS, mat) {
       B('cabW', -3.25, 0, -0.6, 1.85, H - 0.06, 0.58, '#eeebe5', 0.006); for (let i = 1; i < 3; i++) B('black', -4.17 + i * 0.617, 0.05, -0.305, 0.004, H - 0.16, 0.004, '#666', 0); block(A, -0.9, -2.3, -0.3);
       for (const x of [-3.59, -3.51, -2.91, -2.84]) B('chrome', x, 0.83, -0.295, 0.014, 0.48, 0.022, '#f3ead8', 0);
       curtainAt(-3.25, S - 0.12, 0.7, 2.22, '#d7d0c4'); curtainAt(-2.15, S - 0.12, 0.7, 2.22, '#d7d0c4');
-      spots.push({ id: 'bed', x: -1.55, z: 1.25, r: 0.5, icon: '🛏️', acts: ['sleep', 'nap'], lie: { x: -2.35, z: 1.25, yaw: PI / 2, h: 0.62 } }, { id: 'wardrobe', x: -3.2, z: 0.05, r: 0.35, icon: '👔', acts: ['dress'] });
+      spots.push({ id: 'bed', x: -1.55, z: 1.25, r: 0.68, icon: '🛏️', acts: ['sleep', 'nap'], lie: { x: -2.35, z: 1.25, yaw: PI / 2, h: 0.62 } }, { id: 'wardrobe', x: -3.2, z: 0.05, r: 0.35, icon: '👔', acts: ['dress'] });
       lamp(-2.6, H - 0.2, 1.1, '#fff7ee', 2.4);
       // 작은방: 싱글 침대(머리 북쪽), 책상(북쪽 벽), 책장
       const rx = (M + Bx) / 2, deskX = Bx - 1.15; // 문 앞 회전 공간과 침대까지 이어지는 통로를 비운다.
@@ -1196,11 +1196,12 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   // 집과 하던 일은 그 몸의 것이다. 몸이 바뀌면 문밖으로 나와, 다음 몸이 남의 집에 남거나 요리 값과 욕구를 대신 받지 않게 한다
   addEventListener('koop:body', () => { if (cur) exit(true); });
   addEventListener('keydown', e => {
-    if (!cur || !menuActs) return;
+    if (!cur || !menuActs || getComputedStyle(menu).visibility === 'hidden') return;
     const n = +e.key; if (n >= 1 && n <= menuActs.length) { e.preventDefault(); e.stopImmediatePropagation(); pickAct(n - 1); }
     else if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeMenu(); }
   }, true);
   function openMenu(sp) {
+    stopAuto();
     menuActs = sp.acts.map(k => [k, sp]);
     menu.innerHTML = menuActs.map(([k], i) => { const a = T.acts[k]; return `<button data-i=${i}><span>${a[0]}</span>${a[1]}<small>${i + 1}</small></button>`; }).join('');
     const cancel = D.createElement('button'); cancel.dataset.cancel = ''; cancel.textContent = '취소';
@@ -1291,7 +1292,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     D.body.classList.add('hm-in'); drawUi();
     D.getElementById('mini')?.setAttribute('aria-label', tr('위치와 이동 정보'));
     setTimeout(() => { if (cur?.built !== built) return; (globalThis.__koopSfx?.cue?.('home_door', .5, undefined, undefined, { own: true }) || tone([[660, 0, 0.12, 'sine'], [880, 0.1, 0.16, 'sine']])); G.toast?.(visit ? fill(tr('{n}님 집에 놀러 왔어요'), { n: visit.name }) : fill(D.body.classList.contains('mb-touch') && T.welcome2T || T.welcome2, { f: pl.fl, k: tr(T.kinds[pl.type]) })); }, 150);
-    G.ui?.addBusy && !api._busy && (api._busy = 1, G.ui.addBusy(() => !!menuActs));
+    G.ui?.addBusy && !api._busy && (api._busy = 1, G.ui.addBusy(() => !!menuActs, ind.el));
     void opts; return true;
   }
   function envMap() { // 방 안을 비추는 반사광(환경맵): 지금 조명으로 한 번 굽는다
@@ -1549,7 +1550,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   // 일정 따라가기(npc-life.js)가 집 안 일을 시킨다: 그 자리까지 방을 걸어가서 한다. 못 가면 false
   const homeUses = () => new Set(cur ? [...cur.built.spots.flatMap(sp => sp.acts), ...(cur.cat ? ['pet'] : [])] : []);
   async function settle(k) {
-    const c = cur; if (!c) return false;
+    const c = cur; if (!c || menuActs) return false;
     c.auto = null;
     const spots = k === 'pet' ? c.cat ? [{ id: 'cat', x: c.cat.x, z: c.cat.z, r: 0.8 }] : [] : c.built.spots.filter(sp => sp.acts.includes(k) && !(c.fam || []).some(f => f.seat === sp || f.goal?.sp === sp));
     const sp = spots.find(q => q.id === 'bed') || spots[floor(random() * spots.length)]; if (!sp) return false;
@@ -1603,6 +1604,8 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     const c = cur; if (!c) { st.seat = null; return false; }
     if (st.mode !== 'walk') { exit(true); return false; }
     if (c.px != null && hypot(st.pos.x - c.px, st.pos.z - c.pz) > 12) { exit(true, true); return false; } // 폰 순간이동, 택시 등으로 집 밖에 옮겨졌다
+    // A held stick or key must not walk us away from the chosen furniture.
+    if (menuActs) { G.velVec?.set(0, 0, 0); return true; }
     dt = min(dt || 1 / 60, 0.25); c.t += dt;
     const k = G.keys, mv = G.mobile?.axes?.(), moving = MOVE.some(q => k.has(q)) || !!(mv && (abs(mv[0]) > 0.3 || abs(mv[1]) > 0.3));
     if (moving) stopAuto();

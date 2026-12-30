@@ -191,6 +191,16 @@ for (const type of ['studio', 'villa', 'apt59', 'apt84']) {
       checkOpening(home, 2.3, -1.24, 1, 0);
       checkOpening(home, 2.3, 0, 1, 0);
     } else {
+      // Keep the prompt through the last step into the bedside, even off-centre.
+      const bed = home.spots.find(s => s.id === 'bed');
+      for (const z of [0.95, 1.25, 1.55]) {
+        let x = -1.44;
+        assert(!homeHit(home, x, z));
+        while (x > -2.6 && !homeHit(home, x - 0.01, z)) {
+          x -= 0.01;
+          assert(Math.hypot(x - bed.x, z - bed.z) < bed.r, type + ' lost bed prompt at ' + x + ', ' + z);
+        }
+      }
       checkOpening(home, -1.9, -1.6, -1, 0);
       checkOpening(home, -1.55, -1.2, 0, 1);
       const wall = type === 'villa' ? 1.8 : 2.6;
