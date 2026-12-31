@@ -52,6 +52,18 @@ export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   ctx.controls=new Map();ctx.people=[];
+  const bodies=[],origins=[];
+  const limit=g.env?.quality==='low'?12:32;
+  function collect(a,body,origin){
+    if(ctx.people.length>=limit||a.ab||a.sit||a.inside||!Number.isFinite(a._gy))return;
+    const p=ctx.p;
+    if(Math.abs(a._gy-p.y)>=3||(a.x-p.x)**2+(a.z-p.z)**2>=225)return;
+    const i=ctx.people.length;
+    ctx.people.push(a);bodies[i]=body;origins[i]=origin;
+  }
+  ctx.walkers=visit=>{
+    for(let i=0;i<ctx.people.length;i++)visit(ctx.people[i],bodies[i],origins[i]);
+  };
   const effects = [
     chill(ctx),
     goods(ctx),
@@ -127,9 +139,9 @@ export function winterField(T,scene,g){
       ctx.time+=dt;ctx.p=p;ctx.cover=cover;ctx.fall=fall;ctx.burial+=dt*fall;
       ctx.fx.start();
       ctx.people.length=0;
-      g.npc?.nearAv?.walkers?.((a,body,origin)=>{
-        if(ctx.people.length<24&&!a.ab&&!a.sit&&!a.inside&&Number.isFinite(a._gy)&&Math.abs(a._gy-p.y)<3&&(a.x-p.x)**2+(a.z-p.z)**2<196)ctx.people.push(a);
-      });
+      if(g.npc?.nearAv?.walkers)g.npc.nearAv.walkers(collect);
+      else if(g.npc?.active)for(const a of g.npc.active)collect(a);
+      bodies.length=origins.length=ctx.people.length;
       for(const e of effects)e.update?.(dt);
       ctx.fx.finish();
     },

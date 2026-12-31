@@ -22,7 +22,10 @@ export function families(c){
     if(t>80||c.cover<.14||Math.hypot(c.p.x-x,c.p.z-z)>29)return stop();
     if(t<7){
       if(!kid.st||!adult.st||kid.kdT||adult.kdT)return stop();
-      kid.ntG=adult.ntG='bounce';
+      if(Number.isFinite(c.g.npc?.simTime)){
+        kid.ntG=adult.ntG='bounce';
+        kid.ntT=adult.ntT=c.g.npc.simTime+.2;
+      }
     }else if(!group.finished){group.finished=true;group.release();kid.wv=1.2;}
     const r=.31*Math.min(1,t/3),h=.208*Math.min(1,Math.max(0,(t-3)/2));
     c.fx.add(x,y+r*.77,z,r,r,r);
