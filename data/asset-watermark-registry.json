@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3623,
-  "layer2Assets": 3518,
+  "totalAssets": 3626,
+  "layer2Assets": 3521,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -37870,6 +37870,93 @@
             -0.5123217105865479,
             2.740944743156433,
             -1.3589904308319092
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/hanyang-wall-40.glb",
+      "watermarkId": "models/heroes/hanyang-wall-40.glb",
+      "sha256": "bedc7bdef0b75d6a78e80b9e25b8341e5b2465e74370e26eeae60c64889704f3",
+      "bytes": 84232,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 260,
+      "matchedBits": 239,
+      "matchRate": 0.919231,
+      "zScore": 13.5198,
+      "tris": 3754,
+      "quantTransforms": [
+        {
+          "s": [
+            0.004416146043942839,
+            0.004416146043942839,
+            0.004416146043942839
+          ],
+          "t": [
+            6.793186187744141,
+            0.6991672515869141,
+            0.8104248046875
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/hanyang-wall-41.glb",
+      "watermarkId": "models/heroes/hanyang-wall-41.glb",
+      "sha256": "0a675030efa16cf69de1d07761a359161424b41e0a81051f9ae9ed79175e0db9",
+      "bytes": 85532,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 305,
+      "matchedBits": 285,
+      "matchRate": 0.934426,
+      "zScore": 15.1739,
+      "tris": 3842,
+      "quantTransforms": [
+        {
+          "s": [
+            0.004556034032370124,
+            0.004556034032370124,
+            0.004556034032370124
+          ],
+          "t": [
+            4.101378440856934,
+            -7.263750076293945,
+            -1.2526702880859375
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/hanyang-wall-42.glb",
+      "watermarkId": "models/heroes/hanyang-wall-42.glb",
+      "sha256": "cf76b325538c225e06346a9999a99406821632150135f21ec714da1f81f27a7d",
+      "bytes": 118108,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 433,
+      "matchedBits": 381,
+      "matchRate": 0.879908,
+      "zScore": 15.8107,
+      "tris": 5382,
+      "quantTransforms": [
+        {
+          "s": [
+            0.005923351129861384,
+            0.005923351129861384,
+            0.005923351129861384
+          ],
+          "t": [
+            14.025659561157227,
+            1.583749771118164,
+            -9.431800842285156
           ]
         }
       ]
