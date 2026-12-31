@@ -3053,7 +3053,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (ag.em || ag.home) sp = DP.speed(ag, e, m[0], sp);
     if (e.ly) sp = LY.speed(ag, e, sp);
     if (ag === ridingAgent && busTrip.halt) sp = Mmin(sp, m[1] < 1 ? 0 : m[1] - .5), ag.sig = 3; // somebody has hit the driver (traffic-ext/bus-cabin.js): 6 m/s2, a full brake with people standing (estimate)
-    if (globalThis.__game?.weather?.winter?.stranded(ag)) sp = 0;
+    const winter = globalThis.__game?.weather?.winter;
+    if (winter?.stranded(ag)) sp = 0;
     ag.hold = sp < .3 && m[1] < .3;
     sp = aheadLimit(ag, Mmin(sp, ag.ease)); // ease, shy, lamp: courtesy between drivers (traffic-ext/manners.js)
     if (MW && sirs.length && e.el >= 0 && !ag.sr && !ag.pursuit) sp = MW.cross(ag, e, sp, sirs, dt);
@@ -3067,7 +3068,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (jamK>.3 && screened && m[1]<.1 && !ag.rw && !ag.sr && !ag.pursuit &&
         ag._wr?.motion?.[1]>.1 && sp<jamK * RX.JAM_GAP * 1.15 * hdK) sp=0;
     if (m[1] < .3 && sp > (jamK && ag._who === 0 ? .1 : 1) && !ag.sr && !ag.pursuit) {
-      if (!ag.rw) ag.startWait = (globalThis.__game?.weather?.winter?.delay(ag,false)||0) + .5 + ag.slot % 4 * .2 + (jamK && ag._who === 0 ? jamK * RX.JAM_START * (screened ? 1 : .5) : 0)
+      if (!ag.rw) ag.startWait = (winter?.delay(ag,false)||0) + .5 + ag.slot % 4 * .2 + (jamK && ag._who === 0 ? jamK * RX.JAM_START * (screened ? 1 : .5) : 0)
             + (jamK>.3 && (ag.isBus || ag.kind==='truck') ? .5 : 0);
       if ((ag.rw = (ag.rw || 0) + dt) < ag.startWait) sp = 0;
     } else if (m[1]>=.3 || jamK>.3 && sp<=.1) ag.rw=0;
@@ -3137,11 +3138,15 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       ag.brk = ag.bkT > 0 || m[1] < 0.3;
       if (lit && !ag.brk && m[1] < 1) ag.bkT = -.25;
     }
+    // Limit only the speed the driver could achieve. Traffic lights, starting
+    // delay, braking and the vehicle ahead have already set the demand.
+    const grip = winter?.climb?.(ag, sp, dt) ?? Infinity;
     const dv = (sp - m[1]) * Mmin(1, dt * (sp < m[1] ? 12 : 5.5));
     // 가속은 차종의 발진 가속도(launchAcc, 추정)까지만. 제동은 겹침을 막는 안전 장치라 그대로 둔다.
     // 예전에는 목표 속도를 0.18초 시정수로 따라가 신호가 바뀌면 정지 상태에서 0.5초 만에 시속 47 km가 됐다.
     const la = ru ? ag.len > 6.5 ? 2.8 : 4.5 : jamK > .3 && !ag.sr && !ag.pursuit ? ag.isBus || ag.kind === 'truck' ? 1.2 : 2 : launchAcc(ag);
     m[1] = DR && !ag.pursuit && !ag.sr ? DR.pedal(ag, sp, dt, la) : m[1] + Mmin(dv, dt * la); // 페달과 운전자 성향: 번들 밖 traffic-ext/driving.js
+    if (m[1] > grip) m[1] = grip;
     if (m[1] < 0.05 && sp === 0) m[1] = 0;
     // The two map endpoints need not coincide. Carry the actual distance
     // driven across the join instead of consuming the gap in one frame.
