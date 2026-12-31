@@ -2,7 +2,7 @@
 // A flat test DEM gives deterministic trees on both sides of a tile seam.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { encodeChunk, encodeTerrainTile } from '../src/chunk-format.js';
+import { encodeChunk, encodeTerrainTile, rnd } from '../src/chunk-format.js';
 import { chunkInit } from '../src/streamer.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { SEOUL_ORIGIN } from '../src/districts.js';
@@ -52,6 +52,32 @@ for (const lod of ['near', 'mid']) {
     assert.deepEqual(await build(tx, tx, lod), bare, 'new world drops old clearings');
   }
 }
+// Seed (7, 5) lands one cell east in both detail levels. Change only
+// the cover under the trunk, keeping the seed and the other cells fixed.
+{
+  await send(empty);
+  const x = Math.fround(70 + (rnd(5, 7) - .5) * 14);
+  const z = Math.fround(50 + (rnd(14, 5) - .5) * 14);
+  assert.deepEqual([Math.round(x / 10), Math.round(z / 10)], [8, 5]);
+  const n = 105, heights = new Float32Array(n * n), cover = new Uint8Array(n * n);
+  cover[7 * n + 9] = 1; // two halo cells
+  const blocked = new Set([3, 4, 8, 9, 11, 13, 14, 33]);
+  for (const c of [...Array(35).keys(), 255]) {
+    cover[7 * n + 10] = c;
+    const demBuf = encodeTerrainTile({ tx: 0, tz: 0, n, cell: 10, halo: 2, heights, cover });
+    for (const lod of ['near', 'mid']) {
+      const { trees0Mats, trees1Mats } = await send({
+        type: 'build', lod, buffer: encodeChunk(0, 0, [], []), demBuf
+      });
+      let placed = 0;
+      for (const a of [trees0Mats, trees1Mats]) if (a) {
+        for (let i = 0; i < a.length; i += 16) if (a[i + 12] === x && a[i + 14] === z) placed++;
+      }
+      assert.equal(placed, blocked.has(c) || c >= 16 && c <= 31 ? 0 : 1, lod + ' on cover ' + c);
+    }
+  }
+}
+
 // No candidate trunks means no access to even the first circle.
 const unused = make();
 Object.defineProperty(unused, 'packedTreeClear', { get() { assert.fail('scanned tree-free terrain'); } });

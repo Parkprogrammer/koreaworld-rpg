@@ -38,6 +38,15 @@ let riverModule, survey;
 if (!import.meta.env?.PROD && globalThis.process?.getBuiltinModule && import.meta.url.startsWith('file:')) {
   riverModule = process.getBuiltinModule('node:module').createRequire(import.meta.url)('./survey-surface.js');
 }
+// Test the ground beneath the displaced trunk in both detail levels.
+// One entry per cover code. Higher codes have no exclusion here.
+const bareCover = [
+  0, 0, 0, 1, 1, 0, 0, 0,  // 0 to 7
+  1, 1, 0, 1, 0, 1, 1, 0,  // 8 to 15
+  1, 1, 1, 1, 1, 1, 1, 1,  // 16 to 23
+  1, 1, 1, 1, 1, 1, 1, 1,  // 24 to 31
+  0, 1,                    // 32 and 33
+];
 const surveyed = (x, z) => survey?.has(activeTiles, x, z, 1);
 function sampleT(t, x, z, cov, cl) {
   let fx = (x - t.x0) / t.cell, fz = (z - t.z0) / t.cell, nx = t.n || t.nx, nz = t.n || t.nz;
@@ -949,8 +958,10 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
   const trees = [[], []], tb = bounds();
   let halo;
   if (activeTiles.length) {
-    const { cell = 10, x0: gX0 = hcx0, z0: gZ0 = hcz0 } = I.grid || {}, fi = (v, o) => fl((v - o) / cell);
-    for (let j = fi(hcz0, gZ0), j1 = fi(hcz0 + 500, gZ0); j <= j1; j++) for (let i = fi(hcx0, gX0), i1 = fi(hcx0 + 500, gX0); i <= i1; i++) {
+    const { cell = 10, x0: gX0 = hcx0, z0: gZ0 = hcz0 } = I.grid || {};
+    // The same eastern limit applies to every row of this tile.
+    const endX = (hcx0 + 500 - gX0) / cell, endZ = (hcz0 + 500 - gZ0) / cell;
+    for (let j = fl((hcz0 - gZ0) / cell); j <= endZ; j++) for (let i = fl((hcx0 - gX0) / cell); i <= endX; i++) {
       const gx = gX0 + i * cell, gz = gZ0 + j * cell, cv = ht(gx, gz, 1), f1 = cv < 2;
       // PROFILE[4] = stems per cell. Above 1 the cell is sown again with
       // another hash, each round lower: canopy oaks first, then the young.
@@ -968,9 +979,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
           y > 560 && (u + j) % 3) continue;
       // Jitter can cross the 5 m half-cell. Check the trunk at its rendered
       // Float32 position, not just the wooded seed. Keep water clearance too.
-      const ground = ht(Math.fround(x), Math.fround(z), 1);
-      if (ground === 3 || ground === 4 || ground === 8 || ground === 9 || ground === 11 || ground === 13 || ground === 14 ||
-          ground >= 16 && ground <= 31 || ground === 33 ||
+      if (bareCover[ht(Math.fround(x), Math.fround(z), 1)] ||
           ht(x - 4, z, 1) === 3 || ht(x + 4, z, 1) === 3 || ht(x, z - 4, 1) === 3 || ht(x, z + 4, 1) === 3) continue;
       const rot = rnd(u + 7, j) * 99, c = Mcos(rot) * th, sn = Msin(rot) * th;
       trees[+!pine].push(c, 0, -sn, 0, 0, th, 0, 0, sn, 0, c, 0, x, y, z, 1);
