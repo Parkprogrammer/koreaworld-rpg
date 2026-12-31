@@ -89,7 +89,7 @@ export function nextBag(curb, m, pile) {
     if (Math.abs(dx) > 10 || Math.abs(dz) > 10 || Math.abs(b.y - m[5]) > .8) continue;
     const x = dx * m[8] - dz * m[7], z = dx * m[7] + dz * m[8];
     if (x > -1.7 || x < -8 || z < -5 || z > .6 || (pile && distance(b, pile) > 1.5)) continue;
-    const d = Math.abs(z + 2) - x;
+    const d = Math.abs(z + 2) - x - (b.player ? 20 : 0);
     if (d < score) { best = { b, x, y: b.y - m[5], z }; score = d; }
   }
   return best;
@@ -120,16 +120,19 @@ export function approach(graph, p, curb, unseen, agents) {
           const x = b.x - q[k], z = b.z - q[k + 1], along = x * u + z * v, side = z * u - x * v;
           const s = e.cumLen[k / 2] + along;
           if (along < 0 || along > len || s < 16 || s > e.L - 9 || side < 2 || side > 10) continue;
-          const d = distance(p, b) + Math.abs(side - e.w / 2) * 2;
+          const d = distance(p, b) + Math.abs(side - e.w / 2) * 2 - (b.player ? 100 : 0);
           if (d >= score) continue;
-          const start = Math.max(5, s - 10);
+          // A resident may be standing right by their bag. Look farther
+          // upstream than the usual approach, still out of sight.
+          if (!unseen) return { e, bag: b };
+          const start = Math.max(5, s - (b.player ? 26 : 10));
           let n = k;
           while (n && e.cumLen[n / 2] > start) n -= 2;
           const f = (start - e.cumLen[n / 2]) / (e.cumLen[n / 2 + 1] - e.cumLen[n / 2]);
           const ax = mix(q[n], q[n + 2], f), az = mix(q[n + 1], q[n + 3], f);
-          if (Math.hypot(ax - p.x, az - p.z) < 18 || !unseen(ax, az, 0) ||
+          if (Math.hypot(ax - p.x, az - p.z) < (b.player ? 10 : 18) || !unseen(ax, az, 0) ||
               agents.some(a => a.active && !a.off && Math.hypot(a.motion[4] - ax, a.motion[6] - az) < 9)) continue;
-          best = { e, start }; score = d;
+          best = { e, start, bag: b }; score = d;
         }
       }
     }
@@ -171,7 +174,7 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
       scene.add(actor.obj); j.actor = actor; phase('walk'); work(0);
     }).catch(() => { if (job === j) finish(); });
   }
-  function work(dt) {
+  function work(dt, player) {
     const j = job, m = truck.motion, a = j.actor, target = j.target, b = target.b;
     j.t += dt;
     if (Math.hypot(m[4] - j.origin.x, m[6] - j.origin.z) > .8 || j.t > 9) return finish();
@@ -190,15 +193,24 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
     }
     const t = j.t;
     switch (j.state) {
-      case 'walk':
-        if (walk(target.x + .4, target.y, target.z + .31)) {
-          j.yaw = -Math.PI / 2; phase('pick', 'lift');
+      case 'walk': {
+        // Stand on the free side of the knot if the owner is still beside
+        // it. Keep the same hand offset used by the lift animation.
+        let yaw = -Math.PI / 2;
+        if (b.player && player && distance(player, b) < 1.25) {
+          const dx = player.x - b.x, dz = player.z - b.z;
+          const away = Math.atan2(dz * m[7] - dx * m[8], -dx * m[7] - dz * m[8]);
+          yaw = away - Math.atan2(.31, -.4);
         }
+        const x = target.x + .31 * Math.cos(yaw) - .4 * Math.sin(yaw);
+        const z = target.z - .31 * Math.sin(yaw) - .4 * Math.cos(yaw);
+        if (walk(x, target.y, z)) { j.yaw = yaw; phase('pick', 'lift'); }
         break;
+      }
       case 'pick':
         if (!j.held && t >= .8) {
           const current = curb.available.get(b.id);
-          if (!current || !curb.take(current)) return finish();
+          if (!current || (b.player && current !== b) || !curb.take(current)) return finish();
           j.held = true;
         }
         if (t >= 1.6) phase('corner', 'carry');
@@ -253,17 +265,19 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
       if (truck) {
         if (!near(truck) || spawn !== truck.spawnN || day !== curb.day) return dispose();
         kit.place(truck.motion);
-        if (job) return work(dt);
+        if (job) return work(dt, p);
       }
       if (check > 0 || !curb.available.size) return;
       check = .3;
-      if (!truck && unseen && !tr.regional && dispatch <= 0) {
-        dispatch = 8;
+      const ownerBag = curb.available.get('player');
+      const nearby = ownerBag && distance(p, ownerBag) < 69;
+      if (!truck && unseen && (!tr.regional || nearby) && dispatch <= 0) {
+        dispatch = nearby ? 3 : 8;
         const ag = tr.agents.find(a => a.kind === 'garbage' && !a.off && !a.c0 && a.active && !a.cv &&
-          a !== tr.riding?.agent && Math.hypot(a.motion[4] - p.x, a.motion[6] - p.z) > 150 &&
+          a !== tr.riding?.agent && Math.hypot(a.motion[4] - p.x, a.motion[6] - p.z) > (nearby ? 48 : 150) &&
           unseen(a.motion[4], a.motion[6]));
         const run = ag && approach(tr.graph, p, curb, unseen, tr.agents);
-        if (run) {
+        if (run && (!tr.regional || (run.bag.player && run.e.kr))) {
           const m = ag.motion;
           ag.edge = ag._collectionEdge = run.e; ag.lane = 0; ag.lo = NaN; ag.nf = ag.nx = ag.hl = null;
           ag.turn = ag.pt = ag.sig = 0; m[0] = run.start; m[1] = 2; m[2] = 0; ag._gd = 30;
