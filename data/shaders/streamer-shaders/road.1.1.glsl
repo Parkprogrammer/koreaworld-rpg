@@ -323,6 +323,12 @@ if(uWet>.01){
   float gRag=.34*(trN(r03(vR01L.xz,1.1,1024.)+5.3)-.5)+.2*(trN(r03(vR01L.xz,4.7,1024.)+1.9)-.5)+.12*stGrain;
   gRag*=1.-S(.06,.2,rdFw);
   rdGut=(1.-S(.55,1.,gIn/gW+gRag))*S(1.5,5.,jDist)*S(.02,.22,uWet);
+  if(uSnow>.01){
+    float inletDist=length(vec2((gIn-.23)*2.,mod(al+(ac<0.?9.:0.),20.)-10.));
+    float drainBand=1.-S(.22,1.65,inletDist);
+    rdGut=max(rdGut,.75*drainBand*S(.01,.22,uWet))*S(.07,.33,inletDist);
+    col*=1.-.24*(1.-S(.18,.28,inletDist))*(1.-S(.018,.09,rdFw));
+  }
   // Rain by day: water stands in the two wheel ruts of each lane and mirrors the bright overcast sky as two pale bands, while the
   // crown of the lane between them and the lane edges shed their water into the ruts and stay a darker thin film. Rut positions
   // come from the lane frame the lane lines are drawn with (laneU; wheel paths at .23 of the lane width either side of its
