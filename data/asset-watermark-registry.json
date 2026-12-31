@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3623,
-  "layer2Assets": 3518,
+  "totalAssets": 3625,
+  "layer2Assets": 3520,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -53156,17 +53156,17 @@
     {
       "path": "models/heroes/palace-hanok-bukchon-6.glb",
       "watermarkId": "models/heroes/palace-hanok-bukchon-6.glb",
-      "sha256": "2ae29f902cc0bf2e7e70e71e9c649cc864e485071badbf43abbb329a9d2cf034",
-      "bytes": 808492,
+      "sha256": "d537f434e07de6149378394fdcd0a4d2de7d4f17e4a3d9413c524cc93dd6b7c7",
+      "bytes": 895112,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 6783,
-      "matchedBits": 5071,
-      "matchRate": 0.747604,
-      "zScore": 40.7849,
-      "tris": 98846,
+      "geomBits": 7470,
+      "matchedBits": 5486,
+      "matchRate": 0.734404,
+      "zScore": 40.5187,
+      "tris": 110088,
       "quantTransforms": [
         {
           "s": [
@@ -53182,9 +53182,79 @@
         },
         {
           "s": [
-            0.0067363271951422655,
-            0.0067363271951422655,
-            0.0067363271951422655
+            0.006743947652404018,
+            0.006743947652404018,
+            0.006743947652404018
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/palace-hanok-bukchon-7.glb",
+      "watermarkId": "models/heroes/palace-hanok-bukchon-7.glb",
+      "sha256": "6c912f3981870bdbafb69d9391b52929678a4f140b89b2096e489a4471980f1f",
+      "bytes": 683568,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 5868,
+      "matchedBits": 3792,
+      "matchRate": 0.646217,
+      "zScore": 22.4012,
+      "tris": 89852,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0224568842298643,
+            0.0224568842298643,
+            0.0224568842298643
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "s": [
+            0.022479429976289954,
+            0.022479429976289954,
+            0.022479429976289954
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/palace-hanok-bukchon-8.glb",
+      "watermarkId": "models/heroes/palace-hanok-bukchon-8.glb",
+      "sha256": "1d87d7ec78d9486b94ef40b5db840eba89c489a7c2e67807041f4135103c160d",
+      "bytes": 93840,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 705,
+      "matchedBits": 506,
+      "matchRate": 0.71773,
+      "zScore": 11.5623,
+      "tris": 10859,
+      "quantTransforms": [
+        {
+          "s": [
+            0.012264570614535782,
+            0.012264570614535782,
+            0.012264570614535782
           ],
           "t": [
             0,
