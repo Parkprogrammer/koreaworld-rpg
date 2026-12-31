@@ -4,10 +4,15 @@
 import { gameDay, gameWeekday } from '../lib/game-day.js';
 import { holidayOf } from '../lib/kr-holidays.js';
 
-const X = 8843,
-  Z = 1884,
-  R = 9.6;
-const { sin, cos, PI, floor } = Math;
+import { entrance, fountain, wayfinding, directions } from './neungdong/entrance.js';
+import { surfaces } from './neungdong/avenue.js';
+import { compact, indexCorners } from './neungdong/indexed.js';
+import { finish } from './neungdong/finish.js';
+
+const X = 8842,
+  Z = 1882,
+  R = 16;
+const { sin, floor } = Math;
 const hours = [12, 14, 16, 17, 18, 19];
 export function running(day, weekday, holiday, hour, wet) {
   const md = day.slice(5);
@@ -18,39 +23,28 @@ export function running(day, weekday, holiday, hour, wet) {
 export async function create(ctx) {
   const { scene, signal } = ctx,
     g = ctx.G();
-  await g.streamer.ensureArrivalGround?.(X, Z);
+  await Promise.all([8800, 9020].flatMap((x) => [1882, 2020].map((z) => g.streamer.ensureArrivalGround?.(x, z))));
   if (signal.aborted) return;
   const S = ctx.sculpt(),
     J = ctx.sculpt(),
-    base = g.heightAt(X, Z) + 0.43;
-  const rim = [],
-    stone = [0.72, 0.7, 0.65],
-    blue = [0.17, 0.54, 0.6],
-    foam = [0.83, 0.96, 1];
-  const at = (a, r, h) => [r * sin(a), h, r * cos(a)];
-  for (let i = 0; i < 48; i++) {
-    const a = (i * PI) / 24,
-      b = ((i + 1) * PI) / 24;
-    rim.push(X + R * sin(a), Z + R * cos(a));
-    S.tri([0, 0, 0], at(a, R, 0), at(b, R, 0), i % 3 ? blue : [0.18, 0.56, 0.62]);
-    S.quad(at(a, R, 0.16), at(a, R + 0.48, 0.16), at(b, R + 0.48, 0.16), at(b, R, 0.16), stone);
-    S.quad(at(a, R + 0.48, -1), at(b, R + 0.48, -1), at(b, R + 0.48, 0.16), at(a, R + 0.48, 0.16), [0.38, 0.39, 0.38]);
-    S.quad(at(b, R, 0), at(a, R, 0), at(a, R, 0.16), at(b, R, 0.16), stone);
-    if (i % 2) continue;
-    for (let j = 0; j < 9; j++) {
-      const arch = (t) => at(a, 8.6 - 5 * t, 4 * t * (1 - t) * (i % 4 ? 2.8 : 4.3));
-      J.bar(arch(j / 9), arch((j + 1) / 9), 0.046, 0.038, 4, j % 3 ? foam : [0.64, 0.84, 0.95]);
-    }
-    S.bar(at(a, 8.6, 0), at(a, 8.6, 0.1), 0.13, 0.082, 6, [0.26, 0.3, 0.32], 1);
-    J.bar(at(a, 1.2, 0), at(a, 0.2, 5 + sin(a * 7)), 0.095, 0.036, 5, foam);
-  }
+    T = ctx.THREE,
+    H = (x, z) => g.heightAt(x, z),
+    base = H(X, Z) + 0.45;
+  const { paint, apply } = surfaces(S);
+  const walls = entrance(S, H, paint);
+  walls.push(fountain(S, J, H, paint, X, Z, R, base));
+  const panels = wayfinding(S, H);
   const basin = ctx.mesh(S, 'children-basin'),
     jets = ctx.mesh(J, 'children-jets');
-  for (const o of [basin, jets]) {
-    o.position.set(X, base, Z);
-    o.castShadow = false;
-  }
-  const walls = [{ pts: rim, x0: X - R, x1: X + R, z0: Z - R, z1: Z + R, top: base + 0.16 }];
+  apply(basin.geometry.attributes.color.array);
+  const map = directions(T, basin.geometry, panels);
+  compact(T, basin, 8820, 1920);
+  const time = { value: 0 };
+  basin.material = new T.MeshLambertMaterial({ map, vertexColors: true });
+  finish(basin.material, false, time);
+  indexCorners(T, jets.geometry);
+  jets.position.set(X, base, Z);
+  jets.castShadow = false;
   const coll = g.streamer.collider;
   const poll = () => {
     jets.visible = running(gameDay(), gameWeekday(), !!holidayOf(), ctx.hour, ['rain', 'storm', 'snow'].includes(g.weather?.mode));
@@ -62,6 +56,7 @@ export async function create(ctx) {
   return {
     poll,
     tick(dt) {
+      time.value = (time.value + dt) % 4096;
       if (jets.visible) {
         t += dt;
         jets.scale.y = 0.73 + 0.19 * sin(t * 1.54) + 0.08 * sin(t * 3.47);
@@ -71,6 +66,8 @@ export async function create(ctx) {
       coll.removeExtra(walls);
       scene.remove(basin, jets);
       basin.geometry.dispose();
+      basin.material.dispose();
+      map.dispose();
       jets.geometry.dispose();
     },
   };

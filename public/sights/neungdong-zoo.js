@@ -21,12 +21,16 @@ export async function create(ctx) {
   const g = ctx.G(),
     { scene, signal } = ctx;
   // Both sides of the 2 km tile seam are visible from the central path.
-  await Promise.all([1940, 2135].map((z) => g.streamer.ensureArrivalGround?.(9200, z)));
+  await Promise.all([8900, 9200].flatMap((x) => [1940, 2135].map((z) => g.streamer.ensureArrivalGround?.(x, z))));
+  if (signal.aborted) return;
+  const response = await fetch(new URL('../models/neungdong-herd.bin', import.meta.url), { signal });
+  if (!response.ok) throw Error('Cannot load zoo mesh: ' + response.status);
+  const buffer = await response.arrayBuffer();
   if (signal.aborted) return;
   const park = grounds(ctx);
   let group;
   try {
-    group = animals(ctx.THREE, park.pens);
+    group = animals(ctx.THREE, park.pens, buffer);
   } catch (e) {
     park.dispose();
     throw e;

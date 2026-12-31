@@ -20,6 +20,7 @@ export function indexCorners(T, geometry) {
       break;
     }
     if (j >= first) continue;
+    if (count >= 65536) throw Error('Too many park vertices');
     p.copyWithin(3 * count, 3 * i, 3 * i + 3);
     for (const a of other) a[count] = a[i];
     index[i] = count++;
@@ -28,4 +29,22 @@ export function indexCorners(T, geometry) {
     geometry.setAttribute(name, new T.BufferAttribute(a.array.slice(0, count * a.itemSize), a.itemSize, a.normalized));
   }
   geometry.setIndex(new T.BufferAttribute(index, 1));
+}
+
+// Store the static scenery in local coordinates at 1/128 metre resolution.
+// Keep the transform on the object so culling and lights see the actual site.
+export function compact(T, mesh, x, z) {
+  const g = mesh.geometry;
+  indexCorners(T, g);
+  const origin = [x, 32, z];
+  const p = Int16Array.from(g.attributes.position.array, (v, i) => {
+    const n = Math.round((v - origin[i % 3]) * 128);
+    if (Math.abs(n) > 32767) throw Error('Park mesh outside local frame');
+    return n;
+  });
+  g.setAttribute('position', new T.BufferAttribute(p, 3));
+  mesh.position.set(...origin);
+  mesh.scale.setScalar(1 / 128);
+  g.computeBoundingSphere();
+  mesh.castShadow = false;
 }

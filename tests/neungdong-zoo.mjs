@@ -70,6 +70,11 @@ const ctx = {
     return new THREE.Mesh(geo);
   },
 };
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async (url, options) =>
+  url instanceof URL && url.protocol === 'file:' && url.pathname.endsWith('/models/neungdong-herd.bin')
+    ? new Response(fs.readFileSync(url))
+    : originalFetch(url, options);
 const abort = new AbortController();
 ctx.signal = abort.signal;
 const pending = create(ctx);
@@ -102,6 +107,19 @@ for (let visit = 0; visit < 3; visit++) {
   }
   const roots = herd.skeleton.bones.filter((b) => !b.parent);
   assert.equal(roots.length, 18);
+  // A lost inverse bind doubles the limb offsets. Test a point on each
+  // joint rather than relying on the root matrix or triangle counts.
+  for (let i = 0; i < herd.skeleton.bones.length; i++) {
+    const b = herd.skeleton.bones[i];
+    if (!b.parent) continue;
+    const index = herd.skeleton.bones.indexOf(b.parent);
+    const delta = new THREE.Vector3()
+      .setFromMatrixPosition(herd.skeleton.boneInverses[index])
+      .sub(new THREE.Vector3().setFromMatrixPosition(herd.skeleton.boneInverses[i]));
+    // Only the contact shadows move up and down relative to the root.
+    if (delta.lengthSq() === 0 && b.position.x === 0 && b.position.z === 0) continue;
+    assert.ok(delta.distanceTo(b.position) < 0.00001);
+  }
   zoo.tick(0.1);
   assert.ok(roots.every((b) => b.matrixWorld.elements.every(Number.isFinite)));
   for (const y of yards) {
@@ -138,7 +156,8 @@ for (let visit = 0; visit < 3; visit++) {
           let root = joint;
           while (root.parent) root = root.parent;
           if (root !== elephantRoot) continue;
-          point.fromBufferAttribute(vertices.position, i).applyMatrix4(joint.matrixWorld).project(camera);
+          point.fromBufferAttribute(vertices.position, i);
+          herd.applyBoneTransform(i, point).project(camera);
           assert.ok(Math.abs(point.x) < 1 && Math.abs(point.y) < 1 && point.z < 1, 'animal outside frame');
           seen++;
         }
@@ -209,6 +228,47 @@ async function visit(x, z) {
   await Promise.all(sights.all.map((s) => s.wait));
   scene.userData.nearby.step(0.6, pos);
 }
+// Check the centre line of each path, including the
+// handoff between the two lazy sights. Each sample is closer than a step.
+const { west, walks } = await import('../public/sights/neungdong/avenue.js');
+await world.around(8950, 1920, 420);
+function checkRoute(paths) {
+  for (const path of paths)
+    for (let i = 1; i < path.length; i++) {
+      const [x, z] = path[i - 1],
+        dx = path[i][0] - x,
+        dz = path[i][1] - z,
+        n = Math.ceil(Math.hypot(dx, dz) / 0.28);
+      for (let j = 0; j <= n; j++) {
+        const p = { x: x + (j * dx) / n, z: z + (j * dz) / n };
+        assert.ok(!collider.hits(p, 0.45), 'blocked at ' + p.x + ' ' + p.z);
+      }
+    }
+}
+await visit(9002, 1861);
+assert.equal(collider.extra.length, 16);
+checkRoute([...west, ...walks]);
+for (const y of yards) {
+  const [x, z] = y.at(-0.48 * y.a, y.b + 0.77);
+  assert.ok(collider.hits({ x, z }, 0.35), y.kind + ' visitor barrier');
+}
+const approach = scene.children.filter((m) => m.name.startsWith('sight-children-'));
+assert.equal(approach.length, 2);
+const signMap = approach.find((o) => o.material.map).material.map.image;
+const approachBytes =
+  Math.ceil((signMap.width * signMap.height * 16) / 3) +
+  approach.reduce(
+    (sum, { geometry: g }) =>
+      sum + g.index.array.byteLength + Object.values(g.attributes).reduce((n, a) => n + a.array.byteLength, 0),
+    0,
+  );
+console.log(
+  'Entrance and fountain',
+  approachBytes,
+  'bytes',
+  approach.map((o) => o.geometry.index.count / 3),
+);
+assert.ok(approachBytes < 2000000);
 const elephant = yards.find((y) => y.kind === 'elephant');
 for (let i = 0; i < 2; i++) {
   await visit(...elephant.at(-elephant.a * 0.48, elephant.b + 2.35));
@@ -219,7 +279,7 @@ for (let i = 0; i < 2; i++) {
   await visit(8843, 1900);
   assert.ok(scene.getObjectByName('sight-children-basin'));
   assert.ok(!scene.getObjectByName('sight-neungdong-animals'));
-  assert.equal(collider.extra.length, 1);
+  assert.equal(collider.extra.length, 6);
 }
 // The help jump must hand off to the nearby sight, not wait for a generic entrance.
 const stops = THINGS.flatMap(([, rows]) => rows).find(([label]) => label === '서울어린이대공원 동물 관찰')[2];
@@ -239,4 +299,6 @@ for (const [name, lat, lon, id] of stops) {
 sights.dispose();
 assert.equal(collider.extra.length, 0);
 assert.equal(scene.children.length, 0);
+globalThis.fetch = originalFetch;
+globalThis.fetch = originalFetch;
 console.log('Zoo and fountain travel OK');
