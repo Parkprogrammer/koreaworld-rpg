@@ -3,7 +3,7 @@
 | 비교 / Comparison | 코드 / Code |
 | --- | --- |
 | 변경 전 / Before | `8f9da2cdf203afc672b21522135fa4d16124b3cc` |
-| 변경 후 / After | `8cc9cbd91a27d78d711220546034686a3dd533ca` |
+| 변경 후 / After | `21825bbf39c9119656d8bbcac06a9e918a6f8643` |
 
 ## 한국어
 
@@ -39,6 +39,7 @@ Append `-ko` or `-en` to each directory name. File names start with `pc` or `mob
 | studio | 제본할 수 있는 책 | Books available for binding |
 | binding | 제본 순서 힌트 | Stack reversal hint |
 | bound | 제본한 책과 독자 답장 | Completed book and reader reply |
+| binding-review | 뒤집기 전후 비교와 재도전 | Compare both sides of a turn and retry from there |
 | album | 첫 엽서와 잠긴 답장 | First postcard and locked reply |
 | postcard | 네 번의 단서 적용 후 | Picture after four hints |
 | postmark | 복원한 빗방울 엽서 | Restored raindrop card |
