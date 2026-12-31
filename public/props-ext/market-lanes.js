@@ -20,7 +20,8 @@ export const LOOKS = {
   slats: { arch: 1, side: [.66, .61, .5], crown: CLEAR, steel: GREY, slats: [GREY, GREY, GREY, GREY, GREY] },
   cream: { arch: 1, side: [.66, .61, .5], crown: CLEAR, steel: [.12, .13, .14] },
   white: { arch: 1, side: [.68, .71, .72], crown: CLEAR, steel: [.55, .56, .55], slats: RAINBOW },
-  rust: { side: [.52, .48, .4], crown: CLEAR, steel: [.26, .022, .03] },
+  // wing: the lower sheets on both sides, where they are not of the usual blue glass
+  rust: { side: [.52, .48, .4], wing: [.52, .48, .4], crown: CLEAR, steel: [.26, .022, .03] },
   arch: { arch: 1 },
   ribs: { arch: 1, side: [.3, .32, .33], crown: CLEAR, steel: [.2, .21, .22] },
   film: { arch: 1, side: [.74, .75, .73], crown: [.8, .82, .82], steel: [.5, .51, .5] },
