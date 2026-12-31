@@ -1,8 +1,10 @@
 // A rider should slide along an 8 cm handrail at 20 fps, from either side.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {Group, Vector3} from '../src/three-ns.js';
 import {ChunkCollider} from '../src/streamer.js';
 import {createWalking} from '../src/walking.js';
+import * as streetTops from '../public/carjack/street-tops.js';
 
 const coll = new ChunkCollider(), P = new Vector3(), person = new Group();
 const st = {pos:P, mode:'walk', walkPhase:0, onGround:true, yaw:0, vy:0};
@@ -90,8 +92,8 @@ console.log('Narrow rail, bicycle stairs, jumps and walking speeds passed');
 
 // Ordinary street props and local solids use the placed polygon, including
 // the pieces of a model that have no name. None of them earns a roof stamp.
-function prop(top, a = .4, b = .2) {
-  const pts = [...local(-a,-b), ...local(a,-b), ...local(a,b), ...local(-a,b)];
+function prop(top, a = .4, b = .2, cx = 0, cz = 0) {
+  const pts = [...local(cx-a,cz-b), ...local(cx+a,cz-b), ...local(cx+a,cz+b), ...local(cx-a,cz+b)];
   const X = pts.filter((_,i)=>!(i%2)), Z = pts.filter((_,i)=>i%2);
   return {pts, x0:Math.min(...X), x1:Math.max(...X), z0:Math.min(...Z), z1:Math.max(...Z), top, base:0, kind:''};
 }
@@ -143,3 +145,26 @@ for (const b of [prop(15), prop(1,20,20), {...plinth,walkableRoof:false}, {...pl
   coll.addExtra([b]); assert.equal(coll.footingAt(P,0,20),-Infinity,'no invisible roof'); coll.removeExtra([b]);
 }
 console.log('Walk, jump, fall, stand and step down on ordinary solids passed');
+
+// Keep every part of the same model present so a nearby post, higher
+// panel or backrest can still push the walker away from a false landing.
+const catalog = JSON.parse(readFileSync(new URL('../public/data/rooftop-props-meta.json', import.meta.url)));
+coll.streetTops = streetTops;
+let landings = 0;
+for (const [slot, boxes] of Object.entries(catalog.obstacles)) {
+  const model = catalog.files[slot];
+  coll.propObstacles = boxes.map(([cx,cz,a,b,h], i) => ({...prop(h,a,b,cx,cz),kind:i ? '' : model}));
+  for (const b of coll.propObstacles) {
+    const faces = streetTops.topsOf(b);
+    if (!faces.length) faces.push({x:(b.x0+b.x1)/2, z:(b.z0+b.z1)/2, h:b.top});
+    for (const face of faces) {
+      P.set(face.x, face.h + .23, face.z);
+      st.onGround = false; st.vy = -25;
+      for (let i=0;i<4;i++) updateWalk(.05);
+      assert.ok(st.onGround && Math.abs(P.y - face.h) < .001, model + ' at ' + face.h);
+      landings++;
+    }
+  }
+}
+assert.ok(landings > 0);
+console.log('Rotated street props:', Object.keys(catalog.obstacles).length, 'models,', landings, 'landings');
