@@ -213,6 +213,11 @@ UNESCO describes the transition from plains to mountains toward the east. The go
 
 ### 자전거와 짐받이 / Bicycles in everyday use
 
+<a id="harvest-bike"></a>
+[2017년 11월 원산 해변 사진](https://www.gettyimages.co.uk/detail/news-photo/in-a-photo-taken-on-november-18-a-woman-carrying-cabbage-news-photo/886391558)에서 앞바구니 위로 드러난 배추와 뒤에 눕혀 실은 노란 자루, 짙은 겉옷을 참고했다. [농촌에서 짐을 실은 자전거](https://www.dailynk.com/english/bicycles-still-main-driver-of-nort/)에서 짐을 가로질러 묶는 형태를 비교했다. 배추 수와 자루 크기, 끈의 위치는 추정이다. 게임에서는 계절에 관계없이 북한의 여러 길에서 보일 수 있다.
+
+The November 2017 Wonsan photograph shows cabbage above the rim of a wire basket, a yellow sack behind the saddle and a rider in a dark jacket. Rural photographs show how riders secure loads across their bikes. We estimated the number of heads, sack dimensions and strap positions. The bike may appear on different paths in the North throughout the year.
+
 사진 속 인물의 얼굴은 재현하지 않았다. 손잡이와 짐받이 높이, 옷과 소지품의 색, 바구니 모양을 비교했다.
 
 We compared handlebar and rack heights, garment and luggage colours, and the shape of the baskets. Riders are fictional.

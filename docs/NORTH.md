@@ -627,6 +627,10 @@ The [long strip](https://www.openstreetmap.org/way/104016147) on the western sho
 
 Look for cyclists on the paths around Pyongyang and Tokchon, for example near 39.05331° N, 125.74451° E in the capital. Baskets, racks and clothing are original models informed by [street photos](NORTH_PHOTOS.md). The two wheels follow the surface independently. Distance travelled drives the pedals, feet and spokes.
 
+올리브색 자전거의 앞바구니에는 키가 다른 배추 두 포기가, 짐받이에는 노란 자루가 실려 있다. [원산의 거리 사진](NORTH_PHOTOS.md#harvest-bike)을 참고한 이 자전거는 네 종류 중 하나다.
+
+On the olive bike, look for two heads of cabbage above the basket rim and a yellow sack on the back. One of the four designs draws on a [street photograph from Wonsan](NORTH_PHOTOS.md#harvest-bike).
+
 공개 통행이 가능한 OSM 자전거길 중 차도, 건물, 철길, 지하도, 다리, 물가와 급경사 등을 피한 174개 구간 약 41.7km를 사용한다. 지도에 기록된 길에는 빈 곳이 있다. 인원과 시간, 속도, 계절별 복장, 운행 간격은 연출을 위한 추정이다. 북한의 인구나 교통량을 나타내지 않으며 남한 주민의 통계나 행동에 영향을 주지 않는다.
 
 The sample covers 174 sections, about 41.7 km, of public OSM cycleways. It omits road and rail crossings, buildings, tunnels, bridges, wet ground and steep terrain. Coverage is incomplete. Rider counts, hours, speeds, seasonal clothes and intervals are estimates for the scene. These anonymous riders do not measure population or traffic volume or enter the South Korean simulation.
