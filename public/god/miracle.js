@@ -60,7 +60,7 @@ export function open(game, opener) {
   game.mobile?.clearVirtualInputs?.();
   document.body.append(d);
   try { d.showModal(); } catch (err) { close(); throw err; }
-  game.ui?.addBusy?.(() => d.open, signal);
+  game.ui?.addBusy?.(() => d.open, null, signal);
 
   function button(label, action, primary = false) {
     const b = node('button', L(label), primary ? 'primary' : '');

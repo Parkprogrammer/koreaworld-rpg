@@ -1,4 +1,5 @@
 // 실제 실내 충돌, 입장 버튼, 지갑, 리듬게임을 한 경로로 검사한다.
+import { xz as toXZ } from '../public/visit/places.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
@@ -51,7 +52,7 @@ const wallet = { stats: () => ({ won }), addWon(n) { won += n; charges++; } };
 const ci = await createCityInteract({
   THREE, st, keys, camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), velVec: new THREE.Vector3(),
   streamer:{root:{children:[{children:[{userData:{signInfo}}]}]}},
-  toXZ: (lat,lon) => [(lon-127)*89000,(37-lat)*111000],
+  toXZ,
   getPerson: () => person, heightAt: () => 0, env: { tod: 'noon' }, npc: () => ({life:singer}), toast: t => toasts.push(t), toLL: () => [37, 127], quests: async () => wallet,
 });
 globalThis.__game = { life:{ sang:() => finished++ } };

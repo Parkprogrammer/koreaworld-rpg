@@ -3,12 +3,43 @@ import { readFileSync } from 'node:fs';
 import * as THREE from '../src/three-ns.js';
 import { parseGlbGeometries } from '../src/glb-lite.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { familyAhead, homeArrival, homeGeometry, homeHit } from '../public/home/home.js';
+import { familyAhead, homeArrival, homeControls, homeFamilySeats, homeGeometry, homeHit } from '../public/home/home.js';
 import { setTable } from '../public/home/meal.js';
 
 const catalog = JSON.parse(readFileSync(new URL('../public/data/life-ui.json', import.meta.url)));
 const ITEMS = Object.fromEntries(catalog.items.map(row => [row[0], row]));
 const { build, fabrics } = homeGeometry(THREE, ITEMS, () => new THREE.MeshBasicMaterial());
+
+// Movement pressed before picking a nap is not a new request to get up.
+// Releasing, walking again, or cancelling the activity must still work immediately.
+for (const stick of [false, true]) {
+  const c = { act: null };
+  let room = c, axis = [0, 0];
+  const keys = new Set(), input = homeControls({ keys, mobile: { axes: () => axis } }, () => room);
+  const hold = on => { if (stick) axis = [0, on ? -1 : 0]; else if (on) keys.add('KeyW'); else keys.delete('KeyW'); };
+  const step = () => input.interrupts(c.act, input.moving(axis));
+  assert(input.valid(c));
+  hold(true);
+  const nap = c.act = { k: 'nap' };
+  input.picked(nap);
+  assert(!step() && !step(), 'held movement cancels the nap');
+  assert(!input.valid(c) && input.valid(c, nap));
+  hold(false);
+  assert(!step());
+  hold(true);
+  assert(step(), 'fresh movement should end the nap');
+  input.picked(nap);
+  c.act = null;
+  assert(input.moving(axis) && input.valid(c), 'manual cancellation swallowed walking');
+  c.act = { k: 'sleep', lock: 1 };
+  assert(!step() && !input.valid(c, nap), 'old stop prompt interrupts a different action');
+  room = null;
+  assert(!input.valid(c, c.act), 'stop after leaving the room');
+  c.act = null;
+  assert(!input.valid(c), 'bed prompt after leaving the room');
+  room = { act: null };
+  assert(!input.valid(c) && input.valid(room), 'old bed prompt after entering again');
+}
 
 function sharedDinner(built) {
   const { x, z } = built.entry;
@@ -278,6 +309,11 @@ async function checkFurnishings(home, type, full) {
 for (const type of ['studio', 'villa', 'apt59', 'apt84']) {
   for (const items of [[], Object.keys(ITEMS)]) {
     const home = build({ type, items });
+    // family.js places at most three guests. Keep all three real seats even in a
+    // studio and never offer the mattress to a guest looking for a seat later.
+    const seats = homeFamilySeats(home), bed = home.spots.find(s => s.id === 'bed');
+    assert.equal(new Set(seats.slice(0, 3).map(s => s.seat.x + ',' + s.seat.z)).size, 3, type + ' missing family seats');
+    assert(seats.every(s => !s.lie && Math.hypot(s.seat.x - bed.x, s.seat.z - bed.z) > bed.r), type + ' family blocks bed');
     sharedDinner(home);
     checkFurniture(home, type, !!items.length);
     await checkFurnishings(home, type, !!items.length);
@@ -290,6 +326,16 @@ for (const type of ['studio', 'villa', 'apt59', 'apt84']) {
       checkOpening(home, 2.3, -1.24, 1, 0);
       checkOpening(home, 2.3, 0, 1, 0);
     } else {
+      // Keep the prompt through the last step into the bedside, even off-centre.
+      const bed = home.spots.find(s => s.id === 'bed');
+      for (const z of [0.95, 1.25, 1.55]) {
+        let x = -1.44;
+        assert(!homeHit(home, x, z));
+        while (x > -2.6 && !homeHit(home, x - 0.01, z)) {
+          x -= 0.01;
+          assert(Math.hypot(x - bed.x, z - bed.z) < bed.r, type + ' lost bed prompt at ' + x + ', ' + z);
+        }
+      }
       checkOpening(home, -1.9, -1.6, -1, 0);
       checkOpening(home, -1.55, -1.2, 0, 1);
       const wall = type === 'villa' ? 1.8 : 2.6;
