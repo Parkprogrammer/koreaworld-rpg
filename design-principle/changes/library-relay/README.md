@@ -1,0 +1,57 @@
+# 도서관 사이 책 배달 / Interlibrary delivery
+
+| 비교 / Comparison | 코드 / Code |
+| --- | --- |
+| 변경 전 / Before | `8f9da2cdf203afc672b21522135fa4d16124b3cc` |
+| 변경 후 / After | `8cc9cbd91a27d78d711220546034686a3dd533ca` |
+
+## 한국어
+
+대전의 게임 좌표 (30157, 140168)에서 빈 도시 기록으로 시작합니다. 읽기 목록이 사용하는 파일 12개의 Git 객체를 변경 전 기준과 대조했습니다. 같은 Chromium에서 한국어와 영어, PC 1280 × 720과 터치 390 × 844를 비교했습니다. 화면 배율은 1이고 동작 줄이기를 켰습니다. 지도 이동은 목적지 좌표를 테스트 위치에 대입합니다. 실제 도로 이동이나 3D 배경은 이 비교의 대상에서 제외됩니다.
+
+기존 도서관 목록에는 책 배달 진입 버튼이 생겨 아래 검색 항목이 이동합니다. 이후 화면은 모두 새 기능입니다. 변경 전에는 해당 기능이 없어 같은 위치의 목록을 보여 줍니다. 파일 내용이 일치하는 변경 전 화면은 한 번만 저장했습니다. 최초 목록은 `catalog-ko`, 나머지는 `dispatch-ko`의 변경 전 이미지를 공유합니다. 차이 이미지에서 바뀐 픽셀은 주황색입니다.
+
+## English
+
+The fixture starts with an empty city record in Daejeon at game coordinates (30157, 140168). All 12 inputs for the original directory were checked against Git object IDs on the baseline. The same Chromium ran in Korean and English at 1280 × 720 with a mouse and 390 × 844 with touch, scale 1 and reduced motion. The fixture moves to the requested coordinates directly. Street travel and the 3D background are outside this comparison.
+
+The delivery button moves the directory filters down. The following views are new, so the original directory at the same location supplies their baseline. Exact duplicate baseline images are stored once. The initial catalogue uses the Before in `catalog-en` and all subsequent screens use the Before in `dispatch-en`. Orange marks changed pixels.
+
+## 화면 순서 / Screen order
+
+각 폴더 뒤에 `-ko` 또는 `-en`을 붙입니다. 파일명은 `pc` 또는 `mobile` 다음에 `-before.png`, `-after.png`, `-diff.png`를 붙입니다.
+
+Append `-ko` or `-en` to each directory name. File names start with `pc` or `mobile`, followed by `-before.png`, `-after.png` or `-diff.png`.
+
+| 폴더 / Directory | 한국어 | English |
+| --- | --- | --- |
+| catalog | 도서관 목록과 진입 버튼 | Directory entry point |
+| dispatch | 맞교환 운송 선택 | Exchange signup |
+| night | 첫 접수 후 다음 추천 | Timetable after the first pickup |
+| conservation | 희귀본 보호 운송 | Rare book challenge |
+| handoff | 출발지의 실제 수거 선택 | Pickup selection at the home branch |
+| practice | 최단 거리 연습 | Shortest route rehearsal |
+| return | 전달과 수거를 나누고 복귀 | Return after separate delivery and pickup |
+| review | 줄일 수 있는 인계 | Extra handoff analysis |
+| exhibition | 책장 배치와 사서 메모 | Shelf puzzle and librarian notes |
+| anthology | 권역별 독자 답장 진행률 | Regional letter collection |
+| theater | 종이극장 소품 수집 | Traveling theater props |
+| studio | 제본할 수 있는 책 | Books available for binding |
+| binding | 제본 순서 힌트 | Stack reversal hint |
+| bound | 제본한 책과 독자 답장 | Completed book and reader reply |
+| album | 첫 엽서와 잠긴 답장 | First postcard and locked reply |
+| postcard | 네 번의 단서 적용 후 | Picture after four hints |
+| postmark | 복원한 빗방울 엽서 | Restored raindrop card |
+| mailroom | 기념품과 지역 사건 | Keepsakes and regional cases |
+| clues | 첫 사건에서 얻은 단서 | Evidence in the first case |
+| register | 발신자 한 명을 적은 기록 | Register with one sender entered |
+
+## 재현 / Reproduction
+
+두 코드 버전의 public 폴더를 각각 로컬 서버로 열고 아래 명령을 사용합니다. 제출 직전에 최신 main과 비교해 변경된 화면을 갱신합니다.
+
+Serve the two public directories locally, then run the command below. Refresh affected comparisons against the latest main before opening the PR.
+
+```sh
+npm run ui:visual -- --before http://127.0.0.1:8100/ --after http://127.0.0.1:8200/ --out /tmp/library-relay-review --scenario design-principle/library-relay.mjs
+```

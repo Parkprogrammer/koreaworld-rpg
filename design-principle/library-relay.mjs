@@ -41,9 +41,17 @@ export async function run({ page, side, url, capture }) {
       await button('다음 접수 추천','Suggest next stop').click();
     }
     await shot('night');
-    if (side === 'after') await button('시간표 나가기','Leave timetable').click();
     if (side === 'after') {
+      await button('시간표 나가기','Leave timetable').click();
+      await button('희귀본 보호 운송','Rare book delivery').click();
+    }
+    await shot('conservation');
+    if (side === 'after') {
+      await button('도전 나가기','Exit challenge').click();
       await dialog.locator('.relay-panel .relay-main').click();
+    }
+    await shot('handoff');
+    if (side === 'after') {
       await button('경로 연습', 'Practice route').click();
       await button('최단 거리로 채우기', 'Finish by distance').click();
     }
@@ -62,13 +70,39 @@ export async function run({ page, side, url, capture }) {
         await page.evaluate(() => window.openLibrary());
         await dialog.locator('.relay-open').click();
       }
+      await button('운송 복기','Review delivery').waitFor();
+    }
+    await shot('return');
+    if (side === 'after') {
       await button('운송 복기', 'Review delivery').click();
       await button('줄일 수 있는 인계 찾기', 'Find an extra handoff').click();
     }
     await shot('review');
     if (side === 'after') {
       await button('복기 종료', 'Exit review').click();
+      await button('전시 배치하기','Arrange exhibit').first().click();
+      await dialog.locator('.shelf-row').waitFor();
+    }
+    await shot('exhibition');
+    if (side === 'after') {
+      await button('운송으로 돌아가기','Return to deliveries').click();
+      await button('독자가 쓴 이야기','Readers’ anthology').click();
+      await dialog.locator('.relay-panel article button').first().waitFor();
+    }
+    await shot('anthology');
+    if (side === 'after') {
+      await button('운송으로 돌아가기','Back to deliveries').click();
+      await button('전국 순회 종이극장','Traveling paper theater').click();
+      await dialog.locator('.paper-collection').first().waitFor();
+    }
+    await shot('theater');
+    if (side === 'after') {
+      await button('운송으로 돌아가기','Back to deliveries').click();
       await button('손제본 공방', 'Bookbinding studio').click();
+      await button('책 제본하기','Bind book').waitFor();
+    }
+    await shot('studio');
+    if (side === 'after') {
       await button('책 제본하기', 'Bind book').click();
       await button('힌트', 'Hint').click();
     }
@@ -83,6 +117,10 @@ export async function run({ page, side, url, capture }) {
     await shot('bound');
     if (side === 'after') {
       await button('독자 엽서첩','Readers’ postcards').click();
+      await button('그림 복원하기','Restore picture').waitFor();
+    }
+    await shot('album');
+    if (side === 'after') {
       await button('그림 복원하기','Restore picture').click();
       for (let step=0;step<4;step++) {
         await button('단서 보기','Get clue').click();
@@ -110,6 +148,9 @@ export async function run({ page, side, url, capture }) {
     await shot('mailroom');
     if (side === 'after') {
       await dialog.locator('.mail-case button').first().click();
+    }
+    await shot('clues');
+    if (side === 'after') {
       await button('도착 기록 작성','Fill in register').click();
       await dialog.locator('.mail-pair select').first().selectOption('1');
     }
