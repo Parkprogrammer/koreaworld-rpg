@@ -204,7 +204,7 @@ st.mode = 'drive'; st.car.speed = 3;
 frame(); await Promise.resolve();
 const mates = [1, 2].map(i => model.parent.getObjectByName('sanitation-mate-' + i));
 for (let i = 0; i < 35; ++i) frame();
-assert.ok(mates.every(a => a.userData.sitting));
+assert.ok(mates.every(a => !a.userData.sitting && a.position.y === .425 && a.position.z < -2.9));
 assert.notEqual(mates[0].position.x, mates[1].position.x);
 assert.ok(!team.crewOutside);
 st.car.speed = 0;
@@ -212,7 +212,7 @@ let together = false, opened = false, peak = 0;
 for (let i = 0; i < 2100; ++i) {
   frame();
   opened ||= door.rotation.y > 1;
-  together ||= mates.every(a => !a.userData.sitting);
+  together ||= mates.every(a => a.position.y < .2 && a.position.z < -3);
   peak = Math.max(peak, curb.held.size);
   if (paid >= 7 && !team.crewOutside) break;
 }
@@ -229,14 +229,28 @@ assert.equal(disposed, 2);
 assert.equal(g.fleet.root.children.length, 1);
 
 curb.setHomes([[0, 1, 11, .1, 31.5, 0, 1]]); tick();
+const repeat = passengerJob();
+repeat.frame(.05); await Promise.resolve();
+let descended = false;
+const rearMate = model.parent.getObjectByName('sanitation-mate-1');
+for (let i = 0; i < 500; i++) {
+  repeat.frame(.05);
+  descended ||= repeat.crewOutside && rearMate.position.y < .1;
+  if (descended && !repeat.crewOutside) break;
+}
+assert.ok(descended && !repeat.crewOutside);
+assert.equal(rearMate.position.y, .425);
+assert.equal(paid, 8);
+repeat.stop();
+curb.setHomes([[0, 1, 11, .1, 32.5, 0, 1]]); tick();
 const cancel = passengerJob();
 cancel.frame(.05); await Promise.resolve();
 for (let i = 0; i < 220 && !curb.held.size; ++i) cancel.frame(.05);
 assert.ok(curb.held.size > 0);
 cancel.stop(); tick();
 assert.equal(curb.held.size, 0);
-assert.equal(disposed, 4);
-assert.equal(paid, 7);
+assert.equal(disposed, 6);
+assert.equal(paid, 8);
 assert.equal(door.rotation.y, 0);
 assert.equal(g.fleet.root.children.length, 1);
 console.log('[PASS] two sanitation passengers, concurrent pickup, shared capacity, boarding and cancellation');

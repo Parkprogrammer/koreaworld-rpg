@@ -16,6 +16,20 @@ export async function hire(id, needed) {
   const stage = await getStage();
   const grip = (o, y, z) => o.hand('R', { point: [-.31, y, z], palm: [-.9, 0, .1],
     fingers: [-.05, .1, 1], pole: [.7, -.8, -.5], hand: 'shaft', via: 'grip' });
+  GESTURES.refuse_rail ??= { name: 'refuse_rail', seconds: 0, ease: .12, run(o, t) {
+    const { side, rise } = o.arg;
+    const sway = Math.sin(3.6 * t + side);
+    o.hips(.014 * sway, -.075 + .012 * sway, -.065, false);
+    o.spine(.14); o.head(-.1);
+    for (const k of [-1, 1]) {
+      const limb = k > 0 ? 'L' : 'R', outer = k === side;
+      // Plant the inside boot first and keep the outside boot low until push-off.
+      const step = Math.sin(Math.PI * rise) * (outer ? -.09 : .22);
+      o.foot(limb, [k * .12, .1 + step, step * .75], null, o.w, [k * .1, .2, 1], true);
+      o.hand(limb, { point: [k * .146, (outer ? 1.44 : 1.27) + .15 * (1 - rise), .34],
+        palm: [k, 0, .1], fingers: [0, .05, 1], pole: [k, -.8, -.6], hand: 'shaft', via: 'grip' });
+    }
+  } };
   GESTURES.refuse_lift ??= { name: 'refuse_lift', seconds: 0, ease: .12, run(o, t) {
     const k = Math.sin(Math.PI * Math.min(1, t / 1.6));
     o.hips(0, -.48 * o.leg * k, -.09 * k); o.spine(.87 * k); o.head(-.22 * k);
@@ -33,12 +47,25 @@ export async function hire(id, needed) {
   });
 }
 
+// Truck-local footboards. Keep the gesture alive across the climb and the ride.
+export const stepBase = side => [side * .94, 0, -3.46];
+export function onStep(j, dt, progress) {
+  if (!j.rail) {
+    j.rail = { side: j.railSide };
+    j.actor.acts.start('refuse_rail', { key: 'collection', arg: j.rail });
+  }
+  const f = j.rail.rise = smooth(Math.max(0, Math.min(1, progress)));
+  j.x = j.railSide * .94; j.y = .425 * f; j.z = mix(-3.46, -2.97, f); j.yaw = 0;
+  j.actor.obj.position.set(j.x, j.y, j.z); j.actor.obj.rotation.y = 0;
+  j.actor.step(dt, 0);
+}
+
 // Moving cradle, striped sill and two hydraulic arms on the 1 t packer.
 // One batch for the moving hardware, one for up to three sacks.
 export function loader(T, scene, source) {
   const root = new T.Group(), pose = new T.Object3D(), tint = new T.Color();
   root.name = 'curbside-loader';
-  const hardware = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshStandardMaterial({ roughness: .55 }), 15);
+  const hardware = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshStandardMaterial({ roughness: .55 }), 25);
   const bags = new T.InstancedMesh(source.geometry, source.material, 4);
   bags.count = hardware.count = 0;
   bags.frustumCulled = hardware.frustumCulled = false;
@@ -54,6 +81,7 @@ export function loader(T, scene, source) {
     bags.setMatrixAt(bags.count, pose.matrix); bags.setColorAt(bags.count++, b.color);
   }
   return {
+    root,
     place(m) { root.position.set(m[4], m[5], m[6]); root.rotation.y = Math.atan2(m[7], m[8]); },
     draw(load, lift, carried, dump, second) {
       hardware.count = bags.count = 0;
@@ -63,6 +91,10 @@ export function loader(T, scene, source) {
       for (const side of [-1, 1]) {
         const x = side * .8;
         box(x, .77 + lift * .115, z, .07, .5 + lift * .23, .09, 0x344449);
+        box(side * .94, .39, -2.82, .46, .07, .7, 0x384547);
+        box(side * .94, .39, -3.17, .46, .055, .018, 0xffbd28);
+        box(side * 1.086, 1.56, -2.63, .036, .85, .036, 0xffbd28);
+        for (const h of [1.15, 1.97]) box(side * .95, h, -2.63, .3, .04, .04, 0x344449);
       }
       load.forEach((b, i) => {
         if (dump == null) return sack(b, slots[i], 1.09, -2.36, .85, i * 2);
@@ -161,12 +193,16 @@ export function ontoTruck(b, t, slot) {
 }
 
 export function createCollection(T, scene, curb, recruit = hire, unseen) {
-  let truck, kit, job, spawn, day, trip, retry = 0, dispatch = 0, check = 0;
+  let truck, kit, rider, job, spawn, day, trip, retry = 0, dispatch = 0, check = 0;
   const load = [], searching = new Map();
   function finish() {
     if (!job) return;
     if (job.held) curb.release(job.target.b, false);
-    job.actor?.dispose();
+    if (rider) {
+      if (!job.rail) job.actor.acts.end('collection');
+      rider.rail = job.rail;
+      onStep(rider, 0, 1);
+    }
     kit.draw(load, 0);
     if (truck.spawnN === spawn && truck.motion[2] <= .6) { truck.motion[2] = 0; truck.sig = 0; }
     job = null;
@@ -174,27 +210,33 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
   function dispose() {
     trip?.dispose(); trip = null; retry = 0;
     if (truck?.way === searching) truck.way = null;
-    finish(); kit?.dispose(); kit = truck = null; load.length = 0;
+    finish(); rider?.actor.dispose(); rider = null; kit?.dispose(); kit = truck = null; load.length = 0;
   }
   function phase(name, action) {
     job.state = name; job.t = 0;
+    job.rail = null;
     job.actor.acts.end('collection');
     if (action) job.actor.acts.start('refuse_' + action, { key: 'collection' });
   }
+  function bind(ag) {
+    truck = ag; spawn = ag.spawnN; day = curb.day;
+    const rig = kit = loader(T, scene, curb.source);
+    kit.place(ag.motion); kit.draw(load, 0);
+    const needed = () => rig === kit;
+    recruit('collection-' + ag.slot, needed).then(actor => {
+      if (!needed()) return actor?.dispose();
+      if (!actor) return dispose();
+      rig.root.add(actor.obj);
+      rider = { actor, railSide: -1 };
+      onStep(rider, 0, 1);
+      if (job) Object.assign(job, rider, { state: 'down', t: 0 });
+    }).catch(() => { if (needed()) dispose(); });
+  }
   function start(ag, target) {
-    if (!truck) {
-      truck = ag; spawn = ag.spawnN; day = curb.day;
-      kit = loader(T, scene, curb.source); kit.place(ag.motion);
-    }
-    kit.draw(load, 0);
-    const j = job = { state: 'wait', target, t: 0, x: -1.28, y: 0, z: 1.26, yaw: Math.PI,
+    if (!truck) bind(ag);
+    job = { ...rider, state: rider ? 'down' : 'wait', target, t: 0,
       origin: { x: ag.motion[4], z: ag.motion[6] } };
     ag.motion[1] = 0; ag.motion[2] = .6; ag.sig = 3;
-    recruit('collection-' + ag.slot, () => j === job).then(actor => {
-      if (j !== job) return actor?.dispose();
-      if (!actor) return finish();
-      scene.add(actor.obj); j.actor = actor; phase('walk'); work(0);
-    }).catch(() => { if (job === j) finish(); });
   }
   function work(dt, player) {
     const j = job, m = truck.motion, a = j.actor, target = j.target, b = target.b;
@@ -215,6 +257,13 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
     }
     const t = j.t;
     switch (j.state) {
+      case 'down':
+        onStep(j, dt, 1 - t / .85);
+        if (t >= .85) phase('approach');
+        return;
+      case 'approach':
+        if (walk(-1.45, 0, -3.46)) phase('walk');
+        break;
       case 'walk': {
         // Stand on the free side of the knot if the owner is still beside
         // it. Keep the same hand offset used by the lift animation.
@@ -255,15 +304,20 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
         if (walk(-1.34, 0, -3.36)) {
           const more = load.length < TRUCK_CAPACITY && nextBag(curb, m, b);
           if (more) { j.target = more; phase('walk'); }
-          else phase('cab');
+          else phase('return');
         }
         break;
-      case 'cab':
-        if (walk(-1.28, 0, 1.26)) return finish();
+      case 'return':
+        if (walk(...stepBase(j.railSide))) phase('up');
+        break;
+      case 'up':
+        onStep(j, dt, t / .85);
+        if (t >= .85) finish();
+        return;
     }
     if (j.held && !carried) carried = inHand(j, b);
-    a.obj.position.set(m[4] + j.x * m[8] + j.z * m[7], m[5] + j.y, m[6] - j.x * m[7] + j.z * m[8]);
-    a.obj.rotation.y = Math.atan2(m[7], m[8]) + j.yaw;
+    a.obj.position.set(j.x, j.y, j.z);
+    a.obj.rotation.y = j.yaw;
     a.step(dt, speed);
     kit.draw(load, lift, carried);
   }
@@ -279,6 +333,7 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
         if (!near(truck, trip || load.length === TRUCK_CAPACITY ? 470 : 72) || spawn !== truck.spawnN || day !== curb.day) return dispose();
         kit.place(truck.motion);
         if (job) return work(dt, p);
+        if (rider) onStep(rider, dt, 1);
         if (trip) {
           if (trip.step(p, dt)) { trip.dispose(); trip = null; retry = 1; }
           return;
@@ -317,9 +372,15 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
       for (const ag of truck ? [truck] : tr.agents) {
         if (ag.kind !== 'garbage' || !near(ag) || (ag.edge.c < 2 && ag.edge !== ag._collectionEdge) || ag.cv || ag.edge.ys || ag.edge.bridge) continue;
         const m = ag.motion;
-        if (m[0] < 8 || ag.edge.L - m[0] < 8 || m[1] > 4 || m[2] > 0) continue;
+        // A dispatched truck can still be approaching at traffic speed.
+        if (!truck && ag.edge === ag._collectionEdge) bind(ag);
+        if (m[0] < 8 || ag.edge.L - m[0] < 8 || m[1] > 4 || m[2] > 0) {
+          if (truck) break;
+          continue;
+        }
         const target = nextBag(curb, m);
         if (target) { start(ag, target); break; }
+        if (truck) break;
       }
     }
   };

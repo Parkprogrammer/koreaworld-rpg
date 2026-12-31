@@ -1,6 +1,6 @@
 // Passenger coordinates follow the fleet model (+z forward, +x driver side).
 import { CABIN, seatSpot } from '../carjack/occupants.js';
-import { hire, inHand, ontoTruck, TRUCK_CAPACITY } from '../traffic-ext/collection.js';
+import { hire, inHand, onStep, stepBase, ontoTruck, TRUCK_CAPACITY } from '../traffic-ext/collection.js';
 
 const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const threshold = [-1.48, 0, 1.14];
@@ -11,7 +11,8 @@ export function createCrew(root, model, curb, cargo, credit, recruit = hire) {
   const cabin = { seats, roofOver: () => () => CABIN.truck_1t.roof };
   const crew = [], assigned = new Set();
   let gone = false, delay = .75, loading, boarding, origin, day;
-  const active = () => crew.some(j => j.state !== 'ride');
+  const onboard = j => j.state === 'ride' || j.state === 'rail';
+  const active = () => crew.some(j => !onboard(j));
   const needed = () => !gone;
   for (let i = 1; i < seats.length; i++) {
     recruit('sanitation-mate-' + i, needed).then(actor => {
@@ -19,9 +20,9 @@ export function createCrew(root, model, curb, cargo, credit, recruit = hire) {
       const seat = seatSpot(cabin, i, false, actor.obj.scale.y);
       actor.obj.name = 'sanitation-mate-' + i;
       root.add(actor.obj);
-      const j = { actor, seat, i, state: 'ride', t: 0 };
+      const j = { actor, seat, i, railSide: i === 1 ? -1 : 1, state: 'rail', t: 0 };
       crew.push(j); crew.sort((a, b) => a.i - b.i);
-      ride(j, 0);
+      onStep(j, 0, 1);
     }).catch(() => {}); // Manual collection remains available without the avatar.
   }
   function ride(j, dt) {
@@ -32,6 +33,7 @@ export function createCrew(root, model, curb, cargo, credit, recruit = hire) {
   }
   function phase(j, state, gesture) {
     j.state = state; j.t = 0;
+    j.rail = null;
     j.actor.acts.end('collection');
     if (gesture) j.actor.acts.start('refuse_' + gesture, { key: 'collection' });
   }
@@ -63,7 +65,8 @@ export function createCrew(root, model, curb, cargo, credit, recruit = hire) {
     assigned.add(b.id); j.bag = b;
     j.side = x > 0 ? 1 : -1;
     j.path = [];
-    if (z < -3.2) j.path.push(corner(-1));
+    if (j.state === 'rail') j.path.push(corner(j.side));
+    else if (z < -3.2) j.path.push(corner(-1));
     else if (j.side > 0) j.path.push(corner(-1), corner(1));
     j.path.push([x - .4 * j.side, y, z - .31 * j.side]);
     return true;
@@ -80,6 +83,11 @@ export function createCrew(root, model, curb, cargo, credit, recruit = hire) {
   }
   function back(j) {
     j.path = [corner(j.side)];
+    if (cargo.length < TRUCK_CAPACITY) {
+      j.path.push(stepBase(j.railSide));
+      phase(j, 'return');
+      return;
+    }
     if (j.side > 0) j.path.push(corner(-1));
     j.path.push(threshold);
     phase(j, 'cab');
@@ -88,6 +96,21 @@ export function createCrew(root, model, curb, cargo, credit, recruit = hire) {
     j.t += dt; j.speed = j.lift = 0; j.carried = null;
     const t = j.t, b = j.bag;
     switch (j.state) {
+      case 'rail': return onStep(j, dt, 1);
+      case 'down':
+        onStep(j, dt, 1 - t / .85);
+        if (t >= .85) {
+          if (b) phase(j, 'walk');
+          else back(j);
+        }
+        return;
+      case 'return':
+        if (walk(j, dt)) phase(j, 'up');
+        break;
+      case 'up':
+        onStep(j, dt, t / .85);
+        if (t >= .85) j.state = 'rail';
+        return;
       case 'ride': return ride(j, dt);
       case 'exit':
       case 'board': {
@@ -131,7 +154,7 @@ export function createCrew(root, model, curb, cargo, credit, recruit = hire) {
           if (curb.held.has(b.id) && cargo.length < TRUCK_CAPACITY) {
             curb.release(b, true); j.held = false; credit(b);
           }
-          drop(j); loading = null; j.side = -1; back(j);
+          drop(j); loading = null; j.side = j.railSide; back(j);
         } else Object.assign(j, ontoTruck(b, t, cargo.length));
         break;
       case 'cab':
@@ -155,14 +178,21 @@ export function createCrew(root, model, curb, cargo, credit, recruit = hire) {
       if (!canStart) delay = .75;
       else if (crew.length && (delay -= dt) <= 0 && !boarding) {
         delay = .35;
-        const j = crew.find(w => w.state === 'ride');
+        const j = crew.find(onboard);
         if (j && assign(j, car)) {
           origin ??= { pos: car.pos.clone(), yaw: car.yaw };
           day = curb.day;
-          boarding = j; phase(j, 'exit');
+          if (j.state === 'rail') { j.state = 'down'; j.t = 0; }
+          else { boarding = j; phase(j, 'exit'); }
         }
       }
       for (const j of crew) work(j, dt);
+      // Transfer runs use the passenger seats, including the idle second rider.
+      if (origin && cargo.length === TRUCK_CAPACITY) {
+        for (const j of crew) if (j.state === 'rail') {
+          j.side = j.railSide; j.state = 'down'; j.t = 0;
+        }
+      }
       if (door) door.rotation.y = boarding ? 1.12 * ease(Math.min(boarding.t, 1.25 - boarding.t) / .28) : 0;
       if (!active()) origin = null;
     },

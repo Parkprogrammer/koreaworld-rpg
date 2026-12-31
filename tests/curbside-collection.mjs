@@ -30,7 +30,7 @@ assert.equal(approach(graph, p, curb, () => false, []), undefined);
 assert.equal(approach(graph, p, curb, () => true, []).e, road);
 let disposed = 0;
 const hire = async () => {
-  const obj = new THREE.Group();
+  const obj = new THREE.Group(); obj.name = 'test-rider';
   return { obj, acts: { start() {}, end() {} }, step() {}, dispose() { obj.removeFromParent(); disposed++; } };
 };
 // A streamed-out truck cannot spawn its worker after an avatar fetch resolves.
@@ -55,17 +55,29 @@ ag.active = false; step(); tick();
 assert.equal(curb.available.size, before);
 assert.equal(disposed, 1);
 ag.active = true;
+ag._collectionEdge = ag.edge; m[1] = 6;
+step(); await Promise.resolve();
+const approaching = scene.getObjectByName('test-rider');
+assert.equal(approaching.position.y, .425);
+assert.equal(m[1], 6);
+m[1] = 2;
 for (let i = 0; i < 900; i++) {
   step(); await Promise.resolve();
   if (route.loaded && !route.state) break;
-  assert.ok(m[2] > 0 && ag.sig === 3);
+  if (route.state) assert.ok(m[2] > 0 && ag.sig === 3);
   if (i % 40 === 0) { g.streamer.committedCount = i; tick(); }
 }
 assert.ok(route.loaded >= 2);
 assert.equal(route.loaded, curb.collected.size);
 assert.equal(m[2], 0);
 assert.equal(curb.held.size, 0);
+const rider = scene.getObjectByName('test-rider');
+assert.equal(rider, approaching);
+assert.equal(rider.position.y, .425);
+const startZ = rider.getWorldPosition(new THREE.Vector3()).z;
 m[6] += 10; step();
+assert.equal(scene.getObjectByName('test-rider'), rider);
+assert.ok(Math.abs(rider.getWorldPosition(new THREE.Vector3()).z - startZ - 10) < 1e-6);
 assert.equal(scene.getObjectByName('curbside-loader').position.z, m[6]);
 g.hour = 23.95; tick();
 assert.equal(curb.available.size, before - route.loaded);
