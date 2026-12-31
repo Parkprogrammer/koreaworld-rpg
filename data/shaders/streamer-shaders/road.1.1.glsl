@@ -590,6 +590,8 @@ if(uSnowAge<0.){
   float near=1.-S(.006,.022,rdFw);
   depth+=grit*.34;
   rdSn=S(.22+.05*near,.46-.05*near,depth)*S(0.,.06,uSnow*rdSn);
+  // Covered paint gives way to the snow on the asphalt below it, so both show the same tracks.
+  // Its own rim breaks into grains, so no line of paint ends as if cut. Too far for grains, only paint swept bare stays.
   if(isWalk<.5 && (rdAsp>=.65 || paint)){
     if(rdDet>1.5 && rdDet<2.5 && vColor.b>=-.39 && vColor.r*30.>=(vColor.g>.5?3.:5.5))rdClear=1.;
     if(rdClear<1. && uPlough[0].w>0.){
@@ -607,8 +609,6 @@ if(uSnowAge<0.){
     }
     rdSn*=1.-rdClear;
   }
-  // Covered paint gives way to the snow on the asphalt below it, so both show the same tracks.
-  // Its own rim breaks into grains, so no line of paint ends as if cut. Too far for grains, only paint swept bare stays.
   if(paint&&rdClear<.95&&rdSn+grit*1.1+(crumb-.5)*.5>mix(.12,.45,near))discard;
   rdGrime=clamp(rdGrime*(.55+.9*lump)*(1.25-.6*rdSn),0.,1.);
   // Feet press the pavement snow flat and grey along the middle.
