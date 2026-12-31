@@ -1,6 +1,6 @@
 # 충남대 주변 거리 / Chungnam National University
 
-대전 유성구의 게임 좌표 x 31300–33119.99, z 131100–133950 구역을 조사했다. 동 이름은 작업 구역을 가리키며 행정 경계와 다르다. 기존 지도의 도로, 지형, 건물 윤곽과 출입구를 유지한다. 별도 온라인 지도에서만 보이는 길은 집계하지 않는다.
+대전 유성구의 게임 좌표 x 31300~33119.99, z 131100~133950 구역을 조사했다. 동 이름은 작업 구역을 가리키며 행정 경계와 다르다. 기존 지도의 도로, 지형, 건물 윤곽과 출입구를 유지한다. 별도 온라인 지도에서만 보이는 길은 집계하지 않는다.
 
 The table counts the shipped regional tiles, including both directions of divided roads when mapped separately. Junctions have at least three incident segments. Buildings exclude 8 small or flagged records. Street names describe working areas within the rectangle, not official districts.
 
