@@ -6,4 +6,15 @@ const ctx={p,scene,T,g,time:0,cover:1,burial:0,fall:1,at:()=>({snow:1,ice:true})
 let stopped,done=false;const a={active:true,kind:'sedan',motion:[0,0,0,0,20,0,0,0,1,0,-.1]};
 g.traffic={agents:[a],dispatch:{call(q){stopped=q.onStop;return {release(){done=true;}};}}};
 const e=rescue(ctx);ctx.time=16;e.update();assert.ok(ctx.stranded(a));stopped();ctx.time=25;e.update();assert.ok(done);assert.ok(!ctx.stranded(a));
+// A service completion alone must not count as a vehicle leaving.
+assert.deepEqual(ctx.rescueStats(),{sent:1,serviced:1,droveOff:0,lost:0,waiting:0,tracking:true});
+a.motion[4]=27;a.motion[1]=3;e.update();
+assert.equal(ctx.rescueStats().droveOff,0);
+a.motion[4]=29;e.update();e.update();
+assert.equal(ctx.rescueStats().droveOff,1);
+assert.equal(ctx.rescueStats().tracking,false);
+a.motion[1]=0;ctx.time=180;e.update();stopped();ctx.time=188;e.update();
+a.spawnN=2;a.motion[4]=60;a.motion[1]=7;e.update();
+assert.equal(ctx.rescueStats().lost,1);
+assert.equal(ctx.rescueStats().droveOff,1);
 console.log('PASS winter-snow-rescue');

@@ -1,6 +1,21 @@
 export function rescue(c){
   const {g}=c;
-  let next=15,job;
+  let next=15,job,watch;
+  // Read-only observations for live play. A released traffic hold is not
+  // evidence of a departure. Follow that exact vehicle through the cooldown.
+  const counts={sent:0,serviced:0,droveOff:0,lost:0,waiting:0};
+  c.rescueStats=()=>({...counts,tracking:!!watch});
+  function observe(){
+    const {a,id,x,z,at}=watch,m=a.motion;
+    if(!a.active||a.spawnN!==id||a.towed||a.skid||a.em||a.sr||!m){
+      counts.lost++;
+    }else if(m[1]>1 && Math.hypot(m[4]-x,m[6]-z)>=8){
+      counts.droveOff++;
+    }else if(c.time-at>=60){
+      counts.waiting++;
+    }else return;
+    watch=null;
+  }
   function clear(){
     if(!job)return;
     const run=job.run;job=null;next=c.time+150;
@@ -8,10 +23,16 @@ export function rescue(c){
   }
   c.stranded=a=>job?.a===a && job.id===a.spawnN;
   return {update(){
+    if(watch)observe();
     if(job){
       const {a,id,arrived,run,start}=job,m=a.motion;
-      if(!a.active||a.spawnN!==id||a.em||a.skid||run?.state==='end'||c.time-start>85||
-        (arrived!=null&&c.time-arrived>7)||Math.hypot(m[4]-c.p.x,m[6]-c.p.z)>160)return clear();
+      if(!a.active||a.spawnN!==id||a.em||a.towed||a.skid||run?.state==='end'||c.time-start>85||
+        Math.hypot(m[4]-c.p.x,m[6]-c.p.z)>160)return clear();
+      if(arrived!=null&&c.time-arrived>7){
+        counts.serviced++;
+        watch={a,id,x:m[4],z:m[6],at:c.time};
+        return clear();
+      }
       if(arrived!=null){
         for(let i=0;i<8;i++)c.fx.add(m[4]+.88*m[8]+i*.08,m[5]+.08,m[6]-.88*m[7],.12,.075,.13,0xa8b5ba);
       }
@@ -30,10 +51,10 @@ export function rescue(c){
       const run=tr.dispatch.call({kind:'tow',x,y,z,along:10,min:7,reach:30,wide:35,
         onStop(){if(job===ticket)ticket.arrived=c.time;}});
       if(run){
-        job=ticket;job.run=run;
+        job=ticket;job.run=run;counts.sent++;
         g.toast?.('눈길에 고립된 차량을 도우러 견인차가 출동합니다.');
       }
       break;
     }
-  },dispose:clear};
+  },dispose(){watch=null;clear();}};
 }

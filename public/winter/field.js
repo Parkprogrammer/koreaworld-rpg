@@ -132,7 +132,8 @@ export function winterField(T,scene,g){
     state.mu=state.ice?.2:state.snow>.35?.4:state.wet>.3?.91:1;
     return state;
   }
-  return {get moist(){return !!ctx.moist;},use,queueSlot:winterQueue,warmStop:(x,z)=>ctx.warmStop(x,z),goods:()=>ctx.goods(),equip:name=>ctx.equip(name),shake:()=>ctx.shake?.(),traction:s=>ctx.traction(s),get depth(){return ctx.cover;},sheltered:ctx.sheltered,at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
+  return {rescueStats:ctx.rescueStats,
+    get moist(){return !!ctx.moist;},use,queueSlot:winterQueue,warmStop:(x,z)=>ctx.warmStop(x,z),goods:()=>ctx.goods(),equip:name=>ctx.equip(name),shake:()=>ctx.shake?.(),traction:s=>ctx.traction(s),get depth(){return ctx.cover;},sheltered:ctx.sheltered,at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
     contact(x,y,z,dx,dz,side,len){
       for(const e of effects)e.contact?.(x,y,z,dx,dz,side,len);
     },
