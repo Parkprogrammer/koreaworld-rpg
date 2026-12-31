@@ -295,6 +295,7 @@ function sailsTo(id, token) {
     case -106327520452740: return /^(?:금오도여천항|금오도|여천항|geumodo)$/.test(token);
     case -120032584573151: return /^(?:청산도도청항|청산도|도청항|cheongsando|제주항|제주|제주도|jeju|jejudo|추자도신양항|추자도|신양항|chujado)$/.test(token);
     case -126272255562383: return /^(?:사량도금평항|사량도|금평항|saryangdo)$/.test(token);
+    case -14907365721725: return /^(?:돌산송도|songdo)$/.test(token);
     case -15714940438173: return /^(?:소매물도|somaemuldo|매물도당금항|매물도|당금항|maemuldo|통영두미도북구|두미도|dumido)$/.test(token);
     case -163449276138391: return /^(?:우도천진항|우도|천진항|udo|cheonjin|우도하우목동항|하우목동항|haumokdong)$/.test(token);
     case -190363349490097: return /^(?:통영욕지도|욕지도|yokjido)$/.test(token);
@@ -303,6 +304,7 @@ function sailsTo(id, token) {
     case -221814092804018: return /^(?:서귀포마라도|마라도|marado)$/.test(token);
     case -232980789931240: return /^(?:장봉도장봉선착장|장봉도|jangbongdo)$/.test(token);
     case -234942513215586: return /^(?:신안도초도|도초도|dochodo|신안홍도|홍도|hongdo|제주항|제주|제주도|jeju|jejudo)$/.test(token);
+    case -248080799136598: return /^(?:월호도|wolhodo)$/.test(token);
     case -251554806788518: return /^(?:포항항|포항|pohang|강릉항|강릉|gangneung)$/.test(token);
     case -254940287392805: return /^(?:조도창유항|조도|창유항|jodo)$/.test(token);
     case -257579803064496: return /^(?:울릉도저동항|울릉도|저동항|ulleungdo|jeodong)$/.test(token);
@@ -315,6 +317,7 @@ function sailsTo(id, token) {
     case -79921364048915: return /^(?:울릉도저동항|울릉도|저동항|ulleungdo|jeodong)$/.test(token);
     case -82960116613909: return /^(?:보령장고도|장고도|janggodo)$/.test(token);
     case -92573977380612: return /^(?:옹진덕적도|덕적도|deokjeokdo)$/.test(token);
+    case -92762546011741: return /^(?:개도여석|개도|여석|gaedo|yeoseok)$/.test(token);
     case 9466851586: return /^(?:동해묵호항|묵호항|mukho)$/.test(token);
     default: return false;
   }

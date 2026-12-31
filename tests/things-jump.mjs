@@ -56,6 +56,35 @@ for (const what of ['집라인', '서핑', '스카이다이빙', '패러글라�
   assert.equal(await goThing(g, '스키, 스노보드', ['용평', 37.6442, 128.6805], o), true); { const r = went.pop(); assert.deepEqual(r.slice(0, 2), ['용평', '스키, 스노보드']); }
   assert.equal(await goThing(g, 'x', ['', 'no-such-place'], o), false); }
 
+// The new market map pins and the existing food counters have separate
+// visit IDs. Landing at either pin must offer the selected counter's action.
+{
+  const { goThing } = await import('../public/ui/things-to-do.js');
+  const [title, , pins] = activities.find(([what]) => what === '시장 먹거리와 구경');
+  for (const [label, market, counter] of [
+    ['광장시장', 'market-gwangjang', 'gwangjang'],
+    ['통인시장', 'market-tongin', 'seochon'],
+  ]) {
+    const pin = pins.find(([name]) => name === label);
+    const map = PLACES.find(p => p.id === market);
+    const pos = { x: 0, z: 0 };
+    const st = { pos, mode: 'walk' };
+    const target = { x: map.x + 8, z: map.z, label: 'counter', r: 1 };
+    const game = {
+      st, ensureSearch: async () => ({ visit(row) { [pos.x, pos.z] = row.slice(3, 5); } }),
+      visit: { get: id => id === counter ? { destination: () => target } : undefined },
+      async teleport(x, z, prepared, options) { pos.x = x; pos.z = z; options.onMove(); },
+    };
+    assert.ok(await goThing(game, title, pin));
+    assert.deepEqual(pos, { x: map.x, z: map.z });
+    const guide = st.activityTrip.select([]);
+    assert.deepEqual(st.activityTrip.waypoint, { x: target.x, z: target.z, kind: 'pin' });
+    await guide.run();
+    const action = { placeId: counter, d: 0, r: 1, label: target.label };
+    assert.equal(st.activityTrip.select([{ ...action, placeId: market }, action]), action);
+  }
+}
+
 // A guide is local to one walk. Its own second move must survive the city
 // scan while landmarks stream, but not a new trip or a change of body.
 {

@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { Matrix4, Vector3 } from 'three';
 import { visit } from './helpers/east-world.mjs';
+import { startRide } from '../public/visit/east/ride.js';
+import { createSwim } from '../public/swim/swim.js';
 import { personDouble } from './helpers/person-double.mjs';
 import { EAST } from '../public/visit/east/list.js';
 import { PLACES } from '../public/visit/places.js';
@@ -138,6 +140,25 @@ assert.ok(w.P.uv(w.pos.x, w.pos.z)[0] < 6, 'set down at the waterline'); assert.
 assert.notEqual(w.G.coverAt(w.pos.x, w.pos.z), 3, 'dismount on dry sand');
 assert.equal(first()?.icon, '🌊', 'immediately in range to paddle back out');
 assert.equal(w.G.st.costume, null, 'returns the suit with the board');
+// Part of the launch strip is already deep enough to swim on the return trip.
+{
+  const { st } = w.G, swim = createSwim({ G: w.G, THREE: w.K.THREE });
+  w.go(...w.P.world(4, 0));
+  assert.ok(st.swim(.05, 0, 0, false) && swim.on && st.swimP.on && Number.isFinite(st.camFloor));
+  const taken = () => true, floor = st.camFloor;
+  st.seat = taken;
+  assert.equal(startRide({ G: () => w.G }, { place() {} }), null);
+  assert.ok(swim.on && st.swimP.on && st.camFloor === floor && st.seat === taken, 'refusing a ride leaves the swimmer in control');
+  st.seat = null;
+  w.offers().find(o => o.icon === '🌊').run();
+  assert.ok(w.P.me && st.seat(.05));
+  assert.equal(swim.on, false, 'the board takes over from swimming');
+  assert.equal(st.swimP, null); assert.equal(st.camFloor, undefined);
+  w.P.ride.stop();
+  w.go(...w.P.world(4, 0));
+  assert.ok(st.swim(.05, 0, 0, false) && swim.on, 'can swim again after leaving the board');
+  swim.dispose();
+}
 // a jump on the map lets go of the board; nothing is rented in the evening
 const uniform = w.G.st.costume = { id: 'job' };
 w.go(...w.P.world(-3, 0)); first().run(); assert.ok(w.P.me); const far = w.pos.x + 900; w.G.st.pos.x = far; w.G.st.seat?.(.05); assert.equal(w.P.me, null); assert.equal(w.G.st.pos.x, far);

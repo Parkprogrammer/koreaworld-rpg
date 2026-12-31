@@ -26,12 +26,12 @@ export function observeVisit(m, p, t) {
   if (!Number.isSafeInteger(x) || !Number.isSafeInteger(z) ||
       !Number.isFinite(start) || !Number.isFinite(end) ||
       !(start <= t && t < end && end - start <= 24)) return;
-  m.visit = { x, z, start, end, leisure: p.stopKind === 'leisure' };
-  // A hello can continue only on the same uninterrupted stop. The marker
-  // lives on the visit, so movement, stale observations and restarts end it.
-  if (previous?.greeting && t - seen <= MAX_AGE && previous.x === x && previous.z === z &&
-      previous.start === start && previous.end === end && previous.leisure === m.visit.leisure)
-    m.visit.greeting = previous.greeting;
+  // Preserve the greeting, time spent comparing jobs and any invitation
+  // only across fresh observations of the exact same stop. None are saved.
+  const leisure = p.stopKind === 'leisure';
+  m.visit = previous && t - seen <= MAX_AGE && previous.x === x && previous.z === z &&
+    previous.start === start && previous.end === end && previous.leisure === leisure
+    ? previous : { x, z, start, end, leisure };
 }
 
 // Preserve the last visit lock separately from the history of exchanges.
@@ -45,10 +45,14 @@ export function readEncounter(id, value) {
   return { peer, at, until };
 }
 
-function available(m, t) {
+export function stillHere(m, t) {
   const v = m.visit;
-  return v && !(t < m.bondsAt) && hasRoom(m, t) && !(m.circle?.at >= v.start) && !comparingJobs(m, t) &&
+  return v && !(t < m.bondsAt) && !(m.circle?.at >= v.start) && !comparingJobs(m, t) &&
     m.observedAt <= t && t - m.observedAt <= MAX_AGE && t < v.end;
+}
+
+function available(m, t) {
+  return stillHere(m, t) && hasRoom(m, t);
 }
 
 export function atStop(m, t) {
