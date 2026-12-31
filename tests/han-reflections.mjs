@@ -59,10 +59,15 @@ function bridgeViews(multi) {
   light.lookAt(-1840, 1, 5370);
   const frustum = new Frustum(), vp = new Matrix4(), p = new Vector3();
   let count = 0, freed = 0;
+  river.nearAt(cam.position.x,cam.position.z);
+  const near = river.group.getObjectByName('han-bridge-near');
+  parts.push(near);
+  let detail = 0;
   for (const m of parts) {
+    const packed = multi && m !== near;
     const g = m.geometry, ix = g.index.array, pos = g.attributes.position;
-    assert.equal(!!m.isBatchedMesh, multi);
-    if (multi) for (const a of [m._matricesTexture, m._indirectTexture]) a.addEventListener('dispose', () => freed++);
+    assert.equal(!!m.isBatchedMesh, packed);
+    if (packed) for (const a of [m._matricesTexture, m._indirectTexture]) a.addEventListener('dispose', () => freed++);
     for (let view = 0; view <= 12; view++) {
       const shadow = view === 12, eye = shadow ? light : cam;
       if (!shadow) cam.rotation.y = view * Math.PI/6;
@@ -83,25 +88,29 @@ function bridgeViews(multi) {
           if (!outside) assert.fail('missing bridge face at '+i+' in view '+view);
         }
       }
-      for (let j = 0; j < (multi ? m._multiDrawCount : 1); j++) {
-        const start = multi ? m._multiDrawStarts[j]/ix.BYTES_PER_ELEMENT : g.drawRange.start;
-        const n = multi ? m._multiDrawCounts[j] : g.drawRange.count;
+      for (let j = 0; j < (packed ? m._multiDrawCount : 1); j++) {
+        const start = packed ? m._multiDrawStarts[j]/ix.BYTES_PER_ELEMENT : g.drawRange.start;
+        const n = packed ? m._multiDrawCounts[j] : g.drawRange.count;
         assert.ok(start >= i && !(start % 6) && !(n % 6) && start+n <= ix.length);
         skip(start);
         i += n;
-        if (!shadow) count += n/3;
+        if (!shadow) {
+          if (m === near) detail += n;
+          else count += n/3;
+        }
       }
       skip(ix.length);
       if (shadow) m.onAfterShadow(renderer, null, cam, light);
       else m.onAfterRender(renderer, scene, cam);
       assert.deepEqual(g.drawRange, { start: 0, count: Infinity });
-      if (multi) {
+      if (packed) {
         assert.equal(m._multiDrawCount, 1);
         assert.equal(m._multiDrawStarts[0], 0);
         assert.equal(m._multiDrawCounts[0], ix.length);
       }
     }
   }
+  assert.ok(detail > 0 && detail < near.geometry.index.count*12*.8, 'offscreen railing spans should be omitted');
   const external = parts[0].onAfterShadow = () => {};
   river.dispose();
   assert.equal(freed, multi ? 4 : 0);
@@ -324,6 +333,44 @@ assert.ok(!('RIVER_MIRROR' in material.defines) && !u.uMirror);
     const {color,position}=mesh.geometry.attributes;
     assert.ok(color.normalized && color.array instanceof Uint8Array);
     assert.equal(color.count,position.count);
+  }
+  // Both lookouts sit on lifts at the south end. The rail is cut
+  // across exactly the walking link, not across the whole lay-by.
+  {
+    const b = HAN_BRIDGE_PROFILES[12], d = b.decks[0];
+    const p = (s,l,h) => {
+      l += offsetAt(b.curve,s);
+      return new Vector3(b.x1+b.ux*s-b.uz*l, deckYAt(d,s)+h, b.z1+b.uz*s+b.ux*l);
+    };
+    const at = s => { const a=p(s,0,2); han.nearAt(a.x,a.z); };
+    // The two Line 4 tracks share a single bed. Two coincident top
+    // faces at the same depth used to fight each other in oblique views.
+    for (const k of [61,370,778,1015]) for (const l of [-2.1,.07,2.4]) {
+      const hits = new Raycaster(p(k,l,1.2),new Vector3(0,-1,0),0,.6).intersectObject(concrete,false);
+      assert.equal(hits.length,1,'one track bed at '+[k,l]);
+      assert.ok(Math.abs(hits[0].point.y-deckYAt(d,k)-.85)<.01);
+    }
+    at(40);
+    const local = near.geometry;
+    for (const [i,e] of [-1,1].entries()) {
+      const {edge,cafe:[s,l]} = d.bays[i];
+      const y = deckYAt(d,s), rim = offsetAt(edge,s);
+      const cast = (mesh,l) => new Raycaster(p(s,e*l,18),new Vector3(0,-1,0),0,26).intersectObject(mesh,false)[0]?.point.y;
+      assert.ok(Math.abs(cast(steel,l+1)-y-10.25)<.02, 'glazed roof');
+      assert.ok(Math.abs(cast(steel,rim+3)-y)<.02, 'walkway floor');
+      assert.ok(Math.abs(cast(concrete,rim-1)-y)<.02, 'pavement');
+      const floor = (i ? 11.6 : 11.98)-y;
+      const door = new Raycaster(p(s+.5,e*(l-7),floor+1),new Vector3(-b.uz*e,0,b.ux*e),0,1.2);
+      assert.ok(door.intersectObject(near,false).length,'ground-level lift door');
+      const rail = k => new Raycaster(p(k,e*(offsetAt(edge,k)-1),.32),new Vector3(-b.uz*e,0,b.ux*e),0,1.2).intersectObject(concrete,false);
+      assert.ok(!rail(s).length && rail(s-3).length && rail(s+3).length);
+    }
+    at(440); assert.equal(near.geometry,local);
+    at(515);
+    const riverOnly = near.geometry;
+    assert.notEqual(riverOnly,local);
+    at(440); assert.equal(near.geometry,riverOnly);
+    at(380); assert.notEqual(near.geometry,riverOnly);
   }
   // Away from the river the extra batch is not drawn. The triangle total stays bounded.
   eye.set(-3661,20,9000);
