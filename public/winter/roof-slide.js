@@ -4,7 +4,7 @@ export function roofSlide(c){
   const {g}=c;
   return {update(dt){
     const f=g.fleet,car=g.st.car;
-    if(!f?.currentSpec||!car?.pos||g.st.mode!=='drive'){id=null;return;}
+    if(!f?.currentSpec||!car?.pos||!Number.isFinite(car.yaw)||g.st.mode!=='drive'){id=null;return;}
     const {width,length}=f.currentSpec;
     const now=Math.max(0,car.speed);
     if(f.currentId!==id){id=f.currentId;v=now;load=c.cover*.55;s=speed=0;}

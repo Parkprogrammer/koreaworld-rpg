@@ -13,8 +13,8 @@ export function banks(c){
     if((next-=dt)<=0){
       next=.24;
       for(const a of g.traffic?.agents||[]){
-        const pl=a.im?.winter?.slots[a.slot],m=a.motion;
-        if(!a.active||!pl||pl.lift>0||!(pl.load>0)||Math.abs(m[1])<.3)continue;
+        const pl=a.im?.winter?.slots?.[a.slot],m=a.motion;
+        if(!a.active||!pl||!m||Math.hypot(m[4]-c.p.x,m[6]-c.p.z)>35||pl.lift>0||!(pl.load>0)||Math.abs(m[1])<.3)continue;
         const x=m[4]+3.76*m[7]-1.62*m[8],z=m[6]+3.76*m[8]+1.62*m[7],prev=last.get(a);
         const d=prev?Math.hypot(x-prev.x,z-prev.z):0;
         if(d<.45&&prev)continue;
