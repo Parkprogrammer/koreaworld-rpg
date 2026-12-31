@@ -635,6 +635,8 @@ if (mkCode > .5 && mkCode < 2.5) {
       // a street that was unloaded comes back in the same group with fresh meshes
       const mesh = m && group.getObjectByProperty('isMesh', true);
       if (!mesh || done.get(group) === mesh) continue;
+      // Gwangjang's roof, gates, stalls and boards are built by public/markets/gwangjang.js: the plain street model is not drawn and gives its memory back
+      if (m[1] === 'gwangjang') { group.traverse(o => { if (o.isMesh) { o.visible = false; o.geometry.dispose(); } }); done.set(group, mesh); continue; }
       if (m[1] === 'mangwon' && !laneReady(MANGWON)) { group.traverse(o => { if (o.isMesh) o.visible = false; }); continue; }
       if (m[1] === 'mangwon') group.traverse(o => { if (o.isMesh) o.visible = false; });
       job = { group, mesh, it: dress(group, m[1]) };
