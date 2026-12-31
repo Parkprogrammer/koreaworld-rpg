@@ -146,6 +146,7 @@ export function hubs(field, api) {
   }
   function closeHall() {
     visit++;
+    api.ui.close?.();
     // A nearby hall stays loaded. Neither an interrupted drop nor an
     // unclaimed suitcase belongs on the belt during the next visit.
     api.view(on).S.bag = null;
@@ -320,6 +321,7 @@ export function hubs(field, api) {
       // must survive both the bridge handoff and the walk to the exit.
       if (back.arrived && st.airTrip && st.airTrip !== back.trip) arrivalOnly = newTrip();
       const J = trip();
+      if (back.arrived || back.missed) api.ui.close?.();
       if (back.arrived) {
         J.arrived = true; J.stage = 3; J.flight = null; aimKey = '';
         if (J.bag === 'sent') {
@@ -411,6 +413,8 @@ export function hubs(field, api) {
     // The one-second grace for a printed pass cannot authorize a bag shipment.
     const cutoff = beltTime === null ? SHUT - 1 : SHUT;
     if (J.flight && !J.arrived && J.stage >= 0 && J.flight.at - (beltTime ?? now()) <= cutoff) {
+      // The pass and any pending seat change both belong to this ticket.
+      api.ui.close?.();
       if (J.stage >= 1) {
         // Domestic departures from a mixed terminal skip passport control
         // even when the departure expires in the security lane.

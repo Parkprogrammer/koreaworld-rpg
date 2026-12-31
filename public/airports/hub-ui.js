@@ -24,13 +24,29 @@ const stripe = ['', ' 0h1v46h-1Z', ' 0h2v46h-2Z', ' 0h3v46h-3Z', ' 0h4v46h-4Z'];
 export function hubUi() {
   let dialog = null, styled = false, lineKey = '', act = null;
   const usable = () => typeof document !== 'undefined' && !!document.body?.append && !!document.head;
+  // A queued close event may belong to the previous boarding pass.
+  // Share the handlers but always act on the dialog that sent the event.
+  function dismiss(e) { e.currentTarget.closest('dialog')?.close(); }
+  function closed(e) {
+    const d = e.currentTarget;
+    d.remove();
+    if (dialog === d) dialog = null;
+  }
+  function backdrop(e) {
+    if (e.target === e.currentTarget) e.currentTarget.close();
+  }
+  function keydown(e) {
+    e.stopPropagation();
+    if (e.code === 'Escape') { e.preventDefault(); e.currentTarget.close(); }
+  }
   function open(cls, title, defer = false) {
     close(); if (!styled) { styled = true; const s = make('style'); s.id = 'hub-css'; s.textContent = CSS; if (!document.getElementById('hub-css')) document.head.append(s); }
     const d = dialog = make('dialog', 'hub-desk ' + cls), head = make('header'), x = make('button', 'x', '×'), body = make('div', 'body'), foot = make('footer');
-    d.setAttribute('aria-label', tr(title)); x.setAttribute('aria-label', tr('닫기')); x.onclick = () => d.close(); head.append(make('h2', '', tr(title)), x); d.append(head, body, foot); document.body.append(d);
-    d.onclose = () => { d.remove(); if (dialog === d) dialog = null; }; d.onclick = e => { if (e.target === d) d.close(); };
-    d.onkeydown = e => { e.stopPropagation(); if (e.code === 'Escape') { e.preventDefault(); d.close(); } };
-    document.exitPointerLock?.(); globalThis.__game?.keys?.clear?.(); card.hide(); lineKey = ''; if (!defer) d.showModal();
+    d.setAttribute('aria-label', tr(title)); x.setAttribute('aria-label', tr('닫기')); x.onclick = dismiss; head.append(make('h2', '', tr(title)), x); d.append(head, body, foot); document.body.append(d);
+    d.onclose = closed;
+    d.onclick = backdrop;
+    d.onkeydown = keydown;
+    document.exitPointerLock?.(); globalThis.__game?.keys?.clear?.(); card.hide(); act = null; lineKey = ''; if (!defer) d.showModal();
     return { d, body, foot };
   }
   function close() { const d = dialog; dialog = null; if (d) { try { d.close(); } catch { /* already shut */ } d.remove(); } }
@@ -75,7 +91,7 @@ export function hubUi() {
     const transferText=transferNotice(J.transfer||f.transfer, en(), now);
     if(transferText) body.append(make('p', '', tr(transferText)));
     body.append(make('p', '', cabinSafetyBriefing('boarding', en()).join(' ')));
-    const go = make('button', 'go', tr('닫기')); go.onclick = () => d.close(); foot.append(go); go.autofocus = true; d.showModal(); go.focus();
+    const go = make('button', 'go', tr('닫기')); go.onclick = dismiss; foot.append(go); go.autofocus = true; d.showModal(); go.focus();
   }
   /** One quiet line under the minimap, or a card with a button when something can be done here. */
   function line({ title, far, wait, act: offer }) {
@@ -84,5 +100,5 @@ export function hubUi() {
     if (offer?.text) card.show({ title: offer.text, line: offer.line || '', button: '시작', onPress: () => { const f = act; act = null; lineKey = ''; card.hide(); f?.run?.(); }, fold: false });
     else card.show({ title, line: offer?.line || text, fold: true });
   }
-  return { checkIn, pass, line, close, get open() { return !!dialog; }, hide() { if (lineKey) { lineKey = ''; card.hide(); } }, dispose() { close(); this.hide(); } };
+  return { checkIn, pass, line, close, get open() { return !!dialog; }, hide() { act = null; if (lineKey) { lineKey = ''; card.hide(); } }, dispose() { close(); this.hide(); } };
 }

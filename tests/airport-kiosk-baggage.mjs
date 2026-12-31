@@ -253,4 +253,27 @@ for (const left of [SHUT + .001, SHUT, SHUT - .5]) {
   now = flight.at + 1;
   tick();
 }
+// A pass can stay open during a clock jump. The old modal must not
+// cover the rebooking prompt or follow the passenger out of the hall.
+let closes = 0;
+ui.close = () => { ui.open = false; closes++; };
+choose(0, 'hand', '15A');
+ui.open = true;
+now = walker.trip.flight.at - SHUT + .99;
+tick();
+assert.equal(ui.open, true, 'keep the pass until the grace period ends');
+now = walker.trip.flight.at - SHUT + 1;
+tick();
+assert.equal(walker.trip.flight, null);
+assert.equal(ui.open, false, 'close the expired boarding pass');
+assert.equal(closes, 1);
+tick();
+assert.equal(closes, 1);
+choose(0, 'hand', '16A');
+const unused = walker.trip.flight;
+ui.open = true;
+walker.leave();
+assert.equal(ui.open, false, 'no modal after leaving the terminal');
+reenter();
+assert.equal(walker.trip.flight, unused, 'closing the dialog does not revoke a usable ticket');
 console.log('[PASS] Domestic kiosk changes preserve checked luggage and reject delayed actions');
