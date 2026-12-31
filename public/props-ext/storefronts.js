@@ -15,7 +15,7 @@ import { STREETS } from './street-areas-list.js';
 import { dropTurn, nextTurn } from '../lib/build-turn.js';
 
 // Districts with fronts: their data files, the box round them [x0, x1, z0, z1] in metres and the 500 m tiles they touch. Only the files of the district
-//   the player is in are fetched. Another district is one more line here (at least 400 m from the others) and its areas in fronts.mjs.
+//   the player is near are fetched. Disjoint districts within 400 m share a group so both sides of a street can be visible.
 export const DISTRICTS = [
   { files: ['sharosu', 'station-back', 'gwanak-west', 'north', 'nakseongdae'], box: [-2760, -1480, 9120, 9960], tiles: [-6, -3, 18, 19] },
   { files: ['hongdae-red-road', 'hongdae-station', 'hongdae-club'], box: [-5300, -4400, 850, 2250], tiles: [-11, -9, 1, 4] },
@@ -43,7 +43,8 @@ export const DISTRICTS = [
   { place: 'paldal', files: ['paldal-tongdak'], box: [3400, 3660, 31700, 31960], tiles: [6, 7, 63, 63] }, // 수원팔달문통닭거리
   { place: 'sanbon', files: ['sanbon-rodeo'], box: [-4060, -4010, 22932, 22978], tiles: [-9, -9, 45, 45] }, // 군포산본로데오거리
   { files: ['ingye-nahye'], box: [4770, 5140, 33435, 33750], tiles: [9, 10, 66, 67] }, // 나혜석거리
-  { place: 'eunhaeng', files: ['eunhaeng-skyroad'], box: [39520, 39890, 137180, 137575], tiles: [79, 79, 274, 275] }, // eunhaeng, Daejeon
+  { place: 'daeheung', group: 'daejeon-centre', files: ['daeheung-culture'], box: [39285, 39495, 137510, 137685], tiles: [78, 78, 275, 275] }, // Daeheung-dong, Daejeon
+  { place: 'eunhaeng', group: 'daejeon-centre', files: ['eunhaeng-skyroad'], box: [39520, 39890, 137180, 137575], tiles: [79, 79, 274, 275] }, // eunhaeng, Daejeon
   { place: 'dunsan', files: ['dunsan-timeworld'], box: [35000, 35390, 134535, 134930], tiles: [70, 70, 269, 269] }, // dunsan, Daejeon
 ];
 // A local module may cover just one lane. Do not reserve the entire surrounding
@@ -70,9 +71,23 @@ export const FILES = [...DISTRICTS.flatMap(d => d.files), ...Object.keys(STREETS
 const PAD = 120, inTiles = (t, e) => e.tx >= t[0] && e.tx <= t[1] && e.tz >= t[2] && e.tz <= t[3];
 /** What the player is near: files to have, and the tiles they touch */
 export function around(x, z, streets = STREETS) {
-  const d = AREAS.findLast(({ files, box: b, pad = PAD }) => files && x > b[0] - pad && x < b[1] + pad && z > b[2] - pad && z < b[3] + pad), near = streetsNear(x, z, PAD, streets);
+  const close = ({ files, box: b, pad = PAD }) => files && x > b[0] - pad && x < b[1] + pad && z > b[2] - pad && z < b[3] + pad;
+  const d = AREAS.findLast(close), near = streetsNear(x, z, PAD, streets);
+  // Preserve priority for nested districts (Myeongdong inside Jongno).
+  const files = d ? [...d.files] : [], tiles = d ? [d.tiles] : [];
+  if (d?.group) for (const other of DISTRICTS) {
+    if (other !== d && other.group === d.group && close(other)) {
+      files.push(...other.files);
+      tiles.push(other.tiles);
+    }
+  }
   // two metres more: the building of a wall at the edge of a tile may belong to the next one
-  return { files: [...d ? d.files : [], ...near], tiles: [...d ? [d.tiles] : [], ...near.map(k => { const b = streets[k]; return [b[0] - 2, b[1] + 2, b[2] - 2, b[3] + 2].map(v => Math.floor(v / 500)); })] };
+  for (const k of near) {
+    const b = streets[k];
+    files.push(k);
+    tiles.push([b[0] - 2, b[1] + 2, b[2] - 2, b[3] + 2].map(v => Math.floor(v / 500)));
+  }
+  return { files, tiles };
 }
 export const RANGE = 95, NEAR = 34, MID = 62, STEP = 7, LIMIT = 19500, LOW = 9000;
 const cell = x => Math.round(x / 4);
