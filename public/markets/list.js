@@ -12,6 +12,7 @@ export const MARKETS = [
   ['market-majang', 37.56956, 127.03999, 380, () => import('./majang.js')], // Majang meat market
   ['market-jungbu', 37.56668, 127.00038, 390, () => import('./jungbu.js')], // Jungbu dried fish and Bangsan markets
   ['market-dongdaemun', 37.57083, 127.01087, 540, () => import('./dongdaemun.js')], // Dongdaemun fabric market, toy street, shoe market
+  ['market-kkangtong', 35.10203583, 129.02710096, 125, () => import('./kkangtong.js')],
   ['market-garak', 37.49169, 127.11060, 770, () => import('./garak.js')], // Garak wholesale market
   ['market-yeongcheon', 37.57042, 126.96157, 270, () => import('./yeongcheon.js')], // Yeongcheon
   ['market-yeongdeungpo', 37.52017, 126.90728, 280, () => import('./yeongdeungpo.js')], // Yeongdeungpo
