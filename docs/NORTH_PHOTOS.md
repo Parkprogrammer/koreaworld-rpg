@@ -1479,6 +1479,15 @@ The veranda, windows, garden walls, gates and drying produce take their cues fro
 
 [Two views from the court](https://koryogroup.com/travel-guide/volleyball-with-north-koreans-chilbosan-north-korea-travel-guide) show pines lining a dirt pitch, a net on blue posts and a mix of everyday clothes and sportswear. The [village plan](#chilbo-courts) helped place the court. Trees, seating, flasks, line and net dimensions, outfits, movements, team size and hours are interpretations for the game.
 
+<a id="taechon-avenue"></a>
+### 태천읍 중심거리 / Taechon Avenue
+
+[2020년 5월 태천군 사진](https://www.news1.kr/nk/society/3943234)에서 연분홍, 연두, 하늘색의 낮은 건물과 짙은 색 띠, 나무 밑동의 흰 칠, 낮은 철책과 흰 기둥, 잎이 나기 전의 분홍 꽃통, 둥근 등과 붉은 세로 간판을 참고했다. 사진 한 장으로 촬영 지점과 점포를 특정할 수 없다. [읍 중심](https://www.openstreetmap.org/node/2246306887)에서 남쪽으로 내려가는 [도로](https://www.openstreetmap.org/way/223509159)의 건물 네 동을 골랐다. 가게와 나무 자리, 난간 색, 글씨, 층수와 뒤쪽 모습은 추정했다.
+
+The camera stands on the footpath near 39.917025 N, 125.495839 E. The street direction and its connection to the roundabout were checked against modified Copernicus Sentinel-2 L2A imagery, tile 51TYE, 29 May 2025, 11 September and 28 October 2026. At 10 m these images cannot establish individual shopfronts, trees or pavement widths. The four mapped lots keep their wall contacts. The rectangular elevations approximate the small changes in bearing along each lot.
+
+The arrangements of bottles on shelves and formal dresses draw on [a shop along the Kaesong highway](https://www.flickr.com/photos/mytripsmypics/26018961958/) and [a shop interior](https://www.flickr.com/photos/baronreznik/24614028656/). 이 두 장은 다른 지역의 참고 사진이다. 유리창과 직물 무늬, 꽃과 간판은 직접 그렸다. 사진이나 위성 영상을 게임에 포함하지 않는다.
+
 <a id="kowon-shops"></a>
 ### 고원역 서쪽 상점거리 / Shops west of Kowon station
 

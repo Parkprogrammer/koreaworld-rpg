@@ -1157,6 +1157,12 @@ The beds are bare in winter. Vegetables appear in spring and sunflowers follow i
 
 Face the **Haechilbo homestay village** sign and take the lane to the left. The benches with the drinks flasks overlook the court. In the game two teams of four play from 9 am to 5 pm outside winter, weather permitting. The system setting for reduced motion holds the players and ball still.
 
+### 태천읍 중심거리 / Taechon Avenue
+
+**태천읍 중심거리**를 검색하면 평안북도 태천읍 보도에서 출발한다. 피복상점 진렬창에는 꽃무늬 치마와 저고리 두 벌을 걸었다. 철책이 끊긴 곳으로 길을 건너면 자전거수리와 남새 간판이 보인다. 봄에는 잎이 나기 전의 가지와 분홍 꽃통이 함께 보이고 가을에는 가로수가 노랗게 변한다. 밤에는 둥근 가로등과 점포 간판에 불이 들어온다.
+
+Search for **Taechon Avenue**. Eight shop steps meet two footpaths, each with its own slope. The shop windows are exterior displays. The lettering, trades, facade details and planting are [estimates from photographs](NORTH_PHOTOS.md#taechon-avenue). They add no transactions, residents or jobs to the southern simulation.
+
 ### 고원읍 고원상점거리 (위치 추정) / Kowon shop street (approximate location)
 
 **고원읍 고원상점거리**에서 길가의 흰 밑동을 따라가면 옥색 벽에 팔각 창이 다섯 개 난 상점이 보인다. 양쪽으로 경사로가 있는 계단을 오르면 금색 글씨로 쓴 고원상점 간판이 있다. 서쪽 기둥 아래에는 국수집과 리발소가 있고 역 쪽으로 걸으면 새 장식을 올린 매대가 나온다.
