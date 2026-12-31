@@ -15,6 +15,7 @@ import { eastFronts } from '../scripts/snu-station/east-fronts.mjs';
 import { northFronts } from '../scripts/snu-station/north-fronts.mjs';
 import { cornerFronts } from '../scripts/snu-station/corner-fronts.mjs';
 import { sanbonFronts } from '../scripts/sanbon/upper-fronts.mjs';
+import { pyeongchonFronts } from '../scripts/pyeongchon/upper-fronts.mjs';
 import { nakwonFronts } from '../scripts/jongno/nakwon-fronts.mjs';
 import { avenueFronts } from '../scripts/jongno/avenue-fronts.mjs';
 import { moranFronts } from '../scripts/moran/upper-fronts.mjs';
@@ -288,6 +289,7 @@ export const WORKER_TABLES = [GLASS, SIGN, WALL, ROOF, ROAD_COL, ROAD_Y, SIDE, C
   ...northFronts,
   ...cornerFronts,
   ...sanbonFronts,
+  ...pyeongchonFronts,
   ...nakwonFronts,
   ...avenueFronts,
   ...moranFronts,
