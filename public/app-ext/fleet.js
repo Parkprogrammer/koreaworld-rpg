@@ -551,6 +551,10 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     if (st.mode !== 'drive') { c.vy = 0; c.pos.y -= 5000; } // 견인된 차와 같은 자리(carjack.js tow). 다시 부르면 새로 온다
   }
 
+  function warnGrip(c,gk) {
+    if(gk>=.5)c._gw=0;
+    if (gk < .5 && c._gw !== gk && abs(c.speed) > 3) { c._gw = gk; onToast?.(GRIP_MSG[gk <= GRIP.ice ? 'ice' : 'snow']); }
+  }
   function updateGroundVehicle(dt, keys, velVec) {
     const c = st.car, spec = FleetSpecs[currentId]; c.nitro ??= 1;
     if (c.raceLock) c.kickX = c.kickZ = c.spin = 0;
@@ -565,7 +569,9 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     const ai = c.ai, gk = roadGrip(undefined, coll, c.pos), hp = c.hp ?? 100, two = spec.kind === 'moto';
     // 상한 차: 내구도 70부터 엔진 힘이 줄고(0에서 절반), 앞을 박아 휜 바퀴는 한쪽으로 끈다. 고치면 돌아온다(크기는 추정)
     const weak = 1 - .5 * clamp((70 - hp) / 70, 0, 1); if (hp >= 100) { c.bent = 0; c.flat = null; }
-    if (gk < .5 && c._gw !== gk && abs(c.speed) > 3) { c._gw = gk; onToast?.(GRIP_MSG[gk <= GRIP.ice ? 'ice' : 'snow']); }
+    const surface=globalThis.__game?.weather?.winter?.at(c.pos.x,c.pos.y,c.pos.z);
+    const grip=surface?.mu??gk;
+    warnGrip(c,grip);
     c.vid = currentId; const fuelOn = !parked && !c.raceMode && !c.raceLock && !NO_FUEL.has(currentId); if (fuelOn) fuelSlot(c);
     const evOn = c.ev = !c.raceMode && !c.raceLock && EV.has(currentId); if (evOn && c._bid !== currentId) { const keep = c._bid == null && Number.isFinite(c.batt); if (c._bid && Number.isFinite(c.batt)) battSaveBy(c._bid, c.batt); c._bid = currentId; c.cap = capOf(currentId); c.maxKW = BATT_BY[currentId]?.[2] ?? 0; c.batt = keep ? min(c.cap, c.batt) : battLoadBy(currentId); }
     // 자동 주행(traffic autopilot): 조향,가속,제동을 아날로그 값으로 넣는다. 방향키를 누르면 즉시 수동으로 돌아간다.
@@ -589,8 +595,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     revT = brk && c.speed < .5 ? revT + dt : 0;
     const rev = brk && c.speed < .5 && revT > .1 && !(touch?.brake && !touch.reverse);
     Object.assign(I, { auto: false, pull: (c.bent || 0) + soft.pull, acc: back ? 0 : acc, brk: back ? acc : rev ? 0 : brk, rev: rev ? brk : 0, steer: clamp(steerIn, -1, 1), hand, boost, slope, mu: gk * land.mu * soft.mu, roll: land.roll + soft.roll, wrecked: !!c.wrecked, air: !!c.impactAir || !!c.vy, vmax, race: c.raceMode, weak });
-    const surface=globalThis.__game?.weather?.winter?.at(c.pos.x,c.pos.y,c.pos.z);
-    if(surface)I.mu=surface.mu*land.mu*soft.mu;
+    I.mu=grip*land.mu*soft.mu;
     if (c.ai) follow(I, c, spec);
     const { vx, vz } = D3.step(c, spec, I, dt);
     const spd = abs(c.speed); c.pos.x += vx * dt; c.pos.z += vz * dt;
