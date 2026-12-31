@@ -45,11 +45,13 @@ import { pipes } from './pipes.js';
 import { awning } from './awning.js';
 import { coat } from './coat.js';
 import { help } from './help.js';
+import { families } from './families.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   ctx.controls=new Map();ctx.people=[];
   const effects = [
+    families(ctx),
     help(ctx),
     coat(ctx),
     awning(ctx),
