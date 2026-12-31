@@ -118,6 +118,28 @@ function binGeometry(THREE) {
 
 export function createNightTrash({ THREE }, scene) {
   const G = () => globalThis.__game, shops = new Map(), meshes = {}, o3 = new THREE.Object3D(), col = new THREE.Color();
+  // Stable across instance reordering and chunk revisits. Only a completed
+  // handoff removes a bag for the night. An interrupted lift restores it.
+  const curb = scene.userData.curbBags = {
+    available: new Map(), collected: new Set(), held: new Set(),
+    homes: [],
+    setHomes(rows) {
+      if (rows.length || this.homes.length) key = '';
+      this.homes = rows;
+    },
+    take(b) {
+      if (this.available.get(b.id) !== b) return false;
+      this.held.add(b.id); this.available.delete(b.id);
+      meshes.bag.setMatrixAt(b.index, o3.matrix.makeScale(0, 0, 0));
+      meshes.bag.instanceMatrix.needsUpdate = true;
+      return true;
+    },
+    release(b, loaded) {
+      if (!this.held.delete(b.id)) return;
+      if (loaded) this.collected.add(b.id);
+      else key = '';
+    }
+  };
   let key = '', dead = 0, built = false, print = null;
   const mk = (name, geo, rough, mat = new THREE.MeshStandardMaterial({ roughness: rough, metalness: 0 })) => {
     const m = new THREE.InstancedMesh(geo, streetLit(mat), MAX[name]);
@@ -128,6 +150,7 @@ export function createNightTrash({ THREE }, scene) {
     if (built) return;
     built = true;
     meshes.bag = mk('bag', bagGeometry(THREE), .42, bagMaterial(THREE, print = printTexture(THREE)));
+    curb.source = meshes.bag;
     meshes.box = mk('box', boxGeometry(THREE), .9);
     meshes.bin = mk('bin', binGeometry(THREE), .55);
   };
@@ -152,6 +175,19 @@ export function createNightTrash({ THREE }, scene) {
     const g = G(), coll = g?.streamer?.collider;
     if (!coll?.sidewalkAt) return false;
     const day = nightOf(dayNo(), h), piles = [], n = { bag: 0, box: 0, bin: 0 };
+    curb.available.clear();
+    if (day !== curb.day) { curb.day = day; curb.collected.clear(); curb.held.clear(); }
+    function write(name, x, y, z, yaw, s, sy, rgb, id) {
+      const m = meshes[name], index = n[name];
+      if (index >= MAX[name] || (id && (curb.collected.has(id) || curb.held.has(id)))) return;
+      o3.position.set(x, y, z); o3.rotation.set(0, yaw, 0); o3.scale.set(s, sy, s); o3.updateMatrix();
+      m.setMatrixAt(index, o3.matrix); m.setColorAt(index, col.setRGB(...rgb));
+      if (id) curb.available.set(id, { id, index, x, y, z, s, sy, color: col.clone() });
+      n[name]++;
+    }
+    for (const [, tint, x, y, z, yaw, s] of curb.homes) {
+      write('bag', x, y - .005, z, yaw, s, s, tint ? [.55, .61, .68] : [.87, .85, .8], day + '/home/' + x + '/' + z);
+    }
     let cold = false;
     const tx0 = Math.floor((px - R) / 500), tx1 = Math.floor((px + R) / 500), tz0 = Math.floor((pz - R) / 500), tz1 = Math.floor((pz + R) / 500);
     for (let tx = tx0; tx <= tx1; tx++) for (let tz = tz0; tz <= tz1; tz++) {
@@ -166,18 +202,15 @@ export function createNightTrash({ THREE }, scene) {
         if (!at || piles.some(q => (q[0] - at[0]) ** 2 + (q[2] - at[2]) ** 2 < 2.56)) continue;
         piles.push(at);
         const { bags, box, bin } = pileOf(cat, seed), yaw = hash(seed, 5) * 6.2832, c = Math.cos(yaw), si = Math.sin(yaw);
-        const put = (name, dx, dz, sc, sy, rot, rgb) => {
-          const m = meshes[name];
-          if (n[name] >= MAX[name]) return;
+        const put = (name, dx, dz, sc, sy, rot, rgb, id) => {
           const x2 = at[0] + dx * c - dz * si, z2 = at[2] + dx * si + dz * c, y = coll.sidewalkAt(x2, z2);
-          o3.position.set(x2, (y > -1e8 ? y : at[1]) - .01, z2); o3.rotation.set(0, yaw + rot, 0); o3.scale.set(sc, sc * sy, sc); o3.updateMatrix();
-          m.setMatrixAt(n[name], o3.matrix); m.setColorAt(n[name], col.setRGB(...rgb)); n[name]++;
+          write(name, x2, (y > -1e8 ? y : at[1]) - .01, z2, yaw + rot, sc, sc * sy, rgb, id);
         };
         bags.forEach(([dx, dz, sc, clear], i) => {
           const t = hash(seed, 40 + i);
           // volume-rate bags: off-white to pale tint; recycling: clear, blue-grey from what is inside
           const rgb = clear ? [.5 + .1 * t, .56 + .1 * t, .62 + .08 * t] : [.82 + .1 * t, .8 + .1 * t, .74 + .12 * (1 - t)];
-          put('bag', dx, dz, sc, .85 + .3 * hash(seed, 50 + i), t * 6, rgb);
+          put('bag', dx, dz, sc, .85 + .3 * hash(seed, 50 + i), t * 6, rgb, day + '/' + x + '/' + z + '/' + i);
         });
         if (box) put('box', 0, -.55, 1, 1, .2 * hash(seed, 61), [.48, .36, .23]);
         if (bin) put('bin', .55, -.2, 1, 1, hash(seed, 62) * 6, hash(seed, 63) < .5 ? [.85, .62, .12] : [.28, .45, .32]);
@@ -197,8 +230,8 @@ export function createNightTrash({ THREE }, scene) {
     if (!P) return;
     const h = hourNow();
     // by day nothing is out: skip all work (the first evening tick builds the meshes)
-    if (h >= 6 && h < 19.9) { if (key !== 'day') { key = 'day'; for (const m of Object.values(meshes)) m.removeFromParent(); } return; }
-    const k = Math.round(P.x / 60) + ',' + Math.round(P.z / 60) + ',' + Math.round(h * 10) + ',' + (g.streamer?.committedCount >> 3);
+    if (h >= 6 && h < 18) { if (key !== 'day') { key = 'day'; curb.available.clear(); curb.route?.dispose(); for (const m of Object.values(meshes)) m.removeFromParent(); } return; }
+    const k = nightOf(dayNo(), h) + ',' + Math.round(P.x / 60) + ',' + Math.round(P.z / 60) + ',' + Math.round(h * 10) + ',' + (g.streamer?.committedCount >> 3);
     if (k === key) return;
     key = k;
     ensure();
@@ -207,6 +240,7 @@ export function createNightTrash({ THREE }, scene) {
   return {
     update() {},
     dispose() {
+      curb.route?.dispose(); delete scene.userData.curbBags;
       dead = 1; clearInterval(tick);
       for (const m of Object.values(meshes)) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
       print?.dispose();
