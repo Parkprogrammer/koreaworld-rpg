@@ -37,12 +37,12 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
 
       // met by the player (public/interact/contact.js): pushed aside, off the feet, or taking the hand that helps up
       const met = c.shv; if (met && !met.fall) { const a = keep('met', 'bumped', null, { arg: met }); if (a && a.hit !== met) { a.hit = met; a.t = 0; } }
-      if (c.kdT > 0 && met?.fall) { keep('down', 'tumble', 'both', { arg: met }); if (met.held && met.k > .2) keep('up', 'hand_up', null, { side: 'R', arg: { point: near(met.held()), held: true, k: Math.min(1, met.k * 2) } }); }
+      if (c.kdT > 0 && met?.fall) keep('down', 'tumble', 'both', { arg: met });
       else if (c.kdT > 0) { if (c.kdT > 1) keep('down', c.fell?.bed ? 'on_stretcher' : 'knocked_down', 'both'); }
       else {
         // At a table the spoon and the cup lie on it already: whoever eats lifts exactly those. street.js moves them with the hand.
         const s = c.spoon, cup = c.cup, k = 1 / (c._size || 1);
-        if (s?.place) { if (s.weight > 0) { const side = s.side > 0 ? 'L' : 'R'; keep('spoon', 'spoon', 'both', { side, arg: { tip: near(s), dir: s.rest, lift: s.lift, weight: s.weight } }); } }
+        if (s?.place) { if (s.weight > 0) { const side = s.side > 0 ? 'L' : 'R'; keep('spoon', 'spoon', 'both', { side, arg: { tip: near(s), dir: s.rest, lift: s.lift, weight: s.weight, home: s.home } }); } }
         else if (cup) keep('drink', 'drink', cup.side, { arg: { p: near(cup), lift: cup.lift, near: cup.near } });
         // work in a shop
         if (c.task === 'tray') keep('work', 'carry_tray', 'both'); else if (c.task === 'serve') keep('work', 'give', 'both', { side: 'R' });
@@ -121,7 +121,7 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
           // Keep one prop between bites, including the last few frames
           // of each loop. A mask leaves it down by the waist.
           const a = keep('snack', 'snack', 'R');
-          if (a) { a.seconds = Infinity; a.t = habits.masked ? 0 : c.snack % a.g.seconds; }
+          if (a) { a.seconds = Infinity; a.t = habits.masked ? 0 : (c.st?.sharedMeal?.foodTime ?? c.snack) % a.g.seconds; }
         }
         // A gesture somebody else asks for by name (npc/street-scenes.js): a.act = { name, hold, two, side, need, arg }. A new object
         // is a new request; `hold` keeps it up until a.act changes, `two` says that it takes both hands.
