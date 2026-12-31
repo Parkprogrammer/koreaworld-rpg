@@ -789,6 +789,7 @@ const owners = [
   [/^public\/(?:interact\/(?:hands|contact|city-interact)|people\/contact-moves)\.js$|^public\/data\/city-interact\.json$/, ['hands-contact', 'indoor-seats']],
   [/^public\/(?:npc\/(?:bridge-walks|crosswalk|regional-crowd|npc-sim)|carjack\/street-traffic|lib\/road-structures)\.js$|^public\/data\/road-structures\.bin$/, ['bridge-walks']],          // citizens over footbridges
   [/^(?:public\/traffic-ext\/(?:signal-plan|signal-split|regional)|src\/traffic\/(?:signals|index|road-graph))\.js$/, ['signal-plan', 'signal-split', 'signal-plan-regional', 'signal-countdown', 'traffic-signals']],
+  [/^(?:public\/(?:jobs\/snow|traffic-ext\/night-services)|src\/snow-crew)\.js$/, ['snow-job']],
   [/^public\/(?:jobs\/(?:sanitation|sanitation-crew|sanitation-rider|refuse-depot)|home\/home|interact\/(?:player-trash|loose)|props-ext\/night-trash|traffic-ext\/collection)\.js$/, ['player-trash']],
   [/^public\/(?:traffic-ext\/(?:collection|refuse-trip|night-services)|jobs\/refuse-depot|carjack\/street-traffic|props-ext\/night-trash)\.js$/, ['curbside-collection', 'night-trash']],
   [/^public\/carjack\/street-traffic\.js$/, ['traffic-uturn-standoff', 'turn-round']],
