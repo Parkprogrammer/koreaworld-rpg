@@ -2229,6 +2229,9 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/kerb-line.js') {
     // Fences stop at the same crossings that the walkers use.
     assert.deepEqual(imps, ['../npc/crosswalk.js']);
+  } else if (f === 'public/app-ext/rooftops.js') {
+    // The foot probe and the climb animation share the same measured seats and rims.
+    assert.deepEqual(imps, ['../carjack/street-tops.js']);
   } else if (f === 'public/app-ext/plaza-ground.js') {
     // The packs of the surveyed toll plazas and rest areas have one reader each, beside what draws them.
     assert.deepEqual(imps, ['../traffic-ext/toll-gates/load.js', '../traffic-ext/toll-gates/surface.js', '../traffic-ext/toll-gates/codec.js', '../props/rest-survey/store.js']);

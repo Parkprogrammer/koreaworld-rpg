@@ -5,6 +5,8 @@ import { axes, fmt, ldJ, svJ as svS } from './streamer.js';
 import { setThrust } from './suit.js';
 import { Mn, Mx, Ma, Mr, Mh, Ms, Mc, Mat, PI } from './player-math.js';
 
+const STEP = .26; // ordinary step, up to the handhold threshold in carjack/street-tops.js
+
 export function createWalking(
   [coll, st, fleet, env, keys, velVec],
   [heightAt, surfaceAt, clampW, getPerson, toLL, toast, onVista],
@@ -70,7 +72,8 @@ export function createWalking(
     if (fleet.paraOpen) {
       const y0 = P.y;
       if (fleet.updateParachuteMotion(person, keys, dt, velVec)) {
-        const roof = coll.roofAt(P.x, P.z, y0), road = coll.roadAt(P.x, P.z, y0 + .6), top = Mx(roof, road);
+        const roof = coll.roofAt(P.x, P.z, y0), road = coll.roadAt(P.x, P.z, y0 + .6);
+        const top = Mx(roof, road, coll.footingAt?.(P, heightAt(P.x, P.z), y0) ?? -Infinity);
         if (top > -Infinity && P.y <= top) {
           P.y = top; st.vy = 0; st.onGround = true; fleet.stowParachute(true); person.position.copy(P);
           if (top === roof) recordRoofLanding(roof, heightAt(P.x, P.z));
@@ -107,32 +110,35 @@ export function createWalking(
     const floor=coll.airport?.walk(P,oldX,oldZ,st,toast,dt)??hallStep(P,oldX,oldZ,dt,st,heightAt)??coll.lobbies?.walk(P,oldX,oldZ,dt,st,heightAt,toast)??coll.yard?.walk(P,oldX,oldZ);
     if(floor!=null)P.y=floor;
     else {
-      // A bicycle sprint can cover 52.5 cm in a web frame, past the
-      // centre of a thin rail. Keep each push within the rider radius.
-      const radius = .35;
-      if (st.bike && mv && sp * dt > radius) {
+      // A bicycle sprint or a long walking frame can cross a thin rail.
+      const radius = .35, probe = P.y + .5, step = P.y + STEP + 1e-6;
+      if (mv && sp * dt > radius && (st.bike || coll.extra?.length || coll.propObstacles?.length)) {
         const dx = P.x - oldX, dz = P.z - oldZ, distance = Mh(dx, dz);
-        // Only split riding, not a relocation by an entrance or a prop.
+        // Only split travel, not a relocation by an entrance or a prop.
         if (distance > radius && distance <= sp * dt + 1e-6) {
           const n = Math.ceil((distance - 1e-6) / radius);
           P.x = oldX + dx / n; P.z = oldZ + dz / n;
           for (let i = 1; i < n; i++) {
-            coll.push(P, radius, P.y + .5);
+            coll.push(P, radius, probe, probe, step);
             P.x += dx / n; P.z += dz / n;
           }
         }
       }
-      coll.push(P, radius, P.y + .5);
+      coll.push(P, radius, probe, probe, step);
     }
     const terrain = heightAt(P.x, P.z), road = coll.roadAt(P.x, P.z, P.y + .85, P.y);
     const deck = Mx(road, surfaceAt(P.x, P.z, P.y, 1.2)), roof = P.y > terrain + .5 ? coll.roofAt(P.x, P.z, P.y) : -Infinity;
-    const rawG = floor ?? Mx(roof, deck), g = Number.isFinite(rawG) ? rawG : P.y, wasAir = !st.onGround;
+    // Query before gravity so a long downward frame cannot pass through a prop.
+    const rawG = floor ?? Mx(roof, deck, coll.footingAt?.(P, deck, P.y + (st.onGround ? STEP : 0)) ?? -Infinity);
+    const g = Number.isFinite(rawG) ? rawG : P.y, wasAir = !st.onGround;
     coyoteT = st.onGround ? .12 : Mx(0, coyoteT - dt);
     if (floor==null && keys.has('Space') && (st.onGround || coyoteT > 0)) {
       st.vy = g === roof && (coll.lastRoof?.tank || coll.lastRoof?.gw) ? 10 : coll.roofAt(P.x, P.z, P.y + 3.6) > P.y + .5 && coll.lastRoof?.ledge ? 12 : 7;
       st.onGround = false; coyoteT = 0;
     }
-    const pY = P.y; st.vy -= 20 * dt; P.y += st.vy * dt;
+    // Integrate the jump over the frame. A low frame rate must not take
+    // several centimetres off the apex and make the same bin unreachable.
+    const pY = P.y; P.y += (st.vy - 10 * dt) * dt; st.vy -= 20 * dt;
     if (st.vy > 0) { const cl = coll.roadCeilAt(P.x, P.z, pY, P.y + 1.7); if (P.y + 1.7 > cl) { P.y = Mx(g, cl - 1.7); st.vy = 0; } }
     // Keep a grounded walker on a descending stair. Never pull a jump or a drop down to the deck.
     const stepDown = mv && st.onGround && st.vy <= 0 && g === deck && g > terrain && pY - g <= .20;

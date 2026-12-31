@@ -1,4 +1,5 @@
 // 번들 밖 모듈(public/app-ext): src 의 같은 이름 파일(번들 안, 작음)이 자료(JSON) 받기 J 와 의존성을 넘겨 make 를 부르고 같은 이름으로 내보냄(게임은 URL, node 는 파일 경로로 불러옴)
+import { THINGS, footing } from '../carjack/street-tops.js';
 // Push 7..12: 서울 옥상,입면,도로,보도,따릉이,공원,문주,빌라현관 통합 인스턴서
 // Does (x, z) stand on a wall that the city itself gave a shop front? list: colliders of the tile. Such a wall has its own boards, awnings
 //   and doors, so the loose awning set (board, striped awning, two planters) would cover the neighbour's sign (Gasan, 2026-12),
@@ -717,7 +718,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     const boxes = meta.obstacles[i];
     if (!boxes) return;
     const e = m4.elements;
-    for (const [cx, cz, hx, hz, h] of boxes) {
+    for (const bounds of boxes) {
+      const [cx, cz, hx, hz, h] = bounds;
       // the box is kept as an obstacle: an array of exactly 8 doubles (push grew it to 17 slots); .5 makes the literal a double array
       const pts = [.5, .5, .5, .5, .5, .5, .5, .5];
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -728,7 +730,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         x0 = Mmin(x0, wx); x1 = Mmax(x1, wx);
         z0 = Mmin(z0, wz); z1 = Mmax(z1, wz);
       }
-      const box = { pts, x0, x1, z0, z1, top: y + h * sy, base: y, kind: boxes[0][0] === cx && boxes[0][1] === cz ? meta.files[i] : '' }; // base, kind: carjack/street-tops.js (kind on the first box only)
+      const box = { pts, x0, x1, z0, z1, top: y + h * sy, base: y, kind: bounds === boxes[0] ? meta.files[i] : '' };
+      if (THINGS[box.kind]) box.footing = footing;
       if (i === 11) box.hydrant = Math.round(x*4) + ',' + Math.round(z*4);
       // A fence stops people and cars (push) but not the arm of a street lamp above it (hits, which knows no height): as a rail, with bx and rt.
       if (i === 10) { box.bx = 0; box.rt = y - 1; }

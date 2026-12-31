@@ -102,6 +102,7 @@ try {
   assert.ok(coll.push({ x: origin.x, z: origin.z }, .3, .5), 'guardrail blocks movement');
   assert.ok(scene.getObjectByName('park-bench-lamp').visible);
   assert.ok(coll.push({ x: -.28, z: 59.9 }, .3, .5), 'park bench blocks movement');
+  assert.equal(coll.footingAt({ x: -.28, z: 60 }, 0, 2), .47, 'feet on the seat below the backrest');
   for (const name of ['parcel-locker', 'seoul-postbox']) assert.equal(scene.getObjectByName(name).count, 1, `${name}: only the drawn share stands`);
   { const m = scene.getObjectByName('seoul-hydrant'), at = Array.from({ length: m.count }, (_, i) => (m.getMatrixAt(i, matrix), Math.hypot(matrix.elements[12] - 36, matrix.elements[14] + 10.1))).filter(d => d < 4);
     assert.ok(at.length === 1 && at[0] >= 1.2 && at[0] < 2.5, 'a hydrant baked on the asphalt moves to the paving beside it'); }
@@ -111,6 +112,9 @@ try {
     m.getMatrixAt(0, matrix);
     origin.set(0, 0, 0).applyMatrix4(matrix);
     assert.ok(coll.push({ x: origin.x, z: origin.z }, .3, .5), `${name} blocks movement`);
+    const b = coll.propObstacles.find(b => b.kind === name);
+    const top = name === 'sedge-planter' ? b.base + (b.top - b.base) * .36 / .78 : b.top;
+    assert.ok(Math.abs(coll.footingAt(origin, 0, Infinity) - top) < .001, `${name} carries the player`);
   }
   for (let i = 0; i < 4; i++) props.update(1, { x: 170 * (i % 2), z: 0 }, 'night');
   assert.equal(scene.children.length, names.length + 2, 'rebuild reuses instance batches');

@@ -87,3 +87,54 @@ for (const [dy,jump,mode] of [
   }
 }
 console.log('Narrow rail, bicycle stairs, jumps and walking speeds passed');
+
+// Ordinary street props and local solids use the placed polygon, including
+// the pieces of a model that have no name. None of them earns a roof stamp.
+function prop(top, a = .4, b = .2) {
+  const pts = [...local(-a,-b), ...local(a,-b), ...local(a,b), ...local(-a,b)];
+  const X = pts.filter((_,i)=>!(i%2)), Z = pts.filter((_,i)=>i%2);
+  return {pts, x0:Math.min(...X), x1:Math.max(...X), z0:Math.min(...Z), z1:Math.max(...Z), top, base:0, kind:''};
+}
+const bin = prop(1.12), crate = prop(.23), layout = Object.assign([bin],{_v:1});
+coll.propObstacles = layout;
+function start(a, y = 0) {
+  keys.clear(); at(a,0); P.y=y;
+  Object.assign(st,{bike:false, onGround:!y, vy:0, camYaw:Math.atan2(ux,uz)-Math.PI});
+}
+for (const dt of [1/60,.05,.1]) {
+  start(-1); keys.add('KeyW');
+  for (let i=0;i<1/dt;i++) updateWalk(dt);
+  assert.ok(forward()<-.74 && P.y===0,'side stops the walker');
+  keys.add('Space'); updateWalk(dt); keys.delete('Space');
+  for (let i=0;i<1/dt && !st.onGround;i++) updateWalk(dt);
+  assert.ok(st.onGround && P.y===bin.top,'jump onto a rotated bin at '+dt);
+  keys.clear(); updateWalk(dt); assert.equal(P.y,bin.top);
+  keys.add('KeyW'); for (let i=0;i<1.5/dt;i++) updateWalk(dt);
+  assert.ok(P.y===0 && forward()>1,'walk off the far side');
+}
+start(0,5); st.vy=-52; updateWalk(.1);
+assert.equal(P.y,bin.top,'long fall stops at the first solid');
+assert.equal(coll.roofAt(P.x,P.z,Infinity),-Infinity);
+assert.equal(coll.footingAt({x:bin.x1-.01,z:bin.z1-.01},0,2),-Infinity,'outside the rotated box');
+layout[0]=crate; layout._v++;
+start(-.6); keys.add('KeyW');
+for(let i=0;i<6;i++) updateWalk(.05);
+assert.equal(P.y,crate.top,'low crate is a step');
+bin.hydrant='down'; coll.hydrantsDown=new Set(['down']);
+layout.push(bin); layout._v++;
+assert.equal(coll.footingAt(P,0,2),crate.top,'fallen hydrant');
+coll.hydrantsDown.clear();
+assert.equal(coll.footingAt(P,0,2),bin.top,'highest solid');
+assert.equal(coll.footingAt(P,0,.5),crate.top,'above the feet');
+coll.propObstacles=null;
+const plinth=prop(.78);
+coll.addExtra([plinth]); start(0,1.2);
+for(let i=0;i<14;i++) updateWalk(.05);
+assert.equal(P.y,plinth.top,'local solid without a roof tag');
+coll.removeExtra([plinth]);
+for(let i=0;i<14;i++) updateWalk(.05);
+assert.equal(P.y,0,'unloaded solid leaves no floor');
+for (const b of [prop(15), prop(1,20,20), {...plinth,walkableRoof:false}, {...plinth,in:true}]) {
+  coll.addExtra([b]); assert.equal(coll.footingAt(P,0,20),-Infinity,'no invisible roof'); coll.removeExtra([b]);
+}
+console.log('Walk, jump, fall, stand and step down on ordinary solids passed');

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { THINGS, topsOf, boxTop, createStreetTops } from '../public/carjack/street-tops.js';
+import { THINGS, topsOf, boxTop, createStreetTops, footing } from '../public/carjack/street-tops.js';
 import { createStanding, ledge, spot } from '../public/carjack/car-climb.js';
 import { createVault } from '../public/interact/vault.js';
 
@@ -33,7 +33,7 @@ function box(kind, x = 0, y = 0, z = 0, yaw = 0, sx = 1, sy = 1, sz = 1) {
 }
 { // turned, moved and stretched: a fountain made wider is not taller
   const [f] = topsOf(box('plaza-fountain-rect', 10, 5, 20, .7, 3, 1, 3)); near(f.y + f.h, 5.5, 1e-6, 'rim'); near(f.hw, .45, 1e-6, 'width'); near(f.x, 10 + Math.sin(.7) * 5.55, 1e-6, 'x'); near(f.z, 20 + Math.cos(.7) * 5.55, 1e-6, 'z');
-  assert.deepEqual(topsOf({ ...box('sedge-planter'), kind: '' }), []); assert.deepEqual(topsOf({ ...box('sedge-planter'), kind: 'seoul-bollard-fence' }), [], 'a fence is no place to stand');
+  assert.deepEqual(topsOf({ ...box('sedge-planter'), kind: '' }), []); assert.deepEqual(topsOf({ ...box('sedge-planter'), kind: 'seoul-bollard-fence' }), [], 'a plain fence needs no measured profile');
 }
 const DT = 1 / 60;
 function world(...boxes) {
@@ -42,6 +42,20 @@ function world(...boxes) {
   // one frame as src/walking.js does it (walk, fall), then the things
   const step = (vx = 0, vz = 0, jump = false) => { P.x += vx * DT; P.z += vz * DT; if (jump && st.onGround) { st.vy = 7; st.onGround = false; } st.vy -= 20 * DT; P.y += st.vy * DT; if (P.y <= 0) { P.y = 0; st.vy = 0; st.onGround = true; } else if (st.onGround && P.y > .3) st.onGround = false; tops.begin(); things.step(); tops.end(DT); };
   return { st, P, tops, things, step, all };
+}
+{ // The same handhold for ordinary, rotated and secondary boxes. Raised signs have no low grip.
+  const prop = { ...box('sedge-planter', 0, 0, 0, .4), kind: 'parcel-locker', top: 1.84 };
+  const w = world(prop), [f] = w.things.look();
+  near(f.h, prop.top, 1e-6, 'a locker within reach of both hands');
+  const dx = Math.sin(.4), dz = Math.cos(.4), edge = ledge(f, V(dx, 0, dz), -dx, -dz, 1.2);
+  assert.ok(edge && edge.rise === prop.top, 'climb the rotated side');
+  w.all[0] = { ...prop, kind: '', top: .82 }; w.all._v++;
+  near(w.things.look()[0].h, .82, 1e-6, 'a secondary box');
+  w.all[0] = { ...prop, top: 2.5 }; w.all._v++;
+  assert.deepEqual(w.things.look(), [], 'out of reach');
+  const rim = box('plaza-fountain-round');
+  assert.equal(footing.call(rim, 0, 0, 1), -Infinity, 'no standing on the water');
+  near(footing.call(rim, 0, 2.85, 1), .5, 1e-6, 'rim extends beyond the side box');
 }
 { // from the ground it is a wall, from above it carries, and beyond the edge the person comes down
   const w = world(box('seoul-park-seat-block-illustrative-tapered-supports')); w.P.z = 1; for (let i = 0; i < 120; i++) w.step(0, -1.4); assert.ok(w.P.z > .45 && w.P.y === 0, `stopped (${w.P.z}, ${w.P.y})`);

@@ -1705,7 +1705,7 @@ export class ChunkCollider {
     if (clipped) { target.x = q.x; target.z = q.z; }
     return clipped;
   }
-  push(p, r, y = -Infinity, fromY = y) {
+  push(p, r, y = -Infinity, fromY = y, stepY = y) {
     let hit = null; const tx = Mf(p.x / CHUNK_SIZE), tz = Mf(p.z / CHUNK_SIZE), gOnly = y === -Infinity;
     // 지하의 차체를 지상 건물 평면으로 밀지 않는다. 실제 노면의 벽과 높이가 지정된 구조물은 계속 검사한다.
     const underground = !gOnly && this.onTunnelFloor?.(p.x, p.z, y);
@@ -1718,7 +1718,11 @@ export class ChunkCollider {
         if (b0.hydrant && (p === this.impactCar || this.hydrantsDown?.has(b0.hydrant))) continue;
         if (underground && b0.bx == null && b0.rt == null) continue;
         // Only the first list (extra) uses low for raised landmark details.
-        if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r || y > b0.top || !li && y < (b0.low ?? -Infinity) || b0.ledge || b0.bx !== undefined && y < (b0.rt ?? b0.top - 3) || y > slopeTop(b0, p.x, p.z)) continue;
+        if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r) continue;
+        // A walking foot clears a small step. Keep the old body probe for buildings
+        // and composite seats whose back rises above the actual supporting surface.
+        const probe = li < k0 && !b0.footing ? stepY : y;
+        if (probe > b0.top || !li && y < (b0.low ?? -Infinity) || b0.ledge || b0.bx !== undefined && y < (b0.rt ?? b0.top - 3) || probe > slopeTop(b0, p.x, p.z)) continue;
         // A descending pilot can land on a roof from above. Raised signs,
         // bridge rails and walls without a roof still use the height at contact.
         if (fromY > y && (li >= k0 && !b0.in || b0.walkableRoof) && fromY >= slopeTop(b0, p.x, p.z)) continue;
@@ -1755,6 +1759,30 @@ export class ChunkCollider {
   }
   // 소품을 다시 놓을 때는 상자 객체도 바뀐다. 위 32m 격자의 8m 여유까지 포함한다.
   nearbyProps(p) { return this._bc(this.propObstacles || NOB,p,1); }
+  // A local solid can carry a person without becoming a roof for aircraft,
+  // photos or roof records. A whole zone or landmark outline is not a floor.
+  standable(b, ground) {
+    if (b.walkableRoof != null) return b.walkableRoof;
+    const h = b.top - (b.low ?? ground);
+    return !b.name && !b.in && !b.ledge && !b.ridge && h > 0 && h <= 3.5 && (b.x1 - b.x0) * (b.z1 - b.z0) <= 100;
+  }
+  footingAt(p, ground, limit) {
+    const { x, z } = p;
+    if (this.onTunnelFloor?.(x, z, limit)) return -Infinity;
+    let best = -Infinity;
+    for (let i = 0; i < 2; i++) {
+      const list = i ? this.nearbyProps(p) : this._bc(this.extra, p, 0);
+      for (const b of list) {
+        if (b.top <= best || b.hydrant && this.hydrantsDown?.has(b.hydrant)) continue;
+        // Fountain rims can overhang the collision outline of the basin.
+        if (b.footing) { best = Mx(best, b.footing(x, z, limit)); continue; }
+        if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1 || b.top > limit || b.walkableRoof === false || b.ridge || b.in || b.ledge) continue;
+        if (!i && !this.standable(b, ground)) continue;
+        if (pointInPoly(x, z, b.pts)) best = b.top;
+      }
+    }
+    return best;
+  }
   // 땅 높이 막힘 검사(소품 자리 고르기): push(p, r)가 무언가를 밀었을지만 답한다. 첫 겹침에서 바로 끝내고 p를 옮기지 않는다
   // (push는 첫 바퀴에서 겹침이 없으면 끝나고, 있으면 그 자리에서 hit이 정해지므로 답이 같다. 버스 정류장,가로등 배치 시간의 대부분이었다)
   // A staged replacement can still have its previous solids in extra.
