@@ -26,8 +26,8 @@ export function coat(c){
     const a=c.g.st,o=c.g.getPerson?.();
     if(o!==player){player=o;rig=joints.map(n=>o?.getObjectByName?.(n.replace('.','')));}
     if(o&&a.mode==='walk'&&!a.metro)paint(a,null,null,dt);
-    let budget=5;
-    c.g.npc?.nearAv?.walkers?.((n,b,r)=>{
+    let budget=c.g.env?.quality==='low'?2:5;
+    c.walkers?.((n,b,r)=>{
       if(budget>0&&b?.own&&b.joint&&r&&!n.inside&&Math.hypot(n.x-c.p.x,n.z-c.p.z)<9){
         budget--;paint(n,b,r,dt);
       }
