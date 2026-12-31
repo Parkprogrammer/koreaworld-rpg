@@ -174,3 +174,14 @@
   border-radius:4px 12px 12px 4px;
   box-shadow:2px 4px #d7bf9a;
 }
+#reading-directory .relay-night {
+  margin:10px 0 4px;
+  display:flex;
+  height:14px;
+  border-radius:6px;
+  overflow:hidden;
+}
+#reading-directory .relay-night span { flex-basis:0; }
+#reading-directory .night-ride { background:#87bafa; }
+#reading-directory .night-wait { background:repeating-linear-gradient(120deg,#eaaf53,#eaaf53 4px,#ffe1a1 4px,#ffe1a1 6px); }
+#reading-directory .night-handling { background:#5dddb0; }

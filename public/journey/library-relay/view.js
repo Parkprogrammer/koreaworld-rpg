@@ -214,6 +214,20 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
       }
     });
   }
+  function night(parent,context) {
+    const launch = action(parent,en ? 'Night delivery' : '야간 배송',async()=>{
+      launch.disabled = true;
+      try {
+        const {nightBoard} = await import('./night-board.js');
+        if (!live() || !panel.contains(launch)) return;
+        nightBoard(context);
+      } catch {
+        if (!live()) return;
+        launch.disabled = false;
+        problem(en ? 'Could not open timetable.' : '시간표를 열지 못했습니다.');
+      }
+    });
+  }
   function practice(parent,start,leave) {
     const apply = plan=>{
       if (!journal.guide(area,route,start,plan)) return saveFailed();
@@ -221,6 +235,7 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
       draw();
     };
     const context = { route,start,letters,panel,en,label,metres,action,page,leave,apply };
+    night(parent,context);
     const trigger = action(parent,en ? 'Practice route' : '경로 연습',async()=>{
       trigger.disabled = true;
       try {
@@ -372,6 +387,7 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
         el('strong', panel, en ? 'You matched the shortest route.' : '최단 경로로 운송했습니다.');
       replayButton(panel,route,packRun(route,state),()=>draw());
       exhibit(panel, area, route.key, () => draw());
+      night(panel,{route,start:state,letters,panel,en,label,metres,action,page,leave:()=>draw()});
       collection(panel, () => draw());
       action(panel, en ? 'Pick another shift' : '다음 운송 고르기', signup, 'relay-main');
       ledger();

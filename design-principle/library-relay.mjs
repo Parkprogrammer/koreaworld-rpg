@@ -33,8 +33,15 @@ export async function run({ page, side, url, capture }) {
       await dialog.locator('.relay-open').click();
       await dialog.locator('.relay-panel h2').waitFor();
     }
-    await shot('dispatch');
     const button = (ko, en) => dialog.getByRole('button', {name:lang === 'en' ? en : ko, exact:true});
+    await shot('dispatch');
+    if (side === 'after') {
+      await button('야간 배송','Night delivery').click();
+      await button('시간표에 넣기','Add to timetable').click();
+      await button('다음 접수 추천','Suggest next stop').click();
+    }
+    await shot('night');
+    if (side === 'after') await button('시간표 나가기','Leave timetable').click();
     if (side === 'after') {
       await dialog.locator('.relay-panel .relay-main').click();
       await button('경로 연습', 'Practice route').click();

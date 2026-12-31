@@ -83,6 +83,22 @@ try {
     await click(control('인계 되돌리기', 'Undo handoff'));
     await click(control('연습 나가기', 'Leave practice'));
     assert.deepEqual(await journal(), signedUp);
+    const night = control('야간 배송','Night delivery');
+    assert.ok(!requests.includes('/journey/library-relay/night-board.js'));
+    await click(night);
+    const add = control('시간표에 넣기','Add to timetable');
+    await click(add);
+    await click(control('접수 되돌리기','Undo stop'));
+    for (let i=0;i<3;i++) {
+      await click(control('다음 접수 추천','Suggest next stop'));
+      await click(add);
+    }
+    assert.equal(await panel.locator('.relay-night').count(),1);
+    await checkLayout();
+    assert.deepEqual(await journal(),signedUp);
+    await click(control('이 시간표로 안내 받기','Follow this timetable'));
+    assert.deepEqual((await journal()).active.plan.log,[[0,1],[1,2],[0,0]]);
+    assert.deepEqual((await journal()).active.run.log,[]);
     const pickup = desk.locator('label');
     await click(pickup);
     assert(await handoff.isDisabled());
@@ -121,6 +137,11 @@ try {
     await enter();
     await click(handoff);
     assert.equal(await panel.locator('h2').innerText(), en ? 'Back at the library' : '출발 도서관에 돌아왔어요');
+    await click(night);
+    await panel.locator('.relay-night').waitFor();
+    await checkLayout();
+    assert.equal(await add.count(),0);
+    await click(control('시간표 나가기','Leave timetable'));
     await click(control('운송 복기', 'Review delivery'));
     await panel.locator('.relay-map').waitFor();
     await checkLayout();
