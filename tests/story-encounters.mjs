@@ -75,7 +75,12 @@ try {
   x.far = 1;
   x.t = 39;
   await advance();
-  assert.equal(x.lp, undefined, 'walk samples belong to a single task');
+  // With the NPC data cached, sync can roll the day and sample the new
+  // position in the same tick. Take a stationary tick also on cold loads.
+  day.tick();
+  assert.deepEqual(x.lp, [game.st.pos.x, game.st.pos.z], 'start at today’s position');
+  assert.equal(x.t ?? 0, 0, 'no distance carried across midnight');
+  assert.equal(x.far, undefined, 'yesterday’s approach cannot count today');
   assert.equal(x.g[0], 0, 'movement after midnight cannot finish yesterday');
   const before = rewards.length;
   late.did(1);
