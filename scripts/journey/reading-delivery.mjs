@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+
+// Called from reading-smoke after closing the ordinary library search.
+// Simulate the game's movement boundary, retaining the real modal,
+// provincial downloads, translation, storage and handoff code.
+export async function playDelivery(page, locale) {
+  const en = locale === 'en';
+  const dialog = page.locator('#reading-directory');
+  const panel = dialog.locator('.relay-panel');
+  const click = (ko, english) => dialog.getByRole('button', {
+    name: en ? english : ko, exact:true
+  }).click();
+  const enter = async () => {
+    await page.evaluate(() => window.reopen());
+    await click('책 배달','Book delivery');
+    await panel.locator('h2').waitFor();
+  };
+  async function layout() {
+    assert.ok(await dialog.evaluate(d=>d.scrollWidth <= d.clientWidth + 1));
+    if (en) assert.doesNotMatch(await panel.innerText(), /[가-힣]/);
+  }
+  await page.evaluate(async () => {
+    const {openReadingDirectory} = await import('/journey/reading-directory.js');
+    const position = { x:30157, z:140168 };
+    const saved = { cities: { test:9 } };
+    const cd = { core: { saved, cityAt:()=>({id:'대전'}) } };
+    const options = {
+      position,
+      mark(x,z) { window.targetPin = {x,z}; },
+      travel(x,z) { Object.assign(position,{x,z}); }
+    };
+    window.reopen = () => openReadingDirectory(options,cd);
+  });
+  await enter();
+  await layout();
+  await panel.locator('select').nth(1).selectOption('festival');
+  await click('운송 시작','Start delivery');
+  const desk = panel.locator('.relay-stop button');
+  const next = panel.locator('article').first().locator('.md-actions button');
+  await desk.click();
+  const readSave = () => page.evaluate(()=>JSON.parse(localStorage.getItem('koreaCityStamps')));
+  const first = await readSave();
+  assert.deepEqual(first.cities,{test:9});
+  assert.equal(first.libraryRelay.active.run.log.length,1);
+  await next.first().click();
+  await dialog.waitFor({state:'detached'});
+  assert.ok(await page.evaluate(()=>Number.isFinite(window.targetPin.x)));
+  await enter();
+  assert.deepEqual(await readSave(),first);
+  await click('운송 중단','Stop delivery');
+  await click('운송 유지','Keep this trip');
+  assert.deepEqual(await readSave(),first);
+  for (let i=0; i<20; i++) {
+    await layout();
+    if (!(await readSave()).libraryRelay.active) break;
+    if (await desk.count() && await desk.isEnabled()) {
+      await desk.click();
+      assert.equal(await panel.locator('[role=alert]').innerText(),'');
+    } else {
+      await next.last().click();
+      await dialog.waitFor({state:'detached'});
+      await enter();
+    }
+  }
+  const finished = (await readSave()).libraryRelay;
+  assert.equal(finished.active,null);
+  assert.equal(finished.records.length,1);
+  await click('전시 배치하기','Arrange exhibit');
+  await panel.locator('.shelf-row').waitFor();
+  await layout();
+  const spines = panel.locator('.book-spine');
+  assert.equal(await spines.count(),7);
+  for (let i=0; i<7 && await panel.locator('.shelf-note').count(); i++) {
+    await click('힌트','Hint');
+    const hint = await panel.locator('.relay-note:visible').last().innerText();
+    const place = Number(hint.match(/[1-7]/)[0]);
+    await spines.nth(place-1).click();
+  }
+  assert.equal(await panel.locator('.shelf-note').count(),0);
+  const shelf = (await readSave()).libraryRelay.records[0].shelf;
+  assert.equal(shelf.length,7);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'detached'});
+  await enter();
+  await panel.locator('details summary').last().click();
+  await click('전시 다시 보기','Revisit exhibit');
+  await panel.locator('.shelf-row').waitFor();
+  assert.equal(await panel.locator('.shelf-note').count(),0);
+  assert.equal((await spines.allTextContents()).join(''),[...shelf].map(id=>'ABCDEFG'[id]).join(''));
+  await click('도서관 목록으로','Back to directory');
+  await dialog.locator('form').waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'detached'});
+  console.log('[PASS]',locale,'delivery, cancellation, map, return, exhibition and saved shelf');
+}

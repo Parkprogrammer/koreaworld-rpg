@@ -240,7 +240,7 @@ export function openReadingDirectory(options,cd) {
       if (!dialog.open) return;
       root.replaceChildren();
       status.textContent = tr('등록 자료를 불러오지 못했습니다.');
-      button(root,tr('다시 시도'),change);
+      button(root,tr('다시 시도'),change).className = 'reading-retry';
     });
   }
   province.onchange = change;

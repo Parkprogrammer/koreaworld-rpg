@@ -1,3 +1,4 @@
+import { playDelivery } from './reading-delivery.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -54,7 +55,7 @@ try {
     assert.deepEqual(await menus.evaluateAll(items=>items.map(item=>item.value)),['','near','0','0']);
     assert.equal(files.length,1);
     await areas.selectOption('경남');
-    const retry = dialog.locator(':scope > div:not(.md-bar) > button');
+    const retry = dialog.locator('.reading-retry');
     await retry.waitFor();
     fail = false;
     await retry.click();
@@ -87,6 +88,7 @@ try {
     await first.locator('.md-actions button').last().click();
     await dialog.waitFor({state:'detached'});
     assert.deepEqual(await page.evaluate(()=>window.actions),[[45887,60658,'삼성도서관']]);
+    await playDelivery(page, locale);
     assert.deepEqual(errors,[]);
     console.log('[PASS]',locale,'reading room filters, retry, skew, cancellation and travel');
     await page.close();

@@ -1,8 +1,7 @@
 import { element as el, button, select, navigation } from '../directory-controls.js';
 import { englishSite } from '../heritage-directory-core.js';
-import { libraryFile } from '../reading-areas.js';
+import { libraryFile, libraryAreas } from '../reading-areas.js';
 import { libraryRows } from '../reading-catalog.js';
-import { libraryAreas } from '../reading-areas.js';
 import { dispatch, distance, nearbyStop, pin, REACH, shifts } from './dispatch.js';
 import { startRun, counter, handoff, terminal, planner, count } from './run.js';
 import { cityJournal } from './storage.js';
@@ -40,7 +39,7 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
     panel.replaceChildren();
     const bar = el('div', panel, null, 'md-bar');
     action(bar, en ? 'Back to directory' : '도서관 목록으로', back);
-    el('small', bar, en ? source[1] : area);
+    el('small', bar, en ? source?.[1] || '' : area);
     const heading = el('h2', panel, title);
     heading.tabIndex = -1;
     heading.focus({preventScroll:true});
@@ -261,16 +260,21 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
     }
     const at = nearbyStop(route, position());
     const hint = optimal(state);
-    if (at !== -1) desk(at, hint.move);
+    const starting = !state.log.length;
+    if (at !== -1 && (!starting || at === 0)) desk(at, hint.move);
+    if (starting && at !== 0)
+      el('p', panel, en ? 'Pick up your first book at ' + label(route.stops[0]) :
+        '첫 수거 장소는 ' + label(route.stops[0]) + '입니다.', 'relay-note');
     el('p', panel, en ? 'Within ' + REACH + ' m of a stop, reopen the library directory and confirm your handoff.'
       : '도서관 ' + REACH + 'm 안에서 도서관 목록의 책 배달을 다시 열어 인계를 확정하세요.');
     el('small', panel, (en ? 'Remaining by shortest straight-line route ' : '남은 최단 직선 거리 ') + metres(hint.metres));
     const stops = route.stops.map((row, i) => ({ row, i, ...counter(route, state, i) }));
     stops.sort((a,b) => Number(b.i === hint.move.at) - Number(a.i === hint.move.at));
     for (const {row, i, arrivals, waiting} of stops) {
+      if (starting && i !== 0) continue;
       if (!arrivals && !waiting && i !== hint.move.at) continue;
       const card = el('article', panel);
-      if (i === hint.move.at) el('small', card, en ? 'Suggested next stop' : '다음 추천 도서관');
+      if (starting || i === hint.move.at) el('small', card, en ? 'Suggested next stop' : '다음 추천 도서관');
       el('strong', card, label(row));
       el('div', card, metres(distance(position(),row)) + (en ? ' / Pickups ' : ' / 수거 ') +
           count(waiting) + (en ? ' / Drop-offs ' : ' / 전달 ') + count(arrivals));
@@ -281,7 +285,7 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
     action(footer, en ? 'Refresh position' : '현재 위치 확인', () => draw());
     action(footer, en ? 'Stop delivery' : '운송 중단', () => confirmDiscard(() => draw()));
   }
-  if (!journal) return saveFailedAtStart();
+  if (!source || !journal) return saveFailedAtStart();
   function saveFailedAtStart() {
     page(en ? 'Storage unavailable' : '저장소를 사용할 수 없습니다');
     saveFailed();

@@ -94,16 +94,18 @@ export function exhibition(route) {
 export function noteText([rule, a, b], en) {
   const left = String.fromCharCode(65 + a);
   const right = String.fromCharCode(65 + b);
+  const topic = letter => letter + ('FLM'.includes(letter.at(-1)) ? '은' : '는');
+  const pair = left + ('FLM'.includes(left) ? '과 ' : '와 ') + right;
   switch (rule) {
-    case 'earlier': return en ? left + ' comes before ' + right + '.' : left + '는 ' + right + '보다 왼쪽에 둡니다.';
-    case 'side': return en ? left + ' and ' + right + ' are neighbors.' : left + '와 ' + right + '는 붙어 있습니다.';
+    case 'earlier': return en ? left + ' comes before ' + right + '.' : topic(left) + ' ' + right + '보다 왼쪽에 둡니다.';
+    case 'side': return en ? left + ' and ' + right + ' are neighbors.' : topic(pair) + ' 붙어 있습니다.';
     case 'gap': return en ? 'Exactly one book separates ' + left + ' and ' + right + '.' :
-      left + '와 ' + right + ' 사이에는 책이 한 권 있습니다.';
-    case 'separate': return en ? left + ' and ' + right + ' cannot touch.' : left + '와 ' + right + '는 떨어뜨려 둡니다.';
-    case 'end': return en ? left + ' is at either end.' : left + '는 양 끝 중 한 곳에 둡니다.';
-    case 'inside': return en ? left + ' is away from both ends.' : left + '는 양 끝에 놓을 수 없습니다.';
+      pair + ' 사이에는 책이 한 권 있습니다.';
+    case 'separate': return en ? left + ' and ' + right + ' cannot touch.' : topic(pair) + ' 떨어뜨려 둡니다.';
+    case 'end': return en ? left + ' is at either end.' : topic(left) + ' 양 끝 중 한 곳에 둡니다.';
+    case 'inside': return en ? left + ' is away from both ends.' : topic(left) + ' 양 끝에 놓을 수 없습니다.';
     case 'mirror': return en ? left + ' and ' + right + ' sit the same distance from opposite ends.' :
-      left + '와 ' + right + '는 서로 반대쪽 끝에서 같은 거리만큼 떨어져 있습니다.';
+      topic(pair) + ' 서로 반대쪽 끝에서 같은 거리만큼 떨어져 있습니다.';
     default: throw Error('Unknown shelf clue');
   }
 }
