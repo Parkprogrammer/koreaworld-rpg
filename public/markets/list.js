@@ -5,6 +5,7 @@ export const MARKETS = [
   ['market-busan-paldo', 35.1694653, 129.1169461, 265, () => import('./busan-paldo.js')],
   ['market-namdaemun', 37.55938, 126.97636, 400, () => import('./namdaemun.js')], // Namdaemun
   ['market-mangwon', 37.55704, 126.90581, 350, () => import('./mangwon.js')], // Mangwon and World Cup markets
+  ['market-busan-yongho', 35.1169191, 129.1122202, 265, () => import('./busan-yongho.js')],
   ['market-noryangjin', 37.51481, 126.93782, 300, () => import('./noryangjin.js')], // Noryangjin fish market
   ['market-goraesa', 35.16251622, 129.15951310, 115, () => import('./goraesa.js')],
   ['market-osulloc', 35.16088215, 129.16080960, 115, () => import('./osulloc.js')],

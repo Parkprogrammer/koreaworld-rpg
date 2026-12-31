@@ -26,6 +26,7 @@ export const MARKETS = [
   ['busan-paldo', 35.1694653, 129.1169461, 125, { display: 'snacks', cloth: 0x913733, goods: [0xf2ce69, 0xf8ebd2, 0xbf3926, 0x7b983d], lamp: 1.05 }],
   ['jeonju-nambu', 35.8124, 127.1468, 140],
   ['busan-bupyeong', 35.10137, 129.02456, 180],
+  ['busan-yongho', 35.1169191, 129.1122202, 149, { display: 'produce', cloth: 0x158379, goods: [0x699b37, 0x42733e, 0xe78a28, 0xdee7a5], lamp: 2.45 }],
   ['cheongju-yukgeori', 36.62826, 127.49053, 150],
   ['pohang-jukdo', 36.03523, 129.36826, 200],
   ['suwon-paldalmun', 37.27658, 127.01885, 180],
