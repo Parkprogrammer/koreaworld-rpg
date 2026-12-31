@@ -7,6 +7,8 @@ import { nearWorld } from '../scripts/lib/near-world.mjs';
 import { create } from '../public/sights/neungdong-zoo.js';
 import { running } from '../public/sights/children-fountain.js';
 import { yards, outside, track } from '../public/sights/neungdong/plan.js';
+import { THINGS } from '../public/ui/things-to-do.js';
+import { arrive } from '../public/ui/activity-arrival.js';
 import { sculpt } from '../public/nature/kit.js';
 
 const world = await nearWorld();
@@ -175,6 +177,21 @@ for (let i = 0; i < 2; i++) {
   assert.ok(scene.getObjectByName('sight-children-basin'));
   assert.ok(!scene.getObjectByName('sight-neungdong-animals'));
   assert.equal(collider.extra.length, 1);
+}
+// The help jump must hand off to the nearby sight, not wait for a generic entrance.
+const stops = THINGS.flatMap(([, rows]) => rows).find(([label]) => label === '서울어린이대공원 동물 관찰')[2];
+assert.equal(stops.length, 5);
+const origin = world.manifest.origin;
+for (const [name, lat, lon, id] of stops) {
+  await visit((lon - origin.lon) * origin.kx, (origin.lat - lat) * origin.kz);
+  arrive(globalThis.__game, id, name, pos);
+  const trip = globalThis.__game.st.activityTrip;
+  assert.equal(trip.select([]).icon, '⌛');
+  const out = [];
+  input.near(pos.x, pos.z, out);
+  assert.equal(out.length, 1, name);
+  assert.equal(trip.select(out), out[0], name);
+  assert.equal(trip.preparing(), false);
 }
 sights.dispose();
 assert.equal(collider.extra.length, 0);

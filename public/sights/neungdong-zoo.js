@@ -64,6 +64,7 @@ export async function create(ctx) {
         if (d > 3.6) continue;
         out.push({
           kind: 'sight',
+          placeId: 'neungdong-zoo',
           s: p.kind,
           x: sx,
           z: sz,
