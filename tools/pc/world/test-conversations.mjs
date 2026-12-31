@@ -726,7 +726,7 @@ try {
   // Let the game's original street director choose all roles, requests,
   // targets and timings. Only the approach walk is advanced to its mark.
   for (const [kind,loaded,flip] of [['photo'],['selfie'],['selfie',null,true],['way'],['way',null,true],['way',[-1,1]],['dropped'],['phone'],
-    ['dropped',[-1,1]],['dropped',[1,-1]],['dropped',[-1,-1]],['dropped',[0,1]]]) {
+    ['dropped',[-1,1]],['dropped',[1,-1]],['dropped',[-1,-1]],['dropped',[0,1]],['dropped',[0,-1]]]) {
     const scenes=createStreetScenes({ok:()=>true,wall:()=>false,rand:()=>.92});
     const roster=[actor(54,-2),actor(55,-1)];
     if (kind==='photo') roster.push(actor(56,3));
@@ -852,7 +852,8 @@ try {
     }
     if (kind==='dropped') {
       if (loaded?.includes(0)) {
-        assert.deepEqual(owners,[],'do not conjure a free hand');
+        assert.deepEqual(owners,[1],'only the owner picks up the phone when the finder has no free hand');
+        assert.ok(actions.has(cues.pick_up[0]) && !offered.size);
         continue;
       }
       assert.deepEqual(owners,[0,1],'return the dropped phone only once');
