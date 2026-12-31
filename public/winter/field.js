@@ -23,10 +23,12 @@ import { doorsteps } from './doorsteps.js';
 import { roofSlide } from './roof-slide.js';
 import { brush } from './brush.js';
 import { salt } from './salt.js';
+import { snowballs } from './snowballs.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   const effects = [
+    snowballs(ctx),
     salt(ctx),
     brush(ctx),
     roofSlide(ctx),
@@ -46,6 +48,7 @@ export function winterField(T,scene,g){
     if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.defaultPrevented||g.modalOpen||g.st.mode!=='walk'||!g.st.onGround||g.st.seat||g.st.bike||g.traffic?.riding)return;
     if(e.target?.closest?.('input,textarea,select,[contenteditable]'))return;
     if(e.code==='BracketRight')ctx.salt();
+    if(e.code==='BracketLeft')ctx.throwSnow();
   }
   globalThis.addEventListener?.('keydown',action);
   const q=new T.Vector3();
