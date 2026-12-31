@@ -16,7 +16,7 @@ import { nightOf } from '../visit/market-table.js';
 export const TILES = [[-4, 6]], SHUT = h => h < 8 || h >= 21; // hours: estimate (추정)
 /** One row for kit/row.js. shut: all shutters are down */
 export const lanes = (shut, y) => { const list = (L, o) => L.map(([side, from, to, sells, sign, more = {}], i) => [side, from, to, more.kind || 'k', { ...sign, no: i }, sells, { ...more, shut: shut && sells !== 'shut' ? 1 : 0 }]), both = { depth: 1.25, along: 1, hold: false, goods: GOODS, draw, signs: (s, put) => [...signs(s, put), ...(y && s.sign.gate ? gateBoards(y) : [])] }; // the words on the gate hang with those of its first shop
- 
+
   return [{ ...both, id: 'yongmun-open', line: OPEN, half: 8.4, aisle: 2.1, out: 1.25, far: 1.6, walls: WALLS['yongmun-open'], fronts: list(OPEN_SHOPS), fascia: { y: 3.1, h: .8 } }, { ...both, id: 'yongmun', line: COVERED, half: 3.1, aisle: 1.35, depth: 1, out: .85, walls: WALLS.yongmun, fronts: list(ROOFED_SHOPS), fascia: { y: 2.7, h: .66 } }]; };
 /** Ground the market has filled itself: nothing of the map stands there */
 export const taken = (tests => (x, z, h) => tests.some(t => t(x, z, h)))([strip(OPEN, 6.2, 4.9), strip(COVERED, 4.9, 4.9), strip([[-1569.6, 3371.6], [-1546, 3398.4]], 2.4, 4.9)]);
