@@ -1,0 +1,149 @@
+import { libraryAreas } from '../reading-areas.js';
+import { dispatch, pin, shifts } from './dispatch.js';
+import { packRun, resumeRun, terminal } from './run.js';
+
+// One active courier and the best itinerary for each of the last 64 routes.
+// Store the handoffs, never caller-provided distances or inventory counts.
+export const RECORD_LIMIT = 64;
+const regions = new Set(libraryAreas.map(([name]) => name));
+
+export function routeFromKey(key) {
+  if (typeof key !== 'string' || key.length > 128) return null;
+  const [mode, ...pins] = key.split('/');
+  if (!Object.hasOwn(shifts, mode) || pins.length !== shifts[mode].stops) return null;
+  const stops = [];
+  for (const name of pins) {
+    if (!/^-?\d{1,6},-?\d{1,6}$/.test(name)) return null;
+    const [x, z] = name.split(',').map(Number);
+    stops.push({ name, x, z });
+  }
+  // Restore the historical route without fetching an inactive province.
+  // dispatch also checks the stable stop ordering and minimum spacing.
+  const route = dispatch(stops, stops[0], mode);
+  return route?.key === key ? route : null;
+}
+
+function replay(entry) {
+  if (!regions.has(entry?.region)) return null;
+  const route = routeFromKey(entry.run?.key);
+  if (!route) return null;
+  const state = resumeRun(route, entry.run);
+  if (!state) return null;
+  const { region } = entry;
+  return {
+    region,
+    run: packRun(route, state),
+    home: pin(route.stops[0]),
+    complete: terminal(route, state),
+    result: {
+      region, key: route.key, mode: route.mode,
+      metres: state.metres, visits: state.log.length
+    }
+  };
+}
+
+function sameTrip(a, b) {
+  return a.region === b.region && a.run.key === b.run.key;
+}
+
+// Most recently finished first. A slower repeat refreshes recency but keeps
+// the previous best. Ties in length prefer fewer counter visits.
+function archive(records, entry) {
+  const other = records.find(r => sameTrip(r, entry));
+  if (other) {
+    const delta = entry.result.metres - other.result.metres;
+    if (delta > 1e-6 || (Math.abs(delta) <= 1e-6 && entry.result.visits >= other.result.visits))
+      entry = other;
+  }
+  return [entry, ...records.filter(r => !sameTrip(r, entry))].slice(0, RECORD_LIMIT);
+}
+
+function extendsRun(previous, next) {
+  return sameTrip(previous, next) && previous.run.log.every(([at, take], i) =>
+    next.run.log[i]?.[0] === at && next.run.log[i][1] === take);
+}
+
+function encode(entry) {
+  return entry ? { region: entry.region, run: entry.run } : null;
+}
+
+// read returns parsed JSON, or null for an empty slot. Both callbacks are
+// synchronous. The old slot remains usable when storage is full or unavailable.
+export function createJournal(read, write) {
+  let active = null, records = [], revision = 0, expected, blocked = false;
+  try {
+    const data = read();
+    expected = JSON.stringify(data);
+    if (data != null) {
+      // Never overwrite a newer save format with an empty older journal.
+      if (data.v !== 1) blocked = true;
+      else {
+        if (Number.isSafeInteger(data.revision) && data.revision >= 0) revision = data.revision;
+        if (Array.isArray(data.records)) {
+          for (const row of data.records.slice(0, RECORD_LIMIT).reverse()) {
+            const record = replay(row);
+            if (record?.complete) records = archive(records, record);
+          }
+        }
+        const trip = replay(data.active);
+        if (trip?.complete) records = archive(records, trip);
+        else active = trip;
+      }
+    }
+  } catch {
+    blocked = true;
+  }
+
+  function commit(trip, nextRecords) {
+    if (blocked) return false;
+    try {
+      // A tab that slept through a different trip must refresh first.
+      // This detects stale snapshots, not simultaneous cross-tab writes.
+      if (JSON.stringify(read()) !== expected) return false;
+      const data = {
+        v: 1, revision: revision + 1,
+        active: encode(trip), records: nextRecords.map(encode)
+      };
+      const text = JSON.stringify(data);
+      if (write(JSON.parse(text)) === false) return false;
+      expected = text;
+      revision = data.revision;
+      active = trip;
+      records = nextRecords;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function save(region, route, state) {
+    // Replay before packing so an incorrectly shaped log cannot be normalized
+    // into an apparently legal handoff.
+    const next = replay({ region, run: { v: 1, key: route?.key, log: state?.log } });
+    if (!next || next.result.mode !== route.mode) return false;
+    if (active && !extendsRun(active, next)) return false;
+    if (next.complete) {
+      if (!active) return false;
+      return commit(null, archive(records, next));
+    }
+    return commit(next, records);
+  }
+
+  return {
+    active() {
+      return active && { region: active.region, mode: active.result.mode, home: active.home };
+    },
+    records: () => records.map(entry => ({ ...entry.result })),
+    resume(route) {
+      if (!active || route?.key !== active.run.key) return null;
+      return resumeRun(route, active.run);
+    },
+    save,
+    cancel(route) {
+      return !!active && route?.key === active.run.key && commit(null, records);
+    },
+    // Explicitly confirmed abandonment after a catalogue update removes a
+    // stop. No route reconstruction from the current directory is required.
+    discard: () => !!active && commit(null, records)
+  };
+}

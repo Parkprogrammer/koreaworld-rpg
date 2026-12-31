@@ -39,7 +39,7 @@ export function serviceArea(rows, start, count) {
 // Routes are selected by the player, not by the order of translated names.
 // Request indices remain stable for a given stop set and shift.
 export function dispatch(rows, start, mode) {
-  if (!Object.hasOwn(shifts, mode)) return null;
+  if (typeof mode !== 'string' || !Object.hasOwn(shifts, mode)) return null;
   const spec = shifts[mode];
   const stops = serviceArea(rows, start, spec.stops);
   if (!stops.length) return null;

@@ -1,0 +1,281 @@
+import { element as el, button, select, navigation } from '../directory-controls.js';
+import { englishSite } from '../heritage-directory-core.js';
+import { libraryFile } from '../reading-areas.js';
+import { libraryRows } from '../reading-catalog.js';
+import { libraryAreas } from '../reading-areas.js';
+import { dispatch, distance, nearbyStop, pin, REACH, shifts } from './dispatch.js';
+import { startRun, counter, handoff, terminal, planner, count } from './run.js';
+import { cityJournal } from './storage.js';
+import { requests } from './readers.js';
+import { achievements } from './achievements.js';
+
+const names = {
+  exchange: ['두 곳 맞교환', 'Two-way exchange'],
+  collection: ['동네 순회', 'Neighborhood pickup'],
+  circuit: ['분관 연결', 'Branch circuit'],
+  festival: ['다섯 곳 책 축제', 'Five-library festival']
+};
+const metres = n => n < 1000 ? Math.round(n) + ' m' : (n / 1000).toFixed(2) + ' km';
+
+export async function openRelay({ panel, dialog, options, cd, region, signal, back, en }) {
+  const lang = en ? 1 : 0;
+  const label = row => en ? row.en : row.name;
+  const position = () => window.__game?.st?.pos || options.position;
+  const live = () => !signal.aborted && dialog.open && dialog.contains(panel);
+  const action = (parent, title, handler, style = 'relay-link') => {
+    const b = button(parent, title, () => {
+      if (live() && panel.contains(b) && !b.disabled) handler();
+    });
+    b.className = style;
+    return b;
+  };
+  let journal;
+  try { journal = cityJournal(cd?.core?.saved, window.localStorage); }
+  catch { journal = null; }
+  const active = journal?.active();
+  const area = active?.region || region;
+  const source = libraryAreas.find(([id]) => id === area);
+  let route, state, letters, optimal, alert, selected;
+  function page(title) {
+    panel.replaceChildren();
+    const bar = el('div', panel, null, 'md-bar');
+    action(bar, en ? 'Back to directory' : '도서관 목록으로', back);
+    el('small', bar, en ? source[1] : area);
+    const heading = el('h2', panel, title);
+    heading.tabIndex = -1;
+    heading.focus({preventScroll:true});
+    alert = el('div', panel);
+    alert.setAttribute('role', 'alert');
+    dialog.scrollTop = 0;
+  }
+  function problem(text) {
+    alert.textContent = text;
+    dialog.scrollTop = 0;
+  }
+  function saveFailed() {
+    problem(en ? 'Could not save. Check your storage and reopen the directory before continuing.'
+      : '저장하지 못했습니다. 저장 공간을 확인하고 도서관 목록을 다시 열어 주세요.');
+  }
+  function details(title) {
+    const box = el('details', panel);
+    el('summary', box, title);
+    return box;
+  }
+  function overview() {
+    const records = journal.records();
+    const goals = achievements(records);
+    const won = goals.filter(g => g.progress >= g.target).length;
+    const box = details((en ? 'Reading badges ' : '운송 배지 ') + won + ' / ' + goals.length);
+    el('small', box, en ? 'Based on the last 64 distinct routes saved on this device.'
+      : '이 기기에 저장한 최근 64개 경로의 최고 기록으로 집계합니다.');
+    for (const goal of goals) {
+      const row = el('article', box);
+      el('strong', row, goal.title[lang]);
+      el('small', row, goal.description[lang]);
+      const gauge = el('progress', row);
+      gauge.setAttribute('aria-label', goal.title[lang]);
+      gauge.max = goal.target;
+      gauge.value = goal.progress;
+      el('span', row, goal.progress + ' / ' + goal.target);
+    }
+    if (records.length) {
+      const history = details(en ? 'Best routes' : '경로별 최고 기록');
+      for (const record of records) {
+        const place = libraryAreas.find(([key]) => key === record.region)?.[lang];
+        const home = rows.find(r => pin(r) === record.key.split('/')[1]);
+        const entry = el('article', history);
+        el('strong', entry, home ? label(home) : place);
+        el('div', entry, names[record.mode][lang] + ' / ' + metres(record.metres));
+        el('small', entry, en ? record.visits + ' visits' : '인계 ' + record.visits + '회');
+      }
+    }
+  }
+  function confirmDiscard(restore) {
+    page(en ? 'End this shift?' : '이번 운송을 그만둘까요?');
+    el('p', panel, en ? 'Only this unfinished route will be removed. Completed routes will stay.'
+      : '진행 중인 운송만 지워집니다. 완주한 경로 기록은 남습니다.');
+    action(panel, en ? 'Keep this trip' : '운송 유지', restore, 'relay-main');
+    action(panel, en ? 'Remove unfinished trip' : '진행 중인 운송 삭제', () => {
+      if (journal.discard()) back();
+      else saveFailed();
+    });
+  }
+  function missing() {
+    page(en ? 'The library list has changed' : '도서관 목록이 바뀌었습니다');
+    el('p', panel, en ? 'This route cannot be restored from the current directory. Your trip is still saved.'
+      : '현재 목록으로 경로를 복원할 수 없습니다. 기존 진행 기록은 남아 있습니다.');
+    action(panel, en ? 'Review cancellation' : '운송 중단 확인', () => confirmDiscard(missing));
+  }
+  function prepare(next) {
+    route = next;
+    optimal = planner(route);
+    letters = requests(route, area);
+  }
+  function signup() {
+    page(en ? 'Carry books between libraries' : '도서관 사이에 책을 배달하세요');
+    el('p', panel, en ? 'Choose a starting library. Pick up requests, deliver each book and return to the start.'
+      : '출발 도서관을 정하고 책을 수거하세요. 신청한 도서관에 모두 전달한 뒤 출발지로 돌아오면 됩니다.');
+    el('small', panel, en ? 'The library pins are real. The books, readers and orders are fictional.'
+      : '도서관 위치는 실제 자료입니다. 책과 독자, 주문은 게임 속 설정입니다.');
+    el('h3', panel, en ? 'Starting library' : '출발 도서관');
+    const home = select(panel, rows.map((row,i) => [String(i), label(row) + ' / ' + metres(row.distance)]));
+    home.setAttribute('aria-label', en ? 'Starting library' : '출발 도서관');
+    const mode = select(panel, Object.keys(shifts).map(k => [k, names[k][lang]]));
+    mode.setAttribute('aria-label', en ? 'Shift' : '운송 유형');
+    const preview = el('div', panel);
+    function update() {
+      preview.replaceChildren();
+      const next = dispatch(rows, rows[Number(home.value)], mode.value);
+      if (!next) {
+        el('p', preview, en ? 'Choose another library or a shorter route.' : '다른 도서관이나 짧은 경로를 선택해 주세요.');
+        return;
+      }
+      prepare(next);
+      const { capacity, orders, stops } = route;
+      el('h3', preview, en ? orders.length + ' books / bag holds ' + capacity
+        : '주문 ' + orders.length + '권 / 가방 정원 ' + capacity + '권');
+      el('p', preview, stops.map(label).join(' / '));
+      const goal = optimal(startRun());
+      el('small', preview, (en ? 'Shortest straight-line circuit ' : '최단 직선 순회 거리 ') + metres(goal.metres));
+      el('div', preview, letters[0].request[lang], 'relay-note');
+      action(preview, en ? 'Start delivery' : '운송 시작', () => {
+        const first = startRun();
+        if (!journal.save(area, route, first)) return saveFailed();
+        state = first;
+        draw();
+      }, 'relay-main');
+    }
+    home.onchange = mode.onchange = update;
+    update();
+    overview();
+  }
+
+  function showLetter(parent, index, delivered) {
+    const letter = letters[index];
+    const message = el('div', parent, null, 'relay-note');
+    el('b', message, letter.title[lang]);
+    el('div', message, letter[delivered ? 'thanks' : 'request'][lang]);
+    el('small', message, letter.reader[lang]);
+  }
+  function ledger() {
+    const list = details(en ? 'Orders and replies' : '신청 목록과 답장');
+    for (const { index, from, to } of route.orders) {
+      const done = state.delivered & (1 << index);
+      const carrying = state.bag & (1 << index);
+      const part = el('article', list);
+      el('strong', part, done ? (en ? 'Delivered' : '전달 완료') :
+        carrying ? (en ? 'In the bag' : '운송 중') : (en ? 'Waiting' : '수거 대기'));
+      el('small', part, label(route.stops[from]) + ' → ' + label(route.stops[to]));
+      showLetter(part, index, done);
+    }
+  }
+  function record(at, take) {
+    const next = handoff(route, state, position(), at, take);
+    if (next.error) {
+      draw();
+      problem(en ? 'Check your position and bag, then try again.' : '위치와 가방을 확인하고 다시 시도하세요.');
+      return;
+    }
+    if (!journal.save(area, route, next)) return saveFailed();
+    const justDelivered = state.delivered ^ next.delivered;
+    state = next;
+    draw(justDelivered);
+  }
+  function desk(at, hint) {
+    const { arrivals, waiting, free } = counter(route, state, at);
+    if (!arrivals && !waiting && !(at === 0 && state.delivered === route.full)) return;
+    const box = el('div', panel, null, 'relay-stop');
+    el('h3', box, label(route.stops[at]));
+    if (arrivals) {
+      const titles = letters.filter((_,i) => arrivals & (1 << i)).map(l => l.title[lang]);
+      el('div', box, (en ? 'Hand in ' : '전달할 책 ') + titles.join(', '));
+    }
+    const choices = [];
+    selected = hint?.at === at ? hint.take : 0;
+    for (const {index, to} of route.orders) {
+      const bit = 1 << index;
+      if (!(waiting & bit)) continue;
+      const line = el('label', box);
+      const input = el('input', line);
+      input.type = 'checkbox';
+      input.checked = !!(selected & bit);
+      const text = el('span', line, letters[index].title[lang]);
+      el('small', text, '→ ' + label(route.stops[to]));
+      choices.push(input);
+      input.onchange = () => {
+        selected = input.checked ? selected | bit : selected & ~bit;
+        sync();
+      };
+    }
+    const summary = el('small', box);
+    const finish = at === 0 && (arrivals | state.delivered) === route.full;
+    const submit = action(box, finish ? (en ? 'Finish shift' : '운송 마치기') :
+      (en ? 'Confirm handoff' : '수거와 전달 확정'), () => record(at, selected), 'relay-main');
+    function sync() {
+      for (const input of choices) input.disabled = !input.checked && count(selected) >= free;
+      submit.disabled = !finish && !arrivals && !selected;
+      summary.textContent = waiting ? (en ? 'Pick up ' : '수거 선택 ') + count(selected) + ' / ' + free : '';
+    }
+    sync();
+  }
+  function draw(delivered = 0) {
+    const done = terminal(route, state);
+    page(done ? (en ? 'Back at the library' : '출발 도서관에 돌아왔어요') : names[route.mode][lang]);
+    const info = el('div', panel);
+    const deliveredCount = count(state.delivered) + ' / ' + letters.length;
+    el('strong', info, (en ? 'Delivered ' : '전달 ') + deliveredCount);
+    el('span', info, (en ? '    Bag ' : '    가방 ') + count(state.bag) + ' / ' + route.capacity);
+    const progress = el('progress', panel);
+    progress.max = letters.length;
+    progress.value = count(state.delivered);
+    progress.setAttribute('aria-label', en ? 'Books delivered' : '전달한 책');
+    for (const {index} of route.orders) if (delivered & (1 << index)) showLetter(panel,index,true);
+    if (done) {
+      const best = optimal(startRun());
+      el('h3', panel, (en ? 'Your circuit ' : '이번 순회 거리 ') + metres(state.metres));
+      el('p', panel, (en ? 'Shortest straight-line circuit ' : '최단 직선 순회 거리 ') + metres(best.metres));
+      if (state.metres <= best.metres + 1e-6)
+        el('strong', panel, en ? 'You matched the shortest route.' : '최단 경로로 운송했습니다.');
+      action(panel, en ? 'Pick another shift' : '다음 운송 고르기', signup, 'relay-main');
+      ledger();
+      overview();
+      return;
+    }
+    const at = nearbyStop(route, position());
+    const hint = optimal(state);
+    if (at !== -1) desk(at, hint.move);
+    el('p', panel, en ? 'Within ' + REACH + ' m of a stop, reopen the library directory and confirm your handoff.'
+      : '도서관 ' + REACH + 'm 안에서 도서관 목록의 책 배달을 다시 열어 인계를 확정하세요.');
+    el('small', panel, (en ? 'Remaining by shortest straight-line route ' : '남은 최단 직선 거리 ') + metres(hint.metres));
+    const stops = route.stops.map((row, i) => ({ row, i, ...counter(route, state, i) }));
+    stops.sort((a,b) => Number(b.i === hint.move.at) - Number(a.i === hint.move.at));
+    for (const {row, i, arrivals, waiting} of stops) {
+      if (!arrivals && !waiting && i !== hint.move.at) continue;
+      const card = el('article', panel);
+      if (i === hint.move.at) el('small', card, en ? 'Suggested next stop' : '다음 추천 도서관');
+      el('strong', card, label(row));
+      el('div', card, metres(distance(position(),row)) + (en ? ' / Pickups ' : ' / 수거 ') +
+          count(waiting) + (en ? ' / Drop-offs ' : ' / 전달 ') + count(arrivals));
+      if (i !== at) navigation(dialog, card, row, label(row), options);
+    }
+    ledger();
+    const footer = el('div', panel, null, 'relay-footer');
+    action(footer, en ? 'Refresh position' : '현재 위치 확인', () => draw());
+    action(footer, en ? 'Stop delivery' : '운송 중단', () => confirmDiscard(() => draw()));
+  }
+  if (!journal) return saveFailedAtStart();
+  function saveFailedAtStart() {
+    page(en ? 'Storage unavailable' : '저장소를 사용할 수 없습니다');
+    saveFailed();
+  }
+  const pageData = await (await libraryFile(source[2], {signal})).json();
+  if (!live()) return;
+  const rows = libraryRows(pageData, area, position(), s => englishSite(s, window.__i18n));
+  if (!active) return signup();
+  const resumed = dispatch(rows, rows.find(row => pin(row) === active.home), active.mode);
+  const restored = resumed && journal.resume(resumed);
+  if (!restored) return missing();
+  prepare(resumed);
+  state = restored;
+  draw();
+}

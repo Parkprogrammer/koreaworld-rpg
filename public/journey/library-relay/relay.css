@@ -1,0 +1,61 @@
+#reading-directory .relay-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin: 12px 0;
+  padding: 9px 12px;
+  background: #183e40;
+  border-color: #42837f;
+  font-weight: 650;
+}
+#reading-directory .relay-open::after { content: '›'; font-size: 20px; color: #8ef2db; }
+#reading-directory .relay-panel {
+  overflow-wrap: anywhere;
+  padding: 0 0 6px;
+  line-height: 1.55;
+  text-align: start;
+}
+#reading-directory .relay-panel :is(h2, h3, p) { margin: 10px 0 6px; }
+#reading-directory .relay-panel h2 { font-size: 1.3rem; font-weight: 650; }
+#reading-directory .relay-panel h3 { font-size: 1rem; color: #95ede0; }
+#reading-directory .relay-panel :is(select, button) { font-size: 14px; }
+#reading-directory .relay-panel select { width: 100%; margin: 4px 0 6px; }
+#reading-directory .relay-panel .relay-main {
+  width: 100%;
+  margin: 10px 0;
+  background: #92f0db;
+  color: #0e3031;
+  border-color: transparent;
+  font-weight: 700;
+}
+#reading-directory .relay-panel .relay-stop {
+  border-left: 3px solid #70ddca;
+  padding: 2px 12px 10px;
+  background: #183343;
+  margin: 10px 0;
+}
+#reading-directory .relay-panel .relay-note {
+  border-left: 2px solid #d8bc85;
+  margin: 10px 0;
+  padding: 4px 10px;
+  background: #293740;
+  color: #f9e9cc;
+}
+#reading-directory .relay-panel label {
+  margin-top: 7px;
+  padding: 10px;
+  gap: 9px;
+}
+#reading-directory .relay-panel label:has(:checked) { border-color: #8ef2db; background: #184344; }
+#reading-directory .relay-panel input { width: 18px; height: 18px; }
+#reading-directory .relay-panel progress { width: 100%; accent-color: #79e2cf; }
+#reading-directory .relay-panel summary { cursor: pointer; padding: 12px 0; }
+#reading-directory .relay-panel details { border-top: 1px solid #526a7e; margin-top: 10px; }
+#reading-directory .relay-panel [role="alert"] { color: #ffcfad; }
+#reading-directory .relay-panel [role="alert"]:empty { display: none; }
+#reading-directory .relay-panel .relay-link { padding: 8px 12px; background: transparent; }
+#reading-directory .relay-panel .relay-footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+#reading-directory .relay-panel .relay-footer button { flex: 1 1 auto; }
+#reading-directory .relay-panel [hidden] { display: none; }

@@ -74,29 +74,49 @@ export function resumeRun(route, save) {
 export function planner(route) {
   const memo = new Map();
   const n = route.orders.length;
-  function best(state) {
-    if (terminal(route, state)) return { metres: 0, visits: 0, move: null };
-    const key = ((state.at << n | state.bag) << n) | state.delivered;
-    if (memo.has(key)) return memo.get(key);
-    let answer = null;
-    for (let at = 0; at < route.stops.length; at++) {
-      const { waiting, arrivals, free } = counter(route, state, at);
-      // Loading more at the same counter can be represented by one visit.
+  // Every path through the same stop uses the same pickup and delivery
+  // lists. Compute these and each leg's distance once per route.
+  const counters = route.stops.map(stop => ({
+    incoming: 0, outgoing: 0,
+    legs: route.stops.map(next => distance(stop, next))
+  }));
+  for (const { index, from, to } of route.orders) {
+    counters[from].outgoing |= 1 << index;
+    counters[to].incoming |= 1 << index;
+  }
+  const done = { metres: 0, visits: 0, move: null };
+  function best(origin, bag, delivered) {
+    if (delivered === route.full && origin === 0) return done;
+    const key = ((origin << n | bag) << n) | delivered;
+    const cached = memo.get(key);
+    if (cached) return cached;
+    let metres = Infinity, visits = Infinity, move;
+    const legs = counters[origin].legs;
+    for (let at = 0; at < counters.length; at++) {
+      const { incoming, outgoing } = counters[at];
+      const arrivals = bag & incoming;
+      const waiting = outgoing & ~(bag | delivered);
+      const back = at === 0 && delivered === route.full;
+      if (!arrivals && !waiting && !back) continue;
+      const carried = bag & ~arrivals;
+      const free = route.capacity - count(carried);
       for (let take = waiting; ; take = (take - 1) & waiting) {
-        if (count(take) <= free && (take || arrivals || (!at && state.delivered === route.full))) {
-          const next = advance(route, state, at, take);
-          const tail = best(next);
-          const metres = distance(route.stops[state.at], route.stops[at]) + tail.metres;
-          const visits = 1 + tail.visits;
-          if (!answer || metres < answer.metres - 1e-6 ||
-              Math.abs(metres - answer.metres) <= 1e-6 && visits < answer.visits)
-            answer = { metres, visits, move: { at, take } };
+        if ((take || arrivals || back) && count(take) <= free) {
+          const tail = best(at, carried | take, delivered | arrivals);
+          const length = legs[at] + tail.metres;
+          if (length < metres - 1e-6 ||
+              Math.abs(length - metres) <= 1e-6 && 1 + tail.visits < visits) {
+            metres = length;
+            visits = 1 + tail.visits;
+            move = { at, take };
+          }
         }
         if (!take) break;
       }
     }
+    const answer = { metres, visits, move };
     memo.set(key, answer);
     return answer;
   }
-  return best;
+  return state => best(state.at, state.bag, state.delivered);
 }
