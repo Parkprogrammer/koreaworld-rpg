@@ -52,7 +52,8 @@ export function create(ctx) {
     if (closedOn(d, m, dd)) return ctx.say('⚓ 서울함공원은 월요일과 1월 1일에 쉬어요.');
     if (!openAt(h, d, m, dd)) return ctx.say('⚓ 오늘 관람 시간은 {a}시부터 {b}시까지예요.', { a, b });
     const won = fare(age());
-    if (won !== quote) return ctx.say('서울함 관람 ({n}원)', { n: won.toLocaleString('en-US') });
+    if (won !== quote) return won ? ctx.say('다시 누르면 {n}원이 결제돼요', { n: won.toLocaleString('en-US') })
+      : ctx.say('다시 누르면 무료로 입장해요');
     const day = today(), current = visitor(ctx);
     // The wallet may load after the visitor has gone, or after closing.
     // Revalidate when the money moves and admit just one pending purchase.
