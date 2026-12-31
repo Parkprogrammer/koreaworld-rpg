@@ -35,6 +35,14 @@ export function wipers(c){
     for(let i=0;i<Math.floor(dt*rate*600+Math.random());i++){
       water.beginPath();water.ellipse(Math.random()*512,Math.random()*256,1+Math.random()*2,2+v*3,0,0,7);water.fill();
     }
+    if(c.splash>0){
+      water.fillStyle='#70685cab';
+      for(let i=0;i<c.splash;i++){
+        const x=256+c.sprayX*110+(Math.random()-.5)*220;
+        water.beginPath();water.ellipse(x,80+Math.random()*170,1+Math.random()*4,3+Math.random()*9,-.32*c.sprayX,0,7);water.fill();
+      }
+      c.splash=0;
+    }
     water.globalCompositeOperation='destination-out';
     for(const x of [8,236]){
       water.beginPath();water.arc(x,252,130,-Math.max(last,angle)-.02,-Math.min(last,angle)+.02);
