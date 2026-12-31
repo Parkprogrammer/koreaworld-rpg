@@ -60,6 +60,13 @@ const file = join(ROOT, 'public/data/landmark-tree-clear.json'),
 const label = '서울어린이대공원 놀이시설';
 table.circles = table.circles.filter((c) => c[3] !== label);
 for (const [x, z, r] of [
+  [9268, 1767, 11],
+  [9281, 1767, 11],
+  [9293, 1767, 11],
+  [9318, 1750, 14],
+  [9295, 1655, 15],
+  [9313, 1648, 15],
+  [9329, 1659, 12],
   [9309, 1623, 17],
   [9353, 1651, 12],
   [9297, 1599, 14],

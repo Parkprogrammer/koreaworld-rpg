@@ -275,6 +275,55 @@ export function buildSite(grid, levels) {
   pave(9265, 1752.5, 9295, 1760, 0xc7b9a2);
   pave(9295, 1737.5, 9305, 1760, 0xc7b9a2);
   pave(9367.5, 1610, 9400, 1620, 0xc7b9a2);
+  // Grass inside the railway and clipped beds along the fence. Keep the
+  // low turns free and taller crowns well back from the cars and stairway.
+  for (let x = 9290; x < 9350; x += 5)
+    for (let z = 1645; z < 1725; z += 5) {
+      const p = (a, b) => pos([x + a, z + b], 0.063);
+      const tint = (x + z) % 10 ? 0x70934d : 0x77964f;
+      if (Math.abs(p(0, 0)[1] + p(5, 5)[1] - 2 * p(2.5, 2.5)[1]) < 0.02) m.face(tint, p(0, 0), p(5, 0), p(5, 5), p(0, 5));
+      else m.face(tint, p(5, 0), p(5, 5), p(0, 5), p(0, 0));
+    }
+  for (const [x, z] of [
+    [9295, 1701],
+    [9296, 1710],
+    [9303, 1714],
+    [9312, 1710],
+    [9317, 1719],
+    [9328, 1723],
+    [9347, 1693],
+    [9346, 1675],
+    [9303, 1660],
+    [9309, 1665],
+    [9315, 1662],
+    [9329, 1654],
+    [9343, 1650],
+    [9345, 1663],
+  ]) {
+    const { rod } = local(m, x, H(x, z), z);
+    const h = 3.6 + (x % 4) * 0.56;
+    rod(oak, [0, -0.3, 0], [0, h, 0], 0.21, 5, 0.13);
+    for (const j of [-1, 0, 1]) {
+      const v = h - Math.abs(j) * 1.3;
+      rod(j ? 0x39652f : 0x4d783b, [j, v - 0.82, j], [j, v + 0.52, j], 0.55, 6, 1.72);
+      rod(j ? 0x548638 : 0x75a347, [j, v + 0.52, j], [j, v + 2.36, j], 1.72, 6, 0.42, true);
+    }
+  }
+  for (const [x, z, dx, dz, count] of [
+    [9289, 1683, 0, 2.4, 17],
+    [9292, 1725, 2.4, 0, 22],
+    [9351, 1695, 0, 2.4, 13],
+    [9351, 1649, 0, 2.4, 12],
+    [9302, 1646, 2.4, 0, 18],
+  ]) {
+    for (let i = 0; i < count; i++) {
+      const a = x + dx * i,
+        b = z + dz * i;
+      const { box } = local(m, a, H(a, b), b);
+      box(i % 3 ? 0x40672e : 0x4e7935, 0, 0.21, 0, dx || 1.4, 1.14, dz || 1.4);
+      box(i % 2 ? 0x799c3b : 0x87a849, 0, 0.84, 0, dx || 1.23, 0.29, dz || 1.23);
+    }
+  }
   function entry(x, z, yaw, title) {
     const { rod, box, sign, face } = local(m, x, H(x, z), z, yaw);
     for (const k of both) {

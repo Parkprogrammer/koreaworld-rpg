@@ -30966,6 +30966,7 @@
   "운행 중이에요. {n}초 뒤에 탈 수 있어요.": "The ride is running. You can get on in {n} seconds.",
   "도착했어요. 한 번 더 탈까요?": "Back on the ground. Another go?",
   "{n}초 뒤에 출발해요.": "Starts in {n} seconds.",
+  "{n}초 뒤에 출발해요. 눈 모양 버튼으로 밖에서 볼 수 있고, 출발 전에 움직이면 내려요.": "Starts in {n} seconds. Tap the eye to watch from outside. Move before the start to get off.",
   "{n}초 뒤에 출발해요. C 키로 밖에서 볼 수 있고, 출발 전에 움직이면 내려요.": "Starts in {n} seconds. Press C to watch from outside. Move before the start to get off.",
   "종합이용권 {n}원": "Day ticket {n} won",
   "{r} 권능으로 한 번 돌리기": "Run {r} once with your power",
