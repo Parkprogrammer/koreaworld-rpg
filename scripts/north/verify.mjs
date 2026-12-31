@@ -5647,6 +5647,52 @@ for(const p of heritage) {
     displayHour=saved;
   }
 }
+// Approach the theatre twice, leave once while its street display loads.
+{
+  const hall=sites.ryanggangTheatre,game=globalThis.__game;
+  const name='KP Hyesan theatre paving',company='KP Hyesan fan dance';
+  const [x,z]=world(hall,-19.54,57),pos={x,z};
+  const tread=()=>local.railPlatform(...world(hall,-19.54,51.34));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name)&&!scene.getObjectByName(company));
+  const saved=displayHour,env=game.env,weather=game.weather;
+  try{
+    for(const start of [10,15]){
+      displayHour=start;
+      game.env=undefined;game.weather={mode:'clear'};
+      await local.prime(x,z,collider);
+      function update(k,h=start){
+        displayHour=h;
+        local.update(pos,new Map(),collider,()=>({k}));
+        local.vehicles.frame(380,pos);
+      }
+      update('summer');
+      const step=scene.getObjectByName(name),dancers=scene.getObjectByName(company);
+      assert.ok(step&&dancers.visible);
+      assert.ok(Math.abs(tread()-hall.y-.109)<.001);
+      for(const mode of ['snow','rain','storm','clear']){
+        game.weather={mode};update('spring');
+        assert.equal(dancers.visible,mode==='clear');
+      }
+      update('bare');
+      assert.ok(!dancers.visible&&step.visible);
+      for(const hour of [7.99,8,17.99,18]){
+        update('autumn',hour);
+        assert.equal(dancers.visible,hour>=8&&hour<18);
+      }
+      await local.prime(0,0,collider);
+      assert.equal(tread(),undefined);
+      assert.ok(!step.parent&&!dancers.parent&&!scene.getObjectByName(name));
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
+    if(weather===undefined)delete game.weather;else game.weather=weather;
+    displayHour=saved;
+  }
+}
+
 // Pegaebong. No floor in the cable span. The two station treads
 // and the lift leave together, even after an interrupted approach.
 {

@@ -834,6 +834,17 @@ Copernicus Sentinel-2 L2A imagery from 18 September 2025 (52TDL) shows a long re
 
 The second Asia Press photograph was taken in Hyesan in October 2013. It shows the sacks standing at different heights, white ties and a strap across the load. The street is unidentified. The three barrows retain their earlier positions outside the station. The folds, knots, coil, spokes and wear on the handles are interpretations.
 
+<a id="hyesan-fans"></a>
+### 혜산 극장 앞 부채춤 / Fan dance in Hyesan
+
+[극장 윤곽](https://www.openstreetmap.org/way/425915424), [강 건너에서 본 혜산](https://chejiahao.m.autohome.com.cn/info/7093091)과 [2014년 강변 사진](https://www.asiapress.org/rimjin-gang/2014/07/news/photoreport-border-crackdowns/)을 대조했다. 2025년 9월 18일과 2026년 5월 1일의 Sentinel-2 영상은 강과 시가지의 방향을 확인할 때만 썼다. 10 m 해상도로는 바닥 무늬나 사람을 구별할 수 없다.
+
+[2015년 7월호 35쪽](https://www.bannedthought.net/Korea-DPRK/KoreaToday/2015/KoreaToday-2015-07.pdf#page=35)에서 흰 치마와 옥색 저고리, 한 손에 든 부채와 반대편 손의 긴 천을 참고했다. [2023년 4월호 61쪽](https://assets.korearisk.com/uploads/sites/5/2023/04/DPRKorea-2023-0401.pdf#page=61)의 야외 사진은 분홍 저고리와 푸른 치마, 머리 위로 들어 올린 부채의 모양을 보여 준다. [북한지역정보넷의 춤 설명](https://www.cybernk.net/infoText/InfoFolkDetail.aspx?direct=1&sc=C98043511&tid=C900053091)도 참고했다. 혜산에서 이 공연을 확인한 자료는 없다. 돌바닥의 부채꼴 무늬, 무용수와 관객, 소품, 안무와 시간은 게임을 위해 만들었다.
+
+Views across the river and the mapped theatre outline helped place the entrance. Two 10 m Sentinel-2 views from September 2025 and May 2026 locate the river and town but cannot resolve paving or people.
+
+The July 2015 photograph shows a pale skirt, a teal jacket and a fan held opposite a trailing strip of fabric. The outdoor photograph from April 2023 shows a pink jacket, a blue skirt and an overhead fan. We also consulted the dance description linked above. None of these sources places this performance in Hyesan. The inlays, dancers, audience, belongings, choreography and schedule are fictional.
+
 <a id="ryanggang-river"></a>
 ### 혜산 압록강변 / Hyesan riverfront
 

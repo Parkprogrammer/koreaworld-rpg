@@ -2062,6 +2062,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const hotel=districts.get('KP folk');
   const guideBoard=streetDisplays(hotel?.sites.filter(p=>p.key==='folkhotel')||[],'north-hotel-guide.js',108);
   const guide=streetDisplays(museumPlan,'north-koryo-map.js',194);
+  const fanDance=streetDisplays(sites.filter(p=>p.key==='ryanggangTheatre'),
+    'north-hyesan-fans-square.js',179,55);
   const platformSites=sites.filter(p=>p.key==='hyesanStation');
   const handcarts=streetDisplays(platformSites,'north-hyesan-handcarts.js',96);
   const mail=streetDisplays(postBoxes,'north-postboxes.js',172);
@@ -2290,6 +2292,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     portHomes.current?.frame(now,pos,light);
     hillFarms.current?.frame(now,pos,light);
     hyoksinSquare.current?.frame(now,pos,light);
+    fanDance.current?.frame(now,pos);
     jangjaLanding.current?.frame(now,pos,light);
     onjongLane.current?.frame(now,pos,light);
     teaPlot.current?.frame(now,pos,light);
@@ -2509,6 +2512,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(drawing)work.push(drawing);
     const plan=guide.refresh(x,z,collider);
     if(plan)work.push(plan);
+    const dancers=fanDance.refresh(x,z,collider);
+    if(dancers)work.push(dancers);
     const freight=handcarts.refresh(x,z,collider);
     if(freight)work.push(freight);
     const letters=mail.refresh(x,z,collider);
@@ -2738,6 +2743,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       counters.release();
       guideBoard.release();
       guide.release();
+      fanDance.release();
       handcarts.release();
       mail.release();
       stalls.release();posters.release();parking.release();
@@ -2773,7 +2779,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
         ||chilboYards.current||terracedHomes.current||riceWorks.current||insamField.current||teaPlot.current
         ||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current
         ||portHomes.current||tileAlley.current||grazing.current||cargoTruck.current||diners.current
-        ||jade.current||chongjinYard.current||oxLane.current
+        ||fanDance.current||jade.current||chongjinYard.current||oxLane.current
         ||pegaeSlope.current||pegaeLift.current||plaza?.frame||gliders?.frame||rollers?.frame
         ||brook.current||pens.current||intercity.current||potatoField.current ? fleet : vehicles;
     },
@@ -2908,6 +2914,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       portHomes.current?.watch(treeSeason,light);
       hillFarms.current?.watch(treeSeason,light,pos);
       hyoksinSquare.current?.watch(treeSeason,light,pos);
+      fanDance.current?.watch(treeSeason,light,pos);
       jangjaLanding.current?.watch(treeSeason,light,pos);
       onjongLane.current?.watch(treeSeason,light,pos);
       teaPlot.current?.watch(treeSeason,light,pos);
