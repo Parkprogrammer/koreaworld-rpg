@@ -734,7 +734,7 @@ function sharedRims(tile, pos, grids) {
   terrainRims.set(tile, { rim, owned });
   return joins;
 }
-export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached, compact = false, grids) {
+export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached, compact = false, grids, render = false) {
   // Regional meshes read the unmodified DEM. A Han bank correction sets wf
   // and can change both cover and height, so never borrow that surface here.
   const source = tileSources.get(buf);
@@ -808,7 +808,7 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
   const rims = isSeoul && reuse && grids && stp === 100 && sharedRims(cached, pos, grids);
   if (!fine && !rims) return mesh;
   if (!fine) await prepareSurvey();
-  return refineMeter(mesh, fine, bX, bZ, stp, compact && 'packed', rims);
+  return refineMeter(mesh, fine, bX, bZ, stp, compact && 'packed', rims, render);
 }
 
 function recipeTex(k) {
@@ -3071,7 +3071,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const dr = await fetchTRaw(tx, tz, !i); if (!dr) return tClr(k, tk);
     if (!i && !tCur(k, tk)) return;
     stages.dem(k, tk, 'mesh');
-    const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k), SMALL && lodCfg === UI.lods.low, tDataC);
+    // More terrain ranges only help if the renderer submits them together.
+    const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k), SMALL && lodCfg === UI.lods.low, tDataC, !!(shell && multi));
     if (!tSet.has(k)) await krMod?.dressTile?.(b, COVER_COL);
     if (!i && (!tCur(k, tk) || (hasP && farUnp(tMid(tx), tMid(tz), lodCfg.evictR + 500)))) return drop(b), tClr(k, tk);
     const p = { t: 1, k, tx, tz, b, i, tk, ground: pendingGround.get(dr), s: it.s ?? it.d ?? 0, y: upBytes(b) };
