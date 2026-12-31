@@ -87,6 +87,9 @@ export function observeWork(m, p, t) {
   if (!p || p.seenAt !== t || !Number.isSafeInteger(p.nsim) || m.id !== 'nsim:' + p.nsim + ':0') return;
   const employee = p.job === '회사원';
   const adult = Number.isInteger(p.age) && p.age >= 20 && p.age <= 100;
+  // The bridge sends no work sample for retirees. A missing sample alone
+  // says nothing about retirement. Keep this fact local to the current visit.
+  if (m.visit) m.visit.retired = adult && p.job === '은퇴';
   if (m.workChoice && t >= m.workChoice.at && (!employee || !adult || !activeWorkChoice(m, t))) m.workChoice = null;
   // A new observation can disprove the assumed uninterrupted break.
   const c = m.workChoice;
@@ -160,7 +163,7 @@ function consider(m, peer, t, advice) {
     // commute or change of job cannot invalidate the original opportunity.
     if (prev.review === peer.id) {
       if (advice > 0 && sameField) prev.review = 'done';
-      else if (advice <= 0 || peer.workSample) delete prev.review;
+      else if (advice <= 0 || peer.workSample || peer.visit?.retired) delete prev.review;
       return;
     }
     if (sameField) {
@@ -170,6 +173,12 @@ function consider(m, peer, t, advice) {
           (!prev.review || !relationship(m, prev.review, t))) prev.review = peer.id;
       return;
     }
+  }
+  // A first question needs a current worker. Once the search has
+  // started, the source's retirement does not undo the advice given.
+  if (prev?.stage === 'ask' && prev.peer === peer.id && peer.visit?.retired) {
+    m.workChoice = null;
+    return;
   }
   if (advice <= 0) {
     if (m.workChoice?.peer === peer.id) m.workChoice = null;

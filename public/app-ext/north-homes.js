@@ -676,6 +676,43 @@ function firewood(detail,side,quad,tx,tz,nx,nz,height,len,plain,seed,tiled,feet)
   }
 }
 
+// A small gable over a pair of glazed panels, after houses in the
+// Wonsan countryside. Both slopes end inside the main roof. Close
+// the underside all the way to the wall for a view from the step.
+const brass=linear([.694,.588,.431]);
+const indigo=linear([.125,.372,.473]),reed=linear([.249,.439,.414]);
+function porch(detail,quad,side,face,s,y,H,w,eave,run,tx,tz,nx,nz,wash,tile,paint){
+  const r=w+.447,base=eave-.137,rise=r*.426,tip=base+rise;
+  const d=.932,back=.027;
+  // Float32 steps in the far north can be 6.25 cm on the z axis.
+  // Leave more depth than one step between the front panels.
+  const gap=abs(side(s,y)[2])>=524285?.092:.059;
+  const leaf=.067+gap;
+  H=min(eave-y-.211,H+max(0,eave-y-2.71)*.246);
+  const point=(j,h,t)=>side(s+j*r,h,t);
+  const middle=point(0,tip,d),ridge=point(0,tip,-run*.736);
+  const peak=detail.v(...middle,0,1,0,tile,5000);
+  const spine=detail.v(...ridge,0,1,0,tile,5000);
+  const length=hypot(r,rise);
+  for(const sign of [-1,1]){
+    const slope=sign*rise/length;
+    const edge=z=>detail.v(...point(sign,base,z),slope*tx,r/length,slope*tz,tile,5000);
+    detail.q(peak,edge(d),edge(back),spine);
+    const m=s+sign*.056,n=s+sign*(w-.094);
+    face(detail,min(m,n),max(m,n),y+H*.612,y+H-.11,leaf+gap,
+      sign>0?recess:tint(slate,.497),5000);
+  }
+  quad(detail,[point(-1,base,d),point(1,base,d),point(1,base,back),point(-1,base,back)],
+    0,-1,0,tint(paint,.597));
+  quad(detail,[point(-1,base,d),point(1,base,d),middle],nx,0,nz,paint,5000);
+  quad(detail,[point(-.694,base+.021,d+gap),point(.694,base+.021,d+gap),
+    point(0,tip-.118,d+gap)],nx,0,nz,tint(wash,.924),5000);
+  face(detail,s-w,s+w,y-.036,y+H,leaf,paint);
+  const a=s-w+.091,b=a+.047+gap,dark=tint(brass,.467);
+  const grip=(x,h,c)=>detail.v(...side(x,y+h,leaf+gap+.014),nx,0,nz,c,5000);
+  detail.q(grip(a,.804,dark),grip(b,.804,brass),grip(b,1.081,lime),grip(a,1.081,brass));
+}
+
 function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, quad, earcut,
               ax, az, u0, v0, u1, v1, palette, counter) {
   // Glass landmarks retain the common curtain-wall path. Bits 6 and 7 are
@@ -862,6 +899,12 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
     return (u-p)*orient>2 && abs(v-q)<abs(p-u)*.5 ? v+q+abs(p-u)*.16 : -Infinity;
   });
   const entrance=barrel ? -1 : doorSide.indexOf(max(...doorSide));
+  // Fit the hood within the old cost of the door jamb and the
+  // four thin strips below the fascias of a rectangular house.
+  const porchRoof=detail&&k===2&&rect&&shape&&!barrel&&!gate&&!counter&&
+    rows===1&&eave-feet<4.023&&half>4.04&&run>1.93&&rise>.56&&eave-high>2.18&&
+    entrance>=0&&(seed>>>14)%5===1;
+  const porchTrim=f<.471?indigo:reed;
   for (let i=0; i<n; i++) {
     const [u,v]=poly[i], [p,q]=poly[(i+1)%n], du=p-u, dv=q-v;
     const j=(i+1)%n, x=pts[2*i], z=pts[2*i+1], dx=pts[2*j]-x, dz=pts[2*j+1]-z;
@@ -976,8 +1019,8 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
     if (len>3 && home) {
       // Shade the plaster under both projecting and flush eaves, including
       // every return of a courtyard. The timber posts meet the plinth.
-      if (shape) face(detail,0,len,eave-.31,eave-.125,.036,dark);
-      face(detail,0,len,eave-(shape ? .125 : .16),eave,.046,tiled ? timber : paint);
+      if (shape&&!porchRoof) face(detail,0,len,eave-.31,eave-.125,.036,dark);
+      face(detail,0,len,eave-(shape ? .125 : .16),eave,.046,porchRoof?porchTrim:tiled?timber:paint);
       if (gate) {
         // The low pink fascia continues above the windows and portico.
         face(detail,0,len,eave-.39,eave+.14,.19,wc);
@@ -1012,11 +1055,15 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
       const [px,,pz]=side(s,0), y=height(px,pz)+.13, w=min(slot*.43,industrial ? 1.8 : .67);
       const H=min(industrial ? 3.5 : 2.19,eave-y-.16);
       if (H>1.7) {
-        if(home)face(detail,s-slot*.33,s+slot*.33,skirt,min(eave-.13,max(y+H+.27,feet+.87*floorH)),.067,tiled?timber:wc);
-        face(detail,s-w,s+w,y-.09,y+H,.085,coal);
-        face(detail,s-w+.09,s+w-.09,y+.015,y+H-.12,.10,gate?timber:paint);
-        face(detail,s-w+.15,s+w-.15,y+.58*H,y+.91*H,.13,tint(slate,.63));
-        face(detail,s-.032,s+.032,y+.58*H,y+.91*H,.16,lime);
+        if(home)face(detail,s-slot*.33,s+slot*.33,skirt,porchRoof?eave-.13:min(eave-.13,max(y+H+.27,feet+.87*floorH)),.067,tiled?timber:wc);
+        if(porchRoof){
+          porch(detail,quad,side,face,s,y,H,w,eave,run,tx,tz,nx,nz,wc,rc,porchTrim);
+        }else{
+          face(detail,s-w,s+w,y-.09,y+H,.085,coal);
+          face(detail,s-w+.09,s+w-.09,y+.015,y+H-.12,.10,gate?timber:paint);
+          face(detail,s-w+.15,s+w-.15,y+.58*H,y+.91*H,.13,tint(slate,.63));
+          face(detail,s-.032,s+.032,y+.58*H,y+.91*H,.16,lime);
+        }
         // The rear of each slab is embedded in the wall. Cover the
         // underside on sloping ground where the downhill end is exposed.
         const slab=(half,y,Y,d,c,under)=>{
