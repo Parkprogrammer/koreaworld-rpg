@@ -54,6 +54,27 @@ try {
   await assert.rejects(load('강원', assert.fail, () => { throw invalid; }), invalid);
   clean();
 
+  // The water register also has an empty selection. Clearing it must
+  // cancel outstanding work without closing the directory or fetching ''.
+  let finish;
+  const urls = [];
+  const water = provinceLoader(owner.signal, url => {
+    urls.push(url);
+    return urls.length === 1 ? new Promise(resolve => { finish = resolve; }) : response('new');
+  }, key => '/irrigation/' + key + '.json');
+  const pending = water('jn', assert.fail, assert.fail);
+  water.cancel();
+  water.cancel();
+  await pending;
+  clean();
+  let delivered;
+  await water('jn', value => { delivered = value; }, assert.fail);
+  finish(response('old'));
+  await Promise.resolve();
+  assert.equal(delivered, 'new');
+  assert.deepEqual(urls, ['/irrigation/jn.json', '/irrigation/jn.json']);
+  clean();
+
   const requests = [];
   const switchRegion = provinceLoader(owner.signal, (_, { signal }) => {
     requests.push(signal);

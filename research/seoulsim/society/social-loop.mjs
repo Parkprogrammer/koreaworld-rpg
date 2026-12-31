@@ -1198,7 +1198,7 @@ export function runSocialRound(mindsMap, opts = {}) {
   const roundSalt = `round:${seed}:${Math.floor(t * 10)}`;
   const orderKey = id => hashStr(`${roundSalt}:${id}`);
   const pairCandidates = o.allowShared === false ? [] : sharedPairs(citizens, t, maxPairs,
-    typeof o.circleScore === 'function' ? o.circleScore : null);
+    typeof o.circleScore === 'function' ? o.circleScore : null, dialogueEnabled);
   const used = new Set();
 
   // 1. Existing hot social ties first (bounded, deterministic).
@@ -1266,14 +1266,20 @@ export function runSocialRound(mindsMap, opts = {}) {
   let behavioralEventsAdded = 0;
   const gameDay = worldBrief?.gameDay ?? Math.floor(t / 24);
 
-  for (const [a, b, observedLayer, talk] of pairCandidates) {
+  let pairs = 0;
+  for (const [a, b, observedLayer, talk, continuing] of pairCandidates) {
     const layer = observedLayer || classifyContactLayer(a, b, seed, t);
-    layerCounts[layer] = (layerCounts[layer] || 0) + 1;
-    for (const m of [a, b]) {
-      if (!m.contactsByLayer || typeof m.contactsByLayer !== 'object') {
-        m.contactsByLayer = emptyLayerCounts();
+    // A conversation after a brief greeting uses the same contact. The
+    // first greeting already accounted for both people in this layer.
+    if (!continuing) {
+      pairs++;
+      layerCounts[layer] = (layerCounts[layer] || 0) + 1;
+      for (const m of [a, b]) {
+        if (!m.contactsByLayer || typeof m.contactsByLayer !== 'object') {
+          m.contactsByLayer = emptyLayerCounts();
+        }
+        m.contactsByLayer[layer] = (m.contactsByLayer[layer] || 0) + 1;
       }
-      m.contactsByLayer[layer] = (m.contactsByLayer[layer] || 0) + 1;
     }
 
     if (observedLayer && (!talk || !dialogueEnabled)) continue;
@@ -1343,7 +1349,7 @@ export function runSocialRound(mindsMap, opts = {}) {
 
   const contacts = estimateDailyContacts(mindsMap, { worldBrief, calibration, layerCounts });
   return {
-    pairs: pairCandidates.length,
+    pairs,
     opinionUpdates,
     newsSpreads,
     normUpdates,
