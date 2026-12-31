@@ -210,7 +210,7 @@ export function make({ THREE, createStreetProps, pip, hash, segD, run, mergePart
       return (x, z) => {
         let up = 0;
         for (const l of L) if (laneDistance(x, z, l.line) < l.w / 2 + .3) up = Math.max(up, l.eave + l.w * .15 + .4);
-        for (const q of C) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + .3) up = Math.max(up, 7.5 + q[2] * .2);
+        for (const q of C) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + .3) up = Math.max(up, q[4] || 7.5 + q[2] * .2);
         return up ? heightAt(x, z) + up : -Infinity;
       };
     };

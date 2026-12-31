@@ -55,13 +55,15 @@ struct FWalker
         const int32 N=int32(R.Rest.size());
         Pose P=R.Sample(Row,G);
         if (Action) Action->Apply(P.V);
-        const Expression E(F,A.Id,Action);
+        GroundContact Ground(Action,P);
+        const Expression E(F,A.Id,Action,Ground.Closed);
         Points.SetNumUninitialized(N);
         Normals.SetNumUninitialized(N);
         Tangents.SetNum(N);
         for (int32 I=0;I<N;++I)
         {
             const auto V=R.Detailed ? E.Skin(R,E.Animate(R,I),P,Row,G,F) : R.Skin(R.Rest[I],P,Row,G);
+            Ground.Include(V.P[2]);
             Points[I]=FVector(V.P[0],V.P[1],V.P[2]);
             Normals[I]=FVector(V.N[0],V.N[1],V.N[2]);
             if (Normals[I].IsNearlyZero()) Normals[I]=FVector::UpVector;
@@ -97,7 +99,7 @@ struct FWalker
         }
         else Mesh->UpdateMeshSection(0,Points,Normals,TArray<FVector2D>(),TArray<FColor>(),Tangents);
         Mesh->SetWorldTransform(FTransform(FRotator(A.Pitch,A.Yaw,A.Roll),
-            FVector(A.At.X,A.At.Y,A.At.Z),FVector(A.Scale*F.Width,A.Scale*F.Width,A.Scale)));
+            FVector(A.At.X,A.At.Y,A.At.Z+Ground.Lift()*A.Scale),FVector(A.Scale*F.Width,A.Scale*F.Width,A.Scale)));
         Mesh->SetVisibility(true);
         Serial=Tick;
         return true;
@@ -106,10 +108,10 @@ struct FWalker
 struct FView
 {
     Collection Data,WithFaces;
-    FHandsets Handsets,Flyers,Skewers;
+    FHandsets Handsets,Flyers,Skewers,Umbrellas;
     FHandsets& Props(const KoopSocial::Gesture& Action)
     {
-        return Action.IsSkewer() ? Skewers : Action.IsFlyer() ? Flyers : Handsets;
+        return Action.IsUmbrella() ? Umbrellas : Action.IsSkewer() ? Skewers : Action.IsFlyer() ? Flyers : Handsets;
     }
     TMap<uint32,FWalker> People;
     TSet<uint32> Shown;
@@ -125,6 +127,7 @@ struct FView
         Handsets.Clear();
         Flyers.Clear();
         Skewers.Clear();
+        Umbrellas.Clear();
         ActiveSlots=0;
         People.Empty();
         Data=Collection{};
@@ -154,6 +157,7 @@ struct FView
         Handsets.Attach(Folder,Session);
         Flyers.Attach(Folder,Session,KoopSocial::PropKind::Flyer);
         Skewers.Attach(Folder,Session,KoopSocial::PropKind::Skewer);
+        Umbrellas.Attach(Folder,Session,KoopSocial::PropKind::Umbrella);
         const FString Motion=FPaths::Combine(Folder,TEXT("Motion.kgm"));
         const int64 MotionBytes=IFileManager::Get().FileSize(*Motion);
         if (MotionBytes>=16 && MotionBytes<=FaceBudget && FFileHelper::LoadFileToArray(Table,*Motion))
@@ -167,7 +171,8 @@ struct FView
         Handsets.Begin();
         Flyers.Begin();
         Skewers.Begin();
-        if (!Ready) { Handsets.End(); Flyers.End(); Skewers.End(); return; }
+        Umbrellas.Begin();
+        if (!Ready) { Handsets.End(); Flyers.End(); Skewers.End(); Umbrellas.End(); return; }
         const auto& Packet=Layers.Base;
         const auto& F=Packet.State;
         const int32 Limit=FMath::Clamp(NearCount.GetValueOnGameThread(),0,512);
@@ -178,6 +183,8 @@ struct FView
             Gait Motion;
             Face Look;
             const Rig* Model;
+            const KoopSocial::Gesture* Action;
+            bool Reclining;
         };
         TArray<FCandidate> Choices;
         if (Limit && F.Session==Data.Session && !F.Inside)
@@ -185,6 +192,9 @@ struct FView
             const bool Detailed=HasFaces && Layers.Faces;
             const auto& Table=Detailed ? WithFaces : Data;
             Choices.Reserve(int32(Layers.Count));
+            // Both tables have strictly increasing actor indices.
+            const auto& Gestures=Layers.Gestures;
+            uint32 Next=0;
             for (uint32 I=0;I<Layers.Count;++I)
             {
                 const Gait G=Layers.At(I);
@@ -198,17 +208,23 @@ struct FView
                 if (D>8000.f*8000.f || !Eligible(A.Model)) continue;
                 // A small distance hysteresis keeps two crossing people
                 // from swapping their high-detail slots every frame.
-                Choices.Add(FCandidate{People.Contains(A.Id) ? D*.86f : D,A.Id,Row,G,Detailed ? Layers.AtFace(I) : Face{},R});
+                while (Next<Gestures.Count && Gestures.List[Next].H.Index<G.Index) ++Next;
+                const auto* Action=Next<Gestures.Count && Gestures.List[Next].H.Index==G.Index ? Gestures.List+Next : nullptr;
+                Choices.Add(FCandidate{People.Contains(A.Id) ? D*.86f : D,A.Id,Row,G,Detailed ? Layers.AtFace(I) : Face{},
+                    R,Action,GroundContact::Reclining(Action)});
             }
             Choices.Sort([](const FCandidate& A,const FCandidate& B)
-                { return A.Range==B.Range ? A.Id<B.Id : A.Range<B.Range; });
+            {
+                if (A.Reclining!=B.Reclining) return A.Reclining;
+                return A.Range==B.Range ? A.Id<B.Id : A.Range<B.Range;
+            });
         }
         uint32 Used=0;
         for (const auto& C:Choices)
         {
             if (Shown.Num()>=Limit) break;
             const auto A=Packet.At(C.Motion.Index);
-            const auto* Action=Layers.Gestures.Find(C.Motion.Index);
+            const auto* Action=C.Action;
             if (const auto* Fit=Layers.Closeup(C.Motion.Index))
             {
                 Closeup Look;
@@ -225,7 +241,7 @@ struct FView
                     {
                         if (Action && Action->Device && Fittings[Fit->Slot].Worn->Hands.Supports(Action))
                             Props(*Action).Draw(Owner,Action->Prop(true),
-                                FTransform(FRotator(0,A.Yaw,0),FVector(A.At.X,A.At.Y,A.At.Z)));
+                                FTransform(FRotator(0,A.Yaw,0),FVector(A.At.X,A.At.Y,A.At.Z)),Action->Canopy);
                         Shown.Add(C.Motion.Index);
                         continue;
                     }
@@ -238,7 +254,8 @@ struct FView
                 {
                     const auto P=Action->Prop(false).OnCrowd(C.Model->Waist,C.Model->HeadZ,
                         Expression(C.Look,C.Id,Action).Bend,C.Look.Width,A.Scale);
-                    Props(*Action).Draw(Owner,P,FTransform(FRotator(A.Pitch,A.Yaw,A.Roll),FVector(A.At.X,A.At.Y,A.At.Z)));
+                    Props(*Action).Draw(Owner,P,FTransform(FRotator(A.Pitch,A.Yaw,A.Roll),
+                        FVector(A.At.X,A.At.Y,A.At.Z)),Action->Canopy);
                 }
                 Shown.Add(C.Motion.Index);
             }
@@ -246,6 +263,7 @@ struct FView
         Handsets.End();
         Flyers.End();
         Skewers.End();
+        Umbrellas.End();
         for (uint32 I=0;I<KoopLayers::CloseupLimit;++I)
             if ((ActiveSlots&~Used)&(1u<<I)) Fittings[I].Clear();
         ActiveSlots=Used;

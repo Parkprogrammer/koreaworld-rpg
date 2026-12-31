@@ -627,6 +627,10 @@ The [long strip](https://www.openstreetmap.org/way/104016147) on the western sho
 
 Look for cyclists on the paths around Pyongyang and Tokchon, for example near 39.05331° N, 125.74451° E in the capital. Baskets, racks and clothing are original models informed by [street photos](NORTH_PHOTOS.md). The two wheels follow the surface independently. Distance travelled drives the pedals, feet and spokes.
 
+올리브색 자전거의 앞바구니에는 키가 다른 배추 두 포기가, 짐받이에는 노란 자루가 실려 있다. [원산의 거리 사진](NORTH_PHOTOS.md#harvest-bike)을 참고한 이 자전거는 네 종류 중 하나다.
+
+On the olive bike, look for two heads of cabbage above the basket rim and a yellow sack on the back. One of the four designs draws on a [street photograph from Wonsan](NORTH_PHOTOS.md#harvest-bike).
+
 공개 통행이 가능한 OSM 자전거길 중 차도, 건물, 철길, 지하도, 다리, 물가와 급경사 등을 피한 174개 구간 약 41.7km를 사용한다. 지도에 기록된 길에는 빈 곳이 있다. 인원과 시간, 속도, 계절별 복장, 운행 간격은 연출을 위한 추정이다. 북한의 인구나 교통량을 나타내지 않으며 남한 주민의 통계나 행동에 영향을 주지 않는다.
 
 The sample covers 174 sections, about 41.7 km, of public OSM cycleways. It omits road and rail crossings, buildings, tunnels, bridges, wet ground and steep terrain. Coverage is incomplete. Rider counts, hours, speeds, seasonal clothes and intervals are estimates for the scene. These anonymous riders do not measure population or traffic volume or enter the South Korean simulation.
@@ -831,6 +835,14 @@ The lifted corners on some rectangular hipped roofs and the timber below them fo
 함흥과 청진의 거리에서 보이는 아파트처럼 일부 건물은 발코니가 길게 이어지고, 남포처럼 양쪽 끝에 짧게 붙은 곳도 있다. 층마다 돌출된 바닥 밑으로 그늘이 진다. 꼭대기에는 비를 가리는 차양이 있고, 집 사이 칸막이는 창과 창 사이에 선다. [거리 사진](NORTH_PHOTOS.md#concrete-balconies)을 참고해 낡은 난간 끝과 화분, 천을 표현했다. 개별 동의 구조와 살림살이는 추정했다.
 
 Look up from the street in Hamhung, Chongjin or Nampo. Some apartment blocks have long balconies, others two short stacks. Look for the canopy above the top storey, the shadow under each slab and the partitions between windows. The worn parapets, planter boxes and folded cloth draw on [street photographs](NORTH_PHOTOS.md#concrete-balconies). The arrangement on each block and the household details are inferred.
+
+개성이나 청진의 5층에서 11층 사이 아파트를 볕 드는 쪽에서 올려다보면 [작은 태양광판](NORTH_PHOTOS.md#window-solar)이 보이기도 한다. 짧은 발코니 옆 창턱이나 긴 발코니 난간에 비스듬히 걸려 있다. 어느 집에 달렸는지는 추정이다.
+
+In Kaesong or Chongjin, look up at the sunny side of an apartment block with five to eleven storeys. Some [small solar panels](NORTH_PHOTOS.md#window-solar) project from sills beside the balconies. Others hang from the parapet of a long gallery. Individual placements are estimates.
+
+낮은 살림집 지붕에는 [긴 연통과 안테나](NORTH_PHOTOS.md#stovepipes)가 드문드문 보인다. 가까이 다가가면 연통 덮개 밑의 네모난 틈으로 하늘이 보인다.
+
+Some low houses have [tall flues and TV aerials](NORTH_PHOTOS.md#stovepipes). Look up through the rectangular opening under a flue cap to see the sky.
 
 북한 건물을 그리는 모듈은 해당 구역의 건물을 처음 그릴 때 불러온다. 한 지붕의 용마루와 처마 높이는 근경과 중경에서 같다. 마당이 파인 집은 실제 외곽선을 따라 지붕을 나눈다. 경사진 지붕은 충돌면도 경사를 적용한다. 지표 고도는 기본 40 m 격자에 맞췄고 주요 지역에는 더 조밀한 격자를 쓴다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 추정이다.
 
@@ -1249,6 +1261,36 @@ Search for **Songo-ri threshing yard, Sinchon**. Walk toward the sacks to find a
 
 On dry summer and autumn days grain dries on four mats. Three workers tend the sacks and inspect the grain between 7.30 am and 5.30 pm. Reduced motion holds their poses. The location and the use of the sheds are estimates. [Map and photographs](NORTH_PHOTOS.md#songo)
 
+### 정주청년체육관 / Jongju Youth Gymnasium
+
+**정주청년체육관**을 검색하면 버드나무 사이로 정면의 밝은 기둥과 창 일곱 줄이 보인다. 돌계단 여덟 칸을 올라가면 현관문의 창틀과 명판을 살필 수 있다. 오른쪽 코트에는 가운데가 살짝 처진 이동식 네트가 있다. 벤치에 놓인 가방 위로 여분의 라켓이 삐져나와 있다.
+
+겨울을 제외하고 비나 눈, 폭풍이 없는 날에는 오전 7시부터 오후 6시 30분까지 두 주민이 배드민턴을 친다. 동작 줄이기를 켜면 경기가 멈춘다. 앞마당의 경기와 코트는 게임을 위해 꾸몄다. [지도와 사진](NORTH_PHOTOS.md#jongju)
+
+Search for **Jongju Youth Gymnasium**. Seven vertical banks of windows face the willows. Climb eight steps to see the plaque and the frames around the entrance doors. The portable net to the right hangs a little lower in the middle. A spare racket sticks out of a bag on the bench.
+
+Two residents play badminton from 7 am to 6.30 pm outside winter. Rain, snow and storms interrupt the game. Reduced motion holds the players and shuttle still. The game and the court in front of the gym are fictional. [Map and photographs](NORTH_PHOTOS.md#jongju)
+
+### 창광음식점거리 / Changgwang Restaurant Street
+
+**창광음식점거리**를 검색하면 고려호텔 앞 서쪽 보도에서 출발한다. 승리식당과 약산식당의 돌출 글자 아래로 꽃무늬 띠가 이어진다. 녹색 작은 타일 벽에는 흰 팔각창, 유리문 곁에는 차림표와 세로 간판이 있다. 길 건너에서 보면 뒤편 아파트가 다섯 곳에서 거리 쪽으로 돌출해 있다.
+
+비나 눈, 폭풍이 없는 날 오전 8시부터 오후 6시까지 매대에서 빙수를 건네고 겨울에는 차를 내는 장면을 볼 수 있다. 오후 6시부터 다음 날 오전 6시까지는 식당 조명이 켜진다. 식당의 위치와 영업시간, 두 사람의 모습은 게임용으로 추정했다. [지도와 사진](NORTH_PHOTOS.md#changgwang-row)
+
+Search for **Changgwang Restaurant Street** to start on the west pavement across from the Koryo Hotel. A floral band runs below the raised lettering of Sungri and Yaksan. Look for white octagonal windows on green tiles and the vertical sign by the menu. From the other side of the avenue you can see five projecting bays in the flats above.
+
+On dry days from 8 am to 6 pm a vendor serves shaved ice, switching to tea for winter. The restaurant lights come on at 6 pm and go out at 6 am. The individual premises, hours and people are estimates for the game. [Map and photographs](NORTH_PHOTOS.md#changgwang-row)
+
+### 순천 풍덕리 살림집 / Phungdok-ri Homes, Sunchon
+
+**순천 풍덕리 살림집 (위치 추정)**을 검색하면 자전거가 서 있는 집 앞에서 시작한다. 돌계단을 올라 대문이 열린 집의 옥수수밭과 현관을 보거나 옆길을 따라 3층집으로 올라갈 수 있다. 큰길 건너 물길에는 밭으로 건너가는 틈이 있다. 마을 위치와 큰길은 지도에서 확인했다. 살림집의 수와 양식, 마당의 크기와 작물은 추정이다.
+
+겨울을 제외하고 비나 눈, 폭풍이 없는 날 오전 8시부터 오후 5시까지 발코니에 빨래가 보인다. 가을에는 옥수수도 내다 말린다. 해가 지면 창마다 다른 시간에 불이 들어온다. [지도와 사진](NORTH_PHOTOS.md#phungdok-homes)
+
+Search for **Phungdok-ri Homes, Sunchon (approximate location)**. From the bicycle, walk up the steps through an open gate or take the side road uphill to the three-storey blocks. Gaps between the water channels lead into four fields across the main road. The village and the main road appear on the map. House counts, architecture, yards and crops are estimates.
+
+On dry days outside winter, look for washing on the balconies from 8 am to 5 pm. In autumn corn dries there too. At dusk individual windows light up at different times. [Map and photographs](NORTH_PHOTOS.md#phungdok-homes)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
@@ -1418,6 +1460,10 @@ The [street and opening photographs](NORTH_PHOTOS.md#chongbong) informed the ext
 북한의 낮은 살림집은 지붕을 올려다보면 조금씩 다르다. 혜산 사진에 나온 작은 발전판은 처마 부근에 낮게 붙였다. 물을 데우는 설비는 그보다 경사가 급하고 용마루 쪽에 가로로 긴 물통과 붉은 받침이 있다. [마을 사진](NORTH_PHOTOS.md#roof-collectors)에서 읽은 모양을 햇볕이 드는 일부 지붕에 적용했다. 어느 집에서 어떤 설비를 쓰는지는 추정했다.
 
 Look near the eaves of low houses in the North for small, silver-edged electricity panels. The hot water units sit higher up. Their dark tubes run down from a horizontal tank with red end caps. [Photographs](NORTH_PHOTOS.md#roof-collectors) guide the shapes. The individual roofs are examples, with a preference for sun-facing slopes. The model does not measure ownership or change household electricity use.
+
+낮은 집 현관 위에 작은 [맞배지붕](NORTH_PHOTOS.md#porch-roof)이 돌출된 곳이 있다. 길가에서 보면 남색이나 청록색 테두리 안에 삼각형의 밝은 벽이 들어간다. 문 위쪽 유리 두 장은 빛깔이 조금 다르다.
+
+Look above the doors of some one-storey homes for a small [gable](NORTH_PHOTOS.md#porch-roof). A blue or green border frames a pale triangle. The two panes in the upper part of the door catch different shades of light.
 
 낮은 살림집을 옆으로 돌아가면 일부 집 처마 밑에 쌓은 [땔나무](NORTH_PHOTOS.md#firewood)가 보인다. 문이 없는 쪽의 두 말뚝 사이로 잘린 나무의 밝은 단면이 드러난다. 윗줄에는 아랫단과 방향이 다른 긴 장작도 있다.
 

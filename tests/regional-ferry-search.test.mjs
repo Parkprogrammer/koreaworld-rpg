@@ -56,8 +56,8 @@ test('all coastal bus packs agree with the island graph and platform roles', () 
   const source = readFileSync(new URL('../public/phone/transit/directory.js', import.meta.url), 'utf8');
   assert.equal(source.split('switch (id) {\n')[1].split('\n    default: return false;')[0], compile(packs));
   console.log('served piers', sites.size, 'directional searches', links.size);
-  assert.equal(sites.size, 24);
-  assert.equal(links.size, 77);
+  assert.equal(sites.size, 27);
+  assert.equal(links.size, 83);
 });
 
 test('Jeju links both Udo piers to Seongsan and keeps Marado crossings separate', () => {
@@ -90,4 +90,18 @@ test('land transfers, lookalikes and unmatched ports do not acquire a direct sai
   assert(!terms('sadong').includes('포항항'));
   assert.equal(pierFor(['port', '제주 성산항', 37, 128]), undefined);
   assert.equal(pierFor(['coach', '제주 성산항', piers.seong.lat, piers.seong.lon]), undefined);
+});
+
+test('Yeosu feeder stops distinguish direct ferries from the Woljeon transfer', () => {
+  const id = 'kr-jeolla-yeosu';
+  const pack = withCalendar(preparePack(load(id), id, project), monday);
+  for (const [island, english] of [['개도 여석','yeoseok'], ['돌산 송도','songdo'], ['월호도','wolhodo']]) {
+    const exits = find(pack, island + '행 배편', 'exit');
+    const origins = find(pack, island + '발 배편', 'board');
+    assert(exits.length && origins.length, island);
+    assert.deepEqual(find(pack, 'ferry to ' + english, 'exit'), exits);
+    assert.deepEqual(find(pack, 'ferry from ' + english, 'board'), origins);
+  }
+  assert.deepEqual(find(pack, '월전행 배편', 'exit'), []);
+  assert.deepEqual(find(pack, '횡간행 배편', 'exit'), []);
 });

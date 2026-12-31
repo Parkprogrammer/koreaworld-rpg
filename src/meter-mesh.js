@@ -9,7 +9,7 @@ export function refineMeter(...args) { const it = refineSteps(...args); let r; w
 const CELL = new Uint8Array(51), PART = new Float64Array(51), BACK = new Uint8Array(51), AHEAD = new Uint8Array(51), SPAN = new Uint8Array(51);
 for (let t = 0; t < 51; t++) { CELL[t] = Math.min(4, Math.floor(t / 10)); PART[t] = t / 10 - CELL[t]; BACK[t] = t > 0 ? 1 : 0; AHEAD[t] = t < 50 ? 1 : 0; SPAN[t] = t && t < 50 ? 200 : 100; }
 // The same a patch of 50 m at a time. A tile in the middle of Seoul holds up to 400 of them, a million corners, 20 to 50 ms in one go.
-export function* refineSteps(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=100, compact=false, rims) {
+export function* refineSteps(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=100, compact=false, rims, render=false) {
   if (!fine?.size && !rims) return base;
   const seams = surveyEdges(base, fine, ox, oz, size, rims);
   if (!fine?.size) {
@@ -52,9 +52,11 @@ export function* refineSteps(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=
   let n=0,p=base.pos.length,patches=0;
   const row=(size+1)*3, C=base.col;
   const used = compact === 'packed' ? new Uint16Array(2601) : null;
-  // Keep the start of each complete survey square for the near and far
-  // index ranges. Both draw the packed vertices produced here.
-  const meter = used && size === 100 ? [] : null;
+  // Draw both ranges from the same vertices. For a full survey this
+  // is only worthwhile in a rendering batch with at least 120k faces.
+  // Standalone meshes, game queries and PC exports keep the source layout.
+  const fullMeter = !compact && render && fine.size >= 24;
+  const meter = (used || fullMeter) && size === 100 ? [] : null;
   for(let j=0;j<size;j++) for(let i=0;i<size;i++){
     const h=fine.get(Math.floor((ox+i*10)/50)*2048+Math.floor((oz+j*10)/50));
     if(!h){
@@ -106,7 +108,10 @@ export function* refineSteps(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=
   seams.write(pos, norm, col, idx, p, n);
   if(base.bs) base.bs[3]+=15;
   const mesh = {...base,pos,norm,col,idx};
-  if (meter) mesh.meter = meter;
+  if (meter) {
+    mesh.meter = meter;
+    mesh.fullMeter = fullMeter;
+  }
   return mesh;
 }
 
