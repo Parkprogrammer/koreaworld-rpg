@@ -97,3 +97,12 @@ Read the three unscaled captures left to right on portrait mobile plates and top
 | craft | Garden | Lanterns | Mural |
 | trade | Market | Reuse | Mail bag |
 | mail | Parcel | Delivery order | Postage |
+
+## 검토 기준 / Compared revisions
+
+- 이전 / Before 010a6f0eeb040233ec14e93736f928625ad1da40
+- 이후 / After daa570727a22cc312c083e5d6094f15f74cfdd97
+
+각 모드에서 한국어와 영어 33개 화면을 확인했습니다. 기존 탭에는 이사 수첩 카드가 하나 더 보입니다. 새 화면은 별도 대화상자에서만 열립니다.
+
+Reviewed 33 screens per language and device. Travel collections gains one card. New screens open inside the journal dialog. No missing comparisons.
