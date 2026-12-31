@@ -22,10 +22,12 @@ import { icicles } from './icicles.js';
 import { doorsteps } from './doorsteps.js';
 import { roofSlide } from './roof-slide.js';
 import { brush } from './brush.js';
+import { salt } from './salt.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   const effects = [
+    salt(ctx),
     brush(ctx),
     roofSlide(ctx),
     doorsteps(ctx),
@@ -40,6 +42,12 @@ export function winterField(T,scene,g){
     thaw(ctx),
     compression(ctx),
   ];
+  function action(e){
+    if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.defaultPrevented||g.modalOpen||g.st.mode!=='walk'||!g.st.onGround||g.st.seat||g.st.bike||g.traffic?.riding)return;
+    if(e.target?.closest?.('input,textarea,select,[contenteditable]'))return;
+    if(e.code==='BracketRight')ctx.salt();
+  }
+  globalThis.addEventListener?.('keydown',action);
   const q=new T.Vector3();
   function at(x,y,z){
     const clean=g.streamer.collider.clearedAt?.(q.set(x,y,z)) || swept(g.streamer.snowPaths,x,y,z);
@@ -58,6 +66,6 @@ export function winterField(T,scene,g){
       for(const e of effects)e.update?.(dt);
       ctx.fx.finish();
     },
-    dispose(){ctx.fx.dispose();for(const e of effects)e.dispose?.();}
+    dispose(){globalThis.removeEventListener?.('keydown',action);ctx.fx.dispose();for(const e of effects)e.dispose?.();}
   };
 }
