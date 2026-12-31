@@ -4,6 +4,7 @@
 import { createPopulation, decodeCapacity, copySchedule, stateAt, queryLocal, warmLocal, groupOf, ACT, ROLE, NO_CHUNK, ROLE_GROUP, setTerm, setWeekendDow, setLeave, LEAVE_DAY, ROLE_MIX, setShopOff, SHOP_OFF, setKidAcad, KID_ACAD } from './citizen-sim.js';
 import { canPauseForChat, censusTie, clearForChat, sharedHistory, tieCandidates } from './citizen-ties.js';
 import { hourSeconds, onlineHour, planOutings, SECONDS_PER_HOUR } from './daily-life.js';
+import { createSharedMeals } from './shared-meal.js';
 import { streetStories } from './street-stories.js';
 import { gameNow } from '../lib/game-day.js';
 import { sampleKoPersona } from './ko-personas.js';
@@ -655,6 +656,7 @@ export function create(capBuf, o = {}) {
   // The approach uses a short straight walk. Only reserve it on continuous,
   // unobstructed pavement. Actors further apart can meet as their paths converge.
   const meetings = [];
+  const meals = createSharedMeals();
   let stories;
   // A short-lived follow-up belongs to this pair, never their display names or actor objects.
   const recent = new Map();
@@ -721,6 +723,7 @@ export function create(capBuf, o = {}) {
     // The feed reports a KST calendar already. Device timestamps are UTC.
     history = nsOn ? sharedHistory(null,0,0) : room !== null ? sharedHistory() : local;
     if (!prev) return false;
+    meals.clear();
     if (nsOn) o.leaveCommunity?.();
     recent.clear(); so.cd.clear(); so.say.length = so.log.length = so.acc = so.live = 0;
     for (const k in so.n) so.n[k] = 0;
@@ -876,12 +879,15 @@ export function create(capBuf, o = {}) {
     const subject = second.activity === 'lunch_local' && (hour < 10 || hour >= 16) ? 'meal' : second.activity;
     const during = m.personal && k === 'nb' && !again && (previous == null || hello && previous !== L.c.length) &&
       first.activity !== second.activity && inPlan(second,duration,hour) && L['during_' + subject];
-    if (!follow) m.topic = during ? L.c.length : topic;
     m.first = first;
     // Keep a promised reply or an activity-specific exchange ahead of local news.
     if (!follow && !during && !nsOn && channel === null && k !== 'sch' && o.cam && o.toLL) {
-      m.story = (stories ||= streetStories(o)).prepare(first,second,kstDay(localTime()));
+      const picnic = m.personal && inPlan(a,duration+15) && inPlan(b,duration+15);
+      m.story = (stories ||= streetStories(o,() => P,dongOf)).prepare(first,second,kstDay(localTime()),k,picnic);
     }
+    // A local story takes the place of the question and answer. Only
+    // remember a family or neighbour topic the pair actually discussed.
+    if (!follow && !m.story) m.topic = during ? L.c.length : topic;
     const pair = m.story?.lines || during;
     (follow || [hello?.[0] ?? L.a[intro], hello?.[1] ?? L.b[intro],
       pair ? pair[0] : L.c[topic], pair ? pair[1] : L.d[topic]]).forEach((line, j) => {
@@ -970,7 +976,9 @@ export function create(capBuf, o = {}) {
         m.story?.complete();
         o.shareNews?.(m.na,m.nb);
         const past = pairHistory(m,'talk');
-        if (!m.c && (m.complete || past)) leaveTogether(m,past,m.close);
+        const eating = !m.c && m.story?.action === 'meal' && onBreak(a,15) && onBreak(b,15) &&
+          meals.start(a,b,m.story.mealDone);
+        if (!eating && !m.c && (m.complete || past)) leaveTogether(m,past,m.close);
       }
       if (m.cards && !m.complete) for (const [card,name] of m.cards) if (--card[name] === 0) delete card[name];
     }
@@ -1040,6 +1048,7 @@ export function create(capBuf, o = {}) {
     }
     startWalk(a,b);
     s.first = a.activity; s.second = b.activity;
+    a._wt.onWalk = m.story?.walked;
     a._wt.step = s; a._wt.ask = m.first; a._wt.topic = m.topic;
     a._wt.learned = m.learned;
     return true;
@@ -1068,6 +1077,7 @@ export function create(capBuf, o = {}) {
     s.ax = a.x; s.az = a.z; s.bx = b.x; s.bz = b.z;
     if (!w.walked && Math.min(x-s.fromA,y-s.fromB) >= 5) {
       w.walked = true;
+      w.onWalk?.();
       pairHistory(w,'walk');
     }
     return true;
@@ -1164,10 +1174,11 @@ export function create(capBuf, o = {}) {
     so.t += dt; so.all = all;
     // A fast server reconnect can happen between two half-second social checks.
     const community = nsOn ? feed()?.communityId?.() ?? null : null;
-    const changed = (instance !== community || meetings.length || paired || so.acc + dt >= .5)
+    const changed = (instance !== community || meetings.length || meals.active || paired || so.acc + dt >= .5)
       && changeWorld(before,all,community);
     if (!changed) mindPoll(dt);
     const J = so.J; if (!J) return;
+    if (meals.active) meals.tick(all,dt,canListen);
     if (meetings.length) updateMeetings(all);
     // 말풍선: J.bubble 초 동안만 머리 위에 띄운다
     if (so.say.length) so.say = so.say.filter(q => {
@@ -1426,6 +1437,7 @@ export function create(capBuf, o = {}) {
   }
   const api = { retainWalker, neighborFacts, visitingId, resumeVisitor, get census() { return censusStats; }, get censusOn() { return censusOn; },
     dispose() {
+      meals.clear();
       flushStreet(); globalThis.removeEventListener?.('pagehide',flushStreet);
       preview?.clear(); local?.clear(); history?.clear(); recent.clear(); visit++;
       stopWorker(); capacity?.cancel(); wReg = PSn = null; censusRows = {};
