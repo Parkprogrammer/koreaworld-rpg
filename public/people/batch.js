@@ -154,11 +154,35 @@ export function inShadow(lists, place, light, at) {
   return [some, runs];
 }
 
+// One RGBA row per live person. Pending writes survive skipped renders
+// and repeated material edits until Three confirms an upload. Prefer one
+// full transfer over many texSubImage2D calls in a dense crowd.
+export function rowUploads(texture) {
+  const width = texture.image.width * 4, limit = Math.min(6, texture.image.height >> 1);
+  let full = true; // dataTexture already requested the first complete upload
+  texture.onUpdate = () => { full = false; };
+  function reset() {
+    full = true;
+    texture.clearUpdateRanges();
+    texture.needsUpdate = true;
+  }
+  function mark(row) {
+    if (full) return;
+    const start = row * width, pending = texture.updateRanges;
+    for (const r of pending) if (r.start === start) return;
+    if (pending.length >= limit) return reset();
+    texture.addUpdateRange(start, width);
+    texture.needsUpdate = true;
+  }
+  return { mark, reset };
+}
+
 export function createBatches({ THREE, renderer, live = 32, people = 256, sizes, art, lost = () => {} }) {
   const gl = renderer.isWebGPURenderer ? null : renderer.getContext?.() || null;
   const make = gl ? (...a) => chipBuffer(gl, ...a) : renderer.ownBuffer && renderer.initialized ? (...a) => rendererBuffer(THREE, renderer, ...a) : null, kept = { make, warm: !!gl };
   const times = instancedDraws(renderer), who = `int(getIndirectIndex(gl_DrawID))${times ? ' + gl_InstanceID' : ''}`; // the WebGPU renderer has no such number: there everybody is an entry of the list
   const joints = dataTexture(THREE, new Float32Array(LIVE_BONES * 3 * live * 4), LIVE_BONES * 3, live), settings = dataTexture(THREE, new Float32Array(SLOTS * 8 * live * 4), SLOTS * 8, live);
+  const poses = gl && rowUploads(joints), looks = gl && rowUploads(settings);
   const place = dataTexture(THREE, new Float32Array(4 * people * 4), 4, people), mats = createMaterials(THREE), clock = mats.clock, group = new THREE.Group(); group.name = 'people';
   const blank = dataTexture(THREE, new Uint8Array(4).fill(255), 1, 1, { type: 1009 }), look = { uMoves: { value: null } }, stores = {}, layouts = {};
   const face0 = { uMood: { value: [0, 0, 0, 0] }, uMood2: { value: [0, 0, 0, 0] }, uLife: { value: [0, 0, 0, 0] }, uFit: { value: 1 } }; layouts.face = layoutOf(face0);
@@ -262,11 +286,12 @@ export function createBatches({ THREE, renderer, live = 32, people = 256, sizes,
 
   // writes the settings of one material of one person
   function set(row, slot, values, layout) {
-    const d = settings.image.data, o = (row * SLOTS + slot) * 32; for (const k in layout) { const x = values[k], { at, size } = layout[k]; if (x === undefined) continue; if (size === 1) d[o + at] = x; else for (let i = 0; i < size; i++) d[o + at + i] = x[i]; } settings.needsUpdate = true;
+    const d = settings.image.data, o = (row * SLOTS + slot) * 32; for (const k in layout) { const x = values[k], { at, size } = layout[k]; if (x === undefined) continue; if (size === 1) d[o + at] = x; else for (let i = 0; i < size; i++) d[o + at + i] = x[i]; }
+    if (looks) looks.mark(row); else settings.needsUpdate = true;
   }
   // a lost graphics context comes back with empty buffers: `lost` hears that every shape has to be brought again
-  const again = () => { for (const k in stores) stores[k].empty(); lost(); }; if (gl) renderer.domElement?.addEventListener?.('webglcontextrestored', again);
+  const again = () => { poses.reset(); looks.reset(); for (const k in stores) stores[k].empty(); lost(); }; if (gl) renderer.domElement?.addEventListener?.('webglcontextrestored', again);
   const room = () => { let n = 0; for (const k in stores) n += stores[k].freed; return n; }; // changes when a shape has left: worth trying again for whoever found the stores full
-  return { group, stores, room, square, setRigs, lists, joints, settings, place, look, bake, clock, layouts, set, materials: M,
+  return { group, stores, room, square, setRigs, lists, joints, poses, settings, place, look, bake, clock, layouts, set, materials: M,
     dispose() { renderer.domElement?.removeEventListener?.('webglcontextrestored', again); for (const k in stores) stores[k].dispose(); for (const m of [...Object.values(M), farMat, groundMat, dark, joints, settings, place, blank]) m.dispose(); group.removeFromParent(); } };
 }

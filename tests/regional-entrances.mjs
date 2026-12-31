@@ -90,6 +90,7 @@ console.log('Busan stair traversals',walks,'peak step',peak);
 // Test the shipped triangles, including the simplified list the mobile
 // renderer displays from a distance. Measurements are in local metres.
 
+await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({'meshopt.decoder': MeshoptDecoder});
 async function surfaces(file, distance) {

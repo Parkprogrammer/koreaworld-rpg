@@ -161,6 +161,90 @@ function nextChoice(repeats) {
 assert.equal(nextChoice(2), id(1));
 assert.equal(nextChoice(3), id(50));
 
+// Same two people, same half-hour lunches. Observing the early greeting
+// must not prevent the conversation a less frequent observer would see.
+for (const seconds of [[400], [100, 160, 180, 260, 400]]) {
+  const ms = new MindService({ personaCorpusPath: null });
+  const ids = [id(0), id(1)];
+  for (let day = 0; day < 3; day++) {
+    const start = 12 + day * 24;
+    let exchanges = 0;
+    for (const offset of seconds) {
+      const t = start + offset / 3600;
+      const profiles = Object.fromEntries(ids.map((key, i) => [key, {
+        ...stop(i, t), age: 38, job: '자영업', stopKind: 'shop', stopStart: start, stopEnd: start + 0.5,
+      }]));
+      await ms.tick(t, ids, profiles);
+      const round = ms.socialTick(t);
+      exchanges += round.tieUpdates;
+      if (day && offset === 100) assert.equal(round.pairs, 1);
+      if (day && offset === 160) assert.equal(exchanges, 0, 'subtract time to walk there and back');
+      if (day && offset === 180) assert.deepEqual([round.pairs, round.layerCounts.community, exchanges], [0, 0, 1]);
+      assert.equal(ms.socialTick(t).tieUpdates, 0);
+    }
+    assert.equal(exchanges, 1);
+    assert.equal(ms.encounters, day + 1);
+    assert.equal(ms.encountersByLayer.community, day + 1);
+    for (const [i, key] of ids.entries()) {
+      const m = ms.hot.get(key), link = relationship(m, ids[1 - i], start + 0.5);
+      assert.equal(m.contactsByLayer.community, day + 1);
+      assert.deepEqual([link.days, link.trust, link.friend], [day + 1, [0.15, 0.3, 0.45][day], day === 2]);
+    }
+  }
+}
+
+// A pause in dialogue must leave the single contact slot to other people.
+{
+  const people = [person(0), person(1), person(2), person(3)];
+  meet(12, [[people[0]], [people[1]]]);
+  function visit(min, count, dialogueEnabled) {
+    const t = 36 + min / 60;
+    for (let i = 0; i < count; i++) {
+      observeVisit(people[i], { ...stop(i, t, i < 2 ? 0 : 100), stopStart: 36, stopEnd: 36.5 }, t);
+    }
+    const { pairs, tieUpdates } = runSocialRound(people, { t, maxPairs: 1, dialogueEnabled });
+    return [pairs, tieUpdates];
+  }
+  assert.deepEqual(visit(2, 2, true), [1, 0]);
+  assert.deepEqual(visit(5, 4, false), [1, 0]);
+  assert.equal(people[2].encounter.peer, people[3].id);
+  assert.deepEqual(visit(6, 4, true), [0, 1]);
+  assert.equal(relationship(people[0], people[1].id, 37).days, 2);
+  assert.deepEqual(visit(7, 4, true), [0, 0]);
+}
+
+// Both people must be observed again at the same stop. A third visitor,
+// even a closer friend, cannot take over the greeting. Neither a returning
+// traveller nor a different appointment can repair a broken observation.
+for (const interruption of [null, 'moved', 'transit', 'missing', 'rescheduled', 'stale', 'disabled']) {
+  const a = person(0), b = person(1), c = person(2);
+  for (const h of [10, 34, 58]) meet(h, [[a], [c]]);
+  meet(60, [[a], [b, 1]]);
+  const see = (m, min, change = {}) => {
+    const t = 84 + min / 60;
+    observeVisit(m, change && { ...stop(m.p.nsim, t, m === b ? 1 : 0), stopStart: 84, stopEnd: 84.5, ...change }, t);
+  };
+  const round = min => runSocialRound([c, b, a], { t: 84 + min / 60,
+    dialogueEnabled: !(interruption === 'disabled' && min === 2) });
+  see(a, 2); see(b, 2);
+  const greeting = round(2);
+  assert.deepEqual([greeting.pairs, greeting.tieUpdates], [1, 0]);
+  assert.equal(round(3).tieUpdates, 0, 'a clock tick alone is not a visit');
+  if (interruption === 'moved') see(b, 3, { stopX: 2 });
+  if (interruption === 'transit') see(b, 3, { activity: 'transit' });
+  if (interruption === 'missing') see(b, 3, null);
+  if (interruption === 'rescheduled') see(b, 3, { stopEnd: 84.4 });
+  const next = interruption === 'stale' ? 13 : 5;
+  see(a, next); see(c, next);
+  assert.equal(round(next).tieUpdates, 0, 'one-sided re-observation');
+  see(a, next + 1); see(b, next + 1); see(c, next + 1);
+  const continued = round(next + 1);
+  assert.deepEqual([continued.pairs, continued.tieUpdates], [0, interruption ? 0 : 1], interruption);
+  assert.equal(a.encounter.peer, b.id);
+  assert.equal(relationship(a, c.id, 85).days, 3);
+  assert.equal(relationship(a, b.id, 85).days, interruption ? 1 : 2);
+}
+
 // No extra days or tension for a quick greeting, disabled exchange, transit,
 // rejected approach or crossing paths. A callback cannot create an encounter.
 {

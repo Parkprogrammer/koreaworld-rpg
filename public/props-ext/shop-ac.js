@@ -519,7 +519,7 @@ export function createShopBacks({ THREE }, scene, relief) {
   function draw(px, pz) {
     const near = [], all = [], signs = wallSigns(G().streamer);
     for (const t of tiles.values()) for (const q of t.list || []) {
-      if (globalThis.__marketFloor?.(q.x, q.z, 0)) continue; // a market builds its own fronts here (markets/floor.js)
+      if (globalThis.__marketFloor?.(q.x, q.z, 2.7)) continue; // a market has fronts of its own there (markets/floor.js)
       if (signs.hit(q.x, q.z, q.nx, q.nz, q.y + (q.duct ? 2.2 : 2.6), q.y + q.tall, q.w / 2 + .1)) continue; // behind a shop sign or in front of it
       all.push(q); const d = Math.hypot(q.x - px, q.z - pz); if (d < BACK_R) near.push([d, q]);
     }

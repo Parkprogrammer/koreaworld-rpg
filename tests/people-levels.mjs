@@ -4,7 +4,7 @@ import { keepsColour } from '../public/people/wardrobe.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { Store, chipBuffer, createBatches, inShadow, layoutOf } from '../public/people/batch.js';
+import { Store, chipBuffer, createBatches, inShadow, layoutOf, dataTexture, rowUploads } from '../public/people/batch.js';
 import { createMaterials } from '../public/people/materials.js';
 import { SHARE } from '../public/people/parts.js';
 import { QUALITY } from '../public/people/levels.js';
@@ -81,6 +81,35 @@ import { arrival, castLooks } from '../public/people/walkers.js';
   const make = (T, count, itemSize) => ({ count, itemSize, write() {}, take(from) { assert(from.count < count); }, free() {} }), s = new Store(THREE, { position: [Float32Array, 3] }, 1000, 3000, 8, new THREE.MeshBasicMaterial(), { make }), a = (v, i) => ({ position: new Float32Array(v * 3), index: new Uint32Array(i) });
   assert.equal(s.put(a(126, 3), false), null); assert.deepEqual(s.room, { v: 125, i: 375 }); const r = s.put(a(100, 300)); assert.deepEqual(s.room, { v: 125, i: 375 }); assert.equal(s.put(a(700, 300)).v, 100); assert(s.room.v === 800 && s.room.i >= 600 && s.room.i <= 1000);
   assert.equal(s.put(a(201, 3)), null, 'more than the full size'); assert.equal(s.room.v, 800, 'and nothing grew for it'); assert.equal(s.put(a(200, 3)).v, 800); assert.equal(s.room.v, 1000); s.drop(r); assert.equal(s.put(a(100, 3), false).v, 0);
+}
+
+// A pose can be retained across several pictures, or have its row
+// reassigned while nobody is drawing. Only the uploaded copy may be reused.
+{
+  const w = 282, h = 21, data = new Float32Array(w * h * 4), copy = data.slice();
+  const tex = dataTexture(THREE, data, w, h), changes = rowUploads(tex);
+  const write = (row, v) => {
+    data.fill(v, row * w * 4, (row + 1) * w * 4);
+    changes.mark(row);
+  };
+  const send = n => {
+    assert.equal(tex.updateRanges.length, n);
+    if (!n) copy.set(data);
+    for (const { start, count } of tex.updateRanges) {
+      assert.equal(start % (w * 4), 0);
+      assert.equal(count, w * 4);
+      copy.set(data.subarray(start, start + count), start);
+    }
+    tex.clearUpdateRanges(); tex.onUpdate(tex);
+    assert.deepEqual(copy, data);
+  };
+  write(2, 3); send(0);
+  write(20, 7); write(0, 1); write(20, 8); send(2);
+  for (let i = 0; i < h; i++) write(i, i);
+  send(0);
+  write(5, 17); changes.reset(); copy.fill(0); write(8, 3); send(0);
+  write(3, 1); send(1);
+  tex.dispose();
 }
 
 // Shaders: every anchor in three's shaders and in materials.js is still there, and no per person uniform is left behind

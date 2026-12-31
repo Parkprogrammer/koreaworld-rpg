@@ -6,6 +6,7 @@
 //   (public/props/mountain-sites.js draws the pavilions), tall boxes by summit transmitter masts made low equipment houses
 //   (MOUNTAIN_DROP, MOUNTAIN_LOWER come in the deps: app-ext modules import nothing from the bundle)
 import { catalogueLayers, packTerraces } from './catalogue-layers.js';
+import { easeRoadGrades } from './road-grades.js';
 import earcut from './earcut.js';
 import { hillHome, hillTile, hillView } from '../structs/hill-paint.js';
 import { groundOf, coverGround, dressTile, lotOf, schoolRaster, packedSchoolRaster, copySchoolGround } from './campus-ground.js';
@@ -1329,7 +1330,7 @@ function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false, sign
   return { blds, signs };
 }
 
-function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seoulTilesByNum, seoulTile, terrainDetailInstaller, onWorldChange }) {
+function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, multi, seoulOv, seoulTilesByNum, seoulTile, terrainDetailInstaller, onWorldChange }) {
   const O = manifest.origin, KB = KOREA_WORLD_BOUNDS;
   const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
   let kov = null, atlas = null, horizon = null, gHex = 0, sCtx = null;
@@ -1365,7 +1366,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     ov = horizonOv(ov);
     const qW = ov.nx - 1, qH = ov.nz - 1, sq = new Uint8Array(qW * qH);
     const r = buildOvMesh(scene, ov, {
-      kr: 1, em: gHex, hook: terrainDetailInstaller, name: atlas?.cfg?.k?.[17] || 'korea-horizon-skirt',
+      kr: 1, multi, em: gHex, hook: terrainDetailInstaller, name: atlas?.cfg?.k?.[17] || 'korea-horizon-skirt',
       mask: seoulOv && (idx => {
         const sX0 = seoulOv.x0 + 1e3, sX1 = seoulOv.x0 + (seoulOv.nx - 1) * seoulOv.cell - 1e3, sZ0 = seoulOv.z0 + 1e3, sZ1 = seoulOv.z0 + (seoulOv.nz - 1) * seoulOv.cell - 1e3;
         for (let j = 0; j < qH; j++) for (let i = 0; i < qW; i++) {
@@ -1373,6 +1374,12 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
           if (qx >= sX0 && qx + ov.cell <= sX1 && qz >= sZ0 && qz + ov.cell <= sZ1) { const q = j * qW + i; sq[q] = 1; idx.fill(0, q * 6, q * 6 + 6); }
         }
       }),
+    });
+    // Replacing the national overview (north on/off) also retires the
+    // two lookup textures used to draw the visible row spans in one call.
+    if (multi) r.mesh.geometry.addEventListener('dispose', () => {
+      r.mesh._matricesTexture.dispose();
+      r.mesh._indirectTexture.dispose();
     });
     return { ...r, coverTile:horizonCover(r), qW, qH, sq, source: ov, mT: new Set(), qC: new Uint8Array(qW * qH) };
   }
@@ -2168,9 +2175,11 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
         if (p) heights[q] += p[1] * (p[0] - heights[q]);
       }
     }
+    let gradeTunnels;
     if (land) { // level ground where a road goes into a tunnel (public/structs/korea-tunnels.js)
       const B = await tunnels('all'), near = new Set();
       for (let a = -1; a < 3; a++) for (let b = -1; b < 3; b++) for (const t of B?.at(tx * 2 + a, tz * 2 + b) || []) near.add(t);
+      if (near.size) gradeTunnels = near;
       if (near.size) gradeMouths(heights, n, cell, x0, z0, near, elevation, q => cover[q] === 3);
     }
     await brk();
@@ -2649,6 +2658,8 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       await brk();
     }
     await brk();
+    if (land && !north?.owns(tx * 2, tz * 2))
+      easeRoadGrades(n, x0, z0, rSlots, heights, cover, noDem, bltM, gradeTunnels);
     if (uiam && (fast || anyNoDem)) uiam.banks(n, cell, x0, z0, heights, noDem, fast, hPre, inlandW, lakeYG);
     chogang?.level(x0, z0, n, cell, heights, cover, inlandW, lakeYG);
     shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW);
