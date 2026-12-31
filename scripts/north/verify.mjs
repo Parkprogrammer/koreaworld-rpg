@@ -870,8 +870,11 @@ const local = await loadNorth({ toXZ:xy, scene, land, sampleTri,
     if(name==='north-waiting.js')return import('../../public/app-ext/north-waiting.js');
     if(name==='north-trains.js')return import('../../public/app-ext/north-trains.js');
     if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
-    const {paintHeritage,animateRides,createFountains,postWind,createScenery}=await import('../../public/app-ext/'+name);
-    return {animateRides,createFountains,postWind,createScenery,paintHeritage(g,cell,lamps,art) {
+    // Count painted panels without dropping the factories used on approach.
+    const part=await import('../../public/app-ext/'+name);
+    const {paintHeritage}=part;
+    if(!paintHeritage)return part;
+    return {...part,paintHeritage(g,cell,lamps,art) {
       const painted=paintHeritage(g,cell,lamps,art);
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
