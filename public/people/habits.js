@@ -127,7 +127,10 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         // is a new request; `hold` keeps it up until a.act changes, `two` says that it takes both hands.
         // `at` gives the place in the world that the hands go to.
         const wish = c.act; if (wish?.at) (wish.arg ||= {}).point = near(wish.at());
-        if (wish?.hold) {
+        if (wish?.hold && wish.name === 'lean_knees') {
+          const both = free.L && free.R, side = pick();
+          keep('act', wish.name, both ? 'both' : side, { side: side || 'R', arg: { one: !both && !!side, none: !side } });
+        } else if (wish?.hold) {
           const options = { need: wish.need, colour: wish.colour, arg: wish.arg };
           if (wish.two && wish.side) options.side = wish.side;
           keep('act', wish.name, wish.two ? 'both' : wish.side || 'R', options);
@@ -148,8 +151,8 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         const does = c.re?.pose; if (does && !sitting && !moving) {
           const one = !(free.L && free.R), side = one ? pick() : 'R', arg = { one: one && !!side, none: one && !side };
           if (does === 'duck') keep('react', 'cover_head', one ? side : 'both', { side: side || 'R', arg });
-          else if (does === 'squat') keep('react', 'by_fallen', 'both');
-          else if (does === 'puff') keep('react', 'lean_knees', 'both');
+          else if (does === 'squat') keep('react', 'by_fallen', one ? side : 'both', { side: side || 'R', arg });
+          else if (does === 'puff') keep('react', 'lean_knees', one ? side : 'both', { side: side || 'R', arg });
           else if (does === 'part') keep('react', 'calm_down', one ? side : 'both', { side: side || 'R', arg });
           else if (does === 'film' && side) keep('react', 'photo', one ? side : 'both', { side, arg, seconds: Infinity });
           else if (does === 'call' && side) keep('react', 'call', side);
