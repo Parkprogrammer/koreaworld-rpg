@@ -93,6 +93,21 @@ The [northwest canal](https://www.openstreetmap.org/way/671539560) and [southeas
 
 [ESA WorldCover 2021](https://doi.org/10.5281/zenodo.7254221) marks 1,315 of the 1,517 cells in a 41 by 37 window around the crossing as cropland. The [Copernicus Sentinel-2C](https://registry.opendata.aws/sentinel-2-l2a-cogs/) natural colour view of 16 September 2026 (51SYC) and the summer photograph above inform the direction and broad green strips. Individual ridges and crops cannot be identified at 10 m. The 18 plots, rice and seasonal colours are estimates. No imagery is bundled.
 
+<a id="pyongsong-coaches"></a>
+#### 평성 버스 주차장 / Pyongsong Coach Yard
+
+[아시아프레스의 2010년 평성 사진과 설명](https://www.asiapress.org/rimjin-gang/2016/10/movie/20161007-national-bus-network/)에서 세 대의 버스, 앞유리의 행선판과 옆 유리의 커튼, 자전거, 자갈 바닥을 참고했다. 사진 설명에 신의주와 해주가 나온다. 세 번째 차에 붙인 평성 표지, 각 차의 행선지와 기종, 표의 모양과 운행 시간은 확인되지 않았다. 게임에서는 모두 주차해 있다.
+
+[장수산려관에서 본 평성 거리](https://www.qsl.net/ah6hy/pyongsong.html)의 여러 사진에서 챙을 쓴 사람, 손잡이를 앞뒤에서 잡은 두 사람과 끈으로 묶은 보따리를 참고했다. 위의 아시아프레스 보도와 [2013년 평성역 앞의 세숫물 이야기](https://www.rfa.org/korean/special-programs/fe-jn-08062013162507.html)를 보고 물을 파는 자리를 그렸다. 각각 다른 장소와 시기의 기록이다. 대야와 물통, 자전거에 붙인 짐받이, 수레가 다니는 길과 계절별 나무는 게임에서 추정했다.
+
+[산업연구원 연구보고서 2014-738 122쪽 그림 3-9](https://www.fne.or.kr/wp-content/uploads/kboard_attached/4/201901/5c52a42eb7f0b2749337.pdf#page=122)에 실린 항공사진에서 평성시장 옆 광장에 늘어선 버스를 확인했다. 도로와 [서쪽 건물](https://www.openstreetmap.org/way/108929406), [동쪽 건물](https://www.openstreetmap.org/way/108918702)을 대조했다. 사진의 모든 버스 위치를 알 수 없고 지도 속 건물이 일부 자리를 차지해 게임에서는 줄을 광장 안쪽으로 옮겼다. 2010년 사진과 항공사진이 같은 터를 담았는지는 확인하지 못했다.
+
+The 2010 photograph published by Asiapress informs the coach fronts and the gravel surface. Its caption mentions Shinuiju and Haeju. The bags, cart and visor draw on photographs taken from the Jangsusan Hotel. Reports of water sales in Pyongsong inspired the wash stand. The vehicles, accessories and figures are original interpretations. The signs and hours do not establish a timetable.
+
+Figure 3-9 on page 122 of the 2014 Korea Institute for Industrial Economics and Trade report shows a row of buses beside the market. We matched the roads and building outlines on both sides of this yard, then shifted the row away from buildings in the game. The exact location of the 2010 photograph remains uncertain.
+
+OpenStreetMap contributors supply the road and building references. Contains modified Copernicus Sentinel data (2024, 2025, 2026). The 10 m images S2A_51SYD_20241026_0_L2A, S2B_51SYD_20250429_0_L2A, S2B_51SYD_20261001_0_L2A and S2A_51SYD_20261008_1_L2A help distinguish open ground from surrounding blocks. No image pixels are included.
+
 <a id="gyenam"></a>
 #### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
 
@@ -1233,6 +1248,16 @@ The Manpo photographs inform the cart, clothing and resting ox. The example from
 
 © OpenStreetMap contributors. Contains modified Copernicus Sentinel data (2026).
 
+<a id="manpo-lorry"></a>
+
+### 만포의 목탄차 / A wood gas lorry in Manpo
+
+- 아시아프레스의 [2024년 만포 사진](https://www.asiapress.org/korean/2024/11/photo/superlens-4/)에서 긴 짙은 녹색 차체, 은색 가로줄이 들어간 앞면, 둥근 전조등 네 개, 높은 짐칸과 밝은 자루를 참고했다. 기사도 자루에 든 물건을 식량으로 추정할 뿐이다.
+- 에릭 라포르그가 [2011년 청산리에서 찍은 통](https://www.flickr.com/photos/mytripsmypics/28110128859)을 보고 뚜껑 손잡이와 바깥 고리, 둥근 손잡이, 그을음 사이로 드러난 녹슨 자국을 그렸다. [2010년 고성 고갯길 사진](https://www.flickr.com/photos/zaruka/4965510092/)은 연기의 색과 퍼지는 방향, [조지프 페리스의 2013년 사진 모음](https://josephferrispics.wordpress.com/2013/06/17/north-korean-wood-gasification-trucks/)은 짐칸의 널판과 걸쇠, 뒤판의 흰 글씨를 확인하는 데 썼다.
+- 만포에서 촬영된 차량을 다른 지역 차량의 세부와 조합했다. 주차 지점과 작업 번호, 자루 수와 묶는 방법, 운행 시간과 바퀴 자국은 게임을 위해 정했다. 현장 인물과 차량 식별 번호는 옮기지 않았다.
+
+The [Manpo photograph](https://www.asiapress.org/korean/2024/11/photo/superlens-4/) shows a long green cab, bright grille rails and four round lights below pale sacks. The cargo is unidentified. The lid and rust marks follow [a different vehicle at Chongsan-ri](https://www.flickr.com/photos/mytripsmypics/28110128859). The [rural pass](https://www.flickr.com/photos/zaruka/4965510092/) and [Joseph Ferris's photographs](https://josephferrispics.wordpress.com/2013/06/17/north-korean-wood-gasification-trucks/) show the drifting plume and folding sides. The parking place, paint numbers, lashings, wheel tracks and hours are imagined. All geometry and colours were made for the game.
+
 <a id="manpo-river-homes"></a>
 
 ### 만포 강변마을 / Manpo Riverside Village
@@ -1707,6 +1732,17 @@ The 2016 views show a single storey, pale plaster, four paired windows and an as
 
 The chosen footprint, about 16 by 8 m on a wooded slope, has no recorded use. Two Sentinel-2 scenes from 2026 help trace the shore and woods at 10 m resolution. The pin is an estimate. The divided roofs, brick piers and white rails on the neighbouring courtyard house borrow from photos of rural housing in Tokchon and Songchon. The stream bed, footbridge alignment, window trim, plantings, notice layout, play schedule and two generic figures are interpretations.
 
+<a id="changsonggak"></a>
+### 창성각 앞골목 / Changsonggak restaurant lane
+
+[창성각 정면](https://kancc.org/bbs/board.php?bo_table=news&wr_id=38454)에서 가운데가 들어간 현관, 청록색 기와, 흰 기둥과 난간, 금빛 글자와 붉은 판을 확인했다. 작은 글은 읽을 수 없어 줄로만 표시했다. [2012년 창성읍 전경](https://bannedthought.net/Korea-DPRK/PictorialKorea/2012/PK2012-11-OCR.pdf#page=6)에서 주변 살림집의 지붕색과 층수를, [2013년 현지 사진](https://michaelharrison.org.uk/wp-content/uploads/2021/07/Korea-Pictorial-2013-08.pdf#page=3)과 같은 해 6월의 창성군 보도 사진 묶음(Paperblog 559665)에서 병 뚜껑, 빵 모양과 흰 상의에 푸른 앞치마를 두른 차림을 참고했다.
+
+[창성읍](https://www.openstreetmap.org/node/3706915185)과 [영주천](https://www.openstreetmap.org/way/37181481)을 따라 2013년 보도에 실린 위성 사진과 2026년 5월 4일과 8월 27일 Sentinel-2의 10 m 영상(51TXE)을 대조해 하천과 시가지 방향을 살폈다. [식당으로 잡은 건물](https://www.openstreetmap.org/way/768677849), [상점](https://www.openstreetmap.org/way/768677859)과 [살림집](https://www.openstreetmap.org/way/768677860)은 윤곽만 확인했다. 세 곳의 용도와 높이, 벽의 꽃무늬, 보도, 화단과 빨래는 추정이다. 실내에 진열된 빵과 병을 참고해 야외 판매대와 가상의 판매원을 만들었다. 자리와 영업시간은 게임용 설정이다.
+
+The front view shows a recessed entrance, blue-green tiles, pale columns and railings, gold letters and a red plate. Only bands stand in for unreadable lines. The town panorama informed the roof colours and storey counts. The 2013 pictures show jar lids, loaves, white shirts and blue aprons.
+
+An overhead view published in 2013 and two 10 m Sentinel-2 scenes from May and August 2026 helped orient the settlement along the river. The three footprints have no recorded use. Their functions, heights, floral reliefs, paving, planting and laundry are estimates. Indoor displays inspired the outdoor counter. The vendor, stall location and opening hours are fictional.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
@@ -1719,6 +1755,10 @@ The [fishing village](https://www.flickr.com/photos/32681890%40N06/25771594780/)
 [골목의 붉은 벽돌담과 가지를 짧게 친 나무](https://www.flickr.com/photos/zaruka/9150560036/), [담 위의 흰 울타리와 빨래](https://www.flickr.com/photos/zaruka/9132462862/), [라선 사진 모음의 옷과 나란히 널어 둔 생선](https://www.qsl.net/ah6hy/rason.html)을 참고했다. 담장 길이와 출입구, 나무 수, 생선 모양과 수량, 자전거와 빨래 도구는 추정이다. 사진 자체는 게임에 넣지 않았다.
 
 The [roadside wall and pollarded trees](https://www.flickr.com/photos/zaruka/9150560036/), [pickets and clothesline](https://www.flickr.com/photos/zaruka/9132462862/) and [fish drying beside clothes in the Rason photographs](https://www.qsl.net/ah6hy/rason.html) informed the yards. The walls and gates, tree count, shape and number of fish, bicycles and washing equipment are estimates. The game uses original geometry and procedural textures.
+
+[라선시 근처에서 오징어를 말리는 사진](https://www.rfa.org/korean/in-focus/2026/08/25/north-korea-people-calamari-price-surge/)(AP, 자유아시아방송 게재)에서 기와를 따라 오징어를 펼친 간격과 붉은 덮개를 살폈다. 2026년 보도에는 이런 광경이 드물어졌다고 나온다. 두 지붕에만 과거의 풍경을 담았다. [라진 근처 사진](https://www.flickr.com/photos/32681890%40N06/25771594780/)에서 지붕 위에 노란 줄이 보인다. 작물을 식별할 수 없어 [회령시 근교에서 강냉이를 말리는 2024년 10월 사진](https://www.asiapress.org/korean/2025/04/nk-economys/distribution/)을 참고해 가을 모습을 그렸다. 어느 집에서 무엇을 언제 말리는지는 추정이다.
+
+An [AP photograph near Rason, published by RFA](https://www.rfa.org/korean/in-focus/2026/08/25/north-korea-people-calamari-price-surge/), shows split squid in rows and a red cover. The 2026 report describes a scene that has become rare. The two summer roofs recall this practice. The [village photograph near Rajin](https://www.flickr.com/photos/32681890%40N06/25771594780/) shows yellow rows. The crop is hard to identify. The autumn colours and placement draw on [maize drying near Hoeryong in October 2024](https://www.asiapress.org/korean/2025/04/nk-economys/distribution/). The plots, crops and drying times are estimates. These images served as references only.
 
 해안선과 집들이 모인 구역은 아래 두 장면에서 확인했다. 10 m 해상도에서 개별 지붕이나 창의 모양은 구별할 수 없다.
 

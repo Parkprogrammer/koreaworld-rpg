@@ -218,6 +218,16 @@ Approach a pale stone bench by a path outside the station to sit. Move to stand 
 
 Two green taxis and a white checker cab flank the station entrance. The detailed station file includes all three cars. They are parked scenery with no hail or ride service. The path to the central steps stays open.
 
+### 평성 버스 주차장 / Pyongsong Coach Yard
+
+**평성 버스 주차장 (위치 추정)**에서 신의주 행선판 아래를 보면 문 옆의 노란 손잡이와 계단이 보인다. 버스 세 대 사이를 걸어 물을 파는 탁자까지 갈 수 있다. 버스와 발판은 외관만 있고 탑승할 수 없다.
+
+오전 7시부터 오후 6시 전까지 네 명이 버스 앞에 서고 두 명이 짐수레를 옮긴다. 수레가 돌 때 안쪽 바퀴와 바깥쪽 바퀴가 각자 굴러가고 짐칸 양쪽의 손잡이를 따라 손이 움직인다. 폭풍이 오면 사람들과 수레가 사라진다. 동작 줄이기를 켜면 정지한 모습을 볼 수 있다. 이 여섯 명은 인구 통계에 포함되지 않는다. 행선판은 과거 사진과 보도를 참고한 소품이다. [사진과 위치 추정](NORTH_PHOTOS.md#pyongsong-coaches)을 참고할 수 있다.
+
+Search for **Pyongsong Coach Yard (approximate location)**. The open door under the Shinuiju sign has a yellow handrail. Walk between the three parked buses to the enamel basin on the far side. These buses are exterior models. Boarding is unavailable.
+
+From 7 am until 6 pm four passengers wait and two people move a handcart. The wheels turn independently around the bends. The group leaves during storms. Reduced motion holds a still pose. The six figures have no population records. The destination signs refer to past reporting. See [photographs and placement](NORTH_PHOTOS.md#pyongsong-coaches).
+
 ### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
 
 **계남리 물가놀이터**를 검색하면 황해남도 신원군 계남축산농장 입구 다리에서 개울을 따라 남쪽을 바라본다. 동쪽 둑으로 내려가 흰 난간을 따라가면 빨간 차양, 그네와 버드나무 사이로 바위 위의 문어 조형물이 보인다. [사진과 배치 근거](NORTH_PHOTOS.md#gyenam)
@@ -1005,6 +1015,14 @@ Search **Manpo Riverside Village** to start on the terrace across from Boldung I
 
 [강 건너에서 본 주택과 수확철 풍경 / River views and harvest photographs](NORTH_PHOTOS.md#manpo-river-homes)
 
+#### 강변 흙길의 목탄차 / A lorry on the river verge
+
+**만포 강변마을**에서 지붕이 연두색인 집들을 지나 큰길로 내려간다. 길 건너 강 쪽 흙길에 자루를 높이 실은 화물차가 서 있다. 앞 유리 밑에는 둥근 전조등이 네 개다. 짐칸 쪽으로 돌아서면 세 줄의 끈이 자루를 감싸고 뒷바퀴 두 겹의 자국이 마른 풀 옆으로 이어진다. 맑거나 흐린 날 7시부터 18시 전까지 가까이 가면 운전석 뒤 검은 뚜껑 위에 흰 연기가 풀어진다. 동작 줄이기를 켜면 연기는 보이지 않는다.
+
+Walk down past the mint roofs in **Manpo Riverside Village**. Across the road on the river side, four round headlights face down the verge. Three ropes follow the load and the twin rear tyres have left separate tracks in the dirt. Up close, watch a wisp rise behind the cab from 07:00 until 18:00 in dry weather. With reduced motion the lid stays clear.
+
+[목탄차의 사진과 추정한 부분 / Photographs and reconstruction](NORTH_PHOTOS.md#manpo-lorry)
+
 ### 해주려관 / Haeju Hotel
 
 **해주려관**을 검색하면 광장에서 건물을 바라본다. 지붕 글자 뒤로 한 층 높은 부분이 보인다. 유리 계단실에서부터 빗물관과 실외기를 따라 걷다 보면 낮은 차양과 세 현관이 나온다. 경사진 광장 쪽에서는 계단 왼쪽에 드러난 단이 오른쪽보다 많다. 광장에는 붉은 보도블록과 회색 차도가 교차한다. 검고 흰 경계석을 따라가면 자전거와 신문 게시대가 보인다. 저녁이면 광장에 가로등 네 개가 켜진다.
@@ -1339,6 +1357,16 @@ Search for **Sasumgol Branch School, Tokchon (approximate location)**. Cross the
 
 Two pupils play catch from 8 am to 4.30 pm in dry weather from spring through autumn. With reduced motion, one stands holding the ball. The site and hours are estimates. [Sources and estimates](NORTH_PHOTOS.md#sasumgol)
 
+### 창성각 앞골목 (위치 추정) / Changsonggak restaurant lane (approximate location)
+
+**창성각 앞골목 (위치 추정)**을 검색하면 창성읍 큰길 옆에 도착한다. 자전거를 지나 돌판을 따라가면 창성각 현관이다. 계단에 올라서면 현판 양옆에 옅은 꽃무늬가 보인다. 마당에서 돌아보면 가게 건너편 살림집에 빨래가 걸려 있다.
+
+봄부터 가을 사이 게임 시각 오전 8시부터 오후 5시 전까지는 줄무늬 차양 아래에서 판매원이 빵 쟁반을 들어 보인다. 눈이 오거나 폭풍이 불면 덧문을 닫는다. 동작 줄이기를 켜면 쟁반을 든 채 멈춘다. [자료와 추정한 범위](NORTH_PHOTOS.md#changsonggak)
+
+Search for **Changsonggak restaurant lane (approximate location)**. Pass the bicycle and follow the paving stones up to the steps. Look for pale flower panels on either side of the entrance. Turn towards the street to see laundry hanging across from the shop.
+
+From spring through autumn a vendor presents a tray of bread under a striped awning between 8 am and 5 pm in game time. The shutters close in snow or storms. Reduced motion holds the tray still. [Sources and estimates](NORTH_PHOTOS.md#changsonggak)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.
@@ -1348,6 +1376,10 @@ Search **Rajin Fishing Village Lane** to start at the seaward end of the road. L
 문 밖에서는 담을 따라가며 벽돌 줄눈과 물결 모양의 푸른 갓을 살펴볼 수 있다. 대문 두 기둥 사이로 돌을 깐 길이 현관 계단까지 이어진다. 마당에는 말리는 생선과 빨래, 짐받이 자전거가 보인다. 겨울이면 길가 나무의 잘린 가지가 드러난다. 기기의 동작 줄이기 설정을 켜면 빨랫줄의 생선과 옷이 움직이지 않는다.
 
 Follow the scalloped green caps along the brick walls. Flagstones lead through each gate to the front steps. Look for fish and washing hung out to dry, and bicycles with luggage racks. In winter the pollards lose their leaves. The device's reduced motion setting keeps both the fish and clothes still.
+
+맑은 날 오전 8시부터 오후 5시 전까지는 길 위쪽을 올려다보자. 여름이면 두 집의 기와 위에 배를 갈라 편 오징어가 줄지어 놓인다. 한 집은 붉은 덮개를 옆으로 걷어 두었다. 가을에는 네 집이 지붕에 강냉이를 널어 말린다. 시간과 집은 사진을 바탕으로 정했다.
+
+In clear weather from 8 am until 5 pm, look up at the tiled roofs. Two houses have rows of split squid in summer. Look for a folded red cover at one end. In autumn four houses dry maize, with loose ears along the bottom edge. The houses and hours are estimates.
 
 [거리 사진과 위치 자료 / Street photographs and location](NORTH_PHOTOS.md#rajin-shore-homes)
 
