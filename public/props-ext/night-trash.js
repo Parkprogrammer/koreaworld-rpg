@@ -154,6 +154,22 @@ export function createNightTrash({ THREE }, scene) {
     meshes.box = mk('box', boxGeometry(THREE), .9);
     meshes.bin = mk('bin', binGeometry(THREE), .55);
   };
+  let trips, loading = false, failed = false;
+  function evening(h) {
+    if (h < 18 || h >= 24) {
+      if (trips) { trips.dispose(); delete scene.userData.bagSetout; trips = null; }
+      return;
+    }
+    if (trips) return trips.reset(dayNo());
+    if (loading || failed || typeof window === 'undefined') return;
+    loading = true;
+    import('./bag-setout.js').then(({ createSetout }) => {
+      if (dead || hourNow() < 18) return;
+      ensure();
+      trips = scene.userData.bagSetout = createSetout(THREE, scene, meshes.bag, () => { key = ''; });
+      trips.reset(dayNo());
+    }).catch(() => { failed = true; }).finally(() => { loading = false; });
+  }
   const hourNow = () => { const g = G(), o = +g?.hour; if (o >= 0) return o % 24; const c = g?.clockH?.(); return Number.isFinite(c) ? c : 12; };
   const dayNo = () => Math.floor((Date.now() + 9 * 36e5) / 864e5);
   // shop list of a chunk, fetched once
@@ -208,6 +224,12 @@ export function createNightTrash({ THREE }, scene) {
         };
         bags.forEach(([dx, dz, sc, clear], i) => {
           const t = hash(seed, 40 + i);
+          if (trips && (at[0] - px) ** 2 + (at[2] - pz) ** 2 < 110 ** 2) {
+            const bx = at[0] + dx * c - dz * si, bz = at[2] + dx * si + dz * c;
+            const by = coll.sidewalkAt(bx, bz);
+            if (trips.shop({ id: x + '/' + z + '/' + i, x: bx, z: bz, y: (by > -1e8 ? by : at[1]) - .01,
+              yaw: yaw + t * 6, s: sc, sy: sc * (.85 + .3 * hash(seed, 50 + i)), clear })) return;
+          }
           // volume-rate bags: off-white to pale tint; recycling: clear, blue-grey from what is inside
           const rgb = clear ? [.5 + .1 * t, .56 + .1 * t, .62 + .08 * t] : [.82 + .1 * t, .8 + .1 * t, .74 + .12 * (1 - t)];
           put('bag', dx, dz, sc, .85 + .3 * hash(seed, 50 + i), t * 6, rgb, day + '/' + x + '/' + z + '/' + i);
@@ -229,6 +251,8 @@ export function createNightTrash({ THREE }, scene) {
     const g = G(), P = g?.st?.pos;
     if (!P) return;
     const h = hourNow();
+    evening(h);
+    if (loading) return;
     // by day nothing is out: skip all work (the first evening tick builds the meshes)
     if (h >= 6 && h < 18) { if (key !== 'day') { key = 'day'; curb.available.clear(); curb.route?.dispose(); for (const m of Object.values(meshes)) m.removeFromParent(); } return; }
     const k = nightOf(dayNo(), h) + ',' + Math.round(P.x / 60) + ',' + Math.round(P.z / 60) + ',' + Math.round(h * 10) + ',' + (g.streamer?.committedCount >> 3);
@@ -243,6 +267,7 @@ export function createNightTrash({ THREE }, scene) {
       curb.route?.dispose(); delete scene.userData.curbBags;
       dead = 1; clearInterval(tick);
       for (const m of Object.values(meshes)) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
+      trips?.dispose(); delete scene.userData.bagSetout;
       print?.dispose();
     },
   };

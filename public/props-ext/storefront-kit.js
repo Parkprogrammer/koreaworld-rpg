@@ -114,7 +114,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles', 'photobooth', 'copier', 'bowls', 'florist', 'taps', 'sofa', 'stationery', 'tteok', 'claw', 'banchan', 'laundry', 'desktop', 'tyres', 'tools', 'optics', 'bed', 'chest', 'herbs', 'mackerel', 'waffle', 'piano', 'twists', 'paintcans', 'sot', 'rods', 'gelato', 'butcher', 'lattice', 'aquarium', 'denim', 'shoes', 'quilts', 'lobby', 'roller', 'blinds', 'brickarch'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp', 'continuous', 'inset'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub', 'hedge', 'terrace'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles', 'photobooth', 'copier', 'bowls', 'florist', 'taps', 'sofa', 'stationery', 'tteok', 'claw', 'banchan', 'laundry', 'desktop', 'tyres', 'tools', 'optics', 'bed', 'chest', 'herbs', 'mackerel', 'waffle', 'piano', 'twists', 'paintcans', 'sot', 'rods', 'gelato', 'butcher', 'lattice', 'aquarium', 'denim', 'shoes', 'quilts', 'lobby', 'roller', 'capsule', 'lanternRack', 'blinds', 'brickarch'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp', 'continuous', 'inset'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub', 'hedge', 'terrace'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -182,6 +182,8 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true, heigh
         if (near && win === 'grid') for (const y of [sill + (2.38 - sill) * .36, sill + (2.38 - sill) * .7]) W.box(x0, x1, y - .016, y + .016, 0, .06, trim, 0, 'btlr');
         if (near && win === 'fold') W.box(x0, x1, .82, .86, 0, .07, trim, 0, 'btlr');
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
+        if (win === 'capsule' && open) capsuleWindow(W, x0, x1, sill, trim, near);
+        if (win === 'lanternRack' && open) lanternRack(W, x0, x1, sill, trim, near, can);
         if (win === 'blinds' && open) blinds(W, x0, x1, sill, rgb(k.c2 || k.c), near);
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
@@ -1890,6 +1892,62 @@ function butcherWindow(W, l, r, sill, trim, near, open, seed) {
         W.box(u - .004, u + .004, h + .054, h + .136, .242, .249, milk, S.paint, 'btlr');
       }
       W.box(x - .061, x + .061, h + .004, h + .064, .3, .311, milk, S.print, 'btlr');
+    }
+  }
+}
+
+// Four shelves of pale lanterns on a dark frame, panorama 1215712165.
+// Omit the assembly when the pavement is too narrow.
+function lanternRack(W, l, r, sill, trim, near, can) {
+  if (!can(l, .35) || !can((l + r) / 2, .35) || !can(r, .35)) return;
+  const n = Math.min(6, Math.max(1, Math.floor((r - l) / .4)));
+  const pitch = (r - l) / n, row = (2.32 - sill) / 4;
+  const paper = rgb('#ede4cb'), radius = Math.min(row * .31, .139);
+  for (let i = 0; i <= 4; i++) {
+    const y = sill + i * row;
+    W.box(l, r, y, y + .03, .08, .34, trim, S.wood, 'lr');
+    if (i === 4) break;
+    for (let j = 0; j < n; j++) {
+      const x = l + (j + .5) * pitch;
+      W.cyl(x, .19, y + .057, y + row - .027, radius, radius, near ? 8 : 4, paper, S.cloth, false);
+      if (near) {
+        W.box(x - .023, x + .023, y + row * .31, y + row * .76,
+          .19 + radius, .196 + radius, trim, S.print, 'btlr');
+      }
+    }
+  }
+}
+
+// Daeheung-dong, panorama 1215713042. Timber panels surround clear,
+// round-ended panes. Only fill the shoulders, leaving the room visible.
+function capsuleWindow(W, l, r, sill, trim, near) {
+  const lo = sill + .08, hi = 2.33, count = Math.max(1, Math.round((r - l) / .63));
+  const pitch = (r - l) / count, radius = Math.min(.29, pitch * .40, (hi - lo) * .33);
+  const segments = near ? 10 : 4, edge = mul(trim, .52);
+  for (let i = 0; i < count; i++) {
+    const x = l + pitch * (i + .5);
+    for (const side of [-1, 1]) {
+      const a = x + side * radius, b = x + side * pitch * .5;
+      W.box(Math.min(a, b), Math.max(a, b), lo, hi, .045, .104, trim, S.wood, 'btlr');
+      if (near) W.box(a - .009, a + .009, lo + radius, hi - radius, .048, .111, edge, S.wood, 'bt');
+    }
+    for (const sign of [-1, 1]) {
+      const end = sign > 0 ? hi : lo, centre = end - sign * radius;
+      // Reverse the bottom arc so both strips wind toward the street.
+      const point = j => {
+        const angle = Math.PI * j / segments;
+        return [x - sign * radius * Math.cos(angle), centre + sign * radius * Math.sin(angle), .104];
+      };
+      for (let j = 0; j < segments; j++) {
+        const a = point(j), b = point(j + 1);
+        const panel = [a, b, [b[0], end, .104], [a[0], end, .104]];
+        W.quad(panel, [0, 0, 1], trim, S.wood, panel.map(([u, v]) => [u, v]));
+        if (near) {
+          const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+          W.quad([a, [a[0], a[1], .048], [b[0], b[1], .048], b],
+            [dy / len, -dx / len, 0], edge, S.wood, [[0,0],[0,.056],[len,.056],[len,0]]);
+        }
+      }
     }
   }
 }
