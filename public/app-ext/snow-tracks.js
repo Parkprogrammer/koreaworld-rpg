@@ -87,7 +87,7 @@ export function createSnowTracks(T,scene,game){
     else {attr.clearUpdateRanges();attr.addUpdateRange(0,attr.array.length);}
   }
   function clear(x,y,z){
-    return field.at(x,y,z).clean;
+    const q=field.at(x,y,z);return q.clean||q.snow<.04;
   }
   function mark(x,y,z,dx,dz,width,len,side,phase){
     if(clear(x,y,z))return;

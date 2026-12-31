@@ -10,9 +10,13 @@ export function swept(paths,x,y,z) {
 }
 import { compression } from './compression.js';
 import { thaw } from './thaw.js';
+import { depth } from './depth.js';
+import {grains} from './grains.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
+  ctx.fx=grains(ctx);
   const effects = [
+    depth(ctx),
     thaw(ctx),
     compression(ctx),
   ];
@@ -30,8 +34,10 @@ export function winterField(T,scene,g){
     },
     update(dt,p,cover,fall){
       ctx.time+=dt;ctx.p=p;ctx.cover=cover;ctx.fall=fall;ctx.burial+=dt*fall;
+      ctx.fx.start();
       for(const e of effects)e.update?.(dt);
+      ctx.fx.finish();
     },
-    dispose(){for(const e of effects)e.dispose?.();}
+    dispose(){ctx.fx.dispose();for(const e of effects)e.dispose?.();}
   };
 }
