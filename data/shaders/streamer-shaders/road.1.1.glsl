@@ -598,7 +598,7 @@ if(uSnowAge<0.){
       for(int i=0;i<16;i++){
         vec4 a=uPlough[i*2],b=uPlough[i*2+1];
         if(a.w<=0.)break;
-        vec2 ab=b.xz-a.xz,ap=vR01W.xz-a.xz;
+        vec2 ab=b.xz-a.xz,ap=vR01L.xz-(a.xz-uR01O.xz);
         float t=clamp(dot(ap,ab)*b.w,0.,1.);
         // Stop at the angled cutting edge, not a round cap ahead of it.
         vec2 tip=ap-ab;
