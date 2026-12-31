@@ -24,12 +24,11 @@ function filterPoints(start, end = start) {
     if (!start) return start;
     let p = start, again;
     do {
-        again = 0;
-        if (equals(p, p.n) || !area(p.p, p, p.n)) {
+        again = equals(p, p.n) || !area(p.p, p, p.n);
+        if (again) {
             removeNode(p);
             p = end = p.p;
             if (p === p.n) break;
-            again = 1;
         } else p = p.n;
     } while (again || p !== end);
     return end;
@@ -104,7 +103,7 @@ const locallyInside = (a, b) => area(a.p, a, a.n) < 0 ?
 function insertNode(i, x, y, last) {
     const p = { i, x, y };
     if (!last) p.p = p.n = p;
-    else { p.n = last.n; p.p = last; last.n.p = p; last.n = p; }
+    else { p.n = last.n; p.p = last; last.n = last.n.p = p; }
     return p;
 }
 
