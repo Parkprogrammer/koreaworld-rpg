@@ -841,6 +841,15 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             for (const c of cd.railCards?.(P.x, P.z) || []) addCard(c.got, c.title, c.desc, c.go ? [['🚄 다음 역으로', () => { toggle(false); c.go(); }]] : []);
           }
           if (show('travel')) {
+            addCard(false, english() ? 'Moving Day' : '이삿날',
+              english() ? 'Help eight Seoul neighbours move and revisit their homes.' : '서울 이웃 여덟 가구의 이사를 돕고 새집을 다시 찾아가세요.',
+              [guide(english() ? 'Open the dispatch book' : '이사 수첩 열기', async () => {
+                const { openMoving } = await import(new URL('../journey/moving-day/index.js', import.meta.url).href);
+                return options => openMoving({
+                  ...options, english: english(), districts: dists,
+                  current: () => Dist.detectSeoulDistrictStrict(O.lat - P.z / O.kz, O.lon + P.x / O.kx)?.code
+                });
+              }, '이사 수첩을 다시 열어 주세요.')]);
             // 엽서 앨범: 지방 사진 명소 구도와 저장한 엽서
             if (cd.albumCard) {
               const v = cd.albumCard(P.x, P.z);

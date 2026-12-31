@@ -116,6 +116,10 @@ First version: the citizen with the deepest bond, one hall, three jobs. Builds o
 
 ### 이삿날 / Moving day
 
+- [x] 도시 도장 → 여행 수집 기록 → 이사 수첩. 여덟 가구의 사다리차, 적재, 운행, 상자 그림 복원, 가구 배치와 첫 저녁을 플레이하고 같은 구에서 안부를 확인합니다. 실제 건물이나 NPC는 바꾸지 않습니다.
+- [x] City stamps → Travel collections → dispatch book. Eight fictional households, six stages per move and return visits in the same district. Homes persist in the local journal. No changes to real buildings or world NPCs.
+- [ ] 다음 단계는 3D 집과 상호작용 연결입니다. A future step is to connect these records to 3D homes and interactions.
+
 이웃의 이사를 돕습니다. 사다리차가 창문으로 상자를 내리고, 나는 트럭 짐칸에 무거운 것부터 빈틈없이 쌓습니다. 상자에서 나온 물건으로 이 사람이 어떻게 살았는지 알게 되고, 새집에서는 바닥에 앉아 짜장면을 먹습니다. 다음에 그 동네에 가면 그 사람이 정말 그 집에 삽니다.
 
 첫 판: 짐 열 개, 트럭 한 대, 같은 구 안의 이사. 이어 쓸 것: `public/interact/hands.js`, `public/interact/loose.js`, `public/home`.
