@@ -571,6 +571,21 @@ In the photograph of goats grazing at Namyang, pale ridges rise slightly at the 
 
 Two photographs of the display house at Mangyongdae show the narrow feet and rounded shoulders, a straw cover, and pots in different shades of brown and grey. A few low homes in the game have one or two such jars along a side wall. A band circles the belly below the neck and lid. The model borrows shapes from this exhibit. Dimensions, colours and locations are estimates.
 
+<a id="hanging-maize"></a>
+### 처마 밑 강냉이 / Maize under the eaves
+
+[홍원과 리원 사이에서 에드 존스가 찍은 사진](https://www.ibtimes.co.uk/bleak-photos-daily-life-poverty-stricken-rural-villages-north-korea-1649778)에는 흰 벽에 푸른 문을 단 기와집과 처마 밑에 매달린 노란 강냉이가 보인다. [다른 접경 마을의 수확기 사진과 위성 영상](https://www.38north.org/2026/10/across-the-border-an-area-awaiting-rural-development/)에서는 마당과 지붕에 곡식을 널었다.
+
+[함흥에서 부전군으로 가는 길에 찍은 사진](https://theramblingwombat.com/2020/09/09/driving-from-hamhung-to-pujon-county-north-korea-part-b/)에서는 기와와 슬레이트를 섞어 얹은 집의 푸른 문짝과 윗창을 참고했다.
+
+게임에서는 첫 사진에 보이는 다발을 본떠 강냉이 두 개씩을 껍질로 묶고, 끝이 가늘어지는 이삭에 낟알을 엇갈려 그렸다. 북한 지방의 일부 단층집에 두되 함경남도 해안에서는 조금 더 자주 보인다. 어느 집에 매달았는지, 크기와 수량, 걷어 들이는 날씨는 추정했다.
+
+In [Ed Jones's photographs for AFP between Hongwon and Riwon](https://www.ibtimes.co.uk/bleak-photos-daily-life-poverty-stricken-rural-villages-north-korea-1649778), maize hangs from the eaves of a white house with a blue door. [Views of another village at harvest](https://www.38north.org/2026/10/across-the-border-an-area-awaiting-rural-development/) show crops laid out on roofs and in a yard.
+
+[A house on the way from Hamhung to Pujon](https://theramblingwombat.com/2020/09/09/driving-from-hamhung-to-pujon-county-north-korea-part-b/) shows blue doors with glazed upper panels below a patchwork roof.
+
+The first scene inspired the paired ears, folded husks and staggered rows of kernels. The game puts them on a few single-storey homes outside central Pyongyang, more often along the South Hamgyong coast. The individual houses, dimensions, quantities and weather for bringing them indoors are estimates.
+
 <a id="chongsan"></a>
 ### 청산리혁명사적관 / Chongsan-ri Revolutionary Museum
 

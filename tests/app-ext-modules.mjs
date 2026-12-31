@@ -509,6 +509,8 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-sepho-barn.js') {
     assert.deepEqual(imps, ['./north-sepho-plans.js', './north-sepho-roofs.js']);
+  } else if (f === 'public/app-ext/north-corn-strings.js') {
+    assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-sepho-house.js') {
     assert.deepEqual(imps, ['./north-sepho-roofs.js']);
   } else if (f === 'public/app-ext/north-sepho-yards.js') {
