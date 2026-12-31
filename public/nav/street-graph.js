@@ -285,9 +285,7 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
   const { X, Z, out, segs, lines, project } = G, cost = COST[mode] || COST.drive;
   const nearest = ([x, z], heading) => {
     let best = null, bd = Infinity;
-    if (!(far >= 0) || !Number.isFinite(far)) return null;
-    let r = min(200, far);
-    function consider(i) {
+    for (let r = 200; r <= far && !best; r *= 3.5) lines.near(x, z, r, i => {
       const s = segs[i];
       if (!cost[s.c]) return;
       let [t, u, v] = project(s, x, z);
@@ -306,14 +304,8 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
         d += 12 * (1 - s.way * ((X[s.b] - X[s.a]) * -Math.sin(heading) + (Z[s.b] - Z[s.a]) * -Math.cos(heading)) / L);
       }
       if (d < bd) { bd = d; best = { s, t, x: u, z: v, d: hypot(u - x, v - z) }; }
-    }
-    for (;;) {
-      lines.near(x, z, r, consider);
-      // The heading penalty can make a slightly farther lane preferable.
-      // No lane beyond the winning score can beat it.
-      if (r >= far || bd <= r) return best;
-      r = min(far, bd, r * 3.5);
-    }
+    });
+    return best;
   };
   const A = nearest(from, yaw), B = nearest(to), walk = mode === 'walk';
   if (!A || !B) return null;
@@ -340,8 +332,10 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
     }
     heap[i] = f; heap[i + 1] = n;
   }
-  const start = (n, open) => { if (open) { via[n] = -1; g[n] = hypot(X[n] - A.x, Z[n] - A.z) * cost[A.s.c]; push(g[n] + h(n), n); } };
+  const start = (n, open) => { if (open) { g[n] = hypot(X[n] - A.x, Z[n] - A.z) * cost[A.s.c]; push(g[n] + h(n), n); } };
   start(a1, walk || A.s.way >= 0); start(a0, walk || A.s.way <= 0);
+  // The heap contains only the legal start nodes, including zero-cost pins.
+  for (let i = 1; i < heap.length; i += 2) via[heap[i]] = -1;
   let found = -1, total = Infinity, close = -1, cd = Infinity;
   while (heap.length && heap[0] < total) {
     const f = heap[0], n = heap[1], tail = heap.pop(), score = heap.pop();
@@ -397,27 +391,14 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
 /** Where on the line the player is: { i: the next point, off: metres beside the line, left: metres still to go }. */
 export function along(way, x, z, from = 0) {
   const P = way.pts;
-  if (P.length === 1) return { i: 0, off: hypot(P[0][0] - x, P[0][1] - z), left: 0 };
-  let best = 0, score = Infinity, off = Infinity, left = 0, rest = 0;
+  let best = 0, off = Infinity, left = 0, rest = 0;
   for (let i = P.length - 1; i > 0; i--) {
-    const ax = P[i - 1][0], az = P[i - 1][1], dx = P[i][0] - ax, dz = P[i][1] - az;
-    const L2 = dx * dx + dz * dz, L = sqrt(L2);
-    const penalty = abs(i - from) > 12 ? 15 : 0;
-    const radius = score - penalty;
-    // Reject distant segments by their bounds before projecting onto them.
-    if (radius > 0 && x >= min(ax, P[i][0]) - radius && x <= max(ax, P[i][0]) + radius &&
-        z >= min(az, P[i][1]) - radius && z <= max(az, P[i][1]) + radius) {
-      const t = L2 ? max(0, min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0;
-      const u = ax + t * dx - x, v = az + t * dz - z;
-      const d = sqrt(u * u + v * v);
-      if (d + penalty < score) {
-        score = d + penalty;
-        off = d;
-        best = i;
-        left = rest + L * (1 - t);
-      }
-    }
+    const [ax, az] = P[i - 1], dx = P[i][0] - ax, dz = P[i][1] - az, L2 = dx * dx + dz * dz || 1, L = sqrt(L2);
+    const t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / L2)), d = hypot(ax + t * dx - x, az + t * dz - z);
+    // Where the line meets itself again, stay on the part that was being followed.
+    const w = d + (abs(i - from) > 12 ? 15 : 0);
+    if (w < off) { off = w; best = i; left = rest + L * (1 - t); }
     rest += L;
   }
-  return { i: best, off, left };
+  return { i: best, off: P.length > 1 ? off : hypot(P[0][0] - x, P[0][1] - z), left };
 }
