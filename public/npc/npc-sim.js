@@ -961,7 +961,7 @@ export function create(capBuf, o = {}) {
     m.story?.complete();
     // The quarrel counts as a conversation, not a closer friendship.
     // Allow companionship again only after a completed reconciliation.
-    m.conflict = (m.story || m.k === 'nb') && unresolved(m.ua,m.ub);
+    m.conflict = unresolved(m.ua,m.ub);
     o.shareNews?.(m.na,m.nb);
     m.past = pairHistory(m,'talk');
   }
@@ -1261,6 +1261,8 @@ export function create(capBuf, o = {}) {
         const x = a.x + Math.cos(a.yaw || 0) * sd, z = a.z - Math.sin(a.yaw || 0) * sd;
         // The step to one side can cross the edge of the view or the kerb.
         if (!far({ x, z, y: a.y }) || o.ok && !o.ok(x, z)) continue;
+        // A new workplace or home does not settle an old quarrel.
+        if (unresolved(a.npc.uuid,b.npc.uuid)) continue;
         Object.assign(b, { pts: a.pts, ch: a.ch, pCh: a.pCh, vi: a.vi, d: a.d, ln: a.ln, sw: a.sw, zone: a.zone, x, z, y: null, _tv: -1, spd: a.spd, activity: a.activity, wt: 0 });
         startWalk(a, b);
         // Measure from the new positions. The placement itself earns no
