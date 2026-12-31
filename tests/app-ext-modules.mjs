@@ -161,7 +161,7 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/app-ext/craft-pack.js')).loadCraft, 'function');
   } else if (f === 'public/app-ext/fleet-boat.js') {
     // The drivable fishing boat uses the moored boats' models and outlines.
-    assert.deepEqual(imps, ['../traffic-ext/boat-cabins.js', '../traffic-ext/boat-geometry.js', '../traffic-ext/moving-solids.js', '../traffic-ext/boat-details.js', '../npc/role-people.js', '../npc/citizen-double.js', '../traffic-ext/cycle-rider.js']);
+    assert.deepEqual(imps, ['../traffic-ext/boat-cabins.js', '../traffic-ext/boat-geometry.js', '../traffic-ext/moving-solids.js', '../npc/instance-uploads.js', '../traffic-ext/boat-details.js', '../npc/role-people.js', '../npc/citizen-double.js', '../traffic-ext/cycle-rider.js']);
   } else if (f === 'public/app-ext/flight-fx.js') {
     // Effects of moving craft, the pose and camera of suit flight, and the draw order of the ground seen from high up.
     assert.deepEqual(imps, ['./vehicle-fx.js', './flight-feel.js', './ground-order.js']);
@@ -348,6 +348,10 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-park-kit.js', './north-kilju-girders.js', './north-kilju-parapet.js', './north-kilju-cement.js', './north-kilju-bank.js', './north-kilju-neighbours.js', './north-kilju-field.js', './north-kilju-riders.js']);
   } else if (f === 'public/app-ext/north-kilju-bank.js') {
     assert.deepEqual(imps, ['./north-moorings.js', './north-kilju-cement.js']);
+  } else if (f === 'public/app-ext/north-rajin-catch.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-rajin-drying.js') {
+    assert.deepEqual(imps, ['./north-rajin-catch.js']);
   } else if (f === 'public/app-ext/north-rajin-shops.js') {
     assert.deepEqual(imps, ['./north-homes.js', './north-rajin-form.js', './north-rajin-masonry.js', './north-rajin-flats.js']);
   } else if (f === 'public/app-ext/north-rajin-form.js') {
@@ -1949,6 +1953,7 @@ for (const f of walk('public/app-ext')) {
     const parts=['./north-display-kit.js'];
     if(f.endsWith('yards.js'))parts.push('./north-moorings.js');
     parts.push('./north-parked-bike.js');
+    if(f.endsWith('yards.js'))parts.push('./north-rajin-catch.js','./north-rajin-drying.js');
     if(f.endsWith('square.js'))parts.push('./north-park-kit.js');
     assert.deepEqual(imps, parts);
     assert.equal(typeof (await import('../public/app-ext/north-parked-bike.js')).bicycle, 'function');
