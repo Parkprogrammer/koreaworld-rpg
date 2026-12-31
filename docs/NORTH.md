@@ -852,6 +852,10 @@ Some low houses have [tall flues and TV aerials](NORTH_PHOTOS.md#stovepipes). Lo
 
 A house about 7 m east and 26 m south of the Sariwon pin has [a white ridge with raised ends](NORTH_PHOTOS.md#pale-hips). Four pale seams run down to the corners.
 
+안주시 지도 핀에서 동쪽 10m, 남쪽 25m쯤에 있는 낮은 집 옆에 [높이가 다른 옹기 두 개](NORTH_PHOTOS.md#earthen-jars)가 보인다. 한쪽은 짚으로 덮었다.
+
+Look along the end wall of the low house about 10 m east and 25 m south of the Anju pin. One of the [two storage jars](NORTH_PHOTOS.md#earthen-jars) has a straw cover.
+
 북한 건물을 그리는 모듈은 해당 구역의 건물을 처음 그릴 때 불러온다. 한 지붕의 용마루와 처마 높이는 근경과 중경에서 같다. 마당이 파인 집은 실제 외곽선을 따라 지붕을 나눈다. 경사진 지붕은 충돌면도 경사를 적용한다. 지표 고도는 기본 40 m 격자에 맞췄고 주요 지역에는 더 조밀한 격자를 쓴다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 추정이다.
 
 The building module loads with the first KP building job. Ridge and eave heights match across near and middle distance. Roof planes follow re-entrant corners around courtyards. The collision surface follows the roof slope. Elevation uses a 40 m base grid and a finer grid in selected areas. Railings, eaves, stone steps, bridge members and lighting are estimates.

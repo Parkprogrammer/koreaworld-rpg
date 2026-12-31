@@ -562,6 +562,15 @@ In the photograph of a house near Pochon, the sky shows through a small rectangu
 
 In the photograph of goats grazing at Namyang, pale ridges rise slightly at the ends. The cornfield photograph shows a similar edge. Red tiles overlap the pale finish in another village. The game uses a light plaster finish on a selection of low hipped roofs. Four folds descend from the raised tips to the eaves. Materials, dimensions and placements are estimates. Dark tiled roofs retain their curved eaves. Homes with a separate porch canopy keep their existing roof trim.
 
+<a id="earthen-jars"></a>
+### 처마 밑 옹기 / Storage jars under the eaves
+
+[만경대 전시 가옥의 부엌과 마당](https://harimayatokubei.hatenablog.com/entry/2016/09/04/003623)에서 바닥이 좁고 어깨가 둥근 옹기와 짚 덮개를 볼 수 있다. [다른 각도에서 본 뜰](https://wp.me/p8hGQB-F2)에는 갈색과 잿빛 단지가 나란히 놓여 있다.
+
+지방의 낮은 집 가운데 일부에 옹기를 하나나 두 개씩 놓았다. 몸통에 띠를 두르고 주둥이 위에 짚 덮개나 뚜껑을 얹었다. 전시 가옥의 살림살이를 참고해 크기와 색, 자리를 짐작했다. 실제 가구별 보관 방식은 확인하지 못했다.
+
+Two photographs of the display house at Mangyongdae show the narrow feet and rounded shoulders, a straw cover, and pots in different shades of brown and grey. A few low homes in the game have one or two such jars along a side wall. A band circles the belly below the neck and lid. The model borrows shapes from this exhibit. Dimensions, colours and locations are estimates.
+
 <a id="chongsan"></a>
 ### 청산리혁명사적관 / Chongsan-ri Revolutionary Museum
 
