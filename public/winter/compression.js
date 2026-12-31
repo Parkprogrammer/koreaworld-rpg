@@ -7,7 +7,7 @@ export function compression(c){
   mesh.name='compressed snow';mesh.frustumCulled=false;mesh.count=0;scene.add(mesh);
   const key=(x,y,z)=>Math.floor(x/.32)+','+Math.round(y/1.5)+','+Math.floor(z/.32);
   const load=a=>Math.max(0,a.press-(c.burial-a.b)/80-(c.time-a.t)/480);
-  let wait=0;
+  let wait=0,pass=0;
   return {
     contact(x,y,z,dx,dz,foot,len){
       const n=foot?1:Math.ceil(len/.31);
@@ -15,7 +15,7 @@ export function compression(c){
         const t=((i+.5)/n-.5)*len,X=x+dx*t,Z=z+dz*t,k=key(X,y,Z),a=cells.get(k);
         if(!a && cells.size>=limit)cells.delete(cells.keys().next().value);
         const press=Math.min(1,(a?load(a):0)+(foot?.16:.22));
-        cells.delete(k);cells.set(k,{x:X,y,z:Z,b:c.burial,t:c.time,press});
+        cells.delete(k);cells.set(k,{x:X,y,z:Z,b:c.burial,t:c.time,press,sx:a?.sx,sz:a?.sz});
       }
     },
     sample(s,x,y,z){
@@ -25,12 +25,14 @@ export function compression(c){
     },
     update(dt){
       if((wait-=dt)>0)return;
-      wait=.2;let i=0;
+      wait=.2;let i=0,slot=pass++%6;
       for(const [k,a] of cells){
         const {x,y,z}=a,v=load(a);
-        if(!v || (x-c.p.x)**2+(z-c.p.z)**2>32**2 || c.g.streamer.collider.clearedAt?.(a)){cells.delete(k);continue;}
+        if(!v || (x-c.p.x)**2+(z-c.p.z)**2>32**2 || (++slot%6===0 && c.at(x,y,z).clean)){cells.delete(k);continue;}
         if(v<.24)continue;
-        const H=c.g.surfaceAt, sx=(H(x+.16,z,y)-H(x-.16,z,y))/.32,sz=(H(x,z+.16,y)-H(x,z-.16,y))/.32;
+        const H=c.g.surfaceAt;
+        const sx=a.sx??=(H(x+.16,z,y)-H(x-.16,z,y))/.32;
+        const sz=a.sz??=(H(x,z+.16,y)-H(x,z-.16,y))/.32;
         if(!(Math.abs(sx)+Math.abs(sz)<.5))continue;
         m.set(1,0,0,x,sx,-sz,1,y+.004,0,-1,0,z,0,0,0,1);
         mesh.setMatrixAt(i,m);mesh.setColorAt(i++,color.setScalar(1-.72*v*c.cover));
