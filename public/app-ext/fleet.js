@@ -830,6 +830,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     prepareTaxi: () => FleetModels.hasFleetModel('sedan_mid') ? undefined : FleetModels.loadFleetFull(),
     remember, recall, boardTaxi, returnTaxi, get phoneTaxi() { return !!parked; },
     get currentId() { return currentId; }, get currentSpec() { return FleetSpecs[currentId]; }, get isAircraft() { return isAir(currentId); }, get isBoat() { return currentId === BOAT_ID; }, boatNear, leaveHelm, get sea() { return boats; },
+    get snowAxles() { return rest; },
     get wheelSpin() { return levels?.spin ?? null; },
     get paraOpen() { return paraOpen; }, get garageOpen() { return garageOpen; }, get sirenOn() { return sirenOn && !!SIREN[currentId]; }, /** 이 차의 사이렌 소리 */ get sirenSound() { return SIREN[currentId] || null; }, /** 출동이 시작되거나 끝날 때 알림 없이 켜고 끈다 */ siren(on) { sirenOn = !!on; },
     // 함께 하기에서는 차 이름이 글자와 숫자만으로 온다(fishing_boat -> fishingboat)
