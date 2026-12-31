@@ -509,6 +509,58 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-sepho-barn.js') {
     assert.deepEqual(imps, ['./north-sepho-plans.js', './north-sepho-roofs.js']);
+  } else if (f === 'public/app-ext/north-unbong-print.js') {
+    assert.deepEqual(imps, ['./north-unbong-sprig.js', './north-unbong-leaves.js', './north-unbong-clay.js']);
+  } else if (f === 'public/app-ext/north-unbong-frames.js') {
+    assert.deepEqual(imps, ['./north-unbong-print.js']);
+  } else if (f === 'public/app-ext/north-unbong-homes.js') {
+    assert.deepEqual(imps, ['./north-unbong-roof.js', './north-unbong-frames.js', './north-unbong-entrance.js', './north-unbong-print.js']);
+  } else if (f === 'public/app-ext/north-unbong-roof.js') {
+    assert.deepEqual(imps, ['./north-unbong-print.js']);
+  } else if (f === 'public/app-ext/north-unbong-entrance.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-unbong-court.js') {
+    assert.deepEqual(imps, ['./north-unbong-needles.js', './north-unbong-square.js', './north-unbong-hall.js', './north-unbong-crocks.js', './north-unbong-people.js', './north-unbong-beds.js', './north-unbong-fence.js', './north-unbong-paths.js', './north-unbong-slope.js', './north-display-kit.js', './north-park-kit.js', './north-unbong-print.js', './north-unbong-homes.js']);
+  } else if (f === 'public/app-ext/north-unbong-slope.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-unbong-homes.js', './north-unbong-roof.js']);
+  } else if (f === 'public/app-ext/north-unbong-clay.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-unbong-paths.js') {
+    assert.deepEqual(imps, ['./north-unbong-clay.js', './north-unbong-homes.js']);
+  } else if (f === 'public/app-ext/north-unbong-fence.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-unbong-beds.js') {
+    assert.deepEqual(imps, ['./north-unbong-canopy.js', './north-unbong-leaves.js', './north-unbong-clay.js']);
+  } else if (f === 'public/app-ext/north-unbong-leaves.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-unbong-apron.js') {
+    assert.deepEqual(imps, ['./north-unbong-fold.js', './north-kimchaek-kit.js', './north-arm-poses.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-unbong-kimchi.js') {
+    assert.deepEqual(imps, ['./north-unbong-blue.js', './north-arm-poses.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-unbong-motion.js') {
+    assert.deepEqual(imps, ['./north-pedestrian.js']);
+  } else if (f === 'public/app-ext/north-unbong-people.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-pedestrian.js', './north-rigid-skin.js', './north-unbong-apron.js', './north-unbong-kimchi.js', './north-unbong-motion.js']);
+  } else if (f === 'public/app-ext/north-unbong-fold.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-unbong-crocks.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-unbong-blue.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-unbong-door.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-unbong-relief.js') {
+    assert.deepEqual(imps, ['./north-moorings.js']);
+  } else if (f === 'public/app-ext/north-unbong-hall.js') {
+    assert.deepEqual(imps, ['./north-unbong-frames.js', './north-unbong-relief.js', './north-unbong-door.js']);
+  } else if (f === 'public/app-ext/north-unbong-square.js') {
+    assert.deepEqual(imps, ['./north-unbong-clay.js', './north-unbong-paths.js']);
+  } else if (f === 'public/app-ext/north-unbong-sprig.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-unbong-canopy.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-unbong-sprig.js']);
+  } else if (f === 'public/app-ext/north-unbong-needles.js') {
+    assert.deepEqual(imps, ['./north-unbong-sprig.js']);
   } else if (f === 'public/app-ext/north-sepho-house.js') {
     assert.deepEqual(imps, ['./north-sepho-roofs.js']);
   } else if (f === 'public/app-ext/north-sepho-yards.js') {
