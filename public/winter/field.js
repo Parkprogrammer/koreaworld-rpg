@@ -8,9 +8,11 @@ export function swept(paths,x,y,z) {
   }
   return false;
 }
+import { compression } from './compression.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   const effects = [
+    compression(ctx),
   ];
   const q=new T.Vector3();
   function at(x,y,z){
