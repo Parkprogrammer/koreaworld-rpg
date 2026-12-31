@@ -3428,7 +3428,10 @@ export function createNpcManager(
         const s = a.st, r2 = d2(s.x, s.z, a.x, a.z);
         const meeting = s.peer && (!s.scene || s.scene === 'ask' || s.scene === 'way' || s.scene === 'child' || s.scene === 'elder' || s.scene === 'friend' || s.scene === 'quarrel' || s.scene === 'dropped' || s.scene === 'seeoff' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye');
         const stride = (s.v || a.spd) * dt;
-        if (r2 > (meeting ? .0001 : s.scene || s.kerb ? min(.05, stride) : .15)) {
+        // Check the last few centimetres of a queue step as well.
+        // Snapping straight to the mark can cut into the next rider.
+        const reach = meeting ? .0001 : s.kerb && !s.in ? .004 : s.scene || s.kerb ? min(.05, stride) : .15;
+        if (r2 > reach) {
           let stp = min(r2, stride); lx = (s.x - a.x) / r2; lz = (s.z - a.z) / r2;
           // 줄 끝이나 대화 자리로 갈 때 서 있는 사람을 뚫고 지나가지 않게 옆으로 비켜 간다 (멈추지는 않는다; 마지막 0.9 m는 곧장)
           // Keep the approach on the pavement. A last-second sidestep
@@ -3443,25 +3446,53 @@ export function createNpcManager(
           if (s.obstacles && !s.in) {
             // Follow the tangent to the nearest waiting shoulder. Pick
             // the side with the original aim, before local steering.
-            const clearance = s.singleFile ? .36 : .44;
-            let nearest = Math.min(1.15, r2 + .06), px, pz, dir;
+            const clearance = s.singleFile ? .36 : .39;
+            const limit = Math.min(1.15, r2 + .06);
+            let best = Infinity, px, pz, dir;
             for (const q of s.obstacles) if (q._rd === 10 && !q.ab) {
               const vx = q.x-a.x, vz = q.z-a.z, gap = vx*lx + vz*lz;
-              if (gap <= 0 || gap >= nearest) continue;
+              if (gap <= 0 || gap >= limit) continue;
               const side = vx*lz - vz*lx;
-              if (Math.abs(side) < clearance) {
-                px = vx; pz = vz; dir = vx*aimZ < vz*aimX ? -1 : 1; nearest = gap;
+              const d = vx*vx + vz*vz;
+              if (Math.abs(side) < clearance && d < best) {
+                px = vx; pz = vz; best = d;
+                // In a narrow strip, pass on the side the waiter is
+                // clearing, even while they are still moving over.
+                const target = s.singleFile && q.st || q;
+                dir = (target.x-a.x)*aimZ < (target.z-a.z)*aimX ? -1 : 1;
               }
             }
             if (dir) {
-              const length2 = px*px + pz*pz, r = Math.min(clearance*clearance, length2);
-              const run = Math.sqrt(length2-r), radius = dir*Math.sqrt(r);
-              const ux = (px*run - pz*radius)/length2, uz = (pz*run + px*radius)/length2;
+              const r = Math.min(clearance*clearance, best);
+              const run = Math.sqrt(best-r), radius = dir*Math.sqrt(r);
+              const ux = (px*run - pz*radius)/best, uz = (pz*run + px*radius)/best;
               // If the walker started outside the strip, allow them to
               // approach it. Never cross the kerb into the bus.
               const lateral = uz*m[7] - ux*m[8];
               if ((a.z-m[6])*m[7] - (a.x-m[4])*m[8] + stp*lateral >= 1.91 &&
                   (swOk(a.x + ux*stp, a.z + uz*stp, 1) || s.singleFile && lateral <= 0 && !swOk(a.x, a.z, 1))) { lx = ux; lz = uz; }
+            }
+          }
+          if (m && !s.in && s.boarders?.length > 1) {
+            // Several people can set off at once, including from either
+            // end of the line. Leave room even before they reach a slot.
+            const space = .54;
+            for (const p of s.boarders) {
+              if (!p || p === a || p.ab) continue;
+              const vx = p.x-a.x, vz = p.z-a.z, gap = vx*lx + vz*lz;
+              if (gap <= 0 || gap >= space + stp) continue;
+              const side = vx*lz - vz*lx;
+              if (Math.abs(side) >= space) continue;
+              const reach = Math.max(0, gap - Math.sqrt(space*space - side*side));
+              if (stp <= reach) continue;
+              // Slide the rest of this step past the shoulder, or
+              // stop short if that takes us outside the pavement.
+              const push = (stp - reach) * gap / ((vx*vx + vz*vz)*stp);
+              const ux = lx - push*vx, uz = lz - push*vz;
+              const x = a.x + ux*stp, z = a.z + uz*stp;
+              if ((z-m[6])*m[7] - (x-m[4])*m[8] >= 1.88 && swOk(x, z, 1)) {
+                lx = ux; lz = uz;
+              } else stp = reach;
             }
           }
           // street-scenes.js: they turn before they set off, and keep their heading beside somebody they walk with (s.go)
@@ -3475,7 +3506,8 @@ export function createNpcManager(
             else lk = 6;
             a.x += lx * stp; a.z += lz * stp;
           }
-          mv = true; a.wt += dt;
+          mv = !m || stp > 0 && lx*lx + lz*lz > .0001;
+          a.wt += dt;
         }
         else {
           a.x = s.x; a.z = s.z; mv = !!s.go; if (!s.peer) a.y = s.y; a.sit = !s.s; if (s.h) a.ab = 1;
@@ -3525,7 +3557,7 @@ export function createNpcManager(
           if (!rw && !g && !a._np && !a.xg && !a._crossWalk && !sideBySide && !a.ch?.sky && simT - a._wkT < .4 && rem > .6 &&
             !(simT - a._tbT < 5) && lx * sin(a.yaw) + lz * cos(a.yaw) < -.5) { a._tbT = simT; a.wt = max(a.wt || 0, 1 + (a.hs0 >>> 4) % 10 * .1); speed = 0; }
           if (a.ch?.bridge) speed *= bridgeM.stairPace(a);
-          const clearing = onStep || alight && a.vi === 2 && d2(a.x, a.z, a.pts[2], a.pts[3]) < 1.16;
+          const clearing = onStep || alight && a.vi === 2 && d2(a.x, a.z, a.pts[2], a.pts[3]) < 2.04;
           const steer = !rw && !g && !clearing && flow.steer(a, lx, lz, speed, dt, sideBySide ? pair.shoulder : 0, playerPos, dxP, dzP);
           if (steer) {
             // A turn past the queue must not carry the walker back

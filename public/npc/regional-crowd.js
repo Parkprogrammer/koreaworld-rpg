@@ -921,7 +921,7 @@ function clearDoor(st, exit, ok, waiting, line) {
     const { x, z, tx, tz } = exit;
     const u = (st.x-x)*tx + (st.z-z)*tz, v = (st.z-z)*tx - (st.x-x)*tz;
     const edge = exit.depth < 1.45, sign = u < 0 ? -1 : 1;
-    if (v < 3.24 && (edge || Math.abs(u) < .82 || v < 1.14)) {
+    if (v < 3.24 && (edge || Math.abs(u) < (exit.front ? 1.75 : .82) || v < 1.14)) {
       const pass = edge && exit.front === (u >= 0);
       let along = Math.max(Math.abs(u), .78);
       for (const a of waiting) {
@@ -929,13 +929,18 @@ function clearDoor(st, exit, ok, waiting, line) {
         if (!t || t === st || a._rd !== 10 || !t.qk) continue;
         const du = sign*((t.qx-x)*tx + (t.qz-z)*tz);
         if (du < 0 || du >= Math.abs(u)) continue;
-        along = Math.max(along, Math.max(du, .78) + .66);
+        along = Math.max(along, Math.max(du, .78) + (exit.front && !edge ? .8 : .66));
       }
+      // Try the same side first. A second row must fit between the
+      // waiting spots and the turn of the alighting passengers.
+      const offsets = pass ? [exit.depth >= 1.05 ? .74 : .45, .45, .4, .35, v]
+        : [Math.max(v, 1.15), 1.07, 1.02, .84, exit.depth > 2.58 ? 1.96 : .5, Math.max(v, .45)];
       for (const d of [along*sign, -sign*along]) {
-        for (const side of pass ? [exit.depth >= 1.05 ? 0.74 : .45, .45, .4, .35, v] : [Math.max(v, 1.15), 1.96, 1.07, 1.02, v, .84]) {
+        for (const side of offsets) {
           const px = x + tx*d - tz*side, pz = z + tz*d + tx*side;
           if (ok && !ok(px, pz, 1)) continue;
-          if (!edge && line?.some(p => p?.st?.aside && (p.st.x-px)**2 + (p.st.z-pz)**2 < 0.36)) continue;
+          if (nearLine(waiting, px, pz, true, st)) continue;
+          if (!edge && line?.some(p => p?.st?.aside && (p.st.x-px)**2 + (p.st.z-pz)**2 < (side > 1.5 ? .76 : .36))) continue;
           st.side = [px, pz]; st.squeeze = pass && side > .65;
           break;
         }
@@ -947,9 +952,9 @@ function clearDoor(st, exit, ok, waiting, line) {
 }
 
 // Compare targets, not the distance left to walk to them.
-function nearLine(line, x, z, waiting) {
+function nearLine(line, x, z, waiting, skip) {
   if (line) for (const a of line) {
-    if (!a?.st || waiting && a._rd !== 10) continue;
+    if (!a?.st || a.st === skip || waiting && a._rd !== 10) continue;
     if ((a.st.x-x)**2 + (a.st.z-z)**2 < (waiting ? .32 : .56)) return true;
   }
   return false;
@@ -967,14 +972,17 @@ function approachDoor(a, ag, door, queue, ok) {
     return;
   }
   s.kerb = m;
-  s.singleFile = queue.tight;
+  // A wider landing can fit a second file beside the exit path.
+  s.singleFile = !!(queue.tight || queue.wait && queue.exit.depth < 3.5);
+  s.boarders = line;
   // At a shared door on a narrow kerb, keep the outside lane
   // clear for alighting. Do not veer across it to pass a waiter.
-  s.obstacles = a._rd === 1 && !(s.singleFile && queue.exit?.front) && queue.waiters;
+  s.obstacles = queue.waiters;
   const dx = a.x - door[0], dz = a.z - door[1], rank = line.length + (queue.wait ? 1 : 0);
   // Leave the row before turning along the kerb, clear of people
   // waiting for another service. The distances here are estimates.
   const side = dx*m[7] + dz*m[8], back = dz*m[7] - dx*m[8];
+  if (queue.tight && queue.exit?.front && queue.wait && Math.abs(side) < 2.4) s.obstacles = null;
   // Keep the exit open even for people arriving from behind the bus.
   const e = queue.alighting;
   if (e && !e.front) {
@@ -986,11 +994,19 @@ function approachDoor(a, ag, door, queue, ok) {
         s.aside = true;
         const sign = u < 0 ? -1 : 1, v = (a.z-e.z)*e.tx - (a.x-e.x)*e.tz;
         let d = Math.max(.73, Math.abs(u));
+        // Reserve space for those already between us and the exit,
+        // even when they follow us in the boarding order.
+        if (u >= 0 && queue.people) for (const p of queue.people) {
+          const w = (p.x-e.x)*e.tx + (p.z-e.z)*e.tz;
+          if (p !== a && w >= 0 && w < u) d += .76;
+        }
+        // On a narrow strip, wait behind the cleared opening.
+        if (e.depth < 1.45 && u < -.78) d = Math.max(d, 1.38);
         for (const p of line) if (p?.st) {
           const w = sign*((p.st.x-e.x)*e.tx + (p.st.z-e.z)*e.tz);
-          if (w > 0 && Math.abs(w-d) < .76 && Math.abs((p.st.z-e.z)*e.tx - (p.st.x-e.x)*e.tz - v) < .67) d = w + .76;
+          if (w > 0 && Math.abs(w-d) < .75 && Math.abs((p.st.z-e.z)*e.tx - (p.st.x-e.x)*e.tz - v) < .67) d = w + .76;
         }
-        const n = e.depth < 1.45 && u < 0 ? .34 : v;
+        const n = e.depth < 1.45 ? .34 : Math.min(v, e.depth - .58);
         const x = e.x + e.tx*d*sign - e.tz*n, z = e.z + e.tz*d*sign + e.tx*n;
         if (!ok || ok(x, z, 1)) { s.x = x; s.z = z; }
         else { s.x = a.x; s.z = a.z; }
@@ -1014,35 +1030,61 @@ function approachDoor(a, ag, door, queue, ok) {
     // The person just ahead can still be walking to their place.
     // Pause behind them without changing sides or stepping back.
     s.h = 0;
+    // One person can approach from each side. Pick the nearest
+    // shoulder and allow for the other one when the kerb is wide.
+    let nearest = .64, next = .64, close, second;
     for (const p of line) if (p) {
-      const vx = p.x - a.x, vz = p.z - a.z;
-      if (vx*vx + vz*vz < .64 && dx*vx + dz*vz < 1.1) {
-        s.x = a.x; s.z = a.z; s.yaw = Math.atan2(-dx, -dz); s.behind = -1;
-        // Make space if the person ahead turns across us.
-        // On a narrow strip the pair cannot sidestep to pass.
-        const length = Math.hypot(vx, vz), space = queue.tight ? .73 : .66;
-        if (length > .01 && length < space) {
-          const shift = 1 - space / length;
-          let x = a.x + vx*shift, z = a.z + vz*shift;
-          const offEdge = (z-m[6])*m[7] - (x-m[4])*m[8] < 1.9;
-          if (queue.tight ? offEdge : queue.wait && Math.abs(side) < .5 && back < 3.61) {
-            const along = vx*m[7] + vz*m[8];
-            const n = along + (along > 0 ? -space : space);
-            x = a.x + m[7]*n; z = a.z + m[8]*n;
-          }
-          if ((z-m[6])*m[7] - (x-m[4])*m[8] >= 1.9 && (!ok || ok(x, z, 1))) {
-            s.x = x; s.z = z;
-          }
-        }
+      const vx = p.x - a.x, vz = p.z - a.z, gap = vx*vx + vz*vz;
+      if (gap >= .64 || dx*vx + dz*vz >= 1.1) continue;
+      if (gap < nearest) { next = nearest; second = close; nearest = gap; close = p; }
+      else if (gap < next) { next = gap; second = p; }
+    }
+    // At the back of a shared landing there is no more room to
+    // step away from the aisle. Follow the kerb only until clear.
+    if (close && queue.wait && back > e.depth - .97 && Math.abs(side) < 1.6) {
+      const step = side < 0 ? -.75 : .75;
+      const x = a.x + m[7]*step, z = a.z + m[8]*step;
+      if (!ok || ok(x, z, 1)) {
+        s.x = x; s.z = z; s.behind = -1; s.yaw = Math.atan2(-dx, -dz);
         line.push(a);
         return;
       }
+    }
+    if (close) {
+      const vx = close.x - a.x, vz = close.z - a.z;
+      s.x = a.x; s.z = a.z; s.yaw = Math.atan2(-dx, -dz); s.behind = -1;
+      // Make space if the person ahead turns across us.
+      // On a narrow strip the pair cannot sidestep to pass.
+      const length = Math.hypot(vx, vz), space = queue.tight || back > .2 ? .73 : .66;
+      if (length > .01 && length < space) {
+        const shift = 1 - space / length;
+        let x = a.x + vx*shift, z = a.z + vz*shift;
+        if (second && !queue.tight) {
+          const ux = a.x-second.x, uz = a.z-second.z, d = Math.hypot(ux, uz);
+          if (d > .01 && d < space) {
+            const push = space/d - 1;
+            x += ux*push; z += uz*push;
+          }
+        }
+        const offEdge = (z-m[6])*m[7] - (x-m[4])*m[8] < 1.9;
+        if (offEdge || !queue.tight && queue.wait && Math.abs(side) < .5 && back < 3.61) {
+          const along = vx*m[7] + vz*m[8];
+          const backUp = !queue.tight && offEdge && Math.abs(side) > 1.4;
+          const n = along + ((backUp ? side < 0 : along > 0) ? -space : space);
+          x = a.x + m[7]*n; z = a.z + m[8]*n;
+        }
+        if ((z-m[6])*m[7] - (x-m[4])*m[8] >= 1.9 && (!ok || ok(x, z, 1))) {
+          s.x = x; s.z = z;
+        }
+      }
+      line.push(a);
+      return;
     }
     // Hold a chosen spot while people are still passing the queue.
     const hold = s.behind > 0 && e && !queue.tight;
     if (s.behind !== rank && !hold || !s.shelterKnown && queue.waiters) {
       s.shelterKnown = !!queue.waiters;
-      const tight = queue.tight, sign = side < 0 || tight && queue.wait && side < .58 ? -1 : 1;
+      const tight = s.singleFile, sign = side < 0 || tight && queue.wait && side < .58 ? -1 : 1;
       const d = Math.hypot(dx, dz), k = d ? Math.min(1, .89*rank/d) : 0;
       const rest = Math.max(.41, back*k);
       s.x = a.x; s.z = a.z;
@@ -1052,6 +1094,10 @@ function approachDoor(a, ag, door, queue, ok) {
         const out = tight ? -0.03 : j%3 === 2 ? .01 : rest + .81*(j%3);
         const gap = queue.wait || out < .82 ? .85 : 0;
         const along = sign*(tight ? .83 + .8*j : Math.max(gap, Math.abs(side)*k) + .81*Math.floor(j/3));
+        // Wait where we are if joining the line takes us past another
+        // row on an otherwise open landing. The next spots are farther.
+        if (tight && queue.wait && !queue.tight && Math.abs(side) > .8 &&
+            back < e.depth - .95 && Math.abs(along) > Math.abs(side) + .72) break;
         if (!tight && !queue.wait && out*out + along*along > d*d + .94) continue;
         const x = door[0] - m[8]*out + m[7]*along, z = door[1] + m[7]*out + m[8]*along;
         if (e && !e.front && (x-e.x)*e.tx + (z-e.z)*e.tz < .78) continue;
@@ -1205,22 +1251,31 @@ export function createBusRiders(opt = {}) {
         // in the evening (homeShare) 1 to 3 riders step off, else 0 to 3
         const na = homeShare(ctx.h) > 0.4 ? 1 + (h >>> 11) % 3 : (h >>> 11) % 4;
         const exits = passengers(ag, na);
+        c.queue.people = c.board;
         // Turn onto the pavement before a wall or fence on the far
         // side of a narrow stop. Probe once per stop.
         let landing = 2.2;
         const paved = api.env?.pavement;
         if (paved && (na || exits.length)) {
-          for (const d of [2.2, 1.7, 1.35, 1.08, 1, .77]) {
+          for (const d of [2.2, 1.7, 1.35, 1.08, 1, .94, .77, .64, .54, .43]) {
             if (paved(rear[0] + rx*d, rear[1] + rz*d, 1)) { landing = d; break; }
           }
         }
         // Cross behind the queue before turning along a wide pavement.
-        if ((na || exits.length) && landing === 2.2 && c.board.length && (!paved || paved(rear[0] + rx*3.2, rear[1] + rz*3.2, 1))) landing = 3.2;
+        if ((na || exits.length) && landing === 2.2 && c.board.length && (!paved || paved(rear[0] + rx*3.2, rear[1] + rz*3.2, 1))) {
+          landing = 3.2;
+          if (oneDoor(ag) && (!paved || paved(rear[0] + rx*4.55, rear[1] + rz*4.55, 1))) landing = 4.55;
+        }
         // Without a destination, walk away from a long line. Do not
         // change the direction to a home or a scheduled activity.
         const front = oneDoor(ag);
         const blocked = !front && c.board.some(p => (p.z - rear[1])*fx - (p.x - rear[0])*fz > landing - .7);
-        const forward = landing < 1.45 || blocked ? front : (h >>> 19) & 1;
+        // On a short landing at a shared door there is no room to
+        // walk around the line. Turn away from its occupied side.
+        const narrow = front && landing < .9;
+        const forward = narrow
+          ? !c.board.some(p => (p.x - rear[0])*fx + (p.z - rear[1])*fz > 0)
+          : landing < 1.45 || blocked ? front : (h >>> 19) & 1;
         for (let k = 0; k < Math.max(na, exits.length); k++) {
           const passenger = exits[k], g = passenger?.goal;
           let a = passenger?.a;
@@ -1243,8 +1298,9 @@ export function createBusRiders(opt = {}) {
         // The front stays open in parallel except on single-door buses.
         const end = c.alight.at(-1), queue = c.queue;
         if (end) {
-          const clear = end.at + (front ? Math.max(2.08, Math.min(3.58, landing + 1.1)) : 2.08) / (end.a.spd || RIDE_WALK);
-          queue.exit = { x: rear[0], z: rear[1], tx: fx, tz: fz, depth: landing, front, until: clear + (front ? 1.75 : .42) };
+          const distance = front ? Math.max(narrow ? 2.75 : 2.08, Math.min(3.58, landing + 1.1)) : 2.08;
+          const clear = end.at + distance / (end.a.spd || RIDE_WALK);
+          queue.exit = { x: rear[0], z: rear[1], tx: fx, tz: fz, depth: landing, front, until: clear + (front ? 1.75 : landing < 1.86 ? 1.52 : .42) };
           if (front) c.yieldTo = clear;
           let want = clear - now;
           if (c.board.length && c.yieldTo) {
@@ -1268,7 +1324,7 @@ export function createBusRiders(opt = {}) {
         if (!goal || goal.home) hw.want(a, ctx, (Math.imul(stats.alight, 2654435761) ^ Math.imul(Math.round(r.pts[2] * 4), 0x85ebca6b)) >>> 0, r.pts[2], r.pts[3], goal);
       }
       c.queue.line.length = 0;
-      c.queue.wait = now < c.yieldTo;
+      c.queue.wait = now < c.yieldTo ? c.yieldTo - now : 0;
       c.queue.alighting = c.queue.exit && now < c.queue.exit.until ? c.queue.exit : null;
       for (const a of c.board) if (a._rd === 1 && !a.ab) approachDoor(a, ag, c.front, c.queue, api.env?.pavement);
       // A line that has to go round a shelter can take longer than
@@ -1795,22 +1851,30 @@ export function createShelterWait(riders, opt = {}) {
         if (queue === c.queue) queue.line.length = 0;
         const exit = queue.alighting;
         c.aisle = queue.exit; c.aisleLine = queue.line;
-        if ((c.t -= dt) <= 0 && !queue.wait && !queue.line.length &&
-            (m[2] > 2 || c.h > 0 && c.h < WAIT_HOLDBUS-1)) {
+        // Leave the shelter as the last passenger clears the shared
+        // exit or taps in. approachDoor still reserves the sill.
+        // At a narrow stop leave one place to walk past. No third
+        // person sets off from the shelter before the first boards.
+        const narrow = queue.tight && queue.exit?.depth < .9;
+        const free = (!queue.line.length || queue.line.length === 1 && queue.line[0] === null) &&
+          !(narrow && c.s - c.n >= 2);
+        if ((c.t -= dt) <= 0 && !(queue.wait > .82) && free && m[2] > .8 && c.h < WAIT_HOLDBUS) {
           // Break ties within 55 cm in arrival order. A detour past
           // the other seats, the sill and door closing all take time.
           let a, ready, best = Infinity;
           for (const v of q.line) if (v._rd === 10 && ((v._wh + (ag.slot | 0) * 7) >>> 0) % 3 !== 0) {
             if (!doorSide(v, m)) continue;
+            if (queue.tight && queue.people?.some(p => !p.ab && (p.x-v.x)**2 + (p.z-v.z)**2 < .64**2)) continue;
+            if (q.line.some(p => p._rd === 11 && !p.ab && (p.x-v.x)**2 + (p.z-v.z)**2 < .64**2)) continue;
             if (exit && !exit.front && (v.x-exit.x)*exit.tx + (v.z-exit.z)*exit.tz < .81) continue;
             const d = Math.hypot(v.x-c.door[0], v.z-c.door[1]), speed = v.spd || RIDE_WALK;
             const done = Math.max(c.free || 0, now + 1.22*d/speed) + 1.58/speed;
             if (d + .55 < best && done < now + m[2] + WAIT_HOLDBUS - c.h - 1.1) {
-              best = d; a = v; ready = done + .4/speed;
+              best = d; a = v; ready = done + .21/speed;
             }
           }
           if (a) {
-            c.t = .84; c.free = ready; c.s++;
+            c.t = .76; c.free = ready; c.s++;
             // Join the moving line in order. Others keep their places.
             q.line.splice(q.line.indexOf(a), 1);
             q.line.splice(q.line.findLastIndex(p => p._rd === 11)+1, 0, a);
@@ -1819,7 +1883,9 @@ export function createShelterWait(riders, opt = {}) {
             a.wt = 20;
           }
         }
-        let hold = 0;
+        // Both sources of passengers use the same extra time at a
+        // one-door stop. The limit applies to the whole queue.
+        let hold = queue.line.length && (queue.exit?.front || narrow) ? 2.87 : 0;
         for (let i = 0; i < q.line.length; i++) {
           const a = q.line[i];
           if (a._rd !== 11 || a._bus !== ag) continue;

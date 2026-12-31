@@ -121,6 +121,33 @@ for (const seoul of [false, true]) {
       if (both) assert.ok(line(right).some(a=>a._rd===11));
     }
   }
+  // On a short bus the rear door can be opposite a full row. The
+  // person stepping aside must not move onto the next waiting spot.
+  {
+    const bus = {slot:9,active:true,isBus:true,kind:'bus',spawnN:1,doorAt:1,len:FORMS.village.len,
+      edge:{id:3,kr:true,stopS:10},_dw:10,motion:[10,0,10,0,101,0,217,0,1]};
+    setForm(bus,FORMS.village);
+    const [x,z] = doorPoint(bus,0,1.95), stop = [{x:x-1.1,z:z-1.5,tx:0,tz:1,k:1}];
+    const opt = {sido:()=> '서울'}, ctx = {px:x,pz:z,unseen:()=>true};
+    const riders = createBusRiders(opt), shelter = createShelterWait(riders,opt);
+    riders.env = {h:18.2};
+    const crowd = Array.from({length:12},(_,i)=>({
+      x:x+33+i*.6,y:0,z:z+20,hs0:(10+i)*7+1288,spd:1.3,npc:{uuid:'waiting-'+i}
+    }));
+    for (let t=1;t<=90;t++) shelter.frame(1,t,18.2,stop,[],crowd,ctx);
+    for (const a of crowd) if (a.st) { a.x=a.st.x; a.z=a.st.z; }
+    // Two commuters arrive behind the rear exit, on the same pavement.
+    for (const [i,lateral,along] of [[2,.4,4.32],[4,1.41,4.16]]) {
+      crowd.push({x:x-lateral,z:z-along,y:0,hs0:1288+i*7,activity:'commute_transit',wt:1e9,spd:1.3,npc:{uuid:'street-'+i}});
+    }
+    riders.frame(.05,91,[bus],crowd,ctx);
+    shelter.frame(.05,91,18.2,stop,[bus],crowd,ctx);
+    const line = crowd.filter(a=>a._rd===10);
+    assert.equal(line.length,4);
+    assert.ok(line.some(a=>a.st.side));
+    for (const a of line) for (const b of line) if (a!==b)
+      assert.ok(Math.hypot(a.st.x-b.st.x,a.st.z-b.st.z)>.54,'separate targets while the door is open');
+  }
   for (const form of [null, FORMS.metro]) {
     const bus = {slot:7,active:true,isBus:true,kind:'bus',spawnN:1,doorAt:91,len:form?.len || 11,
       edge:{id:3,stopS:5},_dw:10,motion:[5,0,10,0,101,0,217,0,1]};
