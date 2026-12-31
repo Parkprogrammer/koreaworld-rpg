@@ -76,6 +76,9 @@ for (const door of doors) {
     'bytes upper bound',
   );
   assert.ok(total < 2e6);
+  const tags = new Set(meshes[0].geometry.attributes.color.array.filter((v, i) => i % 4 === 3));
+  for (const tag of tags) assert.ok(tag <= 37, 'Only plates encode corner indices');
+  for (const tag of { garden: [34, 35], aviary: [36], tropical: [37] }[door.id]) assert.ok(tags.has(tag));
   let freed = 0;
   for (const mesh of meshes) {
     mesh.geometry.addEventListener('dispose', () => freed++);

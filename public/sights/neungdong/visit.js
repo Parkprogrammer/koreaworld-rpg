@@ -316,7 +316,8 @@ export async function visit(ctx, door, here, closed) {
      #nd-caption strong{display:block;color:#ffdc94;font-weight:700;margin-bottom:2px}
      .ui-modal #nd-caption,.map-open #nd-caption{display:none}
      @media(max-aspect-ratio:4/5){#nd-caption{bottom:auto;top:20%;max-width:89vw;padding:8px 12px;font-size:13px}}
-     @media(max-height:510px){#nd-caption{bottom:5%;top:auto;max-width:48vw;font-size:12px;padding:6px 10px}}
+     @media(max-height:510px){#nd-caption{bottom:5%;top:auto;max-width:40vw;font-size:12px;padding:6px 10px}
+       .mb-touch #nd-caption{left:calc(50% - 32px);max-width:min(41vw,max(168px,100vw - 406px))}}
    `;
     caption = document.createElement('aside');
     caption.id = 'nd-caption';

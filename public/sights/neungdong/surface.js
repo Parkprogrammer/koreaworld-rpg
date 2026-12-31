@@ -19,7 +19,7 @@ if(type>36.5){
   float shine=pow(abs(sin(h.z*27.)),16.);
   diffuseColor.rgb+=vec3(.37)*shine+.054*grain(p*18.);
 }else if(type>33.5){
-  float wave=grain(vec2(h.z*63.,h.y*5.+clockTime*4.));
+  float wave=grain(vec2(h.z*63.+sin(h.y*12.+clockTime),h.y*5.+clockTime*4.));
   diffuseColor.rgb*=.64+1.22*wave;
 }else if(type>9.5){
   diffuseColor.rgb=texture2D(plates,vPlate).rgb;
@@ -92,7 +92,7 @@ export function surface(T, data, displays, tr, time) {
   for (let i = 0; i < n; i++) {
     const tag = k[i * 4];
     c[4 * i + 3] = tag;
-    if (tag >= 10) {
+    if (tag >= 10 && tag < 10 + displays.length) {
       // quad = ABC ACD. Store two corner bits in the tag.
       if (!i || tag !== k[4 * i - 4]) start = i;
       c[4 * i + 3] = 10 + 4 * (tag - 10) + [0, 1, 3, 0, 3, 2][(i - start) % 6];

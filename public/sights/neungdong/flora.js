@@ -246,7 +246,10 @@ export function vegetation(S) {
         if (j) {
           const rise = 0.48 + hash(j, 5) * 0.836;
           rock(-0.335, rise, v, 0.567, rise * 0.689, 0.376, j * 11);
-          if (j % 2) bonsai(x - 0.678, y + rise * 1.36, z + v, 0.563);
+          if (j % 2) {
+            rock(-0.61, rise * 1.2, v, 0.34, 0.261, 0.306, j + 12);
+            bonsai(x - 0.678, y + rise * 1.2 + 0.108, z + v, 0.563);
+          }
         }
       }
       for (let j = 0; j < 18; j++) {
@@ -258,18 +261,22 @@ export function vegetation(S) {
       S.bar([x - 0.246, y + 0.24, z], [x - 0.246, y + 0.388, z], 1, 1, 14, [0.241, 0.596, 0.669], 1);
       S.mark();
       for (let i = 0; i < 3; i++) {
-        const a = -0.289 - i * 0.339,
+        const a = -0.289 - i * 0.302,
           h = 2.413 - 0.687 * i;
         rock(a + 0.046, h - 0.161, 0, 0.319, 0.237, 0.442, i);
+        for (const s of [-1, 1]) rock(a - 0.261, h - 0.213, s * (0.38 + i * 0.119), 0.317, 0.458, 0.241, i + s);
+        const shift = i === 1 ? -0.144 : 0.052;
         S.mark(34 / 255);
         for (let j = 0; j < 9; j++) {
-          const v = z + (j - 4) * (0.034 + i * 0.017);
+          const v = z + shift + (j - 4) * (0.023 + i * 0.013);
+          const lip = h + hash(i, j) * 0.098;
+          const foot = h - 0.683 - hash(j, i) * 0.14;
           const c = tint([0.76, 0.925, 1], 0.71 + hash(i, j) * 0.3);
           S.quad(
-            [x + a - 0.177, y + h, v],
-            [x + a - 0.159, y + h, v + 0.044],
-            [x + a - 0.564, y + h - 0.781, v + 0.08],
-            [x + a - 0.612, y + h - 0.781, v],
+            [x + a - 0.156, y + lip, v],
+            [x + a - 0.151, y + lip, v + 0.032],
+            [x + a - 0.482, y + foot, v + 0.048 - shift],
+            [x + a - 0.518, y + foot, v - shift],
             c,
           );
         }
