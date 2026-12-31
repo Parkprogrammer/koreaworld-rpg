@@ -112,6 +112,26 @@ const names2 = Object.keys(HELD); for (let f = 0; f < names2.length; f++) { held
 const m = new THREE.Matrix4(), p = new THREE.Vector3(); held.begin(.1); owners[0].show([{ name: 'cup', side: 'R' }], [], spot, .4, 1); held.end(); m.fromArray(held.meshes[0]._matricesTexture.image.data); p.setFromMatrixPosition(m).add(group.position); assert.ok(p.distanceTo(spot) < 1.1 && p.y > 1.4, `the cup is ${p.toArray().map(x => x.toFixed(2))}`);
 for (const mesh of held.meshes) assert.equal(mesh.geometry.index.usage, THREE.DynamicDrawUsage, 'adding a new prop needs the existing indices');
 assert.ok(group.children.length <= 2 && held.meshes.every(x => x.isBatchedMesh)); owners.forEach(o => o.dispose()); held.begin(30); held.end(); assert.equal(held.count, 0);
+// The hand-off queue is packed again from slot zero even if the
+// previous frame was not uploaded. Exercise a partial last row.
+{
+  const queued = createHeld({ THREE: lent, props, group, renderer: { isWebGLRenderer: true } });
+  const box = new THREE.BoxGeometry(), matrix = new THREE.Matrix4();
+  for (const n of [1, 17, 65, 0, 32, 3]) {
+    queued.begin(.1);
+    for (let i = 0; i < n; i++) queued.later(box, matrix.makeTranslation(n + i, 3, -2).elements);
+    queued.end();
+    const mesh = queued.meshes[0], tex = mesh._matricesTexture;
+    assert.equal(mesh.visible, !!n);
+    assert.equal(mesh._multiDrawCount, n);
+    if (!n) continue;
+    const ranges = [];
+    if (n <= 64) for (let i = 0; i < n; i += 16) ranges.push({ start: i * 16, count: Math.min(16, n - i) * 16 });
+    assert.deepEqual(tex.updateRanges, ranges);
+    for (let i = 0; i < n; i++) assert.equal(tex.image.data[i * 16 + 12], n + i - group.position.x);
+  }
+  queued.dispose(); box.dispose();
+}
 // 7. one umbrella over two people, or on its way from hand to hand: drawn by us, leaning, in the hand on that side
 for (const x of [.33, -.33]) { const c = citizen({}); c.passGrip = { ...at(c, x, .2), y: 4.1, weight: 1, mix: 1, lean: [.1, .99, 0] }; const r = live(c), u = r.acts.needs().filter(n => n.name === 'umbrella'); assert.equal(u.length, 1); assert.equal(u[0].side, x > 0 ? 'L' : 'R'); assert.ok(u[0].wide > 1.1); assert.equal(r.h.drawn, DRAWN.umbrella); const g = r.acts.active()[0].arg; assert.ok(Math.abs(g.point[0] - x) < 1e-6 && Math.abs(g.point[1] - (2.1 - .77)) < 1e-6); }
 
