@@ -1,3 +1,4 @@
+import { betterPreserved } from './conservation.js';
 import { restoreEditions, contribute, turnPage } from './editions.js';
 import { libraryAreas } from '../reading-areas.js';
 import { dispatch, pin, shifts } from './dispatch.js';
@@ -48,11 +49,14 @@ function replay(entry) {
   const state = resumeRun(route, entry.run);
   if (!state) return null;
   const { region } = entry;
+  const run = packRun(route,state);
+  const preserved = terminal(route,state) ? betterPreserved(route,run,entry.preserved) : null;
   return {
     region,
     shelf: terminal(route, state) && validShelf(entry.shelf, route) ? entry.shelf : null,
+    preserved: preserved && preserved !== run ? packRun(route,preserved) : preserved,
     plan: matchingPlan(route, state, entry.plan),
-    run: packRun(route, state),
+    run,
     home: pin(route.stops[0]),
     complete: terminal(route, state),
     result: {
@@ -71,10 +75,12 @@ function sameTrip(a, b) {
 function archive(records, entry) {
   const other = records.find(r => sameTrip(r, entry));
   if (other) {
+    const preserved = betterPreserved(routeFromKey(entry.run.key),entry.preserved,other.preserved);
     if (!entry.shelf) entry.shelf = other.shelf;
     const delta = entry.result.metres - other.result.metres;
     if (delta > 1e-6 || (Math.abs(delta) <= 1e-6 && entry.result.visits >= other.result.visits))
-      entry = other;
+      entry = { ...other };
+    entry.preserved = preserved;
   }
   return [entry, ...records.filter(r => !sameTrip(r, entry))].slice(0, RECORD_LIMIT);
 }
@@ -87,6 +93,7 @@ function extendsRun(previous, next) {
 function encode(entry) {
   if (!entry) return null;
   const row = { region: entry.region, run: entry.run };
+  if (entry.preserved && entry.preserved !== entry.run) row.preserved = entry.preserved;
   if (entry.plan) row.plan = entry.plan;
   if (entry.shelf) row.shelf = entry.shelf;
   return row;
@@ -190,6 +197,10 @@ export function createJournal(read, write) {
       const entry = records.find(r => r.region === region && r.run.key === key);
       if (!entry || !validShelf(shelf, routeFromKey(key))) return false;
       return commit(active, records.map(r => r === entry ? { ...r, shelf } : r));
+    },
+    preserved(region,key) {
+      const entry = records.find(r=>r.region === region && r.run.key === key);
+      return entry?.preserved ? packRun(routeFromKey(key),entry.preserved) : null;
     },
     best(region,key) {
       const record = records.find(r=>r.region === region && r.run.key === key);

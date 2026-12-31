@@ -124,6 +124,31 @@ export async function playDelivery(page, locale) {
   assert.equal(await panel.locator('article button').count(),3);
   await panel.locator('article button').first().click();
   assert.equal(await panel.locator('select').nth(1).inputValue(),'exchange');
+  await panel.locator('select').nth(1).selectOption('collection');
+  await click('희귀본 보호 운송','Rare book delivery');
+  await layout();
+  await panel.locator('article button').first().click();
+  await click('연습 되돌리기','Undo trial');
+  await click('안전한 경로 채우기','Complete safe plan');
+  await layout();
+  assert.deepEqual((await readSave()).libraryRelay.records.length,1);
+  await click('보호 계획 적용','Use protected plan');
+  const plan = (await readSave()).libraryRelay.active.plan;
+  for (const [at,take] of plan.log) {
+    if (!(await desk.count()) || !(await desk.isEnabled())) {
+      await next.last().click();
+      await dialog.waitFor({state:'detached'});
+      await enter();
+    }
+    await desk.click();
+    const save = (await readSave()).libraryRelay;
+    const record = save.active || save.records[0];
+    assert.deepEqual(record.run.log.at(-1),[at,take]);
+  }
+  assert.equal((await readSave()).libraryRelay.active,null);
+  await panel.getByText(en ? 'All books protected' : '모든 책 보호 성공',{exact:true}).click();
+  await layout();
+  await click('다음 운송 고르기','Pick another shift');
   await click('도서관 목록으로','Back to directory');
   await dialog.locator('form').waitFor();
   await page.keyboard.press('Escape');

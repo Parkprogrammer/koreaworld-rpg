@@ -6,6 +6,7 @@ import { dispatch, distance, nearbyStop, pin, REACH, shifts } from './dispatch.j
 import { startRun, counter, handoff, terminal, planner, count, packRun } from './run.js';
 import { cityJournal } from './storage.js';
 import { requests } from './readers.js';
+import { conservationReport, bindery } from './bindery.js';
 import { achievements } from './achievements.js';
 
 const names = {
@@ -123,6 +124,8 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
         const entry = el('article', history);
         el('strong', entry, home ? label(home) : place);
         el('div', entry, names[record.mode][lang] + ' / ' + metres(record.metres));
+        if (journal.preserved(record.region,record.key))
+          el('small',entry,en ? 'Protected delivery achieved' : '보호 운송 달성');
         exhibit(entry, record.region, record.key, signup);
         if (home && record.region === area) {
           const trip = dispatch(rows,home,record.mode);
@@ -168,22 +171,26 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
     });
   }
   function practice(parent,start,leave) {
+    const apply = plan=>{
+      if (!journal.guide(area,route,start,plan)) return saveFailed();
+      state = start;
+      draw();
+    };
+    const context = { route,start,letters,panel,en,label,metres,action,page,leave,apply };
     const trigger = action(parent,en ? 'Practice route' : '경로 연습',async()=>{
       trigger.disabled = true;
       try {
         const { workshop } = await import('./workbench.js');
         if (!live() || !panel.contains(trigger)) return;
-        workshop({ route, start, guided:journal.plan(route), letters, panel, en, label, metres,
-          action, page, leave, apply:plan=>{
-            if (!journal.guide(area,route,start,plan)) return saveFailed();
-            state = start;
-            draw();
-          } });
+        workshop({ ...context, guided:journal.plan(route) });
       } catch {
         if (!live()) return;
         trigger.disabled = false;
         problem(en ? 'Could not open practice.' : '경로 연습을 열지 못했습니다.');
       }
+    });
+    action(parent,en ? 'Rare book delivery' : '희귀본 보호 운송',()=>{
+      bindery({ ...context, previous:journal.preserved(area,route.key) });
     });
   }
   function signup(preferred,homeIndex) {
@@ -324,6 +331,7 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
       collection(panel, () => draw());
       action(panel, en ? 'Pick another shift' : '다음 운송 고르기', signup, 'relay-main');
       ledger();
+      conservationReport(panel,route,state,letters,en,label);
       overview();
       return;
     }
@@ -362,6 +370,7 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
       if (i !== at) navigation(dialog, card, row, label(row), options);
     }
     ledger();
+    conservationReport(panel,route,state,letters,en,label);
     const footer = el('div', panel, null, 'relay-footer');
     practice(footer,state,()=>draw());
     action(footer, en ? 'Refresh position' : '현재 위치 확인', () => draw());
