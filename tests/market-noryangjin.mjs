@@ -98,14 +98,36 @@ if (fs.existsSync(new URL('../public/markets/merchants.js', import.meta.url))) {
   // A press on the joystick during the approach must not eat a fish or
   // pay for a table that never served it. Run the actual seat controller.
   const bag = kept.bag, bank = purse;
+  let tray;
+  K.show = mesh => (tray = mesh);
+  I.folk.say = () => {}; // No speech bubble DOM in this harness.
+  const upstairs = near()[0];
+  assert.equal(upstairs.label, '2층 식당으로 가기');
+  st.tpFrom = trip();
+  const oldPosition = st.pos.clone();
+  upstairs.run();
+  assert(st.pos.equals(oldPosition), 'a stale button cannot move a returning customer');
+  hour = 23;
+  assert.equal(near()[0].label, '식당은 9시부터 23시까지');
+  near()[0].run();
+  assert(st.pos.equals(oldPosition)); assert.equal(purse, bank);
+  hour = 13;
+  const goUp = near()[0];
+  goUp.run(); goUp.run(); I.step(.3);
+  const landing = I.F.here();
+  assert(Math.abs(landing.y - M.F2) < .01, 'the second floor, not the roof');
+  assert.equal(near()[0].label, '상 차려 먹기');
+  assert(!st.seat); assert.equal(purse, bank); assert.equal(kept.bag, bag);
+  near()[0].run();
+  rows[0][2]();
+  assert(st.seat, 'a free table is accessible from the landing');
+  st.seat.end();
+  assert.equal(kept.bag, bag);
   // The guest list refreshes every half second. A party may be culled
   // downstairs, then take its seats while the price dialog is open.
   const table = M.TABLES[0], diners = I.folk.guests.filter(q => q.table === table.i);
   assert(M.PARTIES.includes(table) && diners.length === 2);
   st.walkPhase = 0;
-  let tray;
-  K.show = mesh => (tray = mesh);
-  I.folk.say = () => {}; // No speech bubble DOM in this harness.
   const order = (arrive = false) => {
     stand(table.x - 1.4, M.F2, table.z - .2);
     if (arrive) for (const q of diners) q.y = -1e4;

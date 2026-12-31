@@ -8,7 +8,7 @@ import { createPeople } from './noryangjin/people.js';
 import { createMeal } from './noryangjin/meal.js';
 import { solidsOf } from '../traffic-ext/moving-solids.js';
 import { cue, won } from '../visit/market-table.js';
-import { visitor } from '../lib/visitor.js';
+import { visitor, interruptVisitors } from '../lib/visitor.js';
 const { sin, cos, hypot, abs, floor } = Math;
 
 export function create(K) {
@@ -44,6 +44,32 @@ export function create(K) {
     if (!Number.isFinite(y) || y >= base + M.C1) return;
     st.pos.y = y; st.vy = 0; p.y = y - base;
   }
+  const expired = () => K.kept.bag && Date.now() - K.kept.bag.at > M.KEEP_HOURS * 36e5;
+  function liveFish(s, add, h) {
+    const bag = K.kept.bag;
+    if (!bag || expired()) return add('🐟', '활어 고르기', () => look(s));
+    if (!M.isOpen('eat', h)) return add('🌙', '식당은 9시부터 23시까지',
+      () => K.say('지금은 불을 껐어요. 아침 9시에 다시 열어요'));
+    const current = visitor(K);
+    add('🍽️', '2층 식당으로 가기', () => {
+      if (dead || !current() || !K.onFoot() || bag !== K.kept.bag || expired() ||
+          !M.isOpen('eat', K.hour()) || stallAt(here()) !== s) return;
+      // Move only within this loaded hall. A city search here could
+      // land on the roof. The doorway is clear of tables and partitions.
+      const p = here(), { st, velVec } = G();
+      let door, best = Infinity;
+      for (const r of M.ROOMS) {
+        const x = (r.x0 + r.x1) / 2, z = (r.front > 0 ? r.z1 : r.z0) - r.front * .58;
+        const d = hypot(p.x - x, p.z - z);
+        if (d < best) { door = { x, z, front: r.front }; best = d; }
+      }
+      if (!door) return;
+      interruptVisitors(st);
+      st.pos.set(...F.world(door.x, M.F2, door.z));
+      st.vy = 0; velVec?.set(0, 0, 0);
+      st.yaw = RY + (door.front > 0 ? Math.PI : 0);
+    });
+  }
   function look(s) {
     const who = folk.seller(s), list = M.offer(s, K.kst());
     folk.busy(who, 'serve'); folk.say(who, '어서 오세요! 뭐 찾으세요?');
@@ -60,7 +86,9 @@ export function create(K) {
   }
   async function buy(s, o, price, gift) {
     const ok = visitor(K), valid = () => !dead && ok() && K.onFoot() && stallAt(here()) === s;
-    if (paying) return; if (K.kept.bag) { K.say('손에 든 생선부터 2층에서 먹고 오세요'); return; }
+    if (paying) return;
+    if (expired()) { delete K.kept.bag; K.save(); }
+    if (K.kept.bag) { K.say('손에 든 생선부터 2층에서 먹고 오세요'); return; }
     paying = true; let paid = false; try { paid = await K.pay(price, valid); } finally { paying = false; }
     if (!paid) { if (valid()) K.say('돈이 모자라요. {n}원이 필요해요', { n: won(price) }); return; }
     K.kept.bag = { k: o.k, kg: o.kg, gift: gift ? 1 : 0, at: Date.now() }; K.kept.deals = (K.kept.deals || 0) + 1; K.save(); cue('card_pay', .45);
@@ -135,7 +163,7 @@ export function create(K) {
     near(x, z, out) {
       if (dead) return; const p = here(), add = (icon, label, run, d = .4) => out.push({ kind: 'visit', s: 'noryangjin', x, z, d, r: 1.6, low: -1, icon, label: L(label), run });
       if (meal.near(out, x, z, p)) return; if (!K.onFoot()) return; const at = M.placeAt(p.x, p.y, p.z), h = K.hour();
-      if (at === 'hall') { const s = stallAt(p); if (!s) return; if (s.trade === 'live') add('🐟', '활어 고르기', () => look(s)); else if (!M.isOpen(s.trade, h)) add('🌙', '지금은 닫은 점포', () => K.say(s.trade === 'fresh' ? '선어 점포는 새벽 1시 반에 열고 밤 10시에 닫아요' : s.trade === 'shell' ? '패류 점포는 새벽 1시에 열고 밤 10시에 닫아요' : '냉동 점포는 새벽 3시 반에 열고 밤 10시에 닫아요')); }
+      if (at === 'hall') { const s = stallAt(p); if (!s) return; if (s.trade === 'live') liveFish(s, add, h); else if (!M.isOpen(s.trade, h)) add('🌙', '지금은 닫은 점포', () => K.say(s.trade === 'fresh' ? '선어 점포는 새벽 1시 반에 열고 밤 10시에 닫아요' : s.trade === 'shell' ? '패류 점포는 새벽 1시에 열고 밤 10시에 닫아요' : '냉동 점포는 새벽 3시 반에 열고 밤 10시에 닫아요')); }
       else if (at === 'sale') {
         if (sale && hypot(p.x - M.siteOf(sale), p.z - 8) < 26) {
           const l = M.lotAt(sale, clock());
