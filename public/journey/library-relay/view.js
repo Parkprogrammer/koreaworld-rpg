@@ -61,6 +61,22 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
     el('summary', box, title);
     return box;
   }
+  function exhibit(parent, region, key, leave) {
+    const saved = journal.shelf(region, key);
+    const title = saved ? (en ? 'Revisit exhibit' : '전시 다시 보기') : (en ? 'Arrange exhibit' : '전시 배치하기');
+    const trigger = action(parent, title, async () => {
+      trigger.disabled = true;
+      try {
+        const { displayBooks } = await import('./display.js');
+        if (!live() || !panel.contains(trigger)) return;
+        displayBooks({ region, key, journal, panel, en, action, page, leave, saveFailed });
+      } catch {
+        if (!live()) return;
+        trigger.disabled = false;
+        problem(en ? 'Could not open the exhibit.' : '전시를 열지 못했습니다.');
+      }
+    });
+  }
   function overview() {
     const records = journal.records();
     const goals = achievements(records);
@@ -86,6 +102,7 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
         const entry = el('article', history);
         el('strong', entry, home ? label(home) : place);
         el('div', entry, names[record.mode][lang] + ' / ' + metres(record.metres));
+        exhibit(entry, record.region, record.key, signup);
         el('small', entry, en ? record.visits + ' visits' : '인계 ' + record.visits + '회');
       }
     }
@@ -236,6 +253,7 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
       el('p', panel, (en ? 'Shortest straight-line circuit ' : '최단 직선 순회 거리 ') + metres(best.metres));
       if (state.metres <= best.metres + 1e-6)
         el('strong', panel, en ? 'You matched the shortest route.' : '최단 경로로 운송했습니다.');
+      exhibit(panel, area, route.key, () => draw());
       action(panel, en ? 'Pick another shift' : '다음 운송 고르기', signup, 'relay-main');
       ledger();
       overview();

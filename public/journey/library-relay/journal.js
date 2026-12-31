@@ -23,6 +23,11 @@ export function routeFromKey(key) {
   return route?.key === key ? route : null;
 }
 
+function validShelf(text, route) {
+  if (typeof text !== 'string' || text.length !== route.orders.length) return false;
+  return [...text].sort().join('') === route.orders.map(o => o.index).join('');
+}
+
 function replay(entry) {
   if (!regions.has(entry?.region)) return null;
   const route = routeFromKey(entry.run?.key);
@@ -32,6 +37,7 @@ function replay(entry) {
   const { region } = entry;
   return {
     region,
+    shelf: terminal(route, state) && validShelf(entry.shelf, route) ? entry.shelf : null,
     run: packRun(route, state),
     home: pin(route.stops[0]),
     complete: terminal(route, state),
@@ -51,6 +57,7 @@ function sameTrip(a, b) {
 function archive(records, entry) {
   const other = records.find(r => sameTrip(r, entry));
   if (other) {
+    if (!entry.shelf) entry.shelf = other.shelf;
     const delta = entry.result.metres - other.result.metres;
     if (delta > 1e-6 || (Math.abs(delta) <= 1e-6 && entry.result.visits >= other.result.visits))
       entry = other;
@@ -64,7 +71,10 @@ function extendsRun(previous, next) {
 }
 
 function encode(entry) {
-  return entry ? { region: entry.region, run: entry.run } : null;
+  if (!entry) return null;
+  const row = { region: entry.region, run: entry.run };
+  if (entry.shelf) row.shelf = entry.shelf;
+  return row;
 }
 
 // read returns parsed JSON, or null for an empty slot. Both callbacks are
@@ -132,6 +142,14 @@ export function createJournal(read, write) {
   return {
     active() {
       return active && { region: active.region, mode: active.result.mode, home: active.home };
+    },
+    shelf(region, key) {
+      return records.find(r => r.region === region && r.run.key === key)?.shelf ?? null;
+    },
+    arrange(region, key, shelf) {
+      const entry = records.find(r => r.region === region && r.run.key === key);
+      if (!entry || !validShelf(shelf, routeFromKey(key))) return false;
+      return commit(active, records.map(r => r === entry ? { ...r, shelf } : r));
     },
     records: () => records.map(entry => ({ ...entry.result })),
     resume(route) {
