@@ -8,7 +8,7 @@ import { worth, SEC } from './pay.js';
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const near = (a, b, r) => distance(a, b) <= r && Math.abs(a.y - b.y) < 1.2;
 const size = { w: .49, h: .42, d: .45, bag: true };
-const counts = ['야간 수거 · 0/3', '야간 수거 · 1/3', '야간 수거 · 2/3'];
+const counts = ['야간 수거 0/3', '야간 수거 1/3', '야간 수거 2/3'];
 const patrol = '밤에 수거차로 골목을 돌아보세요';
 
 function truck(T, fleet, model, curb, cargo, credit, recruit) {
@@ -38,7 +38,7 @@ export function create({ THREE: T, scene, st, hireCrew }, D) {
   let depot, removeDepot, unloading = 0, retry = 0;
   const count = () => partner ? partner.ticket.loaded : cargo.length;
   const full = () => count() >= TRUCK_CAPACITY;
-  const title = () => full() ? '쓰레기 처리장 · 3/3' : counts[count()];
+  const title = () => full() ? '쓰레기 처리장 3/3' : counts[count()];
   const height = (x, z) => g.surfaceAt?.(x, z, g.heightAt(x, z) + .5, .2) ?? g.heightAt(x, z);
   const inBay = () => {
     if (!depot || st.mode !== 'drive' || !parked() || Math.abs(car.pos.y - height(depot.x, depot.z)) > 1.6) return false;
@@ -63,7 +63,7 @@ export function create({ THREE: T, scene, st, hireCrew }, D) {
         last = target = null;
         D.say('수거차를 비웠어요. 다시 수거하러 가세요');
         return show(patrol);
-      } else return show('비우는 중 · 정차 상태를 유지하세요', depot);
+      } else return show('비우는 동안 정차 상태를 유지하세요', depot);
     }
     if (inBay()) return show('반입구에 도착했어요', depot, ['empty', '수거차 비우기', empty]);
     if (st.mode !== 'drive') return show('가득 찼어요. 수거차에 타세요', car.pos);
