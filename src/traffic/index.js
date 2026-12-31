@@ -1493,8 +1493,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     updateAgentPose(ag, 1);
     // Check the final lane offset and stop-line clamp. The ordinary
     // player cone cannot exclude all visible lanes under an aerial camera.
-    let blocked = false;
-    if ((!krN || ah) && !at && !ring && !ag.isBus && !ag.hw && !ag.fz) {
+    // A long link can put a coach beside the player despite its distant
+    // midpoint. Check the actual spawn, except for explicit departures
+    // and traffic on a different level.
+    let blocked = !at && Mabs(m[4] - px) < 10 && Mabs(m[6] - pz) < 10 &&
+      Mabs(m[5] - (st?.pos?.y ?? m[5])) < 3.5;
+    if (!blocked && (!krN || ah) && !at && !ring && !ag.isBus && !ag.hw && !ag.fz) {
       const d = (m[4] - px) ** 2 + (m[6] - pz) ** 2;
       blocked = ah ? !AH.fits(m[4], m[6]) : d < SPAWN_R[0] ** 2 || d > SPAWN_R[1] ** 2 || !anyView && inShot(ag);
       if (ah && !blocked) AH.took();
