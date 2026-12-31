@@ -13,10 +13,12 @@ import { thaw } from './thaw.js';
 import { depth } from './depth.js';
 import {grains} from './grains.js';
 import { wipers } from './wipers.js';
+import { defrost } from './defrost.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   const effects = [
+    defrost(ctx),
     wipers(ctx),
     depth(ctx),
     thaw(ctx),
