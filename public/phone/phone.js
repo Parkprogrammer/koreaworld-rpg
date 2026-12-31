@@ -397,7 +397,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const leaveSaddle = () => { ridePose?.pose.release(); ridePose = null; };
   // 아바타 동작이 끝난 뒤(carjack.js) 불려, 내 아바타를 안장과 손잡이, 도는 페달에 맞춘다
   st.bikePose = person => {
-    if (st.bike && bikeM && !fallenBike && st.mode === 'walk') bikeM.visible = !st.swimP?.on; // 헤엄치는 동안에는 자전거를 거둔다: 아바타가 물가의 안장에 남아 있었다
+    if (st.bike && bikeM && !fallenBike && st.mode === 'walk') bikeM.visible = !st.seat && !st.swimP?.on; // 헤엄치는 동안에는 자전거를 거둔다: 아바타가 물가의 안장에 남아 있었다
     const w = st.bike && st.mode === 'walk' && bikeKit && bikeM?.visible && !fallenBike && person?.children.find(o => o.visible && o.getObjectByProperty('isSkinnedMesh', true));
     if (!w) { if (ridePose) leaveSaddle(); return; }
     if (ridePose && (ridePose.w !== w || !ridePose.scale.equals(w.scale))) leaveSaddle();

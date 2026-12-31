@@ -1,6 +1,7 @@
 // Validate the outdoor actions independently of WebGL and OS touch synthesis.
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
+import { createSeat } from '../public/rides/everland/seat.js';
 import { arrive } from '../public/ui/activity-arrival.js';
 import { createSite } from '../public/visit/east/site.js';
 import { startRide } from '../public/visit/east/ride.js';
@@ -116,6 +117,32 @@ assert.deepEqual(read().map(a => a.id), ['npc']);
   assert.equal(pulls, 1, 'the next fishing prompt still works');
   seat.stop();
   assert.equal(hud.use(), false, 'vehicle shortcut returns on foot');
+  // A park ride owns F, but unlike a boat it cannot be left by map.
+  const cycle = { on: false, left: 10 };
+  g.keys = new Set();
+  const ride = createSeat({
+    THREE: { Vector3, Quaternion }, g: () => g, say() {}, pose() {}, now: () => cycle,
+    park: { LENGTH: { train: 30 }, seats: { train: [0] }, isWay: () => true },
+    ticket: { has: () => true }, riders: { taken: () => false }, gateOf: { train: pos },
+    seat: () => ({ p: pos.clone(), q: new Quaternion() }),
+  });
+  sign.style.display = 'block';
+  offer(false); hud.update(.16); button.onpointerdown({ button: 0 });
+  await ride.board('train');
+  button.onpointerup(); button.onclick({ detail: 1 });
+  assert.equal(paid, 1, 'a ticket tap released after boarding cannot charge again');
+  clear();
+  assert.ok(st.seat && !st.seat.jump && hud.use(), 'a second F while waiting cannot call the car');
+  g.keys.add('KeyW');
+  assert.equal(st.seat(), false, 'moving before departure still gets off');
+  g.keys.clear();
+  assert.equal(hud.use(), false);
+  await ride.board('train');
+  cycle.on = true;
+  st.airView.next();
+  assert.ok(st.seat() && hud.use(), 'F in the outside view cannot interrupt a moving ride');
+  ride.leave();
+  assert.equal(hud.use(), false, 'a released park seat no longer holds F');
   // E clears the current offer immediately. While the wallet is loading a
   // second press must not switch to a car or the next person in the scan.
   const site = createSite({ G: () => g, place: { id: 'zip' }, onFoot: () => true }, { at: [pos.x, pos.z] });

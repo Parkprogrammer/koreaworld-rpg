@@ -174,6 +174,54 @@ async function wrappedWalk(page) {
   await giveBack(page).tap();
   await rent(page).waitFor();
   assert.deepEqual(await step(), [3, false, 0, 0], 'returned bicycle stays hidden when walking');
+
+  // The street market places the avatar before the cyclist pose runs.
+  // Some counters have already taken payment when they call takeSeat.
+  await rent(page).tap();
+  await giveBack(page).waitFor();
+  const meal = await page.evaluate(async () => {
+    const { takeSeat } = await import('/visit/market-table.js');
+    const { makeKit } = await import('/visit/kit.js');
+    const { st, THREE, scene } = __game, body = new THREE.Group(), bike = scene.children[0];
+    const K = makeKit({ THREE, scene, place:{id:'market-noryangjin'} });
+    __game.getPerson = () => body;
+    __game.keys = new Set();
+    st.pos = new THREE.Vector3(st.pos.x, 0, st.pos.z);
+    const chair = dx => takeSeat({ x:st.pos.x + dx, y:0, z:st.pos.z, yaw:0, h:.46, table:.745 });
+    st.mode = 'drive';
+    const denied = !chair(1);
+    st.mode = 'walk';
+    const distant = chair(5.1);
+    distant?.(.05);
+    const kept = !st.seat && !!st.bike;
+    const setItem = Storage.prototype.setItem;
+    let writes = 0;
+    async function sit(full) {
+      if (!await K.pay(5000, K.onFoot)) throw Error('unpaid meal');
+      Storage.prototype.setItem = function(key, value) {
+        if (key === 'seoulworld-rpg.phone.v1') {
+          writes++;
+          if (full) throw new DOMException('Full', 'QuotaExceededError');
+        }
+        return setItem.call(this, key, value);
+      };
+      try {
+        const seat = chair(1.7);
+        for (let i = 0; i < 110; i++) { st.seat?.(.05); st.bikePose(body); }
+        const served = seat?.on && !bike.visible && st.pos.equals(body.position);
+        __game.keys.add('KeyW');
+        for (let i = 0; i < 15; i++) st.seat?.(.05);
+        __game.keys.clear();
+        return [served, !!st.seat, stepAfterRide()[1], wallet.state.won];
+      } finally { Storage.prototype.setItem = setItem; }
+    }
+    wallet.stats = () => wallet.state;
+    wallet.state.won = 12000;
+    const failed = await sit(true), parked = await sit(false);
+    K.clear();
+    return { denied, kept, failed, parked, writes };
+  });
+  assert.deepEqual(meal, { denied:true, kept:true, failed:[true,false,true,7000], parked:[true,false,false,2000], writes:2 });
 }
 
 async function restStop(page) {

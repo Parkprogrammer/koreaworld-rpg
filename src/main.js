@@ -575,6 +575,7 @@ function setMode(m, launching = false) {
 }
 
 function toggleCar(force = false) {
+  if (st.seat?.reservesKey) return; // The ride can start while the fleet loads.
   if(st.airRide)return st.airRide.leave();
   if (st.metro) return st.metro.action();
   if (!force && !coll.airport?.inside && R.cj?.f()) return;

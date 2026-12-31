@@ -2102,7 +2102,7 @@ export function createCarjack(g) {
     begin(ag); return true;
   }
   // 두 팔에 짐을 들었거나 길에서 만난 사람의 일이 눈앞에 있으면 F는 차가 아니라 그쪽이다
-  const full = () => !!G().loose?.load, met = () => {
+  const full = () => !!st.seat?.reservesKey || !!G().loose?.load, met = () => {
     const city = G().interact;
     // A pending trip is not a prompt. Yield F only to the activity the
     // city has selected, including the frame between two vehicle scans.

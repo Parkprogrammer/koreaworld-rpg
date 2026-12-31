@@ -81,7 +81,7 @@ export function mountNearby(game) {
   const context = { G: () => game };
   const walking = () => game.st.mode === 'walk' && !game.traffic?.riding &&
     !document.body.matches('.hm-in,.ci-inside');
-  const blocked = () => game.map.bigOpen || game.subway?.modalOpen || game.cj?.busy ||
+  const blocked = () => game.st.seat?.reservesKey || game.map.bigOpen || game.subway?.modalOpen || game.cj?.busy ||
     game.interact?.open || game.npc?.open || document.body.matches('.ui-modal,.ui-quiet,.photo-mode,.map-open') ||
     $('hud')?.classList.contains('xp') || $('ui-menu')?.classList.contains('open') ||
     $('koop-me') || $('god-wish')?.matches(':not(.min)');
