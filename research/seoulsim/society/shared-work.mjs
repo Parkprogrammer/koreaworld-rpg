@@ -164,7 +164,10 @@ function consider(m, peer, t, advice) {
       return;
     }
     if (sameField) {
-      if (advice > 0 && !prev.review) prev.review = peer.id;
+      // The eight direct memories can evict a prospective adviser while
+      // this search is still open. Replace only a forgotten, pending name.
+      if (advice > 0 && prev.review !== 'done' &&
+          (!prev.review || !relationship(m, prev.review, t))) prev.review = peer.id;
       return;
     }
   }

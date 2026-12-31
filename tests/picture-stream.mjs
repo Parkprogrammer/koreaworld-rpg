@@ -111,8 +111,25 @@ for (const uri of ['a', 'b']) {
     room.add(new THREE.Mesh(wall.geometry, new THREE.MeshBasicMaterial({ map })));
   }
   most = 0;
+  // Hold both uploads, then free their slots together. With instantly
+  // available bitmaps the next pair can start before another timer fires.
+  let started, release, uploads = 0;
+  const first = new Promise(done => { started = done; });
+  const packed = new Promise(done => { release = done; });
+  if (uri === 'b') renderer.texPack = { now() {
+    if (++uploads === mobile.limits.jobs) started();
+    return packed;
+  } };
   mobile.show(room, batch.pictures);
   const stream = mobile.streamOf(room);
+  if (uri === 'b') {
+    await first;
+    assert.equal(open, 2);
+    const turn = new Promise(done => setTimeout(() => done(uploads), 0));
+    release(true);
+    assert.ok(await turn >= 4, 'both decoder slots should be reused before the next timer');
+    delete renderer.texPack;
+  }
   await stream.ready;
   assert.equal(most, 2);
   assert.equal(open, 0);
