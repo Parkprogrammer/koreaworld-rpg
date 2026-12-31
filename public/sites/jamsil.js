@@ -12,11 +12,19 @@ export function create(kit) {
     }
   };
 
+  // A seated avatar can lean forward beyond the eye, especially with
+  // headgear. Hide the local body only while this camera owns the view.
+  function eyeMode(on) {
+    if (firstPerson === on) return;
+    firstPerson = on;
+    const person = g.getPerson?.();
+    if (person && st.mode !== 'drive') person.visible = !on;
+  }
   // Use the existing C camera toggle. Keep the boom below the passage
   // ceilings and above the backs of the steeper upper rows.
   const view = {
     model: null, inside: true, dark: true, step() {}, dispose: reset,
-    next() { firstPerson = !firstPerson; },
+    next() { eyeMode(!firstPerson); },
     act() { return false; },
     apply(camera, target) {
       if (!route?.foot || !eligible()) return;
@@ -25,7 +33,7 @@ export function create(kit) {
       const hall = route.foot.hall;
       const zoom = Math.min(1, st.camDist / 6);
       const eye = ride ? (firstPerson ? 1.2 : 1.39) : 1.58;
-      const distance = firstPerson ? -.26 : (hall ? 1.17 : ride ? 1.45 : 2.2) * zoom;
+      const distance = firstPerson ? 0 : (hall ? 1.17 : ride ? 1.45 : 2.2) * zoom;
       const d = Math.cos(pitch) * distance;
       const h = Math.sin(pitch) * distance;
       camera.position.set(p.x + sx * d, p.y + eye + (hall ? Math.min(.29, h) : h), p.z + cz * d);
@@ -38,7 +46,7 @@ export function create(kit) {
     ride?.stop();
     route?.clear();
     if (st.airView === view) st.airView = null;
-    firstPerson = false;
+    eyeMode(false);
     down = null;
   }
   function step() {
@@ -54,6 +62,7 @@ export function create(kit) {
     }
     if (ride && (st.seat !== controller || !eligible())) ride.stop();
     if (route?.foot && !eligible()) reset();
+    if (st.airView !== view) eyeMode(false);
     if (route?.foot && !st.airView) st.airView = view;
     if (!route?.foot && st.airView === view) reset();
   }
