@@ -84,9 +84,29 @@ for (const k of Object.keys(KINDS)) for (const width of [2.7, 3.6, 4.5, 6.2]) fo
   assert.ok(draw({ k }, width, bay, 0).triangles <= 120, `${k}: far version`);
 }
 assert.ok(most < 900, `a front of ${most} triangles`); assert.ok(LIMIT < 20000);
+// The circular courtyard opening stays clear at each distance. Check the
+// recess and the entire door span, including the opposite door hand.
+for (const width of [2.7, 4.88, 6.2]) for (const bay of [0, 1]) {
+  const [a, b] = doorOf(width, bay);
+  const centre = a < width / 2 ? (b + .05 + width - .19) / 2 : (.19 + a - .05) / 2;
+  for (const lv of [0, 1, 2]) {
+    const W = draw({ k: 'clean', win: 'oculus', out: [], lamp: null, hood: null }, width, bay, lv);
+    let radius = Infinity, recessed = false;
+    for (let i = 0; i < W.P.length; i += 3) {
+      const [x, y, z] = W.P.slice(i, i + 3);
+      if (y > .12 && y < 2.1) assert.ok(x <= a + .01 || x >= b - .01);
+      const r = Math.hypot(x - centre, y - 1.38);
+      radius = Math.min(radius, r);
+      if (r <= .721 && Math.abs(z - .01) < .001) recessed = true;
+    }
+    assert.equal(recessed, lv > 0);
+    if (width >= 4) assert.ok(Math.abs(radius - (lv === 2 ? .696 : .72)) < .001);
+    else assert.ok(radius > .12);
+  }
+}
 // Street-specific windows. Window displays leave both door
 // positions free and disappear with the closed or distant display.
-for (const win of ['books', 'sofa', 'taps', 'florist', 'bowls', 'copier', 'photobooth', 'noodles', 'onggi', 'livewell', 'scuba', 'eomuk', 'roaster', 'propeller', 'press', 'brazier', 'cycle', 'loaves', 'espresso', 'produce', 'dryfish', 'floats', 'pastry', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'stationery', 'tteok', 'claw', 'banchan', 'laundry', 'desktop', 'tyres', 'tools', 'optics', 'bed', 'chest', 'herbs', 'mackerel', 'waffle', 'piano', 'twists', 'paintcans', 'sot', 'rods', 'gelato', 'butcher', 'lattice', 'aquarium', 'denim', 'shoes', 'quilts', 'lobby', 'capsule', 'lanternRack']) for (const width of [2.7, 3.6, 4.5, 6.2]) for (const bay of [0, 1]) {
+for (const win of ['books', 'sofa', 'taps', 'florist', 'bowls', 'copier', 'photobooth', 'noodles', 'onggi', 'livewell', 'scuba', 'eomuk', 'roaster', 'propeller', 'press', 'brazier', 'cycle', 'loaves', 'espresso', 'produce', 'dryfish', 'floats', 'pastry', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'stationery', 'tteok', 'claw', 'banchan', 'laundry', 'desktop', 'tyres', 'tools', 'optics', 'bed', 'chest', 'herbs', 'mackerel', 'waffle', 'piano', 'twists', 'paintcans', 'sot', 'rods', 'gelato', 'butcher', 'lattice', 'aquarium', 'denim', 'shoes', 'quilts', 'lobby', 'capsule', 'lanternRack', 'bamboo']) for (const width of [2.7, 3.6, 4.5, 6.2]) for (const bay of [0, 1]) {
   const o = { k: 'shop', win, out: [], hood: null };
   const plain = { ...o, win: 'big' }, [l, r] = doorOf(width, bay);
   const count = (opts, lv, open, can = () => true) => {
@@ -102,7 +122,7 @@ for (const win of ['books', 'sofa', 'taps', 'florist', 'bowls', 'copier', 'photo
   };
   assert.equal(count(o, 0, true), count(plain, 0, true));
   assert.equal(count(o, 2, false), count(plain, 2, false));
-  if (win === 'lanternRack' || win === 'aquarium' || win === 'tank' || win === 'livewell' || win === 'steamer') assert.equal(count(o, 2, true, () => false), count(plain, 2, true));
+  if (win === 'bamboo' || win === 'lanternRack' || win === 'aquarium' || win === 'tank' || win === 'livewell' || win === 'steamer') assert.equal(count(o, 2, true, () => false), count(plain, 2, true));
   const middle = count(o, 1, true), close = count(o, 2, true);
   assert.ok(middle > count(plain, 1, true) && close > middle && close < 900);
 }
