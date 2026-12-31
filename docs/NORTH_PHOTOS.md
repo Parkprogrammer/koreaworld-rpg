@@ -382,16 +382,6 @@ The heights, roof junctions, rear walls, exact window spacing, entrance, sloping
 
 OpenStreetMap locates the [inn](https://www.openstreetmap.org/node/2249846066) and [a bridge](https://www.openstreetmap.org/way/1110058840). The [illustrated guide](https://www.north-korea-travel.com/kaesong-folk-hotel.html) shows vertical lettering, a key and a black car by the water. Photographs of the [paved walk](https://commons.wikimedia.org/wiki/File:Kaesong_Folk_Hotel_%286075554572%29.jpg), [tiled roofs](https://commons.wikimedia.org/wiki/File:1557_-_Nordkorea_2015_-_K%C3%A4song_-_Traditionshotel_%2822361554733%29.jpg) and [bridge railing](https://commons.wikimedia.org/wiki/File:1580_-_Nordkorea_2015_-_K%C3%A4song_-_Traditionshotel_%2822794224550%29.jpg) informed a new drawing of the Ochon. The illustration depicts the inn in older photographs. Building shapes and spacing in the picture, tiles on the sign and timber joints are approximate.
 
-<a id="well-courts"></a>
-
-### 마을 우물 / Wells and water containers
-
-[남포 일대 들판 사진](https://www.flickr.com/photos/mytripsmypics/39183219114/)의 둥근 바닥, 낮은 물턱과 배수 홈, 비스듬한 판자, 주황색 물통 둘을 봤다. [만경대의 돌우물](https://www.flickr.com/photos/iancowe/55092623133/)에서는 어긋난 석재 이음매, 테두리와 밧줄을, [평안북도에서 물을 받는 모습](https://www.dailynk.com/20240828-1/)에서는 색이 다른 플라스틱 통을 참고했다. [펌프 수도에 관한 취재](https://www.rfa.org/korean/listen/north-korea-black-market/2025/04/18/north-korea-drought-pump-water/)를 읽고 골목에는 작은 손펌프를 그렸다.
-
-[토성리 부근](https://www.openstreetmap.org/node/6470202899)은 펌프가 없다고 표시돼 있다. [온대진리 쪽](https://www.openstreetmap.org/node/3939238796)의 돌계단은 게임의 비탈에 맞췄다. [청성로동자구](https://www.openstreetmap.org/way/724165764)는 지도에 그려진 둥근 우물의 중심을 썼다. 세 장소의 우물 위치만 지도에서 확인했다. 재료, 덮개, 펌프와 물통은 다른 지역의 자료로 재구성했다.
-
-The two mapped points and the centre of the circular outline locate the wells. The field site has no pump on the map. Photographs of other places inform the concrete apron, wet spillway, stone joints, rope and pails. The stepped path fits the local relief. The hand pump and all fittings are illustrative. No photographs or water quality data are bundled.
-
 <a id="koryo-map"></a>
 ### 고려박물관 입구 안내도 / Koryo Museum entrance map
 
@@ -1085,6 +1075,16 @@ Compare the [square and bank entrance](https://www.38north.org/2014/12/rfrank121
 2026년 9월 12일 [Copernicus Sentinel-2 L2A](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_52TFM_20260912_0_L2A)의 10m 자연색 영상은 큰 지붕과 광장의 상대 위치를 확인하는 데만 썼다. 사진이나 위성 영상은 게임에 넣지 않았다.
 
 The 10 m true-colour image from [Copernicus Sentinel-2 L2A, 12 September 2026](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_52TFM_20260912_0_L2A) supports only the broad positions of the square and large roofs. No photos or satellite pixels ship with these models.
+
+<a id="well-courts"></a>
+
+### 마을 우물 / Wells and water containers
+
+[남포 일대 들판 사진](https://www.flickr.com/photos/mytripsmypics/39183219114/)의 둥근 바닥, 낮은 물턱과 배수 홈, 비스듬한 판자, 주황색 물통 둘을 봤다. [만경대의 돌우물](https://www.flickr.com/photos/iancowe/55092623133/)에서는 어긋난 석재 이음매, 테두리와 밧줄을, [평안북도에서 물을 받는 모습](https://www.dailynk.com/20240828-1/)에서는 색이 다른 플라스틱 통을 참고했다. [펌프 수도에 관한 취재](https://www.rfa.org/korean/listen/north-korea-black-market/2025/04/18/north-korea-drought-pump-water/)를 읽고 골목에는 작은 손펌프를 그렸다.
+
+[토성리 부근](https://www.openstreetmap.org/node/6470202899)은 펌프가 없다고 표시돼 있다. [온대진리 쪽](https://www.openstreetmap.org/node/3939238796)의 돌계단은 게임의 비탈에 맞췄다. [청성로동자구](https://www.openstreetmap.org/way/724165764)는 지도에 그려진 둥근 우물의 중심을 썼다. 세 장소의 우물 위치만 지도에서 확인했다. 재료, 덮개, 펌프와 물통은 다른 지역의 자료로 재구성했다.
+
+The two mapped points and the centre of the circular outline locate the wells. The field site has no pump on the map. Photographs of other places inform the concrete apron, wet spillway, stone joints, rope and pails. The stepped path fits the local relief. The hand pump and all fittings are illustrative. No photographs or water quality data are bundled.
 
 <a id="jangchon-yards"></a>
 
