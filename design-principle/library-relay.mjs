@@ -164,5 +164,25 @@ export async function run({ page, side, url, capture }) {
       await dialog.locator('.mail-pair select').first().selectOption('1');
     }
     await shot('register');
+
+    // View the completed Daejeon route from a different directory.
+    if (side === 'after') await button('도서관 목록으로','Back to directory').click();
+    await dialog.locator('select').first().selectOption('부산');
+    await dialog.locator('article').first().waitFor();
+    if (side === 'after') {
+      await dialog.locator('.relay-open').click();
+      const archive = dialog.locator('.relay-panel details').filter({
+        hasText:lang === 'en' ? 'Best routes' : '경로별 최고 기록'
+      });
+      await archive.locator('summary').click();
+      await button('대전 경로 불러오기','Load Daejeon routes').click();
+      await button('운송 복기','Review delivery').waitFor();
+    }
+    await dialog.evaluate(async el => {
+      await document.fonts.ready;
+      el.scrollTop = el.scrollHeight;
+      if (el.scrollWidth > el.clientWidth + 1) throw Error('Archive overflow');
+    });
+    await capture('archive-' + lang, selector);
   }
 }

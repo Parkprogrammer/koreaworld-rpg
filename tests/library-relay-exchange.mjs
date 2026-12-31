@@ -277,6 +277,45 @@ try {
     await click(control('대전 / 분관 연결','Daejeon / Branch circuit'));
     assert.equal(await panel.locator('select').nth(1).inputValue(),'circuit');
     assert.deepEqual(await journal(),snapshot);
+    // Visit another province without starting a new shift. The archive
+    // fetches the original catalogue only when asked, and supports retry.
+    await click(control('도서관 목록으로','Back to directory'));
+    await dialog.locator('select').first().selectOption('부산');
+    await dialog.locator('article').first().waitFor();
+    const countCity = () => requests.filter(p=>p.endsWith('/dj.json')).length;
+    const beforeArchive = countCity();
+    await click(dialog.locator('.relay-open'));
+    const province = panel.locator('.md-bar small');
+    assert.equal(await province.innerText(),en ? 'Busan' : '부산');
+    const history = panel.locator('details').filter({hasText:en ? 'Best routes' : '경로별 최고 기록'});
+    await click(history.locator('summary'));
+    const load = control('대전 경로 불러오기','Load Daejeon routes');
+    assert.equal(countCity(),beforeArchive);
+    await page.route(/\/dj\.json(?:\?.*)?$/,route=>route.fulfill({status:503,body:''}),{times:1});
+    await click(load);
+    await history.getByText(en ? /Try again/ : /다시 시도/).waitFor();
+    assert.deepEqual(await journal(),snapshot);
+    await click(load);
+    await history.getByText(en ? 'Routes loaded' : '경로를 불러왔습니다').waitFor();
+    assert.equal(countCity(),beforeArchive+1);
+    await checkLayout();
+    await click(control('운송 복기','Review delivery'));
+    await panel.locator('.relay-map').waitFor();
+    assert.equal(await province.innerText(),en ? 'Daejeon' : '대전');
+    assert.deepEqual(await journal(),snapshot);
+    if (touch) {
+      await click(extra);
+      await click(control('수정한 계획으로 새 운송 시작','Start again with this plan'));
+      const restarted = await journal();
+      assert.equal(restarted.active.region,'대전');
+      assert.deepEqual(restarted.records,snapshot.records);
+      assert.equal(await province.innerText(),en ? 'Daejeon' : '대전');
+    } else {
+      await click(control('복기 종료','Exit review'));
+      assert.equal(await province.innerText(),en ? 'Busan' : '부산');
+      assert.deepEqual(await journal(),snapshot);
+    }
+    await checkLayout();
     assert.deepEqual(errors, []);
     await page.close();
     console.log('[PASS] Library exchange, travel and return', en ? 'EN' : 'KO', viewport.width);

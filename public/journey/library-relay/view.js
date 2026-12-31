@@ -78,16 +78,18 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
       }
     });
   }
-  function replayButton(parent, trip, run, leave) {
+  function replayButton(parent, trip, run, leave, region = area, catalogue = rows) {
     const trigger = action(parent,en ? 'Review delivery' : '운송 복기',async()=>{
       trigger.disabled = true;
       try {
         const {review} = await import('./review.js');
         if (!live() || !panel.contains(trigger)) return;
-        review({ route:trip, region:area, run, page, action, panel, leave, label, metres, en,
+        review({ route:trip, region, run, page, action, panel, leave, label, metres, en,
           retry:plan=>{
             const start = startRun();
-            if (!journal.guide(area,trip,start,plan)) return saveFailed();
+            if (!journal.guide(region,trip,start,plan)) return saveFailed();
+            area = region;
+            rows = catalogue;
             prepare(trip);
             state = start;
             draw();
@@ -116,24 +118,69 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
       gauge.value = goal.progress;
       el('span', row, goal.progress + ' / ' + goal.target);
     }
-    if (records.length) {
-      const history = details(en ? 'Best routes' : '경로별 최고 기록');
-      for (const record of records) {
-        const place = libraryAreas.find(([key]) => key === record.region)?.[lang];
-        const home = rows.find(r => pin(r) === record.key.split('/')[1]);
-        const entry = el('article', history);
-        el('strong', entry, home ? label(home) : place);
-        el('div', entry, names[record.mode][lang] + ' / ' + metres(record.metres));
-        if (journal.preserved(record.region,record.key))
-          el('small',entry,en ? 'Protected delivery achieved' : '보호 운송 달성');
-        exhibit(entry, record.region, record.key, signup);
-        if (home && record.region === area) {
-          const trip = dispatch(rows,home,record.mode);
-          if (trip?.key === record.key) replayButton(entry,trip,journal.best(area,trip.key),signup);
-        }
-        el('small', entry, en ? record.visits + ' visits' : '인계 ' + record.visits + '회');
-      }
+    if (!records.length) return;
+    const history = details(en ? 'Best routes' : '경로별 최고 기록');
+    // Only load remote names on demand. Browsing a record must not switch
+    // the current signup or start a trip in another region.
+    const groups = new Map();
+    for (const record of records) {
+      if (!groups.has(record.region)) groups.set(record.region, []);
+      groups.get(record.region).push(record);
     }
+    for (const [region, trips] of groups) {
+      const source = libraryAreas.find(([key])=>key===region);
+      if (!source) continue;
+      const group = el('section',history);
+      el('h3',group,source[lang] + ' (' + trips.length + ')');
+      const status = el('div',group);
+      status.setAttribute('role','status');
+      const list = el('div',group);
+      function show(catalogue) {
+        list.replaceChildren();
+        for (const record of trips) {
+          const home = catalogue?.find(r=>pin(r)===record.key.split('/')[1]);
+          const entry = el('article',list);
+          if (home) el('strong',entry,label(home));
+          el('div',entry,names[record.mode][lang] + ' / ' + metres(record.metres));
+          if (journal.preserved(region,record.key))
+            el('small',entry,en ? 'Protected delivery achieved' : '보호 운송 달성');
+          exhibit(entry,region,record.key,signup);
+          if (catalogue) {
+            const trip = home && dispatch(catalogue,home,record.mode);
+            if (trip?.key === record.key)
+              replayButton(entry,trip,journal.best(region,trip.key),signup,region,catalogue);
+            else el('small',entry,en ? 'The directory changed. Replay unavailable.' :
+              '도서관 목록이 바뀌어 복기할 수 없습니다.');
+          }
+          el('small',entry,en ? record.visits + ' visits' : '인계 ' + record.visits + '회');
+        }
+      }
+      if (region===area) { show(rows); continue; }
+      show(null);
+      const load = action(group,en ? 'Load ' + source[lang] + ' routes' : region + ' 경로 불러오기',async()=>{
+        load.disabled = true;
+        status.textContent = en ? 'Loading libraries' : '도서관 불러오는 중';
+        try {
+          const catalogue = await readRegion(source);
+          if (!live() || !panel.contains(load)) return;
+          show(catalogue);
+          status.textContent = en ? 'Routes loaded' : '경로를 불러왔습니다';
+          load.remove();
+          list.tabIndex = -1;
+          list.focus({preventScroll:true});
+        } catch {
+          if (!live() || !panel.contains(load)) return;
+          load.disabled = false;
+          status.textContent = en ? 'Could not load this region. Try again.' :
+            '이 권역의 도서관을 불러오지 못했습니다. 다시 시도해 주세요.';
+        }
+      });
+      group.insertBefore(load,list);
+    }
+  }
+  async function readRegion(source) {
+    const data = await (await libraryFile(source[2],{signal})).json();
+    return libraryRows(data,source[0],position(),s=>englishSite(s,window.__i18n));
   }
   function confirmDiscard(restore) {
     page(en ? 'End this shift?' : '이번 운송을 그만둘까요?');
@@ -163,10 +210,8 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
     page(en ? 'Loading libraries' : '도서관 불러오는 중',region);
     const cancel = action(panel,en ? 'Go back' : '돌아가기',restore);
     try {
-      const data = await (await libraryFile(destination[2],{signal})).json();
+      const found = await readRegion(destination);
       if (!live() || !panel.contains(cancel)) return;
-      const found = libraryRows(data,region,position(),s=>englishSite(s,window.__i18n));
-      if (!found.length) throw Error('No locations');
       area = region;
       rows = found;
       signup(mode);
@@ -453,9 +498,8 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
     page(en ? 'Storage unavailable' : '저장소를 사용할 수 없습니다');
     saveFailed();
   }
-  const pageData = await (await libraryFile(source[2], {signal})).json();
+  let rows = await readRegion(source);
   if (!live()) return;
-  let rows = libraryRows(pageData, area, position(), s => englishSite(s, window.__i18n));
   if (!active) return signup();
   const resumed = dispatch(rows, rows.find(row => pin(row) === active.home), active.mode);
   const restored = resumed && journal.resume(resumed);
