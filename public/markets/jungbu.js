@@ -18,10 +18,12 @@ import { hangUp } from './jungbu-board.js';
 import { WALL } from './jungbu-goods.js';
 import { play } from './jungbu-play.js';
 const { hypot, min, max } = Math;
-const F = { x: 1985, y: 0, z: 8, sx: 100 / 32000, sy: 14 / 32000, sz: 220 / 32000 }, NEAR = 10, SEE = 108, MOST = 42000, STEP = 13, READ = 78, BACK = 25;
+const NEAR = 10, SEE = 108, MOST = 42000, STEP = 13, READ = 78, BACK = 25;
 export const CALLS = ['멸치 보고 가세요!', '황태채 좋아요, 맛보세요!', '오늘 김 새로 들어왔어요!', '선물하실 거면 포장해 드려요!'];
 
 export function create(K) {
+  const F = { x: 1985, y: 0, z: 8, sx: 100 / 32000, sy: 14 / 32000, sz: 220 / 32000 };
+  const origin = () => K.ground(1973, 100) + 4;
   const U = { sheet: { value: null }, night: { value: 0 }, on: { value: 1 }, has: { value: 0 } };
   let dead = false, tick = 0, mesh = null, mat = null, parts = null, shown = '', state = '', free = null, level = null, was = null, men = null, fun = null, stalls = [], work = [];
   const pic = sheet(K, t => { U.sheet.value = t; U.has.value = 1; });
@@ -41,12 +43,12 @@ export function create(K) {
       for (const q of p.list) q.art.draw(B, q, q.y ??= K.ground(q.x + Math.sin(q.yaw) * .8, q.z + Math.cos(q.yaw) * .8), far);
       if (p.part === 'bangsan' && !far) for (const q of p.list) if (q.i % 6 === 2 && q.deep > .7) bang.cart(B, ...(() => { const k = bang.counter(q); return [k.x + Math.cos(q.yaw) * 1.5, q.y, k.z - Math.sin(q.yaw) * 1.5]; })(), q.yaw + 1.4, dice(q.seed), q.i % 4);
     }
-    return B.done({ ...F, y: F.y });
+    return B.done(F);
   }
   const loaded = () => [[3, -1], [3, 0], [4, -1], [4, 0]].every(([a, b]) => S().isChunkLoaded?.(a, b) !== false);
   const probe = () => parts.map(p => K.ground(p.x, p.z));
   function start() {
-    F.y = K.ground(1973, 100) + 4; mat = paint(K.THREE, U); free = solids(stalls.map(q => q.art.solid(q)).filter(Boolean).map(s => block(s.pts, s.top))); level = probe();
+    F.y = origin(); mat = paint(K.THREE, U); free = solids(stalls.map(q => q.art.solid(q)).filter(Boolean).map(s => block(s.pts, s.top))); level = probe();
     men = merchants(K, { most: 12, seen: 34, calls: CALLS, prefix: 'jungbu' });
     men.set(stalls.filter(q => q.lane === 'mid' ? q.i % 4 !== 3 : q.seed < .74).map(q => { const k = q.art.keeper(q); return k && { id: q.lane + Math.round(q.s * 10) + (q.side || ''), ...k, y: K.ground(k.x, k.z), trade: q.part === 'jungbu' ? 'dried' : 'goods', part: q.part, sex: q.seed * 7 % 1 < (q.part === 'jungbu' ? .6 : .4) ? '여자' : '남자', work: ['shelve', null, 'shelve', 'till', 'prep', 'call'].slice(0, q.part === 'jungbu' ? 6 : 4) }; }).filter(Boolean));
     fun = play(K, { stalls, men, open });
@@ -65,7 +67,7 @@ export function create(K) {
     const T = K.THREE, P = new Int16Array(n * 4), D = new Uint8Array(n * 4), V = new Uint16Array(n * 2), I = new Uint16Array(m); let a = 0, b = 0;
     for (const [g, on] of use) { P.set(g.P, a * 4); D.set(g.D, a * 4); V.set(g.U, a * 2); for (const l of [g.I.both, g.I[on]]) for (let i = 0; i < l.length; i++) I[b++] = l[i] + a; a += g.n; }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 4)); g.setAttribute('color', new T.BufferAttribute(D, 4, true)); g.setAttribute('aUv', new T.BufferAttribute(V, 2, true)); g.setIndex(new T.BufferAttribute(I, 1)); g.computeBoundingSphere();
-    if (!mesh) { mesh = K.show(new T.Mesh(g, mat)); mesh.name = 'market-jungbu'; mesh.position.set(F.x, F.y, F.z); mesh.scale.set(F.sx, F.sy, F.sz); mesh.castShadow = mesh.receiveShadow = true; } else { mesh.geometry.dispose(); mesh.geometry = g; }
+    if (!mesh) { mesh = K.show(new T.Mesh(g, mat)); mesh.name = 'market-jungbu'; mesh.position.set(F.x, F.y, F.z); mesh.scale.set(F.sx, F.sy, F.sz); mesh.castShadow = mesh.receiveShadow = true; } else { mesh.geometry.dispose(); mesh.geometry = g; mesh.position.y = F.y; }
     mesh.userData.count = { vertices: n, triangles: m / 3, bytes: P.byteLength + D.byteLength + V.byteLength + I.byteLength, stretches: use.length, of: pick.length }; shown = key;
   }
   /** the boards within reading distance in one mesh of their own, made anew every BACK metres of the way */
@@ -75,6 +77,7 @@ export function create(K) {
     signs = list.length ? boards(K, list) : null; old?.dispose();
   }
   return {
+    get on() { return !!fun; },
     near(x, z, out) { if (fun && K.onFoot()) fun.near(x, z, out); },
     step(dt) {
       if (dead) return;
@@ -82,10 +85,22 @@ export function create(K) {
         tick = .4; if (parts) claim(); if (!parts) { if (!loaded()) return; survey(); start(); return; }
         const P = K.G().st.pos; U.night.value = nightOf(); const a = open('jungbu'), b = open('bangsan'); state = `|${a}${b}`; U.on.value = P.z > -30 ? +a : +b;
         // the paving can arrive after the place woke: everything is set on it again once it lies still
-        const now = probe(), same = (u, v) => u.every((h, i) => Math.abs(h - v[i]) < .02); if (was && same(now, was) && !same(now, level)) { level = now; for (const q of stalls) q.y = undefined; for (const p of parts) p.near = p.far = null; for (const q of men.list) q.floor = K.ground(q.x, q.z); shown = ''; at = null; } was = now;
+        const now = probe(), same = (u, v) => u.every((h, i) => Math.abs(h - v[i]) < .02);
+        if (was && same(now, was) && !same(now, level)) {
+          // The packed heights span about 14 m either side of F.y. Move the
+          // origin too, or a street above the fallback can wrap underground.
+          const y = origin(), dy = y - F.y;
+          if (mesh && now.every((h, i) => Math.abs(h - level[i] - dy) < .02)) mesh.position.y += dy;
+          F.y = y; level = now;
+          for (const q of stalls) q.y = undefined;
+          for (const p of parts) p.near = p.far = null;
+          for (const q of men.list) q.floor = K.ground(q.x, q.z);
+          shown = ''; at = null;
+        }
+        was = now;
         show(P.x, P.z); hang(P.x, P.z);
       }
-      if (!men) return; const at = K.G().st.pos.z > -30 ? 'jungbu' : 'bangsan'; men.step(dt, open(at)); fun.step(dt);
+      if (!men) return; const part = K.G().st.pos.z > -30 ? 'jungbu' : 'bangsan'; men.step(dt, open(part)); fun.step(dt);
     },
     dispose() { dead = true; off?.(); off = null; signs?.dispose(); fun?.dispose(); men?.clear(); free?.(); if (mesh) K.drop(mesh); else mat?.dispose(); pic.dispose(); parts = null; mesh = null; },
     get mesh() { return mesh; }, get signs() { return signs?.mesh; }, get stalls() { return stalls; }, get men() { return men; }, get parts() { return parts; }, U,

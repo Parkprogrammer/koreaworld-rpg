@@ -29,6 +29,21 @@ test('station links share the existing hint pages and belong to one directed tri
 });
 
 for (const [place, x, z, u, v, first, second] of [
+  ['Danyang Seolmadong to Maepo market', 111926, 71837, 116568, 59056, '403', '815'],
+  ['Oam village to Hyeondae clinic', 28990, 201043, 40014, 196734, '113', '148'],
+  ['Cheonil pharmacy to Dangdong village', 118766, 232964, 111944, 234680, '3-10', '2-37'],
+  ['Hampyeong machinery depot to Haebo market', -38587, 278824, -33151, 264689, '16', '81'],
+  ['Nam-myeon office to Palbong village', 69677, -5746, 64236, -11297, '150-1', '410'],
+  ['Goesan lodgings to education library', 92471, 84405, 71842, 83816, '242', '401'],
+  ['Dain farm equipment depot to Sangju', 121483, 123278, 104667, 128269, '940', '474'],
+  ['Buan elementary school to Sintaein', -21528, 203978, -8294, 208431, '노교종점 방면', '121'],
+  ['Sintaein to Buan elementary school', -8294, 208431, -21528, 203978, '121', '노교종점 방면'],
+  ['Uiryeong clinic to Gunbuk', 113589, 249185, 121282, 256760, '2-91', '252'],
+  ['Sangju to Daewoong pharmacy', 104667, 128269, 116499, 133542, '481', '72-2'],
+  // The closest rail station is not the one requested here.
+  ['Gangchon to Hongcheon art museum', 57893, -26539, 80341, -14214, '남면2-1', '71'],
+  ['Daegu to Hwawon recreation forest', 142786, 187572, 137539, 199123, '651', '달성2'],
+  ['Nonsan to Jeongsan library', 10112, 150859, -2354, 127989, '702', '204'],
   ['Yeosu Hwangto homestay to Yeosu Expo', 72132, 324370, 68005, 312113, '두문포 방면', '여수엑스포역 방면'],
   ['Hoengseong to the Pyeongjang-ri stone head', 91096, 9287, 91040, 14969, '21', '둔내순환-횡성'],
   ['Pyeongjang-ri to Hoengseong', 91040, 14969, 91096, 9287, '41', '21'],

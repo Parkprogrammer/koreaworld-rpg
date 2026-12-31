@@ -1,6 +1,8 @@
 // chunk-worker 상수 표 단일 출처, 메인(streamer.js)이 워커 init 메시지 `tables`(WORKER_TABLES 순서)로 전달해
 // 워커 번들에서 제외한다. 값,주석은 원래 src/chunk-worker.js 그대로(색은 sRGB, lin()은 선형 변환 v^2.2, 워커와 같은 식).
 // ⚠ GLASS,WALL을 바꾸면 scripts/recolor-hlod.mjs를 다시 실행(원거리 HLOD 외벽색 동기화).
+import fixedBands from '../data/shop-wall-boxes.json' with { type: 'json' };
+import { entryPins } from '../public/lib/shop-entries.js';
 import REAL_SHOPS from '../data/real-shops.json' with { type: 'json' };
 import ANNEXES from '../data/annexes.json' with { type: 'json' };
 import BUKCHON from './bukchon-mask.js';
@@ -9,8 +11,12 @@ import { sharosuFronts } from '../scripts/snu-station/sharosu-fronts.mjs';
 import { gwanakRoadFronts } from '../scripts/snu-station/gwanak-ro-fronts.mjs';
 import { bongcheonRoadFronts } from '../scripts/snu-station/bongcheon-ro-fronts.mjs';
 import { westFronts } from '../scripts/snu-station/west-fronts.mjs';
+import { eastFronts } from '../scripts/snu-station/east-fronts.mjs';
+import { northFronts } from '../scripts/snu-station/north-fronts.mjs';
+import { cornerFronts } from '../scripts/snu-station/corner-fronts.mjs';
 import { nakwonFronts } from '../scripts/jongno/nakwon-fronts.mjs';
 import { avenueFronts } from '../scripts/jongno/avenue-fronts.mjs';
+import { moranFronts } from '../scripts/moran/upper-fronts.mjs';
 const lin = c => c.map(v => v ** 2.2);
 export const GLASS = [[0.62, 0.74, 0.86], [0.55, 0.70, 0.74], [0.50, 0.54, 0.60], [0.78, 0.82, 0.86], [0.42, 0.56, 0.72]];
 export const SIGN = [[0.85, 0.18, 0.16], [0.16, 0.38, 0.78], [0.12, 0.58, 0.32], [0.95, 0.72, 0.10], [0.95, 0.93, 0.86], [0.92, 0.92, 0.92], [0.32, 0.33, 0.36]]; // 주황 → 아이보리,보라 → 짙은 회색(상수만, 절차적 추정): 서울 간판,창 시트는 흰,아이보리,짙은 바탕이 많음, 중성색 1/7 → 3/7, 붉은 계열 2/7 → 1/7(띠,창 시트,돌출 간판이 같은 색을 써 건물 하나가 한 원색으로 덮이던 인상 완화)
@@ -262,6 +268,12 @@ function severanceEntry() {
 }
 
 // 워커 init 순서와 1:1, src/chunk-worker.js의 `[...] = msg.tables` 목록과 같은 순서 유지
+// Narrow glass doors are pinned by directed endpoints. Recreate the Float32
+// metres used by all three chunk codecs once, without rounding every wall.
+const shortDoors = Object.fromEntries(Object.keys(entryPins).map(key => [
+  key.split(',').map(cm => Math.fround(cm / 100)).join(','), 1
+]));
+
 export const WORKER_TABLES = [GLASS, SIGN, WALL, ROOF, ROAD_COL, ROAD_Y, SIDE, CURB, CONC, BARR, TURF, COPING_GLASS, PILOTI_COL, GABLE_COL, TANK_COL, AC_COL, PALETTE, PROFILE, ERA_WALL, BUKCHON, {
   1: dansungEntry(),
   2: { 0: jewelFront(9.02, 4), 1: jewelFront(14.076, 6), 2: jewelFront(8.405, 0) },
@@ -271,6 +283,10 @@ export const WORKER_TABLES = [GLASS, SIGN, WALL, ROOF, ROAD_COL, ROAD_Y, SIDE, C
   ...gwanakRoadFronts,
   ...bongcheonRoadFronts,
   ...westFronts,
+  ...eastFronts,
+  ...northFronts,
+  ...cornerFronts,
   ...nakwonFronts,
   ...avenueFronts,
-}, REAL_SHOPS, ANNEXES]; // scripts/bake-real-shops.mjs, scripts/bake-annexes.mjs
+  ...moranFronts,
+}, REAL_SHOPS, ANNEXES, shortDoors, fixedBands]; // scripts/bake-real-shops.mjs, scripts/bake-annexes.mjs
