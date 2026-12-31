@@ -95,6 +95,9 @@ import { createScenery as phungdokView } from '../public/app-ext/north-phungdok-
 import { homes as phungdokLots } from '../public/app-ext/north-phungdok-plans.js';
 import { gates as phungdokGates } from '../public/app-ext/north-phungdok-walls.js';
 import { pegae } from '../public/app-ext/north-world.js';
+import { lodges } from '../public/app-ext/north-pegae-parcels.js';
+import { createScenery as summitView } from '../public/app-ext/north-pegae-crest.js';
+import { createScenery as descentView } from '../public/app-ext/north-pegae-descent.js';
 import { createScenery as pegaeView } from '../public/app-ext/north-pegae-yard.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
@@ -7000,6 +7003,109 @@ try{
     assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
     console.log('[PASS] Pegaebong, stairs at both wheels and four doors',
       peak,'triangles',total,'bytes',walked,'steps');
+  }
+  // Pegaebong. At the upper landing, approach every lodge on foot.
+  // The crossing below the second flight turns away from the next hut.
+  {
+    const args={T,scene,collider,sites:[{base:pegae}],terrain:world.north.terrain};
+    const {x,z,angle}=pegae,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const top=summitView(args);
+    await top.ready;
+    const yard=scene.getObjectByName('KP Pegaebong upper porches');
+    const {tris,bytes,getReleased}=measure(yard,false,false,true);
+    assert.ok(tris<24000&&bytes<405000);
+    let walks=0;
+    for(const [i,[u,v,a,,d,,off]]of lodges.entries()){
+      const t=(a+(i?0:180))*Math.PI/180,C=Math.cos(t),S=Math.sin(t);
+      for(const offset of [-.46,0,.46]){
+        let last,land=0;
+        for(let j=0;j<=148;j++){
+          let l=off+offset,p=d/2+.73+j*.069;
+          if(i===2&&p>d/2+2.188){
+            l+=p-d/2-2.188;p=d/2+2.188;
+          }
+          const [x,z]=at(u+l*C-p*S,v+l*S+p*C);
+          const step=top.surface.floor(x,z),level=step??surfaceAt(x,z);
+          if(step===undefined)land++;
+          if(land>6)break;
+          assert.ok(Number.isFinite(level)&&(!j||Math.abs(level-last)<.195));
+          assert.ok(!collider.push({x,z},.307,level+.47));
+          walks++;last=level;
+        }
+        assert.ok(land>6);
+      }
+    }
+    top.dispose();top.dispose();
+    assert.equal(getReleased(),2);
+    assert.equal(collider.extra.length,base);
+    assert.ok(walks>475);
+    const media=globalThis.matchMedia,reduce={matches:true};
+    globalThis.matchMedia=()=>reduce;
+    const view=descentView(args),game=globalThis.__game;
+    try{
+      await view.ready;
+      globalThis.__game={weather:{snowLine:()=>1077,mode:'clear'}};
+      const pass=scene.getObjectByName('KP Pegaebong downhill');
+      const pos={x,z};
+      assert.ok(!pass.visible);
+      view.watch({k:'bare'},12);view.frame(0,pos);
+      assert.ok(pass.isInstancedMesh&&pass.visible&&pass.count>0);
+      const g=pass.geometry,m=pass.morphTexture;
+      const n=pass.instanceMatrix.count,mat=new T.Matrix4();
+      const buf=[g.index,...Object.values(g.attributes),pass.instanceMatrix];
+      assert.equal(g.morphAttributes.position.length,2);
+      const size=buf.reduce((n,a)=>n+a.array.byteLength,0)+m.image.data.byteLength+
+        g.attributes.position.count*32;
+      assert.ok(n*g.index.count/3<18500&&size<190000);
+      for(const attr of g.morphAttributes.position){
+        assert.ok(attr.array.every(Number.isFinite));
+      }
+      // Positions outside pass.count belong to culled visitors.
+      const active=()=>[
+        pass.count,pass.instanceMatrix.array.slice(0,pass.count*16),
+        m.image.data.slice(0,pass.count*m.image.width)
+      ];
+      const resting=active();
+      view.frame(433,pos);
+      assert.deepEqual(active(),resting);
+      pass.getMatrixAt(0,mat);
+      const u=mat.elements[12],v=mat.elements[14];
+      const [px,pz]=at(u,v);
+      view.frame(550,{x:px,z:pz});
+      for(let j=0;j<pass.count;j++){
+        pass.getMatrixAt(j,mat);
+        assert.ok(Math.hypot(u-mat.elements[12],v-mat.elements[14])>1.79);
+      }
+      view.frame(650,pos);
+      assert.deepEqual(active(),resting);
+      reduce.matches=false;
+      view.frame(800,pos);view.frame(900,pos);
+      assert.notDeepEqual(active(),resting);
+      for(let j=0;j<369;j++){
+        [pos.x,pos.z]=at(-715+1.94*j,-34-j*.124);
+        view.frame(1000+j*250,pos);
+        assert.ok(pass.visible&&pass.count>0&&pass.count<=n);
+        for(let i=0;i<pass.count;i++){
+          pass.getMatrixAt(i,mat);
+          assert.ok(Math.abs(mat.determinant()-1)<1e-5);
+          assert.ok(mat.elements[12]<-31&&mat.elements[12]>-740);
+        }
+      }
+      assert.ok(m.image.data.every(Number.isFinite));
+      const released=new Set([pass,g,pass.material,m]);
+      for(const resource of released)resource.addEventListener('dispose',()=>released.delete(resource));
+      view.watch({k:'summer'},12);view.frame(96000,pos);
+      assert.ok(!pass.visible&&!pass.count);
+      view.dispose();view.dispose();
+      assert.equal(released.size,0);
+      console.log('[PASS] Pegaebong, five porches and downhill',walks,'steps',tris+n*g.index.count/3,'triangles',size+bytes,'bytes');
+    }finally{
+      view.dispose();
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+      if(game===undefined)delete globalThis.__game;else globalThis.__game=game;
+    }
+    assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.

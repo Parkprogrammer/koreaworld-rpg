@@ -27,7 +27,7 @@ function lamp(k){
     lantern(k,1.161*s);
   }
 }
-function seat(k){
+export function seat(k){
   for(const j of [-1,1]){
     const x=.794*j;
     for(const s of [-1,1]){

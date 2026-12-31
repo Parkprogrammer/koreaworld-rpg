@@ -1654,6 +1654,15 @@ The [village label](https://www.openstreetmap.org/node/11724194572) and the [roa
 
 The mapped double chairlift and downhill run locate the older Pegaebong slope west of the town. Sentinel-2 L2A scenes from 18 September 2025 and 1 May 2026 show the opening in the woods. The 10 m pixels cannot locate towers or doors. The linked panoramas and winter pictures informed the hanging frames, paired seats, clothing and netting. Map outlines and roof tags guided the three lower buildings. Their façades, stairways, signboards, clock, ticket office, equipment storage and rental counter are reconstructions. Cable height, tower and chair spacing, speed and service hours are game estimates. No photograph or satellite image is bundled with the game.
 
+<a id="pegaebong-upper"></a>
+#### 베개봉 정상과 활강 / Pegaebong ridge and downhill run
+
+- [겨울 사진 9쪽](https://www.bannedthought.net/Korea-DPRK/PictorialKorea/2020/PK2020-01-OCR.pdf#page=9)에서 겹친 초록 지붕, 비탈 쪽으로 난 지붕창과 철골 지주의 X자 버팀대를 보았다. [이 건물](https://www.openstreetmap.org/way/226371157)이 사진 속 산장이라고 추정했다.
+- [삼지연의 스키장 사진](https://chosonsinbo.com/2024/01/18-163/)을 참고해 고글, 여러 색의 옷 조각, 무릎 아래 형광색과 회전할 때 바깥 스키가 눈을 밀어내는 모습을 그렸다. 인물의 생김새를 본뜨거나 사진을 게임에 넣지 않았다.
+- 나머지 건물은 지도에 표시된 네 곳의 윤곽을 따랐다. [232405446](https://www.openstreetmap.org/way/232405446), [232405448](https://www.openstreetmap.org/way/232405448), [232405449](https://www.openstreetmap.org/way/232405449), [232405450](https://www.openstreetmap.org/way/232405450). 건물의 용도, 문과 창문, 돌벽, 층계 및 울타리는 게임 지형에 맞춰 추정했다.
+
+The [mapped run](https://www.openstreetmap.org/way/202491785) gives a centre line. The two lanes, pace and visitors are invented. Gravity, drag and braking shape the speed along the sampled terrain. Visitors lean into bends, flex their knees and raise snow from the loaded edge. They appear only when the chairlift is in service. The green gable is a tentative match to the winter photograph. Roofs and porches on the other four footprints are estimates.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
