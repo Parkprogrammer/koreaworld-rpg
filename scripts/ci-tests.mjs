@@ -904,6 +904,7 @@ const owners = [
   [/^public\/metro\/metro-(?:hall|path)\.js$/, ['metro-entrance-turns']],
   [/^public\/nav\/nav\.js$/, ['nav', 'nav-routes', 'nav-crosswalk', 'module-versions']],
   [/^public\/metro\/metro-signs\.js$/, ['metro-sign-rest']],
+  [/^(?:src\/(?:frame-block|main)\.js|scripts\/vite-(?:three-lean|glsl-minify)\.mjs)$/, ['frame-block', 'shader-shelf']],
   [/^public\/ui\/read-target\.js$/, ['read-target', 'stripped-three-calls']],          // stills read a frame later on WebGL2
   [/^(?:public\/lib\/geometry-rest\.js|src\/spent\.js|scripts\/vite-three-lean\.mjs)$/, ['geometry-rest', 'webgpu-memory']],
   [/^scripts\/(?:three-plain-rows|vite-three-lean|vite-webgpu)\.mjs$/, ['three-plain-rows', 'geometry-rest', 'webgpu-memory']],
