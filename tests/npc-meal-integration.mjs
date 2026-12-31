@@ -147,6 +147,35 @@ try {
   hour=12.9; finishTalk(both);
   assert.ok(both.every(a=>!a.st?.sharedMeal),'recheck plan after conversation ends');
   assert.deepEqual(saved().homes.friends,[]);
+  // A neighbour tells someone else first. Their friend hears about it
+  // after a few days apart. The quarrel is real but not a shared outing.
+  warm(); both=meal();
+  for (let i=0;i<56;i++) advance(both,.25);
+  const bond = () => saved().bonds.find(([k])=>k.includes('102'))[1];
+  const link = () => JSON.parse(records.get('seoulworld-rpg.street-pairs.v1')).rows
+    .find(([a,b])=>a==='census:101' && b==='census:102')[3];
+  const newsDay=bond().day+2, prior=link();
+  load(5); both=pair(); both[1]=pair(103)[1];
+  if (!((both[0].hs0 ^ both[1].hs0 ^ newsDay)&3)) both[1].hs0++;
+  globalThis.__game.econ={streetChange:()=>({price:1,jobs:1,sales:1})};
+  begin(both); finishTalk(both); delete globalThis.__game.econ;
+  for (const gap of [2.2,1.1]) {
+    load(6); both=pair(101,true,gap); begin(both); finishTalk(both);
+    assert.ok(bond().conflict && !both[0]._cp,'neither the quarrel nor a same-day retry starts a walk');
+    assert.deepEqual(link(),prior,'no renewal until they make up');
+  }
+  load(7); both=pair(101,true);
+  both[1].activity='cafe_break'; both[1].npc.plan=[[11,13,'cafe_break']];
+  begin(both);
+  assert.ok(sim.so.say.some(q=>q.s.includes('미안')),'make up before asking about a different activity');
+  both[1].talkT=1; advance(both,.1);
+  assert.ok(bond().conflict,'interrupted apology leaves the dispute open');
+  load(7); both=pair(101,true); begin(both); finishTalk(both);
+  assert.ok(!bond().conflict && both[0]._cp===both[1],'only the completed apology allows the walk');
+  assert.ok(link()[0]>prior[0]);
+  load(8); both=pair(101,true); sim.tick([],151); sim.tick(both,.6);
+  assert.ok(both[0]._cp===both[1] && !sim.so.say.length,'friends can walk directly again');
+
   console.log('npc meal integration: real create().tick, 14s, restored awards, walk and household milestones, seven interruptions, two schedule guards');
 } finally {
   sim?.dispose(); setGameDay(null,true);

@@ -658,6 +658,10 @@ export function create(capBuf, o = {}) {
   const meetings = [];
   const meals = createSharedMeals();
   let stories;
+  const localStories = () => stories ||= streetStories(o,() => P,dongOf);
+  function unresolved(a,b) {
+    return !nsOn && channel === null && o.cam && o.toLL && localStories().hasConflict(a,b,kstDay(localTime()));
+  }
   // A short-lived follow-up belongs to this pair, never their display names or actor objects.
   const recent = new Map();
   // Only the local world persists. A network visit has a separate session
@@ -791,7 +795,7 @@ export function create(capBuf, o = {}) {
     if (!kind) return past;
     if (!history) { history = local = ledger; saved = preview = undefined; }
     const topic = kind === 'talk' && pair.k === 'nb' ? pair.topic : undefined;
-    const personal = kind === 'talk' && pair.k === 'nb' && pair.personal && onBreak(pair.a,0,pair.sa) && onBreak(pair.b,0,pair.sb);
+    const personal = kind === 'talk' && pair.k === 'nb' && !pair.conflict && pair.personal && onBreak(pair.a,0,pair.sa) && onBreak(pair.b,0,pair.sb);
     const added = history.record(ua,ub,now,p,kind,topic,personal);
     if (added && kind === 'talk') {
       pair.complete = true;
@@ -881,12 +885,12 @@ export function create(capBuf, o = {}) {
     // All meals share lunch_local. Use the same lunch window as npc-story.
     const subject = second.activity === 'lunch_local' && (hour < 10 || hour >= 16) ? 'meal' : second.activity;
     const during = m.personal && k === 'nb' && !again && (previous == null || hello && previous !== L.c.length) &&
-      first.activity !== second.activity && inPlan(second,duration,hour) && L['during_' + subject];
+      first.activity !== second.activity && inPlan(second,duration,hour) && !unresolved(m.ua,m.ub) && L['during_' + subject];
     m.first = first;
     // Keep a promised reply or an activity-specific exchange ahead of local news.
     if (!follow && !during && !nsOn && channel === null && k !== 'sch' && o.cam && o.toLL) {
       const picnic = m.personal && inPlan(a,duration+15) && inPlan(b,duration+15);
-      m.story = (stories ||= streetStories(o,() => P,dongOf)).prepare(first,second,kstDay(localTime()),k,picnic);
+      m.story = localStories().prepare(first,second,kstDay(localTime()),k,picnic);
     }
     // A local story takes the place of the question and answer. Only
     // remember a family or neighbour topic the pair actually discussed.
@@ -955,6 +959,9 @@ export function create(capBuf, o = {}) {
       recent.set(m.key, {speaker:m.first.npc.uuid, topic:m.topic, until:so.t + 600});
     }
     m.story?.complete();
+    // The quarrel counts as a conversation, not a closer friendship.
+    // Allow companionship again only after a completed reconciliation.
+    m.conflict = (m.story || m.k === 'nb') && unresolved(m.ua,m.ub);
     o.shareNews?.(m.na,m.nb);
     m.past = pairHistory(m,'talk');
   }
@@ -994,7 +1001,7 @@ export function create(capBuf, o = {}) {
         const past = m.past;
         const eating = !m.c && m.story?.action === 'meal' && onBreak(a,15) && onBreak(b,15) &&
           meals.start(a,b,m.story.mealDone);
-        if (!eating && !m.c && (m.complete || past)) leaveTogether(m,past,m.close);
+        if (!eating && !m.c && !m.conflict && (m.complete || past)) leaveTogether(m,past,m.close);
       }
       if (m.cards && !m.complete) for (const [card,name] of m.cards) if (--card[name] === 0) delete card[name];
     }
@@ -1171,7 +1178,7 @@ export function create(capBuf, o = {}) {
         }
         // Close friends already walking side by side can keep moving.
         // After a week apart, stop for a proper exchange first.
-        if (bond === 'friend' && d <= 1.8 && samePath(a,b) && clearPath(a,b,d) &&
+        if (bond === 'friend' && d <= 1.8 && samePath(a,b) && clearPath(a,b,d) && !unresolved(u,v) &&
             leaveTogether({a,b,moving:true,learned:!k,topic:book.recall(u,v,now,p)?.topic},null,true)) {
           a._mt = b._mt = so.t;
           so.cd.set(key,so.t + (J.cool || 150));
