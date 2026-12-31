@@ -2,6 +2,7 @@ import { element as el, select } from '../directory-controls.js';
 import { libraryAreas } from '../reading-areas.js';
 import { localReader } from './readers.js';
 import { chapters } from './editions.js';
+import { TURN_LIMIT } from './signatures.js';
 import { pressOrder } from './press.js';
 import { cutout } from './cutouts.js';
 
@@ -84,6 +85,49 @@ export function studio({ panel,journal,en,area,page,action,leave,choose,names,sa
     else action(panel,en ? 'Close collection' : '문고 닫기',catalogue);
   }
 
+  function replay(mode,job,log,move) {
+    const {turns,firstMiss,minimum} = job.review(log);
+    const stack = sheets => sheets.map(face).join(', ');
+    function show(i) {
+      page(en ? 'Binding replay' : '제본 복기',region);
+      action(panel,en ? 'Back to book' : '책으로 돌아가기',()=>desk(mode));
+      const picker = select(panel,turns.map((step,j)=>[String(j),
+        (j+1) + ' / ' + turns.length + (en ? '   Turn top ' + step.depth : '   위에서 ' + step.depth + '장')]));
+      picker.setAttribute('aria-label',en ? 'Turn number' : '뒤집기 순서');
+      picker.value = String(i);
+      picker.onchange = ()=>show(Number(picker.value));
+      const bar = el('div',panel,null,'relay-footer');
+      action(bar,en ? 'Previous' : '이전',()=>show(i-1)).disabled = i===0;
+      action(bar,en ? 'Next' : '다음',()=>show(i+1)).disabled = i===turns.length-1;
+      const before = log.slice(0,i);
+      const {remaining,extra} = turns[i];
+      const record = el('article',panel);
+      el('strong',record,en ? 'Before' : '뒤집기 전');
+      el('div',record,stack(job.inspect(before).sheets));
+      el('strong',record,en ? 'After' : '뒤집은 뒤');
+      el('div',record,stack(job.inspect(log.slice(0,i+1)).sheets));
+      el('small',record,(en ? 'Fewest turns left ' : '남은 최소 횟수 ') + number(remaining));
+      if (extra) {
+        const hint = job.hint(before);
+        const box = el('article',panel);
+        el('strong',box,en ? 'Save ' + number(extra) + ' by turning the top ' + hint.depth + '.' :
+          '위에서 ' + hint.depth + '장을 뒤집으면 ' + number(extra) + ' 줄어듭니다.');
+        el('div',box,stack(hint.preview));
+      } else el('p',panel,en ? 'This move kept a shortest finish possible.' :
+        '이 단계에서는 남은 뒤집기 횟수를 최소로 유지했습니다.');
+      if (firstMiss<0) return;
+      if (firstMiss!==i)
+        action(panel,en ? 'Find first extra turn' : '최단 순서에서 벗어난 첫 단계',()=>show(firstMiss));
+      else {
+        el('p',panel,en ? 'Keep the first ' + number(i) + ' and try to finish in ' + number(minimum) +
+          ' total. Your best record stays saved.' :
+          '앞선 ' + number(i) + '를 유지하고 총 ' + number(minimum) + '에 도전하세요. 최고 기록은 남습니다.');
+        action(panel,en ? 'Retry from this turn' : '여기부터 다시 도전',()=>move('retry'),'relay-main');
+      }
+    }
+    show(firstMiss<0 ? 0 : firstMiss);
+  }
+
   function desk(mode,showHint=false) {
     const job = pressOrder(region,mode);
     const {log,best} = journal.binding(region,mode);
@@ -105,14 +149,22 @@ export function studio({ panel,journal,en,area,page,action,leave,choose,names,sa
         (en ? 'Try for ' : '최소 횟수 ') + number(target));
       if (finished(region)===4)
         action(panel,en ? 'Read the district collection' : '권역 문고 읽기',()=>volume(0),'relay-main');
+      action(panel,en ? 'Review turns' : '뒤집기 복기',()=>replay(mode,job,log,move));
       action(panel,en ? 'Try again' : '다시 도전',()=>move('reset'));
       return;
     }
     el('p',panel,en ? 'Put 1 at the top and the largest number at the bottom, all fronts showing. Choose a sheet to turn it and every sheet above it over together. Their order also reverses.' :
       '맨 위부터 1번, 2번 순서로 모두 앞면이 보이게 놓으세요. 한 장을 고르면 그 장부터 맨 위까지 통째로 뒤집혀 순서와 앞뒷면이 함께 바뀝니다.');
-    const status = el('div',panel,number(log.length) + ' / 32');
+    const status = el('div',panel,number(log.length) + ' / ' + TURN_LIMIT);
     el('small',status,(en ? 'Correct from the bottom ' : '아래부터 맞춘 장수 ') + fixed + ' / ' + job.size);
-    const hint = showHint && job.hint(log);
+    const undo = (showHint || log.length===TURN_LIMIT) && job.review(log).undo;
+    if (undo) {
+      const box = el('article',panel);
+      el('strong',box,en ? 'Undo at least ' + number(undo) + ' to finish within the limit.' :
+        '제한 안에 끝내려면 최소 ' + number(undo) + ' 되돌려야 합니다.');
+      action(box,en ? 'Undo ' + number(undo) : number(undo) + ' 되돌리기',()=>move('recover'));
+    }
+    const hint = showHint && !undo && job.hint(log);
     if (hint) {
       const box = el('article',panel);
       el('strong',box,en ? 'Turn the top ' + hint.depth + '. Finish in ' + number(hint.remaining) + '.' :
@@ -123,14 +175,13 @@ export function studio({ panel,journal,en,area,page,action,leave,choose,names,sa
     for (const [index,n] of sheets.entries()) {
       const depth = index+1;
       const sheet = action(stack,'',()=>move(depth),'press-sheet');
-      sheet.disabled = log.length===32;
+      sheet.disabled = log.length===TURN_LIMIT;
       if (n<0) sheet.classList.add('press-back');
       if (hint && depth<=hint.depth) sheet.classList.add('press-lift');
       el('span',sheet,face(n));
       el('span',sheet,en ? 'Turn top ' + depth : '위에서 ' + depth + '장 뒤집기');
     }
-    if (log.length===32) el('p',panel,en ? 'No turns left. Undo or reset this stack.' : '횟수를 다 썼어요. 되돌리거나 처음부터 풀어 보세요.');
-    else action(panel,showHint ? (en ? 'Hide hint' : '힌트 닫기') : (en ? 'Hint' : '힌트'),()=>desk(mode,!showHint));
+    if (log.length<TURN_LIMIT) action(panel,showHint ? (en ? 'Hide hint' : '힌트 닫기') : (en ? 'Hint' : '힌트'),()=>desk(mode,!showHint));
     if (log) {
       action(panel,en ? 'Undo turn' : '한 번 되돌리기',()=>move('undo'));
       action(panel,en ? 'Reset stack' : '처음부터 정렬',()=>move('reset'));

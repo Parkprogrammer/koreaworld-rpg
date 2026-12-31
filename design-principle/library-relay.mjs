@@ -108,14 +108,23 @@ export async function run({ page, side, url, capture }) {
     }
     await shot('binding');
     if (side === 'after') {
+      const sheet = dialog.locator('.press-sheet').first();
+      await sheet.click();
+      await sheet.click();
       for (let i=0;i<4;i++) {
-        if (i) await button('힌트','Hint').click();
+        await button('힌트','Hint').click();
         await dialog.locator('.press-lift').last().click();
       }
       await dialog.locator('.press-cover').waitFor();
     }
     await shot('bound');
     if (side === 'after') {
+      await button('뒤집기 복기','Review turns').click();
+      await button('여기부터 다시 도전','Retry from this turn').waitFor();
+    }
+    await shot('binding-review');
+    if (side === 'after') {
+      await button('책으로 돌아가기','Back to book').click();
       await button('독자 엽서첩','Readers’ postcards').click();
       await button('그림 복원하기','Restore picture').waitFor();
     }

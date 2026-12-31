@@ -65,4 +65,47 @@ for (const raw of [null, 'null', '{', '42', '[]', '{"libraryRelay":{"v":2}}']) {
   assert.equal(open().save(region,route,startRun()),false);
   assert.equal(disk.raw,raw);
 }
+
+// A different tab can open before the first delivery and later write a
+// whole city snapshot. Exercise the actual three city write paths with
+// a completed book and a half-inked postcard on disk.
+{
+  const memory = new Map();
+  globalThis.localStorage = {
+    getItem:k=>memory.get(k) ?? null,
+    setItem:(k,v)=>memory.set(k,v)
+  };
+  globalThis.document = {
+    createElement:()=>({ style:{}, classList:{add(){},contains(){return false;}}, dataset:{}, setAttribute(){} }),
+    head:{ appendChild(){} }, body:{ appendChild(){} }
+  };
+  const { createCityDiscovery } = await import('../public/journey/city-discovery.js');
+  const { encode } = await import('../public/journey/save-code.js');
+  const { pressOrder } = await import('../public/journey/library-relay/press.js');
+  const city = ()=>createCityDiscovery({toXZ:(lat,lon)=>[lon*8e4,lat*1e5], G:{}});
+  const older = [city(),city(),city()];
+  const courier = cityJournal(city().core.saved,localStorage);
+  assert.ok(courier.save(region,route,startRun()));
+  finish(courier,[[0,3],[1,4],[2,8],[0,0]]);
+  const job = pressOrder(region,route.mode);
+  let hint;
+  while ((hint=job.hint(courier.binding(region,route.mode).log)))
+    assert.ok(courier.bind(region,route.mode,hint.depth));
+  assert.ok(courier.stamp(region,0,'1'+'?'.repeat(35)));
+  const read = ()=>JSON.parse(localStorage.getItem(key));
+  const saved = read().libraryRelay;
+  const baseline = localStorage.getItem(key);
+  older[0].recordRailRide(12);
+  assert.equal(read().railKm.km,12);
+  assert.deepEqual(read().libraryRelay,saved);
+  localStorage.setItem(key,baseline);
+  assert.ok(older[1].stampMarketCalendar('market/test',1));
+  assert.equal(read().marketPassport['market/test'],1);
+  assert.deepEqual(read().libraryRelay,saved);
+  localStorage.setItem(key,baseline);
+  const code = await encode({cities:{'대전':123}},{compress:false});
+  assert.ok((await older[2].importCode(code,'merge')).ok);
+  assert.deepEqual(read().libraryRelay,saved);
+  assert.equal(read().cities[region],123);
+}
 console.log('City save, exhibit recovery and cross-tab checks passed');

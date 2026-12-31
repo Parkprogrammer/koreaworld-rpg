@@ -43,6 +43,8 @@ function distances(size) {
   return table;
 }
 
+export const TURN_LIMIT = 32;
+
 export function pressJob(pattern) {
   if (typeof pattern !== 'string' || !/^[1-6]{3,12}$/.test(pattern)) return null;
   const size = Math.max(...pattern);
@@ -55,7 +57,7 @@ export function pressJob(pattern) {
   const start = follow(target,pattern);
   if (start === target) return null;
   function replay(log) {
-    if (typeof log !== 'string' || log.length > 32 || /[^1-6]/.test(log)) return null;
+    if (typeof log !== 'string' || log.length > TURN_LIMIT || /[^1-6]/.test(log)) return null;
     let stack = start;
     for (const depth of log) {
       if (Number(depth)>size || stack === target) return null;
@@ -72,6 +74,28 @@ export function pressJob(pattern) {
       let fixed = 0;
       while (fixed < size && sheets[size-1-fixed] === size-fixed) fixed++;
       return { sheets, fixed, done:stack===target };
+    },
+    // Score the actual choices, including ties between different shortest
+    // paths. Undo only as far as needed to finish within the remaining turns.
+    review(log) {
+      const end = replay(log);
+      if (end == null) return null;
+      const table = distances(size);
+      let stack = start, keep = 0;
+      const turns = [];
+      for (const [i,depth] of Array.from(log,Number).entries()) {
+        const next = turn(stack,depth);
+        const remaining = table.get(next);
+        const extra = 1 + remaining - table.get(stack);
+        if (i + 1 + remaining <= TURN_LIMIT) keep = i + 1;
+        turns.push({ depth, remaining, extra });
+        stack = next;
+      }
+      return {
+        turns, minimum:table.get(start), remaining:table.get(end),
+        firstMiss:turns.findIndex(t=>t.extra>0),
+        undo:log.length-keep
+      };
     },
     hint(log) {
       const stack = replay(log);

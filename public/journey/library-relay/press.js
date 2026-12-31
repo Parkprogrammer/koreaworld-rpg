@@ -37,6 +37,14 @@ export function pressRecord(job,row) {
 
 export function pressChange(job,row,move) {
   const {log,best} = pressRecord(job,row);
+  if (move==='recover') {
+    const {undo} = job.review(log);
+    return undo ? { log:log.slice(0,-undo), best } : null;
+  }
+  if (move==='retry' && job.inspect(log).done) {
+    const {firstMiss} = job.review(log);
+    return firstMiss<0 ? null : { log:log.slice(0,firstMiss), best };
+  }
   if (move==='reset') return log ? { log:'',best } : null;
   if (move==='undo')
     return log && !job.inspect(log).done ? { log:log.slice(0,-1),best } : null;

@@ -158,7 +158,9 @@ export function album({panel,journal,en,page,action,leave,saveFailed,fromMail,bi
         } else {
           for (const mark of step.forced) cells[mark.index].classList.add('ink-focus');
           el('p',help,text(lineName(step)+'에 가능한 배치 '+step.possible+'개에서 모두 같은 칸입니다.',
-            lineName(step)+' has '+step.possible+' possible arrangements. The highlighted squares agree in all of them.'));
+            lineName(step)+(step.possible===1
+              ? ' has only one possible arrangement. Use it to fill the highlighted squares.'
+              : ' has '+step.possible+' possible arrangements. The highlighted squares agree in all of them.')));
         }
         const use = action(help,text('단서 적용','Apply clue'),()=>store(puzzle.apply(board)));
         use.scrollIntoView({block:'nearest'});

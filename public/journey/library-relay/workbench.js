@@ -107,8 +107,8 @@ export function workshop({ route, start, guided, letters, panel, en, label, metr
   function draw() {
     page(en ? 'Plan your delivery' : '운송 경로 연습');
     const { state,complete,steps:n,minimum,fewestVisits } = draft.summary();
-    el('small',panel,en ? 'Practice only. Apply a finished plan to guide real handoffs. Unused drafts disappear on exit.' :
-      '연습은 실적에 포함되지 않습니다. 완성한 계획을 적용하면 실제 운송을 안내합니다. 적용하지 않고 나가면 연습이 사라집니다.');
+    el('small',panel,en ? 'Practice only. Apply a finished plan to guide in-game handoffs. Unused drafts disappear on exit.' :
+      '연습은 실적에 포함되지 않습니다. 완성한 계획을 적용하면 게임 속 운송을 안내합니다. 적용하지 않고 나가면 연습이 사라집니다.');
     itinerary(panel,route,state,en,label);
     const order = state.log.map(([at])=>at+1);
     el('strong',panel,order.join(' → ') || name(0));

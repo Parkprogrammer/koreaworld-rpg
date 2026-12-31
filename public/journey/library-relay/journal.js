@@ -114,6 +114,13 @@ function needsNewReader(entry) {
   ));
 }
 
+// A newer client can add shows or attach notes to a book without
+// changing the save version. Carry these fields through without making
+// them playable here. Never spread a broken string or list as a map.
+function fields(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
 // read returns parsed JSON, or null for an empty slot. Both callbacks are
 // synchronous. The old slot remains usable when storage is full or unavailable.
 export function createJournal(read, write) {
@@ -164,7 +171,7 @@ export function createJournal(read, write) {
         }
         if (data.bindings != null) {
           if (data.bindings.v !== 1) blocked = true;
-          else bindings = data.bindings.books ?? {};
+          else bindings = fields(data.bindings.books);
         }
         editions = restoreEditions(data.editions, records.map(r=>r.result));
       }
@@ -184,11 +191,14 @@ export function createJournal(read, write) {
       if (JSON.stringify(current) !== expected) return false;
       const data = {
         ...current, v: 1, revision: revision + 1,
-        stages: nextStages, editions: nextEditions, active: encode(trip), records: nextRecords.map(encode)
+        stages: { ...fields(current?.stages), ...nextStages }, editions: nextEditions,
+        active: encode(trip), records: nextRecords.map(encode)
       };
-      if (Object.keys(nextBindings).length) data.bindings = { v:1, books:nextBindings };
-      if (Object.keys(nextCards).length) data.cards = {v:1,boards:nextCards};
-      if (Object.keys(nextManifests).length) data.mail = {v:1,drafts:nextManifests};
+      if (Object.keys(nextBindings).length) data.bindings = { ...current?.bindings, v:1, books:nextBindings };
+      if (Object.keys(nextCards).length) data.cards = {
+        ...current?.cards, v:1, boards:{ ...fields(current?.cards?.boards), ...nextCards }
+      };
+      if (Object.keys(nextManifests).length) data.mail = { ...current?.mail, v:1, drafts:nextManifests };
       const text = JSON.stringify(data);
       if (write(JSON.parse(text), expected) === false) return false;
       expected = text;
@@ -252,7 +262,9 @@ export function createJournal(read, write) {
       const next = pressChange(job,bindings[region]?.[mode],move);
       if (!next) return false;
       return commit(active,records,{nextBindings:{
-        ...bindings, [region]:{ ...bindings[region], [mode]:next }
+        ...bindings, [region]:{
+          ...fields(bindings[region]), [mode]:{ ...fields(bindings[region]?.[mode]), ...next }
+        }
       }});
     },
     stage(id) {

@@ -235,6 +235,30 @@ try {
     await click(control('책 펼치기','Open book'));
     await click(control('다시 도전','Try again'));
     assert.equal(await sheets.count(),3);
+    // A second, slower binding should leave the best edition in place.
+    // Start with a correct turn, undo it by flipping again, then finish.
+    await click(sheets.first());
+    await click(sheets.first());
+    for (let i=0;i<4;i++) {
+      await click(control('힌트','Hint'));
+      await click(panel.locator('.press-lift').last());
+    }
+    const book = async () => (await journal()).bindings.books['대전'].exchange;
+    const slow = await book();
+    assert.equal(slow.log.length,6);
+    assert.equal(slow.best.length,4);
+    await click(control('뒤집기 복기','Review turns'));
+    const turn = panel.locator('select');
+    assert.equal(await turn.inputValue(),'1');
+    await checkLayout();
+    await click(control('이전','Previous'));
+    assert.equal(await turn.inputValue(),'0');
+    await click(control('최단 순서에서 벗어난 첫 단계','Find first extra turn'));
+    assert.deepEqual(await book(),slow);
+    await click(control('여기부터 다시 도전','Retry from this turn'));
+    assert.equal((await book()).log,'1');
+    assert.equal((await book()).best,slow.best);
+    await checkLayout();
     await click(control('공방 책장','Studio catalogue'));
     await click(control('공방 나가기','Leave studio'));
     const snapshot = await journal();

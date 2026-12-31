@@ -112,6 +112,21 @@ for (const prefix of ['11','','22']) {
 slot.bindings.books[region][mode].log = '666';
 assert.equal(open().binding(region,mode).log,'');
 assert.equal(open().binding(region,mode).best.length,4);
+// An older tab may not know a new show or a studio annotation. Replaying
+// a familiar puzzle must not erase those fields from the shared journal.
+slot.stages = { sky:'123', lantern:'456' };
+slot.bindings.index = { district:region };
+slot.bindings.books[region][mode].notes = ['page 2'];
+book = open();
+assert.equal(book.stage('lantern'),undefined);
+assert.ok(book.bind(region,mode,1));
+assert.deepEqual(slot.stages,{ sky:'123', lantern:'456' });
+assert.ok(open().turn('sky','321'));
+assert.deepEqual(slot.stages,{ sky:'321', lantern:'456' });
+assert.deepEqual(slot.bindings.index,{ district:region });
+assert.deepEqual(slot.bindings.books[region][mode].notes,['page 2']);
+assert.equal(open().binding(region,mode).log,'1');
+assert.equal(open().binding(region,mode).best.length,4);
 slot.bindings.v = 2;
 assert.equal(open().bind(region,mode,1),false);
 assert.equal(slot.bindings.v,2);
