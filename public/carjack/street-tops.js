@@ -36,9 +36,9 @@ function parts(b) {
   if (!tops) profiles.set(b, tops = topsOf(b));
   return tops;
 }
-export function footing(x, z, limit) {
+export function footing(b, x, z, limit) {
   let best = -Infinity;
-  for (const c of parts(this)) {
+  for (const c of parts(b)) {
     const y = c.y + c.h; if (y > limit || y <= best) continue;
     const dx = x - c.x, dz = z - c.z, u = sin(c.yaw), v = cos(c.yaw);
     if (abs(dx * u + dz * v) <= c.hl && abs(dz * u - dx * v) <= c.hw) best = y;

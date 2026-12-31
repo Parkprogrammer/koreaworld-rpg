@@ -1719,9 +1719,9 @@ export class ChunkCollider {
         if (underground && b0.bx == null && b0.rt == null) continue;
         // Only the first list (extra) uses low for raised landmark details.
         if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r) continue;
-        // A walking foot clears a small step. Keep the old body probe for buildings
-        // and composite seats whose back rises above the actual supporting surface.
-        const probe = li < k0 && !b0.footing ? stepY : y;
+        // A foot clears a low box. A landmark stair can span two risers
+        // within the body radius, and a backrest rises above its seat.
+        const probe = li < k0 && !b0._landmark && !b0.walkableRoof && !this.streetTops?.THINGS[b0.kind] ? stepY : y;
         if (probe > b0.top || !li && y < (b0.low ?? -Infinity) || b0.ledge || b0.bx !== undefined && y < (b0.rt ?? b0.top - 3) || probe > slopeTop(b0, p.x, p.z)) continue;
         // A descending pilot can land on a roof from above. Raised signs,
         // bridge rails and walls without a roof still use the height at contact.
@@ -1764,7 +1764,10 @@ export class ChunkCollider {
   standable(b, ground) {
     if (b.walkableRoof != null) return b.walkableRoof;
     const h = b.top - (b.low ?? ground);
-    return !b.name && !b.in && !b.ledge && !b.ridge && h > 0 && h <= 3.5 && (b.x1 - b.x0) * (b.z1 - b.z0) <= 100;
+    // A low landmark outline is often the skirt around several separate
+    // treads. Leave that half metre to the authored stairs and ramps.
+    return !b.name && !b.in && !b.ledge && !b.ridge && h > (b._landmark ? .5 : 0) && h <= 3.5
+      && (b.x1 - b.x0) * (b.z1 - b.z0) <= 100;
   }
   footingAt(p, ground, limit) {
     const { x, z } = p;
@@ -1775,7 +1778,10 @@ export class ChunkCollider {
       for (const b of list) {
         if (b.top <= best || b.hydrant && this.hydrantsDown?.has(b.hydrant)) continue;
         // Fountain rims can overhang the collision outline of the basin.
-        if (b.footing) { best = Mx(best, b.footing(x, z, limit)); continue; }
+        if (i && this.streetTops?.THINGS[b.kind]) {
+          best = Mx(best, this.streetTops.footing(b, x, z, limit));
+          continue;
+        }
         if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1 || b.top > limit || b.walkableRoof === false || b.ridge || b.in || b.ledge) continue;
         if (!i && !this.standable(b, ground)) continue;
         if (pointInPoly(x, z, b.pts)) best = b.top;

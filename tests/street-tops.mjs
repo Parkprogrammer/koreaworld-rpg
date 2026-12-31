@@ -54,8 +54,8 @@ function world(...boxes) {
   w.all[0] = { ...prop, top: 2.5 }; w.all._v++;
   assert.deepEqual(w.things.look(), [], 'out of reach');
   const rim = box('plaza-fountain-round');
-  assert.equal(footing.call(rim, 0, 0, 1), -Infinity, 'no standing on the water');
-  near(footing.call(rim, 0, 2.85, 1), .5, 1e-6, 'rim extends beyond the side box');
+  assert.equal(footing(rim, 0, 0, 1), -Infinity, 'no standing on the water');
+  near(footing(rim, 0, 2.85, 1), .5, 1e-6, 'rim extends beyond the side box');
 }
 { // from the ground it is a wall, from above it carries, and beyond the edge the person comes down
   const w = world(box('seoul-park-seat-block-illustrative-tapered-supports')); w.P.z = 1; for (let i = 0; i < 120; i++) w.step(0, -1.4); assert.ok(w.P.z > .45 && w.P.y === 0, `stopped (${w.P.z}, ${w.P.y})`);
