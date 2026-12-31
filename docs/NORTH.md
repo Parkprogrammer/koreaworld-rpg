@@ -1335,6 +1335,16 @@ Search for **Sasumgol Branch School, Tokchon (approximate location)**. Cross the
 
 Two pupils play catch from 8 am to 4.30 pm in dry weather from spring through autumn. With reduced motion, one stands holding the ball. The site and hours are estimates. [Sources and estimates](NORTH_PHOTOS.md#sasumgol)
 
+### 금야읍 강냉이밭길 (위치 추정) / Maize lane in Kumya (approximate location)
+
+**금야읍 강냉이밭길 (위치 추정)**을 검색하면 읍 서쪽 농로에 선다. 길을 따라 북쪽으로 걸으면 붉은 기와를 얹은 집들이 언덕에 줄지어 있다. 낮은 구멍담 사이로 난 문에서 흙길을 따라가면 집마다 높이가 다른 돌계단이 나온다.
+
+봄부터 가을까지 비나 눈이 오지 않는 날에는 게임 시각 오전 6시 30분부터 오후 6시 전까지 소달구지가 밭을 돈다. 길에서 방향을 틀어 둑을 넘은 뒤 강냉이밭 사이로 되돌아온다. 동쪽 밭 입구에 사다리를 기댄 원두막이 있다. 겨울에는 원두막 너머로 빈 이랑과 수레바퀴 자국이 보인다. 밭과 집의 위치는 [금야 사진과 지형을 참고해 추정했다](NORTH_PHOTOS.md#kumya-maize).
+
+Search for **Maize lane in Kumya (approximate location)** to arrive on a farm road west of town. Walk north to a row of red roofs on the slope. Five paths lead through openings in a low brick screen to the front steps.
+
+From spring through autumn on dry days an oxcart makes the rounds between 06:30 and 18:00 game time. It leaves the road, climbs a bank and returns between the maize plots. Look east across the path for a ladder resting against a thatched shelter. Winter exposes the furrows and wheel marks. The layout is an estimate based on [photographs and relief around Kumya](NORTH_PHOTOS.md#kumya-maize).
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.

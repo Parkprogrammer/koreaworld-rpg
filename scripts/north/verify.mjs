@@ -47,6 +47,7 @@ import { phungdok } from '../../public/app-ext/north-world.js';
 import { pegae } from '../../public/app-ext/north-world.js';
 import { taechon } from '../../public/app-ext/north-world.js';
 import { sasum } from '../../public/app-ext/north-world.js';
+import { kumyaLane } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { kioskSites, taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1554,6 +1555,7 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...pegae,key:'pegae'},
   {...taechon,key:'taechon'},
   {...sasum,key:'sasum'},
+  {...kumyaLane,key:'kumyaLane'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -5782,6 +5784,51 @@ for(const p of heritage) {
       assert.equal(floor(3.03,8.105),undefined);
       assert.equal(floor(8.275,20.387),undefined);
       assert.ok(!row.parent&&!crew.parent&&!scene.getObjectByName(name));
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
+    if(weather===undefined)delete game.weather;else game.weather=weather;
+    displayHour=saved;
+  }
+}
+// Cancellation, separation of weather and season, two visits.
+{
+  const {x,z}=kumyaLane,pos={x:21126.94338,z:-219858.59001};
+  const name='KP Kumya maize lane',game=globalThis.__game;
+  const a=kumyaLane.angle*Math.PI/180;
+  const floor=(u,v)=>local.railPlatform(x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a)+v*Math.cos(a));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour,env=game.env,weather=game.weather;
+  try{
+    for(const start of [9,15]){
+      displayHour=start;
+      game.env=undefined;game.weather={mode:'clear'};
+      await local.prime(x,z,collider);
+      function update(k){
+        local.update(pos,new Map(),collider,()=>({k}));
+        local.vehicles.frame(280,pos);
+      }
+      update('summer');
+      const row=scene.getObjectByName(name),cart=scene.getObjectByName('KP Kumya oxcart');
+      assert.ok(row&&cart.visible&&cart.material.opacity>.95);
+      const g=row.geometry,total=g.index.count;
+      assert.equal(g.drawRange.count,total);
+      assert.ok(Number.isFinite(floor(-20.899,0)));
+      assert.equal(floor(0,0),undefined);
+      game.weather.mode='rain';update('summer');assert.ok(!cart.visible);
+      game.weather.mode='clear';update('bare');
+      assert.ok(!cart.visible&&g.drawRange.count>0&&g.drawRange.count<total);
+      for(const h of [6.49,6.5,17.99,18]){
+        displayHour=h;update('autumn');
+        assert.equal(cart.visible,h>=6.5&&h<18);
+        assert.equal(g.drawRange.count,total);
+      }
+      await local.prime(0,0,collider);
+      assert.equal(floor(-20.899,0),undefined);
+      assert.ok(!row.parent&&!cart.parent&&!scene.getObjectByName(name));
     }
   }finally{
     if(env===undefined)delete game.env;else game.env=env;
