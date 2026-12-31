@@ -37,6 +37,64 @@ export async function create(ctx) {
     elapsed = 0,
     temp = airNow(g).celsius,
     dead = false;
+  let watch;
+  function stopWatching() {
+    if (ctx.st.watchAnimal === watch) delete ctx.st.watchAnimal;
+    watch = null;
+  }
+  function observe(p) {
+    const { st, P } = ctx;
+    const animal = group.herd.find((a) => a.pen === p).root;
+    const { x, z } = P;
+    const { camYaw, camPitch, camDist } = st;
+    // Frame the subject from the public side, just past the bars. Leave
+    // the player's own view settings intact and yield on the first input.
+    const [height, range] = {
+      elephant: [1.39, 5.57],
+      bear: [0.64, 2.93],
+      gibbon: [-0.09, 2.44],
+      meerkat: [0.21, 0.91],
+      otter: [0.063, 1.62],
+      seal: [0.104, 2.84],
+      pony: [0.74, 2.83],
+      alpaca: [0.83, 2.88],
+      fox: [0.33, 1.62],
+      kangaroo: [0.76, 2.97],
+    }[p.kind];
+    let remaining = 5;
+    watch = (camera, target, dt) => {
+      remaining -= dt;
+      if (
+        remaining <= 0 ||
+        !ctx.foot ||
+        !outside(p, ctx.hour, temp) ||
+        Math.hypot(ctx.P.x - x, ctx.P.z - z) > 0.08 ||
+        st.camYaw !== camYaw ||
+        st.camPitch !== camPitch ||
+        st.camDist !== camDist ||
+        st.hallEye ||
+        signal.aborted
+      )
+        return stopWatching();
+      const d = range * Math.max(1, 0.89 / camera.aspect);
+      const a = animal.position;
+      const u = (a.x - p.x) * Math.cos(p.yaw) - (a.z - p.z) * Math.sin(p.yaw);
+      const v = (a.x - p.x) * Math.sin(p.yaw) + (a.z - p.z) * Math.cos(p.yaw);
+      const lead = Math.sin(animal.rotation.y - p.yaw) * range * 0.41;
+      // On narrow displays the whole elephant fits only from above
+      // the low rail. Its trunk extends farther than the rump.
+      const elephant = p.kind === 'elephant';
+      const [X, Z] = p.at(Math.max(-p.a * 0.68, Math.min(p.a * 0.68, u + lead)), elephant ? v + d : Math.min(p.b - 0.35, v + d));
+      const centre = elephant ? 0.53 : 0;
+      camera.position.set(X, a.y + height + d * 0.219, Z);
+      target.set(
+        a.x + centre * Math.sin(animal.rotation.y),
+        a.y + height + (camera.aspect > 1 ? 0.115 : 0.023) * range,
+        a.z + centre * Math.cos(animal.rotation.y),
+      );
+    };
+    st.watchAnimal = watch;
+  }
   group.update(time, ctx.hour, temp);
   scene.add(park.mesh, group.mesh);
   coll.addExtra(walls);
@@ -46,6 +104,7 @@ export async function create(ctx) {
       group.update(time, ctx.hour, temp);
     },
     tick(dt) {
+      park.time.value = (park.time.value + dt) % 4096;
       if (!open(ctx.hour)) {
         group.mesh.visible = false;
         return;
@@ -57,7 +116,7 @@ export async function create(ctx) {
       group.update(time, ctx.hour, temp);
     },
     near(x, z, out) {
-      if (dead || !ctx.foot) return;
+      if (dead || !ctx.foot || watch) return;
       for (const p of park.pens) {
         const [sx, sz] = p.sign,
           d = Math.hypot(x - sx, z - sz);
@@ -77,8 +136,7 @@ export async function create(ctx) {
             if (!open(ctx.hour)) return ctx.say('동물원 관람 시간은 오전 10시부터 오후 5시까지예요.');
             if (!outside(p, ctx.hour, temp))
               return ctx.say(ctx.tr('지금은 실내에서 쉬어요. 기온이 {n}℃ 이상이면 밖으로 나와요.').replace('{n}', p.cold));
-            const animal = group.herd.find((a) => a.pen === p).root.position;
-            ctx.st.camYaw = Math.atan2(ctx.P.x - animal.x, ctx.P.z - animal.z);
+            observe(p);
             ctx.say(notes[p.kind]);
           },
         });
@@ -87,6 +145,7 @@ export async function create(ctx) {
     dispose() {
       if (dead) return;
       dead = true;
+      stopWatching();
       coll.removeExtra(walls);
       scene.remove(group.mesh, park.mesh);
       group.dispose();

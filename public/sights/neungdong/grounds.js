@@ -1,3 +1,5 @@
+import { banks, walks } from './landscape.js';
+import { finish } from './finish.js';
 import { indexCorners } from './indexed.js';
 // The viewing rail, enclosure, shelter, animal and sign all share the same local frame.
 import { sculpt, hash, tint } from '../../nature/kit.js';
@@ -44,6 +46,7 @@ function habitat(S, y, H, signs) {
   S.at(x, base, z, yaw);
   const floor = pool ? blue : grass ? turf : sand;
   S.slab(rim, -3, 0, stone, { top: floor });
+  const topEnd = S.tris * 3;
   const bar = (p, q, r, col = steel) => S.bar(p, q, r, r, r < 0.05 ? 3 : 4, col);
   for (let i = 0; i < rim.length; i++) {
     const [u, v] = rim[i],
@@ -55,10 +58,11 @@ function habitat(S, y, H, signs) {
     for (let j = 0; j < n; j++) {
       const p = pt(j / n, 0);
       bar(p, pt(j / n, height), 0.075, climb ? steel : wood);
-      if (climb) for (let k = 1; k < 4; k++) bar(pt((j + k / 4) / n, 0), pt((j + k / 4) / n, height), 0.012);
+      if (climb && i !== 0) for (let k = 1; k < 4; k++) bar(pt((j + k / 4) / n, 0), pt((j + k / 4) / n, height), 0.012);
     }
     bar(pt(0, 0.08), pt(1, 0.08), 0.085, stone);
-    for (let h = height; h > 0.22; h -= climb ? 0.55 : 0.5) bar(pt(0, h), pt(1, h), h === height ? 0.055 : climb ? 0.012 : 0.036);
+    for (let h = height; h > 0.22; h -= i === 0 && climb ? height : climb ? 0.55 : 0.5)
+      bar(pt(0, h), pt(1, h), h === height ? 0.055 : climb ? 0.012 : 0.036);
   }
   if (climb && fence > 2) for (let i = -3; i <= 3; i++) bar([(a * i) / 4, fence, -b], [(a * i) / 4, fence, b], 0.016);
   const end = S.tris * 3;
@@ -78,6 +82,7 @@ function habitat(S, y, H, signs) {
     S.quad(p(u, b + 0.38), p(u, b + 3), p(U, b + 3), p(U, b + 0.38), tint([0.75, 0.71, 0.63], 0.93 + 0.09 * hash(i, x)));
   }
   const backStart = S.tris * 3;
+  banks(S, y);
   // Split stone, shade and cover at the back. The centre lane remains clear.
   for (let i = 0; i < 8; i++) {
     const u = (hash(i, x) - 0.5) * 1.43 * a,
@@ -92,7 +97,7 @@ function habitat(S, y, H, signs) {
       S.tri([u, 0.012, v], [u + 0.35, 0.012, v + 0.06], [u + 0.85, 0.012, v], tint(blue, 1.12 + hash(i, 6) * 0.28));
     }
     for (let j = 0; j < 3; j++) S.box(a * 0.69, 0.01, -b * 0.65 + j * 0.5, 2, 0.45 - j * 0.12, 0.55, stone);
-  } else {
+  } else if (!climb || kind === 'gibbon') {
     const w = min(a, 5),
       h = kind === 'elephant' ? 3.8 : 2.15;
     for (const side of [-1, 1]) bar([side * w * 0.48, 0, -0.66 * b], [side * w * 0.48, h, -0.66 * b], 0.12, bark);
@@ -103,11 +108,24 @@ function habitat(S, y, H, signs) {
     for (const side of [-1, 1]) {
       for (let j = 0; j < 4; j++) S.box(side * (0.3 + j * 0.06) * w, 0, -b * 0.93 + 0.14, 0.024, h, 0.05, bark);
     }
-    for (let j = 0; j < 11; j++) S.box(((j - 5) * w) / 11, h + 0.19, -b * 0.77, 0.055, 0.04, b * 0.48, tint(steel, 1.4));
-    for (let i = 0; i < 26; i++) {
-      const u = (hash(i + 4, z) - 0.5) * a * 1.46,
-        v = (hash(i + 1, x) - 0.5) * b * 1.55;
-      S.tri([u, 0.012, v], [u + 0.19, 0.012, v + 0.11], [u + 0.38, 0.012, v - 0.05], tint(floor, 0.83 + 0.28 * hash(i, 4)));
+    const ridge = h + 0.98;
+    for (const side of [-1, 1]) {
+      const eave = side * (w * 0.59),
+        front = -b * 0.504,
+        rear = -b * 1.015;
+      const a = [0, ridge, front],
+        c = [eave, h + 0.126, front],
+        d = [eave, h + 0.126, rear],
+        e = [0, ridge, rear];
+      S.quad(a, c, d, e, steel);
+      S.quad(e, d, c, a, steel);
+      bar(a, c, 0.108, wood);
+      S.tri(a, c, [0, h + 0.12, front], bark);
+      S.tri(c, a, [0, h + 0.12, front], bark);
+      for (let i = 0; i < 6; i++) {
+        const t = i / 6;
+        bar([eave * t, ridge - 0.85 * t, front], [eave * t, ridge - 0.85 * t, rear], 0.041, tint(steel, 1.34));
+      }
     }
   }
   // Clumps of sedge and broad leaves grow along the banks and shelter edges.
@@ -117,7 +135,10 @@ function habitat(S, y, H, signs) {
         v = -b * (0.55 + 0.2 * hash(i, z));
       const h = (pool ? 0.46 : 0.85) * (0.4 + hash(i, x + 1));
       if (!pool)
-        S.rock(u, 0.18 * h, v, 0.64 * h, 0.55 * h, 0.57 * h, tint([0.28, 0.47, 0.18], 0.8 + hash(z, i) * 0.55), { sides: 5, rows: 2 });
+        S.rock(u, 0.18 * h, v, 0.64 * h, 0.55 * h, 0.57 * h, tint([0.28, 0.47, 0.18], 0.8 + hash(z, i) * 0.55), {
+          sides: 5,
+          rows: 2,
+        });
       for (let k = 0; k < 8; k++) {
         const angle = k * 2.4,
           r = 0.23 + 0.42 * hash(k, i);
@@ -143,10 +164,11 @@ function habitat(S, y, H, signs) {
   const [sx, sz] = y.sign,
     sy = H(sx, sz);
   S.at(sx, sy, sz, yaw);
-  S.box(0, 0, 0, 0.12, 1.3, 0.13, steel);
-  S.box(0, 0.96, 0, 1.68, 0.68, 0.1, wood);
+  // Offset the panel from the centre of the arrival point.
+  S.box(-1.18, 0, 0, 0.12, 1.3, 0.13, steel);
+  S.box(-1.18, 0.76, 0, 1.68, 0.68, 0.1, wood);
   signs.push(S.tris * 3);
-  S.quad([-0.8, 1, 0.055], [0.8, 1, 0.055], [0.8, 1.6, 0.055], [-0.8, 1.6, 0.055], white);
+  S.quad([-1.98, 0.8, 0.055], [-0.38, 0.8, 0.055], [-0.38, 1.4, 0.055], [-1.98, 1.4, 0.055], white);
   const pts = rim.flatMap((p) => at(...p));
   const xs = rim.map((p) => at(...p)[0]),
     zs = rim.map((p) => at(...p)[1]);
@@ -156,6 +178,8 @@ function habitat(S, y, H, signs) {
     level,
     dx,
     dz,
+    topEnd,
+    pool,
     grade: [
       [start, end],
       [backStart, backEnd],
@@ -176,6 +200,7 @@ export function grounds(ctx) {
     H = (x, z) => ctx.G().heightAt(x, z),
     signs = [];
   const pens = yards.map((y) => habitat(S, y, H, signs));
+  walks(S, H);
   const mesh = ctx.mesh(S, 'neungdong-yards');
   const pos = mesh.geometry.attributes.position;
   for (const pen of pens)
@@ -188,37 +213,50 @@ export function grounds(ctx) {
   const T = ctx.THREE,
     canvas = document.createElement('canvas');
   canvas.width = 256;
-  canvas.height = 512;
+  canvas.height = 256;
   const pen = canvas.getContext('2d'),
     uv = new Uint16Array(pos.count * 2);
-  pen.scale(0.5, 0.5);
+  pen.scale(0.25, 0.25);
   pen.fillStyle = '#fff';
-  pen.fillRect(0, 0, 512, 1024);
+  pen.fillRect(0, 0, 1024, 1024);
   pens.forEach((y, i) => {
-    const row = i * 96;
+    const row = (i % 5) * 192,
+      col = i < 5 ? 0 : 512;
     pen.fillStyle = '#154b44';
-    pen.fillRect(0, row, 512, 96);
+    pen.fillRect(col, row, 512, 192);
     pen.fillStyle = '#ffc858';
-    pen.fillRect(8, row + 9, 100, 78);
+    pen.fillRect(col + 8, row + 14, 104, 164);
     pen.fillStyle = '#183f35';
     pen.font = 'bold 48px sans-serif';
-    pen.fillText(String(i + 1).padStart(2, '0'), 25, row + 65);
+    pen.fillText(String(i + 1).padStart(2, '0'), col + 25, row + 111);
     pen.fillStyle = '#fffbe5';
-    pen.font = 'bold 52px sans-serif';
-    pen.fillText(y.name, 126, row + 67, 364);
-    const lo = 1 - (row + 94) / 1024,
-      hi = 1 - (row + 2) / 1024;
+    pen.font = 'bold 63px sans-serif';
+    pen.fillText(y.name, col + 126, row + 118, 364);
+    const lo = 1 - (row + 188) / 1024,
+      hi = 1 - (row + 4) / 1024;
+    const l = (col + 4) / 1024,
+      r = (col + 508) / 1024;
     uv.set(
-      [0.01, lo, 0.99, lo, 0.99, hi, 0.01, lo, 0.99, hi, 0.01, hi].map((t) => Math.round(t * 65535)),
+      [l, lo, r, lo, r, hi, l, lo, r, hi, l, hi].map((t) => Math.round(t * 65535)),
       signs[i] * 2,
     );
   });
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   mesh.geometry.setAttribute('uv', new T.BufferAttribute(uv, 2, true));
+  const colours = mesh.geometry.attributes.color.array;
+  for (let i = 3; i < colours.length; i += 4)
+    colours[i] = colours[i - 2] > colours[i - 3] * 1.7 && colours[i - 2] > colours[i - 1] * 1.7 ? 3 : 0;
+  for (const y of pens) for (let i = y.grade[0][0]; i < y.topEnd; i++) colours[4 * i + 3] = y.pool ? 2 : 1;
   indexCorners(T, mesh.geometry);
+  // The sign atlas is 256 px across, so one byte locates a texel.
+  const packed = Uint8Array.from(mesh.geometry.attributes.uv.array, (t) => Math.round(t / 257));
+  mesh.geometry.setAttribute('uv', new T.BufferAttribute(packed, 2, true));
   mesh.material = new T.MeshLambertMaterial({ map, vertexColors: true });
+  const time = { value: 0 };
+  finish(mesh.material, false, time);
   return {
+    time,
     mesh,
     pens,
     dispose() {

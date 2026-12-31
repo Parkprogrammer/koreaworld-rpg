@@ -43,7 +43,7 @@ assert.ok(!running('2026-05-04', 1, false, 14, true));
 assert.ok(!running('2026-01-04', 0, false, 14, false));
 
 const scene = new THREE.Group(),
-  st = {},
+  st = { camYaw: 1, camPitch: 0.2, camDist: 7 },
   collider = world.coll;
 const g = { heightAt, streamer: { collider }, weather: { liveData: { tempC: 22 } } };
 const en = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8'));
@@ -89,8 +89,10 @@ for (let visit = 0; visit < 3; visit++) {
         sum + g.index.array.byteLength + Object.values(g.attributes).reduce((n, a) => n + a.array.byteLength, 0),
       0,
     );
-    const total = bytes + Math.ceil((256 * 512 * 4 * 4) / 3);
-    assert.ok(total < 2e6);
+    const { width, height } = pens.material.map.image;
+    const total = bytes + Math.ceil((width * height * 4 * 4) / 3);
+
+    assert.ok(total < 2e6, String(total));
     assert.ok(herd.skeleton.bones.length < 256);
     for (const m of [pens, herd]) {
       const g = m.geometry;
@@ -112,6 +114,39 @@ for (let visit = 0; visit < 3; visit++) {
     assert.equal(out.length, 1);
     assert.equal(out[0].label, 'Watch the ' + en[y.name]);
     out[0].run();
+    const camera = new THREE.PerspectiveCamera(65, 1, 0.3, 24000),
+      target = new THREE.Vector3();
+    for (const ratio of [390 / 844, 1100 / 680]) {
+      camera.aspect = ratio;
+      st.watchAnimal(camera, target, 0.016);
+      assert.ok(camera.position.distanceTo(target) > 0.5);
+      if (y.kind === 'elephant') {
+        camera.updateProjectionMatrix();
+        camera.lookAt(target);
+        camera.updateMatrixWorld();
+        const vertices = herd.geometry.attributes;
+        const point = new THREE.Vector3();
+        const elephantRoot = roots[yards.slice(0, yards.indexOf(y)).reduce((n, y) => n + y.count, 0)];
+        let seen = 0;
+        for (let i = 0; i < vertices.position.count; i++) {
+          const joint = herd.skeleton.bones[vertices.skinIndex.getX(i)];
+          let root = joint;
+          while (root.parent) root = root.parent;
+          if (root !== elephantRoot) continue;
+          point.fromBufferAttribute(vertices.position, i).applyMatrix4(joint.matrixWorld).project(camera);
+          assert.ok(Math.abs(point.x) < 1 && Math.abs(point.y) < 1 && point.z < 1, 'animal outside frame');
+          seen++;
+        }
+        assert.ok(seen > 0);
+      }
+    }
+    const suppressed = [];
+    zoo.near(x, z, suppressed);
+    assert.equal(suppressed.length, 0);
+    assert.equal(st.camYaw, 1);
+    st.camPitch += 0.01;
+    st.watchAnimal(camera, target, 0.016);
+    assert.equal(st.watchAnimal, undefined);
     assert.ok(Number.isFinite(st.camYaw) && note && !/[가-힣]/.test(note), note);
   }
   g.weather.liveData.tempC = -5;
