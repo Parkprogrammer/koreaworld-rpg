@@ -8,6 +8,7 @@ import { clearPavilions } from './pavilion-lots.js';
 import { metroBuildings } from './metro-buildings.js';
 import {aewoljeong} from './aewoljeong.js';
 import {isTank,storageTank} from './storage-tank.js';
+import {lowerShops,garakHall} from './garak-halls.js';
 import {wolyeongji} from './wolyeongji.js';
 import {paintKey} from '../traffic-ext/paint-key.js';
 import {insideYeoui,yeouiGrade,yeouiPortal} from './yeoui.js';
@@ -683,6 +684,7 @@ export function mk(I, b, h) {
   // Walls of the shopping streets come by area, before the first tile that touches one is built.
   f.near=(tx,tz)=>streets.want(tx*500+250,tz*500+250,350);
   f.fit=({buildings,tx,tz},veto)=>{
+    lowerShops({buildings,tx,tz});
     nearby=undefined; treeX=tx*500; treeZ=tz*500;
     // Registered walls of this tile and its edges: the list covers the whole city, and every building searches it.
     I.bldgColors=registry?.filter(c=>Math.max(Math.abs(c[0]-tx*500-250),Math.abs(c[1]-tz*500-250))<900);
@@ -740,6 +742,7 @@ export function mk(I, b, h) {
   ]);
   f.pr=(key,P,wall,road,coll,b)=>{
     if(isTank(b)) return storageTank(b,wall,coll,ht);
+    if(garakHall(key,b,wall,coll)) return true; // the open halls of Garak Market
     // The Ichon inline rink is open. Its raised track replaces this building estimate.
     if(key==='-1,11' && P.length===20 && b.k===2 && b.h===10.5 && b.hEst===1 && b.flags===28 &&
        near(P,-395.1,5552.7) && near([P[10],P[11]],-444.6,5523.3)) return true;
