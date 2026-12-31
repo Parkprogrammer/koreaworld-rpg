@@ -1,5 +1,5 @@
 import { giveUp } from '../spent.js';
-import { runAll } from '../frame-work.js';
+import { runAll, work } from '../frame-work.js';
 import { meshoptModule, modelModule, modelTask } from '../model-module.js';
 import {addBridgePlatforms, authoredFootprints, localPolyFootprint, schedulePalaceTextures} from './palace-grounds.js';
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
@@ -1445,8 +1445,46 @@ export function* landmarkSteps({
     e.fails = 0;
     return e;
   }
+  const seatView = new THREE.Vector3();
+  function clearSeating(e) {
+    if (e.seating?.bowl) {
+      e.glbMats.delete(e.seating.bowl.material);
+      e.glbMats.delete(e.seating.seats.material);
+      e.seating.dispose();
+    }
+    e.seating = null;
+  }
+  function updateSeating(e, camera, shown) {
+    const local = seatView.subVectors(camera, e.nearGroup.position);
+    if (local.lengthSq() > 300 ** 2) {
+      if (e.seating) clearSeating(e);
+      return;
+    }
+    if (!shown) return;
+    // The stand is hidden by its own walls from the surrounding streets.
+    const outside = local.y < 13 && (local.x / 122) ** 2 + (local.z / 141) ** 2 > 1;
+    if (e.seating?.bowl) {
+      e.seating.bowl.visible = !outside && local.lengthSq() < 240 ** 2;
+      e.seating.update(local);
+    } else if (!outside && !e.seating && local.lengthSq() < 265 ** 2) {
+      const visit = e.seating = {};
+      const current = () => e.seating === visit;
+      import('./jamsil-seats.js').then(m => current() && work.run(m.stadiumSeats(current))).then(detail => {
+        if (!detail) return;
+        if (!current()) return detail.dispose();
+        e.seating = detail;
+        detail.bowl.visible = false;
+        e.nearGroup.add(detail.bowl, detail.seats);
+        e.glbMats.add(detail.bowl.material).add(detail.seats.material);
+        syncGlb(e);
+      }).catch(console.warn);
+    }
+  }
   function clearNear(e) {
+    if (e.seating) clearSeating(e);
     khs?.clear(e);
+    e.bowl?.dispose();
+    e.bowl = e.visitBowl = null;
     if (e.groves) for (const g of e.groves) g.free();
     e.groves = null;
     if (e.glb) { disposeGlb(e.nearGroup); e.glbMats = null; }
@@ -1535,6 +1573,7 @@ export function* landmarkSteps({
           const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !/street$/.test(e.id) && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-') || FIT_TILT.has(e.id) || e.fitProps);
           if (e.ride) parkRide ??= await import('./park-motion.js').then(M => M.updateParkRide).catch(console.warn);
           const MM = mg ? await import('./merge-glb.js').catch(() => null) : null;
+          const bowl = e.id === 'worldcup' && await import('./worldcup.js').catch(console.warn);
           const grow = e.treePts?.length && pbrSource?.addTrees && await import('./groves.js').catch(console.warn);
           const g = gltf.scene;
           const grass = /^palace-\w+(neung|reung|unmyo)$/.test(e.id) && await turf().catch(console.warn); // 왕릉 봉분과 단의 잔디
@@ -1594,6 +1633,7 @@ export function* landmarkSteps({
             e.viewBox = new THREE.Box3().setFromObject(e.nearGroup).expandByScalar(.25);
           }
           // 거리 히어로의 나무(meta.treePts = [x, z, 높이] 지역 좌표, meta.trees = 수종, scripts/gwanghwamun/street-trees-to-engine.mjs)는 엔진 가로수 풀에 세운다 (Draw Call 증가 없음)
+          if (bowl) e.visitBowl = bowl.visitWorldcup;
           if (grow) e.groves = grow.plantGroves(e, pbrSource, heightAt);
           return attachNear(e);
         })
@@ -1841,6 +1881,8 @@ export function* landmarkSteps({
       if (e.groves) for (const {free,bs} of e.groves) if (free.group)
         free.group.visible = e.groves.length === 1 ? showNear
           : (px-bs[0])**2+(pz-bs[2])**2 < (nr+bs[3])**2;
+      if (e.id === 'jamsil-stadium' && e.nearLoaded) updateSeating(e, camera?.position || pos, shown);
+      if (e.visitBowl) e.visitBowl(e, camera?.position ?? pos, lit(1,.55), showNear && !cutaway);
       if (shown && e.carriage) parkRide?.(e.carriage, e.ride, elapsed);
       if (shown && e.jets) e.jets.mesh.visible = Math.hypot(pos.x - e.x - e.jets.x, pos.z - e.z - e.jets.z) < e.jets.reach && (e.jets.open?.() ?? true);
       if (e.farMesh) {
