@@ -40,6 +40,7 @@ export const DISTRICTS = [
   { files: ['ingye-nahye'], box: [4770, 5140, 33435, 33750], tiles: [9, 10, 66, 67] }, // 나혜석거리
   { place: 'eunhaeng', files: ['eunhaeng-skyroad'], box: [39520, 39890, 137180, 137575], tiles: [79, 79, 274, 275] }, // eunhaeng, Daejeon
   { place: 'dunsan', files: ['dunsan-timeworld'], box: [35000, 35390, 134535, 134930], tiles: [70, 70, 269, 269] }, // dunsan, Daejeon
+  { place: 'bongmyeong', files: ['bongmyeong-spa'], box: [32140, 32365, 134020, 134260], tiles: [64, 64, 268, 268] }, // 봉명동, Daejeon
 ];
 // A local module may cover just one lane. Do not reserve the entire surrounding
 // block in the JSON catalogue or hide neighbouring garages and laundries.
