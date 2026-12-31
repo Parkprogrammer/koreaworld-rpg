@@ -2,11 +2,13 @@
 // Stadium heroes: one draw, open bowls, and collision that follows the drawn stands.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Raycaster, Texture, Vector3 } from 'three';
+import { Matrix4, Mesh, Raycaster, Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { checkGlbStats, inspectGlb } from '../public/contribute/asset-checks.mjs';
 import { decodeTerrainTile, fineHeight } from '../src/chunk-decode.js';
 import { sampleTri } from '../src/streamer.js';
+import { stadiumSeats } from '../src/landmarks/jamsil-seats.js';
+import { runAll } from '../src/frame-work.js';
 
 const read = name => readFileSync(new URL('../public/' + name, import.meta.url));
 const { meta } = JSON.parse(read('data/landmarks-meta.json'));
@@ -87,4 +89,46 @@ for (const [id, top] of [['gocheok-dome', 67.5], ['kspo-dome', 31.8]]) {
   assert.ok(stats.drawCalls === 1 && stats.tris <= 15000 && row.approxDims);
   assert.ok(Math.abs(stats.max[1] - top) < .5, id + ' height');
   console.log('[PASS]', id, stats.tris, 'triangles');
+}
+
+// The GLB is the distant view. Check the actual seats used inside it, both
+// tiers, their hollow handles and the release path on leaving the stadium.
+{
+  const aborted = stadiumSeats(() => false);
+  assert.equal(aborted.next().value, null);
+  const detail = runAll(stadiumSeats());
+  const { bowl, seats } = detail;
+  assert.equal(detail.count, 65599);
+  assert.ok(bowl.geometry.index.count / 3 >= detail.count * 6);
+  assert.ok(seats.isInstancedMesh && seats.geometry.index.count / 3 > 100);
+  const single = new Mesh(seats.geometry, seats.material);
+  const hit = (y, z = 1, dy = 0, dz = -1) =>
+    new Raycaster(new Vector3(0, y, z), new Vector3(0, dy, dz)).intersectObject(single, false)[0]?.point;
+  assert.ok(hit(.65).z < -.1 && hit(.8).z < -.15, 'backrest leans away from the field');
+  assert.equal(hit(.766), undefined, 'open hand grip');
+  assert.ok(Math.abs(hit(1, .09, -1, 0).y - .435) < .02, 'moulded pan');
+  assert.ok(hit(.22).z < 0, 'steel support');
+  for (const eye of [[-69, 10, 11], [-90, 25, 15], [0, 12, -107], [64, 5, -6]]) {
+    detail.update(new Vector3(...eye));
+    assert.ok(seats.visible && seats.count > 500 && seats.count <= seats.instanceMatrix.count);
+    const matrix = new Matrix4(), facing = new Vector3(), pos = new Vector3();
+    const seen = new Set();
+    for (let i = 0; i < seats.count; i++) {
+      seats.getMatrixAt(i, matrix);
+      pos.setFromMatrixPosition(matrix);
+      facing.set(0, 0, 1).transformDirection(matrix);
+      assert.ok(facing.dot(pos) < 0 && Math.abs(matrix.determinant() - 1) < 1e-5, 'faces the pitch');
+      assert.ok(seats.geometry.attributes.numberId.getX(i) < 64);
+      seen.add(pos.toArray().join(','));
+    }
+    assert.equal(seen.size, seats.count, 'unique chair positions');
+  }
+  detail.update(new Vector3(0, 2, 0));
+  assert.ok(!seats.visible && seats.count === 0, 'only the cores remain across the pitch');
+  const released = [];
+  for (const resource of [seats, seats.material, seats.geometry, bowl.material, bowl.geometry])
+    resource.addEventListener('dispose', () => released.push(resource));
+  detail.dispose();
+  assert.equal(new Set(released).size, 5);
+  console.log('[PASS] Jamsil seats', detail.count, 'on stepped terraces');
 }
