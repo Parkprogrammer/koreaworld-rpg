@@ -108,3 +108,10 @@ Read the three unscaled captures left to right on portrait mobile plates and top
 각 모드에서 한국어와 영어 33개 화면을 확인했습니다. 기존 탭에는 협동조합 수첩 카드가 하나 더 보입니다. 새 화면은 별도 대화상자에서만 열립니다.
 
 Reviewed 33 screens per language and device. Travel collections gains one card. New screens open inside the journal dialog. No missing comparisons.
+
+## 수령 취소 / Stranded parcel recovery
+
+Before e8a13cef72a0f20183e42f271c8d1eb99f9abf6e / After e139e019d5725166fa9544c1ee7234990ff4033c
+
+마포구에서 일감 기록 없이 수령만 남은 소포를 열고 수령 취소를 눌러 가방을 비웠습니다. 재접속 후에도 다시 잠긴 경로와 빈 가방을 확인했습니다.
+The recovery-ko and recovery-en folders use the same devices and travel tab baseline as above. With a saved flour pickup and no matching job, open the first neighbour’s mail in Mapo. Only return is available. The smoke test verifies the empty bag after reopening.
