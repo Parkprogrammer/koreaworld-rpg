@@ -163,6 +163,7 @@ export async function connect(ctx) {
       action(outingsTitle+'  ›',outings);
       action(t('지역별 도장','Regional stamps'),openAtlas);
       action(t('마을 우편 배달','Village mail'),openMail);
+      action(t('귀성길','Home for the holiday'),openTrip);
     }
     async function facilities(route,index,back) {
       reset();
@@ -185,6 +186,22 @@ export async function connect(ctx) {
         loads.cancel(); // Cancel any pending pack.
         line.textContent = t('시설 정보를 불러오지 못했어요','Could not load local facilities');
         action(t('다시 시도','Retry'),()=>facilities(route,index,back));
+      }
+    }
+    const book = {};
+    async function openTrip() {
+      reset();
+      const signal = loads.begin();
+      action(t('‹ 여행 목록','‹ Journeys'),home);
+      const message = note(t('불러오는 중','Loading'));
+      try {
+        const {familyTrip} = await import('./homebound/sheet.js');
+        if (signal.aborted || !d.open) return;
+        familyTrip({t,en,action,note,body,reset,home,signal,d,book});
+      } catch {
+        if (signal.aborted || !d.open) return;
+        message.textContent = t('여행을 불러오지 못했어요','Could not load journeys');
+        action(t('다시 시도','Retry'),openTrip);
       }
     }
     async function openMail() {
