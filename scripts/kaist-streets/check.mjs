@@ -10,6 +10,7 @@ import { shopFronts } from '../../public/props-ext/shop-frames.js';
 import { inBox, near } from '../regional-streets/buildings.mjs';
 import { AREAS, streetAt } from '../streets/areas.mjs';
 
+let frame;
 const districts = ['kaistnorth', 'kaistmain', 'eoeun', 'mannyeon'];
 const json = path => JSON.parse(fs.readFileSync(path));
 const manifest = json('public/chunks/manifest.json');
@@ -63,11 +64,13 @@ try {
     assert.ok(built);
     const g = built.shop;
     if (!g) continue;
-    for (const [x, z, rx, rz, nx, nz, , , w, , , n] of shopFronts(g.pos, g.norm, g.uv, 0, 0, Infinity)) {
+    for (const f of shopFronts(g.pos, g.norm, g.uv, 0, 0, Infinity)) {
+      const [x, z, rx, rz, nx, nz, , , w, , , n] = f;
       const at = [x + rx * w * n / 2, z + rz * w * n / 2].map(v => +v.toFixed(1));
       const area = streetAt(...at);
       if (!counts[area]) continue;
       const k = id(at, Math.round((Math.atan2(nx, -nz) * 180 / Math.PI + 360) % 360) % 360);
+      if (k === '33524.6,133528.5/325') frame = f;
       assert.equal(matches.get(k), n, k);
       matches.delete(k);
       counts[area].bays += n;
@@ -78,4 +81,24 @@ try {
   console.log(roads.size, 'segments,', [...nodes.values()].filter(n => n > 2).length, 'shared junctions');
 } finally {
   Object.assign(globalThis, original);
+}
+
+// The return behind the red canopy is brick. A ribbon wraps across
+// the blind wall and turns it into continuous dark glass.
+const corner = json('data/streets/eoeun/walls.json').buildings.find(b => String(b.at) === '33529.3,133535.3');
+assert.equal(corner.style, 'brick');
+assert.equal(corner.windows, 'punched');
+const { upper } = await import('../../public/props-ext/eoeun-upper.js');
+const { writer } = await import('../../public/props-ext/storefront-kit.js');
+assert.ok(frame);
+const [part] = upper.prepare(upper.walls[0], frame);
+assert.ok(part);
+assert.deepEqual(upper.prepare(upper.walls[0], [33528, ...frame.slice(1)]), []);
+const W = writer();
+W.put({ x: 0, y: 0, z: 0, rx: 1, rz: 0, nx: 0, nz: 1, ky: 1 }, 5);
+upper.draw(W, part, part.b, 2);
+assert.ok(W.triangles > 0 && W.triangles < 180);
+for (let i = 0; i < W.P.length; i += 3) {
+  const [x, y, z] = W.P.slice(i, i + 3);
+  assert.ok(x >= part.b - .33 && x <= part.b + .23 && y <= 10.5 && z >= -16.5 && z < .08);
 }

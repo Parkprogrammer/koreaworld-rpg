@@ -34,6 +34,7 @@ Tree positions and species are estimates. Planting follows eligible green verges
 ## 확인 / Verification
 
 ```sh
+node scripts/gen-worker-tables.mjs --check
 node scripts/kaist-streets/check.mjs
 node scripts/streets/build.mjs --check
 node tests/streets.mjs

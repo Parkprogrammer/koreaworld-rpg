@@ -25,3 +25,9 @@ Web game at 13:00, medium quality. Each pair uses a fixed camera. The game and t
 The northwest view repeats one game tenant across the two finishes. Opposite, the game's stair entrance takes priority over the yellow shop front. The green shade near the next passage follows the [street reference](https://map.kakao.com/?panoid=1215211361&pan=325&tilt=10&map_attribute=ROADVIEW) while retaining the game sign.
 
 ![다음 통로와 녹색 차양 / Passage and dark green shade](after-taco.jpg)
+
+## 어은로48번길 옆벽 / Eoeun corner
+
+[첫 구현](first-alley.jpg)에서는 연속창이 오른쪽 건물의 옆면까지 감싸고 왼쪽 창이 검게 막혔다. [옆면 참고](https://map.kakao.com/?panoid=1215211314&pan=100&tilt=10&map_attribute=ROADVIEW)에서 보이는 붉은 벽돌과 밝은 층 띠를 나눴다. 왼쪽은 회색 타일 기둥 사이로 유리창이 보이게 했다.
+
+The [first pass](first-alley.jpg) carried ribbon glazing around the blind return. The revision separates punched openings, brick and pale floor bands. Lower tile height, downpipe placement and colours are estimates.

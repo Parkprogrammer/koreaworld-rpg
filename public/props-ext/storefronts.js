@@ -53,6 +53,7 @@ export const AREAS = [
 // a JSON district). Their program exports upper = { walls, prepare, draw }.
 // They never replace a shop, even on a wall that has no local ground floor.
 export const UPPER_AREAS = [
+  { box: [33523, 33526, 133527, 133530], load: () => import('./eoeun-upper.js') },
   { box: foodStreet.box, load: () => import('./itaewon-upper.js') },
   { box: [1159, 1244, -102, -52], load: () => import('./euljiro-upper.js') },
   { box: [-7375, -7356, 5862, 5893], load: () => import('./mullae-loft.js') },
