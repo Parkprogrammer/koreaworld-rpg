@@ -5,12 +5,17 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 // Run against the shipped browser modules and provincial files, without a game server.
+export const traces = [];
 const root = new URL('../../public/',import.meta.url);
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined});
 try {
   for (const locale of ['ko','en']) {
     const page = await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
     const files = [], errors = [];
+    const loaded = new Set();
+    page.on('response', response=>{
+      if (response.ok()) loaded.add('public'+new URL(response.url()).pathname);
+    });
     page.on('pageerror',error=>errors.push(error.message));
     let fail = true, hold;
     await page.route('**/*',async route=>{
@@ -44,6 +49,8 @@ try {
     const first = dialog.locator('article').first();
     await first.waitFor();
     assert.deepEqual(files,['/data/library-local/cb.json']);
+    await page.waitForFunction(()=>Array.from(document.styleSheets).some(sheet=>sheet.href?.endsWith('/library-relay/relay.css')));
+    const initial = new Set(loaded);
     await menus.nth(0).selectOption('음성군');
     await menus.nth(1).selectOption('seats');
     await menus.nth(2).selectOption('200');
@@ -88,7 +95,9 @@ try {
     await first.locator('.md-actions button').last().click();
     await dialog.waitFor({state:'detached'});
     assert.deepEqual(await page.evaluate(()=>window.actions),[[45887,60658,'삼성도서관']]);
-    await playDelivery(page, locale);
+    const events = { locale, initial };
+    await playDelivery(page, locale, step=>{ events[step] = new Set(loaded); });
+    traces.push({ ...events, end:loaded });
     assert.deepEqual(errors,[]);
     console.log('[PASS]',locale,'reading room filters, retry, skew, cancellation and travel');
     await page.close();

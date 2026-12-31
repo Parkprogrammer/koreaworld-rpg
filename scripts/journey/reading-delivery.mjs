@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 // Called from reading-smoke after closing the ordinary library search.
 // Simulate the game's movement boundary, retaining the real modal,
 // provincial downloads, translation, storage and handoff code.
-export async function playDelivery(page, locale) {
+export async function playDelivery(page, locale, checkpoint) {
   const en = locale === 'en';
   const dialog = page.locator('#reading-directory');
   const panel = dialog.locator('.relay-panel');
@@ -33,6 +33,7 @@ export async function playDelivery(page, locale) {
   });
   await enter();
   await layout();
+  checkpoint("signup");
   await panel.locator('select').nth(1).selectOption('festival');
   await click('경로 연습','Practice route');
   await panel.locator('.relay-map').waitFor();
@@ -47,6 +48,7 @@ export async function playDelivery(page, locale) {
   await click('비교 경로 불러오기','Restore alternative');
   await layout();
   assert.equal(await page.evaluate(()=>localStorage.getItem('koreaCityStamps')),null);
+  checkpoint('practice');
   await click('이 계획 적용','Use this plan');
   const desk = panel.locator('.relay-stop button');
   const next = panel.locator('article').first().locator('.md-actions button');
@@ -80,6 +82,7 @@ export async function playDelivery(page, locale) {
   const finished = (await readSave()).libraryRelay;
   assert.equal(finished.active,null);
   assert.equal(finished.records.length,1);
+  checkpoint('finish');
   await click('운송 복기','Review delivery');
   await panel.locator('.relay-map').waitFor();
   await layout();
@@ -89,6 +92,7 @@ export async function playDelivery(page, locale) {
   await click('이전','Previous');
   await click('복기 종료','Exit review');
   assert.deepEqual((await readSave()).libraryRelay,finished);
+  checkpoint('review');
   await click('전시 배치하기','Arrange exhibit');
   await panel.locator('.shelf-row').waitFor();
   await layout();
@@ -101,6 +105,7 @@ export async function playDelivery(page, locale) {
     await spines.nth(place-1).click();
   }
   assert.equal(await panel.locator('.shelf-note').count(),0);
+  checkpoint('exhibit');
   const shelf = (await readSave()).libraryRelay.records[0].shelf;
   assert.equal(shelf.length,7);
   await page.keyboard.press('Escape');
