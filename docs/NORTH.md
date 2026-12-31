@@ -1629,6 +1629,16 @@ From **Sariwon Folk Street Entrance**, look for the griddle under the eaves. The
 
 [사진과 추정한 부분 / Photographs and estimates](NORTH_PHOTOS.md#sariwon-food)
 
+### 안변과 철산 논길 / Paddy paths in Anbyon and Cholsan
+
+**안변 상음리 부근 논길**에서 농로를 건너면 곧게 뻗은 논둑이 나온다. **철산 수부리 부근 논길**은 두 논 사이의 굽은 길로 이어진다. 봄에는 물결 위로 어린 모가 비치고 여름이면 잎이 자란다. 가을에는 물 빠진 논에 누렇게 익은 이삭이 고개를 숙인다. 수확이 끝나고 나면 짧은 그루터기가 남는다.
+
+봄과 가을에는 오전 7시부터 오후 6시 사이에 일하는 두 사람을 볼 수 있다. 비나 눈이 오면 쉬고, 동작 줄이기를 켜면 제자리에 멈춘다. 지도에 기록된 논 안에 [사진과 위성영상](NORTH_PHOTOS.md#rice-paths)을 참고해 만든 장면이다. 논둑과 일하는 사람들, 작업 시기는 추정이다.
+
+Cross the track at **Paddy Path near Sangum-ri, Anbyon** for a straight bank. At **Paddy Path near Subu-ri, Cholsan** follow the bend between the two paddies. Young shoots and water give way to green leaves, then bowed heads of ripe rice and finally stubble.
+
+Look for two people planting or lifting sheaves from 07:00 to 18:00 in spring and autumn. They leave in rain and snow. Reduced motion holds them still. The plots come from the map. The banks, workers and hours are estimates based on [photographs and satellite views](NORTH_PHOTOS.md#rice-paths).
+
 ### 재령 삼지강농장 논판양어 / Rice and fish at Samjigang Farm, Jaeryong
 
 **재령 삼지강농장 논판양어 (위치 추정)**를 찾으면 논 사이로 이어지는 바퀴 자국이 보인다. 오른쪽에 있는 파란 수조를 돌아가면 상자에 가려졌던 수레와 바퀴 받침이 드러난다. 물을 댄 논, 푸른 벼, 고개를 숙인 이삭과 그루터기가 철에 따라 바뀐다. 여름과 가을에는 수조 안에 메기가 보인다. 한국 시각 7시부터 18시 전까지 비나 눈이 오지 않으면 농장원이 뜰채를 담갔다 들어 올린다.

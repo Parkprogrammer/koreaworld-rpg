@@ -1174,6 +1174,20 @@ The serving hatch photograph shows a white short-sleeved shirt, a black apron wi
 
 The photographs show different places and dates. The arrangement of the hatch and table on one porch, dimensions, position and sequence of play, hours and gestures are estimates. The three people appear only in this scene.
 
+<a id="rice-paths"></a>
+
+### 안변과 철산의 논 / Paddies in Anbyon and Cholsan
+
+[강원도 상음리](https://www.openstreetmap.org/node/9458391698) 북쪽 [논](https://www.openstreetmap.org/way/183203596)과 [평안북도 수부리](https://www.openstreetmap.org/node/3705504146) 동북쪽 [윗논](https://www.openstreetmap.org/way/718493753), [아랫논](https://www.openstreetmap.org/way/718493754)을 골랐다. 지도에 벼농사로 등록된 경계에서 조금 물러나 [안변 농로](https://www.openstreetmap.org/way/183203816)와 [철산 논 사이의 길](https://www.openstreetmap.org/way/718844206)을 남겼다. 옆의 경사진 필지는 그대로 두었다.
+
+[모내기를 준비하는 논](https://www.newsis.com/view/NISI20260506_0021273686)과 [모를 심는 모습](https://www.newsis.com/view/NISX20240516_0002736955), [얕은 물과 모](https://www.rfa.org/korean/news_indepth/plantrice-05162023083049.html)를 보고 물빛과 모의 간격을 정했다. [여름 논과 농로](https://www.ohmynews.com/NWS_Web/view/at_pg.aspx?CNTN_CD=A0002240900)와 [강원도 가을걷이](https://www.ohmynews.com/NWS_Web/view/at_pg.aspx?CNTN_CD=A0000363990)에서 고개 숙인 이삭, 몸을 굽히는 자세와 흰옷을 살폈다. [볏단 운반 사진](https://www.rfa.org/korean/in_focus/nk_nuclear_talks/nkproudctmover-10102024102911.html)과 [걷어들인 짚](https://www.aljazeera.com/gallery/2014/11/2/in-pictures-growing-food-in-north-korea)을 보고 단을 묶는 높이와 늘어진 줄기를 그렸다. 각 논의 실제 작업을 기록한 사진은 아니다.
+
+The three OpenStreetMap ways above carry rice tags. The scene uses smaller outlines to leave the tracks clear. The photographs show other farms and seasons. They inform the flooded ground, bent stalks, tied bundles and clothing. The two figures are background characters. The banks, individual rows, work areas, hours and seasonal changes are estimates.
+
+[Sentinel-2 L2A](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a) 영상에서 물길과 들판의 계절별 색을 비교했다. 10 m 해상도로 논둑이나 사람까지 식별할 수는 없다.
+
+Sentinel-2 tile 52SCJ covers the eastern plot on 5 June 2024, 10 September 2025 and 8 October 2026. Tile 51TXE covers the western pair on 12 May 2024, 10 August 2025 and 28 October 2026. These 10 m views helped compare field colour and nearby water. They cannot locate a person or a narrow bank. Contains modified Copernicus Sentinel data from 2024 to 2026.
+
 <a id="samjigang"></a>
 
 ### 재령 삼지강농장 논판양어 / Rice and fish at Samjigang Farm, Jaeryong

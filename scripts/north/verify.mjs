@@ -78,6 +78,7 @@ import { locate, crossing } from '../../public/app-ext/crossing.js';
 import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
+import { ricePaths } from '../../public/app-ext/north-world.js';
 import { samjigang } from '../../public/app-ext/north-world.js';
 import { coachYard } from '../../public/app-ext/north-world.js';
 import { taehongdan } from '../../public/app-ext/north-world.js';
@@ -6633,6 +6634,44 @@ assert.ok(!fleet.children.some(m=>m.visible));
     assert.equal(farm.parent,null);
     assert.equal(picker.parent,null);
     assert.ok(elevator.parent===null);
+  }
+  displayHour=saved;
+}
+// Field paths. An interrupted import must not restore a worker or a
+// landing after leaving the district. Only the active site can return.
+{
+  const [a,b]=ricePaths,field='KP rice fields',labour='KP rice workers';
+  const saved=displayHour;
+  const waiting=local.prime(a.x,a.z,collider);
+  await local.prime(0,0,collider);
+  await waiting;
+  assert.ok(!scene.getObjectByName(field)&&!scene.getObjectByName(labour));
+  for(const site of [a,b,a]){
+    const {x,z}=site;
+    await local.prime(x,z,collider);
+    const grass=scene.getObjectByName(field),crew=scene.getObjectByName(labour);
+    assert.ok(grass&&crew);
+    assert.equal(scene.children.filter(v=>v.name===field).length,1);
+    assert.ok(Math.hypot(grass.position.x-x,grass.position.z-z)<.02);
+    const pos={x:crew.position.x+4,z:crew.position.z+6};
+    const show=(k,h)=>{
+      displayHour=h;
+      local.update(pos,new Map(),collider,()=>({k}));
+      local.vehicles.frame(1753,pos);
+    };
+    show('spring',12);assert.ok(crew.visible);
+    const wet=grass.geometry.drawRange.count;
+    assert.ok(Math.abs(local.deck(crew.position.x,crew.position.z)-site.y-.043)<1e-4);
+    show('summer',12);assert.ok(!crew.visible);
+    show('autumn',14);assert.ok(crew.visible);
+    assert.ok(grass.geometry.drawRange.count>wet);
+    show('autumn',21);assert.ok(!crew.visible);
+    show('bare',12);
+    assert.equal(grass.geometry.drawRange.start,0);
+    assert.ok(!crew.visible);
+    await local.prime(0,0,collider);
+    assert.equal(grass.parent,null);assert.equal(crew.parent,null);
+    assert.equal(local.deck(crew.position.x,crew.position.z),undefined);
   }
   displayHour=saved;
 }
