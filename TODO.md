@@ -16,16 +16,6 @@ This is a place to share ideas for play, not a list of assigned work. Build some
 
 ## 남의 하루로 / Through someone else's day
 
-### 되감기 탐정 / Rewind detective
-
-골목에서 자전거가 사라졌습니다. 신은 그 골목의 시간을 한 시간씩 되감아 누가 지나갔는지 보고, 한 사람을 골라 뒤를 따라가 까닭을 알아냅니다. 훔친 줄 알았는데 급한 이웃에게 빌려준 것일 수도 있습니다. 시민의 일과가 날짜와 사람으로 정해지니 단서가 꾸며 낸 글이 아니라 실제 동선이 됩니다.
-
-첫 판: 골목 하나, 사건 하나, 지나간 사람 셋. 이어 쓸 것: `public/npc/work-day.js`의 `planForDay`, `public/npc/citizen-memory.js`.
-
-A bicycle is gone from an alley. As the god you rewind that alley hour by hour, see who passed, pick one person and follow them to find out why. It may not be a theft at all, only a loan to a neighbour in a hurry. A citizen's day is fixed by date and person, so the clues are real movements instead of written text.
-
-First version: one alley, one case, three passers-by. Builds on `planForDay` in `public/npc/work-day.js` and `public/npc/citizen-memory.js`.
-
 ### 여섯 다리 건너기 / Six introductions
 
 모르는 시민 한 명이 목표로 주어집니다. 지도도 순간이동도 없이, 아는 사람에게 소개를 받아 한 다리씩 건너 그 사람을 만나야 합니다. 친한 사람일수록 더 먼 인연을 소개해 줍니다. 끝나면 나와 그 사람을 이은 길이 지도에 한 줄로 남습니다.
@@ -126,6 +116,10 @@ First version: the citizen with the deepest bond, one hall, three jobs. Builds o
 
 ### 이삿날 / Moving day
 
+진행 중. J에서 도시 놀이의 이사 돕기를 열면 가상 이웃 여덟 명의 사다리차 퍼즐, 짐 싣기, 하차와 가구 배치, 식사, 수첩에서 새집 3D 재방문을 할 수 있습니다. 월드에서 실제 시민의 거주지를 바꾸는 단계는 남아 있습니다.
+
+In progress. Open Help with a move in the city play section of J to run a ladder truck, pack, unload, furnish and revisit eight fictional homes in 3D after dinner. Changing a resident's address in the live world is still open.
+
 이웃의 이사를 돕습니다. 사다리차가 창문으로 상자를 내리고, 나는 트럭 짐칸에 무거운 것부터 빈틈없이 쌓습니다. 상자에서 나온 물건으로 이 사람이 어떻게 살았는지 알게 되고, 새집에서는 바닥에 앉아 짜장면을 먹습니다. 다음에 그 동네에 가면 그 사람이 정말 그 집에 삽니다.
 
 첫 판: 짐 열 개, 트럭 한 대, 같은 구 안의 이사. 이어 쓸 것: `public/interact/hands.js`, `public/interact/loose.js`, `public/home`.
@@ -175,13 +169,3 @@ First version: four kids, one alley, three minutes, and nobody gets hurt. Builds
 Hear the bell at Bosingak on the night of 31 December, stay up and go to see the first sunrise of the year. Choose one citizen to come along, and on the cold path up talk over what you did in this world during the year. As the sun appears you leave one wish, and read it again on the same day a year later.
 
 First version: one route from Bosingak to Namsan or Achasan. Check that year's event times and road closures in the official notice. Builds on the events in `public/news`, `public/journey/sun-core.js` and `public/god/lately.js`.
-
-### 타임캡슐 / Time capsule
-
-좋아하는 자리에 물건 하나와 한 줄 편지를 묻습니다. 실제로 한 달이 지나야 열립니다. 열면 묻던 날 곁에 있던 시민들이 그동안 어떻게 지냈는지 함께 나옵니다. 언제 돌아와도 나를 기다리는 것이 하나쯤 있게 됩니다.
-
-첫 판: 캡슐 하나, 30일, 곁에 있던 시민 셋의 근황. 편지는 플레이어 기기에만 두고, 저장 옮기기에도 포함되는지 확인합니다. 이어 쓸 것: `public/god/lately.js`, `public/journey/save-code.js`.
-
-Bury one object and a one-line letter in a place you like. It opens only after a real month. Inside you also find how the citizens who stood nearby that day have been since. Whenever you come back, something is waiting for you.
-
-First version: one capsule, 30 days, news of three citizens who were there. Keep the letter on the player's device and check that moving a save carries it along. Builds on `public/god/lately.js` and `public/journey/save-code.js`.

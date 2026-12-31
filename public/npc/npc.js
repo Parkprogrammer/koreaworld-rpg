@@ -321,7 +321,7 @@ export function createNpcManager(
     NP.walk = (!st || st.mode === 'walk') && !st?.bike && !st?.inCar && !globalThis.__game?.traffic?.riding;
     NP.swim = !!st?.swimP; NP.fly = st?.mode === 'fly'; NP.down = doing === 'thrown' || doing === 'sprawl'; NP.cam = (st?.camYaw || 0) + Math.PI;
     const top = globalThis.__game?.cj?.onCar?.who; NP.up = top?.flat && still ? top.h : y > -1e8 ? p.y - y : 0; NP.rideId = car ? car.id : ''; NP.ride = car && !(car.agl > 3) ? showOf(car.id, FleetSpecs[car.id]?.kind) : 0;
-    NP.clatter = globalThis.__game?.knock?.noise < .3; NP.rain = rain; NP.night = todOf() === 'night' || sunPhase(effH(), oLat - p.z / kz, oLon + p.x / kx) === 'night'; NP.open = open; NP.busy = open || bub.style.display === 'block';
+    NP.clatter = globalThis.__game?.knock?.noise < .3; NP.rain = rain; NP.covered = !!st?.rainHands || umbrella.covers(p); NP.night = todOf() === 'night' || sunPhase(effH(), oLat - p.z / kz, oLon + p.x / kx) === 'night'; NP.open = open; NP.busy = open || bub.style.display === 'block';
     notice.frame(simT, dt, NP);
   }
   const track = n => { if (!n?.plan || n.npc_id || isKid(n) || trk?.n === n || crowd.some(a => a.npc?.uuid === n.uuid)) return; const o = trk && activeActor(trk.n.uuid); if (o) o._g = 0; trk = { n }; trkT = 9; };
@@ -2266,16 +2266,17 @@ export function createNpcManager(
   const onSteps = (x, z, y) => { const L = coll.steps; if (L) for (const s of L) if (abs(x - s.x) < s.r && abs(z - s.z) < s.r) y = max(y, s.top(x, z, y + .9)); return y; };
   // where there is no kerbed pavement: an alley, a street for walkers, a crossing. Their paving lies .07 to .25 m over the terrain.
   const laid = (x, z) => { const h = heightAt(x, z), r = coll.roadAt?.(x, z, h + .6, h + .6); return r > h ? r : h; };
+  const soleHit = { bankY: -Infinity };
   const groundAt = (a, gy) => {
     const wy = wallY(a); if (wy != null) return wy;
     const { x, z } = a, sy = swA(x, z, 2);
     const y = onSteps(x, z, sy > -1e8 ? sy : (coll.surfaceAt?.(x, z, gy ?? 1e9, .9) ?? (heightAt(x, z) + (a.sw || .23))));
     // Ground-level paving and explicitly walkable stairs only. Keep bridges
     // and below-grade paths on their own level, including at a crossing.
-    const floor = globalThis.__game?.landmarks?.platformAt?.(x, z, y, 2.55, true);
+    const floor = globalThis.__game?.landmarks?.platformAt?.(x, z, y, 2.55, true, soleHit);
     if (!(floor > y)) return y;
     const d = y - heightAt(x, z);
-    return d >= -.05 && d <= .55 && (gy == null || abs(gy-y) <= .9 || abs(gy-floor) <= .9) ? floor : y;
+    return d >= -.05 && d <= .55 && (floor === soleHit.bankY || gy == null || abs(gy-y) <= .9 || abs(gy-floor) <= .9) ? floor : y;
   };
   // A foot takes about .3 s to climb a kerb (estimated), so the body rises over it instead of jumping its height in one frame.
   // The rate grows with the gap, which keeps up with stairs. Another level (1.8 m) is not a step: take it at once.
@@ -3064,7 +3065,7 @@ export function createNpcManager(
     const at = social.activeTopic, sn6 = sin(simT * 6), isR = wKey === NK[26];
     const clearWalk = !isR && wMode === NK[25] && weather?.mode !== 'snow';
     const pair = isR ? umbrella : stroll;
-    if (!isR && umbrella.actor) umbrella.reset();
+    const shareRain = umbrella.updateRain(isR, st?.rainHands);
     if (!clearWalk && stroll.actor) stroll.reset();
     const dxP = px - pvX, dzP = pz - pvZ, moved = hy(dxP,dzP);
     const canPass = walking && !open && !ride && !st?.seat && !st?.bike && !st?.inCar && st?.onGround !== false &&
@@ -3278,7 +3279,7 @@ export function createNpcManager(
         const wave = promiseWelcome(history?.promise,curGu,now,a.activity);
         if (pending && (open || nc || hl)) a.gw = simT + 3;
         const silent = history?.promise?.style === 'quiet' && history.promise.place === curGu;
-        const rainBit = !silent && walkGreeting(saved[u],now,isR,clearWalk,a,toX,toZ);
+        const rainBit = !silent && walkGreeting(saved[u],now,shareRain,clearWalk,a,toX,toZ);
         if (isWalkOffer(rainBit) && !(a.rainHeard & rainBit) && (open || nc || hl)) a.gw = simT + 3;
         const rm = rep[curGu], rk = !silent && rm && Date.now() - rm.t < 2.6e8 && !(af > .1 || cm?.length) && a.hs0 % 10 < 2 && ui.rc?.g?.[rm.k];
         const witness = canWaveBack(history,curGu,now), route = a.outingRoute;
@@ -3331,7 +3332,7 @@ export function createNpcManager(
           a.rainBit = rainBit;
           a.gl = rainBit === SHARED_STREET ? '이 길 기억나요? 옆자리 비워 뒀어요.' :
             rainBit === OTHER_STREET ? '여기서도 만나네요. 같이 걸을까요? 제가 맞출게요.' :
-            rainBit === 4 ? '여기서 우산 같이 썼죠? 오늘도 나란히 걸어요.' : isR ? '오늘도 우산 같이 쓸까요?' : '같이 우산 쓰고 걷던 날 기억나요?';
+            rainBit === 4 ? '여기서 우산 같이 썼죠? 오늘도 나란히 걸어요.' : shareRain ? '오늘도 우산 같이 쓸까요?' : '같이 우산 쓰고 걷던 날 기억나요?';
         } else if (backAt) {
           if (!(saved[u].walkHello >= backAt[1])) {
             a.gw = simT + .25;
@@ -3428,11 +3429,73 @@ export function createNpcManager(
         const s = a.st, r2 = d2(s.x, s.z, a.x, a.z);
         const meeting = s.peer && (!s.scene || s.scene === 'ask' || s.scene === 'way' || s.scene === 'child' || s.scene === 'elder' || s.scene === 'friend' || s.scene === 'quarrel' || s.scene === 'dropped' || s.scene === 'seeoff' || s.scene === 'photo' || s.scene === 'selfie' || s.scene === 'bye');
         const stride = (s.v || a.spd) * dt;
-        if (r2 > (meeting ? .0001 : s.scene ? min(.05, stride) : .15)) {
+        // Check the last few centimetres of a queue step as well.
+        // Snapping straight to the mark can cut into the next rider.
+        const reach = meeting ? .0001 : s.kerb && !s.in ? .004 : s.scene || s.kerb ? min(.05, stride) : .15;
+        if (r2 > reach) {
           let stp = min(r2, stride); lx = (s.x - a.x) / r2; lz = (s.z - a.z) / r2;
           // 줄 끝이나 대화 자리로 갈 때 서 있는 사람을 뚫고 지나가지 않게 옆으로 비켜 간다 (멈추지는 않는다; 마지막 0.9 m는 곧장)
-          const sv = r2 > .9 && a._walk && flow.steer(a, lx, lz, a.spd, dt);
-          if (sv && (sv.fx * lx + sv.fz * lz) > .3 && swOk(a.x + sv.fx * stp, a.z + sv.fz * stp, 1)) { lx = sv.fx; lz = sv.fz; }
+          // Keep the approach on the pavement. A last-second sidestep
+          // into the vehicle would miss the step and cross the next rider.
+          const sv = !s.singleFile && !s.in && r2 > .9 && a._walk && flow.steer(a, lx, lz, a.spd, dt);
+          const m = s.kerb, aimX = lx, aimZ = lz;
+          if (sv && (sv.fx * lx + sv.fz * lz) > .3 && swOk(a.x + sv.fx * stp, a.z + sv.fz * stp, 1)) {
+            if (!m || (a.z-m[6])*m[7] - (a.x-m[4])*m[8] > (s.behind ? 2.54 : 1.92) || sv.fz*m[7] >= sv.fx*m[8]) {
+              lx = sv.fx; lz = sv.fz;
+            }
+          }
+          if (s.obstacles && !s.in) {
+            // Follow the tangent to the nearest waiting shoulder. Pick
+            // the side with the original aim, before local steering.
+            const clearance = s.singleFile ? .36 : .39;
+            const limit = Math.min(1.15, r2 + .06);
+            let best = Infinity, px, pz, dir;
+            for (const q of s.obstacles) if (q._rd === 10 && !q.ab) {
+              const vx = q.x-a.x, vz = q.z-a.z, gap = vx*lx + vz*lz;
+              if (gap <= 0 || gap >= limit) continue;
+              const side = vx*lz - vz*lx;
+              const d = vx*vx + vz*vz;
+              if (Math.abs(side) < clearance && d < best) {
+                px = vx; pz = vz; best = d;
+                // In a narrow strip, pass on the side the waiter is
+                // clearing, even while they are still moving over.
+                const target = s.singleFile && q.st || q;
+                dir = (target.x-a.x)*aimZ < (target.z-a.z)*aimX ? -1 : 1;
+              }
+            }
+            if (dir) {
+              const r = Math.min(clearance*clearance, best);
+              const run = Math.sqrt(best-r), radius = dir*Math.sqrt(r);
+              const ux = (px*run - pz*radius)/best, uz = (pz*run + px*radius)/best;
+              // If the walker started outside the strip, allow them to
+              // approach it. Never cross the kerb into the bus.
+              const lateral = uz*m[7] - ux*m[8];
+              if ((a.z-m[6])*m[7] - (a.x-m[4])*m[8] + stp*lateral >= 1.91 &&
+                  (swOk(a.x + ux*stp, a.z + uz*stp, 1) || s.singleFile && lateral <= 0 && !swOk(a.x, a.z, 1))) { lx = ux; lz = uz; }
+            }
+          }
+          if (m && !s.in && s.boarders?.length > 1) {
+            // Several people can set off at once, including from either
+            // end of the line. Leave room even before they reach a slot.
+            const space = .54;
+            for (const p of s.boarders) {
+              if (!p || p === a || p.ab) continue;
+              const vx = p.x-a.x, vz = p.z-a.z, gap = vx*lx + vz*lz;
+              if (gap <= 0 || gap >= space + stp) continue;
+              const side = vx*lz - vz*lx;
+              if (Math.abs(side) >= space) continue;
+              const reach = Math.max(0, gap - Math.sqrt(space*space - side*side));
+              if (stp <= reach) continue;
+              // Slide the rest of this step past the shoulder, or
+              // stop short if that takes us outside the pavement.
+              const push = (stp - reach) * gap / ((vx*vx + vz*vz)*stp);
+              const ux = lx - push*vx, uz = lz - push*vz;
+              const x = a.x + ux*stp, z = a.z + uz*stp;
+              if ((z-m[6])*m[7] - (x-m[4])*m[8] >= 1.88 && swOk(x, z, 1)) {
+                lx = ux; lz = uz;
+              } else stp = reach;
+            }
+          }
           // street-scenes.js: they turn before they set off, and keep their heading beside somebody they walk with (s.go)
           if (s.go && r2 < .8) {
             a.x += lx * stp; a.z += lz * stp; lx = sin(s.yaw); lz = cos(s.yaw);
@@ -3444,7 +3507,8 @@ export function createNpcManager(
             else lk = 6;
             a.x += lx * stp; a.z += lz * stp;
           }
-          mv = true; a.wt += dt;
+          mv = !m || stp > 0 && lx*lx + lz*lz > .0001;
+          a.wt += dt;
         }
         else {
           a.x = s.x; a.z = s.z; mv = !!s.go; if (!s.peer) a.y = s.y; a.sit = !s.s; if (s.h) a.ab = 1;
@@ -3454,6 +3518,11 @@ export function createNpcManager(
       }
       // Company sets off once .35 m behind its place and then walks on while the other walks. One limit for both was a start and a stop every few frames.
       else if (!ps && (rw ? rem > 2.1 : g ? rem > (keepUp = a.gaitMode > 0 && g.gaitMode > 0 ? .05 : .35) : nV > 1)) {
+        // The first leg off the bus leads straight through the opening.
+        // The second starts with a turn onto the pavement. A new route
+        // home can replace either leg without inheriting these limits.
+        const alight = a._rd === 2 && a.pts === a._rb?.exitPath;
+        const onStep = alight && a.vi === 1;
         // A narrow bollard gap needs a more precise launch point.
         // A point beside a post or a planter cannot be reached exactly. Close by and no nearer for a second counts as there, or they circle it for ever.
         if (rem > .34 && rem < 1.6 && !rw && !g && !a._np && !a._arc && !a.xg && !a._crossWalk) {
@@ -3462,7 +3531,7 @@ export function createNpcManager(
           const j = (a.vi - a.d) * 2, P = a.pts;
           if (j >= 0 && j < P.length && (tx - a.x) * (P[a.vi * 2] - P[j]) + (tz - a.z) * (P[a.vi * 2 + 1] - P[j + 1]) < 0) a._nt = 2;
         } else a._nt = 0;
-        if (!(a._nt > 1) && (rem > .34 || g && rem > keepUp || rem > .08 && (a._arc || a._np?.meal || a._np?.back || !a.vi && a._np?.via?.[6]?.site))) {
+        if (!(a._nt > 1) && (rem > .34 || g && rem > keepUp || onStep && rem > 0.004 || rem > .08 && (a._arc || a._np?.meal || a._np?.back || !a.vi && a._np?.via?.[6]?.site))) {
           lx = (tx - a.x) / rem; lz = (tz - a.z) / rem;
           let speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(max(g.spd * 1.15, isKid(a.npc) && rem > 2.5 ? (a.kdash > simT ? 2.8 : 2) : 0), rem * 1.1)) :
             a._np?.speed || streetPace(a, dt, wxm === 'snow' || isR || icy || snowL, walking && dp < 2.6, lx, lz);
@@ -3489,10 +3558,17 @@ export function createNpcManager(
           if (!rw && !g && !a._np && !a.xg && !a._crossWalk && !sideBySide && !a.ch?.sky && simT - a._wkT < .4 && rem > .6 &&
             !(simT - a._tbT < 5) && lx * sin(a.yaw) + lz * cos(a.yaw) < -.5) { a._tbT = simT; a.wt = max(a.wt || 0, 1 + (a.hs0 >>> 4) % 10 * .1); speed = 0; }
           if (a.ch?.bridge) speed *= bridgeM.stairPace(a);
-          const steer = !rw && !g && flow.steer(a, lx, lz, speed, dt, sideBySide ? pair.shoulder : 0, playerPos, dxP, dzP);
+          const clearing = onStep || alight && a.vi === 2 && d2(a.x, a.z, a.pts[2], a.pts[3]) < 2.04;
+          const steer = !rw && !g && !clearing && flow.steer(a, lx, lz, speed, dt, sideBySide ? pair.shoulder : 0, playerPos, dxP, dzP);
           if (steer) {
-            lx = steer.fx; lz = steer.fz;
-            if (steer.yielding && !a.ch?.sky && !a._np && a.vi - a.d >= 0 && a.vi - a.d < nV) {
+            // A turn past the queue must not carry the walker back
+            // through the bus. Keep braking when the path is blocked.
+            const exit = alight && a._rb.exit;
+            if (!exit || (a.z-exit.z)*exit.tx - (a.x-exit.x)*exit.tz > max(1.14, exit.depth - 0.22) ||
+                steer.fz*exit.tx >= steer.fx*exit.tz) {
+              lx = steer.fx; lz = steer.fz;
+            }
+            if (!alight && steer.yielding && !a.ch?.sky && !a._np && a.vi - a.d >= 0 && a.vi - a.d < nV) {
               a.vi -= a.d; a.d = -a.d; a._tv = -1; steer.blocked = 0;
             }
           }
@@ -3503,6 +3579,16 @@ export function createNpcManager(
           if (stp > 0) {
             if (rw || g || a._crossWalk) lk = 6;
             else stp *= turnStride(a, lx, lz, dt);
+          }
+          // After the turn, a faster walker can catch the person who
+          // just stepped down. Leave space until they part or the lead
+          // walker switches to their onward route.
+          const lead = alight && a.vi === 2 && a._rb.ahead;
+          if (lead && !lead.ab && lead._rd === 2 && lead._rb && lead._rb.exit === a._rb.exit && lead.pts === lead._rb.exitPath) {
+            const vx = lead.x - a.x, vz = lead.z - a.z;
+            const dx = (tx - a.x) / rem, dz = (tz - a.z) / rem;
+            const gap = vx*dx + vz*dz;
+            if (gap > 0 && gap < 1.8 && abs(vx*dz - vz*dx) < .85) stp = min(stp, max(0, gap - .67));
           }
           // A sidestep can change the controlling light or its axis at a
           // skew junction. Avoid that side above, then verify the actual
@@ -3597,8 +3683,12 @@ export function createNpcManager(
         const gdx = a.x - (a._syX ?? 1e9), gdz = a.z - (a._syZ ?? 1e9);
         const trip = a._np;
         let ty = a._syT;
-        if (gy == null || ty == null || gdx * gdx + gdz * gdz > (mv ? .09 : 0)) {
+        if (gy == null || ty == null || a._bank || gdx * gdx + gdz * gdz > (mv ? .09 : 0)) {
+          // Only a moving foot on a solid bank follows its plane each frame.
+          // A 30 cm sample and the curb speed cap can put it inside a steep hill.
+          soleHit.bankY = -Infinity;
           ty = a._syT = groundAt(a, gy);
+          if (ty === soleHit.bankY || a._bank) a._bank = ty === soleHit.bankY;
           a._syX = a.x; a._syZ = a.z;
           // On an ungated park trip a walker can descend 28 cm in one
           // floor sample. Estimate the short tangent only on bare ground.
@@ -3612,7 +3702,7 @@ export function createNpcManager(
         } else if (trip?.sx != null) ty += trip.sx*gdx + trip.sz*gdz;
         // Finish a stopped footstep on a 35 cm plaza edge in about a third
         // of a second (estimated). Keep the walking cadence and speed cap.
-        gy = a.y = easeY(gy, ty, dt, settle ? .65 : .5);
+        gy = a.y = a._bank ? ty : easeY(gy, ty, dt, settle ? .65 : .5);
       }
       stepped++; kind.n++;
       if (a.buskLift) gy += a.buskLift;
@@ -3773,7 +3863,7 @@ export function createNpcManager(
       if (a._av) a.eyeYaw = ht - a.hdY;
     }
 
-    if ((isR || clearWalk && stroll.pending) && canPass && pl && !ux?.life?.sleeping && bestD < 2.6 && (!isR || bestA.npc?.uuid !== ux?.life?.n.uuid)) {
+    if ((shareRain || clearWalk && stroll.pending) && canPass && pl && !ux?.life?.sleeping && bestD < 2.6 && (!isR || bestA.npc?.uuid !== ux?.life?.n.uuid)) {
       const companion = pair.partner(bestA,all,simT);
       const action = pair.step(companion,playerPos,dxP,dzP,simT,dt);
       if (isR) umbrella.place(playerPos);
@@ -3830,11 +3920,14 @@ export function createNpcManager(
         companion.rainUntil = companion.courtesyUntil = companion.gm = simT + 2.5;
       }
     } else if (pair.actor) pair.reset();
-    pl?.props(all, isR);
+    // Grips are input to the pose. Only afterwards do we know which
+    // of the simple props still need to be drawn this frame.
+    const drawProps = pl?.prepareProps(all, isR);
     // Defer the bubble before recording a greeting as seen on landscape phones.
     if (bubA && D.body.classList.contains?.('mb-land') && D.querySelector('#god-vg, #god-wish:not(.min), #hud.xp')) bubA = null;
     drawNear(dt, all, playerPos, bubA);
     finishDraw();
+    drawProps?.();
     ambFrame(dt, px, pz, h, wKey, low);
     if (!flyH) {
       // The people bring their own shade. Vehicles need this one, and the lamps at night.
@@ -4006,7 +4099,7 @@ export function createNpcManager(
     Object.assign(a, { ch, pCh:null, pts:p, d, vi, _tv:-1, _g:[goal.x, goal.z], zone:ch.zn });
     return true;
   }
-  const rcEnv = { liveCrowd, toX, toZ, joinWalk, h: NaN, wkEnd: false, graph: () => globalThis.__game?.traffic?.graph, ...createHomeProbes(coll, coverAt), lit: (x, z) => !!globalThis.__game?.traffic?.pedLight?.(x, z) };
+  const rcEnv = { liveCrowd, pavement: swOk, toX, toZ, joinWalk, h: NaN, wkEnd: false, graph: () => globalThis.__game?.traffic?.graph, ...createHomeProbes(coll, coverAt), lit: (x, z) => !!globalThis.__game?.traffic?.pedLight?.(x, z) };
   // [BLDG-B] loaded on the first regional refresh (about 4 KB); the refresh after it arrives uses it
   // [BLDG-B] promM: the regional-crowd module once loaded; promL: the beach and seafront promenade lines (props/promenades.json beaches,
   // props/seafronts.json fronts), [] until fetched or when missing
@@ -4197,6 +4290,7 @@ export function createNpcManager(
       if (!saved) onToast?.('시민을 저장하지 못했어요. 이 기기의 저장 공간을 확인해 주세요.');
       return saved;
     },
+    get underSharedUmbrella() { return umbrella.covers(st?.pos); },
     canMeet: a => ux?.canMeet?.(a),
     canContact: id => ux?.canContact(id), atWalkingStop,
     meetingSpot: (u,end) => ux?.meetingSpot?.(u,end),

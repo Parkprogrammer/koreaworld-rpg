@@ -89,8 +89,29 @@ if (!only || only === 'han-bridge') { // the footways of the bridges: posts, pho
       assert.equal(b.y(s), geo.deckYAt(d, s));
     }
   }
+  assert.equal(all.filter(s => s.k[0] === 'c').length,2);
   for (const s of all) {
     if (s.k[0] === 'p' || s.k[0] === 'n') continue; const out = { far: sculpt(), near: sculpt(), coll: [], text() {}, solid(x, z, r, top) { out.coll.push({ x, z, r, top }); } }; for (const _ of m.build(s, {}, out));
+    if (s.k[0] === 'c') {
+      assert.equal(s.b.bi,12);
+      assert.equal(out.coll.length,4);
+      const y = s.b.y(s.s), [,l] = s.b.bays[+(s.e>0)].cafe;
+      const [x,z] = s.b.pt(s.s,l*s.e);
+      for (const [i,c] of out.coll.entries()) {
+        assert.ok(c.pts.every(Number.isFinite) && c.top>c.low);
+        assert.ok(i === 0 ? c.low<11 : c.low>=y+2.19, 'clearance below Dongjak glazing');
+        if (i !== 3) assert.ok(c.x0<x && c.x1>x && c.z0<z && c.z1>z);
+        assert.ok(Math.max(x-c.x0,c.x1-x,z-c.z0,c.z1-z)<12, 'no wall over the through lanes');
+      }
+      assert.ok(out.far.tris >= 20 && out.far.tris+out.near.tris <= 160);
+      const {p} = out.far.done();
+      for (let i=0; i<p.length; i+=9) {
+        const ux = p[i+3]-p[i], uz = p[i+5]-p[i+2], vx = p[i+6]-p[i], vz = p[i+8]-p[i+2];
+        assert.ok(uz*vx-ux*vz > .01, 'markings must face the sky');
+      }
+      continue;
+    }
+    if (s.k.startsWith('s12-')) assert.deepEqual([s.x,s.z],s.b.pt(s.s,s.e*s.b.edge(s.s,s.e)));
     for (const c of out.coll) { assert.ok(c.low < c.top && Math.abs(c.low + .6 - s.b.y(s.s)) < 3, `${s.k}: height of a solid`); solid[s.b.bi].push(c); n++; }
     if (s.tel) for (const p of s.tel) {
       const hw = s.b.bi === 8 ? geo.mapoEdge(p, s.e, true) : s.b.hw;
@@ -246,7 +267,7 @@ globalThis.location ??= { search: '' };
   const S = solids(), m = [(GA[0] + GB[0]) / 2, (GA[1] + GB[1]) / 2]; assert.ok(S.some(s => m[0] > s.x0 && m[0] < s.x1 && m[1] > s.z0 && m[1] < s.z1 && s.top > WY + 4), 'the gates stop a boat');
   console.log(`[PASS] singok-weir.js: ${g.i.length / 3} triangles`);
 }
-for (const f of fs.readdirSync(dir).filter(f => !/^(kit|surfaces|index|seoulsup-tent|jamsil-weir|singok-weir|lake-woods|park-woods|silver-field|bird-motion|rock-domes|hongje-falls|sea|hwaseong-balloon|maisan-ground|sanbang-ground|mudeung-ground|halla-ground|ulsan-ground|museom-ground|sosu-ground|jeju|jeju-(?:ground|rocks|falls|palms|places|fields)|canola-field|wind-farms|sea-lights|solar-parks|farmland|farmland-plan|farmland-shapes|tides|tidal-flats|sea-farms|sea-farms-plan|sea-farms-shapes|salt-pans|drying-racks|squid-fleet|squid-boats|flat-ground|flat-walk|mud-prints|mud-life|mud-life-plan|mud-life-shapes|near|ice-fishing|ice-fishing-plan|drying-sheds|drying-paint|hanging|hanging-plan|hanging-shapes|mainland-falls|falls-list|falls-flow|falls-site|falls-rock|falls-water|falls-climbers|yard-crew|yard-crew-plan|yard-crew-shapes|ice-fishing-shapes|work-boats|work-boats-plan|work-boats-shapes|lake-ice|ice-map|ice-plan|dig-pits|winter-birds|winter-birds-plan|bird-flocks|bird-flock-shader|field-birds|field-bird-shape)\.js$/.test(f) && (!only || f === only + '.js'))) {
+for (const f of fs.readdirSync(dir).filter(f => !/^(kit|surfaces|index|seoulsup-tent|jamsil-weir|singok-weir|lake-woods|park-woods|silver-field|bird-motion|rock-domes|hongje-falls|sea|hwaseong-balloon|maisan-ground|sanbang-ground|mudeung-ground|halla-ground|ulsan-ground|museom-ground|sosu-ground|jeju|jeju-(?:ground|rocks|falls|palms|places|fields)|canola-field|wind-farms|sea-lights|solar-parks|farmland|farmland-plan|forestpath-plan|forestpath-shapes|forestpath-figures|farmland-shapes|tides|tidal-flats|sea-farms|sea-farms-plan|sea-farms-shapes|salt-pans|drying-racks|squid-fleet|squid-boats|flat-ground|flat-walk|mud-prints|mud-life|mud-life-plan|mud-life-shapes|near|ice-fishing|ice-fishing-plan|drying-sheds|drying-paint|hanging|hanging-plan|hanging-shapes|mainland-falls|falls-list|falls-flow|falls-site|falls-rock|falls-water|falls-climbers|yard-crew|yard-crew-plan|yard-crew-shapes|ice-fishing-shapes|work-boats|work-boats-plan|work-boats-shapes|lake-ice|ice-map|ice-plan|dig-pits|winter-birds|winter-birds-plan|bird-flocks|bird-flock-shader|field-birds|field-bird-shape)\.js$/.test(f) && (!only || f === only + '.js'))) {
   // The district decoder supplies farmland, it has no geometry of its own.
   // Exercise the shipped rows and boundary lookups instead of a mesh contract.
   if (f === 'farm-districts.js') {
