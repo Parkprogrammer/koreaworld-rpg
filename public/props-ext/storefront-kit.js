@@ -293,15 +293,23 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true, heigh
   if (list.includes('deck') && can(w / 2, 1.1)) W.box(Math.min(x0, x1) - .1, Math.max(x0, x1) + .1, -.3, .1, 0, 1.05, rgb('#7c5a3a'), S.planks);
   // Keep both treads below the door clearance and retreat on narrow pavements.
   if (list.includes('terrace')) {
-    const fits = d => [.04, w / 2, w - .04].every(a => can(a, d) && (!grade || Math.abs(grade(a, d)) < .08));
-    if (fits(.32)) {
-      const wide = fits(.66), stone = rgb('#958f84'), mat = rgb(k.c2 || '#38553c');
-      W.box(0, w, FOOT, .05, 0, wide ? .66 : .32, stone, S.stone, 'b');
+    const across = [.04, w / 2, w - .04];
+    const fits = d => across.every(a => can(a, d));
+    const levels = grade ? across.map(a => grade(a, .66)) : [0];
+    const high = Math.max(...levels), low = Math.min(...levels);
+    const raised = high < -.08, landing = raised ? .64 : .33, edge = raised ? .92 : .66;
+    // A raised doorway already has narrow automatic steps. Extend the landing
+    // over their .62 m lip and follow the pavement at the door, not the low end.
+    if (low >= -.48 && high <= .04 && high - low <= .28 && fits(landing)) {
+      const wide = fits(edge), stone = rgb('#958f84'), mat = rgb(k.c2 || '#38553c');
+      const lower = raised ? Math.max(-.15, Math.min(high, grade((da + db) / 2, .66)) / 2 + .015) : .05;
+      const upper = raised ? .012 : .105;
+      W.box(0, w, FOOT, wide ? lower : upper, 0, wide ? edge : landing, stone, S.stone, 'b');
       if (wide) {
-        W.box(0, w, .05, .105, 0, .33, stone, S.stone, 'b');
-        for (const a of [0, w - .16]) W.box(a, a + .16, .05, .28, .12, .66, c, S.stone, 'b');
-        W.box(.17, w - .17, .05, .059, .33, .655, mat, S.cloth, 'b');
-        W.box(.17, w - .17, .105, .114, 0, .325, mat, S.cloth, 'b');
+        W.box(0, w, lower, upper, 0, landing, stone, S.stone, 'b');
+        for (const a of [0, w - .16]) W.box(a, a + .16, lower, upper + .175, .12, edge, c, S.stone, 'b');
+        W.box(.17, w - .17, lower, lower + .009, landing, edge - .005, mat, S.cloth, 'b');
+        W.box(.17, w - .17, upper, upper + .009, 0, landing - .005, mat, S.cloth, 'b');
       }
     }
   } else if (list.includes('step')) W.box(0, w, -.3, .06, 0, .34, k.wall === 'paint' ? mul(c, .9) : rgb('#8f8c86'), k.wall === 'paint' ? 0 : S.stone);
