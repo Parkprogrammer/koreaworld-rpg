@@ -400,6 +400,54 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-pedestrian.js') {
     assert.deepEqual(imps, ['./north-moorings.js', './north-arm-poses.js']);
+  } else if (f === 'public/app-ext/north-rice-ink.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-rice-blades.js') {
+    assert.deepEqual(imps, ['./north-rice-ink.js']);
+  } else if (f === 'public/app-ext/north-rice-grain.js') {
+    assert.deepEqual(imps, ['./north-rice-ink.js']);
+  } else if (f === 'public/app-ext/north-rice-sheet.js') {
+    assert.deepEqual(imps, ['./north-rice-ink.js', './north-rice-grain.js', './north-rice-blades.js']);
+  } else if (f === 'public/app-ext/north-rice-plots.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-rice-tread.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-rice-banks.js') {
+    assert.deepEqual(imps, ['./north-rice-plots.js', './north-rice-tread.js', './north-rice-ink.js']);
+  } else if (f === 'public/app-ext/north-rice-tiles.js') {
+    assert.deepEqual(imps, ['./north-rice-tread.js', './north-rice-ink.js']);
+  } else if (f === 'public/app-ext/north-rice-rows.js') {
+    assert.deepEqual(imps, ['./north-rice-work.js', './north-rice-ink.js', './north-rice-tread.js']);
+  } else if (f === 'public/app-ext/north-rice-crop.js') {
+    assert.deepEqual(imps, ['./north-rice-straw.js', './north-rice-mud.js', './north-rice-stacks.js', './north-rice-season.js', './north-display-kit.js', './north-park-kit.js', './north-rice-ink.js', './north-rice-sheet.js', './north-rice-tiles.js', './north-rice-banks.js', './north-rice-rows.js']);
+  } else if (f === 'public/app-ext/north-rice-fields.js') {
+    assert.deepEqual(imps, ['./north-rice-farmers.js', './north-rice-work.js', './north-rice-stacks.js', './north-rice-plots.js', './north-rice-crop.js', './north-rice-tread.js']);
+  } else if (f === 'public/app-ext/north-rice-season.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-rice-sheaf.js') {
+    assert.deepEqual(imps, ['./north-rice-ink.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-rice-stacks.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-rice-sheaf.js', './north-rice-tread.js']);
+  } else if (f === 'public/app-ext/north-rice-work.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-rice-hats.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-arm-poses.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-rice-farmers.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-pedestrian.js', './north-rigid-skin.js', './north-rice-dress.js', './north-rice-seedlings.js', './north-rice-sheaf.js', './north-rice-tying.js', './north-rice-shift.js', './north-rice-tread.js']);
+  } else if (f === 'public/app-ext/north-rice-gesture.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-rice-shift.js') {
+    assert.deepEqual(imps, ['./north-rice-gesture.js']);
+  } else if (f === 'public/app-ext/north-rice-dress.js') {
+    assert.deepEqual(imps, ['./north-arm-poses.js', './north-moorings.js', './north-rice-hats.js']);
+  } else if (f === 'public/app-ext/north-rice-tying.js') {
+    assert.deepEqual(imps, ['./north-rice-gesture.js', './north-pedestrian.js']);
+  } else if (f === 'public/app-ext/north-rice-seedlings.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-rice-ink.js']);
+  } else if (f === 'public/app-ext/north-rice-mud.js') {
+    assert.deepEqual(imps, ['./north-rice-ink.js', './north-rice-tread.js', './north-rice-gesture.js']);
+  } else if (f === 'public/app-ext/north-rice-straw.js') {
+    assert.deepEqual(imps, ['./north-rice-ink.js', './north-rice-tread.js']);
   } else if (f === 'public/app-ext/north-samjigang-beds.js') {
     assert.deepEqual(imps, ['./north-samjigang-paint.js']);
   } else if (f === 'public/app-ext/north-samjigang-paint.js') {

@@ -108,6 +108,8 @@ import { createScenery as riverside } from '../public/app-ext/north-kimchaek-riv
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
 import { roadDepth } from '../src/surface-highlights.js';
+import { ricePaths } from '../public/app-ext/north-world.js';
+import { createScenery as loadRice } from '../public/app-ext/north-rice-fields.js';
 import { samjigang } from '../public/app-ext/north-world.js';
 import { createScenery as paddy } from '../public/app-ext/north-samjigang.js';
 import { createScenery as rice } from '../public/app-ext/north-migok.js';
@@ -330,6 +332,7 @@ try{
   points.push([48766,-248006],[48842,-247970]);
   points.push([232738,-443418],[232750,-443520]);
   points.push([234292.11, -442374.66],[48218.16, -247048.16]);
+  for(const {x,z} of ricePaths)points.push([x,z],[x-52,z-61],[x+109,z-41],[x+105,z+59],[x-48,z+62]);
   points.push([samjigang.x,samjigang.z],[samjigang.x+48,samjigang.z-92]);
   points.push([migok.x,migok.z],[migok.x-176,migok.z]);
   points.push([chimchon.x,chimchon.z+120]);
@@ -7558,6 +7561,74 @@ try{
       assert.equal(collider.extra.length,base);
       console.log('[PASS] Chongjin beach',tris,'triangles',winter,'winter',bytes,'bytes',samples,'footfalls');
     }finally{ Date.now=real; }
+  }
+  // Leave room to walk along the road, through the field and between
+  // the sheaves. The bank must meet the field even at the angled path.
+  for(const site of ricePaths){
+    const {x,z,angle,y,west}=site,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>({x:x+u*c-v*s,z:z+v*c+u*s});
+    const n=world.north,name=west?'철산 수부리 부근 논길':'안변 상음리 부근 논길';
+    const pin=n.places.find(p=>p.name===name);
+    assert.equal(pin?.en,west?'Paddy Path near Subu-ri, Cholsan':'Paddy Path near Sangum-ri, Anbyon');
+    const [px,pz,yaw]=n.view(name,pin.x,pin.z);
+    const pos={x:px,z:pz};
+    const view=loadRice({T,scene,collider,sites:[site]});
+    await view.ready;
+    const [field,crew]=scene.children;
+    const cost=measure(field,true,false,true),people=measure(crew,false,false,true);
+    const bytes=cost.bytes+people.bytes+16*Math.max(4,4*Math.ceil(Math.sqrt(crew.skeleton.bones.length*4)/4))**2;
+    assert.equal(scene.children.length,2);
+    assert.ok(cost.tris+people.tris<41600&&bytes<=2000000);
+    assert.ok(Math.cos(yaw+Math.atan2(crew.position.x-px,pz-crew.position.z))>.999);
+    assert.ok(Math.hypot(px-pin.x,pz-pin.z)<.036);
+    assert.ok(!collider.push({...pos},.411,y+.55));
+    const walk=west?[[34.72,.198],[34.26,5.01]]:[[-9.25,-30.013],[-11.25,-22.437]];
+    let ridge=-Infinity,prior;
+    for(let j=0;j<=132;j++){
+      const t=j/132,[a,b]=walk;
+      const p=at(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t);
+      const h=heightAt(p.x,p.z);
+      const deck=view.surface.floor(p.x,p.z);
+      const ground=Math.max(surfaceAt(p.x,p.z,h),deck??-Infinity);
+      assert.equal(coverAt(p.x,p.z),11);
+      assert.ok(Math.abs(h-y)<.035);
+      assert.ok(prior==null||Math.abs(ground-prior)<.14);
+      prior=ground;ridge=Math.max(ridge,ground);
+    }
+    assert.ok(Math.abs(ridge-y-.193)<.002);
+    const show=(k,h=11,p=pos)=>{
+      view.watch(()=>({k}),h,p);view.frame(1312,p,h);
+      for(const {geometry:g}of scene.children){
+        const {start,count}=g.drawRange;
+        assert.ok(start%3===0&&count%3===0&&start+count<=g.index.count,[k,start,count,g.index.count].join('/'));
+      }
+      return field.geometry.drawRange.count;
+    };
+    const bare=show('bare'),wet=show('spring');
+    assert.ok(crew.visible&&bare<wet);
+    const full=show('summer');assert.ok(!crew.visible&&full>wet);
+    const colours=field.geometry.attributes.color.array.slice();
+    const grain=show('autumn');
+    assert.ok(grain>full&&crew.visible);
+    assert.equal(collider.extra.length,base+2);
+    const [a,b]=collider.extra.slice(base);
+    const pile={x:(a.x0+a.x1)*.5,z:(a.z0+a.z1)*.5};
+    assert.ok(collider.push({...pile},.36,y+.55)&&b.top>y+.93);
+    assert.equal(show('autumn',22),grain);assert.ok(!crew.visible);
+    assert.equal(show('summer'),full);
+    assert.deepEqual(field.geometry.attributes.color.array,colours);
+    assert.ok(!collider.push({...pile},.36,y+.55));
+    assert.ok(!collider.push({...pos},.411,y+.55));
+    assert.ok(show('autumn',12,pile)<grain);
+    assert.equal(collider.extra.length,base);
+    assert.equal(show('autumn'),grain);
+    assert.equal(collider.extra.length,base+2);
+    view.dispose();view.dispose();
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    assert.equal(cost.getReleased(),3);assert.equal(people.getReleased(),2);
+    assert.equal(view.surface.floor(crew.position.x,crew.position.z),undefined);
+    console.log('Rice path',name,cost.tris+people.tris,bytes,'bytes, banks, seasons, stack clearance and release');
   }
   // One road, wet rice, a December cut and an interrupted visit.
   {

@@ -431,6 +431,10 @@ const rimhan={x:-30027.7,z:-26545.82,y:14.5,angle:-46.3,pads:[
 export const jungphyongGreen={x:232700,z:-443489};
 export const kosan={x:42184.368,z:-144346.483,angle:9.925};
 // The tank and fish pens are an estimated scene west of Samjigang-ri.
+export const ricePaths=[
+  {x:55298.1,z:-174920.7,y:1.5,angle:20.92,lat:39.143},
+  {x:-197519,z:-243401,y:2.5,angle:-18.624,lat:39.76,west:true}
+];
 export const samjigang={x:-114092,z:-94331.49,y:11,angle:5.71,lat:38.417};
 // Western farm entrance on lane 178262155 outside Sariwon.
 export const migok={x:-109438.463,z:-102149.76,angle:-179.781904,clear:[[111,0,308,12]]};
@@ -1605,6 +1609,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     jungphyongVillage: [41.564182311, 129.615972765, 215.12, 0.123],
     jungphyong: [41.553774708, 129.633210193, 163.232, 0.016],
     ryonpho: [39.793062768, 127.524497378, 346.864, 0.016],
+    sangumRice: [39.143354776, 127.604720511, 215.70823, 0.11423],
+    subuRice: [39.760388242, 124.739877863, 166.49278, 0.18366],
     samjigang: [38.416858408, 125.684989613, 42.14608316, 0.122],
     migok: [38.487188303,125.737943464,270.218,-0.052],
     kosan: [38.867371766,127.456157078,63.158,-0.092],
@@ -1708,6 +1714,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '중평 농장마을' ? 'jungphyongVillage'
       : name === '중평남새온실농장' ? 'jungphyong'
       : name === '련포온실농장' ? 'ryonpho'
+      : name === '안변 상음리 부근 논길' ? 'sangumRice'
+      : name === '철산 수부리 부근 논길' ? 'subuRice'
       : name === '재령 삼지강농장 논판양어 (위치 추정)' ? 'samjigang'
       : name === '미곡농장' ? 'migok'
       : name === '고산과수종합농장' ? 'kosan'
@@ -2001,6 +2009,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const wihwa=streetDisplays([wihwaFarm],'north-wihwa.js',670);
   const birches=streetDisplays([chongbongWalk],'north-chongbong.js',297);
   const pergola=streetDisplays([jungphyongGreen],'north-jungphyong-green.js',245);
+  const riceWorks=streetDisplays(ricePaths,'north-rice-fields.js',257,51);
   const paddyFish=streetDisplays([samjigang],'north-samjigang.js',248);
   const harvest=streetDisplays([migok],'north-migok.js',382);
   const orchard=streetDisplays([kosan],'north-kosan.js',232);
@@ -2247,6 +2256,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     jangjaLanding.current?.frame(now,pos,light);
     onjongLane.current?.frame(now,pos,light);
     teaPlot.current?.frame(now,pos,light);
+    riceWorks.current?.frame(now,pos,light);
     insamField.current?.frame(now,pos,light);
     terracedHomes.current?.frame(now,pos,light);
     chongjinYard.current?.frame(now,pos,light);
@@ -2431,6 +2441,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(streetLights)work.push(streetLights);
     const green=pergola.refresh(x,z,collider);
     if(green)work.push(green);
+    const wetFields=riceWorks.refresh(x,z,collider);
+    if(wetFields)work.push(wetFields);
     const pond=paddyFish.refresh(x,z,collider);
     if(pond)work.push(pond);
     const rice=harvest.refresh(x,z,collider);
@@ -2665,6 +2677,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       wihwa.release();
       birches.release();
       pergola.release();
+      riceWorks.release();
       paddyFish.release();
       harvest.release();
       orchard.release();
@@ -2707,7 +2720,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       return bus||cycles||sasumYard.current||jongjuYard.current||songoYard.current||tongchonYard.current
         ||munakYard.current||sabongStop.current||songgokYard.current||stock.current
         ||unhungYard.current||kowonCourt.current||kowonShops.current||chilboCourt.current
-        ||chilboYards.current||terracedHomes.current||insamField.current||teaPlot.current
+        ||chilboYards.current||terracedHomes.current||riceWorks.current||insamField.current||teaPlot.current
         ||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current
         ||portHomes.current||tileAlley.current||grazing.current||diners.current
         ||jade.current||chongjinYard.current||oxLane.current
@@ -2889,6 +2902,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       pans.current?.watch(treeSeason,light,pos);
       wihwa.current?.watch(treeSeason,light,pos);
       birches.current?.watch(treeSeason,light);
+      riceWorks.current?.watch(treeSeason,light,pos);
       paddyFish.current?.watch(treeSeason,light,pos);
       harvest.current?.watch();
       orchard.current?.watch(treeSeason);
