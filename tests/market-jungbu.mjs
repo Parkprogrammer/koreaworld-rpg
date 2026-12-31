@@ -71,6 +71,43 @@ const un = { bc1(D) { const V = new DataView(D.buffer), o = new Float32Array(w *
     for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) { const n = x * 4 + y, k = flip ? +(y > 1) : +(x > 1), m = MOD[t[k]], v = (hi >> n & 1 ? -1 : 1) * m[lo >> n & 1]; o.set(base[k].map(c => Math.max(0, Math.min(255, c + v))), (((b / 16 | 0) * 4 + y) * w + b % 16 * 4 + x) * 3); } } return o; } };
 for (const [n, f] of [['bc1', bc1], ['etc1', etc1]]) { const o = un[n](f(img, w, h)); let e = 0; for (let i = 0; i < w * h; i++) for (let c = 0; c < 3; c++) e += (o[i * 3 + c] - img[i * 4 + c]) ** 2; const db = 10 * Math.log10(255 ** 2 / (e / w / h / 3)); assert.ok(db > 30, `${n}: ${db.toFixed(1)} dB`); }
 
+// Late paving under a stationary visitor. The shops, merchants and signs all have to move together.
+{
+  const THREE = await import('three'), { create } = await import('../public/markets/jungbu.js');
+  const scene = new THREE.Scene(), game = { st: { pos: { x: 1973, z: 100 } }, streamer: {}, renderer: { getContext: () => ({ getExtension: () => true }) } };
+  let floor = 12, market;
+  const worker = globalThis.Worker;
+  globalThis.Worker = class { postMessage() {} terminate() {} }; // leave the optional picture sheet pending
+  try {
+    market = create({ ...K, THREE, scene, G: () => game, ground: () => floor, show: m => (scene.add(m), m), drop: m => m.removeFromParent() });
+    market.step(.41);
+    // One stretch is rebuilt per step. Stop as soon as the new batch is on screen.
+    const rebuild = old => {
+      for (let i = 0; i <= market.parts.length && market.mesh?.geometry === old; i++) market.step(.41);
+      assert.ok(market.mesh && market.mesh.geometry !== old);
+      return market.mesh.geometry.attributes.position.getY(0) * market.mesh.scale.y;
+    };
+    const y = rebuild();
+    const before = market.mesh.geometry, signs = market.stalls.filter(q => q.signs?.length && Math.hypot(q.x - 1973, q.z - 100) < 78);
+    assert.ok(signs.length && signs.every(q => q.y === floor));
+    floor += .5;
+    market.step(.41);
+    floor += 1;
+    market.step(.41);
+    assert.equal(market.mesh.geometry, before);
+    market.step(.41);
+    assert.ok(signs.every(q => q.y === floor), 're-hang nearby signs without waiting for the visitor to walk away');
+    assert.ok(market.men.list.length && market.men.list.every(q => q.floor === floor));
+    assert.ok(Math.abs(rebuild(before) - y - 1.5) < .001);
+    const after = market.mesh.geometry;
+    market.step(.41);
+    assert.equal(market.mesh.geometry, after);
+  } finally {
+    market?.dispose();
+    if (worker === undefined) delete globalThis.Worker; else globalThis.Worker = worker;
+  }
+}
+
 // ---- the ground is handed back to the map when the place closes (markets/floor.js), and the shared shops of these lanes stay away
 const src = fs.readFileSync(new URL('../public/markets/jungbu.js', import.meta.url), 'utf8'); assert.match(src, /holdFloor\(/); assert.match(src, /dispose\(\) \{[^\n]*off\?\.\(\)/); assert.ok(!/keepers\(/.test(src));
 console.log(`ok jungbu and bangsan: ${A.length} and ${B.length} places, ${boxes.length} with goods outside`);

@@ -85,7 +85,7 @@ export function create(K) {
         const now = probe(), same = (u, v) => u.every((h, i) => Math.abs(h - v[i]) < .02); if (was && same(now, was) && !same(now, level)) { level = now; for (const q of stalls) q.y = undefined; for (const p of parts) p.near = p.far = null; for (const q of men.list) q.floor = K.ground(q.x, q.z); shown = ''; at = null; } was = now;
         show(P.x, P.z); hang(P.x, P.z);
       }
-      if (!men) return; const at = K.G().st.pos.z > -30 ? 'jungbu' : 'bangsan'; men.step(dt, open(at)); fun.step(dt);
+      if (!men) return; const part = K.G().st.pos.z > -30 ? 'jungbu' : 'bangsan'; men.step(dt, open(part)); fun.step(dt);
     },
     dispose() { dead = true; off?.(); off = null; signs?.dispose(); fun?.dispose(); men?.clear(); free?.(); if (mesh) K.drop(mesh); else mat?.dispose(); pic.dispose(); parts = null; mesh = null; },
     get mesh() { return mesh; }, get signs() { return signs?.mesh; }, get stalls() { return stalls; }, get men() { return men; }, get parts() { return parts; }, U,
