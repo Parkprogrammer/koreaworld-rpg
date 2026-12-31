@@ -42,6 +42,7 @@ import { tongchon } from '../../public/app-ext/north-world.js';
 import { raksan } from '../../public/app-ext/north-world.js';
 import { songo } from '../../public/app-ext/north-world.js';
 import { jongju } from '../../public/app-ext/north-world.js';
+import { restaurantRow } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1544,6 +1545,7 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...raksan,key:'raksan'},
   {...songo,key:'songo'},
   {...jongju,key:'jongju'},
+  {...restaurantRow,key:'restaurantRow'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -5520,6 +5522,49 @@ for(const p of heritage) {
     displayHour=saved;
   }
 }
+// Changgwang. The customer leaves at dusk, when the two signs light up.
+{
+  const {x,z}=restaurantRow,pos={x:-109459.707,z:-160248.064};
+  const name='KP Changgwang restaurants',game=globalThis.__game;
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour,env=game.env,weather=game.weather;
+  try{
+    for(const h of [9,16]){
+      displayHour=h;
+      game.env=undefined;game.weather={mode:'clear'};
+      await local.prime(x,z,collider);
+      const update=k=>local.update(pos,new Map(),collider,()=>({k}));
+      update('summer');
+      const row=scene.getObjectByName(name),crew=scene.getObjectByName('KP Changgwang counter');
+      const tubes=scene.getObjectByName('KP Changgwang tubes');
+      assert.ok(row&&crew.visible&&!tubes.visible);
+      const g=row.geometry,uv=g.attributes.color,active=g.drawRange.count;
+      const green=uv.array.slice(),summer=crew.geometry.drawRange.count;
+      assert.equal(active,g.index.count);
+      game.weather={mode:'rain'};update('summer');
+      assert.ok(!crew.visible&&!tubes.visible);
+      game.weather={mode:'clear'};update('bare');
+      assert.ok(crew.visible&&crew.geometry.drawRange.start===summer);
+      assert.ok(g.drawRange.count<active);
+      displayHour=21;update('winter');
+      assert.ok(tubes.visible&&!crew.visible);
+      displayHour=12;update('autumn');
+      assert.ok(!tubes.visible&&crew.visible);
+      assert.notDeepEqual(uv.array,green);
+      update('summer');assert.deepEqual(uv.array,green);
+      await local.prime(0,0,collider);
+      assert.ok(!row.parent&&!crew.parent&&!tubes.parent&&!scene.getObjectByName(name));
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
+    if(weather===undefined)delete game.weather;else game.weather=weather;
+    displayHour=saved;
+  }
+}
+
 // Tanchon station. Unload while the apron module is in flight, then
 // come back twice. The hall, plank crossing and stairs share one datum.
 {

@@ -104,6 +104,7 @@ const raksanRoof=new URL('./north-raksan-block.js',import.meta.url).href;
 const riverWalls=new URL('./north-riverpark-block.js',import.meta.url).href;
 const songoWalls=new URL('./north-songo-block.js',import.meta.url).href;
 const jongjuWalls=new URL('./north-jongju-block.js',import.meta.url).href;
+const restaurantRowWalls=new URL('./north-changgwang-block.js',import.meta.url).href;
 const shoreHomes=new URL('./north-rajin-homes.js',import.meta.url).href;
 const samjiyonHomes=new URL('./north-samjiyon.js',import.meta.url).href;
 const musanRoofs=new URL('./north-musan-market.js',import.meta.url).href;
@@ -340,6 +341,10 @@ export const songo={x:-128062,z:-87979,y:16.5,lat:38.35946,angle:-32.3};
 
 // Way 220786862. The short west face overlooks the river.
 export const jongju={x:-156099.55,z:-235497.195,y:9.8,lat:39.6890525,angle:102.707};
+
+// The west row on Changgwang Street. Its long axis runs north.
+export const restaurantRow={x:-109467.34,z:-160238.97,y:12,lat:39.01074,angle:-82.61095,
+  clear:[[2,-3.82,284,19.6]]};
 
 export const shoreYards={x:294359,z:-514192,angle:21.95,lat:42.201,y:5,clear:[
   [-.47,-11.9,122,14.4],[-.47,10.2,122,11.3],[105,-12.89,58,16.71],[105,10.94,58,12.84]
@@ -1017,6 +1022,7 @@ function siteGrades(sites) {
   sites.push(raksan);
   sites.push(songo);
   sites.push(jongju);
+  sites.push(restaurantRow);
   sites.push(rimhan);
   sites.push(onjong);
   sites.push(jangja);
@@ -1545,6 +1551,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     raksan: [42.123937584, 130.187073614, 56.4, -0.107],
     songo: [38.359414033, 125.526672511, -44.8137, -0.039],
     jongju: [39.689082639, 125.208152992, 83.1605, -0.126],
+    restaurantRow: [39.010826849, 125.737485988, 236.9891, -0.083],
     rimhanLane: [37.805698019, 126.637876091, -4.627, -0.102],
     manpoVillage: [41.110280446, 126.194694294, 150.2, -0.113],
     tanchonStation: [40.454127845, 128.905305779, 47.4892629, -0.211],
@@ -1637,6 +1644,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '락산 바닷마을' ? 'raksan'
       : name === '신천군 송오리 탈곡마당 (위치 추정)' ? 'songo'
       : name === '정주청년체육관' ? 'jongju'
+      : name === '창광음식점거리' ? 'restaurantRow'
       : name === '개성 림한리 살림집' ? 'rimhanLane'
       : name === '만포 강변마을' ? 'manpoVillage'
       : name === '해주려관' ? 'haejuHotel'
@@ -1922,6 +1930,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const raksanYard=streetDisplays([raksan],'north-raksan-lane.js',246,41);
   const songoYard=streetDisplays([songo],'north-songo-yard.js',235,48);
   const jongjuYard=streetDisplays([jongju],'north-jongju-yard.js',269,64);
+  const restaurantRowYard=streetDisplays([restaurantRow],'north-changgwang-yard.js',328,52);
   const rimhanYards=streetDisplays([rimhanLane],'north-rimhan-courts.js',226,36);
   const bookWalk=streetDisplays([taebong],'north-reading-walk.js',180,22);
   const pavilion=streetDisplays([taebong],'north-taebong.js',180,22);
@@ -2311,6 +2320,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(atSongo)work.push(atSongo);
     const atJongju=jongjuYard.refresh(x,z,collider);
     if(atJongju)work.push(atJongju);
+    const atRow=restaurantRowYard.refresh(x,z,collider);
+    if(atRow)work.push(atRow);
     const yards=rimhanYards.refresh(x,z,collider);
     if(yards)work.push(yards);
     const reading=bookWalk.refresh(x,z,collider);
@@ -2561,6 +2572,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       raksanYard.release();
       songoYard.release();
       jongjuYard.release();
+      restaurantRowYard.release();
       rimhanYards.release();
       bookWalk.release();
       pavilion.release();
@@ -2663,6 +2675,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if(tx===-456&&tz===-565)return riverWalls;
       if(tx===-257&&(tz===-176||tz===-177))return songoWalls;
       if(tx===-313&&tz===-471)return jongjuWalls;
+      if(tx===-219&&tz===-321)return restaurantRowWalls;
       if(shopCells.has(tx*65536+tz))return shops;
       if(tx===-243 && tz===-452)return sinanjuHomes;
       if(tx===97 && (tz===-496 || tz===-497))return ryonphoHomes;
@@ -2766,6 +2779,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       raksanYard.current?.watch(treeSeason);
       songoYard.current?.watch(treeSeason,light,pos);
       jongjuYard.current?.watch(treeSeason,light,pos);
+      restaurantRowYard.current?.watch(treeSeason,light,pos);
       rimhanYards.current?.watch(treeSeason);
       bookWalk.current?.watch(treeSeason);
       stationSquare.current?.watch(treeSeason,light,pos);
