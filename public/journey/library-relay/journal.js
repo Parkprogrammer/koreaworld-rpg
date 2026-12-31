@@ -191,6 +191,10 @@ export function createJournal(read, write) {
       if (!entry || !validShelf(shelf, routeFromKey(key))) return false;
       return commit(active, records.map(r => r === entry ? { ...r, shelf } : r));
     },
+    best(region,key) {
+      const record = records.find(r=>r.region === region && r.run.key === key);
+      return record ? packRun(routeFromKey(key),record.run) : null;
+    },
     records: () => records.map(entry => ({ ...entry.result })),
     resume(route) {
       if (!active || route?.key !== active.run.key) return null;

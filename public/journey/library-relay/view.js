@@ -3,7 +3,7 @@ import { englishSite } from '../heritage-directory-core.js';
 import { libraryFile, libraryAreas } from '../reading-areas.js';
 import { libraryRows } from '../reading-catalog.js';
 import { dispatch, distance, nearbyStop, pin, REACH, shifts } from './dispatch.js';
-import { startRun, counter, handoff, terminal, planner, count } from './run.js';
+import { startRun, counter, handoff, terminal, planner, count, packRun } from './run.js';
 import { cityJournal } from './storage.js';
 import { requests } from './readers.js';
 import { achievements } from './achievements.js';
@@ -77,6 +77,27 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
       }
     });
   }
+  function replayButton(parent, trip, run, leave) {
+    const trigger = action(parent,en ? 'Review delivery' : '운송 복기',async()=>{
+      trigger.disabled = true;
+      try {
+        const {review} = await import('./review.js');
+        if (!live() || !panel.contains(trigger)) return;
+        review({ route:trip, region:area, run, page, action, panel, leave, label, metres, en,
+          retry:plan=>{
+            const start = startRun();
+            if (!journal.guide(area,trip,start,plan)) return saveFailed();
+            prepare(trip);
+            state = start;
+            draw();
+          } });
+      } catch {
+        if (!live()) return;
+        trigger.disabled = false;
+        problem(en ? 'Could not open the route.' : '운송 기록을 열지 못했습니다.');
+      }
+    });
+  }
   function overview() {
     const records = journal.records();
     const goals = achievements(records);
@@ -103,6 +124,10 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
         el('strong', entry, home ? label(home) : place);
         el('div', entry, names[record.mode][lang] + ' / ' + metres(record.metres));
         exhibit(entry, record.region, record.key, signup);
+        if (home && record.region === area) {
+          const trip = dispatch(rows,home,record.mode);
+          if (trip?.key === record.key) replayButton(entry,trip,journal.best(area,trip.key),signup);
+        }
         el('small', entry, en ? record.visits + ' visits' : '인계 ' + record.visits + '회');
       }
     }
@@ -294,6 +319,7 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
       el('p', panel, (en ? 'Shortest straight-line circuit ' : '최단 직선 순회 거리 ') + metres(best.metres));
       if (state.metres <= best.metres + 1e-6)
         el('strong', panel, en ? 'You matched the shortest route.' : '최단 경로로 운송했습니다.');
+      replayButton(panel,route,packRun(route,state),()=>draw());
       exhibit(panel, area, route.key, () => draw());
       collection(panel, () => draw());
       action(panel, en ? 'Pick another shift' : '다음 운송 고르기', signup, 'relay-main');

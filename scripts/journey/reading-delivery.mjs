@@ -80,6 +80,15 @@ export async function playDelivery(page, locale) {
   const finished = (await readSave()).libraryRelay;
   assert.equal(finished.active,null);
   assert.equal(finished.records.length,1);
+  await click('운송 복기','Review delivery');
+  await panel.locator('.relay-map').waitFor();
+  await layout();
+  await click('순서대로 복기','Step through route');
+  await click('다음','Next');
+  assert.equal(await panel.locator('select').inputValue(),'1');
+  await click('이전','Previous');
+  await click('복기 종료','Exit review');
+  assert.deepEqual((await readSave()).libraryRelay,finished);
   await click('전시 배치하기','Arrange exhibit');
   await panel.locator('.shelf-row').waitFor();
   await layout();
