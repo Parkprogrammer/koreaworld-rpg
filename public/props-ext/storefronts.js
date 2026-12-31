@@ -38,8 +38,10 @@ export const DISTRICTS = [
   { files: ['jeongja-cafe'], box: [11050, 11450, 21300, 22050], tiles: [22, 22, 42, 44] }, // 정자카페거리
   { files: ['seomyeon-youth', 'seomyeon-first', 'seomyeon-jeonpo', 'seomyeon-north'], box: [183270, 184300, 266900, 268100], tiles: [366, 368, 533, 536] }, // Seomyeon, Busan: scripts/seomyeon/README.md
   { place: 'yongin', files: ['yongin-bojeong'], box: [11530, 11820, 27070, 27340], tiles: [23, 23, 54, 54] }, // 보정동카페거리
+  { place: 'pyeongchon', files: ['pyeongchon-hagwon'], box: [-1900, -1080, 19975, 20670], tiles: [-4, -3, 39, 41] }, // 평촌학원가
   { files: ['dongseongno-north', 'dongseongno-middle', 'dongseongno-south'], box: [142540, 143115, 187690, 188705], tiles: [285, 286, 375, 377] }, // Dongseongno, Daegu: scripts/dongseongno/README.md
   { place: 'paldal', files: ['paldal-tongdak'], box: [3400, 3660, 31700, 31960], tiles: [6, 7, 63, 63] }, // 수원팔달문통닭거리
+  { place: 'sanbon', files: ['sanbon-rodeo'], box: [-4060, -4010, 22932, 22978], tiles: [-9, -9, 45, 45] }, // 군포산본로데오거리
   { files: ['ingye-nahye'], box: [4770, 5140, 33435, 33750], tiles: [9, 10, 66, 67] }, // 나혜석거리
   { place: 'daeheung', group: 'daejeon-centre', files: ['daeheung-culture'], box: [39285, 39495, 137510, 137685], tiles: [78, 78, 275, 275] }, // Daeheung-dong, Daejeon
   { place: 'eunhaeng', group: 'daejeon-centre', files: ['eunhaeng-skyroad'], box: [39520, 39890, 137180, 137575], tiles: [79, 79, 274, 275] }, // eunhaeng, Daejeon
