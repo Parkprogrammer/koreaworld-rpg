@@ -34,6 +34,7 @@ export const DISTRICTS = [
   { place: 'anyang', files: ['anyang-first'], box: [-5200, -4730, 18315, 18740], tiles: [-11, -10, 36, 37] }, // 안양일번가
   { files: ['itaewon-north', 'itaewon-west', 'itaewon-east'], box: [1040, 1780, 3410, 3850], tiles: [2, 3, 6, 7] }, // round Itaewon Station: scripts/itaewon/README.md
   { place: 'guri', files: ['guri-doldari'], box: [14230, 14490, -3800, -3540], tiles: [28, 28, -8, -8] }, // 구리돌다리곱창골목
+  { place: 'moran', files: ['moran-food'], box: [13380, 13432, 14878, 14939], tiles: [26, 26, 29, 29] }, // 성남모란역먹자골목
   { files: ['jeongja-cafe'], box: [11050, 11450, 21300, 22050], tiles: [22, 22, 42, 44] }, // 정자카페거리
   { files: ['seomyeon-youth', 'seomyeon-first', 'seomyeon-jeonpo', 'seomyeon-north'], box: [183270, 184300, 266900, 268100], tiles: [366, 368, 533, 536] }, // Seomyeon, Busan: scripts/seomyeon/README.md
   { place: 'yongin', files: ['yongin-bojeong'], box: [11530, 11820, 27070, 27340], tiles: [23, 23, 54, 54] }, // 보정동카페거리
@@ -43,6 +44,7 @@ export const DISTRICTS = [
   { place: 'daeheung', group: 'daejeon-centre', files: ['daeheung-culture'], box: [39285, 39495, 137510, 137685], tiles: [78, 78, 275, 275] }, // Daeheung-dong, Daejeon
   { place: 'eunhaeng', group: 'daejeon-centre', files: ['eunhaeng-skyroad'], box: [39520, 39890, 137180, 137575], tiles: [79, 79, 274, 275] }, // eunhaeng, Daejeon
   { place: 'dunsan', files: ['dunsan-timeworld'], box: [35000, 35390, 134535, 134930], tiles: [70, 70, 269, 269] }, // dunsan, Daejeon
+  { place: 'bongmyeong', files: ['bongmyeong-spa'], box: [32140, 32365, 134020, 134260], tiles: [64, 64, 268, 268] }, // 봉명동, Daejeon
 ];
 // A local module may cover just one lane. Do not reserve the entire surrounding
 // block in the JSON catalogue or hide neighbouring garages and laundries.
