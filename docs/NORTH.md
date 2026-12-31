@@ -1281,6 +1281,16 @@ Search for **Changgwang Restaurant Street** to start on the west pavement across
 
 On dry days from 8 am to 6 pm a vendor serves shaved ice, switching to tea for winter. The restaurant lights come on at 6 pm and go out at 6 am. The individual premises, hours and people are estimates for the game. [Map and photographs](NORTH_PHOTOS.md#changgwang-row)
 
+### 순천 풍덕리 살림집 / Phungdok-ri Homes, Sunchon
+
+**순천 풍덕리 살림집 (위치 추정)**을 검색하면 자전거가 서 있는 집 앞에서 시작한다. 돌계단을 올라 대문이 열린 집의 옥수수밭과 현관을 보거나 옆길을 따라 3층집으로 올라갈 수 있다. 큰길 건너 물길에는 밭으로 건너가는 틈이 있다. 마을 위치와 큰길은 지도에서 확인했다. 살림집의 수와 양식, 마당의 크기와 작물은 추정이다.
+
+겨울을 제외하고 비나 눈, 폭풍이 없는 날 오전 8시부터 오후 5시까지 발코니에 빨래가 보인다. 가을에는 옥수수도 내다 말린다. 해가 지면 창마다 다른 시간에 불이 들어온다. [지도와 사진](NORTH_PHOTOS.md#phungdok-homes)
+
+Search for **Phungdok-ri Homes, Sunchon (approximate location)**. From the bicycle, walk up the steps through an open gate or take the side road uphill to the three-storey blocks. Gaps between the water channels lead into four fields across the main road. The village and the main road appear on the map. House counts, architecture, yards and crops are estimates.
+
+On dry days outside winter, look for washing on the balconies from 8 am to 5 pm. In autumn corn dries there too. At dusk individual windows light up at different times. [Map and photographs](NORTH_PHOTOS.md#phungdok-homes)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.

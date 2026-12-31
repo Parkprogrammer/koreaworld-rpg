@@ -1597,6 +1597,19 @@ The [2014 facade](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_St
 
 The [street stalls](https://www.flickr.com/photos/kernbeisser/4297412802/), [shaved ice vendor](https://www.fnnews.com/news/202007160700255755) and [tables](https://www.tongilnews.com/news/articleView.html?idxno=211121) inform the counter. The summer pictures do not establish an exact address. The two residents, hours and winter tea are fictional. No photograph is included in the game.
 
+<a id="phungdok-homes"></a>
+### 순천 풍덕리 살림집 / Phungdok-ri Homes, Sunchon
+
+[풍덕리 지명](https://www.openstreetmap.org/node/11724194572)과 [남쪽 큰길](https://www.openstreetmap.org/way/1370976843)을 기준으로 2025년 9월 21일과 2026년 5월 14일, 6월 23일 센티널 2호 영상을 살폈다. 큰길 안쪽의 붉은 띠와 건너편 경작지는 보인다. 10 m 화소로 처마와 담장을 구별할 수는 없다. 게임의 기존 추정 건물 4채를 다시 그리고 그 주변을 채웠다. 안길, 집 수와 층수, 밭고랑, 물길과 수종은 추정이다.
+
+- 순천시 [풍탄농장 보도 사진](https://www.spnews.co.kr/news/articleView.html?idxno=99367)과 [살림집 화보](https://regimewatch.com/nk/article/new-houses-built-in-sunchon-city-ec59528d)를 보고 붉은 맞배지붕이 직각으로 만나는 모양과 흰 처마, 가로 널판, 대문과 나무살 담장, 꽃밭과 글씨를 그렸다. [새집들이 사진](https://www.news1.kr/photos/7842976)의 황토색 돌출 창과 층별 난간도 참고했다. 풍덕리를 이 농장으로 특정하지 않았다.
+- [신의주 위화도 아파트에서 내다 말리는 옥수수와 빨래](https://www.asiapress.org/rimjin-gang/2025/10/society-economy/after_one_year-2/), [가정용 태양판](https://www.dailynk.com/전력도-자력갱생-北주민-태양판-좋아져-국가-전/), [자전거의 짐받이와 바구니](https://commons.wikimedia.org/?curid=48833975)를 참고했다. 정확한 집과 소품 위치, 조명과 빨래 시간은 연출이다.
+
+The [village label](https://www.openstreetmap.org/node/11724194572) and the [road to its south](https://www.openstreetmap.org/way/1370976843) anchor three Sentinel 2 views from 21 September 2025, 14 May and 23 June 2026. They show red bands uphill of the road and cultivated ground opposite. Individual eaves and fences are smaller than a 10 m pixel. The game replaces four estimated shells and fills in around them. The lanes, house counts, heights, furrows, channels and trees are estimates.
+
+- The [Phungthan Farm report](https://www.spnews.co.kr/news/articleView.html?idxno=99367) and [Sunchon photo sequence](https://regimewatch.com/nk/article/new-houses-built-in-sunchon-city-ec59528d) informed the crossed gables, white trim, siding, gates, timber screens, flower beds and signs. The ochre bays and rails draw on a [move-in photograph](https://www.news1.kr/photos/7842976). We could not establish that these pictures show Phungdok-ri.
+- For life around the houses we consulted [balconies on Wihwa Island](https://www.asiapress.org/rimjin-gang/2025/10/society-economy/after_one_year-2/), [household solar panels](https://www.dailynk.com/전력도-자력갱생-北주민-태양판-좋아져-국가-전/) and [bicycle details](https://commons.wikimedia.org/?curid=48833975). The locations of these objects, washing hours and lighting are fictional. No reference photograph is included in the game.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
