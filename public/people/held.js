@@ -75,9 +75,23 @@ export function createHeld({ THREE, props, group, renderer, people = 224, vertic
       const o = {
         // needs: of createActor(). parked: of habits.js. position and yaw as the body has them, scale: from the modelled person to metres.
         show(needs, parked, position, yaw, scale, dt = 0) {
-          if (gone) return; sync(hands, new Map(needs.map(x => [`${x.name}.${x.side}.${x.colour || ''}`, x]))); sync(down, new Map(parked.map(x => [`${x[0]}.${x[1]}`, { name: x[0], colour: x[1], side: 'R', at: x }])));
+          if (gone) return; sync(hands, new Map(needs.map(x => [`${x.name}.${x.name === 'umbrella' && x.to?.axis ? 'shaft' : x.side}.${x.colour || ''}`, x]))); sync(down, new Map(parked.map(x => [`${x[0]}.${x[1]}`, { name: x[0], colour: x[1], side: 'R', at: x }])));
           at.copy(position).sub(group.position); body.compose(at, turn.setFromAxisAngle(up, yaw), size.setScalar(scale));
-          for (const h of hands.values()) { h.update(dt); const p = h.object, f = h.to.fold || 0; if (f >= .995) continue; const k = (1 - .86 * f) * (h.to.wide || 1); if (k !== 1) { p.scale.x *= k; p.scale.z *= k; } p.updateMatrix(); draw(p, rel.multiplyMatrices(body, p.matrix)); }
+          for (const h of hands.values()) {
+            const p = h.object, f = h.to.fold || 0, grip = h.to.to;
+            if (f >= .995) continue;
+            if (h.name === 'umbrella' && grip?.axis) {
+              // The pole stays in one place as the two hands swap
+              // above and below the handle. The cloth keeps its size.
+              const { dx, dy, dz } = grip.axis;
+              p.position.fromArray(grip.point);
+              p.quaternion.setFromUnitVectors(up, size.set(dx, dy, dz));
+              p.scale.setScalar(grip.unit);
+            } else h.update(dt);
+            const k = (1 - .86 * f) * (h.to.wide || 1);
+            if (k !== 1) { p.scale.x *= k; p.scale.z *= k; }
+            p.updateMatrix(); draw(p, rel.multiplyMatrices(body, p.matrix));
+          }
           for (const h of down.values()) { const p = h.object, [, , x, z, a, y] = h.to.at, low = h.low ??= box.copy(p.geometry.boundingBox || (p.geometry.computeBoundingBox(), p.geometry.boundingBox)).min.y; at.set(position.x + Math.cos(yaw) * x + Math.sin(yaw) * z, position.y + y - low, position.z - Math.sin(yaw) * x + Math.cos(yaw) * z).sub(group.position); draw(p, rel.compose(at, turn.setFromAxisAngle(up, yaw + a), size.setScalar(1))); }
         },
         dispose() { if (gone) return; gone = true; for (const m of [hands, down]) { for (const h of m.values()) h.dispose(); m.clear(); } owners.delete(o); }, get names() { return [...hands.values()].map(h => h.name); },

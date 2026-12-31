@@ -213,6 +213,11 @@ UNESCO describes the transition from plains to mountains toward the east. The go
 
 ### 자전거와 짐받이 / Bicycles in everyday use
 
+<a id="harvest-bike"></a>
+[2017년 11월 원산 해변 사진](https://www.gettyimages.co.uk/detail/news-photo/in-a-photo-taken-on-november-18-a-woman-carrying-cabbage-news-photo/886391558)에서 앞바구니 위로 드러난 배추와 뒤에 눕혀 실은 노란 자루, 짙은 겉옷을 참고했다. [농촌에서 짐을 실은 자전거](https://www.dailynk.com/english/bicycles-still-main-driver-of-nort/)에서 짐을 가로질러 묶는 형태를 비교했다. 배추 수와 자루 크기, 끈의 위치는 추정이다. 게임에서는 계절에 관계없이 북한의 여러 길에서 보일 수 있다.
+
+The November 2017 Wonsan photograph shows cabbage above the rim of a wire basket, a yellow sack behind the saddle and a rider in a dark jacket. Rural photographs show how riders secure loads across their bikes. We estimated the number of heads, sack dimensions and strap positions. The bike may appear on different paths in the North throughout the year.
+
 사진 속 인물의 얼굴은 재현하지 않았다. 손잡이와 짐받이 높이, 옷과 소지품의 색, 바구니 모양을 비교했다.
 
 We compared handlebar and rack heights, garment and luggage colours, and the shape of the baskets. Riders are fictional.
@@ -1552,6 +1557,17 @@ Three OpenStreetMap outlines east of the houses in [Songo-ri](https://www.openst
 
 The [Songo farm photograph](https://www.news1.kr/photos/8122502) informed the sack seams and stacks, straw hat, clothes and foreground bundles. [Wheat and barley harvesting](https://www.news1.kr/photos/6718940) informed the summer scene. The [regional photographs](https://www.joongang.co.kr/article/25016825) show a blue trailer with unequal wheels and upright sheaves at other farms. The image locations and use of these buildings are unconfirmed. The workers are fictional. Their movements, hours, equipment and the shed finishes are interpretations. No photographs or satellite images ship with the game.
 
+<a id="jongju"></a>
+### 정주청년체육관 / Jongju Youth Gymnasium
+
+[빈 대학교의 정주 사진](https://dnk.univie.ac.at/200413/north-koreas-cities/jeongju/)에는 버드나무 사이로 체육관의 세로 기둥 여섯 개가 지붕선 위로 솟아 있다. [라이너 도어멜스의 정주 조사](https://dnk.univie.ac.at/fileadmin/user_upload/p_koreanologie/North_Korean_Cities/Jeongju/06_Jongju_W14.Korr_01.pdf)와 [지도상의 건물 윤곽](https://www.openstreetmap.org/way/220786862)을 대조했다. 2025년과 2026년의 센티널 2호 영상에서 철길과 물길, 건물 주변의 빈터를 살폈다. 출입구 방향과 높이, 사진에 가려진 벽과 지붕, 계단과 명판은 추정이다.
+
+[북한 배드민턴 동호인 사진](https://exploredprk.com/articles/a-badminton-loving-couple-reclaims-their-youth/)과 [무산군의 야외 경기 기사](https://www.dailynk.com/english/north-korea-students-badminton-boom-musan/)를 참고했다. 정주에서 찍은 사진은 아니다. 두 주민은 가상 인물이며 코트와 경기 시간은 게임에서 정했다.
+
+The [University of Vienna gallery](https://dnk.univie.ac.at/200413/north-koreas-cities/jeongju/) shows six fins extending above the roof and willows flanking the entrance. We compared [Rainer Dormels on Jongju](https://dnk.univie.ac.at/fileadmin/user_upload/p_koreanologie/North_Korean_Cities/Jeongju/06_Jongju_W14.Korr_01.pdf) with the [mapped outline](https://www.openstreetmap.org/way/220786862) and the railway, river and open ground in 2025 and 2026 Sentinel-2 imagery. The entrance orientation, heights, unseen walls, roof, lettering and steps are estimates.
+
+[Club photographs](https://exploredprk.com/articles/a-badminton-loving-couple-reclaims-their-youth/) informed the contrasting shirts. A [report from Musan](https://www.dailynk.com/english/north-korea-students-badminton-boom-musan/) describes outdoor badminton elsewhere in the country. The two players, court and hours are fictional. No photographs or satellite images ship with the game.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
@@ -1811,6 +1827,14 @@ The low roofs follow the bridge view above. All eight outlines are mapped, inclu
 - [2025년 9월 혜산](https://www.asiapress.org/rimjin-gang/2026/10/society-economy/home-appliances/)의 첫 사진에서 처마에서 조금 물러난 낮은 틀과 푸른 전지판, 가는 가로줄을 봤다. [38 North의 접경 도시 사진](https://www.38north.org/2023/05/north-koreas-energy-sector-civilian-solar-power/)에서 크기와 기울기를 비교했다. A low frame and rows of cells follow the first photograph from Hyesan, taken in September 2025. The border town photographs show how the size and tilt vary.
 - [데일리NK의 지붕 사진](https://www.dailynk.com/english/massive-increase-in-solar-panel-use-in-north-korea/) 오른쪽의 파란 지붕과 [온수기 근접 사진](https://www.fntoday.co.kr/news/articleView.html?idxno=405175)에서 붉은 받침과 가로 물통, 물통 아래로 비스듬히 내려오는 관들을 확인했다. The water heater above the blue roof has a cylindrical tank and a red frame. The closer view shows the tubes and triangular braces below.
 - 지붕 방향과 경사, 용마루 길이를 보고 놓을 수 있는 곳만 골랐다. 위치, 크기, 전지와 관의 수, 나타나는 빈도는 추정했다. 공동주택 창밖에 매단 판은 별개다. The renderer uses roof direction, slope and available ridge length. The fittings, dimensions, cell and tube counts and frequency are illustrative. Panels hanging from apartment windows are a separate case.
+
+<a id="porch-roof"></a>
+
+### 현관의 맞배지붕 / Gables over front doors
+
+[원산 인근 농가 두 채](https://www.flickr.com/photos/mytripsmypics/8237615068/)에서 현관 위로 짧게 내민 지붕과 푸른 테두리, 유리가 두 칸인 문을 참고했다. [안변군 천삼리 살림집](https://www.flickr.com/photos/mytripsmypics/39179278494/)은 현관 옆의 넓은 박공과 푸른색 처마를 보여 준다. 게임에서는 일부 단층집의 지붕 높이와 벽 길이에 맞춰 작은 차양을 붙였다. 집마다의 위치, 폭과 색은 추정했다.
+
+[Two houses near Wonsan](https://www.flickr.com/photos/mytripsmypics/8237615068/) show short gables with blue trim and two panes above each door panel. A [house in Chonsam-ri, Anbyon](https://www.flickr.com/photos/mytripsmypics/39179278494/) has a wider projecting gable beside the entrance and blue eaves. The game fits a small hood to some rectangular one-storey homes. Locations, sizes and colours are estimates.
 
 <a id="firewood"></a>
 
