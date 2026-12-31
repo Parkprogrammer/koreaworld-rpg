@@ -475,7 +475,8 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   function drawPrecip(dt, x, y, z) {
     const live = autoMode !== null && mode === autoMode || climOn; /* 고른 비, 눈은 가장 세게 */
     if (mode === 'rain') pRain.k = live ? rainK(liveData.precipMm) : 1; else if (mode === 'snow') pSnow.k = live ? snowK(liveData.snowCm) : 1;
-    pRain.amt = wet; pSnow.amt = snow;
+    const under=tracks?.field.sheltered(x,y,z);
+    pRain.amt = under?0:wet; pSnow.amt = under?0:snow;
     if (precip) precip.update(dt, _pf.set(x, y, z), pRain, pSnow, getWindVector(x, y + 15, z, _cw));
     else if (!precipP && (mode === 'rain' || mode === 'snow')) precipP = import(/* @vite-ignore */ new URL('./precip.js', import.meta.url).href).then(m => { if (!gone) precip = m.createPrecip({ THREE, scene, root }); }).catch(e => { console.warn('precip', e); setTimeout(() => { precipP = null; }, 2e4); });
   }
@@ -648,7 +649,8 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   let tracks, makeTracks, loadingTracks, retryTracks=0;
   function footprints(dt,pos){
     const g=globalThis.__game,cover=Math.max(ground.lying,snowCover);
-    if(!pos || cover<.07 || !g?.streamer?.collider || !g.surfaceAt || g.st.mode==='fly'){
+    const wetCold=(liveData.tempC??20)<3 && Math.max(ground.wet,wetCover)>.05;
+    if(!pos || (cover<.07 && !wetCold && !tracks?.field.moist) || !g?.streamer?.collider || !g.surfaceAt || g.st.mode==='fly'){
       tracks?.dispose();tracks=null;return;
     }
     if(!makeTracks && !loadingTracks && (retryTracks-=dt)<=0){
