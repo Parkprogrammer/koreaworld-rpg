@@ -19,10 +19,12 @@ import { banks } from './banks.js';
 import { drift } from './drift.js';
 import { branches } from './branches.js';
 import { icicles } from './icicles.js';
+import { doorsteps } from './doorsteps.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   const effects = [
+    doorsteps(ctx),
     icicles(ctx),
     branches(ctx),
     drift(ctx),
@@ -42,7 +44,7 @@ export function winterField(T,scene,g){
     state.mu=state.ice?.2:state.snow>.35?.4:state.wet>.3?.91:1;
     return state;
   }
-  return {at,glass:(...args)=>ctx.glass?.(...args),
+  return {at,enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
     contact(x,y,z,dx,dz,side,len){
       for(const e of effects)e.contact?.(x,y,z,dx,dz,side,len);
     },
