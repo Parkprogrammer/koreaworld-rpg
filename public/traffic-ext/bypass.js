@@ -288,7 +288,11 @@ export function createBypass(c, turnBack = null) {
     }
     run.rest = max(0, (run.rest || 0) - dt); if (Y) return;
     run.jam = m[1] < .5 && !(m[2] > 0) ? (run.jam || 0) + dt : 0;
-    if (run.jam > WAIT && !run.rest && run.plan && !run.job && (run.left > 28 || run.still > 14 && run.left > 9) && ag.edge && !ag.edge.dead && !ag.leader?.active && !ag._wr?.rl && !ag.skid && ag.ru && !ag.wild) begin(run);
+    if (run.jam > WAIT && !run.rest && run.plan && !run.job && (run.left > 28 || run.still > 14 && run.left > 9) && ag.edge && !ag.edge.dead && !ag.leader?.active && !ag._wr?.rl && !ag.skid && ag.ru && !ag.wild) {
+      // 보행 가능한 현장 바로 앞에서는 새 우회만 잠시 보류한다. 차가 움직이면 평소처럼 계속 주행한다.
+      if (!run.carry && !run.turn && run.waitOnFoot?.(run)) run.rest = 1;
+      else begin(run);
+    }
   }
   return { watch, stats, road, posts, bodies, around, follow };
 }
