@@ -128,14 +128,16 @@ function lodStands(h, eye, cells = groupsOf(h)) {
     const far = b && treeDistance(b, eye) >= Math.max(sparse, dense);
     // The common bounds are conservative. Remember whether this patch
     // actually contributed any full trees, including small groups.
-    let allFar = true;
+    let allFar = true, changed = false;
     for (const c of cells) {
       const d = far && !c.thin ? Infinity : treeDistance(c.bounds, eye);
-      c.full = d < (c.dense ? dense : sparse);
-      if (c.full) allFar = false;
-      c.off = c.thin && d > limit;
+      const full = d < (c.dense ? dense : sparse);
+      if (full !== c.full) { c.full = full; changed = true; }
+      if (full) allFar = false;
+      if (c.thin) c.off = d > limit;
     }
     s.far = allFar;
+    s.detailChanged = changed;
   }
   return cells;
 }
@@ -199,8 +201,18 @@ function packStands(p, frustum, eye, same) {
     // Reverse the two corners to test the least favourable point of
     // the patch against each plane. Only split patches need more tests.
     const inside = visible && bounds && inBox(frustum, bounds, 3, 0, 0);
+    // The two densities of a stand have the same bounds. Project
+    // them once even when the edge of the screen cuts the patch.
+    let lastBox, hit;
     if (visible) for (const c of lodStands(h, eye, cells)) {
-      if (c.full || c.off || !inside && !inBox(frustum, c.bounds, 0, 3, 0)) continue;
+      if (c.full || c.off) continue;
+      if (!inside) {
+        if (c.bounds !== lastBox) {
+          lastBox = c.bounds;
+          hit = inBox(frustum, lastBox, 0, 3, 0);
+        }
+        if (!hit) continue;
+      }
       c.frame = frame;
       if (!c.patch) {
         arrivals.push(c);
@@ -303,6 +315,14 @@ export function treePacker(pools, reach = () => 1, phone = () => false) {
         if (h.vis) p.scan = true; // proxy visibility can change independently
         const b = h.b, v = h.vis?.visible === false ? false : inSphere(frustum, b[0], b[1], b[2], b[3]) ? 1
           : shadows && h.lod && Math.hypot(b[0] - x, b[2] - z) <= b[3] + SHADE ? CASTER : false;
+        // Movement can change which stands use the near model. Both
+        // buffers share this decision, even if the distant pool ran first.
+        // Keep any pending ranges until the draw. A shadow centre or a
+        // falling tree can change the matrices independently.
+        if (!ch && moved && v && v === h.on && h.lod && !shadows && !p.im.treeFalls?.size) {
+          lodStands(h, eye);
+          if (!h.lod.detailChanged) continue;
+        }
         if (v !== h.on || v && h.lod && moved) {
           h.on = v;
           // A newly visible tile can consist entirely of distant trees.

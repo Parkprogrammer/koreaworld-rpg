@@ -521,4 +521,42 @@ for (const uploaded of [false, true]) {
     im.dispose();
   }
 }
+// Looking from a different spot does not always change the near
+// stands. Preserve a pending upload, then leave the clean buffers alone.
+{
+  const cam = new OrthographicCamera(-360,360,80,-80,.1,1200);
+  cam.updateMatrixWorld();
+  for (const slots of [['pineC','farC','pineT'], ['farC','pineT','pineC']]) {
+    const pools = slots.map(treeSlot => {
+      const im = treeInstances(undefined, material, 16);
+      im.treeSlot = treeSlot;
+      return { im, hs:new Set() };
+    });
+    const lod = { pine:true }, a = new Float32Array(32);
+    new Matrix4().setPosition(0,0,-25).toArray(a,0);
+    new Matrix4().setPosition(0,0,-163).toArray(a,16);
+    for (const p of pools) attachTrees({ p, a, lod, b:[0,0,-90,99], on:false });
+    const pack = treePacker(pools);
+    const pair = pools.filter(p=>p.im.treeSlot!=='farC');
+    const capture = () => pair.map(({im}) => {
+      const m=im.instanceMatrix;
+      return [im.count, m.version, m.array[14], ...m.updateRanges.map(r=>[r.start,r.count])];
+    });
+    const view=(x,z)=>pack(cam,false,{x,y:0,z});
+    view(0,0);
+    const pending = capture();
+    assert.ok(pending.every(([n,,z])=>n===1 && z===-25));
+    view(13,0);
+    assert.deepEqual(capture(),pending,'same visible trunks and crowns before first upload');
+    for (const p of pair) p.im.instanceMatrix.clearUpdateRanges();
+    const clean = capture();
+    view(26,0);
+    assert.deepEqual(capture(),clean,'unchanged stands do not send matrices again');
+    view(0,-188);
+    assert.ok(capture().every(([n,v,z,range])=>n===1 && z===-163 && v>clean[0][1] && range[1]===16),
+      'same number of stems, different stands');
+    for (const {im} of pools) im.dispose();
+  }
+}
+
 console.log('Tree stand replay and proxy transitions passed');
