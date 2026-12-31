@@ -744,6 +744,90 @@ try{
     assert.equal(getReleased(),4);
     assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
     console.log('[PASS] Taehongdan, tyre paths, seasons and potato picking',tris,bytes);
+
+    // The near view shares the truck's material. Keep the machine out
+    // while a person is on its wheels, and retain the walk underneath.
+    const before=globalThis.__game,media=globalThis.matchMedia,work=globalThis.__koopWork;
+    const weather={mode:'clear'},still={matches:false},jobs=[];
+    const liftName='KP Taehongdan elevator';
+    let view;
+    try{
+      globalThis.__game={weather};
+      globalThis.matchMedia=()=>still;
+      view=make();await view.ready;
+      const lift=()=>scene.getObjectByName(liftName);
+      const near=(time,eye=pos)=>view.watch(fall,12,eye,time);
+      near(0,bed);
+      assert.ok(!lift());
+      near(100,at(0,81));
+      assert.ok(!lift());
+      globalThis.__koopWork={run(job){jobs.push(job);return Promise.resolve();}};
+      near(150);near(151);
+      assert.equal(jobs.length,1);
+      const old=jobs.shift();
+      for(let i=0;i<6;i++)assert.ok(!old.next().done);
+      view.watch(bloom,12,pos,170);
+      assert.ok(old.next().done&&!lift());
+      near(200);
+      const next=jobs.shift();
+      while(!next.next().done){ /* finish the approach */ }
+      const art=lift(),batch=measure(scene),added=batch.bytes-bytes;
+      assert.ok(art?.isSkinnedMesh&&art.parent===scene.children[0]);
+      assert.equal(art.material,art.parent.material);
+      assert.ok(batch.tris-tris<9500&&added<880000);
+      const bones=art.skeleton.bones,drum=bones.find(p=>p.name==='drive');
+      const slat=bones.find(p=>p.name==='slat0'),start=slat.position.clone();
+      const pieces=bones.filter(p=>p.name.startsWith('crop'));
+      assert.ok(pieces.length>=60&&bones.length<180);
+      const spin=drum.rotation.z;
+      view.frame(232,pos);
+      assert.ok(Math.abs(spin-drum.rotation.z)>.24&&slat.position.x>start.x+.03);
+      const v=new T.Vector3(),g=art.geometry,center=art.boundingSphere.center;
+      let gap=Infinity,under=0,drop=false;
+      for(let time=240;time<6000;time+=123){
+        view.frame(time,pos);
+        for(const crop of pieces){
+          const q=v.copy(crop.position).applyMatrix4(art.matrix);
+          if(q.x<-4.1&&q.y<2.45&&q.y>1.6)drop=true;
+        }
+        for(let i=0;i<g.attributes.position.count;i++){
+          if(time>240&&!g.attributes.skinIndex.getX(i))continue;
+          art.getVertexPosition(i,v);
+          assert.ok(v.distanceTo(center)<art.boundingSphere.radius);
+          v.applyMatrix4(art.matrix);
+          if(Math.abs(v.x+2.15)>.389)continue;
+          const p=at(v.x,v.z);
+          gap=Math.min(gap,v.y+taehongdan.y-surfaceAt(p.x,p.z));under++;
+        }
+      }
+      assert.ok(drop&&under>1000&&gap>2.3);
+      for(const wet of ['snow','rain','storm','clear']){
+        weather.mode=wet;still.matches=wet==='clear';
+        near(7000);
+        const angle=drum.rotation.z;
+        view.frame(7180,pos);near(7200);
+        assert.equal(drum.rotation.z,angle);
+      }
+      still.matches=false;
+      near(7300);
+      assert.notEqual(drum.rotation.z,0);
+      near(7500,at(0,87));assert.ok(lift());
+      near(7600,at(0,98));assert.ok(!lift());
+      assert.equal(batch.getReleased(),1);
+      near(7900);
+      const pending=jobs.shift();
+      assert.ok(!pending.next().done);
+      view.dispose();view.dispose();
+      assert.ok(pending.next().done&&!lift());
+      assert.equal(batch.getReleased(),5);
+      assert.equal(collider.extra.length,base);
+      console.log('[PASS] Taehongdan elevator',batch.tris-tris,'triangles',added,'bytes',under,'overhead samples');
+    }finally{
+      view?.dispose();
+      if(before===undefined)delete globalThis.__game;else globalThis.__game=before;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+      if(work===undefined)delete globalThis.__koopWork;else globalThis.__koopWork=work;
+    }
   }
 
   // Rimhan-ri. Enter both halves of each paired court from the same lane.

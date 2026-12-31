@@ -6258,14 +6258,27 @@ assert.ok(!fleet.children.some(m=>m.visible));
     const farm=scene.getObjectByName(name),picker=scene.getObjectByName(worker);
     local.update({x:x+5,z:z-11},new Map(),collider,()=>({k:'autumn'}));
     assert.ok(farm&&picker.visible);
+    // The close view joins the frame queue after the field is ready.
+    // Queue a marker behind it so a failed build still fails this test.
+    await globalThis.__koopWork?.run((function*(){yield;})());
+    const elevator=scene.getObjectByName('KP Taehongdan elevator');
+    assert.ok(elevator?.parent===farm);
+    const roller=elevator.skeleton.bones.find(b=>b.name==='drive');
+    const spin=roller.rotation.z;
+    local.vehicles.frame(1100,{x:x+5,z:z-11});
+    assert.notEqual(roller.rotation.z,spin);
     assert.equal(farm.geometry.drawRange.start,0);
     displayHour=21;
     local.update({x,z},new Map(),collider,()=>({k:'autumn'}));
     assert.ok(!picker.visible);
     assert.equal(farm.geometry.drawRange.start,0);
+    const stopped=roller.rotation.z;
+    local.vehicles.frame(2700,{x,z});
+    assert.equal(roller.rotation.z,stopped);
     await local.prime(0,0,collider);
     assert.equal(farm.parent,null);
     assert.equal(picker.parent,null);
+    assert.ok(elevator.parent===null);
   }
   displayHour=saved;
 }

@@ -955,9 +955,9 @@ The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors
 
 ### 대홍단 감자밭 / Potato fields in Taehongdan
 
-지도에서 **대홍단 감자밭**을 찾아 바퀴 자국을 따라 내려간다. 여름에는 파란 뜨락또르 옆 이랑마다 흰 감자꽃이 핀다. 가을에는 붉은 굴취기 뒤로 쇠살이 드러난다. 맑은 날 낮에 기계 옆으로 돌아가면 밀짚모자를 쓴 사람이 한 손으로 자루를 잡고 다른 손으로 감자를 주워 담는다. 해 질 무렵에는 농기계와 자루가 남는다. 봄철과 잎이 진 뒤에는 흙 두둑만 보인다. [농장 사진과 배치 근거](NORTH_PHOTOS.md#taehongdan)
+지도에서 **대홍단 감자밭**을 찾아 바퀴 자국을 따라 내려간다. 여름에는 파란 뜨락또르 옆 이랑마다 흰 감자꽃이 핀다. 가을에는 붉은 굴취기에서 화물차로 이어지는 운반대 아래를 걸을 수 있다. 맑은 날 오전 7시부터 오후 6시 전까지 가까이 가면 가로막대가 감자를 밀어 올리고, 감자는 맨 위 롤러를 지나 짐 위에서 한 번 튄다. 동작 줄이기를 켜면 운반대도 정지한다. 맑은 날 낮에 기계 옆으로 돌아가면 밀짚모자를 쓴 사람이 한 손으로 자루를 잡고 다른 손으로 감자를 주워 담는다. 해 질 무렵에는 농기계와 자루가 남는다. 봄철과 잎이 진 뒤에는 흙 두둑만 보인다. [농장 사진과 배치 근거](NORTH_PHOTOS.md#taehongdan)
 
-Search for **Potato Fields, Taehongdan** and follow the tyre marks downhill. White flowers fill the rows beside a blue tractor in summer. In autumn, walk behind the red digger to see its open belt. On dry days a worker in a straw hat holds a sack open and picks up potatoes. The machinery and sacks stay after dusk. In spring and after the autumn harvest, only the ridges and tracks remain. [Field photographs and placement](NORTH_PHOTOS.md#taehongdan)
+Search for **Potato Fields, Taehongdan** and follow the tyre marks downhill. White flowers fill the rows beside a blue tractor in summer. In autumn, walk under the red elevator between the digger and the lorry. Come close in dry weather from 7 am until 6 pm to see the slats carry potatoes over the top roller. Watch them bounce on the load. Reduced motion keeps the belt still. On dry days a worker in a straw hat holds a sack open and picks up potatoes. The machinery and sacks stay after dusk. In spring and after the autumn harvest, only the ridges and tracks remain. [Field photographs and placement](NORTH_PHOTOS.md#taehongdan)
 
 ### 신도군 비단섬 갈대밭 / Pidan Island reed beds in Sindo County
 
