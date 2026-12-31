@@ -46,26 +46,28 @@ BOUNDS = {
     "weather_sens": (0.0, 1.0),
 }
 
-# Base row per role (weekday, clear weather). ASSUMED.
+# Base row per role (weekday, clear weather). Daily timings are ASSUMED; weather_sens is calibrated
+# to Seoul Dec 2026 OA-22784 outdoor district drops (2026-12-05 49.2 mm rain, 2026-12-26 -12.3 C cold:
+# kid -29.3%, y20 -17.3%, a30 -15.8%, a50 -13.8%, old -11.0% on rain; est outside Seoul).
 _BASE = {
     WORKER:        dict(dep_mean_h=7.9, dep_sd_h=0.6, end_mean_h=18.7, end_sd_h=0.8, commute_p=0.95, lunch_out_p=0.7,
                         evening_p=0.35, evening_start_h=19.0, evening_dur_h=1.5, outing_p=0.3, outing_start_h=11.0,
-                        outing_dur_h=1.5, speed_scale=1.0, shop_radius_m=600, leisure_radius_m=1500, weather_sens=0.5),
+                        outing_dur_h=1.5, speed_scale=1.0, shop_radius_m=600, leisure_radius_m=1500, weather_sens=0.34),
     STUDENT:       dict(dep_mean_h=7.6, dep_sd_h=0.4, end_mean_h=16.6, end_sd_h=1.2, commute_p=0.97, lunch_out_p=0.2,
                         evening_p=0.5, evening_start_h=17.5, evening_dur_h=2.5, outing_p=0.3, outing_start_h=12.0,
-                        outing_dur_h=2.0, speed_scale=0.8, shop_radius_m=800, leisure_radius_m=1500, weather_sens=0.4),
+                        outing_dur_h=2.0, speed_scale=0.8, shop_radius_m=800, leisure_radius_m=1500, weather_sens=0.35),
     CHILD:         dict(dep_mean_h=8.25, dep_sd_h=0.2, end_mean_h=14.3, end_sd_h=0.5, commute_p=0.97, lunch_out_p=0.0,
                         evening_p=0.4, evening_start_h=16.0, evening_dur_h=1.0, outing_p=0.5, outing_start_h=11.0,
-                        outing_dur_h=1.5, speed_scale=0.6, shop_radius_m=300, leisure_radius_m=600, weather_sens=0.7),
+                        outing_dur_h=1.5, speed_scale=0.6, shop_radius_m=300, leisure_radius_m=600, weather_sens=0.58),
     RETIREE:       dict(dep_mean_h=8.0, dep_sd_h=1.0, end_mean_h=12.0, end_sd_h=1.0, commute_p=0.0, lunch_out_p=0.0,
                         evening_p=0.3, evening_start_h=17.3, evening_dur_h=1.2, outing_p=0.65, outing_start_h=9.5,
-                        outing_dur_h=1.5, speed_scale=0.7, shop_radius_m=500, leisure_radius_m=1200, weather_sens=0.8),
+                        outing_dur_h=1.5, speed_scale=0.7, shop_radius_m=500, leisure_radius_m=1200, weather_sens=0.21),
     HOMEMAKER:     dict(dep_mean_h=8.0, dep_sd_h=1.0, end_mean_h=12.0, end_sd_h=1.0, commute_p=0.0, lunch_out_p=0.0,
                         evening_p=0.35, evening_start_h=17.3, evening_dur_h=1.0, outing_p=0.75, outing_start_h=10.6,
-                        outing_dur_h=1.5, speed_scale=0.8, shop_radius_m=700, leisure_radius_m=1200, weather_sens=0.6),
+                        outing_dur_h=1.5, speed_scale=0.8, shop_radius_m=700, leisure_radius_m=1200, weather_sens=0.29),
     SELF_EMPLOYED: dict(dep_mean_h=9.4, dep_sd_h=0.5, end_mean_h=21.0, end_sd_h=0.6, commute_p=0.9, lunch_out_p=0.1,
                         evening_p=0.1, evening_start_h=21.5, evening_dur_h=0.8, outing_p=0.3, outing_start_h=11.0,
-                        outing_dur_h=1.0, speed_scale=0.9, shop_radius_m=400, leisure_radius_m=1000, weather_sens=0.3),
+                        outing_dur_h=1.0, speed_scale=0.9, shop_radius_m=400, leisure_radius_m=1000, weather_sens=0.22),
 }
 # Share of each variant inside a role (used by population.py). ASSUMED.
 VARIANT_MIX = np.array([0.40, 0.12, 0.10, 0.10, 0.10, 0.08, 0.05, 0.05])
@@ -74,6 +76,24 @@ _WEEKEND_COMMUTE = {WORKER: 0.12, STUDENT: 0.05, CHILD: 0.0, RETIREE: 0.0, HOMEM
 # School vacation commute factor (children and students). ASSUMED: after school care, hagwon and university
 # vacations keep part of the trips.
 _VACATION_COMMUTE = {STUDENT: 0.4, CHILD: 0.15}
+
+# Venue-level weather crowd multiplier calibrated to Seoul 121-hotspot OA-22784 measurements
+# (2026-12-05 49.2 mm rain, 2026-12-26 -12.3 C cold; snow and heat are estimates). Captures
+# outdoor collapse vs indoor destination substitution (domes, COEX, museums rise in cold).
+VENUE_WEATHER_FACTORS = {
+    "heritage":          {"clear": 1.0, "rain": 0.80, "cold": 0.86, "snow": 0.72, "heat": 0.85},
+    "tourist_district":  {"clear": 1.0, "rain": 0.86, "cold": 0.85, "snow": 0.78, "heat": 0.88},
+    "commercial_street": {"clear": 1.0, "rain": 0.92, "cold": 0.90, "snow": 0.85, "heat": 0.93},
+    "park":              {"clear": 1.0, "rain": 0.95, "cold": 0.95, "snow": 0.80, "heat": 0.82},
+    "dense_residential": {"clear": 1.0, "rain": 0.98, "cold": 0.94, "snow": 0.92, "heat": 0.97},
+    "indoor_hub":        {"clear": 1.0, "rain": 0.96, "cold": 1.08, "snow": 1.04, "heat": 1.08},
+}
+
+
+def weather_venue_factor(weather: str, venue_kind: str) -> float:
+    """Estimated crowd multiplier for a venue kind under weather (1.0 when clear or unknown)."""
+    table = VENUE_WEATHER_FACTORS.get(venue_kind)
+    return float(table.get(weather, 1.0)) if table is not None else 1.0
 
 
 def _variant(row: dict, v: int) -> dict:
@@ -98,7 +118,7 @@ def _variant(row: dict, v: int) -> dict:
 @dataclass(frozen=True)
 class Context:
     weekday: int = 0          # 0 = Monday
-    weather: str = "clear"    # clear | rain | snow | heat
+    weather: str = "clear"    # clear | rain | snow | cold | heat
     event: str = ""           # "" | holiday | festival | ...
     event_name: str = ""      # optional, for the LLM prompt (for example "Busan International Fireworks Festival")
     region: str = ""          # optional region the event happens in (the table then applies to that region)
@@ -177,10 +197,14 @@ class ArchetypeBrain:
             r[C["evening_start_h"]] += 1.0
             r[C["evening_dur_h"]] *= 1.5
         s = r[C["weather_sens"]]
-        damp = {"rain": 0.5, "snow": 0.7, "heat": 0.3}.get(ctx.weather, 0.0) * s
+        damp = {"rain": 0.5, "snow": 0.7, "cold": 0.4, "heat": 0.3}.get(ctx.weather, 0.0) * s
         r[C["evening_p"]] *= 1.0 - damp
         r[C["outing_p"]] *= 1.0 - damp
         r[C["lunch_out_p"]] *= 1.0 - 0.5 * damp
+        if ctx.weather in ("rain", "snow", "cold"):
+            # Bad weather shrinks outdoor leisure range while nudging trips toward indoor shopping hubs.
+            r[C["leisure_radius_m"]] *= 1.0 - 0.35 * damp
+            r[C["shop_radius_m"]] *= 1.0 + 0.15 * damp
         if ctx.weather in ("rain", "snow"):
             r[C["speed_scale"]] *= 0.9
         if "festival" in kinds:
@@ -189,8 +213,9 @@ class ArchetypeBrain:
             r[C["leisure_radius_m"]] *= 2.0
         if "vacation" in kinds and role in _VACATION_COMMUTE:  # school vacation (ASSUMED: care, hagwon remain)
             r[C["commute_p"]] *= _VACATION_COMMUTE[role]
-            r[C["outing_p"]] = min(1.0, r[C["outing_p"]] + 0.15)
-            r[C["outing_dur_h"]] *= 1.3
+            if not weekend or role == CHILD:
+                r[C["outing_p"]] = min(1.0, r[C["outing_p"]] + (0.20 if (weekend and role == CHILD) else 0.15))
+                r[C["outing_dur_h"]] *= 1.3
         return clamp_row(r)
 
     def table(self, ctx: Context) -> np.ndarray:

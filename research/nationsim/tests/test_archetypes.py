@@ -4,9 +4,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from nationsim.archetypes import (C, K, USED, ArchetypeBrain, Context, LLMArchetypeBrain, WORKER, N_VARIANTS, BOUNDS,
-                                  FACTORS, factors_to_row, parse_reply, validate_factors,
-                                  validate_row, weather_for_day)
+from nationsim.archetypes import (C, K, USED, ArchetypeBrain, Context, LLMArchetypeBrain, WORKER, CHILD, RETIREE,
+                                  N_VARIANTS, BOUNDS, FACTORS, factors_to_row, parse_reply, validate_factors,
+                                  validate_row, weather_for_day, weather_venue_factor)
 
 
 def test_rule_table_shape_bounds_and_context():
@@ -14,13 +14,21 @@ def test_rule_table_shape_bounds_and_context():
     wd = b.table(Context(0))
     we = b.table(Context(6))
     rain = b.table(Context(0, "rain"))
+    cold = b.table(Context(0, "cold"))
     fest = b.table(Context(4, "clear", "festival"))
     assert wd.shape == (K, len(C)) and wd.dtype == np.float32
     for name, (lo, hi) in BOUNDS.items():
         assert (wd[:, C[name]] >= lo - 1e-6).all() and (wd[:, C[name]] <= hi + 1e-6).all()
     w = WORKER * N_VARIANTS
     assert we[w, C["commute_p"]] < 0.2 < wd[w, C["commute_p"]]
-    assert rain[w, C["evening_p"]] < wd[w, C["evening_p"]] < fest[w, C["evening_p"]]
+    assert rain[w, C["evening_p"]] < cold[w, C["evening_p"]] < wd[w, C["evening_p"]] < fest[w, C["evening_p"]]
+    # Empirical weather calibration (Seoul Dec 2026 OA-22784): child > worker > retiree sensitivity,
+    # bad weather shrinks outdoor leisure radius while expanding indoor shopping radius.
+    assert wd[CHILD * N_VARIANTS, C["weather_sens"]] > wd[w, C["weather_sens"]] > wd[RETIREE * N_VARIANTS, C["weather_sens"]]
+    assert cold[w, C["leisure_radius_m"]] < wd[w, C["leisure_radius_m"]]
+    assert cold[w, C["shop_radius_m"]] > wd[w, C["shop_radius_m"]]
+    assert weather_venue_factor("cold", "indoor_hub") > 1.0 > weather_venue_factor("cold", "tourist_district")
+    assert weather_venue_factor("rain", "heritage") < weather_venue_factor("rain", "indoor_hub") < 1.0
     assert weather_for_day(1, 5) == weather_for_day(1, 5)
 
 
