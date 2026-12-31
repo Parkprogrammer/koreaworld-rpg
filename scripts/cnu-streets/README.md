@@ -21,7 +21,7 @@ Four additional previously surveyed faces are retained for matching geometry. Of
 
 2026-12-31 확인. 죽동 모서리 2025년 5월, 나머지는 2026년 9월. Reviewed on 2026-12-31. May 2025 for the Juk-dong corner, September 2026 elsewhere.
 
-- [정문과 대학로 / Gate avenue](https://map.kakao.com/?panoid=1215132374&pan=185&map_attribute=ROADVIEW) · [장대동 / Jang-dae](https://map.kakao.com/?panoid=1215341830&pan=120&map_attribute=ROADVIEW) 키가 다른 가로수와 유리 상가 / tree heights and glazed shops
+- [정문과 대학로 / Gate avenue](https://map.kakao.com/?panoid=1215132374&pan=185&map_attribute=ROADVIEW), [장대동 / Jang-dae](https://map.kakao.com/?panoid=1215341830&pan=120&map_attribute=ROADVIEW) 키가 다른 가로수와 유리 상가 / tree heights and glazed shops
 - [궁동 / Gung-dong](https://map.kakao.com/?panoid=1215137212&pan=0&map_attribute=ROADVIEW) 회색 간판과 노란 띠 / charcoal fascia and yellow lip
 - [죽동 / Juk-dong](https://map.kakao.com/?panoid=1215257743&pan=270&map_attribute=ROADVIEW) 벽돌 아치 / recessed brick arches
 - [죽동 모서리 / Corner](https://map.kakao.com/?panoid=1200842053&pan=90&map_attribute=ROADVIEW) 분홍 차양과 석재 / pink shade and granite
