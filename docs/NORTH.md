@@ -882,6 +882,10 @@ A house about 7 m east and 26 m south of the Sariwon pin has [a white ridge with
 
 Look along the end wall of the low house about 10 m east and 25 m south of the Anju pin. One of the [two storage jars](NORTH_PHOTOS.md#earthen-jars) has a straw cover.
 
+가을에 비나 눈이 오지 않을 때 사리원시 지도 핀에서 동쪽 11 m, 남쪽 27 m쯤 걸으면 푸른 문 옆 창가에 매달린 [강냉이](NORTH_PHOTOS.md#hanging-maize)를 볼 수 있다. 개성 북안동 기와골목에서 동쪽으로 70 m쯤 가면 기와 처마 아래에도 보인다.
+
+On a dry autumn day, look above the window beside a blue-green door about 11 m east and 27 m south of the Sariwon city pin for [maize hanging under the eaves](NORTH_PHOTOS.md#hanging-maize). Another row hangs from a tiled house about 70 m east of the Buk-an-dong Tiled Alley pin in Kaesong.
+
 북한 건물을 그리는 모듈은 해당 구역의 건물을 처음 그릴 때 불러온다. 한 지붕의 용마루와 처마 높이는 근경과 중경에서 같다. 마당이 파인 집은 실제 외곽선을 따라 지붕을 나눈다. 경사진 지붕은 충돌면도 경사를 적용한다. 지표 고도는 기본 40 m 격자에 맞췄고 주요 지역에는 더 조밀한 격자를 쓴다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 추정이다.
 
 The building module loads with the first KP building job. Ridge and eave heights match across near and middle distance. Roof planes follow re-entrant corners around courtyards. The collision surface follows the roof slope. Elevation uses a 40 m base grid and a finer grid in selected areas. Railings, eaves, stone steps, bridge members and lighting are estimates.

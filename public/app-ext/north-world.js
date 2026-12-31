@@ -1856,17 +1856,49 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     film?.dispose();
     film=null;
   }
-  function covers({x,y,z},collider) {
+  let corn,cornJob,rails,retryCorn=0;
+  function clearCorn(){
+    rails=null;
+    corn?.dispose();
+    corn=null;
+  }
+  function hang(rows,x,y,z,now,read,game,low){
+    const wx=game?.weather?.mode;
+    if(!rows||wx==='rain'||wx==='snow'||wx==='storm')return clearCorn();
+    const range=low?31:58,limit=low?2:5;
+    const dist=r=>(r.x-x)**2+(r.z-z)**2+(r.y-(y??r.y))**2;
+    rows=rows.filter(r=>dist(r)<range*range);
+    if(!rows.length)return clearCorn();
+    rows.sort((a,b)=>dist(a)-dist(b));
+    // Use the same latitude and height rule as the local trees.
+    const season=typeof read==='function'?read(Date.now(),37.5665-z/110950,rows[0].y-3):read;
+    if(season?.k!=='autumn')return clearCorn();
+    rails=rows.slice(0,limit);
+    if(corn)return corn.show(rails);
+    if(cornJob||!game?.THREE||now<retryCorn)return;
+    cornJob=loadHeritage('north-corn-strings.js').then(({ears})=>{
+      if(!rails||signal.aborted)return;
+      corn=ears(game.THREE,scene,5);
+      corn.show(rails);
+    }).catch(e=>{
+      clearCorn();
+      retryCorn=performance.now()+12000;
+      if(!signal.aborted)console.warn('KP maize under the eaves',e);
+    }).finally(()=>{cornJob=null;});
+  }
+  function covers({x,y,z},collider,read) {
     if (!scene || !loadHeritage || !collider?.byChunk || signal.aborted) return;
     const now=performance.now();
     if ((x-scanX)**2+(z-scanZ)**2<12**2 && now<scanAt) return;
     scanX=x; scanZ=z; scanAt=now+575;
-    if (!surf.codeAt(x,z)) return clearFilm();
+    if (!surf.codeAt(x,z)){ clearCorn();return clearFilm(); }
+    let drying;
     const game=globalThis.__game, low=game?.mobile?.lowSpecActive;
     const radius=low ? 66 : 116, limit=low ? 12 : 36;
     const a=floor(x/C), b=floor(z/C), rows=[];
     for (let i=a-1;i<=a+1;i++) for (let j=b-1;j<=b+1;j++) {
       const list=collider.byChunk.get(i+','+j);
+      if(list?.cornRails)(drying ||= []).push(...list.cornRails);
       if (!list?.covers) continue;
       for (const cover of list.covers) {
         const row=list[cover.index];
@@ -1874,6 +1906,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
         if (d<radius*radius) rows.push({row,cover,d});
       }
     }
+    hang(drying,x,y,z,now,read,game,low);
     if (!rows.length) return clearFilm();
     if (rows.length>limit) rows.sort((l,r)=>l.d-r.d).length=limit;
     nearby={rows,radius};
@@ -2636,6 +2669,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       rollers?.clear();
       fair?.clear();
       clearFilm();
+      clearCorn();
       florist?.clear();
       coach?.clear();
       passengers?.clear();
@@ -2986,7 +3020,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       florist?.watch(pos,light,collider);
       coach?.watch(pos,light,collider);
       passengers?.watch(pos,light,collider);
-      covers(pos,collider);
+      covers(pos,collider,treeSeason);
       garden?.watch(pos,light,collider);
       corner?.watch(pos,light,collider);
       fishMarket?.watch(pos,light,collider);
