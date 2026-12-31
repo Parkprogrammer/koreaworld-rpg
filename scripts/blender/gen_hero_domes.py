@@ -1,6 +1,7 @@
 """Gocheok Sky Dome and KSPO Dome (Olympic Gymnastics Arena). One mesh, one material each.
 
 python scripts/blender/gen_hero_domes.py gocheok-dome|kspo-dome [out.glb]   (Blender 4.2+ as a module)
+python scripts/blender/gen_hero_domes.py --walls   prints Gocheok coll and plat for landmarks-meta.json
 
 Plan: the mapped outline in src/districts.js for Gocheok with its white roof field from OpenStreetMap way
 842076947, and way 75956855 for the KSPO Dome (ODbL). Gocheok 67.59 m from Seoul
@@ -251,7 +252,9 @@ def gocheok_shell():
         c0, s0 = math.cos(math.radians(83))**square, math.sin(math.radians(83))**square
         k = (c-c0)/(1-c0)
         return ring+(wide-ring)*k[:, None], WAIST+(RIM-WAIST)*s/s0
-    return dict(P=P, full=full, wide=wide, ring=ring, surf=surf, lines=[around(k, n) for k in STEPS], centre=centre, along=along, across=across)
+    scale = float(re.search(r'GOCHEOK_DOME_PLINTH_SCALE = ([\d.]+)', src).group(1))
+    return dict(P=P, full=full, wall=np.array(pts)*scale, wide=wide, ring=ring, surf=surf,
+                lines=[around(k, n) for k in STEPS], centre=centre, along=along, across=across)
 
 
 # Read from the satellite view by projecting the shell with its lean, .68 m east and .13 m north per metre of height.
@@ -363,18 +366,54 @@ def gocheok_letters(m, shell):
             x += advance
 
 
+FRONT = range(70, 76)
+DECK, DOOR, RISE = 7.7, .89, .177
+
+
+def approach(full, dirs):
+    """Same glass line, landing and sixteen tread edges for drawing and walking."""
+    stairs, bottom = full-2.72*dirs, full+2.96*dirs
+    return full-6.6*dirs, [mix(stairs, bottom, i/15) for i in range(16)]
+
+
+def gocheok_walls():
+    shell = gocheok_shell()
+    dirs = shell['P'].dirs
+    glass, edges = approach(shell['full'], dirs)
+    span = slice(FRONT.start, FRONT.stop+1)
+    doors = (glass+DOOR*dirs)[span]
+    lo, hi = FRONT.start, FRONT.stop
+    # The roof spans the whole outline. Only the lower wall steps back at the doors.
+    wall = shell['wall']
+    ground = np.vstack((wall[0], edges[-1][lo], doors, edges[-1][hi], wall[3:]))
+    def points(loop):
+        return np.round(loop, 3).tolist()
+    coll = [dict(pts=points(ground), h=19), dict(pts=points(wall), low=19)]
+    for i in range(lo+1, hi):
+        a, b = edges[0][i], edges[-1][i]
+        w = np.array([.06, 0])
+        coll.append(dict(pts=points([a-w, a+w, b+w, b-w]), h=DECK+.98))
+    plat = []
+    inner = doors
+    for j, edge in enumerate(edges):
+        outer = edge[span]
+        plat.append(dict(pts=points(np.vstack((inner, outer[::-1]))), h=round(DECK-max(0, j-1)*RISE, 3)))
+        inner = outer
+    return dict(coll=coll, plat=plat)
+
+
 def gocheok_concourse(m, full, lip, eave, dirs):
     """Raised spectator deck. The game's north road is ~5.4 m above the pivot,
     the stream-side path about 1 m. Keep the stairs inside the 1.03 collision outline.
     """
     n = len(full)
-    deck = 7.7
+    deck = DECK
     rim = full*1.018
-    glass = full-6.6*dirs
+    glass, edges = approach(full, dirs)
     top = glass+1.9*dirs
     # The main flight spans six bays, with a landing at each set of doors.
     # Lower doors are set behind the edge of the projecting concrete apron.
-    front = range(70, 76)
+    front = FRONT
     side = range(82, 86)
     gates = set(front) | set(side) | set(range(23, 26)) | set(range(34, 37))
     sweep(m, [(full, -9), (full, 1.85)], 'wall', 'out', 24)
@@ -419,7 +458,7 @@ def gocheok_concourse(m, full, lip, eave, dirs):
         if i in gates:
             # Deep dark reveals between the bright jambs. Short canopy with a
             # narrow soffit light, leaving the angled braces visible above it.
-            a, b = glass[k]+.89*dirs[k], glass[i]+.89*d
+            a, b = glass[k]+DOOR*dirs[k], glass[i]+DOOR*d
             m.wall(a, b, deck, deck+3., 'door')
             bar(a, deck, a, deck+3.35, .16, 'steel')
             p, q = a+1.35*dirs[k], b+1.35*d
@@ -452,16 +491,14 @@ def gocheok_concourse(m, full, lip, eave, dirs):
 
     # Below the broad front doors the last treads disappear into the sloping pavement.
     # The arcade stops either side of the flight so it cannot clip through a riser.
-    # Keep these dimensions in sync with the landing in src/landmarks/index.js.
-    stairs = full-2.72*dirs
-    bottom = full+2.96*dirs
+    stairs, bottom = edges[0], edges[-1]
     for i in front:
         k = i+1
         m.flat([glass[k], glass[i], stairs[i], stairs[k]], deck, 'paving', shade=(.5, .5, 1, 1))
-        for j in range(15):
-            a, b = mix(stairs[k], bottom[k], j/15), mix(stairs[i], bottom[i], j/15)
-            c, d = mix(stairs[k], bottom[k], (j+1)/15), mix(stairs[i], bottom[i], (j+1)/15)
-            y = deck-j*.177
+        for j, (inner, outer) in enumerate(zip(edges, edges[1:])):
+            a, b = inner[k], inner[i]
+            c, d = outer[k], outer[i]
+            y = deck-j*RISE
             m.flat([a, b, d, c], y, 'step', [(0, 0), (.6, 0), (.6, .08), (0, .08)], shade=(.77, .77, 1, 1))
             m.wall(c, d, y-(.178 if j < 14 else 2.5), y, 'step', u=(0, .60), v=(.1, .14), shade=.76)
     for i in range(front.start, front.stop+1):
@@ -622,6 +659,10 @@ def kspo(m):
 
 
 if __name__ == '__main__':
+    if '--walls' in sys.argv:
+        import json
+        print(json.dumps(gocheok_walls()))
+        sys.exit()
     key = next(a for a in sys.argv[1:] if a in ('gocheok-dome', 'kspo-dome'))
     out = next((Path(a).resolve() for a in sys.argv[1:] if a.endswith('.glb')), ROOT/'public/models/heroes'/(key+'.glb'))
     model = Model(paint(key == 'gocheok-dome'))

@@ -1060,42 +1060,9 @@ function buildLandmarkFootprints(lm, gy) {
     return [roundFootprint(x, z, o.R0 + 1.4, o.segs, gy + o.rimY)];
   }
   if (id === 'gocheok-dome') {
-    // Match gen_hero_domes.py: the six north bays are rays from (0,5)
-    // through the first three segments of the mapped perimeter.
-    const outline = GOCHEOK_DOME_OUTLINE;
-    const bays = [];
-    for (let i = 70; i <= 76; i++) {
-      const a = (i - 72) * Math.PI / 48, dx = Math.sin(a), dz = -Math.cos(a);
-      const cross = ([u, v]) => u * dz - (v - 5) * dx;
-      for (let j = 0; j < 3; j++) {
-        const p = outline[j], q = outline[j + 1], t = cross(p) / (cross(p) - cross(q));
-        if (t < 0 || t > 1) continue;
-        const u = p[0] + (q[0] - p[0]) * t, v = p[1] + (q[1] - p[1]) * t;
-        bays.push(d => [u + d * dx, v + d * dz]);
-        break;
-      }
-    }
-    const row = d => bays.map(point => point(d));
-    const doors = row(-5.71), foot = row(2.96);
-    let edge = doors;
-    lm.plat = [];
-    for (let i = 0; i <= 15; i++) {
-      const next = row(-2.72 + 5.68 * i / 15);
-      lm.plat.push({ pts: [...edge, ...next.slice().reverse()], h: 7.7 - .177 * Math.max(0, i - 1) });
-      edge = next;
-    }
-    // Recess only the ground wall. Keep the full roof above the stair
-    // and leave the OSM exclusion for generated buildings unchanged.
-    const wall = outline.map(([u,v]) => [u * GOCHEOK_DOME_PLINTH_SCALE, v * GOCHEOK_DOME_PLINTH_SCALE]);
-    const shell = localPolyFootprint(x, z, wall, 0, gy + h);
-    shell.low = gy + 19;
-    wall.splice(1, 2, foot[0], ...doors, foot[6]);
-    const solids = [localPolyFootprint(x, z, wall, 0, gy + 19), shell];
-    for (const point of bays.slice(1, -1)) {
-      const [u,v] = point(-2.72), [r,s] = point(2.96);
-      solids.push(localPolyFootprint(x, z, [[u-.06,v],[u+.06,v],[r+.06,s],[r-.06,s]], 0, gy + 8.68));
-    }
-    return solids;
+    // OSM 외곽 34점 폴리곤(기단 k=1.03) 그대로 충돌 처리 (타원 AABB 대비 외곽 광장 보행 공간 보존)
+    const R = LandmarkAssembler.orientPoly(GOCHEOK_DOME_OUTLINE, GOCHEOK_DOME_PLINTH_SCALE);
+    return [localPolyFootprint(x, z, R, 0, gy + h)];
   }
   if (id === 'hyperion') return HYPERION_TOWERS.map(([cx, cz, w, d, h, dy, ry]) => rotPolyFootprint(x + cx, z + cz, -w / 2 - 2.5, w / 2 + 2.5, -d / 2 - 2.5, d / 2 + 2.5, ry, gy + dy + h));
   const rects = LM.fpRects[id];
