@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
+import { giveUp } from '../public/people/switch.js';
 import { Scene, Group, Vector3 } from 'three';
 import { createLoose, streetLitter } from '../public/interact/loose.js';
 import { cleanerRoute, streetCleaners } from '../public/interact/street-cleaners.js';
 
+const avatar = { realistic: false };
 const scene = new Scene(), pos = new Vector3(), events = [], said = [];
 const st = { mode: 'walk', pos }, g = {
-  st, scene, toast: line => said.push(line),
+  st, scene, avatar: () => avatar, toast: line => said.push(line),
   coll: { sidewalkAt: (x, z) => z > 4 && z < 7 ? 0 : -Infinity, hits: () => false },
   streamer: { roadSegsAround: () => [{ ax: -10, az: 0, bx: 10, bz: 0, w: 8 }] }
 };
@@ -24,6 +26,11 @@ scene.userData.mxSeoul = () => [{ x: 0, z: 5 }];
 assert.equal(cleanerRoute(g), undefined);
 delete scene.userData.mxSeoul;
 assert.ok(cleanerRoute(g));
+go(6);
+await Promise.resolve();
+assert.equal(actor, undefined, 'people off must not start loading a cleaner');
+assert.equal(loose.all.length, 0);
+avatar.realistic = true;
 go(.1);
 await Promise.resolve();
 go(1);
@@ -63,6 +70,14 @@ go(35);
 assert.ok(events.includes('pick_up'));
 assert.deepEqual(loose.all, [story, ball]);
 assert.ok(!streetLitter(story) && !streetLitter(ball));
+avatar.realistic = false;
+go(.1);
+assert.ok(actor.disposed && !scene.children.length, 'release the cleaner when the people renderer stops');
+avatar.realistic = true;
+go(.1);
+await Promise.resolve();
+go(.1);
+assert.ok(!actor.disposed && actor.obj.parent === scene);
 pos.z = 105;
 go(.1);
 assert.ok(actor.disposed);
@@ -71,4 +86,33 @@ go(5);
 cleaners.dispose();
 await Promise.resolve();
 assert.ok(actor.disposed && !scene.children.length, 'late load was released');
+// The switch can change while an actor is pending, between two steps.
+// Resolve that request with the fallback active, then re-enter immediately.
+let wanted;
+const pending = streetCleaners(g, loose, show, (id, needed) => {
+  wanted = needed;
+  return hire();
+});
+pending.step(.1);
+const first = actor;
+assert.ok(wanted());
+avatar.realistic = false;
+assert.ok(!wanted());
+await Promise.resolve();
+assert.ok(first.disposed && !scene.children.length);
+avatar.realistic = true;
+pending.step(.1);
+await Promise.resolve();
+assert.notEqual(actor, first);
+assert.equal(actor.obj.parent, scene);
+pending.dispose();
+
+// A second stretch of pavement must not hire a replacement while bodies are off.
+assert.ok(cleanerRoute(g));
+giveUp('no people', null, true);
+actor = null;
+const off = streetCleaners(g, loose, show, hire);
+off.step(.1);
+assert.equal(actor, null);
+off.dispose();
 console.log('Street cleaner OK');

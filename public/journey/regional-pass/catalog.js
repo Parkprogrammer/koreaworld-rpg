@@ -19,31 +19,29 @@ export async function extend(key,signal,id) {
   if (key !== 'bus' || (id && !id.startsWith('transit-extra-rail-'))) {
     return mod.extraRoutes(key,{id,signal});
   }
-  const [pack, {railRelays,relayBuses}] = await Promise.all([
+  const [pack, {relayRoutes}] = await Promise.all([
     mod.busPack(signal),
     import('./rail-relay.js')
   ]);
   signal?.throwIfAborted();
-  const routes = mod.decodeTransit(pack,undefined,id && relayBuses(id));
-  const relays = railRelays(routes,id);
-  return id ? relays : routes.concat(relays);
+  return relayRoutes(pack,id);
 }
 
-// Release stalled imports without aborting the parent session needed for retry.
+// Time out only the child.
 export async function checkpoint(parent,read) {
   if (parent?.aborted) return false;
-  const controller = new AbortController();
-  let cancel;
-  const cancelled = new Promise(resolve => {
-    cancel = () => {
-      controller.abort();
-      resolve(false);
-    };
-  });
-  const timer = setTimeout(cancel,15000);
-  parent?.addEventListener('abort',cancel,{once:true});
+  const child = new AbortController();
+  let cancel, timer;
   try {
-    return await Promise.race([cancelled,read(controller.signal)]);
+    return await new Promise(resolve => {
+      cancel = () => {
+        child.abort();
+        resolve(false);
+      };
+      timer = setTimeout(cancel,15000);
+      parent?.addEventListener('abort',cancel,{once:true});
+      Promise.resolve(read(child.signal)).then(resolve,()=>resolve(false));
+    });
   } catch {
     return false;
   } finally {
@@ -62,19 +60,19 @@ export async function restore(pass,trip,sections,load=extend,{signal:parent,vali
   }
   return checkpoint(parent,async signal=>{
     const stale = () => signal.aborted || (valid && !valid());
+    let route;
     if (category==='relay') {
       const {savedRoute} = await import('./relay/packs.js');
       if (stale()) return false;
-      const route = await savedRoute(id,{signal});
+      route = await savedRoute(id,{signal});
       if (stale()) return false;
-      if (!pass.start(category,route,index,true)) pass.stop();
-      return true;
+    } else {
+      const routes = extras.has(category) && id.startsWith(extras.get(category)[0])
+        ? await load(category,signal,id)
+        : (await sections.get(category)[2]()).routes;
+      if (stale()) return false;
+      route = routes.find(item=>item.id===id);
     }
-    const routes = extras.has(category) && id.startsWith(extras.get(category)[0])
-      ? await load(category,signal,id)
-      : (await sections.get(category)[2]()).routes;
-    if (stale()) return false;
-    const route = routes.find(item=>item.id===id);
     if (!pass.start(category,route,index,true)) pass.stop();
     return true;
   });

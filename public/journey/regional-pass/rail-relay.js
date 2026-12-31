@@ -1,3 +1,4 @@
+import {decodeTransit} from './transit-extra.js';
 // Regional Pass journeys, not timetables. Station coordinates are the
 // existing RAIL_DATA points (OSM contributors, ODbL / Wikidata, CC0).
 // The route test checks the named line and both stations against that
@@ -143,7 +144,7 @@ function build(spec, buses) {
 
 // A known journey needs every connecting bus. An unknown journey can
 // retire normally, but a missing component must leave the save retryable.
-export function relayBuses(id) {
+function relayBuses(id) {
   const spec = journeys.find(row=>relayPrefix+row[0]===id);
   return new Set(spec ? spec.slice(4).map(key=>base+key) : []);
 }
@@ -157,4 +158,10 @@ export function railRelays(routes, id) {
     if (route) result.push(route);
   }
   return result;
+}
+
+export function relayRoutes(pack, id) {
+  const routes = decodeTransit(pack, undefined, id && relayBuses(id));
+  const relays = railRelays(routes, id);
+  return id ? relays : routes.concat(relays);
 }
