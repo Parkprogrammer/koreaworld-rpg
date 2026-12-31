@@ -43,11 +43,13 @@ import { eaves } from './eaves.js';
 import { heated } from './heated.js';
 import { pipes } from './pipes.js';
 import { awning } from './awning.js';
+import { coat } from './coat.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   ctx.controls=new Map();ctx.people=[];
   const effects = [
+    coat(ctx),
     awning(ctx),
     pipes(ctx),
     heated(ctx),
