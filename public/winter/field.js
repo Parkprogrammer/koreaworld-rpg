@@ -39,11 +39,13 @@ import { shops } from './shops.js';
 import { estates } from './estates.js';
 import { stops } from './stops.js';
 import { mats } from './mats.js';
+import { eaves } from './eaves.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   ctx.controls=new Map();
   const effects = [
+    eaves(ctx),
     mats(ctx),
     stops(ctx),
     estates(ctx),
