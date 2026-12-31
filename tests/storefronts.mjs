@@ -106,7 +106,7 @@ for (const width of [2.7, 4.88, 6.2]) for (const bay of [0, 1]) {
 }
 // Street-specific windows. Window displays leave both door
 // positions free and disappear with the closed or distant display.
-for (const win of ['books', 'sofa', 'taps', 'florist', 'bowls', 'copier', 'photobooth', 'noodles', 'onggi', 'livewell', 'scuba', 'eomuk', 'roaster', 'propeller', 'press', 'brazier', 'cycle', 'loaves', 'espresso', 'produce', 'dryfish', 'floats', 'pastry', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'stationery', 'tteok', 'claw', 'banchan', 'laundry', 'desktop', 'tyres', 'tools', 'optics', 'bed', 'chest', 'herbs', 'mackerel', 'waffle', 'piano', 'twists', 'paintcans', 'sot', 'rods', 'gelato', 'butcher', 'lattice', 'aquarium', 'denim', 'shoes', 'quilts', 'lobby', 'capsule', 'lanternRack', 'bamboo']) for (const width of [2.7, 3.6, 4.5, 6.2]) for (const bay of [0, 1]) {
+for (const win of ['books', 'sofa', 'taps', 'florist', 'bowls', 'copier', 'photobooth', 'noodles', 'onggi', 'livewell', 'scuba', 'eomuk', 'roaster', 'propeller', 'press', 'brazier', 'cycle', 'loaves', 'espresso', 'produce', 'dryfish', 'floats', 'pastry', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'stationery', 'tteok', 'claw', 'banchan', 'laundry', 'desktop', 'tyres', 'tools', 'optics', 'bed', 'chest', 'herbs', 'mackerel', 'waffle', 'piano', 'twists', 'paintcans', 'sot', 'rods', 'gelato', 'butcher', 'lattice', 'aquarium', 'denim', 'shoes', 'quilts', 'lobby', 'capsule', 'lanternRack', 'bamboo', 'blinds', 'brickarch']) for (const width of [2.7, 3.6, 4.5, 6.2]) for (const bay of [0, 1]) {
   const o = { k: 'shop', win, out: [], hood: null };
   const plain = { ...o, win: 'big' }, [l, r] = doorOf(width, bay);
   const count = (opts, lv, open, can = () => true) => {
@@ -120,6 +120,12 @@ for (const win of ['books', 'sofa', 'taps', 'florist', 'bowls', 'copier', 'photo
     }
     return W.triangles;
   };
+  if (win === 'brickarch') {
+    const distant = count(o, 0, true), close = count(o, 2, true);
+    assert.equal(count(o, 2, false), close);
+    assert.ok(close > distant && close < 180);
+    continue;
+  }
   assert.equal(count(o, 0, true), count(plain, 0, true));
   assert.equal(count(o, 2, false), count(plain, 2, false));
   if (win === 'bamboo' || win === 'lanternRack' || win === 'aquarium' || win === 'tank' || win === 'livewell' || win === 'steamer') assert.equal(count(o, 2, true, () => false), count(plain, 2, true));
