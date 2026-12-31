@@ -88,6 +88,28 @@ import { ChunkCollider, sampleTri, pointInPoly } from '../../src/streamer.js';
 const read = path => readFileSync(new URL('../../public/' + path, import.meta.url));
 // Check every content-addressed shard, including the ones outside the demo cities.
 const inflate = name => inflateRawSync(read('north/'+name+'.bin'));
+// The header is followed by one 16 byte root per sampled point. Check
+// the gate on both sides of every tile boundary, including diagonals.
+{
+  const buf=inflate('windbreaks');
+  assert.equal(buf.toString('ascii',0,4),'KTR1');
+  assert.equal(buf.length,4+2340*16);
+  const keys=new Set(),roots=new Set();
+  const source=read('app-ext/north-world.js').toString();
+  const gate=source.match(/const beltCells=new Set\(\[([^\]]+)\]\)/);
+  assert.ok(gate);
+  for(let i=4;i<buf.length;i+=16){
+    const x=buf.readInt32LE(i)*.1,z=buf.readInt32LE(i+8)*.1;
+    const k=x+','+z;
+    assert.ok(!roots.has(k));
+    roots.add(k);
+    assert.ok(Math.hypot(buf.readInt8(i+14),buf.readInt8(i+15))<125);
+    for(let u=Math.floor((x-246)/2000);u<=Math.floor((x+246)/2000);u++)
+      for(let v=Math.floor((z-246)/2000);v<=Math.floor((z+246)/2000);v++)keys.add(u*1024+v);
+  }
+  assert.deepEqual(new Set(gate[1].match(/-?\d+/g).map(Number)),keys);
+  assert.ok(!keys.has(Math.floor(-107900/2000)*1024+Math.floor(-161100/2000)));
+}
 const atlas = JSON.parse(inflate('atlas'));
 const all = new Set(), active = new Set(), layers = ['t','r','rw','m'];
 // During a rebuild, exercise the game's decoders on every macro against
