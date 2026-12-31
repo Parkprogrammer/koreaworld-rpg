@@ -284,15 +284,20 @@ export function sharedHistory(saved, now, utcOffset = 9) {
       return false;
     }
     const next = past.filter(e => at - e[0] < WEEK);
-    if (next.filter(e => e[2] === kind).length === 3) next.splice(next.findIndex(e => e[2] === kind), 1);
-    if (last?.length === 4) last.pop();
-    next.push(subject ? [at,place,kind,topic] : [at,place,kind]);
     let link = live(row?.link,at) ? row.link : undefined;
     if (kind === 'talk' && personal) link = [at,place,link?.[2] ? 2 : 1];
     // A real walk can maintain a friendship. It cannot create one.
     if (kind === 'walk' && link?.[2] === 2 && at - link[0] < WEEK &&
         at - link[0] >= 6*HOUR && day(at) !== day(link[0]))
       link = [at,place,2];
+    if (next.filter(e => e[2] === kind).length === 3) {
+      // Keep the event that proves a recent link on reload. A chat on
+      // the way to work can neither renew that link nor erase its proof.
+      const proof = link?.[2] ? link[0] : undefined;
+      next.splice(next.findIndex(e => e[2] === kind && e[0] !== proof), 1);
+    }
+    if (last?.length === 4) last.pop();
+    next.push(subject ? [at,place,kind,topic] : [at,place,kind]);
     put(key,next,link);
     return true;
   }
