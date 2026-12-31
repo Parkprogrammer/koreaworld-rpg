@@ -364,6 +364,7 @@ const northPacks = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  [/^public\/(?:god\/(?:miracle(?:-view)?|prayer|after-wish|god)\.js|life\/life(?:-ui)?\.js|home\/home\.js|interact\/city-interact\.js|data\/god\/prayers\.json)$/, ['citizen-miracles']],
   [/^scripts\/atlas-poi(?:-quality)?\/|^public\/data\/kr-dong-points\.json$/, ['atlas-poi-quality']],
   [/^public\/data\/atlas-poi\/|^public\/ui\/atlas-sheets\.js$/, ['atlas-poi-data']],
   [/^scripts\/atlas-poi\//, ['atlas-poi-source', 'atlas-poi-data']],
@@ -1033,6 +1034,7 @@ const owners = [
   [/^public\/ui\/(?:screens|menus|room-transition)\./, ['citizen-drawer', 'home-indoor-ui']],
   [/^public\/ui\/(?:transport|instruments|vehicles)/, ['citizen-drawer', 'traffic-render-camera']],
   [/^public\/(?:home|interact)\/(?:home|indoor-ui|city-interact)\./, ['home-indoor-ui', 'home-access']],
+  [/^public\/home\/meal\.js$/, ['home-access', 'citizen-miracles']],
   // Rooms with a scene of their own wait for their shaders behind the curtain.
   [/^public\/(?:lib\/room-shaders|places\/hall|life\/stay-room|(?:museums|caves)\/room|sights\/(?:hyundai-seoul|insecthouse)|home\/home|people\/stage)\.js$/, ['room-shaders', 'places-hall']],
   [/^(?:src\/(?:map\.js|subway\.css)|public\/(?:ui\/indoor-map|interact\/(?:indoor-ui|interiors|city-interact)|home\/home|metro\/metro-(?:walk|path|concourse|rail|transfer))\.js)$/, ['indoor-map']],

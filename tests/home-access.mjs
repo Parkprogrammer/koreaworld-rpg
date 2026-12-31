@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import * as THREE from '../src/three-ns.js';
 import { parseGlbGeometries } from '../src/glb-lite.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { homeControls, homeFamilySeats, homeGeometry, homeHit } from '../public/home/home.js';
+import { familyAhead, homeArrival, homeControls, homeFamilySeats, homeGeometry, homeHit } from '../public/home/home.js';
+import { setTable } from '../public/home/meal.js';
 
 const catalog = JSON.parse(readFileSync(new URL('../public/data/life-ui.json', import.meta.url)));
 const ITEMS = Object.fromEntries(catalog.items.map(row => [row[0], row]));
@@ -38,6 +39,103 @@ for (const stick of [false, true]) {
   assert(!input.valid(c), 'bed prompt after leaving the room');
   room = { act: null };
   assert(!input.valid(c) && input.valid(room), 'old bed prompt after entering again');
+}
+
+function sharedDinner(built) {
+  const { x, z } = built.entry;
+  const room = { built, lx:x, lz:z, fam:[], scene:new THREE.Scene(), O:new THREE.Vector3() };
+  const first = homeArrival(room);
+  assert.ok(!homeHit(built, first.x, first.z, .2));
+  assert.ok(Math.hypot(x - first.x, z - first.z) > .6, 'give the player at the front door space');
+  room.fam.push({ ...first, mode:'walk', q:{}, goal:{pts:[[x,z]]} });
+  const second = homeArrival(room);
+  assert.ok(Math.hypot(second.x - first.x, second.z - first.z) > .6, 'arrivals keep a step apart');
+  const chairs = built.spots.filter(sp => /^chair/.test(sp.id));
+  for (const {seat} of chairs) {
+    assert.ok(Math.abs(seat.bodyZ + .07 * Math.cos(seat.yaw) - seat.z) < 1e-6);
+    assert.ok(Math.abs(seat.bodyZ - built.table.z) >= .53, 'leave room for facing diners');
+  }
+  const relative = room.fam[0];
+  relative.x = x; relative.z = z + .5;
+  assert.ok(familyAhead(room, 0, 1), 'yield in a shared passage');
+  assert.ok(!familyAhead(room, 0, -1), 'can walk away');
+  relative.mode = 'sit';
+  assert.ok(!familyAhead(room, 0, 1), 'a seated diner cannot block the walk');
+  room.fam = [];
+  const table = setTable(THREE, room), m = table.mesh;
+  assert.equal(m, room.scene.getObjectByName('home-meal'), 'the food is actually in the room');
+  assert.equal(room.scene.children.length, 1);
+  assert.ok(m.isInstancedMesh && !m.material.map && !m.castShadow);
+  const single = m.count;
+  for (const seat of chairs.slice(1)) {
+    const count = m.count;
+    room.fam.push({goal:{sp:seat}});
+    table.arrange();
+    assert.ok(m.count > count, 'lay a place for someone coming to the table');
+    const walking = m.count;
+    room.fam[room.fam.length - 1] = {seat};
+    table.arrange();
+    assert.equal(m.count, walking, 'sitting down does not duplicate a setting');
+  }
+  assert.equal(m.count, m.instanceMatrix.count);
+  assert.ok(m.geometry.index.count / 3 * m.count <= 5000);
+  const box = new THREE.Box3().setFromObject(m);
+  assert.ok(Math.abs(box.min.y - built.table.h) < 1e-5);
+  assert.ok(box.max.y < built.table.h + .1 && box.max.y > built.table.h + .06);
+  const width = chairs.length === 4 ? 1.3 : .7;
+  assert.ok(box.min.x >= built.table.x - width/2 && box.max.x <= built.table.x + width/2);
+  assert.ok(box.min.z >= built.table.z - .35 && box.max.z <= built.table.z + .35);
+  // One mesh throughout. Both people lift their own spoon, including a
+  // smaller player facing the other way. The two handles return on cancel.
+  const rest = m.instanceMatrix.array.slice();
+  assert.equal(table.pose, null);
+  for (const f of room.fam) f.q = {};
+  room.act = { fx:'eat' };
+  table.arrange(chairs[0]);
+  const pose = table.pose, spoon = room.fam[0].q.spoon;
+  assert.equal(pose.do, 'spoon');
+  assert.ok(pose.arg.home && spoon.home);
+  assert.equal(pose.tableYaw, chairs[0].seat.yaw);
+  assert.equal(pose.sit, chairs[0].seat.h);
+  assert.ok(pose.arg.index !== spoon.index);
+  table.bite(1);
+  assert.ok(pose.arg.lift > spoon.lift && spoon.lift > 0);
+  table.bite(2.25);
+  assert.ok(pose.arg.lift === 1 && spoon.lift === 1);
+  const tip = s => {
+    const matrix = new THREE.Matrix4();
+    m.getMatrixAt(s.index + 1, matrix);
+    return new THREE.Vector3().setFromMatrixPosition(matrix).add(m.position);
+  };
+  const hand = new THREE.Vector3(1,1.2,2);
+  spoon.place(hand, new THREE.Vector3(-1,0,0));
+  assert.ok(tip(spoon).distanceTo(new THREE.Vector3(.865,1.2,2)) < 1e-6);
+  const host = new THREE.Group(), body = new THREE.Group();
+  host.position.set(-1,0,.4);
+  host.rotation.y = Math.PI;
+  body.scale.setScalar(.8);
+  pose.arg.grip = [.1,1.3,.2];
+  pose.arg.axis = [0,0,1];
+  pose.placeSpoon(host,body);
+  assert.ok(tip(pose.arg).distanceTo(new THREE.Vector3(-1.08,1.04,.105)) < 1e-6);
+  assert.equal(m.count, m.instanceMatrix.count);
+  assert.equal(room.scene.children.length, 1);
+  table.bite(4.5);
+  assert.ok(pose.arg.lift === 0 && spoon.lift === 0);
+  room.act = null;
+  table.arrange();
+  assert.deepEqual(m.instanceMatrix.array, rest);
+  assert.equal(table.pose, null);
+  assert.ok(room.fam.every(f => f.q.spoon === null));
+  for (const f of room.fam) f.leaving = true;
+  table.arrange(chairs[1]);
+  assert.equal(m.count, single);
+  let freed = 0;
+  for (const resource of [m, m.geometry, m.material]) resource.addEventListener('dispose', () => freed++);
+  table.clear();
+  assert.equal(table.pose, null);
+  assert.equal(freed, 3);
+  assert.equal(room.scene.children.length, 0);
 }
 
 // Traverse the same collision boxes as keyboard and touch controls, starting at the actual spawn.
@@ -216,6 +314,7 @@ for (const type of ['studio', 'villa', 'apt59', 'apt84']) {
     const seats = homeFamilySeats(home), bed = home.spots.find(s => s.id === 'bed');
     assert.equal(new Set(seats.slice(0, 3).map(s => s.seat.x + ',' + s.seat.z)).size, 3, type + ' missing family seats');
     assert(seats.every(s => !s.lie && Math.hypot(s.seat.x - bed.x, s.seat.z - bed.z) > bed.r), type + ' family blocks bed');
+    sharedDinner(home);
     checkFurniture(home, type, !!items.length);
     await checkFurnishings(home, type, !!items.length);
     assert.deepEqual(reachable(home), [], `${type} with ${items.length} items has unreachable interactions`);

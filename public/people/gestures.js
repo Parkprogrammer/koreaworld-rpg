@@ -215,8 +215,13 @@ const LIST = {
   // ---- things that are drawn by somebody else, and work (doing.js). arg.p: where the hand closes, in the person's own space
   hold_at: [0, (o) => { const g = o.arg, [palm, fingers, hand, via, pole] = GRASP[g?.how] || GRASP.handle; if (!g?.p) return; if (g.lean) { o.spine(g.lean); o.head(g.lean * .6); } o.hand(o.side, { point: g.p, palm, fingers, pole, hand, via, k: g.k ?? 1 }); }, { ease: .3 }],
   spoon: [0, (o) => { // from the bowl to the lips. dir: from the hand to the tip while the spoon lies on the table
-    const g = o.arg; if (!g?.tip) return; const k = o.side === 'L' ? 1 : -1, z = o.scale, up = smooth(g.lift || 0), m = o.spot('mouth'), w = smooth(g.weight ?? 1);
-    o.spine(.16 * up ** 3 + .05 * w); o.head((.26 - .20 * up) * w); const tip = g.tip.map((x, i) => x + (m[i] + [0, -.004, .012][i] * z - x) * up); tip[1] += .03 * sin(PI * up);
+    const g = o.arg; if (!g?.tip) return; const k = o.side === 'L' ? 1 : -1, z = o.scale, up = smooth(g.lift || 0), w = smooth(g.weight ?? 1);
+    // At the small home table the seated clip already leans over the bowl.
+    // Sit up with the spoon and aim at the lips after the head has moved.
+    if (g.home) { o.spine(-(.09 + .10 * up) * w); o.head((.31 - .13 * up) * w); }
+    const m = o.spot('mouth');
+    if (!g.home) { o.spine(.16 * up ** 3 + .05 * w); o.head((.26 - .20 * up) * w); }
+    const tip = g.tip.map((x, i) => x + (m[i] + [0, -.004, .012][i] * z - x) * up); tip[1] += .03 * sin(PI * up);
     const d = [-k * (.62 + .1 * up), -.52 + .52 * up, .42 - 1.0 * up], l = Math.hypot(...d), a = d.map(x => x / l), grip = tip.map((x, i) => x - a[i] * .135); o.hand(o.side, { point: grip, palm: [-.55 + .2 * up, -.72 + .5 * up, -.30 - .4 * up], fingers: [-.70, -.30 + .5 * up, .62 - .75 * up], pole: [.55, -1, -.1], hand: 'pinch', via: 'index', k: w });
     o.hand(o.other, { point: [-k * .17 * z, g.tip[1] - .055, g.tip[2] - .12 * z], palm: [-.3, -1, 0], fingers: [-.6, 0, .8], pole: [.6, -1, -.3], hand: 'loose', k: w }); g.grip = grip; g.axis = a; o.mood({ open: .5 * smooth((up - .72) / .2), round: .10 * (1 - up) });
   }, { ease: .2 }],
