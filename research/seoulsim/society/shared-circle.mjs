@@ -6,6 +6,7 @@ import { MAX_AGE, atStop, separation, sharedMinutes, stillHere } from './shared-
 
 const KEEP = 14 * 24;
 const BREAK = 5 / 60;
+const RECALL = Object.freeze({ score: 0.10, sameBreak: true });
 
 export function readCircle(id, row) {
   if (typeof id !== 'string' || !citizen.test(id) || !Array.isArray(row) || row.length !== 3) return;
@@ -99,7 +100,9 @@ function host(hot, a, b, t, canWait = false) {
 
 export function circleScore(hot, a, b, t, includeHost = false) {
   if (!a.bonds || !b.bonds) return 0;
-  if (includes(a, b.id) && includes(b, a.id) && remembersCircle(a, t) && remembersCircle(b, t)) return 0.10;
+  if (includes(a, b.id) && includes(b, a.id) && remembersCircle(a, t) && remembersCircle(b, t)) {
+    return includeHost && a.circle.at === b.circle.at ? RECALL : RECALL.score;
+  }
   // Even one witness can recognise someone from the last gathering.
   // Do not award a first introduction when an older direct tie fades.
   if (a.ties[b.id] || b.ties[a.id] || (includes(a, b.id) && attendedCircle(a, t)) ||

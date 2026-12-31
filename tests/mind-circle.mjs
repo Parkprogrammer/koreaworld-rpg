@@ -12,7 +12,7 @@ import { rememberExchange, relationship, saveBonds } from '../research/seoulsim/
 import { readCircle, circleScore, joinLater, meetNeighbors } from '../research/seoulsim/society/shared-circle.mjs';
 
 // Use three volunteers with different but sufficiently social model traits.
-const citizen = i => [0, 5, 2, 6][i];
+const citizen = i => [0, 5, 2, 6, 7][i];
 const id = i => 'nsim:' + citizen(i) + ':0';
 const at = d => d * 24 + 12;
 const abc = [1, 2, 3], keys = abc.map(id);
@@ -34,6 +34,71 @@ const init = async (legs = [[1, 2], [1, 3], [2, 3]]) => {
   }
   return ms;
 };
+
+// Three former lunch companions can all pick someone different. Hold the
+// visits fixed. A job question changes the choice, never the work itself.
+{
+  const samples = {
+    1: { workSample: { ksco: '단순노무', homeX: 0, homeZ: 1, workX: 4, workZ: 0 } },
+    2: { workSample: { ksco: '사무', homeX: 0, homeZ: 1, workX: 4, workZ: 0 } },
+  };
+  for (const mode of ['question', 'reversed', 'no question', 'mutual', 'stronger preference', 'no common break', 'own question']) {
+    const fourth = mode === 'own question';
+    const work = fourth ? {
+      ...samples,
+      2: { workSample: { ...samples[2].workSample, ksco: '판매' } },
+      4: { ...samples[2], stopX: -340 },
+    } : samples;
+    const ms = await init(Array.from({ length: 3 }, () => [[1, 2], [1, 3], [2, 3]]).flat());
+    let day = 9;
+    const stop = async (people, profiles) => {
+      if (fourth && day >= 10 && day < 15) {
+        // Meet a colleague one cell away at 08:00, separately from lunch.
+        const morning = day - 4 / 24;
+        await visit(ms, morning, [2, 4], day === 14 ? work : { 4: { stopX: -340 } });
+        assert.equal(choose(ms, morning).pairs, 1);
+      }
+      await visit(ms, day, people, profiles);
+      return choose(ms, day++);
+    };
+    const shared = mode !== 'no common break';
+    assert.equal(!!(await stop(shared ? abc : [2, 3])).gatherings, shared);
+    for (const pair of [[1, 3], [2, 3], [1, 3]]) await stop(pair);
+    if (mode !== 'mutual') await stop([1, 3]);
+    if (mode === 'stronger preference') await stop([1, 3]);
+    if (mode === 'mutual' || mode === 'stronger preference') await stop([2, 3]);
+    await stop([1, 2], mode === 'no question' ? {} : work);
+    const [first, second, third] = keys.map(k => ms.hot.get(k));
+    assert.equal(first.workChoice?.stage, mode === 'no question' ? undefined : 'ask', mode);
+    const previous = saveBonds(third);
+    const now = at(day);
+    if (fourth) assert.equal(second.workChoice?.stage, 'ask');
+    const people = fourth ? [...abc, 4] : mode === 'reversed' ? [...abc].reverse() : abc;
+    const result = await stop(people, work);
+    if (fourth) {
+      // The listener prefers a second option of their own to a third
+      // person's question, even though that person is a lunch companion.
+      assert.equal(second.encounter.peer, id(4));
+      assert.equal(second.workChoice.stage, 'seek');
+      assert.equal(first.workChoice.stage, 'ask');
+    } else if (mode === 'question' || mode === 'reversed') {
+      assert.equal(result.pairs, 1, mode);
+      assert.equal(result.tieUpdates, 1);
+      assert.equal(first.encounter.peer, second.id);
+      assert.equal(first.workChoice.stage, 'seek');
+      assert.equal(first.circle.at, now);
+      assert.ok(first.circle.reunion);
+      assert.deepEqual(saveBonds(third), previous, 'joining the break does not earn a conversation');
+    } else if (mode === 'no question' || mode === 'mutual') {
+      assert.equal(result.pairs, 1);
+      assert.equal(third.encounter.peer, mode === 'mutual' ? second.id : first.id);
+      assert.notEqual(first.workChoice?.stage, 'seek');
+    } else {
+      assert.equal(result.pairs, 0, mode);
+      assert.equal(first.workChoice.stage, 'ask');
+    }
+  }
+}
 
 // The first two can finish talking before a third neighbour has had
 // four minutes together. Sampling the same lunch more often must not
