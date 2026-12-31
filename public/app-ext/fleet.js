@@ -51,7 +51,7 @@ export const hotK = (T, ev) => 1 / (1 - (ev ? BATT.hot : FUEL_HOT.drop) * hotC(T
 // 차마다: 전기차(배터리는 BATT)와 긴급차(공무)는 연료 없음, 연비는 차종 어림(추정: 125cc 스쿠터 40, 1톤 경유 탑차 9, 경차 13, LPG 중형 택시 10 km/L: LPG는 휘발유보다 L당 덜 감). 연료통은 차 하나로 같이 씀(단순화)
 // 사이렌과 경광등이 있는 차와 그 소리(public/sfx/sfx.js)
 export const SIREN = { police_ev: 'siren_police', swat: 'siren_police', ambulance: 'siren_ambulance', firetruck: 'siren_fire' };
-export const NO_FUEL = new Set(['snowplow', 'police_ev', 'roadster', 'roadster_open', 'shuttle', 'suv_ev', 'pickup_ev', 'cab_2s', 'ambulance', 'firetruck', 'swat']);
+export const NO_FUEL = new Set(['police_ev', 'roadster', 'roadster_open', 'shuttle', 'suv_ev', 'pickup_ev', 'cab_2s', 'ambulance', 'firetruck', 'swat']);
 // 전기차 배터리(긴급차 빼고): 80 kWh, 상온 5.5 km/kWh(중형 전기 SUV 인증 어림, 추정). 영하 7도 저온 인증 주행거리는 상온보다 약 19~25 % 짧아
 //   (기후에너지환경부 무공해차 누리집 인증값, 보도) 20 %로 둠, 그 사이는 연료와 같은 꼴. 공공 급속충전기는 80 %까지(BATT.fast)
 export const EV = new Set(['roadster', 'roadster_open', 'shuttle', 'suv_ev', 'pickup_ev', 'cab_2s']);

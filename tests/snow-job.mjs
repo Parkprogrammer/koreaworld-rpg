@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { cabinOf } from '../public/carjack/occupants.js';
+import { cabinDesign } from '../public/carjack/driver-cabins.js';
 import { createDuty } from '../public/jobs/duty.js';
 import { createNightServices } from '../public/traffic-ext/night-services.js';
 import { createCrew } from '../src/snow-crew.js';
@@ -50,6 +52,11 @@ function travel(n, step = 0, dt = .05) {
 const press = id => assert.ok(quests.dutyNow.on(id), id);
 await duty.start('snow');
 assert.equal(fleet.currentId, 'snowplow');
+const spec = { kind: 'bus', height: 3.24 };
+const cabin = cabinOf(fleet.model.userData.fleetId, fleet.model, spec);
+const view = cabinDesign('snowplow', spec, cabin.seats[0]);
+assert.ok(view.eye > view.glass[3] && view.eye < view.glass[1]);
+assert.ok(cabin.wheel[1] > cabin.seats[0][2]);
 travel(10);
 press('blade');
 car.speed = 5;

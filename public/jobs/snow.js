@@ -8,8 +8,9 @@ import { worth, SEC } from './pay.js';
 export function makePlough(T) {
   const model = new T.Group(), batch = snowFleet(T, model), identity = new T.Matrix4().elements;
   const pose = { player: true, tyre: 0, rotor: 0, clock: 0, lift: .16, load: 0 };
+  model.userData.fleetId = 'snowplow';
   model.userData.seats = [[.61, 1.56, 1.28], [-.61, 1.56, 1.28]];
-  model.userData.wheelContact = { front: 1.39, rear: -2.24, track: 1.95 };
+  model.userData.wheelContact = { front: 1.39, rear: -2.24, track: 1.95, r: .49 };
   model.plough = {
     dispose: batch.dispose,
     update(dt, speed, down, load, distance) {
@@ -119,7 +120,7 @@ export function create({ st, scene, coll }, D) {
       acts.push(['shovel', shovelling ? '눈삽 내려놓기' : '눈삽 들기', toggleShovel]);
       if (g.fleet.plough) acts.push(['truck', '제설차 타기', change]);
     }
-    D.show({ name, line, acts });
+    D.show({ title: D.keys('제설 작업자 근무', drive ? '제설차' : '눈삽'), name, line, acts });
   }
   function step(dt) {
     const w = g.weather, cover = w?.lying ?? w?.snowCover ?? 0;
