@@ -26,10 +26,12 @@ import { salt } from './salt.js';
 import { snowballs } from './snowballs.js';
 import { busDelays } from './bus-delays.js';
 import { rescue } from './snow-rescue.js';
+import { shelter } from './shelter.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   const effects = [
+    shelter(ctx),
     rescue(ctx),
     busDelays(ctx),
     snowballs(ctx),
@@ -48,22 +50,28 @@ export function winterField(T,scene,g){
     thaw(ctx),
     compression(ctx),
   ];
+  function use(code){
+    const a=g.st;
+    if(g.modalOpen||a.mode!=='walk'||!a.onGround||a.seat||a.bike||g.traffic?.riding)return;
+    if(code==='BracketRight')ctx.salt();
+    if(code==='BracketLeft')ctx.throwSnow();
+  }
   function action(e){
     if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.defaultPrevented||g.modalOpen||g.st.mode!=='walk'||!g.st.onGround||g.st.seat||g.st.bike||g.traffic?.riding)return;
     if(e.target?.closest?.('input,textarea,select,[contenteditable]'))return;
-    if(e.code==='BracketRight')ctx.salt();
-    if(e.code==='BracketLeft')ctx.throwSnow();
+    use(e.code);
   }
   globalThis.addEventListener?.('keydown',action);
   const q=new T.Vector3();
   function at(x,y,z){
+    if(ctx.sheltered(x,y,z))return {snow:0,wet:0,ice:false,clean:true,roof:true,mu:1};
     const clean=g.streamer.collider.clearedAt?.(q.set(x,y,z)) || swept(g.streamer.snowPaths,x,y,z);
-    const state={snow:clean?0:ctx.cover,wet:clean?1:0,ice:!clean && !!g.weather?.icy,clean:!!clean};
+    const state={snow:clean?0:ctx.cover,wet:clean?Math.max(ctx.cover,g.weather?.groundWet||0):0,ice:!clean && !!g.weather?.icy,clean:!!clean};
     for(const e of effects)e.sample?.(state,x,y,z);
     state.mu=state.ice?.2:state.snow>.35?.4:state.wet>.3?.91:1;
     return state;
   }
-  return {at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
+  return {get moist(){return !!ctx.moist;},use,get depth(){return ctx.cover;},sheltered:ctx.sheltered,at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
     contact(x,y,z,dx,dz,side,len){
       for(const e of effects)e.contact?.(x,y,z,dx,dz,side,len);
     },
