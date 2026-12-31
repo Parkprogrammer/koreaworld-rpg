@@ -18,10 +18,12 @@ import { slips } from './slips.js';
 import { banks } from './banks.js';
 import { drift } from './drift.js';
 import { branches } from './branches.js';
+import { icicles } from './icicles.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   const effects = [
+    icicles(ctx),
     branches(ctx),
     drift(ctx),
     banks(ctx),
