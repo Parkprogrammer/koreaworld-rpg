@@ -2238,6 +2238,11 @@ for (const f of walk('public/app-ext')) {
   } else if (f === 'public/app-ext/lm-shadow.js') {
     // How one part is made ready, and where it lies on the card. Only this batch uses either.
     assert.deepEqual(imps, ['./lm-shadow-bake.js', './lm-shadow-rows.js']);
+  } else if (f === 'public/app-ext/weather.js') {
+    assert.deepEqual(imps, ['./snow-tracks.js']);
+    assert.match(rd(f), /import\('\.\/snow-tracks\.js'\)/);
+  } else if (f === 'public/app-ext/snow-tracks.js') {
+    assert.deepEqual(imps, ['../winter/field.js']);
   } else if (f === 'public/app-ext/flight-feel.js') {
     // The AI assist view of the suit, fetched the first time somebody looks through its eyes.
     assert.deepEqual(imps, ['./suit-view.js']);

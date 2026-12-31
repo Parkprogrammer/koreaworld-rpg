@@ -31,6 +31,7 @@ import { createShopDoor } from './shop-door.js';
 import { atShopDoor, shopAtFront, createDoorway, doorOf, orderShaders, roomStage, shadersReady, warmView, ZOOM } from './doorway.js';
 import { createStreetView, lightAt, openGlass } from './street-view.js';
 import { createStreetLive, SILL } from './street-live.js';
+import { streetCleaners } from './street-cleaners.js';
 import { createLoose } from './loose.js';
 import { sayAt, facing } from '../npc/speech-bubble.js';
 import { createKnock, SHOP } from './knock.js';
@@ -381,6 +382,7 @@ export async function createCityInteract(g) {
   };
   // 길에 놓인 물건: 줍고, 던지고, 발에 차인다 (loose.js)
   const loose = createLoose({ st, g, coll: g.coll, hands, find: n => (g.scene ? objNamed(n, 7) : null), T: { toss: '던지기', bin: '쓰레기통에 버리기', shoot: '슛', scored: '🏀 골인!' } });
+  const cleaners = streetCleaners(g, loose, (title, sub, rows) => show(title, sub, rows, null, 'ci-cleaner'));
   const knock = createKnock({ st, g, coll: g.coll, hands }); // 가게 앞 간판, 상자, 봉투, 킥보드: 부딪히면 흔들리고 넘어진다
   if (window.__game) window.__game.loose = loose, window.__game.knock = knock, window.__game.openShop = (x, z, y) => shopFor(x, z, y, true);
   // 넘어진 간판이나 상자는 그 가게 사람이 나와 다시 세운다. 처음 넘어졌을 때 받는다 (shopkeeper.js)
@@ -547,7 +549,7 @@ export async function createCityInteract(g) {
       if (d < (s.r || 1.2) && Math.abs(st.pos.y - spot.y) < 1.3) out.push({ kind: 'deck', x: spot.x, z: spot.z, d, r: s.r || 1.2, icon: s.icon, name: s.name, label: s.label, run: () => Promise.resolve(s.run()).then(() => true) });
     }
   };
-  providers.push({ near: deckNear }, { near: boatNear }, { near: slotNear }, { near: shopNear }, { near: transitNear }, { near: liftNear }, { near: restFoodNear }, { near: loose.near }, { near: knock.near });
+  providers.push({ near: deckNear }, { near: boatNear }, { near: slotNear }, { near: shopNear }, { near: transitNear }, { near: liftNear }, { near: restFoodNear }, { near: loose.near }, cleaners, { near: knock.near });
 
   // Sample the road where the player would board. A bridge can cross
   // directly over the walking path. Use the same step as surfaceAt.
@@ -686,9 +688,9 @@ export async function createCityInteract(g) {
 
   // 공용 패널: 제목, 부제, 버튼 목록, 링크
   let openAt = null; // 창을 연 자리: 순간이동이나 탈것으로 멀리(40 m) 가면 창을 닫는다 (택시 목록이 다른 동네까지 따라오던 것)
-  async function show(title, sub, rows, link) {
+  async function show(title, sub, rows, link, cardClass = '') {
     open = true; openAt = [st.pos.x, st.pos.z]; panel.innerHTML = ''; panel.classList.remove('ci-side');
-    const card = el('div', 'ci-card', null, panel), hd = el('div', 'ci-hd', null, card);
+    const card = el('div', cardClass ? 'ci-card ' + cardClass : 'ci-card', null, panel), hd = el('div', 'ci-hd', null, card);
     el('b', null, title, hd);
     const bal = el('span', 'ci-bal', '', hd);
     g.quests().then(q => { bal.textContent = fmt(T.bal, { n: balance(q).toLocaleString() }); });
@@ -707,7 +709,7 @@ export async function createCityInteract(g) {
         busy = true;
         try {
           const ok = await fn();
-          if (card.parentNode) { if (ok !== false) close(); else show(title, sub, rows, link); }
+          if (card.parentNode) { if (ok !== false) close(); else show(title, sub, rows, link, cardClass); }
         } finally { busy = false; }
       };
       if (typeof price === 'number' && price > 0) {
@@ -1938,7 +1940,7 @@ export async function createCityInteract(g) {
       clampCamera() { if (!(st.camDist > 0)) st.camDist = ZOOM; },
       out(walking) {
         company(); mates.dispose(); people?.dispose(); outlook?.toRoom(); if (outlook) st.window = g.scene.userData.outlook = null;
-        if (GR && R0) GR.render = R0; baseMask = baseRender = null; rs.remove(room.group); street.drop(); room.dispose(); cam.layers.mask = mask; closed = true;
+        if (GR && R0) GR.render = R0; baseMask = baseRender = null; globalThis.__game?.weather?.winter?.enter(); rs.remove(room.group); street.drop(); room.dispose(); cam.layers.mask = mask; closed = true;
         if (arrival !== st.tpFrom) { st.camDist = outside.camDist; return; } // already somewhere else
         st.pos.set(ent.x, ent.y, ent.z);
         Object.assign(st, outside, walking ? { yaw: at.heading, camYaw: at.heading + Math.PI } : null); // on foot: facing the street, the camera behind
@@ -1948,6 +1950,7 @@ export async function createCityInteract(g) {
     st.camYaw = 0; st.camPitch = .16; st.yaw = Math.PI; st.camDist = ZOOM;
     st.pos.set(ox + lx, y, oz + lz);
     inside.clampCamera(st.pos.x, st.pos.z);
+    globalThis.__game?.weather?.winter?.enter(rs,mod.LAYER,st.pos);
     st.seat = control; D.body.classList.add('ci-inside');
     D.getElementById('mini')?.setAttribute('aria-label', (globalThis.__i18n?.tr ?? String)('위치와 이동 정보'));
     const buttons = [['x', T.inOut, () => leave()], ['', T.inPhone, () => { for (const t of ['keydown', 'keyup']) D.body.dispatchEvent(new KeyboardEvent(t, { code: 'KeyI', key: 'i', bubbles: true })); }]];
@@ -2127,6 +2130,7 @@ export async function createCityInteract(g) {
     update(dt) {
       sites?.step(dt); window.__game?.places?.step?.(dt);
       if (!inside) door.tick(dt); hands.step(dt); contact.step(dt); vault.step(); loose.step(dt, !!inside || !!st.home?.active || !!st.stay); knock.step(dt, !!inside || !!st.home?.active || !!st.stay || !!st.metro); keeper?.step(dt, !!inside || !!st.home?.active || !!st.stay || !!st.metro); talking();
+      cleaners.step(dt, inside || st.home?.active || st.stay || st.metro, open);
       if (st.metro || st.stay) { cur = waitBus = null; prompt.style.display = 'none'; lastPh = null; rooms?.drop(); return; }
       if (inside && st.mode !== 'walk') exit();
       if (!inside) outOfShop(dt);
