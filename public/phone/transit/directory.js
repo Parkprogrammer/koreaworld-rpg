@@ -403,8 +403,16 @@ export function findStops(pack, origin, query, names, match, filter, use, minute
   const q = normalize(query);
   const alias = q && facilityAlias(q, filter);
   const role = use === 'board' ? BOARD : use === 'exit' ? EXIT : 0;
-  const compound = /@|→|->|번\s/.test(query) && parseDirect(query);
+  let compound = /@|→|->|번\s/.test(query) && parseDirect(query);
   if (compound && (compound.end || query.includes('@'))) {
+    // A numbered bay can look like a line prefix (태화강역(2번 정류소)).
+    // Keep explicit @ searches unambiguous even when a sign has that name.
+    if (compound.line && !query.includes('@')) {
+      const sign = normalize(compound.line + compound.place);
+      if (pack.stops.some(s => sameLabel(s.name, sign))) {
+        compound = { line: '', place: sign, end: compound.end };
+      }
+    }
     return compoundStops(pack, origin, compound, names, match, filter, role, minute, includeLine);
   }
   const ferry = q.length >= 3 && ferryTerm(q, role, filter);

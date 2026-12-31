@@ -120,3 +120,22 @@ test('real packs agree with independent downstream visit enumeration', () => {
     assert.deepEqual(planner.board(from.index, 480, hit[2]), expected, file);
   }
 });
+
+test('Taehwagang numbered bays keep their literal names before a destination', () => {
+  const raw = JSON.parse(readFileSync(new URL('../public/data/regional-transit/kr-gyeongnam-ulsan.json', import.meta.url)));
+  const pack = preparePack(raw, raw.id, (lat, lon) => [(lon - 126.978) * 88237.38, (37.5665 - lat) * 110950]);
+  const planner = createPlanner(pack);
+  for (const [bay, next] of [[1, '명촌차고지(종점)'], [2, '이마트앞,울산통계청']]) {
+    const sign = '태화강역(' + bay + '번 정류소)';
+    const stop = pack.stops.find(s => s.name === sign);
+    const departures = prefix => {
+      const hit = search(pack, prefix + ' -> ' + next).find(([s]) => s === stop);
+      assert.ok(hit, prefix);
+      return planner.board(stop.index, 480, hit[2]);
+    };
+    const expected = departures(stop.id);
+    assert.ok(expected.some(e => matchesLine(pack.routes[e.route], '1154')));
+    assert.deepEqual(departures(sign), expected);
+    assert.ok(departures('1154 @ ' + sign).every(e => matchesLine(pack.routes[e.route], '1154')));
+  }
+});
