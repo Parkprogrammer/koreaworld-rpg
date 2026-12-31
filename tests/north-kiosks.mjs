@@ -161,6 +161,8 @@ import { createScenery as atTanchon } from '../public/app-ext/north-tanchon-plat
 import { createScenery as fishing } from '../public/app-ext/north-rajin-landing.js';
 import { coachYard } from '../public/app-ext/north-world.js';
 import { createScenery as loadYard } from '../public/app-ext/north-pyongsong-turn.js';
+import { wellCourts } from '../public/app-ext/north-world.js';
+import { createScenery as wellScene } from '../public/app-ext/north-well-courts.js';
 import { taehongdan } from '../public/app-ext/north-world.js';
 import { createScenery as potatoes } from '../public/app-ext/north-taehongdan.js';
 import { createScenery as rimhanCourts } from '../public/app-ext/north-rimhan-courts.js';
@@ -333,6 +335,7 @@ try{
   points.push([-69108,-393166],[-69131,-393255]);
   points.push([tanchonStation.x,tanchonStation.z]);
   points.push([294032,-514039],[293998,-514072]);
+  for(const p of wellCourts)points.push([p.x,p.z]);
   points.push([taehongdan.x,taehongdan.z]);
   points.push([majon.x,majon.z]);
   points.push([phungo.x,phungo.z],[phungo.x-153,phungo.z+145]);
@@ -789,6 +792,53 @@ try{
     console.log('[PASS] Rajin yards,',houses.length,'homes,',steps,'steps,',tris,'triangles,',bytes+morphBytes,'bytes');
   }
 
+  for(const site of wellCourts){
+    const {kind,x,y,z,angle}=site;
+    const a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    collider.warm(2000,x,z);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const o=wellScene({T,scene,sites:[site],collider});
+    assert.equal(scene.children.length,1);
+    assert.equal(scene.children[0].name,'KP well '+kind);
+    assert.equal(collider.extra.length,base+3);
+    const m=measure(scene);
+    assert.ok(m.tris>2500&&m.tris<7200&&m.bytes<2000000);
+    assert.equal(o.surface.floor(...at(0,3)),undefined);
+    let n=0;
+    for(let i=-20;i<=18;i++)for(let j=-19;j<=25;j++){
+      const p=at(i*.1,j*.1),h=o.surface.floor(...p);
+      if(h==null)continue;
+      n++;
+      const gap=h-surfaceAt(...p);
+      assert.ok(gap>=-.002&&gap<.27);
+      assert.ok(!Number.isFinite(collider.roadAt(...p)));
+    }
+    assert.ok(n>430);
+    if(kind==='path'){
+      let prev;
+      for(let j=-3;j<5;j++){
+        const h=o.surface.floor(...at(.79,j*.3+.15));
+        if(prev)assert.ok(prev-h>.13&&prev-h<.18);
+        prev=h;
+      }
+    }
+    for(const b of collider.extra.slice(base)){
+      const p={x:(b.x0+b.x1)*.5,z:(b.z0+b.z1)*.5};
+      const ground=o.surface.floor(p.x,p.z);
+      assert.ok(Number.isFinite(ground));
+      assert.ok(collider.push(p,.34,ground+.5));
+    }
+    const entry=kind==='lane'?1.13:kind==='path'?1.31:1.35;
+    const [u,v]=at(0,entry);
+    assert.ok(!collider.push({x:u,z:v},.32,o.surface.floor(u,v)+.5));
+    o.dispose();o.dispose();
+    assert.equal(o.surface.floor(x,z),undefined);
+    assert.equal(m.getReleased(),3);
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    assert.ok(!collider.push({x,z},.34,y+.5));
+    console.log('[PASS] Well',kind,m.tris,m.bytes,n);
+  }
   // Taehongdan. Keep the cart lane open through a change of season.
   {
     const n=world.north,pin=n.places.find(p=>p.name==='대홍단 감자밭');

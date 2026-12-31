@@ -1018,6 +1018,12 @@ The [river view](NORTH_PHOTOS.md#inpungwon) is the basis for the front. Visitors
 
 Search for **Potato Fields, Taehongdan** and follow the tyre marks downhill. White flowers fill the rows beside a blue tractor in summer. In autumn, walk under the red elevator between the digger and the lorry. Come close in dry weather from 7 am until 6 pm to see the slats carry potatoes over the top roller. Watch them bounce on the load. Reduced motion keeps the belt still. On dry days a worker in a straw hat holds a sack open and picks up potatoes. The machinery and sacks stay after dusk. In spring and after the autumn harvest, only the ridges and tracks remain. [Field photographs and placement](NORTH_PHOTOS.md#taehongdan)
 
+### 밭길과 골목의 우물 / Wells along the path
+
+[토성리 부근 밭길](https://www.openstreetmap.org/node/6470202899)에서는 주황색 물통 두 개 앞에 서서 둥근 턱이 끊긴 곳을 보면 물길이 있다. [온대진리 쪽 오솔길](https://www.openstreetmap.org/node/3939238796)에서 올라가는 여덟 단은 양쪽 양동이가 놓인 높이가 다르다. [청성로동자구 골목](https://www.openstreetmap.org/way/724165764)에는 푸른 손펌프가 있다. [위치와 참고 사진](NORTH_PHOTOS.md#well-courts)
+
+Walk around the orange pails to the open drain on the field path near Tosong. Take the steps above the path near Ondaejin or look for the blue pump in the yard in Chongsong. The wells are scenery. The game makes no claims about drinking water.
+
 ### 신도군 비단섬 갈대밭 / Pidan Island reed beds in Sindo County
 
 **신도군 비단섬 갈대밭 (위치 추정)**에서 물길을 따라가면 이중 수문과 작은 콘크리트 다리가 보인다. 다리 건너편 양수장에는 갈대로 엮은 울타리와 손수레가 있다. 녹색 트랙터 옆을 돌아 마당으로 들어가거나, 흙길의 바퀴 자국을 따라가 보자. 베었던 자리에는 봄에 새순이 돋고 가을에는 이삭이 핀다. 늦가을부터 겨울에는 길 옆에 갈단을 묶어 세워 둔다.
