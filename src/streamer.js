@@ -1199,6 +1199,41 @@ export function* roadCells(tx,tz,roads,sliced) {
   return cells;
 }
 
+const STEP = .26; // ordinary step, up to the handhold threshold in carjack/street-tops.js
+
+// A bicycle sprint or a long walking frame can cross a thin rail.
+// Only split actual travel, leaving relocations by entrances or props alone.
+export function pushWalker(coll, st, oldX, oldZ, travel) {
+  const p = st.pos, radius = .35, probe = p.y + .5, step = p.y + STEP + 1e-6;
+  if (travel) coll.streetDecks?.slide(p, oldX, oldZ, st.onGround ? STEP : 0);
+  if (travel > radius && (st.bike || coll.extra?.length || coll.propObstacles?.length)) {
+    const dx = p.x - oldX, dz = p.z - oldZ, distance = Mh(dx, dz);
+    if (distance > radius && distance <= travel + 1e-6) {
+      const n = Math.ceil((distance - 1e-6) / radius);
+      p.x = oldX + dx / n; p.z = oldZ + dz / n;
+      for (let i = 1; i < n; i++) {
+        coll.push(p, radius, probe, probe, step);
+        p.x += dx / n; p.z += dz / n;
+      }
+    }
+  }
+  coll.push(p, radius, probe, probe, step);
+}
+
+// Query before gravity so a long downward frame cannot pass through a prop.
+export function walkSupport(coll, st, oldX, oldZ, travel, deck, roof) {
+  const p = st.pos, y = p.y;
+  const top = Mx(roof, deck, coll.footingAt?.(p, deck, y + (st.onGround ? STEP : 0)) ?? -Infinity);
+  // The body crosses a narrow gap before both feet do. Only bridge a stride
+  // while walking with solid support for each foot at the current height.
+  if (!travel || !st.onGround || st.bike || top >= y - .1 || !coll.footingAt) return top;
+  const dx = p.x - oldX, dz = p.z - oldZ, d = Mh(dx, dz);
+  if (d <= 1e-5 || d > travel + 1e-6) return top;
+  const u = .35 * dx / d, v = .35 * dz / d;
+  return coll.footingAt({ x: p.x - u, z: p.z - v }, deck, y + .02) >= y - .02 &&
+    coll.footingAt({ x: p.x + u, z: p.z + v }, deck, y + .02) >= y - .02 ? y : top;
+}
+
 // Lists lent to ChunkCollider._rb while it builds the road grid of a tile, and taken back: a few stay for the next tile.
 const rbFree = [];
 const rbLend = n => { for (let i = rbFree.length - 1; i >= 0; i--) if (rbFree[i].length >= n) return rbFree.splice(i, 1)[0]; return new Uint32Array(Mx(1024, n)); };

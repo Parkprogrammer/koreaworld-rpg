@@ -1,11 +1,9 @@
 import {avoidPalaceProps} from './landmarks/palace-live.js';
 import {hallStep} from './hall.js';
 import { detectSeoulDistrictStrict } from './districts.js';
-import { axes, fmt, ldJ, svJ as svS } from './streamer.js';
+import { axes, fmt, ldJ, svJ as svS, pushWalker, walkSupport } from './streamer.js';
 import { setThrust } from './suit.js';
 import { Mn, Mx, Ma, Mr, Mh, Ms, Mc, Mat, PI } from './player-math.js';
-
-const STEP = .26; // ordinary step, up to the handhold threshold in carjack/street-tops.js
 
 export function createWalking(
   [coll, st, fleet, env, keys, velVec],
@@ -108,40 +106,12 @@ export function createWalking(
     } else st.walkPhase *= .85;
     if(mv)avoidPalaceProps(P);
     const floor=coll.airport?.walk(P,oldX,oldZ,st,toast,dt)??hallStep(P,oldX,oldZ,dt,st,heightAt)??coll.lobbies?.walk(P,oldX,oldZ,dt,st,heightAt,toast)??coll.yard?.walk(P,oldX,oldZ);
-    if(floor!=null)P.y=floor;
-    else {
-      // A bicycle sprint or a long walking frame can cross a thin rail.
-      const radius = .35, probe = P.y + .5, step = P.y + STEP + 1e-6;
-      if (mv) coll.streetDecks?.slide(P, oldX, oldZ, st.onGround ? STEP : 0);
-      if (mv && sp * dt > radius && (st.bike || coll.extra?.length || coll.propObstacles?.length)) {
-        const dx = P.x - oldX, dz = P.z - oldZ, distance = Mh(dx, dz);
-        // Only split travel, not a relocation by an entrance or a prop.
-        if (distance > radius && distance <= sp * dt + 1e-6) {
-          const n = Math.ceil((distance - 1e-6) / radius);
-          P.x = oldX + dx / n; P.z = oldZ + dz / n;
-          for (let i = 1; i < n; i++) {
-            coll.push(P, radius, probe, probe, step);
-            P.x += dx / n; P.z += dz / n;
-          }
-        }
-      }
-      coll.push(P, radius, probe, probe, step);
-    }
+    const travel = mv ? sp * dt : 0;
+    if (floor != null) P.y = floor;
+    else pushWalker(coll, st, oldX, oldZ, travel);
     const terrain = heightAt(P.x, P.z), road = coll.roadAt(P.x, P.z, P.y + .85, P.y);
     const deck = Mx(road, surfaceAt(P.x, P.z, P.y, 1.2)), roof = P.y > terrain + .5 ? coll.roofAt(P.x, P.z, P.y) : -Infinity;
-    // Query before gravity so a long downward frame cannot pass through a prop.
-    let rawG = floor ?? Mx(roof, deck, coll.footingAt?.(P, deck, P.y + (st.onGround ? STEP : 0)) ?? -Infinity);
-    // The body crosses the space between two stepping stones before
-    // both feet do. Only bridge a stride while actually walking and
-    // with solid support for each foot at the current height.
-    if (floor == null && mv && st.onGround && !st.bike && rawG < P.y - .1 && coll.footingAt) {
-      const dx = P.x - oldX, dz = P.z - oldZ, d = Mh(dx, dz);
-      if (d > 1e-5 && d <= sp * dt + 1e-6) {
-        const u = .35 * dx / d, v = .35 * dz / d;
-        if (coll.footingAt({ x: P.x - u, z: P.z - v }, deck, P.y + .02) >= P.y - .02 &&
-            coll.footingAt({ x: P.x + u, z: P.z + v }, deck, P.y + .02) >= P.y - .02) rawG = P.y;
-      }
-    }
+    const rawG = floor ?? walkSupport(coll, st, oldX, oldZ, travel, deck, roof);
     const g = Number.isFinite(rawG) ? rawG : P.y, wasAir = !st.onGround;
     coyoteT = st.onGround ? .12 : Mx(0, coyoteT - dt);
     if (floor==null && keys.has('Space') && (st.onGround || coyoteT > 0)) {
