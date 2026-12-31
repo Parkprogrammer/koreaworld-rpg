@@ -247,6 +247,24 @@ function checkRoute(paths) {
 }
 await visit(9002, 1861);
 assert.equal(collider.extra.length, 16);
+const pondHeight = () => collider.solids.top(8735, 1866, Infinity);
+assert.ok(Math.abs(pondHeight() - 19.98) < 0.01, 'pond boardwalk above water');
+// Walk through the sharp northern elbow where the inside rails once
+// cut across the deck. The same strip must hold the player both ways.
+for (const [dx, dz] of [
+  [4, 20],
+  [-16, 12],
+]) {
+  for (let i = 0; i <= 80; i++) {
+    const x = 8733 + (dx * i) / 80,
+      z = 1856 + (dz * i) / 80;
+    const y = collider.solids.top(x, z, Infinity);
+    assert.ok(Math.abs(y - 19.98) < 0.01, 'unbroken deck at ' + x + ', ' + z);
+    const p = { x, z };
+    collider.solids.push(p, 0.35, y + 0.5, y, {});
+    assert.ok(Math.hypot(p.x - x, p.z - z) < 0.001, 'free bend at ' + x + ', ' + z);
+  }
+}
 checkRoute([...west, ...walks]);
 for (const y of yards) {
   const [x, z] = y.at(-0.48 * y.a, y.b + 0.77);
@@ -297,6 +315,7 @@ for (const [name, lat, lon, id] of stops) {
   assert.equal(trip.preparing(), false);
 }
 sights.dispose();
+assert.equal(pondHeight(), -Infinity);
 assert.equal(collider.extra.length, 0);
 assert.equal(scene.children.length, 0);
 globalThis.fetch = originalFetch;

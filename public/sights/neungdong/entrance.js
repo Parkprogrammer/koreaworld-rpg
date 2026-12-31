@@ -1,5 +1,6 @@
 // Seoul Facilities Corporation's main gate, pond and fountain photo guide.
 // The wood decking, planting beds and water jets are original approximations.
+import { strip } from '../../nature/index.js';
 import { hash, tint } from '../../nature/kit.js';
 import { avenue, planting, pave } from './avenue.js';
 
@@ -44,7 +45,7 @@ function planter(S, H, paint, x, z, r) {
   };
 }
 
-function pond(S, H, paint) {
+function pond(S, H, paint, spans) {
   const route = [
     [8718, 1907],
     [8721, 1895],
@@ -53,10 +54,11 @@ function pond(S, H, paint) {
     [8733, 1856],
     [8717, 1868],
     [8714, 1880],
-    [8721, 1895],
   ];
+  route.push(route[1]);
   const deck = (x, z) => Math.max(H(x, z), 19.85);
-  pave(S, deck, paint, route, 1.39, true, 0.13);
+  const approach = pave(S, deck, paint, route.slice(0, 2), 1.39, true, 0.13);
+  const loop = pave(S, deck, paint, route.slice(1), 1.39, true, 0.124);
   S.at(0, 0, 0);
   for (let i = 1; i < route.length; i++) {
     const [x, z] = route[i - 1],
@@ -64,13 +66,42 @@ function pond(S, H, paint) {
       dz = route[i][1] - z,
       l = hypot(dx, dz);
     const n = ceil(l / 1.91);
+    // Use the same profile as the visible planks. A flat water tile
+    // under a raised deck would otherwise put the visitor into swim mode.
+    const fx = dx / l,
+      fz = dz / l;
+    const profile = Array.from({ length: n + 1 }, (_, k) => {
+      const t = (l * k) / n;
+      return [t, deck(x + fx * t, z + fz * t) + 0.13];
+    });
+    // Mitre both the planks and their rails. Perpendicular rail ends
+    // otherwise overlap at the acute bend and block the walking lane.
+    const joints = i === 1 ? approach : [loop[i - 2], loop[i - 1]];
+    const skew = (j) => joints[j][0] * fx + joints[j][1] * fz;
+    const onDeck = (pos, offset) => pos + offset * (skew(0) * (1 - pos / l) + (skew(1) * pos) / l);
+    for (const { t, parts } of strip(profile, 1.33, i === 1 ? 0 : 1.1)) {
+      for (const part of parts) {
+        const left = part.pts[0][0] < 0;
+        const junction =
+          part.guard && left && ((i === 2 && t + part.rise[0] < 0.1) || (i === route.length - 1 && t + part.rise[2] > l - 0.1));
+        for (const pt of part.pts) {
+          const advance = t + pt[1];
+          pt[1] = onDeck(advance, pt[0]) - t;
+          if (junction) pt[1] += advance < 0.1 ? 1.94 : advance > l - 0.1 ? -2.1 : 0;
+        }
+      }
+      spans.push({ parts, x: x + t * fx, z: z + t * fz, fx, fz });
+    }
     for (const s of [-1, 1]) {
       const at = (k, h) => {
-        const u = x + (dx * k) / n + (s * 1.33 * dz) / l,
-          v = z + (dz * k) / n - (s * 1.33 * dx) / l;
+        const offset = s * 1.33;
+        let advance = onDeck((l * k) / n, offset);
+        if (s < 0 && i === 2 && k === 0) advance += 1.94;
+        if (s < 0 && i === route.length - 1 && k === n) advance -= 2.1;
+        const u = x + advance * fx + offset * fz,
+          v = z + advance * fz - offset * fx;
         return [u, deck(u, v) + h, v];
       };
-      if (i === 1 && s < 0) continue;
       for (let k = 0; k < n; k++) {
         S.bar(at(k, -0.65), at(k, 1.23), 0.073, 0.055, 5, dark, 1);
         for (const h of [0.12, 0.48, 0.83, 1.19]) {
@@ -90,7 +121,7 @@ function pond(S, H, paint) {
   }
 }
 
-export function entrance(S, H, paint) {
+export function entrance(S, H, paint, spans) {
   avenue(S, H, paint, true);
   pave(
     S,
@@ -110,7 +141,7 @@ export function entrance(S, H, paint) {
     planter(S, H, paint, 8660, 1902, 2.86),
     planter(S, H, paint, 8667, 1883, 2.58),
   ];
-  pond(S, H, paint);
+  pond(S, H, paint, spans);
   // Extend the existing west service block along the south side of the plaza.
   S.at(8697, 25, 1935);
   S.box(0, -1.42, 0, 33, 5.43, 7.88, curb);
@@ -222,6 +253,8 @@ export function wayfinding(S, H) {
     S.at(x, y, z);
     S.bar([0, -0.4, 0], [0, 3.38, 0], 0.124, 0.108, 7, dark, 1);
     S.bar([0, -0.3, 0], [0, 0.29, 0], 0.207, 0.171, 7, curb, 1);
+    x += sin(yaw) * 0.25;
+    z += cos(yaw) * 0.25;
     board(top, x, y + 2.57, z, yaw, 3.25, 0.602);
     board(bottom, x, y + 1.87, z, yaw, 3.25, 0.602);
   }

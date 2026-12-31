@@ -1,6 +1,7 @@
 // Main gate music fountain, OSM node 9039622654 (ODbL). Estimated radius,
 // jets and paving. Water only. Seoul Facilities Corporation, water.jsp and
 // 2026 notice 8690. Occasional cancellations and temporary hours are unknown.
+import { solidsOf } from '../traffic-ext/moving-solids.js';
 import { gameDay, gameWeekday } from '../lib/game-day.js';
 import { holidayOf } from '../lib/kr-holidays.js';
 
@@ -31,7 +32,8 @@ export async function create(ctx) {
     H = (x, z) => g.heightAt(x, z),
     base = H(X, Z) + 0.45;
   const { paint, apply } = surfaces(S);
-  const walls = entrance(S, H, paint);
+  const spans = [];
+  const walls = entrance(S, H, paint, spans);
   walls.push(fountain(S, J, H, paint, X, Z, R, base));
   const panels = wayfinding(S, H);
   const basin = ctx.mesh(S, 'children-basin'),
@@ -51,6 +53,12 @@ export async function create(ctx) {
   };
   let t = 0;
   poll();
+  const registry = solidsOf(coll);
+  const boards = spans.map(({ parts, x, z, fx, fz }) => {
+    const deck = registry.add(parts);
+    registry.move(deck, x, 0, z, fx, fz);
+    return deck;
+  });
   coll.addExtra(walls);
   scene.add(basin, jets);
   return {
@@ -64,6 +72,7 @@ export async function create(ctx) {
     },
     dispose() {
       coll.removeExtra(walls);
+      for (const deck of boards) registry.remove(deck);
       scene.remove(basin, jets);
       basin.geometry.dispose();
       basin.material.dispose();

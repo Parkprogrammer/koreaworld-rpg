@@ -160,9 +160,10 @@ export function pave(S, H, paint, path, width, deck = false, lift = 0.087) {
       d = hypot(dx, dz);
     return [dz / d, -dx / d, d];
   });
+  const loop = path[0] === path.at(-1);
   const joints = path.map((_, i) => {
-    const a = edge[i - 1] || edge[i],
-      b = edge[i] || a,
+    const a = edge[i - 1] || (loop ? edge.at(-1) : edge[i]),
+      b = edge[i] || (loop ? edge[0] : a),
       k = 1 / (1 + a[0] * b[0] + a[1] * b[1]);
     return [(a[0] + b[0]) * k, (a[1] + b[1]) * k];
   });
@@ -209,6 +210,7 @@ export function pave(S, H, paint, path, width, deck = false, lift = 0.087) {
       prev = row;
     }
   }
+  return joints;
 }
 
 export function furniture(S, H, x, z, yaw, bench = false) {
