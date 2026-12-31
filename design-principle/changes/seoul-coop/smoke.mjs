@@ -238,6 +238,27 @@ try {
     assert.ok(await trigger.evaluate(node=>document.activeElement===node));
   });
 
+  await check('return a stranded pickup and reopen the locked route',async page=>{
+    const postKey = 'koop.moving-day.post.v1';
+    await enter(page);
+    await page.evaluate(k=>localStorage.setItem(k,JSON.stringify({
+      version:1,log:[{kind:'take',id:'flour',code:'11440'}]
+    })),postKey);
+    await open(page);
+    await page.locator(byId('house0')).click();
+    await page.locator(byId('mail')).click();
+    assert.equal(await page.locator(byId('handover')).count(),0);
+    await page.locator(byId('leave')).click();
+    await page.locator(byId('move')).waitFor();
+    await enter(page);
+    await open(page);
+    await page.locator(byId('house0')).click();
+    await page.locator(byId('mail')).click();
+    await page.locator(byId('move')).waitFor();
+    assert.equal(await page.locator(byId('leave')).count(),0);
+    assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).log,postKey),[]);
+  });
+
   await check('a first workshop opens mail independently after reload',async page=>{
     const press = id=>page.locator(byId(id)).click();
     await enter(page);

@@ -18,7 +18,7 @@ export async function openMoving(options) {
   const book = session ??= campaign(key => localStorage.getItem(key),
     (key,raw) => localStorage.setItem(key,raw));
   const post = postal ??= delivery(key=>localStorage.getItem(key),
-    (key,raw)=>localStorage.setItem(key,raw),level=>canSend(book.progress(level)));
+    (key,raw)=>localStorage.setItem(key,raw),level=>canSend(book.progress(level)),book.isCurrent);
   const dialog = el('dialog');
   dialog.id = 'moving-day';
   dialog.translate = false;

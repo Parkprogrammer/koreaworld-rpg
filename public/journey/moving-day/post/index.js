@@ -19,7 +19,7 @@ function card(ui,item,filter) {
   const {t} = ui;
   const trigger = action('parcel-'+item.id,'',()=>ui.parcel(item.id,filter),'md-house');
   const {route,from,done,available,carried,location,count} = item;
-  const state = !available ? t(['일감 먼저', 'Job first']) :
+  const state = carried && !available ? t(['수령 취소', 'Return parcel']) : !available ? t(['일감 먼저', 'Job first']) :
     done ? t(['배달 완료', 'Delivered']) : carried ? t(['전달', 'Deliver']) : t(['수령', 'Collect']);
   const destination = done ? t(item.item) : t(location.area) + ' / ' + state;
   trigger.append(stamp(from),group('md-side',
@@ -42,7 +42,7 @@ export function postOffice(ui,filter='all') {
   const lists = {
     all:items,
     bag:items.filter(item=>item.carried),
-    here:items.filter(item=>!item.done && item.available &&
+    here:items.filter(item=>!item.done && (item.available || item.carried) &&
       (item.location.district===code || (item.carried && item.hand.district===code))),
     done:items.filter(item=>item.done)
   };
@@ -125,7 +125,7 @@ function handoff(ui,item,filter,notice) {
     ui.parcel(id,filter,t(ok ? messages[kind] :
       ['구역이나 가방 상태가 달라졌어요. 다시 확인하세요.', 'Location or bag changed. Check again.']));
   }
-  if (ready && !full) {
+  if (ready && !full && item.available) {
     const label = carried ? t(['꾸러미 전달', 'Deliver parcel']) : t(['가방에 넣기', 'Pack parcel']);
     controls.append(action('handover',label,()=>process(carried?'give':'take'),'md-primary'));
   } else if (!ready) {
@@ -136,11 +136,11 @@ function handoff(ui,item,filter,notice) {
     controls.append(action('leave',t(['수령 취소', 'Return parcel']),()=>process('leave')));
   }
   controls.append(action('bag',t(legend.bag)+' '+post.bag.length+' / '+bagLimit,()=>ui.office('bag')));
-  const where = (carried ? t(['전달할 동네', 'Deliver in']) : t(['받을 동네', 'Collect in'])) +
+  const where = (!item.available ? t(['수령 취소', 'Return parcel']) : carried ? t(['전달할 동네', 'Deliver in']) : t(['받을 동네', 'Collect in'])) +
     ' / '+t(location.area)+' / '+t(location.name);
   return group('md-letter',
     el('strong','md-number',where),
-    el('p','md-copy',t(item.stage.task)),
+    item.available && el('p','md-copy',t(item.stage.task)),
     el('span','md-small',t(['현재 물건', 'Current parcel'])+' / '+t(item.item)),
     full && el('span','md-error',t(['가방이 가득 찼어요. 한 건을 먼저 전달하세요.', 'Bag full. Deliver another parcel first.'])),
     notice && el('p','md-good',notice),
@@ -158,6 +158,8 @@ export function parcelPage(ui,id,filter,notice) {
     el('p','md-copy',t(route.request))
   ];
   if (!available) {
+    if (item.carried) nodes.push(handoff(ui,item,filter,notice));
+    else if (notice) nodes.push(el('p','md-good',notice));
     nodes.push(el('p','md-small',t(['이 이웃의 일감 중 한 가지를 마치면 배달이 시작됩니다.',
       'Finish any local job for the sender to unlock this route.'])),
       action('move',t(['동네 일감 고르기', 'Choose a local job']),()=>ui.visit(households.indexOf(from)),'md-primary'));

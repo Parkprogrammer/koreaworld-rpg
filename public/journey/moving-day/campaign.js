@@ -90,13 +90,21 @@ export function campaign(read, write) {
     problem = 'unavailable';
   }
   const byId = Object.fromEntries(households.map(({id}) => [id, restore(source[id])]));
-  function persist() {
-    if (problem) return;
-    try {
-      if (last !== read(storageKey)) {
-        problem = 'changed';
-        return;
+  // Mail uses its own key, but must never persist progress unlocked
+  // only in this tab. Recheck even when the latest action was in the bag.
+  function isCurrent() {
+    if (!problem) {
+      try {
+        if (last !== read(storageKey)) problem = 'changed';
+      } catch {
+        problem = 'unavailable';
       }
+    }
+    return !problem;
+  }
+  function persist() {
+    if (!isCurrent()) return;
+    try {
       const raw = JSON.stringify({version, byId});
       write(storageKey, raw);
       last = raw;
@@ -129,7 +137,7 @@ export function campaign(read, write) {
     };
   }
   return {
-    stage,
+    stage,isCurrent,
     get problem() { return problem; },
     all: () => households.map(({id}) => stats(byId[id])),
     progress: level => copy(byId[households[level]?.id]),

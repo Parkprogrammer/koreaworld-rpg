@@ -80,7 +80,7 @@ export function restorePost(raw) {
   return state;
 }
 
-export function delivery(read,write,canStart) {
+export function delivery(read,write,canStart,canPersist=()=>true) {
   let last;
   let state;
   let problem = '';
@@ -93,7 +93,7 @@ export function delivery(read,write,canStart) {
   }
   state ??= fresh();
   function save() {
-    if (problem) return;
+    if (problem || !canPersist()) return;
     try {
       if (read(deliveryKey)!==last) {
         problem = 'changed';
@@ -111,15 +111,17 @@ export function delivery(read,write,canStart) {
     if (!route) return null;
     const found = parcel(route,state.delivered[id]??0);
     const carried = state.bag.includes(id);
+    const available = canStart(households.indexOf(found.from));
     return {
-      ...found,id,carried,route,
-      available:canStart(households.indexOf(found.from)),
-      location:carried ? found.target : found.hand
+      ...found,id,carried,route,available,
+      location:carried && available ? found.target : found.hand
     };
   }
   function act(kind,id,code) {
     const item = describe(id);
-    if (!item?.available) return false;
+    // An older save may have a pickup but no matching local job.
+    // Only the original pickup point can take the parcel back.
+    if (!item || (!item.available && kind!=='leave')) return false;
     const next = handover(state,{kind,id,code});
     if (!next) return false;
     state = next;
@@ -151,11 +153,12 @@ export function itinerary(options,items) {
   if (![origin?.x,origin?.z].every(Number.isFinite)) return null;
   const stops = [];
   for (const item of items.filter(i=>i.carried)) {
-    const point = district(options,item.target);
+    const destination = item.location ?? item.target;
+    const point = district(options,destination);
     if (!point) return null;
-    const stop = stops.find(s=>s.house.district===item.target.district);
+    const stop = stops.find(s=>s.house.district===destination.district);
     if (stop) stop.ids.push(item.id);
-    else stops.push({...point,house:item.target,ids:[item.id]});
+    else stops.push({...point,house:destination,ids:[item.id]});
   }
   if (!stops.length || stops.length>bagLimit) return null;
   let best = null;

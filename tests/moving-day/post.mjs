@@ -188,3 +188,26 @@ test('No stale pins when position or district data are unavailable',()=>{
   assert.equal(itinerary({...options,position:{x:null,z:0}},[cargo(0,'a')]),null);
   assert.equal(itinerary(options,[{carried:false}]),null);
 });
+
+test('A stranded parcel can only be returned at the actual pickup, preserving earlier legs',()=>{
+  let unlocked = true;
+  const db = office(()=>unlocked);
+  const post = db.open();
+  const id = 'flour';
+  const first = post.describe(id);
+  assert.ok(post.act('take',id,first.hand.district));
+  assert.ok(post.act('give',id,first.target.district));
+  assert.ok(post.act('take',id,first.target.district));
+  unlocked = false;
+  const stale = db.open();
+  const item = stale.describe(id);
+  assert.equal(item.available,false);
+  assert.equal(item.location,item.hand);
+  assert.equal(stale.act('give',id,item.target.district),false);
+  assert.equal(stale.act('leave',id,first.hand.district),false);
+  assert.ok(stale.act('leave',id,item.hand.district));
+  const restored = db.open();
+  assert.deepEqual(restored.bag,[]);
+  assert.equal(restored.count,1);
+  assert.equal(restored.act('take',id,item.hand.district),false);
+});

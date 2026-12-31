@@ -151,3 +151,56 @@ test('Any workshop can unlock mail on a fresh book without a move',()=>{
     assert.equal(restored.stage(0,'truck'),null);
   }
 });
+
+function sharedJournals() {
+  const storage = new Map();
+  const read = key=>storage.get(key);
+  const write = (key,value)=>storage.set(key,value);
+  function tab(put=write) {
+    const book = campaign(read,put);
+    const mail = delivery(read,put,i=>canSend(book.progress(i)),book.isCurrent);
+    return {book,mail};
+  }
+  return {storage,tab,write};
+}
+
+test('A local-only garden result cannot leave permanent mail after two tabs diverge',()=>{
+  const {tab} = sharedJournals();
+  const first = tab();
+  const second = tab();
+  const result = {score:85,moves:8};
+  first.book.stage(1,'crane').finish(result);
+  second.book.stage(0,'garden').finish(result);
+  assert.equal(second.book.problem,'changed');
+  assert.ok(second.mail.act('take','flour','11440'));
+  assert.deepEqual(second.mail.bag,['flour']);
+  const restored = tab();
+  assert.deepEqual(restored.mail.bag,[]);
+  assert.equal(restored.mail.describe('flour').available,false);
+  assert.deepEqual(restored.book.progress(1).results.crane,result);
+});
+
+test('The bag rechecks campaign ownership even without another workshop action',()=>{
+  const {tab} = sharedJournals();
+  const first = tab();
+  first.book.stage(0,'garden').finish({score:77,moves:7});
+  tab().book.stage(1,'crane').finish({score:80,moves:8});
+  first.mail.act('take','flour','11440');
+  assert.equal(first.book.problem,'changed');
+  assert.deepEqual(tab().mail.bag,[]);
+});
+
+test('Campaign quota failure keeps the whole mail session temporary',()=>{
+  const {tab,write} = sharedJournals();
+  const {book,mail} = tab((key,value)=>{
+    if (key==='koop.moving-day.v1') throw Error('quota');
+    write(key,value);
+  });
+  book.stage(0,'garden').finish({score:88,moves:4});
+  assert.equal(book.problem,'unavailable');
+  assert.ok(mail.act('take','flour','11440'));
+  assert.ok(mail.act('give','flour',mail.describe('flour').target.district));
+  assert.equal(mail.count,1);
+  assert.equal(tab().mail.count,0);
+  assert.deepEqual(tab().mail.bag,[]);
+});
