@@ -103,6 +103,8 @@ function encode(entry) {
 // synchronous. The old slot remains usable when storage is full or unavailable.
 export function createJournal(read, write) {
   let editions = {};
+  let stages = {};
+  const showIds = new Set(['sky','tide','gate','echo','bus']);
   let active = null, records = [], revision = 0, expected, blocked = false;
   try {
     const data = read();
@@ -121,6 +123,10 @@ export function createJournal(read, write) {
         const trip = replay(data.active);
         if (trip?.complete) records = archive(records, trip);
         else active = trip;
+        for (const id of showIds) {
+          const offsets = data.stages?.[id];
+          if (typeof offsets === 'string' && /^[0-7]{3}$/.test(offsets)) stages[id] = offsets;
+        }
         editions = restoreEditions(data.editions, records.map(r=>r.result));
       }
     }
@@ -128,7 +134,7 @@ export function createJournal(read, write) {
     blocked = true;
   }
 
-  function commit(trip, nextRecords, nextEditions = editions) {
+  function commit(trip, nextRecords, nextEditions = editions, nextStages = stages) {
     if (blocked) return false;
     try {
       // A tab that slept through a different trip must refresh first.
@@ -136,7 +142,7 @@ export function createJournal(read, write) {
       if (JSON.stringify(read()) !== expected) return false;
       const data = {
         v: 1, revision: revision + 1,
-        editions: nextEditions, active: encode(trip), records: nextRecords.map(encode)
+        stages: nextStages, editions: nextEditions, active: encode(trip), records: nextRecords.map(encode)
       };
       const text = JSON.stringify(data);
       if (write(JSON.parse(text)) === false) return false;
@@ -145,6 +151,7 @@ export function createJournal(read, write) {
       active = trip;
       records = nextRecords;
       editions = nextEditions;
+      stages = nextStages;
       return true;
     } catch {
       return false;
@@ -166,6 +173,13 @@ export function createJournal(read, write) {
   }
 
   return {
+    stage(id) {
+      return showIds.has(id) ? stages[id] : undefined;
+    },
+    turn(id,offsets) {
+      if (!showIds.has(id) || typeof offsets !== 'string' || !/^[0-7]{3}$/.test(offsets)) return false;
+      return commit(active,records,editions,{ ...stages, [id]:offsets });
+    },
     edition(region) {
       return Object.hasOwn(editions, region) ? { ...editions[region] } : { found:0, edited:0 };
     },

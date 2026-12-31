@@ -154,8 +154,52 @@ export async function playDelivery(page, locale, checkpoint) {
   await panel.getByText(en ? 'All books protected' : '모든 책 보호 성공',{exact:true}).click();
   await layout();
   await click('다음 운송 고르기','Pick another shift');
+  const theater = async ()=>{
+    await click('전국 순회 종이극장','Traveling paper theater');
+    await panel.locator('.paper-collection').first().waitFor();
+    assert.equal(await panel.locator('.paper-prop').count(),15);
+    await layout();
+  };
+  await theater();
+  await panel.locator('article button').first().click();
+  await panel.locator('.paper-assignment button').nth(1).click();
+  await panel.locator('select').first().waitFor();
+  assert.equal(await panel.locator('.md-bar small').innerText(),en ? 'Gangwon' : '강원');
+  assert.equal(await panel.locator('select').nth(1).inputValue(),'collection');
+  assert.equal((await readSave()).libraryRelay.active,null);
   await click('도서관 목록으로','Back to directory');
   await dialog.locator('form').waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'detached'});
+  // The isolated page now represents a returning player with three
+  // contributor letters. Exercise the stage save independently of travel.
+  await page.evaluate(()=>{
+    const data = JSON.parse(localStorage.getItem('koreaCityStamps'));
+    Object.assign(data.libraryRelay.editions,{
+      '강원':{found:2,edited:0},'대전':{found:14,edited:0},'제주':{found:1,edited:0}
+    });
+    localStorage.setItem('koreaCityStamps',JSON.stringify(data));
+  });
+  await enter();
+  await theater();
+  await panel.locator('article button').first().click();
+  await layout();
+  const turns = panel.locator('.paper-track button');
+  assert.equal(await turns.count(),6);
+  await click('힌트','Hint');
+  await turns.nth(2).click();
+  assert.equal((await readSave()).libraryRelay.stages.sky,'070');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'detached'});
+  await enter();
+  await theater();
+  await panel.locator('article button').first().click();
+  await turns.nth(2).click();
+  assert.equal((await readSave()).libraryRelay.stages.sky,'060');
+  await click('막 올리기','Raise the curtain');
+  for (let beat=0;beat<8;beat++) await click('다음','Next');
+  assert.equal(await panel.locator('.paper-scene .paper-prop').count(),3);
+  await layout();
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'detached'});
   console.log('[PASS]',locale,'delivery, cancellation, map, return, exhibition and saved shelf');

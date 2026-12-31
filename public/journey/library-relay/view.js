@@ -33,7 +33,7 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
   try { journal = cityJournal(cd?.core?.saved, window.localStorage); }
   catch { journal = null; }
   const active = journal?.active();
-  const area = active?.region || region;
+  let area = active?.region || region;
   const source = libraryAreas.find(([id]) => id === area);
   let route, state, letters, optimal, alert, selected;
   function page(title, displayArea = area) {
@@ -156,13 +156,45 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
     optimal = planner(route);
     letters = requests(route, area);
   }
+  async function chooseRegion(region,mode,restore) {
+    if (journal.active()) return;
+    if (region===area) return signup(mode);
+    const destination = libraryAreas.find(([key])=>key===region);
+    page(en ? 'Loading libraries' : '도서관 불러오는 중',region);
+    const cancel = action(panel,en ? 'Go back' : '돌아가기',restore);
+    try {
+      const data = await (await libraryFile(destination[2],{signal})).json();
+      if (!live() || !panel.contains(cancel)) return;
+      const found = libraryRows(data,region,position(),s=>englishSite(s,window.__i18n));
+      if (!found.length) throw Error('No locations');
+      area = region;
+      rows = found;
+      signup(mode);
+    } catch {
+      if (!live() || !panel.contains(cancel)) return;
+      problem(en ? 'Could not load this region.' : '이 권역의 도서관을 불러오지 못했습니다.');
+      action(panel,en ? 'Retry' : '다시 시도',()=>chooseRegion(region,mode,restore));
+    }
+  }
   function collection(parent, leave) {
+    const theater = action(parent,en ? 'Traveling paper theater' : '전국 순회 종이극장',async()=>{
+      theater.disabled = true;
+      try {
+        const {tour} = await import('./tour.js');
+        if (!live() || !panel.contains(theater)) return;
+        tour({panel,journal,en,area,page,action,leave,choose:chooseRegion,names,saveFailed});
+      } catch {
+        if (!live()) return;
+        theater.disabled = false;
+        problem(en ? 'Could not open theater.' : '극장을 열지 못했습니다.');
+      }
+    });
     const launch = action(parent, en ? 'Readers’ anthology' : '독자가 쓴 이야기', async () => {
       launch.disabled = true;
       try {
         const { anthology } = await import('./anthology.js');
         if (!live() || !panel.contains(launch)) return;
-        anthology({ journal, panel, en, action, page, leave, saveFailed, area, names, choose:signup });
+        anthology({ journal, panel, en, action, page, leave, saveFailed, area, names, choose:chooseRegion });
       } catch {
         if (!live()) return;
         launch.disabled = false;
@@ -383,7 +415,7 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
   }
   const pageData = await (await libraryFile(source[2], {signal})).json();
   if (!live()) return;
-  const rows = libraryRows(pageData, area, position(), s => englishSite(s, window.__i18n));
+  let rows = libraryRows(pageData, area, position(), s => englishSite(s, window.__i18n));
   if (!active) return signup();
   const resumed = dispatch(rows, rows.find(row => pin(row) === active.home), active.mode);
   const restored = resumed && journal.resume(resumed);

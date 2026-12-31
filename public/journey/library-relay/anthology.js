@@ -46,11 +46,8 @@ export function anthology({ journal, panel, en, action, page, leave, saveFailed,
         if ((1<<id) & found) {
           el('div',card,local[id].reader[lang]);
           el('p',card,local[id].thanks[lang],'relay-note');
-        } else if (region === area) {
-          action(card,en ? 'Choose this shift' : '이 운송 고르기',()=>choose(mode));
         } else {
-          el('small',card,en ? 'Select ' + regionName(region) + ' in the directory first.' :
-            '먼저 도서관 목록에서 ' + regionName(region) + ' 지역을 선택하세요.');
+          action(card,en ? 'Choose this shift' : '이 운송 고르기',()=>choose(region,mode,()=>open(region)));
         }
       }
       return;
