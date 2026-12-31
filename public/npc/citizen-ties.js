@@ -4,11 +4,13 @@ export const canStop = a => !(a.ab || a.kdT || a.xg || a._crossWalk || a.re?.hot
 // Both census and local cast members can be drawn by the crowd renderer.
 // Only an unoccupied adult on a break may pause for a conversation.
 const localBreaks = ['park_leisure','social_chat','errand_shop','lunch_local','cafe_break'];
-export function canPauseForChat(a, partner) {
+// A pair finishing its last reply may still hold its own two standing
+// spots for a guest. Never exempt an unrelated stop, seat or task.
+export function canPauseForChat(a, partner, standing) {
   const n = a.npc;
   return canStop(a) && n?.age >= 19 && !n.syntheticChildCompanion && !!n.uuid &&
     (n.uuid.startsWith('census:') || (n.plan?.length && n.anchors?.home)) &&
-    !(a.st || a.sit || a._escort || a.cmp || a._cp || a._rd || a.hl ||
+    !((a.st && a.st !== standing) || a.sit || a._escort || a.cmp || a._cp || a._rd || a.hl ||
       (a.talkT > 0 && (!partner || a.w !== partner)) || a.grT > 0 || a.specT > 0 || a.dgT > 0) &&
     localBreaks.includes(a.activity);
 }
