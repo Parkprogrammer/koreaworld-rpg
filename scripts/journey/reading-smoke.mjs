@@ -6,7 +6,9 @@ import { chromium } from 'playwright';
 
 // Run against the shipped browser modules and provincial files, without a game server.
 export const traces = [];
-const root = new URL('../../public/',import.meta.url);
+// Run the same browser path against build output with --dist. Versioned
+// styles and data URLs carry a query string in production.
+const root = new URL(process.argv.includes('--dist') ? '../../dist/' : '../../public/',import.meta.url);
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined});
 try {
   for (const locale of ['ko','en']) {
@@ -49,7 +51,7 @@ try {
     const first = dialog.locator('article').first();
     await first.waitFor();
     assert.deepEqual(files,['/data/library-local/cb.json']);
-    await page.waitForFunction(()=>Array.from(document.styleSheets).some(sheet=>sheet.href?.endsWith('/library-relay/relay.css')));
+    await page.waitForFunction(()=>Array.from(document.styleSheets).some(sheet=>sheet.href && new URL(sheet.href).pathname.endsWith('/library-relay/relay.css')));
     const initial = new Set(loaded);
     await menus.nth(0).selectOption('음성군');
     await menus.nth(1).selectOption('seats');
@@ -83,7 +85,7 @@ try {
     await retry.waitFor();
     let release;
     hold = new Promise(done=>{release=done;});
-    const pending = page.waitForRequest(r=>r.url().endsWith('/gb.json'));
+    const pending = page.waitForRequest(r=>new URL(r.url()).pathname.endsWith('/gb.json'));
     await areas.selectOption('경북');
     await pending;
     await areas.selectOption('충북');

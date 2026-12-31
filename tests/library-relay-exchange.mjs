@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
-const read = path => readFileSync(new URL('../public' + path, import.meta.url));
+const root = new URL(process.argv.includes('--dist') ? '../dist/' : '../public/', import.meta.url);
+const read = path => readFileSync(new URL('.' + path, root));
 const { rows } = JSON.parse(read('/data/library-local/dj.json'));
 const [, , x, z] = rows[0];
 const origin = 'http://localhost:19443';

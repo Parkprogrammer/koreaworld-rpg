@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { traces } from '../scripts/journey/reading-smoke.mjs';
 
 // Keep browser-only paths explicit. CI follows these references even
@@ -52,3 +54,26 @@ for (const trace of traces) {
   }
 }
 console.log('Delivery browser module boundaries passed');
+
+// Count distinct JS and CSS response bodies at each checkpoint. This is
+// a reproducible gzip estimate, excluding the shared directory, headers,
+// location data and browser caching. It does not measure frame time.
+if (process.argv.includes('--dist')) {
+  const sizes = new Map();
+  for (const trace of traces) {
+    for (const [stage] of stages) {
+      const files = [...trace[stage]].filter(path=>path.startsWith('public/journey/library-relay/'));
+      let bytes = 0, gzip = 0;
+      for (const path of files) {
+        if (!sizes.has(path)) {
+          const data = readFileSync(new URL('../dist/'+path.slice('public/'.length),import.meta.url));
+          sizes.set(path,{bytes:data.length,gzip:gzipSync(data).length});
+        }
+        const size = sizes.get(path);
+        bytes += size.bytes;
+        gzip += size.gzip;
+      }
+      console.log(trace.locale,stage,files.length,'relay resources',bytes,'bytes',gzip,'gzip bytes');
+    }
+  }
+}
