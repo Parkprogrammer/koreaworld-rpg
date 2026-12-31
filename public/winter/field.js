@@ -25,10 +25,12 @@ import { brush } from './brush.js';
 import { salt } from './salt.js';
 import { snowballs } from './snowballs.js';
 import { busDelays } from './bus-delays.js';
+import { rescue } from './snow-rescue.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   const effects = [
+    rescue(ctx),
     busDelays(ctx),
     snowballs(ctx),
     salt(ctx),
@@ -61,7 +63,7 @@ export function winterField(T,scene,g){
     state.mu=state.ice?.2:state.snow>.35?.4:state.wet>.3?.91:1;
     return state;
   }
-  return {at,delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
+  return {at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
     contact(x,y,z,dx,dz,side,len){
       for(const e of effects)e.contact?.(x,y,z,dx,dz,side,len);
     },
