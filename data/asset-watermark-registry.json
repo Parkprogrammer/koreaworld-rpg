@@ -42133,23 +42133,23 @@
     {
       "path": "models/heroes/jamsil-stadium.glb",
       "watermarkId": "models/heroes/jamsil-stadium.glb",
-      "sha256": "e86963a4344be5ae7fa49a625372cbbe06b67ebd848ec4e858822389e7a5b356",
-      "bytes": 692800,
+      "sha256": "882587ed3e3fc96ceaf6ae0870b91f1888feb5e139b052611908f41f1f78c801",
+      "bytes": 1105664,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 680,
-      "matchedBits": 680,
-      "matchRate": 1,
-      "zScore": 26.0768,
-      "tris": 7982,
+      "geomBits": 1364,
+      "matchedBits": 1332,
+      "matchRate": 0.97654,
+      "zScore": 35.1995,
+      "tris": 14690,
       "quantTransforms": [
         {
           "s": [
-            0.00441365782,
-            0.00441365782,
-            0.00441365782
+            0.00413865224,
+            0.00413865224,
+            0.00413865224
           ],
           "t": [
             -121.181778,

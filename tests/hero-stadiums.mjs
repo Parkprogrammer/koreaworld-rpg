@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { Raycaster, Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { checkGlbStats, inspectGlb } from '../public/contribute/asset-checks.mjs';
+import { decodeTerrainTile, fineHeight } from '../src/chunk-decode.js';
+import { sampleTri } from '../src/streamer.js';
 
 const read = name => readFileSync(new URL('../public/' + name, import.meta.url));
 const { meta } = JSON.parse(read('data/landmarks-meta.json'));
@@ -29,6 +31,32 @@ for (const [id, field, width, eave] of [['jamsil-stadium', .36, 240, 36], ['worl
   const stands = row.coll.filter(c => c.h > 20);
   assert.equal(stands.length, 24);
   assert.ok(!row.coll.some(c => inside([-6, 6], c.pts)), 'pitch is free');
+  if (id === 'jamsil-stadium') {
+    // Check both straights, the turns and the turf against the walking surface.
+    const angle = 6.5 * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
+    const at = (across, along) => [.5 + c * across + s * along, 2.5 - s * across + c * along];
+    const floor = row.plat.find(p => p.h === field);
+    const { origin } = JSON.parse(read('chunks/manifest.json'));
+    const tile = decodeTerrainTile(read('chunks/height_8_5.bin'));
+    const base = JSON.parse(read('data/world-static.json')).landmarkDemY[id];
+    for (const [u, v] of [[-31, 49], [30, -50], [-43, 22], [45, -19], [-5, -82], [9, 82], [12, 99], [22, 93]]) {
+      const pos = at(u, v);
+      assert(inside(pos, floor.pts) && !row.coll.some(w => inside(pos, w.pts)), 'clear field at ' + pos);
+      assert(Math.abs(down(...pos) - floor.h) < .04, 'walkable surface meets the model at ' + pos);
+      const x = (row.lon - origin.lon) * origin.kx + pos[0], z = (origin.lat - row.lat) * origin.kz + pos[1];
+      const ground = fineHeight(tile, x, z) ?? sampleTri(tile.heights, tile.n, tile.n, tile.x0, tile.z0, tile.cell, x, z, tile.cover);
+      assert(ground < base + floor.h, 'terrain below apron at ' + pos);
+    }
+    const torch = at(58.5, 0);
+    assert(down(...torch) > 22 && row.coll.some(w => inside(torch, w.pts)), 'cauldron at east stand');
+    for (const u of [-53.85, 53.85]) {
+      const [x, z] = at(u, 19.5);
+      const hits = new Raycaster(new Vector3(x, 1, z), new Vector3(0, -1, 0)).intersectObject(scene, true);
+      assert(hits.length === 1 && Math.abs(hits[0].point.y - field) < .01, 'jump runway flush with apron');
+    }
+    assert.equal(down(...at(0, 150)), undefined, 'no cauldron on the neighbouring roof');
+    assert(down(...at(108, 0)) > down(...at(0, 126)) + 2, 'roof rises over the straights');
+  }
   for (const { pts } of stands) {
     const x = pts.reduce((s, p) => s + p[0], 0) / 4, z = pts.reduce((s, p) => s + p[1], 0) / 4;
     assert.ok(down(x, z) > 8, 'stand above each wall');
