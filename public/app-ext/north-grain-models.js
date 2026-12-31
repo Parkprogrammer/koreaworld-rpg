@@ -41,8 +41,13 @@ function oilcloth(g){
 
 // Trays sit low enough to step over. Only the equipment, stacks and
 // bundles stop the player. All footprints use the same local axes.
-export function makeCourt(T,kind,year,seed=0){
-  const g=workshop(T,512,blank),blocks=[];
+export function courtKit(T){
+  return workshop(T,512,blank);
+}
+
+export function addCourt(g,kind,year,seed=0){
+  g.place(0,0,0,0);
+  const blocks=[];
   const at=(u,v,angle=0,h=0)=>g.place(u,h,v,angle);
   const stop=(u,v,angle,width,depth,top)=>blocks.push([u,v,angle,width,depth,top]);
   const stored=year==='bare',spring=year==='spring';
@@ -120,5 +125,5 @@ export function makeCourt(T,kind,year,seed=0){
     for(let i=0;i<2;i++){at(.94+i*.49,.629,24+i*88);sheaf(g,1.01-i*.136);}
     stop(1.19,.629,0,1.04,.47,1.03);
   }
-  return {geometry:g.finish(),blocks};
+  return blocks;
 }

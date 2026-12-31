@@ -170,6 +170,37 @@ for (const [type,magic,record,wire] of [
     assert.equal(held.size,5);
     view.dispose();go(-250);
     assert.equal(held.size+scene.children.length,0);
+    // Three yards share one opaque pass and a single contact pass.
+    // Crossing a distance tie cannot rebuild an unchanged group.
+    for(let i=0;i<3;i++){
+      v.setInt32(4+17*i,(-256+50*i)*10,true);
+      v.setUint8(20+17*i,i);
+    }
+    const many=make(buf);
+    const move=x=>many.update({x,z:0},collider,()=>({k}));
+    k='autumn';
+    move(-201);
+    assert.equal(scene.children.length,2);
+    const group=scene.getObjectByName('KP farmyard group');
+    const shadows=scene.getObjectByName('KP farmyard contacts');
+    assert.equal(shadows.count,12);
+    const box=new T.Box3().setFromObject(group);
+    assert.ok(box.min.x< -256&&box.max.x> -156);
+    let gone=0;
+    group.geometry.addEventListener('dispose',()=>gone++);
+    move(-235);
+    assert.ok(scene.getObjectByName('KP farmyard group')===group);
+    assert.equal(gone,0);
+    now+=600;k='spring';move(-235);
+    assert.equal(gone,1);
+    assert.equal(scene.children.length,2);
+    assert.equal(shadows.count,12);
+    move(-30);
+    assert.equal(scene.children.length,2);
+    assert.ok(scene.getObjectByName('KP farmyard 2'));
+    assert.equal(shadows.count,3);
+    many.dispose();many.dispose();
+    assert.equal(held.size+scene.children.length,0);
   }finally{
     view.dispose();Date.now=clock;
     if(before===undefined)delete globalThis.document;

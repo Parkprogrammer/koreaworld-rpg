@@ -1,6 +1,6 @@
 import { footprint } from './north-display-kit.js';
 import { yardPaint } from './north-grain-paint.js';
-import { makeCourt } from './north-grain-models.js';
+import { addCourt, courtKit } from './north-grain-models.js';
 import { contacts } from './north-grain-soil.js';
 
 function index(buf){
@@ -36,46 +36,83 @@ function index(buf){
         }
       }
     }
-    return found.sort((a,b)=>a.d-b.d).slice(0,3);
+    return found.sort((a,b)=>a.d-b.d);
   };
 }
 
 // Keep verticals upright. Shear the bases, the mat and the contact
 // shadows onto one plane. Tilt the collision bases by the same amount.
-function stand(T,scene,material,p,year){
+function stand(T,g,p,year){
   const {x,y,z,sx,sz,angle,kind}=p;
   const r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
   const seed=(Math.imul(Math.round(x*10),2654435761)^Math.imul(Math.round(z*10),67867967))>>>0;
   const flip=seed&1024?-1:1;
-  const {geometry,blocks}=makeCourt(T,kind,year,seed);
-  const mesh=new T.Mesh(geometry,material);
-  mesh.name='KP farmyard '+kind;
+  const start=g.count,blocks=addCourt(g,kind,year,seed);
   const frame=new T.Matrix4().set(c*flip,0,-s,x,(c*sx+s*sz)*flip,1,c*sz-s*sx,y,s*flip,0,c,z,0,0,0,1);
-  mesh.matrixAutoUpdate=false;
-  mesh.receiveShadow=true;
-  mesh.matrix.copy(frame);
-  mesh.matrixWorldNeedsUpdate=true;
-  scene.add(mesh);
   const hits=blocks.map(([u,v,facing,w,d,top])=>{
     const a=c*u*flip-s*v,b=s*u*flip+c*v;
     const base={x:x+a,y:y+sx*a+sz*b,z:z+b,angle:angle+flip*facing};
     return footprint(base,w/2,-d/2,d/2,top);
   });
-  function dispose(){
-    mesh.removeFromParent();
-    geometry.dispose();
+  return {p,frame,flip,year,hits,start,end:g.count};
+}
+
+// Write all nearby yards into one vertex buffer. Anchor it at a yard
+// instead of the world origin so a cob or a spoke stays sharp. Normals
+// follow the inverse transpose of each shear. Reverse mirrored faces.
+function batch(T,scene,material,visible){
+  const g=courtKit(T);
+  for(const [at,{p,year}] of visible)visible.set(at,stand(T,g,p,year));
+  const first=visible.values().next().value;
+  const geometry=g.finish(),mesh=new T.Mesh(geometry,material);
+  mesh.matrixAutoUpdate=false;
+  mesh.receiveShadow=true;
+  if(visible.size===1){
+    mesh.matrix.copy(first.frame);
+    mesh.name='KP farmyard '+first.p.kind;
+  }else{
+    mesh.name='KP farmyard group';
+    const {x,y,z}=first.p;
+    mesh.matrix.makeTranslation(x,y,z);
+    const {position,normal}=geometry.attributes;
+    const idx=geometry.index.array,v=new T.Vector3(),m=new T.Matrix4(),n=new T.Matrix3();
+    let j=0;
+    for(const {frame,flip,start,end} of visible.values()){
+      m.makeTranslation(-x,-y,-z).multiply(frame);
+      n.getNormalMatrix(m);
+      for(let i=start;i<end;i++){
+        v.fromBufferAttribute(position,i).applyMatrix4(m);
+        position.setXYZ(i,v.x,v.y,v.z);
+        v.fromBufferAttribute(normal,i).applyNormalMatrix(n);
+        normal.setXYZ(i,v.x,v.y,v.z);
+      }
+      // The workshop appends triangles in vertex order.
+      for(;j<idx.length&&idx[j]<end;j+=3){
+        if(flip<0){
+          const b=idx[j+1];idx[j+1]=idx[j+2];idx[j+2]=b;
+        }
+      }
+    }
+    geometry.computeBoundingBox();geometry.computeBoundingSphere();
   }
-  return {p,frame,flip,year,hits,dispose};
+  mesh.matrixWorldNeedsUpdate=true;
+  scene.add(mesh);
+  return ()=>{
+    mesh.removeFromParent();
+    globalThis.__koopRest?.discard?.(geometry);
+    geometry.dispose();
+  };
 }
 
 export function grainYards({T,scene,buf,blocked}){
-  let nearby=index(buf),owner,material,soil,hits=[],active=new Map();
+  let nearby=index(buf),owner,material,drop,soil,hits=[],active=new Map();
   let px=Infinity,pz=Infinity,step=9,next=0;
   function clearHits(){
     if(hits.length)owner.removeExtra(hits);
     hits=[];owner=null;
   }
   function release(){
+    drop?.();drop=null;
     soil?.dispose();soil=null;
     material?.map.dispose();
     material?.dispose();material=null;
@@ -108,25 +145,30 @@ export function grainYards({T,scene,buf,blocked}){
       let item;
       if(prev&&(prev.year===k||local)){
         item=prev;
-        active.delete(p.at);
         if(local&&prev.year!==k)step=.36;
       }else{
-        material??=new T.MeshLambertMaterial({map:yardPaint(T),alphaTest:.45,side:T.DoubleSide,vertexColors:true});
-        item=stand(T,scene,material,p,k);
+        item={p,year:k};
       }
       visible.set(p.at,item);
-      hits.push(...item.hits);
+      // A nearer rejected candidate must not evict a valid yard.
+      if(visible.size===3)break;
     }
-    for(const item of active.values())item.dispose();
-    active=visible;
-    if(!active.size){release();return;}
+    if(!visible.size){active.clear();release();return;}
+    let changed=visible.size!==active.size;
+    for(const [at,item] of visible)if(active.get(at)!==item)changed=true;
+    if(changed){
+      drop?.();
+      material??=new T.MeshLambertMaterial({map:yardPaint(T),alphaTest:.45,side:T.DoubleSide,vertexColors:true});
+      drop=batch(T,scene,material,visible);
+      active=visible;
+      soil??=contacts(T,scene);
+      soil.fill(active);
+    }
+    for(const item of active.values())hits.push(...item.hits);
     if(hits.length)owner.addExtra(hits);
-    soil??=contacts(T,scene);
-    soil.fill(active);
   }
   function dispose(){
     nearby=null;clearHits();
-    for(const item of active.values())item.dispose();
     active.clear();release();
   }
   return {update,dispose};
