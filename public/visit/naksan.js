@@ -1,5 +1,5 @@
 // Naksan Park, the way along the Seoul City Wall and Ihwa mural village. Shapes: naksan-build.js, shop fronts: naksan-signs.js, people and play: naksan-life.js, places: naksan-line.js.
-import { build, material, noise, lampLight, floodWall } from './naksan-build.js';
+import { build, material, noise, lampLight, flood, floodWall } from './naksan-build.js';
 import { shops, covers } from './naksan-signs.js';
 import { life } from './naksan-life.js';
 import { boards } from '../markets/kit/signs.js';
@@ -8,7 +8,7 @@ import { createPictures } from '../people/pictures.js';
 import { nightOf } from './market-table.js';
 
 export function create(K) {
-  const { THREE } = K, glow = { value: 0 }; let dead = false, job = null, meshes = [], tex = null, wait = 0, made = null, listed = null, all = null, signs = null, off = null, slow = 0; const lit = new Set();
+  const { THREE } = K, glow = { value: 0 }; let dead = false, job = null, meshes = [], tex = null, wait = 0, made = null, listed = null, all = null, signs = null, off = null, slow = 0;
   const P = () => K.G().st.pos, ready = () => { const S = K.G().streamer, c = S?.collider, p = P(), cx = Math.floor(p.x / 500), cz = Math.floor(p.z / 500); return c?.roadAt && S.isChunkLoaded?.(cx, cz) && [[5, -4], [5, -3], [5, -2]].filter(([x, z]) => S.isChunkLoaded(x, z)).length > 1; };
   async function start() {
     job = 'wait'; const renderer = K.renderer || K.G().renderer, phone = !!K.G().mobile?.enabled, pictures = createPictures({ THREE, renderer, base: new URL('../textures/', import.meta.url).href, phone });
@@ -31,9 +31,9 @@ export function create(K) {
       if (dead) return;
       if (!job) { if ((wait -= dt) < 0) { wait = .5; if (ready()) start().catch(e => { console.warn('[naksan]', e); job = null; wait = 15; }); } return; }
       if (job.next) { work(); return; } if (!made) return;
-      glow.value += (nightOf() - glow.value) * Math.min(1, dt * 2); all?.step(dt);
-      if ((slow -= dt) < 0) { slow = 4; if (glow.value > .02 || nightOf() > .02) floodWall(K.scene, glow, lit); }          // the pieces of the wall stream in and out
+      glow.value += (nightOf() - glow.value) * Math.min(1, dt * 2); flood(glow.value); all?.step(dt);
+      if ((slow -= dt) < 0) { slow = 2; if (glow.value > .02 || nightOf() > .02) floodWall(K.scene); }          // the pieces of the wall stream in and out
     },
-    dispose() { dead = true; glow.value = 0; all?.dispose(); signs?.dispose(); off?.(); if (listed) K.G()?.streamer?.collider?.removeExtra?.(listed); for (const m of meshes) K.drop(m); meshes = []; tex?.dispose(); },
+    dispose() { dead = true; flood(0); all?.dispose(); signs?.dispose(); off?.(); if (listed) K.G()?.streamer?.collider?.removeExtra?.(listed); for (const m of meshes) K.drop(m); meshes = []; tex?.dispose(); },
   };
 }
