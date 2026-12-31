@@ -18,7 +18,7 @@ export function awning(c){
         if(Math.abs(d.y-a._gy)>.4||Math.hypot(x-a.x,z-a.z)>2.8||coll.kindAt?.(x,z)!==2)continue;
         if(coll.hits?.({x,y:a._gy,z},.3)||coll.kindAt?.((a.x+x)/2,(a.z+z)/2)!==2)continue;
         release=pause(a,x,z,Math.atan2(d.nx,d.nz),6);
-        next=c.time+11;return;
+        a.st.winterShade=true;next=c.time+11;return;
       }
     }
   },dispose(){release?.();}};
