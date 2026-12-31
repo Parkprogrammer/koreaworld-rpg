@@ -402,6 +402,7 @@ export function createStreetTraffic({ THREE = null } = {}) {
       clock += dt;
       const tr = G().traffic, P = G().st?.pos;
       if (!tr?.agents || !P) return;
+      G().scene?.userData?.bagSetout?.update(dt, P);
       if (!limSt) loadLimits(tr);
       if (!tbSt) loadTurnBans(tr);
       if (!lnSt) loadLanes(tr);
