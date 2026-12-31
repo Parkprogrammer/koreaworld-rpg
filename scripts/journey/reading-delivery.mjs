@@ -235,7 +235,16 @@ export async function playDelivery(page, locale, checkpoint) {
   await click('앞 권','Previous book');
   await click('다음 권','Next book');
   await click('문고 닫기','Close collection');
+  await click('독자 엽서첩','Readers’ postcards');
+  const cards = panel.getByRole('button',{name:en ? 'Restore picture' : '그림 복원하기',exact:true});
+  await cards.nth(1).click();
+  assert.equal(await panel.locator('.ink-cell').count(),64);
+  await layout();
+  await click('엽서첩으로','Back to album');
   await panel.locator('select').selectOption('제주');
+  assert.equal(await cards.count(),0);
+  await click('제본 공방으로','Back to studio');
+  assert.equal(await panel.locator('select').inputValue(),'제주');
   assert.equal(await bind.count(),1);
   assert.equal(await panel.getByRole('button',{name:volume}).count(),0);
   assert.deepEqual(await readSave(),afterBinding);

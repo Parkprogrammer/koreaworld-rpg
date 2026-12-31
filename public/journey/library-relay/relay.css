@@ -185,3 +185,72 @@
 #reading-directory .night-ride { background:#87bafa; }
 #reading-directory .night-wait { background:repeating-linear-gradient(120deg,#eaaf53,#eaaf53 4px,#ffe1a1 4px,#ffe1a1 6px); }
 #reading-directory .night-handling { background:#5dddb0; }
+#reading-directory .ink-tools {
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+  margin:8px 0;
+}
+#reading-directory .ink-tools button {
+  flex:1 1 auto;
+  padding:6px;
+  min-height:42px;
+}
+#reading-directory .ink-tools [aria-pressed=true] {
+  color:#12302c;
+  background:#94ead5;
+}
+#reading-directory .ink-grid {
+  display:grid;
+  gap:2px;
+  max-width:405px;
+  margin:8px auto;
+  font-size:13px;
+  font-variant-numeric:tabular-nums;
+  text-align:center;
+  align-items:end;
+}
+#reading-directory .ink-grid .ink-clue {
+  font-weight:600;
+  line-height:1.15;
+  white-space:pre;
+  padding:3px 0;
+}
+#reading-directory .ink-grid .ink-clue:has(+ .ink-cell) { align-self:center; }
+#reading-directory .ink-grid .ink-ready { background:#144838; color:#a2f4d5; }
+#reading-directory .ink-grid .ink-error { background:#713435; color:#ffe0be; text-decoration:underline; }
+#reading-directory .ink-grid button.ink-cell {
+  aspect-ratio:1;
+  min-height:25px;
+  height:auto;
+  width:100%;
+  min-width:0;
+  padding:0;
+  margin:0;
+  border:1px solid #adc1bd;
+  border-radius:3px;
+  color:#603622;
+  background:#fff0d5;
+  font-size:18px;
+  line-height:1;
+  touch-action:manipulation;
+}
+#reading-directory .ink-grid button.ink-black,
+#reading-directory .ink-image .ink-black { background:#135269; }
+#reading-directory .ink-grid .ink-cell.ink-focus { box-shadow:inset 0 0 0 3px #ed7b33; }
+#reading-directory .ink-grid .ink-cell:focus-visible { outline:3px solid #f6bb5d; z-index:1; }
+#reading-directory .ink-card {
+  padding:20px;
+  margin:12px 0;
+  border:7px double #ad6843;
+  border-radius:6px;
+  color:#19394c;
+  background:linear-gradient(115deg,#ffedcb,#f6dab3);
+}
+#reading-directory .ink-image {
+  display:grid;
+  max-width:170px;
+  margin:0 auto 20px;
+  aspect-ratio:1;
+}
+#reading-directory .ink-card p { color:#19394c; font-size:16px; line-height:1.65; }

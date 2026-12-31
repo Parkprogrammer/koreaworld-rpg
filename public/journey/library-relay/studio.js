@@ -11,11 +11,25 @@ export function studio({ panel,journal,en,area,page,action,leave,choose,names,sa
   const number = n => en ? n + (n===1 ? ' turn' : ' turns') : n + '회';
   const face = n => Math.abs(n) + (n>0 ? (en ? ' front' : ' 앞') : (en ? ' back' : ' 뒤'));
   const finished = key => chapters.filter(mode=>journal.binding(key,mode)?.best).length;
+  function albumLink() {
+    const launch = action(panel,en ? 'Readers’ postcards' : '독자 엽서첩',async()=>{
+      launch.disabled = true;
+      try {
+        const {album} = await import('./album.js');
+        if (!panel.contains(launch) || !panel.isConnected) return;
+        album({panel,journal,en,page,action,saveFailed,leave:key=>{region=key;catalogue();}},region);
+      } catch {
+        launch.disabled = false;
+        if (panel.contains(launch)) el('p',panel,en ? 'Could not open the album. Try again.' : '엽서첩을 열지 못했어요. 다시 시도하세요.');
+      }
+    });
+  }
   function catalogue() {
     page(en ? 'Bookbinding studio' : '손제본 공방',region);
     action(panel,en ? 'Leave studio' : '공방 나가기',leave);
     el('p',panel,en ? 'Each completed shift brings a reader’s loose pages to the studio. Bind all four books to open the district collection.' :
       '운송을 마칠 때마다 독자가 쓴 낱장이 도착합니다. 네 권을 제본하면 권역 문고가 열립니다.');
+    albumLink();
     const options = libraryAreas.map(row=>[row[0],row[lang] + '  ' + finished(row[0]) + ' / 4']);
     const districts = select(panel,options);
     districts.value = region;
@@ -83,6 +97,7 @@ export function studio({ panel,journal,en,area,page,action,leave,choose,names,sa
     action(panel,en ? 'Studio catalogue' : '공방 책장',catalogue);
     if (done) {
       cover(mode);
+      albumLink();
       el('p',panel,reader.thanks[lang]);
       const target = job.hint('').remaining;
       el('div',panel,number(log.length) + ' / ' + (en ? 'Best ' : '최고 ') + number(best.length));

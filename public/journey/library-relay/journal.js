@@ -1,3 +1,4 @@
+import { cardAccess, restoreCards, validImpression } from './impressions.js';
 import { betterPreserved } from './conservation.js';
 import { pressOrder, pressChange, pressRecord } from './press.js';
 import { chapters, restoreEditions, contribute, turnPage } from './editions.js';
@@ -118,6 +119,7 @@ export function createJournal(read, write) {
   let editions = {};
   let stages = {};
   let bindings = {};
+  let cards = {};
   const showIds = new Set(['sky','tide','gate','echo','bus']);
   let active = null, records = [], revision = 0, expected, blocked = false;
   try {
@@ -144,6 +146,10 @@ export function createJournal(read, write) {
           const offsets = data.stages?.[id];
           if (typeof offsets === 'string' && /^[0-7]{3}$/.test(offsets)) stages[id] = offsets;
         }
+        if (data.cards != null) {
+          if (data.cards.v !== 1) blocked = true;
+          else cards = restoreCards(data.cards.boards,regions);
+        }
         if (data.bindings != null) {
           if (data.bindings.v !== 1) blocked = true;
           else bindings = data.bindings.books ?? {};
@@ -155,7 +161,7 @@ export function createJournal(read, write) {
     blocked = true;
   }
 
-  function commit(trip, nextRecords, nextEditions = editions, nextStages = stages, nextBindings = bindings) {
+  function commit(trip, nextRecords, nextEditions = editions, nextStages = stages, nextBindings = bindings, nextCards = cards) {
     if (blocked || revision === Number.MAX_SAFE_INTEGER) return false;
     try {
       // A tab that slept through a different trip must refresh first.
@@ -167,6 +173,7 @@ export function createJournal(read, write) {
         stages: nextStages, editions: nextEditions, active: encode(trip), records: nextRecords.map(encode)
       };
       if (Object.keys(nextBindings).length) data.bindings = { v:1, books:nextBindings };
+      if (Object.keys(nextCards).length) data.cards = {v:1,boards:nextCards};
       const text = JSON.stringify(data);
       if (write(JSON.parse(text), expected) === false) return false;
       expected = text;
@@ -176,6 +183,7 @@ export function createJournal(read, write) {
       editions = nextEditions;
       stages = nextStages;
       bindings = nextBindings;
+      cards = nextCards;
       return true;
     } catch {
       return false;
@@ -196,11 +204,24 @@ export function createJournal(read, write) {
     return commit(next, records);
   }
 
+  function binding(region,mode) {
+    const job = pressOrder(region,mode);
+    if (!job || !(editions[region]?.found & (1 << chapters.indexOf(mode)))) return null;
+    return pressRecord(job,bindings[region]?.[mode]);
+  }
+
   return {
-    binding(region,mode) {
-      const job = pressOrder(region,mode);
-      if (!job || !(editions[region]?.found & (1 << chapters.indexOf(mode)))) return null;
-      return pressRecord(job,bindings[region]?.[mode]);
+    binding,
+    card(region,side) {
+      if (!regions.has(region) || !cardAccess(binding,region,side)) return null;
+      return cards[region]?.[side] ?? '';
+    },
+    stamp(region,side,board) {
+      if (!regions.has(region) || !validImpression(side,board) ||
+          !cardAccess(binding,region,side)) return false;
+      const pair = cards[region]?.slice() || [null,null];
+      pair[side] = board;
+      return commit(active,records,editions,stages,bindings,{ ...cards,[region]:pair });
     },
     bind(region,mode,move) {
       const job = pressOrder(region,mode);

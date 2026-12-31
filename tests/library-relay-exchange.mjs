@@ -191,6 +191,48 @@ try {
     await checkLayout();
     assert.deepEqual((await journal()).records,completed.records);
     assert.equal((await journal()).bindings.books['대전'].exchange.best.length,4);
+    assert.ok(!requests.includes('/journey/library-relay/postcards.js'));
+    const album = control('독자 엽서첩','Readers’ postcards');
+    const restore = control('그림 복원하기','Restore picture');
+    await click(album);
+    await click(restore);
+    const cells = panel.locator('.ink-cell');
+    assert.equal(await cells.count(),36);
+    await checkLayout();
+    await click(cells.first());
+    await click(control('단서 보기','Get clue'));
+    assert.equal(await panel.locator('.ink-focus').count(),1);
+    await click(control('단서 적용','Apply clue'));
+    assert.equal(await panel.locator('.ink-black').count(),0);
+    await click(control('빈칸 표시','Mark empty'));
+    await click(cells.first());
+    await click(control('되돌리기','Undo'));
+    assert.equal(await cells.first().innerText(),'');
+    await click(control('다시 실행','Redo'));
+    assert.equal(await cells.first().innerText(),'×');
+    await click(dialog.locator('.md-header button'));
+    await enter();
+    await click(studio);
+    await click(album);
+    await click(restore);
+    assert.equal(await cells.first().innerText(),'×');
+    if (!touch) {
+      await cells.first().focus();
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await cells.nth(6).evaluate(b=>b===document.activeElement),true);
+    }
+    for (let i=0;i<36 && await cells.count();i++) {
+      await click(control('단서 보기','Get clue'));
+      await click(control('단서 적용','Apply clue'));
+    }
+    assert.equal(await panel.locator('.ink-image span').count(),36);
+    await checkLayout();
+    await click(control('엽서첩으로','Back to album'));
+    assert.equal(await restore.count(),0);
+    await click(control('엽서 읽기','Read postcard'));
+    await click(control('엽서첩으로','Back to album'));
+    await click(control('제본 공방으로','Back to studio'));
+    await click(control('책 펼치기','Open book'));
     await click(control('다시 도전','Try again'));
     assert.equal(await sheets.count(),3);
     assert.deepEqual(errors, []);

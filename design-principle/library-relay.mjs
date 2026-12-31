@@ -81,5 +81,24 @@ export async function run({ page, side, url, capture }) {
       await dialog.locator('.press-cover').waitFor();
     }
     await shot('bound');
+    if (side === 'after') {
+      await button('독자 엽서첩','Readers’ postcards').click();
+      await button('그림 복원하기','Restore picture').click();
+      for (let step=0;step<4;step++) {
+        await button('단서 보기','Get clue').click();
+        await button('단서 적용','Apply clue').click();
+      }
+      await button('단서 보기','Get clue').click();
+    }
+    await shot('postcard');
+    if (side === 'after') {
+      await button('단서 적용','Apply clue').click();
+      for (let i=0;i<36 && await dialog.locator('.ink-cell').count();i++) {
+        await button('단서 보기','Get clue').click();
+        await button('단서 적용','Apply clue').click();
+      }
+      await dialog.locator('.ink-image').waitFor();
+    }
+    await shot('postmark');
   }
 }
