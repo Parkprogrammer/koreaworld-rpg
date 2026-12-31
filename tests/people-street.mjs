@@ -376,7 +376,7 @@ for (const bag of [0, 1]) {
   const { createNearAvatars } = await import('../public/people/street.js');
   hooks.deregister();
   const body = { position: new THREE.Vector3(), ready: true, leg: .8, row: -1, distance: 55, seen: true };
-  let active, held;
+  let active, held, inRange = true;
   const far = { drew: true, show(b, clip, on, needs) { active = on; held = needs.map(n => n.name); return clip; } };
   (await import(stageURL)).set({
     THREE, bank, levels: { seats: [0], add: () => body, fade() {}, remove() {} },
@@ -384,7 +384,7 @@ for (const bag of [0, 1]) {
     far,
     held: { owner: () => ({ show(needs) { held = needs.map(n=>n.name); }, dispose() {} }) },
     finish() {
-      if (body.visible) {
+      if (body.visible && inRange) {
         if (body.row < 0) body.onFar();
         else body.onPose(bodies[0].bones);
       }
@@ -400,6 +400,37 @@ for (const bag of [0, 1]) {
     assert.deepEqual(held.sort(), ['handbag', 'umbrella']);
     assert.equal(c._held, DRAWN.umbrella);
     assert.ok(Math.abs(body.position.x - c.x) < .08);
+  }
+  // Dropping a prop outside both the picture and the shadow range can
+  // change the grip on a frame when no pose callback runs. On the way
+  // back in, even a skipped animation tick must use the updated hands.
+  const canopy = c.soloCanopy;
+  body.seen = false;
+  inRange = false;
+  c.soloCanopy = null;
+  for (let i = 0; i < 4 && (c._held & DRAWN.umbrella); i++) frame();
+  assert.equal(c._held & DRAWN.umbrella, 0);
+  inRange = true;
+  frame();
+  assert.ok(!held.includes('umbrella'), 'do not replay a grip released out of view');
+  assert.ok(held.includes('handbag'));
+  body.seen = true;
+  c.soloCanopy = canopy;
+  frame();
+  frame();
+  assert.ok(held.includes('umbrella'));
+  // A retained body can meet the same citizen again on a short tick.
+  for (let i = 0; i < 2; i++) {
+    street.step(.05, []);
+    street.finish();
+    assert.equal(c._av, 0);
+    c.soloCanopy = null;
+    frame();
+    assert.ok(!held.includes('umbrella'), 'a retained body does not bring back an old canopy');
+    c.soloCanopy = canopy;
+    frame();
+    frame();
+    assert.ok(held.includes('umbrella'));
   }
   far.drew = false; far.missing = ['handbag']; frame();
   assert.equal(c._held, DRAWN.umbrella, 'do not draw the same canopy twice');
