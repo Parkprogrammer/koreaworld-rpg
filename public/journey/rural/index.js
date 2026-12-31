@@ -34,6 +34,22 @@ const messages = {
 // across that close, without reserving any goods or adding another save key.
 const pending = new WeakMap();
 
+// A failed import is cached for this document. Change the panel URL only
+// on a manual retry, keeping the import map's content key at the end.
+let radioAttempt = 0;
+async function loadRadio() {
+  const attempt = radioAttempt;
+  try {
+    if (!attempt) return await import('./radio/panel.js');
+    const url = new URL(import.meta.resolve?.('./radio/panel.js') ?? './radio/panel.js', import.meta.url);
+    url.search = '?retry=' + attempt + (url.search && '&' + url.search.slice(1));
+    return await import(url.href);
+  } catch (error) {
+    if (radioAttempt === attempt) radioAttempt++;
+    throw error;
+  }
+}
+
 export function mount(root, ctx) {
   const t = key => ctx.t(key);
   const ui = view(root, t);
@@ -312,12 +328,12 @@ export function mount(root, ctx) {
   function refresh() { notice = ''; confirming = false; render(); }
 
   let guide, opening = false;
-  async function browseVillages() {
+  async function browseGuide(radio = false) {
     if (!alive || opening || guide || busy || ctx.current?.() === false) return;
     const owner = ctx.active();
     opening = true;
     try {
-      const module = await import('./villages/view.js');
+      const module = radio ? await loadRadio() : await import('./villages/view.js');
       if (!alive || ctx.current?.() === false || owner !== ctx.active() || busy) return;
       guide = module.mount(root, ui, ctx, () => {
         guide?.();
@@ -326,7 +342,7 @@ export function mount(root, ctx) {
       });
     } catch {
       if (alive && ctx.current?.() !== false && owner === ctx.active()) {
-        notice = t('체험마을 목록을 불러오지 못했어요.');
+        notice = t(radio ? '방송국을 열지 못했습니다. 다시 시도해 주세요.' : '체험마을 목록을 불러오지 못했어요.');
         render();
       }
     } finally { opening = false; }
@@ -354,7 +370,8 @@ export function mount(root, ctx) {
     });
     else receipts = false;
     button(controls, t('새로고침'), refresh);
-    button(controls, t('체험마을 찾기'), browseVillages);
+    button(controls, t('체험마을 찾기'), () => browseGuide());
+    button(controls, t('우리 고장 방송국'), () => browseGuide(true));
     line(root, iso(env.day) + ' ' + env.hour + ':' + String(env.minute).padStart(2, '0') + ' KST / ' + state.points + ' P');
     line(root, t('모의 거래입니다. 생산량, 시세, 일정과 거점은 추정치입니다.'));
     if (notice) line(root, notice, true).setAttribute('role', 'status');
