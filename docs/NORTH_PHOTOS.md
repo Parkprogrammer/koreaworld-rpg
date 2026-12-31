@@ -532,6 +532,15 @@ Pyongyang lines 1, 2 and 3 use 79 stop positions across both directions. Three p
 
 The Kaesong photograph shows tilted panels on window sills, supported from below. The photographs from near the border and the report on household appliances also show devices on balconies and low roofs. We placed small framed modules on some flat-roofed blocks outside central Pyongyang, avoiding stair windows and end walls. The cells, frame width, angle, buildings and counts are estimates. The distribution is for scenery only.
 
+<a id="stovepipes"></a>
+### 농가의 연통과 안테나 / Stovepipes and aerials
+
+[보천 부근의 단층집](https://www.flickr.com/photos/moreska/6178411164)을 보면 연통 꼭대기의 작은 사각 구멍으로 하늘이 비친다. 지붕 너머로는 가로대가 여러 개 달린 안테나가 보인다. [함흥에서 부전군으로 가는 길](https://theramblingwombat.com/2020/09/09/driving-from-hamhung-to-pujon-county-north-korea-part-b/)에서 찍은 사진에도 길게 올라온 연통이 있다.
+
+게임에서는 낮은 살림집 일부에 이런 형태를 썼다. 차양을 따로 단 집이나 기와지붕은 기존 굴뚝을 유지했다. 철판을 접은 밑동과 빗물 덮개, 안테나를 받치는 두 빗대의 치수는 추정했다. 어느 집에 연통과 안테나가 있는지는 확인할 수 없어 모양이 맞는 지붕 중 일부에만 붙였다.
+
+In the photograph of a house near Pochon, the sky shows through a small rectangular vent below the flue cap. Several aerial elements project above the roof. A photograph taken on the way from Hamhung to Pujon County shows another tall flue. The folded metal skirt, cap and two mast stays use estimated dimensions. Tiled roofs and houses with a projecting porch hood keep their previous chimneys. Individual placements on low homes are illustrative.
+
 <a id="chongsan"></a>
 ### 청산리혁명사적관 / Chongsan-ri Revolutionary Museum
 
