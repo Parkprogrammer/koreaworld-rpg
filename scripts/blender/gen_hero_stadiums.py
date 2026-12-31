@@ -789,10 +789,10 @@ def walls(key):
         return [{'pts': r(a[i], b[i], b[(i+1) % len(a)], a[(i+1) % len(a)]), 'h': h}
                 for i in range(len(a)) if i not in gap]
     if not cup:
-        from jamsil import FIELD, CAULDRON
+        from jamsil import FIELD as JAMSIL_FIELD, CAULDRON
         centre = P.c+CAULDRON*P.dirs[0]
         return {'coll': bands(toe, foot, 30)+[{'pts': r(*(centre+2*P.dirs[::3])), 'h': 19.4}],
-                'plat': [{'pts': r(*toe), 'h': FIELD}]}
+                'plat': [{'pts': r(*toe), 'h': JAMSIL_FIELD}]}
 
     walk = toe+2.8*P.dirs
     out = {'coll': bands(split_north(walk), split_north(foot), 30, GAP)}
