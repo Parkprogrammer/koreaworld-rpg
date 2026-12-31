@@ -3,6 +3,29 @@ import { along, findWay, streetGraph } from '../public/nav/street-graph.js';
 import { follow } from '../public/nav/street-route.js';
 
 const road = [3, 6, 0, 0, 100, 0];
+// The final ring can be smaller than the initial 200 m, or fall
+// between expansion steps. Both origin and destination use it.
+const simple = streetGraph([{ roads: [road] }]);
+for (const mode of ['walk', 'drive']) {
+  for (const far of [0, 35, 199, 200, 201, 700, 701, 2450, 2499, 2500]) {
+    const start = [10, -far], end = [90, far];
+    const way = findWay(simple, start, end, { mode, far });
+    assert.equal(way.len, 80);
+    assert.equal(way.end, far);
+    assert.equal(findWay(simple, start, [90, far + .01], { mode, far }), null);
+    assert.equal(findWay(simple, [10, -far - .01], end, { mode, far }), null);
+  }
+}
+
+// The reverse carriageway is inside 200 m. The closer heading match
+// lies just outside. A pedestrian ignores the heading of the vehicle.
+{
+  const graph = streetGraph([{ roads: [[3, 6, 0, 199, 100, 199], [3, 6, 0, 206, 100, 206]], ow: '21' }]);
+  const yaw = -Math.PI / 2;
+  assert.deepEqual(findWay(graph, [10, 0], [90, 206], { yaw }).pts, [[10, 206], [90, 206]]);
+  assert.deepEqual(findWay(graph, [10, 0], [90, 199], { yaw, mode: 'walk' }).pts, [[10, 199], [90, 199]]);
+}
+
 // A pin exactly at either junction need not travel along the one-way street.
 // A pin just inside the segment still has to respect the arrow.
 for (const dir of ['1', '2']) {
@@ -35,7 +58,7 @@ function reference(pts, x, z, from) {
   }
   return result;
 }
-for (const n of [65, 66, 96, 97, 128, 256, 4097]) {
+for (const n of [2, 31, 64, 65, 66, 96, 97, 128, 256, 4097]) {
   const pts = Array.from({ length: n }, (_, i) => [i % 170, Math.floor(i / 170) * 12]);
   if (n > 64) pts[32] = pts[31];
   for (let j = 0; j < 120; j++) {
@@ -45,6 +68,8 @@ for (const n of [65, 66, 96, 97, 128, 256, 4097]) {
 }
 const line = { pts: Array.from({ length: 300 }, (_, i) => [i * 10, 0]) };
 assert.deepEqual(along(line, 2005, 25, 1), { i: 201, off: 25, left: 985 });
+line.pts.push([3000, 0]);
+assert.deepEqual(along(line, 2005, 25, 1), { i: 201, off: 25, left: 995 });
 assert.deepEqual(along({ pts: [[0, 0]] }, 3, 4), { i: 0, off: 5, left: 0 });
 
 // Drive the real follower with a manual clock. Deliver queued replies and
