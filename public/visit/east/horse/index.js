@@ -69,7 +69,7 @@ export async function create(K) {
   const moved = o => { const p = G().st.pos; return hypot(p.x - o.x, p.z - o.z) > 60; };
   function mount(kind) {
     if (me) return; if (!ok()) return about(); const h = herd.find(waiting), course = R.COURSES[kind]; if (!h) return K.say('🐴 말들이 아직 돌아오는 중입니다. 잠시 뒤에 오세요');
-    return S.buy(spot, 3, course.won, () => !me && ok() && waiting(h), () => saddle(h, kind, course));
+    return S.board(spot, 3, course.won, () => !me && ok() && waiting(h), () => saddle(h, kind, course));
   }
   function saddle(h, kind, course) {
     const m = h.m, gear = { is: 'horse', lean: 0 }, arg = { saddle: P.seat, lean: 0 }, r = { h, kind, ride: null, gone: false }; m.far = 0; m.top = 0;

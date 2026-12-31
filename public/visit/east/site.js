@@ -62,14 +62,25 @@ export function createSite(K, site) {
     async act(run) { if (S.busy || !S.on) return; const me = S.busy = {}; try { await run(() => !dead && S.on && S.busy === me); } catch (e) { console.warn('[visit]', K.place.id, e); } finally { if (S.busy === me) S.busy = null; } },
     // Lock the whole counter (including alternative prices) until the
     // ticket is issued or the ride starts. K.pay rechecks before debit.
-    buy(counter, radius, won, available, issue) {
+    board(counter, radius, won, available, start) {
+      return S.buy(counter, radius, won, available, start, true);
+    },
+    buy(counter, radius, won, available, issue, boarding = false) {
       return S.act(async live => {
         const current = visitor(K), day = S.day.n;
         const valid = () => live() && current() && K.onFoot() && S.day.n === day && counter &&
           Math.hypot(S.P.x - counter.x, S.P.z - counter.z) < radius && available();
         if (!valid()) return;
-        if (await K.pay(won, valid)) issue();
-        else if (valid()) K.say('💸 돈이 모자랍니다');
+        // Day passes can be used later. For immediate departures, a failed
+        // dismount must leave both the fare and the existing pass intact.
+        let blocked = false;
+        const ready = () => {
+          if (!valid()) return false;
+          if (boarding) blocked = !!S.ride || G().st.parkBike?.() === false;
+          return !blocked;
+        };
+        if (await K.pay(won, ready)) issue();
+        else if (!blocked && valid()) K.say('💸 돈이 모자랍니다');
       });
     },
     /** what a sight shows of itself to tests and the console, live */

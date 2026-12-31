@@ -60,7 +60,7 @@ export async function create(K) {
   const moved = o => { const p = G().st.pos; return hypot(p.x - o.x, p.z - o.z) > 80; };
   function go() {
     if (me) return; if (how() !== 'on') return about();
-    return S.buy(spot, 3, R.PRICE, () => !me && how() === 'on', launch);
+    return S.board(spot, 3, R.PRICE, () => !me && how() === 'on', launch);
   }
   function launch() {
     // pushed off from the head of the pontoon, the bow to where the water is open furthest, but never closer to the wind than a boat can sail

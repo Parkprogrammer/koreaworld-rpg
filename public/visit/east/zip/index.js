@@ -70,7 +70,7 @@ export async function create(K) {
     if (!line) refit();
     if (!ok()) return about();
     const current = visitor(K);
-    return S.buy(spot.top, 2.6, R.PRICE, () => {
+    return S.board(spot.top, 2.6, R.PRICE, () => {
       if (ride) return false;
       refit();
       return ok();

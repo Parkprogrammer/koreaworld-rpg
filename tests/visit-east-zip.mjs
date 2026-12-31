@@ -70,6 +70,13 @@ const real = document.createElement, made = []; document.createElement = () => {
     assert.ok(!w.P.rider && !w.G.st.seat);
     w.set(2026, 10, 10, 13).run(1);
   }
+  let parks = 0;
+  w.G.st.parkBike = () => { parks++; return false; };
+  await w.P.go();
+  assert.equal(parks, 1, 'try to dismount only at a valid departure');
+  assert.equal(w.won, 1e6, 'no zip line charge if parking the bicycle failed');
+  assert.ok(!w.P.rider && !w.G.st.seat);
+  delete w.G.st.parkBike;
   const { x, z } = w.P.spot.top;
   const walked = w.P.go();
   w.go(x + 2.7, z);

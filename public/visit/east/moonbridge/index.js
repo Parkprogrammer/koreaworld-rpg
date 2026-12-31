@@ -60,8 +60,8 @@ export function create(K) {
     for (let i = 0; i < art.n; i++) { const [hex, k] = R.ART[n][1]((i + .5) / art.n, (i % 4) / 3, i); art.col2.set(rgb(hex, k), i * 3); } art.touch('aCol', 'aCol2'); sound('jing', near * .3);
     if (S.far < 200) { seen++; if (seen === R.WORKS && S.once('art', 40)) K.say('🌙 여덟 작품을 모두 보았습니다'); else K.say('🌙 {n}/8 {name}', { n: n + 1, name: K.L(R.ART[n][0]) }); }
   }
-  function hire() { S.act(async live => {
-    if (!await K.pay(R.PRICE)) return K.say('가진 돈이 모자랍니다'); if (!live()) return; globalThis.__koopSfx?.cue?.('card_pay', .4); const b = mine = Object.assign(R.createBoat(dock.wx + sin(dock.yaw) * 3, dock.wz + cos(dock.yaw) * 3, dock.yaw), { left: R.HIRE }), look = new THREE.Vector3(); let warned = false;
+  function hire() { return S.board(dock, 4, R.PRICE, () => !mine && R.boatsOut(S.day) && !S.wind && !S.wet, () => {
+    globalThis.__koopSfx?.cue?.('card_pay', .4); const b = mine = Object.assign(R.createBoat(dock.wx + sin(dock.yaw) * 3, dock.wz + cos(dock.yaw) * 3, dock.yaw), { left: R.HIRE }), look = new THREE.Vector3(); let warned = false;
     const ride = startRide(S, { sit: BENCH, gear: { is: 'moonboat' }, arg: { poseRide: fitPassenger(a => S.ride?.act.arg === a) }, free: Infinity, leave(o) { mine = null; const [x, z] = far(dock.u + 1.5); o.x = x; o.z = z; S.P.set(x, S.ground(x, z), z); }, place(dt, o) {
       G().camera.getWorldDirection(look); const k = G().keys, slow = k?.has('KeyS') || k?.has('ArrowDown'); b.left -= dt; if (b.step(dt, Math.atan2(look.x, look.z), slow ? 0 : 1.5, free) === 'bump') { sound('slosh', .5); K.say('물이 얕거나 다리 기둥이 가깝습니다. 다른 쪽을 보세요'); }
       o.x = b.x - sin(b.yaw) * BACK; o.z = b.z - cos(b.yaw) * BACK; o.y = y0 + FLOOR + bob(S, 9); o.yaw = b.yaw; if (b.left < 25 && !warned) { warned = true; K.say('🌙 곧 돌려줄 시간입니다. 배가 나루로 돌아갑니다'); } return b.left > 0; } });

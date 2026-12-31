@@ -413,6 +413,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     st.bike = false;
   };
   const onWalk = (person, mv) => {
+    // The vehicle interaction can still call this delegate after parking
+    // or returning the bike. A fall keeps the pass bound until recovery.
+    if (st.parkBike !== parkBike) return;
     if (fallenBike) {
       const b = fallenBike, dt = st.bikeDt || 1/60, p = bikeM.position;
       b.time += dt;
@@ -433,8 +436,46 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const u = person.userData, s = sin(st.walkPhase * .5) * (mv ? .42 : 0);
     person.position.y += .12; u.la.rotation.x = u.ra.rotation.x = -1.05; u.ll.rotation.x = -.95 + s; u.rl.rotation.x = -.95 - s;
   };
-  const bikeOn = on => { fallenBike = null; if (bikeM) bikeM.rotation.z = 0; st.bike = on; st.onWalk = on ? onWalk : null; if (on) (bikeM ||= mkBike()).visible = true; else { leaveSaddle(); if (bikeM) bikeM.visible = false; } };
-  if (sv.bike) bikeOn(true);
+  // The rental belongs to the player. Only bind a rider while pedalling.
+  // A parked pass stores one timestamp, so reloading needs no ticking clock.
+  const bikeOn = on => {
+    fallenBike = null;
+    if (bikeM) bikeM.rotation.z = 0;
+    if (on) {
+      st.bike = true; st.onWalk = onWalk; st.parkBike = parkBike;
+      (bikeM ||= mkBike()).visible = true;
+    } else {
+      if (st.onWalk === onWalk) st.onWalk = null;
+      if (st.parkBike === parkBike) { st.bike = false; st.parkBike = null; }
+      leaveSaddle();
+      if (bikeM) bikeM.visible = false;
+    }
+  };
+  const bikeTime = () => X(0, (sv.bikeParked || Date.now()) - sv.bike) / 6e4;
+  const bikeExtra = minutes => X(0, ceil((minutes - 60) / 5)) * 200;
+  function setPass(start, paused, fee, what) {
+    const rental = { ...sv, bike: start };
+    if (paused) rental.bikeParked = paused;
+    else delete rental.bikeParked;
+    // Check that the new pass can be saved before charging the wallet.
+    if (!svJ(KEY, rental)) { toast('자전거 이용 상태를 저장할 수 없어요'); return false; }
+    if (fee && !pay(fee, what)) { save(); return false; }
+    sv.bike = start;
+    if (paused) sv.bikeParked = paused;
+    else delete sv.bikeParked;
+    bikeOn(!!start && !paused);
+    return true;
+  }
+  function parkBike() {
+    if (!sv.bike || sv.bikeParked) return true;
+    if (!setPass(sv.bike, X(sv.bike, Date.now()))) return false;
+    toast('🚲 이용 시간을 멈췄어요. 휴대폰 교통에서 다시 타세요.');
+    return true;
+  }
+  const canPedal = () => st.mode === 'walk' && st.onGround !== false && !st.seat && !st.airRide &&
+    !st.metro && !st.home?.active && !G.interact?.inside && !G.traffic?.riding && !trip && !regional?.riding && !st.swimP;
+  if (!Number.isSafeInteger(sv.bikeParked) || !sv.bike || sv.bikeParked < sv.bike) delete sv.bikeParked;
+  if (sv.bike && !sv.bikeParked) bikeOn(true);
 
   // 택시: 부르면 가장 가까운 길가로 실제로 달려온다. 걸어가 뒷문을 열고 타고(traffic-ext/called-taxi.js), 요금은 내릴 때 온 만큼 낸다.
   // 택시가 올 수 없는 곳(길 자료가 없는 섬 등)에서만 예전처럼 바로 옮겨 준다. 지역별 요금표와 심야할증(추정) 반영.
@@ -916,7 +957,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (token !== transitLoad) return;
       regional = createRegional({
         G, P, toXZ, safeTeleport, toast, sv, save, btn, row, note, card, m, arr, esc, nm, match, dist, dir, close,
-        busy: () => !!trip || !!sv.bike || !!st.metro || !!st.airRide, redraw: drawTransit,
+        busy: () => !!trip || !!(sv.bike && !sv.bikeParked) || !!st.metro || !!st.airRide, redraw: drawTransit,
         guide: s => { setNav(s); close(); }, taxi: () => go('taxi'),
         classic: () => { dropTransit(); drawTransit(); },
         release: dropTransit, json: transitData
@@ -1029,9 +1070,33 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const local = regionalBike(), en = window.__i18n?.on;
       if (!local && dockLoad) releaseDocks();
       const source = local ? regionalStations() : tp();
-      if (source === undefined) return wait;
       const title = local ? bikeTitle() : T.bike;
-      if (!source) return card(title, m(T.noData) + (local ? btn(en ? 'Retry' : '다시 시도', () => {
+      // The pass is local even if the dock list has not loaded.
+      const passCard = (dock, at) => {
+        if (!sv.bike) return '';
+        const start = sv.bike, paused = sv.bikeParked, minutes = bikeTime(), extra = bikeExtra(minutes);
+        const current = () => sv.bike === start && sv.bikeParked === paused;
+        return card(paused ? '🚲 자전거 이용 일시정지' : T.bikeUse,
+          arr(T.useTime, `<em>${F(minutes)}${T.min}</em>`) + (extra ? arr(T.over, won(extra)) : '')
+          + btn(paused ? '다시 타기' : '잠시 내리기', () => {
+            if (!current()) return refresh();
+            if (paused) {
+              if (!canPedal()) return toast('밖에서 걷고 있을 때 다시 탈 수 있어요');
+              // Keep elapsed riding time even when the device clock changed while parked.
+              if (setPass(Date.now() - (paused - start), 0)) toast('🚲 자전거를 다시 탔어요');
+            } else parkBike();
+            refresh();
+          }, paused ? 'g' : 'k')
+          + (dock === undefined ? '' : btn(at ? f('giveBack', { n: esc(dock.name) }) : T.giveFar, () => {
+            const total = bikeTime();
+            if (!current() || !dock || dd(dock) >= 30 || extra !== bikeExtra(total)) return refresh();
+            if (!setPass(0, 0, extra, T.over)) return;
+            cnt('bike'); msg(title, f('bikeBack', { n: dock.name, m: F(total), o: extra ? ', ' + T.over + ' ' + won(extra) : '' }));
+            toast(T.bikeBackT); refresh();
+          }, paused ? 'k' : 'g', !at)));
+      };
+      if (source === undefined) return passCard() + wait;
+      if (!source) return passCard() + card(title, m(T.noData) + (local ? btn(en ? 'Retry' : '다시 시도', () => {
         releaseDocks();
         refresh();
       }) : ''));
@@ -1043,20 +1108,11 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const info = local ? (en
         ? 'Stations from the Korean public bike register. Prices and availability are simulated.'
         : '전국자전거대여소표준데이터 기준 위치예요. 요금과 남은 자전거 수는 게임 설정이에요.') : T.bikeNote;
-      let top;
-      if (sv.bike) {
-        const mn = (Date.now() - sv.bike) / 6e4, over = X(0, ceil((mn - 60) / 5)) * 200;
-        top = card(T.bikeUse, arr(T.useTime, `<em>${F(mn)}${T.min}</em>`) + (over ? arr(T.over, won(over)) : '')
-          + btn(at ? f('giveBack', { n: esc(s0.name) }) : T.giveFar, () => {
-            if (!sv.bike || !s0 || dd(s0) >= 30) return refresh();
-            if (over && !pay(over, T.over)) return;
-            sv.bike = 0; save(); bikeOn(false); cnt('bike'); msg(title, f('bikeBack', { n: s0.name, m: F(mn), o: over ? ', ' + T.over + ' ' + won(over) : '' })); toast(T.bikeBackT); refresh();
-          }, 'g', !at));
-      } else top = card(pass, at ? m(f('atDock', { n: esc(s0.name) })) + btn(en ? 'Rent bike' : '자전거 대여', () => {
+      let top = sv.bike ? passCard(s0 ?? null, at) : card(pass, at ? m(f('atDock', { n: esc(s0.name) })) + btn(en ? 'Rent bike' : '자전거 대여', () => {
         if (sv.bike || dd(s0) >= 30) return refresh();
-        if (st.mode !== 'walk') return toast(T.walkOnly);
-        if (!pay(FA.bike, title)) return;
-        sv.bike = Date.now(); save(); bikeOn(true); toast(local ? (en ? '🚲 Bike rented' : '🚲 자전거를 빌렸어요') : T.bikeGo); refresh();
+        if (!canPedal()) return toast(T.walkOnly);
+        if (!setPass(Date.now(), 0, FA.bike, title)) return;
+        toast(local ? (en ? '🚲 Bike rented' : '🚲 자전거를 빌렸어요') : T.bikeGo); refresh();
       }, 'g') : m(T.rentFar));
       if (local && !ns.length) top += note(en ? 'No registered docks within 2 km.' : '2km 안에 등록된 대여소가 없어요.');
       if (local) top += btn(dockLoad.opening ? (en ? 'Loading' : '불러오는 중') :

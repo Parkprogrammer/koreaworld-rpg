@@ -63,9 +63,10 @@ export function makeKit({ THREE, scene, place }) {
       if (visit.signal.aborted) return false;
       const current = visitor(K);
       const q = await G().ensureQuests?.().catch(() => null);
-      if (!current() || valid && !valid()) return false;
-      if (!q?.addWon) return false;
-      return (q.stats?.().won ?? 0) >= won && q.addWon(-won) !== false;
+      if (!current() || !q?.addWon) return false;
+      const balance = q.stats?.()?.won ?? 0;
+      // A boarding check can park a rental. Only run it for a payable fare.
+      return balance >= won && (!valid || valid()) && q.addWon(-won) !== false;
     },
     async reward(xp, won = 0) {
       const current = visitor(K);
