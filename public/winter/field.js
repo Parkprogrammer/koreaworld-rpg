@@ -28,10 +28,13 @@ import { busDelays } from './bus-delays.js';
 import { rescue } from './snow-rescue.js';
 import { shelter } from './shelter.js';
 import { pavement } from './pavement.js';
+import { tyres } from './tyres.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
+  ctx.controls=new Map();
   const effects = [
+    tyres(ctx),
     pavement(ctx),
     shelter(ctx),
     rescue(ctx),
@@ -54,12 +57,17 @@ export function winterField(T,scene,g){
   ];
   function use(code){
     const a=g.st;
-    if(g.modalOpen||a.mode!=='walk'||!a.onGround||a.seat||a.bike||g.traffic?.riding)return;
+    if(g.modalOpen)return;
+    if(a.mode==='drive'){
+      if(!g.fleet?.isBoat&&!g.fleet?.isAircraft)ctx.controls.get(code)?.();
+      return;
+    }
+    if(a.mode!=='walk'||!a.onGround||a.seat||a.bike||g.traffic?.riding)return;
     if(code==='BracketRight')ctx.salt();
     if(code==='BracketLeft')ctx.throwSnow();
   }
   function action(e){
-    if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.defaultPrevented||g.modalOpen||g.st.mode!=='walk'||!g.st.onGround||g.st.seat||g.st.bike||g.traffic?.riding)return;
+    if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.defaultPrevented||g.modalOpen)return;
     if(e.target?.closest?.('input,textarea,select,[contenteditable]'))return;
     use(e.code);
   }
@@ -73,7 +81,7 @@ export function winterField(T,scene,g){
     state.mu=state.ice?.2:state.snow>.35?.4:state.wet>.3?.91:1;
     return state;
   }
-  return {get moist(){return !!ctx.moist;},use,get depth(){return ctx.cover;},sheltered:ctx.sheltered,at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
+  return {get moist(){return !!ctx.moist;},use,traction:s=>ctx.traction(s),get depth(){return ctx.cover;},sheltered:ctx.sheltered,at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
     contact(x,y,z,dx,dz,side,len){
       for(const e of effects)e.contact?.(x,y,z,dx,dz,side,len);
     },

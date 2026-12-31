@@ -6,5 +6,5 @@ const g={st,weather:{mode:'snow',liveData:{tempC:-5,windSpeedMs:0}},hour:12,stre
 const c={g,T,scene,p,time:0,cover:1,fall:1,burial:0,at:()=>({snow:1}),fx:{add(){}}};
 import {readFileSync} from 'node:fs';
 const s=readFileSync('public/app-ext/fleet.js','utf8');
-assert.match(s,/grip=surface\?\.mu\?\?gk/);assert.match(s,/I.mu=grip\*land.mu/);assert.match(s,/if\(gk>=.5\)c._gw=0/);
+assert.match(s,/grip=surface\?winter.traction\(surface\):gk/);assert.match(s,/I.mu=grip\*land.mu/);assert.match(s,/if\(gk>=.5\)c._gw=0/);
 console.log('PASS frost-warning');
