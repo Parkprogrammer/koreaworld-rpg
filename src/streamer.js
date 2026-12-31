@@ -136,6 +136,7 @@ export function chunkTask(manifest, region, tx, tz, job, source=job.buffer) {
   job.caps = region?.roofCaps?.get(source);
   job.shops = region?.shopFronts?.get(source); // public/app-ext/region-shops.js
   job.walls = region?.north?.walls(tx,tz);
+  if (job.walls && job.lod==='near') job.cart=region.north.cartRoads?.(tx,tz);
   // One field for the structures handed over with a chunk: a rail truss in the north, else the tunnels under this
   // chunk (public/structs/korea-tunnels.js). The two never share one.
   const bores = region?.boresOf?.(tx,tz), decks = region?.decksOf?.(tx,tz), walks = region?.walksOf?.(tx,tz,job.lod === 'near'); // public/structs/deck-survey, footways
@@ -1062,7 +1063,7 @@ export function makeGeo(pk) {
   if (pk.bs) g.boundingSphere = mkBs(pk.bs); else g.computeBoundingSphere();
   return g;
 }
-const pkBytes = p => p ? SH.ui.stS.ak.reduce((s, k) => s + (p[k]?.byteLength || 0), 0) : 0;
+const pkBytes = p => p ? SH.ui.stS.ak.reduce((s, k) => s + (p[k]?.byteLength || 0), p.verge?.byteLength || 0) : 0;
 const upBytes = b => !b || b.empty ? 0 : b.pos ? pkBytes(b) : SH.ui.stS.pk.reduce((s, k) => s + pkBytes(b[k]), (b.trees0Mats?.byteLength || 0) + (b.trees1Mats?.byteLength || 0));
 function collectDisp(root, out) {
   root.traverse(o => {
@@ -2331,7 +2332,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     return result;
   };
-  const ROAD_PACK = [...TILE, 'packed'];
+  const ROAD_PACK = [...TILE, 'packed', 'verge'];
   const shellFree = g => {
     for (const h of g.userData.shell || []) h.p ? detachTrees(h) : shell.free(h);
     const was = g.userData.roadWas; // after this call the tile's shapes are disposed: then nothing reads the road arrays it replaced
@@ -2963,7 +2964,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
 
   // A queued job keeps its iterator and token until its replacement is ready.
   // A tile that was left before it was drawn: a fast flight throws away one in four.
-  const dropBuilt = b => { for (const k of ['wall', 'det', 'glass', 'shop', 'road']) drop(b?.[k], [...TILE, 'packed']); };
+  const dropBuilt = b => { for (const k of ['wall', 'det', 'glass', 'shop', 'road']) drop(b?.[k], ROAD_PACK); };
   const dropCommit = it => {
     if (it.ready) { const v = it.ready.value; if (it.t) v && shell.free(v); else { shellFree(v); defDisp(v, false); } it.ready = null; }
     else it.prep?.return();
