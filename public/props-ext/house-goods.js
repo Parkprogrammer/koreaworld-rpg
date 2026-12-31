@@ -193,7 +193,7 @@ export function createHouseGoods(scene, { stairs, blocked }) {
   return {
     stats: Object.assign(stats, { clear() { known.clear(); poles.clear(); } }),
     // things change place when gates, entrances or poles arrive
-    get version() { return count(); },
+    get version() { return count() + ',' + (scene.userData.bagSetout?.version ?? ''); },
     // put(part, tint, x, y, z, yaw, scale); taken(x, z) true where something else stands; end: when to stop laying out new houses
     // returns false when houses are left for the next turn
     place({ coll, px, pz, h, dayNo, gu, low, shops, segs, taken, put, end }) {
@@ -206,6 +206,9 @@ export function createHouseGoods(scene, { stairs, blocked }) {
       doors = entrances(px, pz, RR + 30); stats.doors = performance.now() - t0; const laid = stats.laid;
       let done = true, houses = 0, things = 0;
       const night = nightOf(dayNo, h), free = (x, z, nx, nz, deep) => { for (let d = deep + .4; d <= deep + CLEAR; d += .45) if (blocked(coll, x + nx * d, z + nz * d, .12, H(x, z) + .1)) return false; return true; };
+      const setout = scene.userData.bagSetout;
+      const outside = list => !setout ? list : list.filter(q => q[0] !== GOODS.bag ||
+        taken(q[2], q[4]) || !setout.home(q, doors));
       const at = (sg, sh) => (part, x, z, nx, nz, deep) => {
         if (onNursery(x, z, .3)) return null;
         const [half] = SIZE[part], [d, c] = laneAt(sg, x + nx * deep, z + nz * deep);
@@ -266,7 +269,7 @@ export function createHouseGoods(scene, { stairs, blocked }) {
         }
         if (!q.eve) continue;
         houses++; show(q.day);
-        if (q.eve.length && isOut(houseTimes(gu, night, seed, q.big, q.block), h)) show(q.eve);
+        if (q.eve.length && isOut(houseTimes(gu, night, seed, q.big, q.block), h)) show(outside(q.eve));
       }
       for (const p of G().streetPoles?.items || []) {
         if (hypot(p.x - px, p.z - pz) > RR) continue;
@@ -291,7 +294,7 @@ export function createHouseGoods(scene, { stairs, blocked }) {
           }
           q.sig = sig; poles.set(seed, q); stats.laid++;
         }
-        if (q.length && isOut(houseTimes(gu, night, seed, true, floor(p.x / 120) * 4099 + floor(p.z / 120)), h)) show(q);
+        if (q.length && isOut(houseTimes(gu, night, seed, true, floor(p.x / 120) * 4099 + floor(p.z / 120)), h)) show(outside(q));
       }
       curb?.setHomes(bags);
       stats.houses = houses; stats.things = things; stats.ms = max(stats.ms, performance.now() - t0);
