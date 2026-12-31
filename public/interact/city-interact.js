@@ -1015,6 +1015,7 @@ export async function createCityInteract(g) {
     panel.classList.add('ci-song-list');
   }
   function singGame(S = pick(J.songs)) {
+    const singer = g.npc?.()?.life;
     const BEAT = S.beat, notes = []; let tt = 2;
     S.notes.forEach(([m, b], i) => { notes.push({ t: tt, m, f: 440 * 2 ** ((m - 69) / 12), s: S.lyr.split(' ')[i] || '', hit: 0 }); tt += b * BEAT; });
     const END = tt + 1.2, wrap = el('div', 'ci-game ci-kara', null, D.body), cv = el('canvas', null, null, wrap), hud = el('div', 'ci-game-hud', '', wrap);
@@ -1048,7 +1049,11 @@ export async function createCityInteract(g) {
       if (sc >= 90) song(); else sfx('pay');
       timer = setTimeout(() => { clear(); g.toast(fmt(T.song, { s: sc })); if (karaLeft) songMenu(); }, 3000); }
     const loop = () => {
-      const now = (performance.now() - t0) / 1000; if (now >= END) return end();
+      const now = (performance.now() - t0) / 1000;
+      if (now >= END) {
+        if (pts && singer && singer === g.npc?.()?.life) globalThis.__game?.life?.sang?.();
+        return end();
+      }
       if (resized || !observer) {
         const w = cv.clientWidth, h = cv.clientHeight;
         if (w > 0 && h > 0) {
@@ -1979,15 +1984,37 @@ export async function createCityInteract(g) {
   // 관광지에서 할 수 있는 일과 구조물 (public/sites): 가까이 가면 그곳 파일만 받는다
   let sites = null;
   import('../sites/index.js').then(m => { sites = m.createSites(g, { register: p => providers.push(p), pay, show, sfx, hour: hourNow }); if (window.__game) window.__game.sites = sites; }).catch(e => console.warn('[sites]', e));
+  // The activity app and wishes use the same first matching sign rule and menu.
+  function activityShop(kind) {
+    const key = kind === 'bowl' ? 'sport' : kind, rule = shopRe.find(r => r[0] === key);
+    return rule?.[1] && (name => rule[1].test(name) && shopRe.find(r => !r[1] || r[1].test(name)) === rule &&
+      subKind(key, J, name) === kind);
+  }
+  // A wish looks farther than a door prompt, and only when the player asks.
+  // Compare each entrance with its own ground and keep the sign's opening hours.
+  function findOpenShop(kind) {
+    const accepts = activityShop(kind);
+    if (!accepts || shopLimit(kind)) return;
+    let nearest;
+    function check(signs) {
+      for (const s of signs) {
+        const [x, z, y, name] = s, dx = x - st.pos.x, dz = z - st.pos.z;
+        if (dx * dx + dz * dz > 800 * 800 || !accepts(name)) continue;
+        const d = hypot(dx, dz);
+        if (nearest && nearest.d <= d || Math.abs((s.entryY ?? y) - g.heightAt(x, z)) > 7) continue;
+        if (isOpen(kind, { name, x: s.pinX ?? x, z: s.pinZ ?? z })) nearest = { name, x, z, d };
+      }
+    }
+    for (const group of g.streamer?.root?.children || []) for (const mesh of group.children) {
+      if (mesh.userData?.signInfo) check(mesh.userData.signInfo);
+    }
+    if (globalThis.__floorSigns?.shops) check(globalThis.__floorSigns.shops);
+    return nearest;
+  }
   return {
     metroQuote, metroRun, metroEnter, metroExit, railTell, busQuote, busEnter, metroHour:hourNow,
     register: p => providers.push(p), show,
-    // The activities app must agree with the first matching sign rule and the actual menu.
-    activityShop(kind) {
-      const key = kind === 'bowl' ? 'sport' : kind, rule = shopRe.find(r => r[0] === key);
-      return rule && (name => rule[1].test(name) && shopRe.find(r => !r[1] || r[1].test(name)) === rule &&
-        subKind(key, J, name) === kind);
-    },
+    activityShop, findOpenShop,
     mealStops(x,z) {
       const out = [];
       shopNear(x,z,out,false,true);

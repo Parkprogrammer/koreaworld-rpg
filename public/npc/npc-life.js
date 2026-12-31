@@ -11,7 +11,7 @@ import { baseHeight, heightScale } from '../avatar/look.js';
 import { logSpend } from '../lib/spend-log.js';
 import { gameDay } from '../lib/game-day.js';
 import { createCountyLife } from './county-life.js';
-import { nextAtHome, homeDoor } from '../home/homebody.js';
+import { nextAtHome, homeDoor, familiarAtHome } from '../home/homebody.js';
 const { atan2, hypot, PI, round, max, min, sin, cos, random } = Math;
 const D = globalThis.document, MV = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space'];
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
@@ -434,7 +434,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     if (task !== me) return;
     me.chat?.release(); cancelOrder(me); st.lifeChat = false; WL.failed(me.q); task = null; decT = 1;
   }
-  const fire = (fx, d = {}) => fx && dispatchEvent(new CustomEvent('koop:act', { detail: { fx, ...d } }));
+  const fire = (fx, d = {}) => fx && dispatchEvent(new CustomEvent('koop:act', { detail: { fx, ...d, routine:true } }));
   // 걷기 산책 점: 지금 자리에서 r1..r2 m, 앞쪽으로 치우치게 (같은 곳을 맴돌지 않게)
   const strollPt = (cx, cz, r1, r2) => { const a = (task?.ya ?? random() * PI * 2) + (random() - .5) * 1.4, r = r1 + random() * (r2 - r1); if (task) task.ya = a; return { x: cx + sin(a) * r, z: cz + cos(a) * r }; };
   // 지하철: 가까운 역 출구 (subway-stations.json exits)
@@ -600,7 +600,11 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     if (c.b[3] !== 'home' && !homeFx) { clearTask(); H.exit(); return; }
     if (!homeFx && q && !q.do.home && !q.do.stay) { clearTask(); H.exit(); return; } // 배고픔, 약속처럼 나갈 일이 생겼다
     const can = H.uses(), fx = homeFx || q?.do.home && q.do.fx, bath = fx === 'wash' && ['shower', 'bath', 'wash'].find(k => can.has(k));
-    const next = bath ? { k: bath, s: 15 } : nextAtHome({ sleeping: c.sleeping, b: c.b, h: c.h, age: c.n.age }, can, me.k) || { k: 'rest', s: 60 };
+    const memory = !fx && !H.room?.visit && g.life?.state?.afterWish;
+    const day = memory?.[7] === 3 && gameDay();
+    const habit = day && me.tried !== day && familiarAtHome(memory,day,c,can,me.k);
+    if (habit) me.tried = day; // one attempt per stay, even if someone else is using that spot
+    const next = bath ? { k: bath, s: 15 } : habit || nextAtHome({ sleeping: c.sleeping, b: c.b, h: c.h, age: c.n.age }, can, me.k) || { k: 'rest', s: 60 };
     homeFx = null; me.did = fx;
     const job = roomJob = {}; me.busy = 1;
     if (fx) say(me.say = L(W2.at[fx] || W2.at.heal));
