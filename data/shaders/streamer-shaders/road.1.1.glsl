@@ -590,6 +590,21 @@ if(uSnowAge<0.){
   float near=1.-S(.006,.022,rdFw);
   depth+=grit*.34;
   rdSn=S(.22+.05*near,.46-.05*near,depth)*S(0.,.06,uSnow*rdSn);
+  // Each shovel leaves a damp strip and a broken ridge of loose snow on its sides.
+  if(isWalk>.5 && uSweep[1].z+uSweep[3].z+uSweep[5].z>0.){
+    for(int i=0;i<3;i++){
+      vec4 path=uSweep[2*i], passData=uSweep[2*i+1];
+      vec2 delta=vR01L.xz-(path.xy-uR01O.xz);
+      float along=dot(delta,path.zw), across=abs(dot(delta,vec2(path.w,-path.z)));
+      if(passData.z>0. && along>=0. && along<=passData.z && abs(vR01W.y-passData.w)<1.5){
+        float edge=across+.09*(crumb-.5)+.06*(lump-.5);
+        float cleared=1.-S(passData.x-.07,passData.x+.07,along);
+        cleared=mix(passData.y,1.,cleared);
+        rdSn=mix(rdSn,max(rdSn,uSnow),cleared*S(.4,.5,edge)*(1.-S(.54,.69,edge)));
+        rdSn*=1.-cleared*(1.-S(.35,.45,edge));
+      }
+    }
+  }
   // Covered paint gives way to the snow on the asphalt below it, so both show the same tracks.
   // Its own rim breaks into grains, so no line of paint ends as if cut. Too far for grains, only paint swept bare stays.
   if(isWalk<.5 && (rdAsp>=.65 || paint)){
