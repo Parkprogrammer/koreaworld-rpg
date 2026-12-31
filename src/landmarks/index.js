@@ -11,7 +11,7 @@ import { warmObj, registerCutaway } from '../zero-hitch.js';
 import { approachHeight, hasFixedGround } from './ground-reference.js';
 import { glowName, prepareGlow, skylineGain } from './glow.js';
 import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
-import { ballparks as parks, SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, GOCHEOK_DOME_FOOTPRINT, GOCHEOK_DOME_PLINTH_SCALE, LANDMARK_DEM_Y } from '../districts.js';
+import { ballparks, SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, GOCHEOK_DOME_FOOTPRINT, GOCHEOK_DOME_PLINTH_SCALE, LANDMARK_DEM_Y } from '../districts.js';
 
 const LM = await fetch('data/landmarks-meta.json').then(r => {
   if (!r.ok) throw new Error('landmarks-meta.json HTTP ' + r.status);
@@ -1242,7 +1242,7 @@ export function* landmarkSteps({
     },
   };
   let nMade = 0;
-  for (const meta of withParks(SEOUL_TOP15_META,parks,heroes,toX,toZ)) {
+  for (const meta of withParks(SEOUL_TOP15_META,ballparks(),heroes,toX,toZ)) {
     if (!(++nMade & 7)) yield;
     const loadRegion = heroRegionFor(meta.id);
     if (!loadRegion && !meta.glb && !meta.park) continue;
