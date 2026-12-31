@@ -55,6 +55,22 @@ for (const {id} of provinces) for (const deck of ['packs','extra']) {
   assert.equal(JSON.stringify(rows),before);
 }
 assert.ok(stats.paid >= 30 && stats.free >= 55 && stats.descriptive >= 84);
+// A descriptive museum cannot be identified by the visiting museum's
+// generic ticket prices. Exercise the combined pack used in the UI.
+const combined = ['packs', 'extra'].flatMap(deck => JSON.parse(readFileSync(new URL(deck + '/gw.json', base))));
+const host = combined.find(r => r[1] === 'museum');
+const guests = combined.filter(r => r[1] === 'museum' && r !== host);
+for (const v of [0, .2, .6, .999]) {
+  const en = exercise(host, combined, true, v)[0], ko = exercise(host, combined, false, v)[0];
+  const guest = guests.find(r => en.question.includes('one guest, ' + r[3] + '.'));
+  assert.ok(guest && ko.question.includes(guest[2]));
+  assert.doesNotMatch(guest[5], /free admission|fees of/);
+  const match = en.question.includes(host[5]) ? host : guest;
+  assert.equal(match[3], en.correct);
+  assert.equal(match[2], ko.correct);
+  assert.ok(en.question.includes(match[5]) && ko.question.includes(match[4]));
+}
+assert.equal(exercise(host, guests.filter(r => /free admission|fees of/.test(r[5])), true, 0).length, 3);
 const item = ['town','museum','박물관','Museum','전시','Exhibition','15017323','id'];
 assert.equal(exercise(item,[],true,0).length,3);
 for (const other of [item,[...item]]) assert.equal(exercise(item,[other],true,0).length,3);

@@ -3,9 +3,11 @@
 import { ROUTES } from '../../tour-data.js';
 import { int } from './kit.js';
 
+// Tour codes combine gardens, parks and protected trees under g, and
+// include observatories and exhibition halls alongside museums under a.
 const kind = {
-  m: 'market', h: 'heritage stop', g: 'park', a: 'museum or gallery',
-  b: 'library', l: 'landmark', tree: 'tree', tomb: 'burial site',
+  m: 'market', h: 'heritage stop', g: 'green space', a: 'cultural venue',
+  b: 'library', l: 'landmark', tree: 'tree site', tomb: 'burial site',
   v: 'viewpoint', p: 'photo stop', f: 'food stop',
 };
 

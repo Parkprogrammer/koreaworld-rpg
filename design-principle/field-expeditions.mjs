@@ -18,6 +18,13 @@ export async function run({page, side, url, capture}) {
   await capture('journal', 'dialog');
   if (after) {
     await choose('강원');
+    await choose('직접 코스 짜기');
+    await page.getByRole('searchbox').fill('영월 지도');
+    await page.getByRole('button', {name: /영월군 \/ 지도 읽기/}).click();
+  }
+  await capture('planner', 'dialog');
+  if (after) {
+    await choose('‹ 권역으로');
     await choose('지역 도전장');
   }
   await capture('challenges', 'dialog');

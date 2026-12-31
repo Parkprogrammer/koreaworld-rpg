@@ -24,7 +24,7 @@ export function build({cityId, en, random}) {
       : `${label}, ${date} 한국 시각의 맑은 하늘 모형이에요. 태양 중심이 0°에 ${clock(horizon)}, -6°에 ${clock(civil)}, -12°에 ${clock(nautical)} 도달해요. 게임의 -6° 기준을 처음 충족하는 시각은 언제일까요?`,
     clock(civil), [clock(horizon), clock(nautical)], en
       ? `Civil twilight ends at -6°. The first qualifying minute is ${clock(civil)} in this model.`
-      : `태양 중심이 -6°에 도달할 때 시민박명이 끝나요. 모형에서 처음 조건을 만족하는 분은 ${clock(civil)}예요.`),
+      : `태양 중심이 -6°에 도달할 때 시민박명이 끝나요. 모형에서 처음 조건을 만족하는 시각은 ${clock(civil)}입니다.`),
     count(en
       ? `Wait for a darker sky. From -6° at ${clock(civil)} to -12° at ${clock(nautical)}, how many more minutes pass?`
       : `더 어두워질 때까지 기다려요. -6°인 ${clock(civil)}부터 -12°인 ${clock(nautical)}까지 몇 분 더 걸릴까요?`,
@@ -35,13 +35,13 @@ export function build({cityId, en, random}) {
       ? `Practice slots start at ${clock(start - interval)} and repeat every ${interval} minutes. You need the Sun at or below -12° from ${clock(nautical)}. Which is the earliest usable slot?`
       : `가상 관측 회차는 ${clock(start - interval)}부터 ${interval}분 간격이에요. -12° 이하가 되는 ${clock(nautical)} 이후 가장 이른 회차는 언제일까요?`,
     clock(start), [clock(start - interval), clock(start + interval)], en
-      ? `The first slot is too early. Wait ${delay} minutes past the threshold to start at ${clock(start)}.`
+      ? `The first slot is too early. Wait ${delay} min past the threshold to start at ${clock(start)}.`
       : `첫 회차는 너무 일러요. 기준 시각에서 ${delay}분 기다리면 ${clock(start)}에 시작해요.`),
     count(en
-      ? `From ${clock(start)} until ${clock(stop)}, take ${duration} minutes per observation with ${pause} minutes between observations only. How many can you finish?`
+      ? `From ${clock(start)} until ${clock(stop)}, take ${duration} minutes per observation with ${pause} min between observations only. How many can you finish?`
       : `${clock(start)}부터 ${clock(stop)}까지 한 번에 ${duration}분씩 관측해요. 관측 사이에만 ${pause}분씩 쉬면 최대 몇 번 마칠 수 있을까요?`,
     runs, [runs - 1, runs + 1], en
-      ? `${runs} observations and ${runs - 1} breaks take ${minutes} minutes. Only ${margin} minutes remain.`
+      ? `${runs} observations and ${runs - 1} ${runs === 2 ? 'break' : 'breaks'} take ${minutes} min, leaving ${margin} min to spare.`
       : `관측 ${runs}번과 휴식 ${runs - 1}번에 ${minutes}분이 걸려요. 남는 시간은 ${margin}분뿐이에요.`),
   ];
 }

@@ -33,10 +33,10 @@ function inspect(build, rows, cityId, seed) {
   return {ko, en};
 }
 
-function checkHarvest(towns, {ko, en}) {
+function checkHarvest(towns, city, {ko, en}) {
   const [season, pickup, packing, transport] = en;
-  const id = towns.find(t => ko[0].question.startsWith(townName(t) + ' 노점'));
-  assert.ok(id && season.question.startsWith(townName(id, true) + ' stand'));
+  const id = towns.find(t => ko[0].question.startsWith('수령지 ' + townName(city) + ' / 공급지 ' + townName(t) + '\n'));
+  assert.ok(id && season.question.startsWith('Host ' + townName(city, true) + ' / Supplier ' + townName(id, true) + '\n'));
   const [sido, county] = id.split(' '), region = {sido, county};
   const local = cropsOf(region);
   const crop = local.find(key => ko[0].question.includes(' ' + CROPS[key].name + ' 판매'));
@@ -77,10 +77,10 @@ function checkHarvest(towns, {ko, en}) {
   assert.equal(Number(transport.correct), loads);
 }
 
-function checkCanteen(towns, {ko, en}) {
+function checkCanteen(towns, city, {ko, en}) {
   const [receipt, kitchen, next, till] = en;
-  const id = towns.find(t => ko[0].question.startsWith(townName(t) + ' 장터'));
-  assert.ok(id && receipt.question.startsWith(townName(id, true) + ' market'));
+  const id = towns.find(t => ko[0].question.startsWith('모의 식당은 ' + townName(city) + '에서 열어요. ' + townName(t) + ' 장터'));
+  assert.ok(id && receipt.question.startsWith('Host ' + townName(city, true) + ' / Estimated market menu from ' + townName(id, true) + '.'));
   const [, a, b] = /A (\S+) [\d,]+원 \/ B (\S+) /.exec(ko[0].question);
   const [x, y, bowls, total] = values(receipt.question);
   const menu = MENUS[id];
@@ -125,8 +125,8 @@ for (const {id} of provinces) {
     hosts++;
     for (let n = 1; n <= 16; n++) {
       const seed = n * 7549;
-      checkHarvest(towns, inspect(harvest, rows, city, seed));
-      checkCanteen(towns, inspect(canteen, rows, city, seed));
+      checkHarvest(towns, city, inspect(harvest, rows, city, seed));
+      checkCanteen(towns, city, inspect(canteen, rows, city, seed));
     }
   }
 }

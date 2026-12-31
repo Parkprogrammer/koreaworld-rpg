@@ -15,16 +15,19 @@ function admission(ko, english) {
 }
 
 function guide(row, rows, en, random) {
+  // The guest exhibit is also a descriptive record. A generic fee
+  // schedule cannot identify a museum. The host record lets the visitor
+  // match either of the two tracks even without knowing the guest site.
   const other = rows.filter(r => Array.isArray(r) && r.length === 8 && r.slice(2,6).every(v => typeof v === "string" && v.trim()) && r[1] === 'museum' && r[6] === row[6] &&
-    r[2] !== row[2] && r[3] !== row[3] && r[4] !== row[4] && r[5] !== row[5]);
+    admission(r[4], r[5]) === null && r[2] !== row[2] && r[3] !== row[3] && r[4] !== row[4] && r[5] !== row[5]);
   if (!other.length) return;
   const sibling = other[int(0, other.length - 1, random)];
   const which = int(0,1,random);
   const [first, second] = which ? [row, sibling] : [sibling, row];
   const silent = en ? 'Neither entry' : '두 곳 모두 아님';
   return step(en
-    ? `Pair the audio guide with the correct register entry. Which museum does this note describe? “${first[5]}”`
-    : `두 곳의 음성 안내를 준비해요. 자료에서 이 설명이 붙은 곳은 어디일까요? “${first[4]}”`,
+    ? `The audio guide covers this museum and one guest, ${sibling[3]}. Compare the local record. Which museum supplied this note? “${first[5]}”`
+    : `이곳과 초청 전시관 한 곳(${sibling[2]})의 음성 안내를 준비해요. 지역 자료와 대조하면 어느 곳의 설명일까요? “${first[4]}”`,
     first[en ? 3 : 2], [second[en ? 3 : 2], silent],
     en ? `The note belongs to ${first[3]}. The other record says: ${second[5]}`
       : `이 설명은 ${first[2]}의 자료예요. 다른 곳의 설명은 다음과 같아요. ${second[4]}`);

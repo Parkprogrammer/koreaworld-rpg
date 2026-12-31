@@ -34,6 +34,8 @@ for (const [cityId] of ROUTES) {
       assert.equal(new Set([card.correct, ...card.wrong]).size, 3);
       assert.doesNotMatch(card.question + card.why, /[가-힣]|undefined|NaN/);
     }
+    assert.doesNotMatch(JSON.stringify(cards), /\b1 (minutes|breaks)\b/);
+    if (x === 0) assert.match(cards[3].why, /2 observations and 1 break /);
     assert.equal(cards[0].correct, clock(civil));
     assert.equal(Number(cards[1].correct), nautical - civil);
     const [start, stop] = cards[3].question.match(/\d\d:\d\d/g)

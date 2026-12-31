@@ -3,6 +3,10 @@ import { ROUTES } from '../public/journey/tour-data.js';
 import { survey } from '../public/journey/local-quiz/expedition/survey.js';
 import { build } from '../public/journey/local-quiz/expedition/map.js';
 
+// Check actual stops whose tour codes also cover other types of places.
+assert.equal(survey("전남 신안군", true, () => 0).points[0].label, "A green space");
+assert.equal(survey("강원 영월군", true, () => .9).points[0].label, "A cultural venue");
+
 const bearings = ['north', 'east', 'south', 'west'];
 const arrows = ['up', 'right', 'down', 'left'];
 const turns = new Set();

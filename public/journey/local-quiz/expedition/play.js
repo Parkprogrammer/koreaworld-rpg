@@ -3,7 +3,7 @@ import {townName} from '../towns.js';
 // A review visits just the missed steps. Retain the route, distractor
 // positions, explanations and score from the first pass.
 export function playTrip({screen, session, log, meta, ui, indexPage, overview, subject, reminder, now}) {
-  const {note, el, en, button, signal} = ui;
+  const {note, el, en, button} = ui;
   const t = (ko, english) => en ? english : ko;
   const back = t('‹ 탐방 수첩', '‹ Expedition journal');
   const stopName = stop => stop.row ? stop.row[en ? 3 : 2] : subject(stop.kind);
@@ -12,11 +12,16 @@ export function playTrip({screen, session, log, meta, ui, indexPage, overview, s
     const item = session.current();
     if (!item) return results();
     const {stop, card, phase, selected, index, total} = item;
-    const heading = (phase === 'review' ? t('오답 복습', 'Review') : townName(stop.cityId, en)) +
+    const heading = (phase === 'review' ? t('오답 복습', 'Review') + ' / ' + townName(stop.cityId, en) : townName(stop.cityId, en)) +
       ' / ' + (index + 1) + ' / ' + total;
     const {act} = screen(heading);
     el('strong', stopName(stop), 'display:block;color:#a2edc8;font-size:16px');
     el('p', card.question, 'font-size:17px;white-space:pre-line;margin:10px 0');
+    if (stop.row) {
+      const source = el('details', '', 'margin:8px 0');
+      el('summary', t('지역 자료 보기', 'View local record'), 'line-height:44px;cursor:pointer', source);
+      el('p', stop.row[en ? 5 : 4], '', source);
+    }
     if (selected === undefined) {
       card.options.forEach((text, i) => act(text, () => {
         if (!session.answer(i)) return;
@@ -29,11 +34,6 @@ export function playTrip({screen, session, log, meta, ui, indexPage, overview, s
         'display:block;font-size:18px;color:#a2edc8');
       if (!correct) note(t('내 답', 'Your answer') + ' / ' + card.options[selected]);
       note(card.why);
-      if (stop.row && item.step === stop.cards.length - 1) {
-        const source = el('details', '', 'margin:8px 0');
-        el('summary', t('지역 자료 보기', 'View local record'), 'line-height:44px;cursor:pointer', source);
-        el('p', stop.row[en ? 5 : 4], '', source);
-      }
       const last = index === total - 1;
       act(last ? t('결과 보기', 'Results') : t('다음 과제', 'Next task'), () => {
         if (!session.advance()) return;
@@ -54,7 +54,7 @@ export function playTrip({screen, session, log, meta, ui, indexPage, overview, s
     const caption = score.phase === 'review' ? t('첫 시도', 'First attempt') : t('맞힌 문제', 'Correct');
     note(caption + '  ' + score.correct + ' / ' + score.total);
     for (const item of score.visits) {
-      note(stopName(item.stop) + '  ' + item.correct + ' / ' + item.stop.cards.length);
+      note(townName(item.stop.cityId, en) + ' / ' + stopName(item.stop) + '  ' + item.correct + ' / ' + item.stop.cards.length);
     }
     reminder();
     if (score.missed) {
@@ -72,7 +72,9 @@ export function playTrip({screen, session, log, meta, ui, indexPage, overview, s
         status.setAttribute('role', 'status');
         try {
           const {showPlaces} = await import('../places.js');
-          if (view.active()) await showPlaces({id: meta.region, round, en, signal, active: view.active, status, button});
+          if (view.active()) await showPlaces({
+            id: meta.region, round, en, signal: view.signal, active: view.active, status, button,
+          });
         } catch {
           if (view.active()) status.textContent = t('지도 위치를 불러오지 못했어요.', 'Could not load map locations.');
         }

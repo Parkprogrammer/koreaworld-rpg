@@ -42,14 +42,15 @@ export function build(context) {
   if (!id) return [];
   const [low, x, high, y] = pick(pairings(id), random);
   const town = townName(id, en);
+  const host = townName(context.cityId, en);
   const say = (ko, english) => en ? english : ko;
   const a = say(low, names[low]), b = say(high, names[high]);
   const money = n => say(`${fmt(n)}원`, `₩${fmt(n)}`);
   const qtyA = int(4, 10, random), qtyB = int(4, 10, random);
   const bowls = qtyA + qtyB, total = qtyA * x + qtyB * y;
   const receipt = step(
-    say(`${town} 장터 모의 식당의 추정 메뉴예요.\nA ${a} ${money(x)} / B ${b} ${money(y)}\n${bowls}그릇이 ${money(total)}이면 B는 몇 그릇일까요?`,
-        `${town} market simulation, estimated menu.\nA ${a} ${money(x)} / B ${b} ${money(y)}\nFor ${bowls} bowls totaling ${money(total)}, how many are B?`),
+    say(`모의 식당은 ${host}에서 열어요. ${town} 장터의 추정 메뉴를 써요.\nA ${a} ${money(x)} / B ${b} ${money(y)}\n${bowls}그릇이 ${money(total)}이면 B는 몇 그릇일까요?`,
+        `Host ${host} / Estimated market menu from ${town}.\nA ${a} ${money(x)} / B ${b} ${money(y)}\nFor ${bowls} bowls totaling ${money(total)}, how many are B?`),
     String(qtyB), [String(qtyB - 1), String(qtyB + 1)],
     say(`모두 A라면 ${money(bowls * x)}이에요. 차액 ${money(total - bowls * x)}을 한 그릇당 차이 ${money(y - x)}으로 나눠요.`,
         `All A would cost ${money(bowls * x)}. Divide the extra ${money(total - bowls * x)} by ${money(y - x)} per swap.`));

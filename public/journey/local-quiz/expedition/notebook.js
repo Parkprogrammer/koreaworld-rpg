@@ -4,7 +4,8 @@ import {chapters} from './chapters.js';
 import {dayInKorea, indexPlaces, plan, prepare, restoreStops, subjects} from './itinerary.js';
 import {startSession} from './session.js';
 import {journal, stats} from './journal.js';
-import {missions, progress, assignment, retryRoute, mastered} from './campaign.js';
+import {missions, progress, assignment, retryRoute} from './campaign.js';
+import {createPlanner, editTrip} from './planner.js';
 import {playTrip} from './play.js';
 
 function deviceStorage() {
@@ -33,15 +34,23 @@ export function openExpedition(ui, storage = deviceStorage()) {
   };
   const now = () => Date.now();
   let serial = 0;
+  // The notebook can outlive many region and map views. Keep one close
+  // listener and cancel work owned by the screen being replaced.
+  let currentView;
+  signal.addEventListener('abort', () => currentView?.abort(), {once:true});
   function screen(title) {
+    currentView?.abort();
+    currentView = new AbortController();
+    if (signal.aborted) currentView.abort();
+    const viewSignal = currentView.signal;
     const token = reset();
     const heading = el('h2', title, 'margin:12px 0;font-size:20px;line-height:1.4');
     heading.tabIndex = -1;
     heading.focus({preventScroll:true});
-    const active = () => valid(token) && !signal.aborted;
+    const active = () => valid(token) && !viewSignal.aborted;
     const act = (label, fn, primary = false, parent = body) =>
       button(label, () => { if (active()) return fn(); }, parent, primary);
-    return {active, act};
+    return {active, act, signal: viewSignal};
   }
   const back = t('‹ 탐방 수첩', '‹ Expedition journal');
   const offline = t('이 창을 닫으면 새 기록이 사라질 수 있어요.', 'New progress may be lost when this window closes.');
@@ -74,7 +83,7 @@ export function openExpedition(ui, storage = deviceStorage()) {
   }
 
   function records() {
-    const {act} = screen(t('나의 기록', 'My record'));
+    const {act, active, signal: recordSignal} = screen(t('나의 기록', 'My record'));
     const summary = stats(log.stamps);
     note(t('완주한 과제', 'Completed activities') + ' ' + summary.visits +
       ' / ' + t('만점', 'Perfect') + ' ' + summary.perfect);
@@ -89,29 +98,43 @@ export function openExpedition(ui, storage = deviceStorage()) {
       el('summary', label, 'cursor:pointer;line-height:44px', heading);
       heading.addEventListener('toggle', () => {
         if (!heading.open || heading.childElementCount > 1) return;
+        const locations = new Map();
         for (const item of done.sort((a,b) => b.day.localeCompare(a.day))) {
           const name = townName(item.cityId, en);
-          act(name + ' / ' + subject(item.kind) + '  ' + item.correct + '/' + item.total +
-            '  ' + item.day, () => visit(p.id, item.cityId), false, heading);
+          const caption = title => name + ' / ' + title + '  ' + item.correct + '/' + item.total + '  ' + item.day;
+          const row = act(caption(subject(item.kind)), () => visit(p.id, item.cityId, null, item.key), false, heading);
+          if (JSON.parse(item.key).length === 3) locations.set(item.key, {caption, row});
         }
+        // Titles are translated from the current source pack, never a
+        // string from untrusted storage. Offline records remain readable.
+        if (!locations.size || !active()) return;
+        loadRegion(p.id, recordSignal).then(({index}) => {
+          if (!active()) return;
+          for (const places of index.values()) {
+            for (const place of places) {
+              const match = locations.get(place.key);
+              if (match && place.row) match.row.textContent = match.caption(place.row[en ? 3 : 2]);
+            }
+          }
+        }).catch(() => {});
       });
     }
   }
 
-  async function visit(region, selected, saved = null) {
-    const {active, act} = screen(regionName(region));
+  async function visit(region, selected, saved = null, replay = null) {
+    const {active, act, signal: viewSignal} = screen(regionName(region));
     act(back, indexPage);
     const status = note(t('탐방 자료를 불러오는 중', 'Loading field notes'));
     status.setAttribute('role', 'status');
     let data;
     try {
-      data = await loadRegion(region, signal, saved?.extra ?? true);
+      data = await loadRegion(region, viewSignal, saved?.extra ?? true);
       if (!active()) return;
       if (saved?.extra && !data.extra) throw Error('Supplement missing');
     } catch {
       if (!active()) return;
       status.textContent = t('자료를 불러오지 못했어요.', 'Field notes unavailable.');
-      act(t('다시 시도', 'Retry'), () => visit(region, selected, saved), true);
+      act(t('다시 시도', 'Retry'), () => visit(region, selected, saved, replay), true);
       return;
     }
     const {index, rows, extra} = data;
@@ -125,12 +148,15 @@ export function openExpedition(ui, storage = deviceStorage()) {
       if (!extra) note(t('기본 자료로만 탐방해요.', 'Only the core records are available.'));
       act(t('오늘의 세 곳', 'Three stops today'), () => choose({daily:true}), true);
       act(t('지역 도전장', 'Regional challenges'), challenges);
-      if (log.stamps.some(s => s.region === region && !mastered(s))) {
-        act(t('아쉬웠던 장소 다시 도전', 'Retry difficult stops'), () => {
-          const seed = seedFor();
-          preview(retryRoute(index, chapters, rows, seed, en, log.stamps), seed, overview);
-        });
-      }
+      act(t('직접 코스 짜기', 'Build a trip'), () => {
+        const seed = seedFor();
+        const planner = createPlanner({index, builders: chapters, rows, seed, en, attempted});
+        editTrip({screen, ui, overview, planner, preview, seed});
+      });
+      const retrySeed = seedFor();
+      const route = retryRoute(index, chapters, rows, retrySeed, en, log.stamps);
+      if (route.length) act(t('아쉬웠던 장소 다시 도전', 'Retry difficult stops'),
+        () => preview(route, retrySeed, overview));
       act(t('주제로 탐방', 'Browse by theme'), themes);
       note(t('시군을 골라 한 곳부터 시작하세요.', 'Pick a district for a single stop.'));
       const grid = el('div', '', 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px');
@@ -227,6 +253,16 @@ export function openExpedition(ui, storage = deviceStorage()) {
       playTrip({screen, session, log, meta, ui, indexPage, overview, subject, reminder, now});
     }
 
+    if (replay) {
+      const seed = seedFor();
+      const stops = restoreStops([replay], index, chapters, rows, seed, en);
+      if (stops) preview(stops, seed, records);
+      else {
+        status.textContent = t('이 장소의 자료가 지금은 없어요.', 'This record is currently unavailable.');
+        act(t('‹ 나의 기록', '‹ My record'), records);
+      }
+      return;
+    }
     if (saved) {
       const stops = restoreStops(saved.keys, index, chapters, rows, saved.seed, en);
       if (stops && saved.en === en) {

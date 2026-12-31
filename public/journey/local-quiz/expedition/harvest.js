@@ -57,6 +57,7 @@ export function build(context) {
   if (!window) return [];
   const {start, end} = window;
   const town = townName(id, en);
+  const host = townName(context.cityId, en);
   const produce = en ? names[crop] : CROPS[crop].name;
   const say = (ko, english) => en ? english : ko;
   const trips = int(3, 5, random), gap = pick([5, 7, 10], random);
@@ -64,8 +65,8 @@ export function build(context) {
   if (end - start < span) return [];
   const first = end - span;
   const schedule = step(
-    say(`${town} 노점의 ${produce} 판매 예상 기간은 ${stamp(start)}부터 ${stamp(end)}까지예요(월/일). ${gap}일 간격으로 ${trips}번 받으려면 첫 수령일은 늦어도 언제일까요?`,
-        `${town} stand, ${produce}. Estimated game season from ${stamp(start)} through ${stamp(end)} (M/D). For pickups ${gap} days apart, what is the latest start for ${trips} visits?`),
+    say(`수령지 ${host} / 공급지 ${town}\n노점의 ${produce} 판매 예상 기간은 ${stamp(start)}부터 ${stamp(end)}까지예요(월/일). ${gap}일 간격으로 ${trips}번 받으려면 첫 수령일은 늦어도 언제일까요?`,
+        `Host ${host} / Supplier ${town}\nRoadside stand, ${produce}. Estimated game season from ${stamp(start)} through ${stamp(end)} (M/D). For pickups ${gap} days apart, what is the latest start for ${trips} visits?`),
     stamp(first), [stamp(first - gap), stamp(first + gap)],
     say(`첫날은 간격에 넣지 않아요. ${trips - 1}구간만큼 마지막 날에서 ${span}일을 거슬러 가요.`,
         `There are ${trips - 1} gaps between visits. Count back ${span} days from the last sale date.`));

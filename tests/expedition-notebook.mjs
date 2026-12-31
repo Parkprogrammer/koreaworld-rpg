@@ -98,11 +98,16 @@ function open(en = true) {
 const original = globalThis.fetch;
 let offline = false;
 let block;
+const loading = [];
+let mapStarted;
 try {
-  globalThis.fetch = async url => {
+  globalThis.fetch = async (url, {signal}) => {
+    if (url.pathname.includes('/places/')) mapStarted(signal);
+    else loading.push(signal);
     const extra = url.pathname.includes('/extra/');
     const id = url.pathname.split('/').at(-1).replace('.json', '');
     if (block) await block;
+    signal.throwIfAborted();
     if (offline && extra) throw Error('Network');
     return {ok: true, json: () => pack(id, extra)};
   };
@@ -111,10 +116,20 @@ try {
   let unblock;
   block = new Promise(resolve => { unblock = resolve; });
   const wait = stale.find('Gangwon')();
+  assert.equal(loading.length, 2);
+  assert.ok(loading.every(s => !s.aborted));
   stale.find('‹ Expedition journal')();
+  assert.ok(loading.every(s => s.aborted));
+  assert.equal(stale.signal.aborted, false);
+  const closing = open();
+  const inFlight = closing.find('Gangwon')();
+  assert.equal(loading.length, 4);
+  assert.ok(loading.slice(2).every(s => !s.aborted));
+  closing.close();
+  assert.ok(loading.every(s => s.aborted));
   block = null;
   unblock();
-  await wait;
+  await Promise.all([wait, inFlight]);
   assert.equal(stale.heading(), 'Field expeditions');
   const leave = stale.find('Gangwon');
   stale.close();
@@ -197,6 +212,32 @@ try {
   changed.find('Discard unfinished trip')();
   assert.equal(saved(), null);
   assert.deepEqual(journal(storage).stamps, stamps);
+
+  // Leaving the map cancels its pending fetch without tearing down the
+  // results view or requiring the player to close the whole dialog.
+  const places = open();
+  await places.find(/^Start here/)();
+  places.find(/^Radio Star Museum /)();
+  places.find(/^Start trip/)();
+  const route = saved();
+  const [museum] = restoreStops(route.keys, full.index, chapters, full.rows, route.seed, true);
+  for (const [i, card] of museum.cards.entries()) {
+    places.find(card.options[card.answer])();
+    places.find(i === museum.cards.length - 1 ? 'Results' : 'Next task')();
+  }
+  const started = new Promise(resolve => { mapStarted = resolve; });
+  block = new Promise(resolve => { unblock = resolve; });
+  const map = places.find('Visited places')();
+  const mapSignal = await Promise.race([started, map]);
+  assert.equal(mapSignal.aborted, false);
+  places.find('‹ Trip results')();
+  assert.equal(mapSignal.aborted, true);
+  assert.equal(places.signal.aborted, false);
+  block = null;
+  unblock();
+  await map;
+  assert.equal(places.heading(), 'Trip results');
+  assert.ok(!places.all().some(n => n.textContent.includes('Could not load map locations')));
 } finally {
   globalThis.fetch = original;
 }
