@@ -496,6 +496,57 @@ for(let i=0;i<position.count;i+=4) {
     assert.ok(Math.sign(uv.getX(j))===(j-i<2?-1:1) && Math.abs(uv.getX(j))<=1.61);
   }
 }
+// Bands may reorder the index but never the ribbons or the endpoints
+// shared with the reflection uniforms. Check rejection against the actual
+// shader distances, independently of the builder's bounds.
+{
+  const g=light.geometry, indices=g.index.array, seen=new Uint8Array(position.count/4);
+  for (let i=0;i<indices.length;i+=6) {
+    const j=indices[i];
+    assert.equal(j%4,0);
+    assert.equal(seen[j/4]++,0);
+    assert.deepEqual(Array.from(indices.subarray(i,i+6)),[j,j+1,j+2,j,j+2,j+3]);
+  }
+  const view=new Matrix4(), point=new Vector3(), cam=new PerspectiveCamera();
+  const check=eye=>{
+    eye.updateMatrixWorld();
+    view.multiplyMatrices(eye.matrixWorldInverse,light.matrixWorld);
+    light.onBeforeRender(null,scene,eye);
+    const {start,count}=g.drawRange;
+    assert.equal(start%6,0);
+    assert.equal(count%6,0);
+    assert.ok(start+count<=indices.length);
+    for (let i=0;i<indices.length;i+=6) {
+      if (i>=start && i<start+count) continue;
+      const j=indices[i], reach=Math.abs(uv.getX(j))<.02 ? 3100 : 4900;
+      for (let k=j;k<=j+1;k++) {
+        assert.ok(point.fromBufferAttribute(position,k).applyMatrix4(view).length()>=reach,'lost light at '+k);
+      }
+    }
+    light.onAfterRender();
+    assert.equal(g.drawRange.start,0);
+    assert.equal(g.drawRange.count,Infinity);
+    return [start,count];
+  };
+  for (const x of [-14200,-4300,227,11050,19200]) {
+    cam.position.set(x,45,6200);
+    const range=check(cam);
+    cam.rotation.y+=Math.PI;
+    assert.deepEqual(check(cam),range,'turning must not change the light range');
+    assert.ok(range[1]<indices.length*.7);
+    if (x===227) assert.ok(range[1]>0);
+  }
+  light.matrixWorld.makeScale(.4,2,.7).setPosition(3200,20,-500);
+  const ortho=new OrthographicCamera();
+  ortho.position.set(2600,50,3000);
+  check(ortho);
+  light.matrixWorld.identity();
+  cam.position.set(0,50,-20000);
+  assert.deepEqual(check(cam),[0,0]);
+  light.onBeforeRender(null,scene,{isArrayCamera:true});
+  assert.equal(g.drawRange.count,Infinity);
+  light.onAfterRender();
+}
 // The same coordinates drive both distant lamp quads and reflected rays.
 // WebGL2 has at least 224 fragment uniform vectors. Reserve 16 for the
 // palette, sun, camera, wind, texture and time in addition to the crossings.
@@ -679,6 +730,8 @@ for(let k=0;k<n;k++) {
     assert.notEqual(first,second);
     assert.deepEqual(second.attributes.position.array,first.attributes.position.array);
     han.dispose();
+    assert.equal(light.onBeforeRender,Object.getPrototypeOf(light).onBeforeRender);
+    assert.equal(light.onAfterRender,Object.getPrototypeOf(light).onAfterRender);
     han.nearAt(x,z);
     han.dispose();
     assert(!near.visible);
@@ -736,5 +789,6 @@ assert.equal(fallback.lightMesh.visible,false);
 fallback.update(5,null,'night',false);
 assert.ok(fallback.lightMesh.visible && fallback.lightMesh.material.isMeshBasicMaterial);
 assert.ok(triangles*3 < fallback.lightMesh.geometry.index.count/3);
+assert.equal(fallback.lightMesh.onBeforeRender,Object.getPrototypeOf(fallback.lightMesh).onBeforeRender);
 fallback.dispose();
 console.log('Han deck lighting and reflection coverage',{n,triangles,regions,worst});

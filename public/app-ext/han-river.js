@@ -235,8 +235,9 @@ function mkBuf(hasUv, hasN, size = 8192) {
   const n0 = () => count, box = (first, ranges, ux, uz) => {
     if (first === count) return;
     // Mapo's two carriageways, rails, piers and lamps run the length of
-    // the bridge in separate passes. Only group the index of a large deck.
-    const dense = count - first >= 131072;
+    // the bridge in separate passes. Group light ribbons along the river
+    // in the same way, keeping the original bank and bridge vertex order.
+    const dense = hasN < 0 || count - first >= 131072;
     const band = dense && new Uint8Array((count - first) / 4);
     const next = dense && new Uint32Array(bins);
     const groups = Array.from({ length: dense ? bins : 1 }, () => []);
@@ -316,6 +317,40 @@ function mkBuf(hasUv, hasN, size = 8192) {
     p = n = c = u = null;
     return giveUp(geo);
   }, n0, box];
+}
+// hanWater.beam fades every vertex to black by 4900 m (bank rows by
+// 3100 m), before expanding the ribbon. Keep one indexed draw, including
+// the gaps between lit bands. Bounds depend on the eye, never its heading.
+function limitBeams(mesh, cuts) {
+  const g = mesh.geometry, local = new THREE.Matrix4();
+  const before = mesh.onBeforeRender, after = mesh.onAfterRender;
+  const whole = () => g.setDrawRange(0, Infinity);
+  function trim(renderer, scene, camera) {
+    if (camera.isArrayCamera) return whole();
+    // Inverse rows give the support of the view-space sphere along each
+    // local axis, even under a scaled parent. One metre for roundoff.
+    const m = local.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld).invert().elements;
+    if (!m[15]) return whole();
+    const x = 4901 * Math.hypot(m[0], m[4], m[8]), y = 4901 * Math.hypot(m[1], m[5], m[9]), z = 4901 * Math.hypot(m[2], m[6], m[10]);
+    let first = -1, end = 0;
+    for (let i = 0; i < cuts.length; i += 8) {
+      if (m[12] + x < cuts[i] || m[12] - x > cuts[i+4] ||
+          m[13] + y < cuts[i+1] || m[13] - y > cuts[i+5] ||
+          m[14] + z < cuts[i+2] || m[14] - z > cuts[i+6]) continue;
+      if (first < 0) first = cuts[i+3];
+      end = cuts[i+3] + cuts[i+7];
+    }
+    if (first < 0) g.setDrawRange(0, 0);
+    else g.setDrawRange(first, end - first);
+  }
+  mesh.onBeforeRender = trim;
+  mesh.onAfterRender = whole;
+  g.addEventListener('dispose', function release() {
+    g.removeEventListener('dispose', release);
+    if (mesh.onBeforeRender === trim) mesh.onBeforeRender = before;
+    if (mesh.onAfterRender === whole) mesh.onAfterRender = after;
+    whole();
+  });
 }
 // 289^2 RGBA32F texels, once per context. Keep the procedural path on
 // devices without a renderable float attachment.
@@ -494,7 +529,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
   const riverMesh = new THREE.Mesh(mkGeo(rPos, rIdx, 0, 0, rUv), waterMat); if (mirror) riverMesh.onBeforeRender = mirror.bind; riverMesh.renderOrder = 1; riverMesh.name = 'han-water'; group.add(riverMesh);
 
   const C = 0x9ea4ac, CD = 0x7c828b, WD = 0x5d646d, W = 0xc3c7ca, ST = 0x375678, DK = 0x484f58, GD = 0xd9a844;
-  const [Dq, Dp, Dg, Dn, Db] = mkBuf(1, 1, 408e3), [Aq, Ap, Ag, An, Ab] = mkBuf(0, 1, 148e3), [Gq, bulb, Gg] = mkBuf(!!beams, beams ? -1 : 0, 22e3);
+  const [Dq, Dp, Dg, Dn, Db] = mkBuf(1, 1, 408e3), [Aq, Ap, Ag, An, Ab] = mkBuf(0, 1, 148e3), [Gq, bulb, Gg, , Gb] = mkBuf(!!beams, beams ? -1 : 0, 22e3);
   // One screen-facing ribbon per source. Reuse the builder's normal slot
   // for the tangent. The vertex shader expands the two sides of the line.
   const Gp = !beams ? bulb : (a,b,w,h,c) => {
@@ -1091,7 +1126,10 @@ if (d.roadways) { roadway(d, s0, y0, s1, y1, dhw); continue; }
   }
   clip(deckMesh, decks);
   if (steelMesh) clip(steelMesh, trusses);
+  const ribbons = { cuts: [], axes: [] };
+  if (beams) Gb(0, ribbons, 1, 0);
   const lightMesh = addM(Gg(), lightMat, { name: 'han-bridge-lights', visible: false, renderOrder: 2 });
+  if (beams && lightMesh) limitBeams(lightMesh, new Float32Array(ribbons.cuts));
   const fountainMesh = addM(fountainGeo, fountainMat, { name: 'banpo-rainbow-fountain', visible: false, renderOrder: 2 });
   scene.add(group); warmHidden(lightMesh); warmHidden(fountainMesh);
 
