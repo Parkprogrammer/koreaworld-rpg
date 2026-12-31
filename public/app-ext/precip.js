@@ -340,16 +340,34 @@ export function createPrecip({ THREE, scene, root }) {
   // 튀는 물 자리의 땅 높이를 프레임마다 몇 개씩 잰다. 지붕, 다리 밑이면 건너뜀(칸을 틀린 값으로 둠)
   function ground(p, budget) {
     const g = G(), at = g?.surfaceAt, c = g?.streamer?.collider, S = sets.splash; if (!at) return;
-    const geo = S.mesh.geometry, cell = geo.attributes.aCell, sd = geo.attributes.aSeed.array, b = SPLASH_BOX; let changed = 0;
+    const geo = S.mesh.geometry, cell = geo.attributes.aCell, sd = geo.attributes.aSeed.array, b = SPLASH_BOX;
+    let first = cell.array.length, end = 0;
     for (let tried = 0; tried < 160 && budget > 0; tried++) {
       const i = cursor = (cursor + 1) % Math.max(1, S.n), sx = sd[i * 16], sz = sd[i * 16 + 1], ix = Math.round(p.x / b - sx), iz = Math.round(p.z / b - sz), o = i * 12;
       if (cell.array[o + 1] === ix && cell.array[o + 2] === iz && tried > 2) continue; // 그대로인 칸은 프레임마다 셋만 다시 잰다(늦게 받은 길)
       const x = (ix + sx) * b, z = (iz + sz) * b; budget--;
       const y = at(x, z, p.y - .3), dry = !(y < p.y) || g.streamer?.terrainHeightAt?.(x, z) > y + 2.5 /* 터널 안 */ || c?.roofAt?.(x, z, Infinity) > y + .4 || c?.roadCeilAt?.(x, z, y + .2, y + 60) < Infinity;
-      for (let j = 0; j < 4; j++) { cell.array[o + j * 3] = dry ? -1e6 : y; cell.array[o + j * 3 + 1] = ix; cell.array[o + j * 3 + 2] = iz; }
-      changed = 1;
+      // Keep sampling late roads and roofs. All four vertices share one Float32 cell.
+      const height = dry ? -1e6 : Math.fround(y);
+      if (cell.array[o] === height && cell.array[o + 1] === ix && cell.array[o + 2] === iz) continue;
+      for (let j = o; j < o + 12; j += 3) {
+        cell.array[j] = height;
+        cell.array[j + 1] = ix;
+        cell.array[j + 2] = iz;
+      }
+      first = Math.min(first, o);
+      end = Math.max(end, o + 12);
     }
-    if (changed) cell.needsUpdate = true;
+    if (end) {
+      // Indoor frames can advance without a draw. Keep one span until three consumes it.
+      const pending = cell.updateRanges[0];
+      if (pending) {
+        end = Math.max(end, pending.start + pending.count);
+        pending.start = Math.min(first, pending.start);
+        pending.count = end - pending.start;
+      } else cell.addUpdateRange(first, end - first);
+      cell.needsUpdate = true;
+    }
   }
   function light(p) {
     const s = G()?.streetlights, glow = shared.uGlow.value = Math.min(1, s?.glow || 0);

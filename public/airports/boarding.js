@@ -91,7 +91,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     const plan=seatPlan(st,flightRoom(field,t,run),run,time,toast);
     let near;
     plan.act=choice=>{
-      if(st.airCabin!==plan || pilot || !cabin(st))return false;
+      if(st.airCabin!==plan || pilot || !cabin(st) || time.now()>=run.at*1000)return false;
       if(plan.mine)plan.release();
       else if(near){
         if(choice&&(choice.row!==near.row||choice.side!==near.side))return false;
@@ -103,7 +103,7 @@ export function boarding(field,stands,ready,detach,time=clock) {
     const prompt=cabinPrompt(plan.act,plan,printed);
     plan.offer=(x,z)=>{
       near=pilot||plan.mine?null:targetSeat(x,z,st.camYaw-t.ry-Math.PI,plan);
-      prompt?.offer(plan.mine?'일어나기':near?.cls.sit,!plan.mine,near,pilot?undefined:z);
+      prompt?.offer(pilot?undefined:plan.mine?'일어나기':near?.cls.sit,!plan.mine,near,pilot?undefined:z);
     };
     plan.dock({
       dispose(){
@@ -192,6 +192,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
         if(manual){
           seats?.depart();
           manual.start(booking,stand,seats);
+          // A self-flown aircraft skips the passenger baggage belt.
+          if(bagTag)toast(bagReceipt(bagTag),true);
         }
         else {
           st.airRide=passengerTrip(st,field,t,booking,toast,time,spot,seats,bagTag);
@@ -369,8 +371,18 @@ export function boarding(field,stands,ready,detach,time=clock) {
     }
     return false;
   }
+  // The room key stays fixed for a terminal. Only its owner changes
+  // during the walk from the check-in desk to the cockpit.
+  let crewTerminal,crewKey;
+  function crewSlot() {
+    if(crewTerminal!==inside.t){
+      crewTerminal=inside.t;
+      crewKey=terminalSlot(field,crewTerminal);
+    }
+    return crewKey;
+  }
   function occupied() {
-    return !pilot && !!inside && !!passenger.airCrew?.owner(terminalSlot(field,inside.t));
+    return !pilot && !!inside && !!passenger.airCrew?.owner(crewSlot());
   }
   function use(st,fleet,toast,setMode,force) {
     if(flight && st.mode==='drive')return true;
@@ -382,6 +394,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
       return block(st,fleet.currentId,toast);
     }
     if(force || !cabin(st)) {toast(gateHint());return true;}
+    // A delayed input can run before the first walk after departure.
+    if(time.now()>=run.at*1000)return true;
     if(pilot){
       cancelPilot();
       toast(sign('승객으로 탑승합니다.'));
@@ -391,8 +405,9 @@ export function boarding(field,stands,ready,detach,time=clock) {
       toast(sign('조종사가 있습니다. 기내에서 기다리면 함께 출발합니다.'));
       return true;
     }
-    st.airCabin?.release();
     const crew=st.airCrew;
+    // Keep the passenger seat until the cockpit is actually awarded.
+    if(!crew)st.airCabin?.release();
     pilot={crew,ready:!crew,start(booking,stand,seats){
       const car=st.car,t=stand.t;
       const [x,z]=point(t,stand.d,jetZ);
@@ -408,11 +423,20 @@ export function boarding(field,stands,ready,detach,time=clock) {
     // The flight this player has taken on (public/jobs/pilot.js).
     st.flightPlan={from:field,to:run.dest,phase:'seat'};
     if(!crew)toast(sign('활주로에서 직접 조종합니다.'));
-    else crew.reserve(terminalSlot(field,inside.t),ok=>{
-      if(!ok)pilot=st.flightPlan=null;
-      else pilot.ready=true;
-      toast(sign(ok?'조종석을 예약했습니다. 출발까지 기내에서 기다리세요.':'조종석을 예약할 수 없어 승객으로 탑승합니다.'));
-    });
+    else {
+      const requested=pilot;
+      crew.reserve(crewSlot(),ok=>{
+        if(requested!==pilot)return;
+        if(!ok || time.now()>=run.at*1000 || crew!==st.airCrew){
+          cancelPilot();
+          toast(sign('조종석을 예약할 수 없어 승객으로 탑승합니다.'));
+          return;
+        }
+        st.airCabin?.release();
+        pilot.ready=true;
+        toast(sign('조종석을 예약했습니다. 출발까지 기내에서 기다리세요.'));
+      });
+    }
     return true;
   }
   function pushback(st,dt) {
@@ -492,7 +516,8 @@ export function boarding(field,stands,ready,detach,time=clock) {
   function update(p) {
     if(inside && (passenger.mode!=='walk'||ticket!==passenger.tpFrom||!passenger.hallEye))clear();
     const now=time.now(), loaded=ready();
-    for(const s of stands) {
+    for(let i=0;i<stands.length;i++) {
+      const s=stands[i];
       s.wrecked; // paints a burnt jet
       const active=s===inside, booking=standSchedule(field,s,now);
       const incoming=reservation===s;
