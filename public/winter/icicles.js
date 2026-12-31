@@ -5,7 +5,7 @@ export function icicles(c){
     const temp=c.g.weather?.liveData?.tempC??-1;
     size=Math.max(0,Math.min(1,size-dt*(temp>0?.025:-.014)));
     if((scan-=dt)<=0){
-      scan=3;tips.length=0;
+      scan=3;tips.length=0;const known=new Set();
       for(let i=0;i<16 && tips.length<12;i++){
         const x=c.p.x+Math.cos(i*2.4)*(6+i*.55),z=c.p.z+Math.sin(i*2.4)*(6+i*.55);
         const y=coll.roofAt?.(x,z,Infinity),p=coll.lastRoof?.pts;
@@ -17,6 +17,9 @@ export function icicles(c){
           if(r>2&&D<d){edge=[X+u*.5,Z+v*.5,u/r,v/r];d=D;}
         }
         if(!edge)continue;
+        const signature=edge.join(',');
+        if(known.has(signature))continue;
+        known.add(signature);
         const [X,Z,u,v]=edge,s=Math.sign((X-x)*v-(Z-z)*u);
         for(let k=-3;k<3;k++)tips.push({x:X+s*.09*v+k*u*.17,z:Z-s*.09*u+k*v*.17,y,h:.2+.18*Math.cos(k*7.9)});
       }
