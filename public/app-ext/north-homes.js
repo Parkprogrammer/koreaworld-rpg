@@ -439,12 +439,51 @@ function airing(mesh,side,quad,nx,nz,D,x,y,f,spare){
     if(spare>=10)mesh.q(a[2],b[2],b[3],a[3]);
   }
 }
+// Individual household modules, not a building-wide array. Two small
+// triangular brackets carry the return edge against the sill or parapet.
+function sillPanel(detail,side,quad,tx,tz,nx,nz,D,x,y,f,g){
+  const w=.502+.198*f,drop=.566+.151*g,reach=.379+.203*f;
+  const l=hypot(drop,reach),a=drop/l,b=reach/l;
+  const p=(u,t,h=0)=>side(x+u,y+.069-t*drop+h,D-.038+t*reach);
+  const front=(u,v,r,s,c)=>quad(detail,[p(u,r),p(v,r),p(v,s),p(u,s)],
+    nx*a,b,nz*a,c,7000);
+  // At the eastern limit one Float32 step in x is 31.25 mm. Leave
+  // at least that much after projecting the rim and centre rail.
+  const seam=max(.042,.032/nz),k=w-seam,c=.052;
+  const frameTop=tint(zinc,.81+.13*g),wire=tint(foil,.66);
+  for(const j of [-1,1]){
+    const e=w*j;
+    front(k*j,e,0,1,frameTop);
+    quad(detail,[p(e,0),p(e,1),p(e,1,-.065),p(e,0,-.065)],
+      tx*j,0,tz*j,frame,7000);
+    const u=(w-.089)*j;
+    quad(detail,[p(u,0,-.067),p(u,.896,-.065),p(u,0,-drop*.897)],
+      tx*j,0,tz*j,slate,7000);
+    // Keep the bus bars in the same plane as the silicon. Decals can
+    // disappear into the frame as world coordinates round to Float32.
+    for(let r=0;r<4;r++){
+      const t=c+r*(1-2*c)/4,end=c+(r+1)*(1-2*c)/4;
+      const tone=tint(cell,(j<0?.932:1.056)*(.53+.37*f+.18*(3-r)));
+      const top=r?t+.021:t;
+      front(.5*seam*j,k*j,top,end,tone);
+      if(r)front(.5*seam*j,k*j,t,top,wire);
+    }
+  }
+  front(-k,k,0,c,frameTop);
+  front(-k,k,1-c,1,frameTop);
+  front(-.5*seam,.5*seam,c,1-c,wire);
+  quad(detail,[p(-w,1),p(w,1),p(w,1,-.065),p(-w,1,-.065)],
+    nx,0,nz,frame,7000);
+  quad(detail,[p(-w,0,-.065),p(w,0,-.065),p(w,1,-.065),p(-w,1,-.065)],
+    -nx*a,-b,-nz*a,tint(frame,.66),7000);
+}
+
 // Concrete galleries seen in Hamhung, Chongjin, Nampo and Kaesong.
 // Join the cheeks vertically through the decks. The divisions land on
 // whole sash bays, keeping the original stair windows and their lights.
 // Four faces per floor leave three for each full-height screen and nine
 // for both ends and the canopy, within the old seven faces per floor.
-function gallery(detail,side,face,quad,tx,tz,nx,nz,a,b,D,feet,floorH,rows,eave,slot,panel,frame,g,f){
+function gallery(detail,side,face,quad,tx,tz,nx,nz,a,b,D,feet,floorH,rows,eave,slot,panel,frame,g,f,sillAt){
   const levels=rows-1,depth=D-.094;
   const first=feet+floorH,top=eave-.18,w=.16,A=a+w,B=b-w;
   const shade=tint(frame,.69),bottom=tint(panel,.63),upper=tint(panel,1.11);
@@ -473,7 +512,8 @@ function gallery(detail,side,face,quad,tx,tz,nx,nz,a,b,D,feet,floorH,rows,eave,s
   if(spare>=6 && bays>0){
     const x=(start+floor(f*bays)+.5)*slot;
     const y=first+floor(g*levels)*floorH+.82;
-    if(spare>=9 && g<.62)flowerBox(detail,side,quad,tx,tz,nx,nz,D,x,y,f);
+    if(sillAt&&spare>=9)sillPanel(detail,side,quad,tx,tz,nx,nz,D,sillAt,y,f,g);
+    else if(spare>=9 && g<.62)flowerBox(detail,side,quad,tx,tz,nx,nz,D,x,y,f);
     else airing(detail,side,quad,nx,nz,D,x,y,f,spare);
   }
   for(let i=1;i<groups;i++){
@@ -1066,10 +1106,25 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
         const sideGap=short ? min(core(0)-cols,bays-core(stride-1)-1-cols,2,max(1,floor(bays*.14)))*bay : 0;
         const ranges=short?[[sideGap,sideGap+cols*bay],[len-sideGap-cols*bay,len-sideGap]]:[[edge,len-edge]];
         const panel=tint(wc,.88), D=short ? .87 : .77;
+        // Keep the low blocks on their original plain gallery budget.
+        // Choose a single sunny face on mid-rise slabs outside central
+        // Pyongyang. End walls and the stair windows stay clear.
+        const solar=i===entrance && nz>.58 && !counter && !shape && rows>=5 && rows<=11 &&
+          (abs(cx+108000)>18000 || abs(cz+162000)>18000) && (seed>>>15)%7<3;
+        let sillAt=0;
+        if(solar && ranges[0][0]>2 && core(0)>0){
+          const x=(f<.5?.5:bays-.5)*slot;
+          const r=1+floor(g*(rows-1));
+          sillPanel(detail,side,quad,tx,tz,nx,nz,.012,x,feet+(r+.27)*floorH,f,g);
+        }else if(solar && !short){
+          let bay=floor(f*bays);
+          for(let j=0;j<stride;j++)if(bay===core(j))bay+=f<.5?1:-1;
+          sillAt=(bay+.5)*slot;
+        }
         if(rows>=4 && g<.86 && slot>2 && eave>feet+(rows-1)*floorH+1.4){
           const frame=g<.32?tint(band,1.03):trim;
           for(const [a,b] of ranges)gallery(detail,side,face,quad,tx,tz,nx,nz,
-            a,b,D,feet,floorH,rows,eave,slot,g<.18?trim:panel,frame,g,f);
+            a,b,D,feet,floorH,rows,eave,slot,g<.18?trim:panel,frame,g,f,sillAt);
         }else for(const [a,b] of ranges)for(let r=1;r<rows;r++){
           const y=feet+r*floorH;
           const lip=(d,bottom,up)=>quad(detail,[side(a,bottom,.01),side(a,bottom,d),

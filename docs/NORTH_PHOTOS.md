@@ -518,6 +518,15 @@ Pyongyang lines 1, 2 and 3 use 79 stop positions across both directions. Three p
 - [남포](https://www.flickr.com/photos/zaruka/3964562070/)에서 양쪽으로 갈라진 발코니를, [개성](https://www.flickr.com/photos/mytripsmypics/6285826826/)에서 난간 아래쪽의 얼룩과 창 앞 그늘을 살폈다. Nampo shows two short balcony stacks. Kaesong shows stains below the parapets and shade over the windows.
 - [평양](https://www.flickr.com/photos/mytripsmypics/7273022620/)의 화분과 [위화도](https://www.asiapress.org/korean/2025/10/photo/after_one_year-2/)의 빨래도 참고했다. Plants in Pyongyang and laundry on Wihwa Island informed the small household details. The map has no record of the contents of individual balconies.
 
+<a id="window-solar"></a>
+### 살림집 창턱과 난간의 태양광판 / Household solar panels
+
+[개성 아파트 사진](https://www.dailynk.com/%EA%B0%9C%EC%84%B1%EC%8B%9C-%EC%A3%BC%EB%AF%BC-%ED%83%9C%EC%96%91%EC%97%B4%ED%8C%90%EC%9D%80-%EB%A7%90-%EA%B7%B8%EB%8C%80%EB%A1%9C/)을 보면 창턱에 작은 판이 비스듬히 걸쳐 있고 그 아래에 삼각형 받침이 있다. [접경 지역 사진](https://www.38north.org/2023/05/north-koreas-energy-sector-civilian-solar-power/)에는 발코니 난간에 기댄 판과 지붕에 놓인 판이 보인다. [지방의 전기 이용에 관한 기록](https://www.asiapress.org/rimjin-gang/2026/10/society-economy/home-appliances/)에서도 단층집 지붕과 아파트 발코니를 구분한다.
+
+평양 도심 밖 평지붕 아파트 일부에만 달았다. 볕 드는 쪽의 계단실과 모서리를 피해 창가나 난간을 골랐다. 셀 개수, 금속 틀 폭, 기울기, 설치한 집과 수량은 추정이다. 실제 보급률을 나타내지 않는다.
+
+The Kaesong photograph shows tilted panels on window sills, supported from below. The photographs from near the border and the report on household appliances also show devices on balconies and low roofs. We placed small framed modules on some flat-roofed blocks outside central Pyongyang, avoiding stair windows and end walls. The cells, frame width, angle, buildings and counts are estimates. The distribution is for scenery only.
+
 <a id="chongsan"></a>
 ### 청산리혁명사적관 / Chongsan-ri Revolutionary Museum
 
