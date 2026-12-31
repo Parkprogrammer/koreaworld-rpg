@@ -1028,6 +1028,10 @@ function stationCourt({x,z,h,rot,tr}) {
   return u> -34 && u<24 && v> -54 && v<38;
 }
 
+// Jongphyong. A photographed field shelter and roadside repair
+// share this approximate location on the approach to the county town.
+export const jongphyong={x:37101,z:-247696,y:8.01,angle:23.69,lat:39.799001127};
+
 // Rotated surfaces are feathered into the unmodified hillside.
 function siteGrades(sites) {
   sites.push(musanCentre);
@@ -1608,6 +1612,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     samjigang: [38.416858408, 125.684989613, 42.14608316, 0.122],
     migok: [38.487188303,125.737943464,270.218,-0.052],
     kosan: [38.867371766,127.456157078,63.158,-0.092],
+    jongphyong: [39.798955822, 127.398494881, 157.4325, -0.286],
     gyenam: [38.166645141,125.625618024,143.23,-.048],
     chimchon: [38.608068713,125.723330355,134.22,-0.062],
     unha: [38.991605757,125.726913222,46.5,-0.334], island:[38.99195279,125.74522766,257.682,-0.137],
@@ -1638,6 +1643,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '대동강' || p?.key === 'ship' ? 'river'
       : name === '려명거리' || p?.key.startsWith('ryomyong') ? 'ryomyong'
       : name === '미래과학자거리' ? 'unha'
+      : name === '정평군 밭머리 원두막 (위치 추정)' ? 'jongphyong'
       : name === '계남리 물가놀이터' ? 'gyenam'
       : name === '장천리 농장마을' ? 'jangchon'
       : name === '함흥 신흥관' ? 'sinhung'
@@ -1921,6 +1927,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     return {refresh,release,get current(){return view;}};
   }
   const farmBank=streetDisplays([gyenam],'north-gyenam.js',268);
+  const beanPatch=streetDisplays([jongphyong],'north-jongphyong-turn.js',275,62);
   const potatoField=streetDisplays([taehongdan],'north-taehongdan.js',214);
   const reeds=streetDisplays([sindo],'north-sindo.js',254);
   const posang=streetDisplays([posangField],'north-posang.js',178);
@@ -2239,6 +2246,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     oxLane.current?.frame(now,pos,light);
     jade.current?.frame(now,pos,light);
     diners.current?.frame(now,pos,light);
+    beanPatch.current?.frame(now,pos,light);
     grazing.current?.frame(now,pos,light);
     tileAlley.current?.frame(now,pos,light);
     portHomes.current?.frame(now,pos,light);
@@ -2279,6 +2287,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(unphaRows)work.push(unphaRows);
     const gardens=stationGardens(x,z,collider);
     if(gardens)work.push(gardens);
+    const atJongphyong=beanPatch.refresh(x,z,collider);
+    if(atJongphyong)work.push(atJongphyong);
     const farm=farmBank.refresh(x,z,collider);
     if(farm)work.push(farm);
     const potatoBeds=potatoField.refresh(x,z,collider);
@@ -2588,6 +2598,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       stopJob?.controller.abort();
       releaseSquare();
       shelters?.dispose();
+      beanPatch.release();
       farmBank.release();
       potatoField.release();
       reeds.release();
@@ -2712,7 +2723,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
         ||portHomes.current||tileAlley.current||grazing.current||diners.current
         ||jade.current||chongjinYard.current||oxLane.current
         ||pegaeSlope.current||pegaeLift.current||plaza?.frame||gliders?.frame||rollers?.frame
-        ||brook.current||pens.current||potatoField.current ? fleet : vehicles;
+        ||brook.current||pens.current||beanPatch.current||potatoField.current ? fleet : vehicles;
     },
     ...(!scene && {registerTread,releaseTreads}),
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water, seaMap:beachMap,
@@ -2818,6 +2829,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       stalls.current?.watch(treeSeason,light,pos);
       drinks.current?.watch(treeSeason,light,pos);
       pens.current?.watch(treeSeason);
+      beanPatch.current?.watch(treeSeason);
       farmBank.current?.watch(treeSeason);
       vegetables.current?.watch(treeSeason);
       noodleGarden.current?.watch(treeSeason);

@@ -151,6 +151,8 @@ import { createScenery as villageYards } from '../public/app-ext/north-rajin-yar
 import { tanchonStation } from '../public/app-ext/north-world.js';
 import { createScenery as atTanchon } from '../public/app-ext/north-tanchon-platform.js';
 import { createScenery as fishing } from '../public/app-ext/north-rajin-landing.js';
+import { jongphyong as fieldLane } from '../public/app-ext/north-world.js';
+import { createScenery as fieldView } from '../public/app-ext/north-jongphyong-turn.js';
 import { taehongdan } from '../public/app-ext/north-world.js';
 import { createScenery as potatoes } from '../public/app-ext/north-taehongdan.js';
 import { createScenery as rimhanCourts } from '../public/app-ext/north-rimhan-courts.js';
@@ -265,6 +267,8 @@ try{
   points.push([sinhung.x,sinhung.z],[sinhung.x+60,sinhung.z+55]);
   points.push([jangsusan.x,jangsusan.z]);
   points.push([eojeok.x,eojeok.z],[eojeok.x-142,eojeok.z+157]);
+  points.push([fieldLane.x,fieldLane.z],[fieldLane.x-51,fieldLane.z-52],
+    [fieldLane.x+58,fieldLane.z+60]);
   points.push([sindo.x,sindo.z],[sindo.x-28,sindo.z-71]);
   points.push([kilju.x,kilju.z],[kilju.x-64,kilju.z+66]);
   points.push([paddyLane.x,paddyLane.z]);
@@ -3896,6 +3900,129 @@ try{
     console.log('[PASS] Sindo reeds',tris,'triangles',bytes,'bytes',walked,'footfalls');
   }
 
+  // Keep the bend, bike, steps up the cut and the passage between
+  // the two plots walkable with both residents present.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='정평군 밭머리 원두막 (위치 추정)');
+    assert.equal(place?.en,'Jongphyong Field Shelter (approximate location)');
+    const {x,z,y,angle}=fieldLane,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const [px,pz,heading]=n.view(place.name,place.x,place.z);
+    const [A,B]=at(4.187,3.652);
+    assert.ok(Math.hypot(A-px,B-pz)<.025&&Math.cos(heading+157.4325*Math.PI/180)>.99999);
+    const near={x:px,z:pz},pref={matches:false},weather={mode:'clear'};
+    const previous=globalThis.__game,media=globalThis.matchMedia;
+    const make=()=>fieldView({T,scene,sites:[fieldLane],terrain:n.terrain,collider});
+    try{
+      globalThis.__game={weather,clockH:()=>12};
+      globalThis.matchMedia=()=>pref;
+      const gone=make();
+      gone.dispose();await gone.ready;
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      const view=make();
+      await view.ready;
+      const main=scene.getObjectByName('KP Jongphyong lane'),g=main.geometry;
+      const pair=scene.getObjectByName('KP Jongphyong repair');
+      assert.equal(scene.children.length,2);
+      const fixed=collider.extra.length;
+      assert.ok(fixed>base&&!pair.visible);
+      const wall=measure(main,true,false,true),people=measure(pair,false,false,true);
+      const tris=wall.tris+people.tris;
+      const bones=pair.skeleton.bones.length;
+      const bytes=wall.bytes+people.bytes+Math.ceil(Math.sqrt(bones*4)/4)**2*256;
+      assert.ok(tris<=46000&&bytes<=1950000);
+      assert.ok(g.attributes.position.count<65535&&g.index.array instanceof Uint16Array);
+      const floor=(u,v)=>view.surface.floor(...at(u,v));
+      let before=0;
+      for(const k of ['bare','spring','summer','autumn']){
+        view.watch(()=>({k}));
+        view.frame(1200,near);
+        assert.ok(g.drawRange.count>before&&g.drawRange.count<=g.index.count);
+        assert.equal(pair.visible,k!=='bare');
+        before=g.drawRange.count;
+      }
+      assert.equal(before,g.index.count);
+      assert.equal(collider.extra.length,fixed+1);
+      let count=0;
+      const walk=(u,v,r,t)=>{
+        const n=Math.ceil(Math.hypot(r-u,t-v)*11);
+        let last;
+        for(let j=0;j<=n;j++){
+          const a=u+(r-u)*j/n,b=v+(t-v)*j/n;
+          const [x,z]=at(a,b);
+          const y=Math.max(surfaceAt(x,z),floor(a,b)??-Infinity);
+          assert.ok(Number.isFinite(y)&&coverAt(x,z)!==3);
+          assert.ok(!collider.push({x,z},.391,y+.448));
+          assert.ok(!j||Math.abs(y-last)<.24);
+          last=y;count++;
+        }
+      };
+      // Measure the height of the walkable bank above the original terrain.
+      const top=floor(-5.701,-19.884);
+      assert.ok(top>y+1&&top<y+2.12);
+      assert.equal(floor(0,-11),undefined);
+      for(const d of [-.32,0,.32]){
+        walk(-25,1.07+d,28,1.07+d);
+        walk(-2.529+d,-1.871,-2.529+d,-41.512);
+        walk(-15,-5.203+d,18,-5.203+d);
+        walk(3.142+d,2.831,3.142+d,9.246);
+      }
+      walk(9.969,4.271,9.939,9.521);
+      walk(-4.233,-16.616,-2.883,-17.133);
+      for(const [u,v]of [[8.46,6.461],[5.39,7.598],[4.822,6.875],[7.05,5.883]]){
+        const [x,z]=at(u,v);
+        assert.ok(collider.push({x,z},.39,surfaceAt(x,z)+.411));
+      }
+      const joint=id=>pair.skeleton.bones.find(b=>b.name===id);
+      const key=joint('key'),left=joint('0hand-1').position;
+      for(let j=0;j<53;j++){
+        view.frame(3201+j*137,near,12);
+        for(const i of [0,1]){
+          for(const s of [-1,1]){
+            const elbow=joint(i+'wrist'+s).position,hand=joint(i+'hand'+s);
+            assert.ok(Math.abs(elbow.distanceTo(joint(i+'arm'+s).position)-.317)<.0001);
+            assert.ok(Math.abs(elbow.distanceTo(hand.position)-.281)<.0001);
+          }
+        }
+        const grip=new T.Vector3(-.139,0,-.032).applyQuaternion(key.quaternion);
+        const target=joint('0hand-1').getWorldPosition(new T.Vector3());
+        assert.ok(grip.add(key.position).distanceTo(target)<.00001);
+      }
+      pref.matches=true;
+      view.frame(11402,near,12);
+      const frozen=left.clone();
+      view.frame(12402,near,12);
+      assert.ok(left.equals(frozen));
+      pref.matches=false;
+      view.frame(12802,near,12);
+      assert.ok(left.distanceTo(frozen)>.001);
+      for(const [mode,hour]of [['snow',12],['rain',11],['clear',8.99],['clear',17]]){
+        weather.mode=mode;
+        view.frame(13101,near,hour);
+        assert.ok(!pair.visible&&collider.extra.length===fixed);
+        weather.mode='clear';
+        view.frame(13504,pair.position,12);
+        assert.ok(!pair.visible&&collider.extra.length===fixed);
+        view.frame(13913,near,9);
+        assert.ok(pair.visible&&collider.extra.length===fixed+1);
+      }
+      view.frame(14117,{x:x-95,z:z+186},11);
+      assert.ok(!pair.visible&&collider.extra.length===fixed);
+      view.frame(14533,near,15.99);
+      assert.ok(pair.visible);
+      view.watch(()=>({k:'bare'}));
+      assert.ok(!pair.visible&&collider.extra.length===fixed);
+      view.watch(()=>({k:'autumn'}));view.frame(16001,near,12);
+      view.dispose();view.dispose();
+      assert.equal(floor(-5.701,-19.884),undefined);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(wall.getReleased(),3);assert.equal(people.getReleased(),2);
+      console.log('[PASS] Jongphyong bank, wrench, furrows, weather and release',tris,bytes,count);
+    }finally{
+      if(previous===undefined)delete globalThis.__game;else globalThis.__game=previous;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+  }
   // Look into the pens from the lane. Check the actual shelter,
   // walkway and cross path through the perforated fence in the same tile.
   {

@@ -218,6 +218,14 @@ Approach a pale stone bench by a path outside the station to sit. Move to stand 
 
 Two green taxis and a white checker cab flank the station entrance. The detailed station file includes all three cars. They are parked scenery with no hail or ride service. The path to the central steps stays open.
 
+### 정평군 밭머리 원두막 / Jongphyong Field Shelter
+
+**정평군 밭머리 원두막 (위치 추정)**을 찾아가면 흰 칠을 한 가로수 아래에 짐받이 달린 오토바이가 있다. 앞바퀴 양옆에서 두 사람이 차축을 손본다. 스패너가 도는 쪽에서 손잡이와 바퀴통을 가까이 볼 수 있다. 맞은편 밭 사이로 난 흙길을 따라 올라가면 짚 지붕과 덧댄 가림막이 보인다. 원두막 안과 사다리는 오를 수 없다.
+
+겨울을 제외하고 비와 눈이 오지 않는 날 오전 9시부터 오후 5시 전까지 수리 장면을 볼 수 있다. 동작 줄이기를 켜면 작업하는 자세에서 멈춘다. 작업자 자리에 서 있다면 옆으로 비켜야 두 사람이 나타난다. 두 사람은 인구 통계에 포함되지 않는다. [사진과 배치 근거](NORTH_PHOTOS.md#jongphyong)를 따로 기록했다.
+
+Search for **Jongphyong Field Shelter (approximate location)**. Under a whitewashed tree, one person turns a spanner while another steadies the front wheel. Cross the road and follow the path between the rows up the bank. The ladder and shelter are scenery. The two local figures appear from 9 am until 5 pm in dry weather outside winter. Reduced motion holds the pose. Step out of the work area to let the pair appear. Neither figure has a population record. [Photographs and placement](NORTH_PHOTOS.md#jongphyong) explain the estimate.
+
 ### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
 
 **계남리 물가놀이터**를 검색하면 황해남도 신원군 계남축산농장 입구 다리에서 개울을 따라 남쪽을 바라본다. 동쪽 둑으로 내려가 흰 난간을 따라가면 빨간 차양, 그네와 버드나무 사이로 바위 위의 문어 조형물이 보인다. [사진과 배치 근거](NORTH_PHOTOS.md#gyenam)
