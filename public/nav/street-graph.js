@@ -9,17 +9,34 @@ function grid(size) {
   const cells = new Map();
   return {
     line(ax, az, bx, bz, v) {
-      const i1 = floor(max(ax, bx) / size), j0 = floor(min(az, bz) / size), j1 = floor(max(az, bz) / size), l2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
-      for (let i = floor(min(ax, bx) / size); i <= i1; i++) for (let j = j0; j <= j1; j++) {
-        // A motorway of the country atlas has pieces of several kilometres: leave out squares that its box covers and the line misses.
-        if (i1 - i + j1 - j0 > 2) {
-          const x = (i + .5) * size, z = (j + .5) * size, t = max(0, min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2));
-          if (hypot(ax + t * (bx - ax) - x, az + t * (bz - az) - z) > size) continue;
+      const i0 = floor(min(ax, bx) / size), i1 = floor(max(ax, bx) / size);
+      const j0 = floor(min(az, bz) / size), j1 = floor(max(az, bz) / size);
+      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+      // A cell centre within one cell of the chord has a closest point
+      // in the column expanded by one cell on both sides. Bound its row
+      // from that slice, then apply the original circle test. Keep the
+      // unfiltered tail of small boxes and the exact insertion order.
+      const clip = i1 - i0 > 2 && j1 - j0 > 2;
+      for (let i = i0; i <= i1; i++) {
+        const x = (i + .5) * size;
+        let lo = j0, hi = j1;
+        if (clip) {
+          const a = az + dz * max(0, min(1, (x - size - ax) / dx));
+          const b = az + dz * max(0, min(1, (x + size - ax) / dx));
+          lo = max(j0, floor(min(a, b) / size) - 1);
+          hi = min(j1, floor(max(a, b) / size) + 1);
         }
-        const k = key(i, j), a = cells.get(k);
-        if (a === undefined) cells.set(k, v);
-        else if (typeof a === 'number') cells.set(k, [a, v]);
-        else a.push(v);
+        for (let j = lo; j <= hi; j++) {
+          if (i1 - i + j1 - j0 > 2) {
+            const z = (j + .5) * size;
+            const t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+            if (hypot(ax + t * dx - x, az + t * dz - z) > size) continue;
+          }
+          const k = key(i, j), a = cells.get(k);
+          if (a === undefined) cells.set(k, v);
+          else if (typeof a === 'number') cells.set(k, [a, v]);
+          else a.push(v);
+        }
       }
     },
     near(x, z, r, f) {
