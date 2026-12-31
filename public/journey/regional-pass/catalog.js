@@ -19,18 +19,17 @@ export async function extend(key,signal,id) {
   if (key !== 'bus' || (id && !id.startsWith('transit-extra-rail-'))) {
     return mod.extraRoutes(key,{id,signal});
   }
-  const [routes, {railRelays}] = await Promise.all([
-    mod.extraRoutes(key,{signal}),
+  const [pack, {railRelays,relayBuses}] = await Promise.all([
+    mod.busPack(signal),
     import('./rail-relay.js')
   ]);
   signal?.throwIfAborted();
+  const routes = mod.decodeTransit(pack,undefined,id && relayBuses(id));
   const relays = railRelays(routes,id);
   return id ? relays : routes.concat(relays);
 }
 
-// A saved trip is read before the player can reopen the pass. Release the
-// caller even when a module import or a response body ignores cancellation.
-// Only abort the child so the session can offer a fresh retry.
+// Release stalled imports without aborting the parent session needed for retry.
 export async function checkpoint(parent,read) {
   if (parent?.aborted) return false;
   const controller = new AbortController();

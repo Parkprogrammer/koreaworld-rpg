@@ -268,3 +268,28 @@ test('a bus completed inside a relay leaves the saved plan at its last stop',asy
   assert.deepEqual(ctx.saved.passStamps,[first,last,route.id]);
   resumed.dispose();
 });
+
+test('a mismatched bus snapshot cannot erase an active rail save',async t=>{
+  const route = routes.find(r=>r.id===relayPrefix+'nakdong');
+  const pack = structuredClone(snapshot);
+  const calls = t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>pack}));
+  for (const id of route.awards.values()) {
+    const row = pack.lines.find(([area,slug])=>'transit-extra-'+area+'-'+slug===id);
+    const old = row[1];
+    row[1] = 'replacement';
+    const trip = {category:'bus',id:route.id,index:1};
+    const ctx = session({passTrip:trip});
+    const offline = await connect(ctx);
+    assert.equal(offline.active,null);
+    assert.equal(ctx.saved.passTrip,trip);
+    assert.equal(ctx.writes,0);
+    assert.equal(ctx.map().dest,null);
+    offline.dispose();
+    row[1] = old;
+    const retry = await connect(ctx);
+    assert.equal(retry.active.index,1);
+    assert.deepEqual(retry.active.route,route);
+    retry.dispose();
+  }
+  assert.equal(calls.mock.callCount(),4);
+});

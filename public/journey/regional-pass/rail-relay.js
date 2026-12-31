@@ -141,6 +141,13 @@ function build(spec, buses) {
   };
 }
 
+// A known journey needs every connecting bus. An unknown journey can
+// retire normally, but a missing component must leave the save retryable.
+export function relayBuses(id) {
+  const spec = journeys.find(row=>relayPrefix+row[0]===id);
+  return new Set(spec ? spec.slice(4).map(key=>base+key) : []);
+}
+
 export function railRelays(routes, id) {
   const buses = new Map(routes.map(r => [r.id, r]));
   const result = [];
