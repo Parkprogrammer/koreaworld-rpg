@@ -21,7 +21,7 @@ for (const winter of [false, true]) {
   let n = 0;
   for (const g of [m.first.geometry]) { const p = g.attributes.position; for (let i = 0; i < p.count * 3; i++) assert.ok(Number.isFinite(p.array[i])); n += (g.index ? g.index.count : p.count) / 3; }
   assert.ok(n > 20e3 && n < 80e3, `ground mesh ${n}`);
-  assert.ok(m.solids.length > 50); assert.ok(shop.boards.length >= 6, 'boards ' + shop.boards.length); assert.ok(shop.seats.length >= 4 && shop.desks.length >= 4, 'seats ' + [shop.seats.length, shop.desks.length]);
+  assert.ok(m.solids.length > 50); assert.ok(shop.boards.length >= 6, 'boards ' + shop.boards.length); assert.ok(Object.values(shop.seats).flat().length >= 4 && Object.keys(shop.desks).length >= 4, 'seats');
 }
 for (const [k, [x, y, w, h]] of Object.entries(CELLS)) assert.ok(x >= 0 && y >= 0 && x + w <= SHEET[0] && y + h <= SHEET[1], k);
 assert.equal(PICTURES.length, 11); assert.equal(new Set(PICTURES.map(p => p.id)).size, 11); assert.equal(SHOPS.length, 16);

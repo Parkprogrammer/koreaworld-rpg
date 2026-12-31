@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 3626,
-  "layer2Assets": 3521,
+  "totalAssets": 3627,
+  "layer2Assets": 3522,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -38534,6 +38534,35 @@
       "matchRate": 0.868327,
       "zScore": 24.6972,
       "tris": 8684,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0058823529411764705,
+            0.0058823529411764705,
+            0.0058823529411764705
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/heunginjimun-walls.glb",
+      "watermarkId": "models/heroes/heunginjimun-walls.glb",
+      "sha256": "e7ecadd8c223fd142faf382b84e0dd42dff58fcf3680aaa8895d5a984bb56dc9",
+      "bytes": 297572,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 544,
+      "matchedBits": 459,
+      "matchRate": 0.84375,
+      "zScore": 16.0351,
+      "tris": 5733,
       "quantTransforms": [
         {
           "s": [
