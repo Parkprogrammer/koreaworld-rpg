@@ -4,6 +4,10 @@
 //   The ten areas made before this table keep their own folders (scripts/konkuk, scripts/jongno and so on).
 import fs from 'node:fs';
 export const AREAS = {
+  kaistnorth: { box: [33120,35200,131500,132700], ko: '카이스트 북측 연구단지와 과학로', gu: '대전광역시', regional: true },
+  kaistmain: { box: [33120,34550,132700,133390], ko: '카이스트 정문과 서측 진입로', gu: '대전광역시', regional: true },
+  eoeun: { box: [33120,34550,133390,133800], ko: '어은동과 한빛아파트 주변', gu: '대전광역시', regional: true },
+  mannyeon: { box: [34550,35200,132700,133800], ko: '갑천 건너 만년동', gu: '대전광역시', regional: true },
   namdaemun: { box: [-330, 340, 380, 1060], ko: '남대문시장, 북창동, 회현', gu: '중구', old: 1 },
   dongdaemun: { box: [2060, 3095, -300, 700], ko: '동대문 패션타운, 평화시장', gu: '중구', old: 1 },
   gwangjang: { box: [1805, 2795, -900, -300], ko: '광장시장, 종로5가, 종로6가', gu: '종로구', old: 1 },
