@@ -22,6 +22,7 @@ export const PLACES = [
   at('ikseon', 37.5741, 126.9896, 300, () => import('./ikseon.js')),        // Ikseon-dong lanes
   at('gwangjang', 37.5701, 126.9995, 300, () => import('./gwangjang.js')),     // Gwangjang Market
   at('seochon', 37.5806, 126.9702, 320, () => import('./seochon.js')),       // Tongin Market and Seochon
+  at('naksan', 37.5795, 127.0075, 520, () => import('./naksan.js')),        // Naksan Park, the city wall and Ihwa mural village
   ...MARKETS.map(p => at(...p)),          // the famous markets of Seoul
   ...CABLEWAYS.map(p => at(...p)),          // cable cars and rail bikes of the regions
   ...WEST.map(place => at(...place)),          // Jeolla and Chungcheong
