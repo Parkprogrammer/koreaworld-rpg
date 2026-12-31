@@ -627,6 +627,10 @@ The [long strip](https://www.openstreetmap.org/way/104016147) on the western sho
 
 Look for cyclists on the paths around Pyongyang and Tokchon, for example near 39.05331° N, 125.74451° E in the capital. Baskets, racks and clothing are original models informed by [street photos](NORTH_PHOTOS.md). The two wheels follow the surface independently. Distance travelled drives the pedals, feet and spokes.
 
+올리브색 자전거의 앞바구니에는 키가 다른 배추 두 포기가, 짐받이에는 노란 자루가 실려 있다. [원산의 거리 사진](NORTH_PHOTOS.md#harvest-bike)을 참고한 이 자전거는 네 종류 중 하나다.
+
+On the olive bike, look for two heads of cabbage above the basket rim and a yellow sack on the back. One of the four designs draws on a [street photograph from Wonsan](NORTH_PHOTOS.md#harvest-bike).
+
 공개 통행이 가능한 OSM 자전거길 중 차도, 건물, 철길, 지하도, 다리, 물가와 급경사 등을 피한 174개 구간 약 41.7km를 사용한다. 지도에 기록된 길에는 빈 곳이 있다. 인원과 시간, 속도, 계절별 복장, 운행 간격은 연출을 위한 추정이다. 북한의 인구나 교통량을 나타내지 않으며 남한 주민의 통계나 행동에 영향을 주지 않는다.
 
 The sample covers 174 sections, about 41.7 km, of public OSM cycleways. It omits road and rail crossings, buildings, tunnels, bridges, wet ground and steep terrain. Coverage is incomplete. Rider counts, hours, speeds, seasonal clothes and intervals are estimates for the scene. These anonymous riders do not measure population or traffic volume or enter the South Korean simulation.
@@ -831,6 +835,10 @@ The lifted corners on some rectangular hipped roofs and the timber below them fo
 함흥과 청진의 거리에서 보이는 아파트처럼 일부 건물은 발코니가 길게 이어지고, 남포처럼 양쪽 끝에 짧게 붙은 곳도 있다. 층마다 돌출된 바닥 밑으로 그늘이 진다. 꼭대기에는 비를 가리는 차양이 있고, 집 사이 칸막이는 창과 창 사이에 선다. [거리 사진](NORTH_PHOTOS.md#concrete-balconies)을 참고해 낡은 난간 끝과 화분, 천을 표현했다. 개별 동의 구조와 살림살이는 추정했다.
 
 Look up from the street in Hamhung, Chongjin or Nampo. Some apartment blocks have long balconies, others two short stacks. Look for the canopy above the top storey, the shadow under each slab and the partitions between windows. The worn parapets, planter boxes and folded cloth draw on [street photographs](NORTH_PHOTOS.md#concrete-balconies). The arrangement on each block and the household details are inferred.
+
+개성이나 청진의 5층에서 11층 사이 아파트를 볕 드는 쪽에서 올려다보면 [작은 태양광판](NORTH_PHOTOS.md#window-solar)이 보이기도 한다. 짧은 발코니 옆 창턱이나 긴 발코니 난간에 비스듬히 걸려 있다. 어느 집에 달렸는지는 추정이다.
+
+In Kaesong or Chongjin, look up at the sunny side of an apartment block with five to eleven storeys. Some [small solar panels](NORTH_PHOTOS.md#window-solar) project from sills beside the balconies. Others hang from the parapet of a long gallery. Individual placements are estimates.
 
 북한 건물을 그리는 모듈은 해당 구역의 건물을 처음 그릴 때 불러온다. 한 지붕의 용마루와 처마 높이는 근경과 중경에서 같다. 마당이 파인 집은 실제 외곽선을 따라 지붕을 나눈다. 경사진 지붕은 충돌면도 경사를 적용한다. 지표 고도는 기본 40 m 격자에 맞췄고 주요 지역에는 더 조밀한 격자를 쓴다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 추정이다.
 
@@ -1258,6 +1266,16 @@ On dry summer and autumn days grain dries on four mats. Three workers tend the s
 Search for **Jongju Youth Gymnasium**. Seven vertical banks of windows face the willows. Climb eight steps to see the plaque and the frames around the entrance doors. The portable net to the right hangs a little lower in the middle. A spare racket sticks out of a bag on the bench.
 
 Two residents play badminton from 7 am to 6.30 pm outside winter. Rain, snow and storms interrupt the game. Reduced motion holds the players and shuttle still. The game and the court in front of the gym are fictional. [Map and photographs](NORTH_PHOTOS.md#jongju)
+
+### 창광음식점거리 / Changgwang Restaurant Street
+
+**창광음식점거리**를 검색하면 고려호텔 앞 서쪽 보도에서 출발한다. 승리식당과 약산식당의 돌출 글자 아래로 꽃무늬 띠가 이어진다. 녹색 작은 타일 벽에는 흰 팔각창, 유리문 곁에는 차림표와 세로 간판이 있다. 길 건너에서 보면 뒤편 아파트가 다섯 곳에서 거리 쪽으로 돌출해 있다.
+
+비나 눈, 폭풍이 없는 날 오전 8시부터 오후 6시까지 매대에서 빙수를 건네고 겨울에는 차를 내는 장면을 볼 수 있다. 오후 6시부터 다음 날 오전 6시까지는 식당 조명이 켜진다. 식당의 위치와 영업시간, 두 사람의 모습은 게임용으로 추정했다. [지도와 사진](NORTH_PHOTOS.md#changgwang-row)
+
+Search for **Changgwang Restaurant Street** to start on the west pavement across from the Koryo Hotel. A floral band runs below the raised lettering of Sungri and Yaksan. Look for white octagonal windows on green tiles and the vertical sign by the menu. From the other side of the avenue you can see five projecting bays in the flats above.
+
+On dry days from 8 am to 6 pm a vendor serves shaved ice, switching to tea for winter. The restaurant lights come on at 6 pm and go out at 6 am. The individual premises, hours and people are estimates for the game. [Map and photographs](NORTH_PHOTOS.md#changgwang-row)
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
