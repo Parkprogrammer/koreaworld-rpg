@@ -165,11 +165,44 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
     assert.match((await snapshot())[1], /환선굴 바로 입장 .*4,500원/);
     assert.equal((await snapshot())[3], 100000);
     for (let i = 0; i < 2; i++) {
+      if (i === 1) await page.evaluate(async () => {
+        const { createMobileTouch } = await import('/mobile/mobile.js');
+        const g = __game;
+        g.mobile = createMobileTouch({ st: g.st, keys: g.keys });
+      });
       await press(action);
       await page.waitForFunction(() => __game.st.home?.active && !!__game.st.seat);
       assert.equal((await snapshot())[3], 95500);
       await page.evaluate(() => step(12));
       assert.match((await snapshot())[1], /밖으로 나가기/);
+      if (i === 1) {
+        // Keep the stick against the barrier through a touch press and landing.
+        await page.evaluate(() => {
+          __game.mobile.setLeftStick(1, 0);
+          step(16);
+          document.querySelector('#mb-btn-jump').addEventListener('pointerdown', () => step(1), { once: true });
+        });
+        const jump = page.locator('#mb-btn-jump');
+        assert.ok(await jump.isVisible());
+        assert.equal(await page.locator('#mb-btn-car').isVisible(), false);
+        const btn = await jump.boundingBox(), bar = await page.locator('#cv-ui').boundingBox();
+        assert.ok(bar.y + bar.height <= btn.y, 'exit controls must leave the jump button clear');
+        await press(jump);
+        assert.deepEqual(await page.evaluate(() => {
+          const g = __game, { walker: c, route: r } = g.scene.userData.caves.get('hwanseon').it.room;
+          const height = () => Math.round((c.y - r.y(c.s)) * 100);
+          const up = !g.st.onGround && g.st.vy > 0;
+          g.mobile.setLeftStick(1, 0);
+          step(16);
+          const rail = height();
+          g.mobile.setLeftStick(-1, 0);
+          step(16);
+          g.mobile.dispose();
+          delete g.mobile;
+          document.body.classList.add('mb-touch', 'mb-port');
+          return [up, rail, height(), g.st.onGround, g.keys.has('Space')];
+        }), [true, 105, 0, true, false]);
+      }
       await press(page.locator('#cv-ui button').filter({ hasText: '밖으로 나가기' }));
       await page.waitForFunction(() => !__game.st.home && !__game.st.seat);
       await page.evaluate(() => step(8));
