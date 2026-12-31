@@ -1789,6 +1789,10 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-pegae-print.js', './north-pegae-tube.js']);
   } else if (f === 'public/app-ext/north-pegae-pines.js') {
     assert.deepEqual(imps, ['./north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-rajin-catch.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-rajin-drying.js') {
+    assert.deepEqual(imps, ['./north-rajin-catch.js']);
   } else if (f === 'public/app-ext/north-apple-picker.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
   } else if (f === 'public/app-ext/north-musan-centre.js') {
@@ -1901,6 +1905,7 @@ for (const f of walk('public/app-ext')) {
     const parts=['./north-display-kit.js'];
     if(f.endsWith('yards.js'))parts.push('./north-moorings.js');
     parts.push('./north-parked-bike.js');
+    if(f.endsWith('yards.js'))parts.push('./north-rajin-catch.js','./north-rajin-drying.js');
     if(f.endsWith('square.js'))parts.push('./north-park-kit.js');
     assert.deepEqual(imps, parts);
     assert.equal(typeof (await import('../public/app-ext/north-parked-bike.js')).bicycle, 'function');
