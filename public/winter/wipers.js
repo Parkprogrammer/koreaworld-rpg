@@ -19,13 +19,14 @@ export function wipers(c){
       const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,side:T.DoubleSide});
       mat.forceSinglePass=true;
       pane=new T.Mesh(new T.PlaneGeometry(sp.width-.16,Math.hypot(h-l,bottom-top)),mat);
-      pane.position.set(0,(h+l)/2-d.eye,-(top+bottom)/2-d.back);
+      pane.position.set(-d.ex,(h+l)/2-d.eye,-(top+bottom)/2-d.back);
       pane.rotation.x=Math.atan2(bottom-top,h-l);
       group.add(pane);
     }
     const v=Math.min(1,Math.abs(speed)/24);
     const rate=c.fall*(.55+v);
-    phase=(phase+dt*(rate>.01?.3+.9*rate:phase>0?1:0))%1;
+    phase+=dt*(rate>.01?.3+.9*rate:phase>0?1:0);
+    if(phase>=1)phase=rate>.01?phase%1:0;
     if(rate<=.01&&phase<.06)phase=0;
     const angle=.1+1.48*(1-Math.cos(phase*6.283))*.5;
     water.globalCompositeOperation='destination-out';
