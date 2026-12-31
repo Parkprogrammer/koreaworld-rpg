@@ -1,5 +1,6 @@
+import { withParks, loadPark, clearPark, olympicSeating } from './ballpark-entry.js';
 import { giveUp } from '../spent.js';
-import { runAll } from '../frame-work.js';
+import { runAll, work } from '../frame-work.js';
 import { meshoptModule, modelModule, modelTask } from '../model-module.js';
 import {addBridgePlatforms, authoredFootprints, localPolyFootprint, schedulePalaceTextures} from './palace-grounds.js';
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
@@ -10,7 +11,7 @@ import { warmObj, registerCutaway } from '../zero-hitch.js';
 import { approachHeight, hasFixedGround } from './ground-reference.js';
 import { glowName, prepareGlow, skylineGain } from './glow.js';
 import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
-import { SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, GOCHEOK_DOME_FOOTPRINT, GOCHEOK_DOME_PLINTH_SCALE, LANDMARK_DEM_Y } from '../districts.js';
+import { ballparks, SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, GOCHEOK_DOME_FOOTPRINT, GOCHEOK_DOME_PLINTH_SCALE, LANDMARK_DEM_Y } from '../districts.js';
 
 const LM = await fetch('data/landmarks-meta.json').then(r => {
   if (!r.ok) throw new Error('landmarks-meta.json HTTP ' + r.status);
@@ -1241,10 +1242,10 @@ export function* landmarkSteps({
     },
   };
   let nMade = 0;
-  for (const meta of SEOUL_TOP15_META) {
+  for (const meta of withParks(SEOUL_TOP15_META,ballparks(),heroes,toX,toZ)) {
     if (!(++nMade & 7)) yield;
     const loadRegion = heroRegionFor(meta.id);
-    if (!loadRegion && !meta.glb) continue;
+    if (!loadRegion && !meta.glb && !meta.park) continue;
     const x = toX(meta.lon);
     const z = toZ(meta.lat);
     const demY = LANDMARK_DEM_Y[meta.id] ?? 24;
@@ -1445,8 +1446,13 @@ export function* landmarkSteps({
     e.fails = 0;
     return e;
   }
+  const {clearSeating,updateSeating}=olympicSeating(new THREE.Vector3(),work,e=>syncGlb(e));
   function clearNear(e) {
+    if (e.parkVisit) clearPark(e,coll);
+    if (e.seating) clearSeating(e);
     khs?.clear(e);
+    e.bowl?.dispose();
+    e.bowl = e.visitBowl = null;
     if (e.groves) for (const g of e.groves) g.free();
     e.groves = null;
     if (e.glb) { disposeGlb(e.nearGroup); e.glbMats = null; }
@@ -1473,7 +1479,7 @@ export function* landmarkSteps({
       if (disposed) return;
       // Cache the source even if this neighbourhood has been retired.
       // Only a current visit can add walls, start a fit or move the camera.
-      e.coll = c;
+      e.coll = e.keepWall ? c.filter(e.keepWall) : c;
       if (e.collF !== 2) return;
       e.collF = 3;
       const f = e.footprints = buildLandmarkFootprints(e, e.y);
@@ -1513,9 +1519,12 @@ export function* landmarkSteps({
       // A rapid return can start a new load for this same entry. Never install
       // the old model's trees, lighting or fountains on the replacement visit.
       const current = () => !disposed && gen === e.nearGen;
-      e.nearPromise = (e.glb
+      e.nearPromise = (e.park
+        ? loadPark(e,current,work,heightAt,authoredFootprints,coll,attachNear)
+        : e.glb
         ? getGltfLoader().then(l => current() ? l.loadAsync(e.glb) : null).then(async gltf => {
           if (!current()) { if (gltf) disposeGlb(gltf.scene); return e; }
+          e.stripPark?.(gltf.scene);
           gltf.scene.updateMatrixWorld(true);
           gltf.scene.traverse(o => {
             if (!o.isMesh) return;
@@ -1535,6 +1544,7 @@ export function* landmarkSteps({
           const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !/street$/.test(e.id) && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-') || FIT_TILT.has(e.id) || e.fitProps);
           if (e.ride) parkRide ??= await import('./park-motion.js').then(M => M.updateParkRide).catch(console.warn);
           const MM = mg ? await import('./merge-glb.js').catch(() => null) : null;
+          const bowl = e.id === 'worldcup' && await import('./worldcup.js').catch(console.warn);
           const grow = e.treePts?.length && pbrSource?.addTrees && await import('./groves.js').catch(console.warn);
           const g = gltf.scene;
           const grass = /^palace-\w+(neung|reung|unmyo)$/.test(e.id) && await turf().catch(console.warn); // 왕릉 봉분과 단의 잔디
@@ -1594,6 +1604,7 @@ export function* landmarkSteps({
             e.viewBox = new THREE.Box3().setFromObject(e.nearGroup).expandByScalar(.25);
           }
           // 거리 히어로의 나무(meta.treePts = [x, z, 높이] 지역 좌표, meta.trees = 수종, scripts/gwanghwamun/street-trees-to-engine.mjs)는 엔진 가로수 풀에 세운다 (Draw Call 증가 없음)
+          if (bowl) e.visitBowl = bowl.visitWorldcup;
           if (grow) e.groves = grow.plantGroves(e, pbrSource, heightAt);
           return attachNear(e);
         })
@@ -1757,7 +1768,7 @@ export function* landmarkSteps({
       // site before deciding whether the player is beneath a roof.
       if (isNear && !e.water && !e.seaLevel && (!e.demSynced || e.kr && !e.fit &&
           ((fitTick + i) % 30 === 0 || arrival && distanceSquared < (e.r + 12) ** 2)) && heightAt) {
-        const liveY = approachHeight(e, heightAt, hasTerrainAt);
+        const liveY = e.parkVisit ? e.parkVisit.elevation(e.x,e.z,heightAt) : approachHeight(e, heightAt, hasTerrainAt);
         if (liveY != null) {
           const deltaY = liveY - e.y;
           if (deltaY) for (const fp of e.footprints) { fp.top += deltaY; if (fp.low != null) fp.low += deltaY; }
@@ -1841,6 +1852,9 @@ export function* landmarkSteps({
       if (e.groves) for (const {free,bs} of e.groves) if (free.group)
         free.group.visible = e.groves.length === 1 ? showNear
           : (px-bs[0])**2+(pz-bs[2])**2 < (nr+bs[3])**2;
+      if (e.id === 'jamsil-stadium' && e.nearLoaded) updateSeating(e, camera?.position || pos, shown);
+      if (e.parkVisit) e.parkVisit.update(e.nearGroup,camera?.position ?? pos,lit(1,.55),shown);
+      if (e.visitBowl) e.visitBowl(e, camera?.position ?? pos, lit(1,.55), showNear && !cutaway);
       if (shown && e.carriage) parkRide?.(e.carriage, e.ride, elapsed);
       if (shown && e.jets) e.jets.mesh.visible = Math.hypot(pos.x - e.x - e.jets.x, pos.z - e.z - e.jets.z) < e.jets.reach && (e.jets.open?.() ?? true);
       if (e.farMesh) {
@@ -1919,6 +1933,11 @@ export function* landmarkSteps({
     for (let index = 0; index < platE.length; index++) {
       const e = platE[index], lx = x - e.x, lz = z - e.z;
       if (lx * lx + lz * lz > e.r * e.r) continue;
+      if (e.parkVisit) {
+        const y=e.y+e.parkVisit.floor(lx,lz);
+        if (y<=curY+step && y>best) best=y;
+        continue;
+      }
       if (e.id === 'daehanmun' && e.khs?.[0]?.obj) continue; // use the streamed gate's paving
       // The streamed Seokjojeon stair starts closer to the facade than the
       // fallback model. Blend its bottom landing into the garden path.
