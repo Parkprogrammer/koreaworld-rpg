@@ -218,6 +218,16 @@ Approach a pale stone bench by a path outside the station to sit. Move to stand 
 
 Two green taxis and a white checker cab flank the station entrance. The detailed station file includes all three cars. They are parked scenery with no hail or ride service. The path to the central steps stays open.
 
+### 평성 버스 주차장 / Pyongsong Coach Yard
+
+**평성 버스 주차장 (위치 추정)**에서 신의주 행선판 아래를 보면 문 옆의 노란 손잡이와 계단이 보인다. 버스 세 대 사이를 걸어 물을 파는 탁자까지 갈 수 있다. 버스와 발판은 외관만 있고 탑승할 수 없다.
+
+오전 7시부터 오후 6시 전까지 네 명이 버스 앞에 서고 두 명이 짐수레를 옮긴다. 수레가 돌 때 안쪽 바퀴와 바깥쪽 바퀴가 각자 굴러가고 짐칸 양쪽의 손잡이를 따라 손이 움직인다. 폭풍이 오면 사람들과 수레가 사라진다. 동작 줄이기를 켜면 정지한 모습을 볼 수 있다. 이 여섯 명은 인구 통계에 포함되지 않는다. 행선판은 과거 사진과 보도를 참고한 소품이다. [사진과 위치 추정](NORTH_PHOTOS.md#pyongsong-coaches)을 참고할 수 있다.
+
+Search for **Pyongsong Coach Yard (approximate location)**. The open door under the Shinuiju sign has a yellow handrail. Walk between the three parked buses to the enamel basin on the far side. These buses are exterior models. Boarding is unavailable.
+
+From 7 am until 6 pm four passengers wait and two people move a handcart. The wheels turn independently around the bends. The group leaves during storms. Reduced motion holds a still pose. The six figures have no population records. The destination signs refer to past reporting. See [photographs and placement](NORTH_PHOTOS.md#pyongsong-coaches).
+
 ### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
 
 **계남리 물가놀이터**를 검색하면 황해남도 신원군 계남축산농장 입구 다리에서 개울을 따라 남쪽을 바라본다. 동쪽 둑으로 내려가 흰 난간을 따라가면 빨간 차양, 그네와 버드나무 사이로 바위 위의 문어 조형물이 보인다. [사진과 배치 근거](NORTH_PHOTOS.md#gyenam)
