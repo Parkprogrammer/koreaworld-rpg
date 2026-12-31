@@ -1,0 +1,50 @@
+// One 16-character look slot, the same transport as a multiplayer race.
+// A complete pre-pitch snapshot is repeated, never an incremental score.
+// Time is the intended plate crossing, on the shared service clock.
+import { teams, slot, orderOf, sideOf } from './teams.js';
+const turn=65536;
+const limits=[10,10,21,2,turn,22,2,4,4,3,128,128,9,9,56,76,48];
+export const stamp=t=>Math.round(t/50)%turn;
+
+// The last five completed plate appearances suffice: at most 3 runners
+// and 2 outs, no overtaking. List the possible ordered subsets once.
+const bases=[];
+for(let a=0;a<=5;a++)for(let b=0;b<=5;b++)for(let c=0;c<=5;c++){
+  const v=[a,b,c],present=v.filter(Boolean);
+  if(present.every((k,i)=>!i||present[i-1]<k))bases.push(v);
+}
+function runners(s){
+  const side=s.half%2;
+  const ago=s.on.map(id=>id?(s.next[side]-orderOf(id)+10)%9:0);
+  return bases.findIndex(v=>v.every((n,i)=>n===ago[i]));
+}
+export function encode(s,t,role,leader,pitch,bat){
+  const values=[...s.clubs,role,+leader,stamp(t),s.half,+s.over,s.outs,s.balls,s.strikes,
+    ...s.score,...s.next,runners(s),pitch,bat];
+  let n=0n;
+  for(let i=0;i<limits.length;i++){
+    const v=values[i];
+    if(!Number.isInteger(v)||v<0||v>=limits[i])return '';
+    n=n*BigInt(limits[i])+BigInt(v);
+  }
+  return 'k'+n.toString(36).padStart(15,'0');
+}
+
+export function decode(token,now,park){
+  if(!/^k[0-9a-z]{15}$/.test(token||''))return null;
+  let n=0n;
+  for(const c of token.slice(1))n=n*36n+BigInt(parseInt(c,36));
+  const v=[];
+  for(let i=limits.length-1;i>=0;i--){
+    v[i]=Number(n%BigInt(limits[i]));
+    n/=BigInt(limits[i]);
+  }
+  const [away,home,role,leader,tick,half,over,outs,balls,strikes,a,h,j,k,r,pitch,bat]=v;
+  const delta=(tick-stamp(now)+turn*1.5)%turn-turn/2;
+  if(n||home===away||teams[home].park!==park||(!over&&(outs===3||delta>360||delta< -850)))return null;
+  const next=[j,k],side=half%2;
+  const on=bases[r].map(age=>age?slot(side,1+(next[side]+9-age)%9):0);
+  if(on.some(id=>id&&(sideOf(id)!==side||orderOf(id)===next[side]+1)))return null;
+  const state={clubs:[away,home],half,over:!!over,outs,balls,strikes,next,score:[a,h],on};
+  return {role,leader:!!leader,t:(Math.round(now/50)+delta)*50,state,pitch,bat};
+}
