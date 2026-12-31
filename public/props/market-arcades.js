@@ -29,6 +29,7 @@ export const MARKETS = [
   ['busan-yongho', 35.1169191, 129.1122202, 149, { display: 'produce', cloth: 0x158379, goods: [0x699b37, 0x42733e, 0xe78a28, 0xdee7a5], lamp: 2.45 }],
   ['cheongju-yukgeori', 36.62826, 127.49053, 150],
   ['pohang-jukdo', 36.03523, 129.36826, 200],
+  ['busan-chungmu', 35.0947289, 129.0232556, 133, { display: 'fish', cloth: 0x235e95, goods: [0xadcbd3, 0xe7ece9, 0x829998, 0xbd7950], lamp: 0.65 }],
   ['suwon-paldalmun', 37.27658, 127.01885, 180],
 ];
 // 큰 지방 시장 더(추정): [id, 위도, 경도, 반경 m, 근거 이름 줄기]. 근거 = 저장소 OSM via Overture 가게 표지(public/korea m_)나 버스 정류장 이름(bs_)에 시장 이름,

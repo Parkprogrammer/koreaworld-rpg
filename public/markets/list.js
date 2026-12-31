@@ -11,6 +11,7 @@ export const MARKETS = [
   ['market-osulloc', 35.16088215, 129.16080960, 115, () => import('./osulloc.js')],
   ['market-haeridan', 35.16478752, 129.15791513, 145, () => import('./haeridan.js')],
   ['market-gyeongdong', 37.58056, 127.03994, 440, () => import('./gyeongdong.js')], // Gyeongdong, herb market, Cheongnyangni
+  ['market-busan-chungmu', 35.0947289, 129.0232556, 265, () => import('./busan-chungmu.js')],
   ['market-jungang', 37.56704, 127.01971, 310, () => import('./jungang.js')], // Seoul Jungang market in Sindang
   ['market-tongin', 37.58072, 126.96978, 240, () => import('./tongin.js')], // Tongin
   ['market-dongmyo', 37.57263, 127.02180, 520, () => import('./dongmyo.js')], // Dongmyo flea market and Seoul Folk Flea Market
