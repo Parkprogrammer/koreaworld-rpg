@@ -2,18 +2,20 @@
 // Stadium heroes: one draw, open bowls, and collision that follows the drawn stands.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Group, Matrix4, Mesh, Raycaster, Texture, Vector3 } from 'three';
+import { Group, Matrix4, Mesh, Raycaster, Scene, Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { checkGlbStats, inspectGlb } from '../public/contribute/asset-checks.mjs';
 import { decodeChunk, decodeTerrainTile, fineHeight } from '../src/chunk-decode.js';
-import { sampleTri } from '../src/streamer.js';
+import { access, doors, local, plan } from '../public/sites/jamsil-plan.js';
+import { ChunkCollider, sampleTri } from '../src/streamer.js';
 import { stadiumSeats } from '../src/landmarks/jamsil-seats.js';
 import { runAll } from '../src/frame-work.js';
 import { visitWorldcup } from '../src/landmarks/worldcup.js';
 import layout from '../src/landmarks/worldcup-layout.json' with { type: 'json' };
 
 const read = name => readFileSync(new URL('../public/' + name, import.meta.url));
-const { meta } = JSON.parse(read('data/landmarks-meta.json'));
+const pack = JSON.parse(read('data/landmarks-meta.json'));
+const { meta } = pack;
 const loader = new GLTFLoader().register(() => ({
   name: 'SkipImageDecode', loadTexture: async () => new Texture(),
 }));
@@ -39,6 +41,11 @@ for (const [id, field, width, eave] of [['jamsil-stadium', .36, 240, 36], ['worl
     // Check both straights, the turns and the turf against the walking surface.
     const angle = 6.5 * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
     const at = (across, along) => [.5 + c * across + s * along, 2.5 - s * across + c * along];
+    for (const z of [...doors, 0]) {
+      const [x0, z0] = at(108, z);
+      const ray = new Raycaster(new Vector3(x0, 1.7, z0), new Vector3(-c, 0, s), 0, 8);
+      assert.equal(ray.intersectObject(scene, true).length > 0, z === 0, 'open doors and a solid centre pier');
+    }
     const floor = row.plat.find(p => p.h === field);
     const { origin } = JSON.parse(read('chunks/manifest.json'));
     const tile = decodeTerrainTile(read('chunks/height_8_5.bin'));
@@ -240,7 +247,7 @@ for (const [id, field, width, eave] of [['jamsil-stadium', .36, 240, 36], ['worl
   console.log('[PASS]', id, stats.tris, 'triangles');
 }
 
-for (const [id, top] of [['gocheok-dome', 67.5], ['kspo-dome', 31.8]]) {
+for (const [id, top] of [['gocheok-dome', 67.59], ['kspo-dome', 31.8]]) {
   const row = meta.find(m => m.id === id), bytes = read(row.glb), stats = inspectGlb(bytes);
   assert.deepEqual(checkGlbStats(stats, 'landmark', row.glb).errors, []);
   assert.ok(stats.drawCalls === 1 && stats.tris <= 15000 && row.approxDims);
@@ -276,10 +283,52 @@ for (const [id, top] of [['gocheok-dome', 67.5], ['kspo-dome', 31.8]]) {
       facing.set(0, 0, 1).transformDirection(matrix);
       assert.ok(facing.dot(pos) < 0 && Math.abs(matrix.determinant() - 1) < 1e-5, 'faces the pitch');
       assert.ok(seats.geometry.attributes.numberId.getX(i) < 64);
+      const target = detail.seatAt(i);
+      assert.ok(pos.distanceTo(target) < .001);
+      assert.equal(target.number, 1 + seats.geometry.attributes.numberId.getX(i));
+      const foot = detail.floors.at(pos.x, pos.z, pos.y);
+      assert.ok(foot && Math.abs(foot.y - target.y) < .002, 'footing matches this instance');
+      assert.deepEqual(detail.nearestSeat(foot, pos.x, pos.z), target);
       seen.add(pos.toArray().join(','));
     }
     assert.equal(seen.size, seats.count, 'unique chair positions');
   }
+  // Use continuous walking frames from outside. Check ascending and
+  // descending the overlapping flights, the step to a row and the exit.
+  function visit(z, upper) {
+    const route = access({ x: 0, y: 0, z: 0, seating: detail });
+    const p = { ...local(111, z), y: .09 };
+    function go(x, z) {
+      const leavingRow = route.foot?.seats;
+      const q = local(x, z), n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / .247);
+      const dx = (q.x - p.x) / n, dz = (q.z - p.z) / n;
+      for (let i = 0; i < n; i++) {
+        const { x: ox, z: oz } = p;
+        p.x += dx; p.z += dz;
+        const next = route.walk(p, ox, oz) ?? .09;
+        assert.ok(Math.abs(p.y - next) <= .51, 'no jump between levels');
+        p.y = next;
+      }
+      // The footwell centres the walker in the front half of a tread.
+      const tolerance = leavingRow || route.foot?.seats ? .32 : .01;
+      assert.ok(Math.hypot(q.x - p.x, q.z - p.z) < tolerance, 'walk to ' + [x, z] + ' from ' + JSON.stringify(plan(p.x, p.z)));
+    }
+    go(98, z);
+    assert.ok(route.foot?.hall);
+    const side = Math.sign(z);
+    const path = upper
+      ? [[98,-17], [94,-17], [94,11.8], [97.8,11.8], [97.8,-17], [101.6,-17], [101.6,7.45],
+        [94.35,7.45], [91.5,7.2], [91.5,9.5]]
+      : [[98,5.6*side], [71.75,5.6*side], [68.75,5.41*side], [68.75,8*side]];
+    for (const pos of path) go(...pos);
+    const seat = detail.nearestSeat(route.foot, p.x, p.z);
+    assert.ok(seat?.row && (upper ? seat.y > 22 : seat.y < 7), 'sit facing the pitch');
+    for (const pos of path.reverse().slice(1)) go(...pos);
+    go(98, z); go(111, z);
+    assert.ok(!route.foot, 'back on the pavement');
+    assert.equal(route.walk({ ...local(108, 0), y: .12 }, p.x, p.z), undefined);
+  }
+  for (const z of doors) visit(z, Math.abs(z) > 10);
   detail.update(new Vector3(0, 2, 0));
   assert.ok(!seats.visible && seats.count === 0, 'only the cores remain across the pitch');
   const released = [];
@@ -288,4 +337,50 @@ for (const [id, top] of [['gocheok-dome', 67.5], ['kspo-dome', 31.8]]) {
   detail.dispose();
   assert.equal(new Set(released).size, 5);
   console.log('[PASS] Jamsil seats', detail.count, 'on stepped terraces');
+}
+
+// At Gocheok the north pavement sits roughly 5.4 m above the stadium datum.
+// A low plinth used to bury the entry, and a full-height wall blocked the stairs.
+await import('../scripts/lib/world-static.mjs');
+const row = meta.find(m => m.id === 'gocheok-dome'), bytes = read(row.glb);
+const { scene } = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+scene.updateMatrixWorld(true);
+const { fetch, document } = globalThis;
+let lm;
+try {
+  globalThis.fetch = async url => {
+    assert.equal(url, 'data/landmarks-meta.json');
+    return Response.json({ ...pack, meta: [row] });
+  };
+  globalThis.document = { baseURI: new URL('../public/', import.meta.url).href, createElement: () => ({
+    getContext: () => ({fillRect(){}, createLinearGradient: () => ({addColorStop(){}})}),
+  }) };
+  const { createLandmarkManager } = await import('../src/landmarks/index.js');
+  const coll = new ChunkCollider();
+  lm = createLandmarkManager({scene:new Scene(), coll, heightAt:() => 12});
+  const [{ x, y, z, plat }] = lm.entries;
+  assert.equal(plat.length, 16);
+  const down = new Vector3(0,-1,0);
+  for (let bay = 0; bay < 6; bay++) {
+    let last = 5.1;
+    for (const step of [...plat].reverse()) {
+      const pts = [bay, bay+1, 12-bay, 13-bay].map(j => step.pts[j]);
+      const [u,v] = [0,1].map(k => pts.reduce((s,p) => s+p[k]/4, 0));
+      const drawn = new Raycaster(new Vector3(u, 9.5, v), down).intersectObject(scene,true)[0]?.point.y;
+      const floor = lm.platformAt(x+u,z+v,y+last,.25)-y;
+      assert.ok(Math.abs(drawn-floor) < .025 && floor >= last-.001, 'every tread matches the walking surface');
+      assert.equal(coll.push({x:x+u,z:z+v},.35,y+floor+.7),null,'clear approach to each door');
+      last = floor;
+    }
+    assert.ok(Math.abs(last-7.7) < .01);
+  }
+  assert.ok(coll.push({x:x+3,z:z-97},.35,y+8),'closed door');
+  assert.ok(coll.push({x,z:z-104},.35,y+6.5),'handrail');
+  assert.ok(coll.push({x:x+3,z:z-104},.35,y+25),'overhanging shell');
+  assert.equal(coll.push({x:x+3,z:z-110},.35,y+6),null,'public pavement');
+  console.log('[PASS] Gocheok north stair, six door approaches, rails and dome');
+} finally {
+  lm?.dispose();
+  globalThis.fetch=fetch;
+  globalThis.document=document;
 }
