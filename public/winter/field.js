@@ -26,10 +26,12 @@ import { salt } from './salt.js';
 import { snowballs } from './snowballs.js';
 import { busDelays } from './bus-delays.js';
 import { rescue } from './snow-rescue.js';
+import { shelter } from './shelter.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   const effects = [
+    shelter(ctx),
     rescue(ctx),
     busDelays(ctx),
     snowballs(ctx),
@@ -57,13 +59,14 @@ export function winterField(T,scene,g){
   globalThis.addEventListener?.('keydown',action);
   const q=new T.Vector3();
   function at(x,y,z){
+    if(ctx.sheltered(x,y,z))return {snow:0,wet:0,ice:false,clean:true,roof:true,mu:1};
     const clean=g.streamer.collider.clearedAt?.(q.set(x,y,z)) || swept(g.streamer.snowPaths,x,y,z);
     const state={snow:clean?0:ctx.cover,wet:clean?Math.max(ctx.cover,g.weather?.groundWet||0):0,ice:!clean && !!g.weather?.icy,clean:!!clean};
     for(const e of effects)e.sample?.(state,x,y,z);
     state.mu=state.ice?.2:state.snow>.35?.4:state.wet>.3?.91:1;
     return state;
   }
-  return {get moist(){return !!ctx.moist;},at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
+  return {get moist(){return !!ctx.moist;},sheltered:ctx.sheltered,at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
     contact(x,y,z,dx,dz,side,len){
       for(const e of effects)e.contact?.(x,y,z,dx,dz,side,len);
     },

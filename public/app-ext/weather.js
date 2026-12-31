@@ -475,7 +475,8 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   function drawPrecip(dt, x, y, z) {
     const live = autoMode !== null && mode === autoMode || climOn; /* 고른 비, 눈은 가장 세게 */
     if (mode === 'rain') pRain.k = live ? rainK(liveData.precipMm) : 1; else if (mode === 'snow') pSnow.k = live ? snowK(liveData.snowCm) : 1;
-    pRain.amt = wet; pSnow.amt = snow;
+    const under=tracks?.field.sheltered(x,y,z);
+    pRain.amt = under?0:wet; pSnow.amt = under?0:snow;
     if (precip) precip.update(dt, _pf.set(x, y, z), pRain, pSnow, getWindVector(x, y + 15, z, _cw));
     else if (!precipP && (mode === 'rain' || mode === 'snow')) precipP = import(/* @vite-ignore */ new URL('./precip.js', import.meta.url).href).then(m => { if (!gone) precip = m.createPrecip({ THREE, scene, root }); }).catch(e => { console.warn('precip', e); setTimeout(() => { precipP = null; }, 2e4); });
   }
