@@ -1254,7 +1254,7 @@ addEventListener('focus', focusCap.focus);
 if (!D.hasFocus()) focusCap.blur(performance.now());
 // The big map, once painted, is an opaque canvas. While it lies over the whole window the city cannot be seen (public/lib/panel-cover.js).
 let mapCanvas;
-const panelHides = panelCover(renderer.domElement, () => [map.bigPainted && (mapCanvas ||= D.getElementById('bigc'))]);
+const panelHides = panelCover(renderer.domElement, () => [map.bigPainted && (mapCanvas ||= D.getElementById('bigc')), R.search?.open && st.placeMap]);
 let worldFrames = 0, contextLost = false, unseen = false; // unseen: the loading screen hides the city, so the time goes into building it
 function resumeFrames(n) {
   clock._t = performance.now();
