@@ -24,7 +24,7 @@ export function wipers(c){
       group.add(pane);
     }
     const v=Math.min(1,Math.abs(speed)/24);
-    const rate=c.fall*(.55+v);
+    const rate=(c.sheltered?.(c.p.x,c.p.y,c.p.z)?0:c.fall)*(.55+v);
     phase+=dt*(rate>.01?.3+.9*rate:phase>0?1:0);
     if(phase>=1)phase=rate>.01?phase%1:0;
     if(rate<=.01&&phase<.06)phase=0;
