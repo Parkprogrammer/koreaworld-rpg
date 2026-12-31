@@ -243,27 +243,43 @@ function packStands(p, frustum, eye, same) {
   const shift = Math.max(11, Math.ceil(Math.log2(m.array.length / MAX_RANGES)));
   // A patch we reused this frame keeps the result of its last scan. A
   // stand expires when its patch is gone or a later scan skipped it.
-  if (removed) for (const c of active) if (c.patch.checked !== frame || c.frame !== c.patch.scan) {
-    active.delete(c);
-    c.patch = null;
-    for (const row of c.rows) {
-      const last = order.pop(), i = row.slot;
-      row.slot = -1;
-      if (i === order.length) continue;
-      order[i] = last; last.slot = i;
-      m.array.copyWithin(i * 16, order.length * 16, order.length * 16 + 16);
-      if (i < count) {
-        writes = true;
-        markTrees(i * 16, i * 16 + 16, shift);
+  // Vacant positions form a temporary linked list inside the order
+  // array. Each link is replaced by a tree before the next draw.
+  let hole = -1;
+  if (removed) {
+    for (const c of active) if (c.patch.checked !== frame || c.frame !== c.patch.scan) {
+      active.delete(c);
+      c.patch = null;
+      for (const row of c.rows) {
+        const i = row.slot;
+        row.slot = -1;
+        if (i < count) {
+          order[i] = hole;
+          hole = i;
+          writes = true;
+          markTrees(i * 16, i * 16 + 16, shift);
+        }
       }
+    }
+    // Only a survivor beyond the new end needs moving. Fill the
+    // other holes with arrivals and leave the rest of the prefix alone.
+    while (order.length > count) {
+      const row = order.pop();
+      if (row.slot < 0) continue;
+      const i = hole;
+      hole = order[i];
+      order[i] = row;
+      row.slot = i;
+      m.array.copyWithin(i * 16, order.length * 16, order.length * 16 + 16);
     }
   }
   const start = order.length;
   for (const c of arrivals) {
     active.add(c);
     for (const row of c.rows) {
-      row.slot = order.length;
-      order.push(row);
+      row.slot = hole < 0 ? order.length : hole;
+      if (hole >= 0) hole = order[hole];
+      order[row.slot] = row;
       copyTree(m.array, row.slot * 16, c.patch.source, row.i, c.dense ? WIDE : 1);
     }
   }
