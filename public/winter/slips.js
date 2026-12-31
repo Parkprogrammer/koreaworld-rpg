@@ -34,9 +34,9 @@ export function slips(c){
     if(a.mode==='walk'&&a.onGround&&!a.bike&&!a.seat&&!a.metro&&!g.traffic?.riding&&!g.modalOpen)
       step(a,p.x,p.y,p.z,g.getPerson?.()?.userData?.look?.shoes?.name,t);
     else history.delete(a);
-    g.npc?.nearAv?.walkers?.((n,body)=>{
+    c.walkers?.((n,body)=>{
       if(!n.sit&&!n.ab&&!n.inside&&!n.kdT&&!n.st&&Number.isFinite(n._gy)&&(n.x-p.x)**2+(n.z-p.z)**2<225)
-        step(n,n.x,n._gy,n.z,body.look?.shoes?.name,t);
+        step(n,n.x,n._gy,n.z,body?.look?.shoes?.name,t);
     });
     t=0;
   }};
