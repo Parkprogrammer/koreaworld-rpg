@@ -143,6 +143,28 @@ W.tick = tickW;
     const route = ag.yard; step();
     assert.equal(ag.yard, route); assert.equal(bus.phase, 'come');
   });
+  // The nose stops 12 mm short of a fast crossing. Looking only 200 ms
+  // ahead sees an empty lane while the rear bumper is still passing us.
+  const { gap } = await import('../public/traffic-ext/bypass.js');
+  crossing(({ d, r, ag, cars }) => {
+    cars.forEach(({ motion: q }, i) => { q[1] = 15; q[4] = 37.012; q[6] = -27 + i * 7; });
+    for (let i = 0; i < 450 && !ag.yard; i++) d.by.watch(r, DT);
+    assert.ok(ag.yard?.path);
+    const m = ag.motion;
+    let retry = false;
+    for (let i = 0; i < 46; i++) {
+      d.by.watch(r, DT);
+      d.yard(ag, m, DT);
+      retry ||= !!ag.yard.retry;
+      for (const a of cars) {
+        const q = a.motion;
+        q[6] += q[1] * DT;
+        const clearance = gap(m[4], m[6], m[7], m[8], ag.len, ag.wid, q[4], q[6], q[7], q[8], a.len, a.wid);
+        assert.ok(clearance >= 0, 'hit a departing rear bumper at step ' + i + ', gap ' + clearance);
+      }
+    }
+    assert.ok(retry && !r.search && m[4] > 30, 'move as soon as the last bumper clears');
+  }, 152);
   // The planned stop is still 108 m down the road. A stream of
   // crossing cars may clear between two slices of the next detour search.
   crossing(({ d, r, ag, cars, bus, step }) => {

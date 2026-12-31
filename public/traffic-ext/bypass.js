@@ -216,7 +216,10 @@ export function createBypass(c, turnBack = null) {
         // 경로 두 칸(각 0.3 m)과 주차 여유(0.25 m)를 남긴다. 이미 선 차 옆은 그대로 통과한다.
         const reversing = Y.stop && p.d < 0 && a.em?.state === 'drive';
         const margin = reversing ? .85 : go ? .3 : .08;
-        if (hit(q[4] + q[7] * q[1] * t, q[6] + q[8] * q[1] * t, q[7], q[8], a.len, a.wid, margin)) {
+        // At a standstill the first 30 cm looks up to 200 ms ahead.
+        // A fast car's tail can still be crossing the nose right now.
+        if (hit(q[4] + q[7] * q[1] * t, q[6] + q[8] * q[1] * t, q[7], q[8], a.len, a.wid, margin) ||
+            (go && i === Y.i + 1 && m[1] < .2 && hit(q[4], q[6], q[7], q[8], a.len, a.wid, margin))) {
           ag._who = 0; ag._wr = a; return d;
         }
       }
