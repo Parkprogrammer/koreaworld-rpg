@@ -1,4 +1,5 @@
 import { streetLitter } from './loose.js';
+import { canDraw } from '../people/switch.js';
 
 // Estimated beat for one local cleaner. Use the pavement triangles, never the
 // road centre line. The worker, loose objects and player all use world metres.
@@ -68,7 +69,7 @@ async function hire(id, needed) {
   const [{ citizenAvatar }, { getStage }, { GESTURES }] = await Promise.all([
     import('../npc/citizen-avatar.js'), import('../people/stage.js'), import('../people/gestures.js')
   ]);
-  if (!needed()) return;
+  if (!needed() || !canDraw()) return;
   const stage = await getStage();
   GESTURES.street_sweep ??= { name: 'street_sweep', run: sweep, seconds: 0, need: 'broom', ease: .01 };
   const profile = citizenAvatar({ uuid: id, age: 47 }, 'kr-worker', undefined, 1.71);
@@ -185,7 +186,7 @@ export function streetCleaners(g, loose, show, hireWorker = hire) {
     return best;
   }
   function step(dt, hidden, open) {
-    if (hidden || g.st.mode !== 'walk') { if (beat) leave(); return; }
+    if (hidden || g.st.mode !== 'walk' || !canDraw()) { if (beat) leave(); return; }
     if (beat && (distance(p, beat.r) > 65 || abs(p.y - beat.y) > 8)) leave();
     if (!beat) {
       if ((scan -= dt) > 0) return;

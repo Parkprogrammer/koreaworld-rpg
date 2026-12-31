@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { giveUp } from '../public/people/switch.js';
 import * as THREE from 'three';
 import { createNightTrash } from '../public/props-ext/night-trash.js';
 import { approach, createCollection, nextBag } from '../public/traffic-ext/collection.js';
@@ -76,6 +77,15 @@ assert.ok(home && curb.take(home));
 curb.release(home, true);
 g.hour = 23.7; tick();
 assert.ok(!curb.available.has(home.id));
+// No stop and no hazards for a worker who cannot take the bag.
+giveUp('no people', null, true);
+const parked = { ...curb, available: new Map([[b.id, b]]) };
+const off = createCollection(THREE, scene, parked, hire);
+const moving = { ...ag, motion: [25, 2, 0, 0, b.x + 3, 0, b.z + 2, 0, 1], sig: 0 };
+assert.ok(nextBag(parked, moving.motion));
+off.update({ agents: [moving] }, p, .05);
+assert.deepEqual([off.state, moving.motion[1], moving.motion[2], moving.sig], [undefined, 2, 0, 0]);
+off.dispose();
 g.hour = 12; tick();
 assert.equal(scene.children.length, 0);
 night.dispose();

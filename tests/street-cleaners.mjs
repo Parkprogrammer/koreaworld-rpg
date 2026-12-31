@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { giveUp } from '../public/people/switch.js';
 import { Scene, Group, Vector3 } from 'three';
 import { createLoose, streetLitter } from '../public/interact/loose.js';
 import { cleanerRoute, streetCleaners } from '../public/interact/street-cleaners.js';
@@ -71,4 +72,12 @@ go(5);
 cleaners.dispose();
 await Promise.resolve();
 assert.ok(actor.disposed && !scene.children.length, 'late load was released');
+// A second stretch of pavement must not hire a replacement while bodies are off.
+assert.ok(cleanerRoute(g));
+giveUp('no people', null, true);
+actor = null;
+const off = streetCleaners(g, loose, show, hire);
+off.step(.1);
+assert.equal(actor, null);
+off.dispose();
 console.log('Street cleaner OK');
