@@ -793,10 +793,10 @@ export function make(L) {
   // Hundreds of clipped sites and thousands of circles: a name is looked up, not compared with every other one (32 ms at once before).
   const siteEx = (t, O, names = []) => {
     if (!O) return [];
-    const set = new Set(names);
+    const set = new Set(names), kr = new Set(names.map(name => '지방 랜드마크 ' + name));
     const clipped = s => {
       if (typeof s !== 'string') return false;
-      if (s.startsWith('지방 랜드마크 ') && set.has(s.slice(8))) return true;
+      if (kr.has(s)) return true;
       for (let i = s.indexOf(' '); i >= 0; i = s.indexOf(' ', i + 1)) if (set.has(s.slice(0, i))) return true;
       return false;
     };
