@@ -27,6 +27,8 @@ const stages = [
     'public/journey/library-relay/exhibition.js'
   ]],
   ['end',[
+    'public/journey/library-relay/mailroom.js',
+    'public/journey/library-relay/parcels.js',
     'public/journey/library-relay/studio.js',
     'public/journey/library-relay/album.js',
     'public/journey/library-relay/postcards.js',

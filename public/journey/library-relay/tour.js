@@ -5,7 +5,7 @@ import { playbill } from './playbill.js';
 import { cast, restoreStage, stage, shift, direction } from './theater.js';
 import { cutout } from './cutouts.js';
 
-export function tour({ panel,journal,en,area,page,action,leave,choose,names,saveFailed }) {
+export function tour({ panel,journal,en,area,page,action,leave,choose,names,saveFailed,fromMail },initialShow) {
   const lang = en ? 1 : 0;
   const name = region=>libraryAreas.find(([id])=>region===id)[lang];
   const positions = show=>restoreStage(show,journal.edition,journal.stage(show.id));
@@ -15,7 +15,7 @@ export function tour({ panel,journal,en,area,page,action,leave,choose,names,save
     page(title,null);
     el('p',panel,en ? 'Complete a delivery in each of three regions to collect the props for a show. Then line up the actors on stage.' :
       '세 권역에서 지정된 운송을 마쳐 공연 소품을 모으세요. 소품이 다 모이면 등장 순서를 맞춰 막을 올릴 수 있습니다.');
-    action(panel,en ? 'Back to deliveries' : '운송으로 돌아가기',leave);
+    action(panel,fromMail ? (en ? "Back to case" : "사건으로 돌아가기") : (en ? "Back to deliveries" : "운송으로 돌아가기"),leave);
     const count = playbill.filter(done).length;
     el('h3',panel,(en ? 'Shows opened ' : '개막한 작품 ') + count + ' / ' + playbill.length);
     if (count===playbill.length) action(panel,en ? 'Final curtain call' : '마지막 커튼콜',curtain,'relay-main');
@@ -192,5 +192,7 @@ export function tour({ panel,journal,en,area,page,action,leave,choose,names,save
       }
     }
   }
-  index();
+  const first = playbill.find(show=>show.id===initialShow);
+  if (first) open(first);
+  else index();
 }

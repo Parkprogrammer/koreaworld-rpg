@@ -100,5 +100,19 @@ export async function run({ page, side, url, capture }) {
       await dialog.locator('.ink-image').waitFor();
     }
     await shot('postmark');
+    if (side === 'after') {
+      await button('엽서첩으로','Back to album').click();
+      await button('제본 공방으로','Back to studio').click();
+      await button('공방 나가기','Leave studio').click();
+      await button('분실 소포 추리 수첩','Lost parcel mysteries').click();
+      await dialog.locator('.mail-case').first().waitFor();
+    }
+    await shot('mailroom');
+    if (side === 'after') {
+      await dialog.locator('.mail-case button').first().click();
+      await button('도착 기록 작성','Fill in register').click();
+      await dialog.locator('.mail-pair select').first().selectOption('1');
+    }
+    await shot('register');
   }
 }

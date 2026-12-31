@@ -250,5 +250,101 @@ export async function playDelivery(page, locale, checkpoint) {
   assert.deepEqual(await readSave(),afterBinding);
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'detached'});
+  // The Daejeon show is ready. The first postcard is still missing.
+  await enter();
+  const mail = ()=>click('분실 소포 추리 수첩','Lost parcel mysteries');
+  const firstCase = ()=>panel.locator('.mail-case button').first().click();
+  await mail();
+  await firstCase();
+  await layout();
+  await click('대전 첫 엽서 복원','Daejeon / Restore first card');
+  const ink = panel.locator('.ink-cell');
+  await ink.first().waitFor();
+  for (let i=0;i<36 && await ink.count();i++) {
+    await click('단서 보기','Get clue');
+    await click('단서 적용','Apply clue');
+  }
+  await click('엽서첩으로','Back to album');
+  await click('사건으로 돌아가기','Back to case');
+  await click('도착 기록 작성','Fill in register');
+  const inputs = panel.locator('.mail-pair select');
+  assert.equal(await inputs.count(),6);
+  await inputs.first().selectOption('0');
+  await click('추론 확인','Check reasoning');
+  assert.equal(await panel.locator('.mail-conflict').count(),1);
+  await click('첫 충돌 칸 비우기','Clear first conflict');
+  await click('추론 확인','Check reasoning');
+  await click('이 칸 채우기','Use this deduction');
+  assert.equal((await readSave()).libraryRelay.mail.drafts.sky,'2.....');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'detached'});
+  await enter();
+  await mail();
+  await firstCase();
+  await click('도착 기록 작성','Fill in register');
+  assert.equal(await inputs.first().inputValue(),'2');
+  await inputs.nth(2).selectOption('2');
+  assert.equal(await inputs.first().inputValue(),'-1');
+  await click('한 수 취소','Undo entry');
+  assert.equal(await inputs.first().inputValue(),'2');
+  for (let i=0;i<5;i++) {
+    await click('추론 확인','Check reasoning');
+    await click('이 칸 채우기','Use this deduction');
+  }
+  assert.equal((await readSave()).libraryRelay.mail.drafts.sky,'210102');
+  await panel.locator('.mail-banner h3').waitFor();
+  await layout();
+  assert.deepEqual((await readSave()).libraryRelay.records,afterBinding.libraryRelay.records);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'detached'});
+  // A returning company can open the larger register directly. Seed the
+  // four other shows on this disposable page, then solve the mail car.
+  const preserved = await readSave();
+  await page.evaluate(async()=>{
+    const {investigations} = await import('/journey/library-relay/parcels.js');
+    const {postcards} = await import('/journey/library-relay/postcards.js');
+    const {pressOrder} = await import('/journey/library-relay/press.js');
+    const {direction,stage,shift} = await import('/journey/library-relay/theater.js');
+    const slot = JSON.parse(localStorage.getItem('koreaCityStamps'));
+    const book = slot.libraryRelay;
+    const answers = {tide:'120201',gate:'021120',echo:'201012',bus:'102210'};
+    for (const chapter of investigations.slice(1)) {
+      const {show,id} = chapter;
+      for (const [key] of show.acts) book.editions[key]={found:15,edited:0};
+      const [region,mode] = show.acts[0];
+      const job = pressOrder(region,mode);
+      let log = '';
+      while (!job.inspect(log).done) log+=job.hint(log).depth;
+      book.bindings.books[region] = {[mode]:{log,best:log}};
+      const puzzle = postcards[region][0].puzzle;
+      let board = puzzle.blank;
+      while (!puzzle.inspect(board).done) board=puzzle.apply(board);
+      book.cards.boards[region] = [board,null];
+      let offsets = [0,0,0];
+      while (!stage(show,offsets).complete) {
+        const {actor,delta} = direction(show,offsets);
+        offsets=shift(offsets,actor,delta);
+      }
+      book.stages[id] = offsets.join('');
+      book.mail.drafts[id] = answers[id];
+    }
+    localStorage.setItem('koreaCityStamps',JSON.stringify(slot));
+  });
+  await enter();
+  await mail();
+  await click('밤 열차의 마지막 우편차','The last mail car');
+  await click('도착 기록 작성','Fill in register');
+  assert.equal(await inputs.count(),10);
+  await layout();
+  for (const [i,digit] of [...'2410330241'].entries()) {
+    const index = 2*(i%5)+Number(i>=5);
+    await inputs.nth(index).selectOption(digit);
+  }
+  assert.equal(await panel.locator('.mail-banner h3').innerText(),en ? 'The last venue' : '마지막 공연장');
+  assert.equal((await readSave()).libraryRelay.mail.drafts.final,'2410330241');
+  assert.deepEqual((await readSave()).libraryRelay.records,preserved.libraryRelay.records);
+  await layout();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'detached'});
   console.log('[PASS]',locale,'delivery, cancellation, map, return, exhibition and saved shelf');
 }

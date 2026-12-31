@@ -3,7 +3,7 @@ import { libraryAreas } from '../reading-areas.js';
 import { thresholds } from './impressions.js';
 import { postcards } from './postcards.js';
 
-export function album({panel,journal,en,page,action,leave,saveFailed},area) {
+export function album({panel,journal,en,page,action,leave,saveFailed,fromMail,bind=leave},area,sideIndex) {
   let region = area;
   const lang = en ? 1 : 0;
   const text = (ko,english)=>en ? english : ko;
@@ -21,7 +21,7 @@ export function album({panel,journal,en,page,action,leave,saveFailed},area) {
   }
   function index() {
     page(title,region);
-    action(panel,text('제본 공방으로','Back to studio'),()=>leave(region));
+    action(panel,fromMail ? text('사건으로 돌아가기','Back to case') : text('제본 공방으로','Back to studio'),()=>leave(region));
     const places = libraryAreas.map(row=>{
       const count = thresholds.filter((_,i)=>status(row[0],i)==='done').length;
       return { key:row[0],name:row[lang],count };
@@ -40,7 +40,7 @@ export function album({panel,journal,en,page,action,leave,saveFailed},area) {
       if (state==='locked') {
         el('p',row,text('이 권역에서 '+thresholds[side]+'권을 제본하면 열립니다.',
           'Bind '+(side ? 'all four books' : 'one book')+' in this district to unlock.'));
-        action(row,text('제본하러 가기','Go to binding'),()=>leave(region));
+        action(row,text('제본하러 가기','Go to binding'),()=>bind(region));
       } else if (state==='done') {
         el('div',row,card.title[lang]);
         action(row,text('엽서 읽기','Read postcard'),()=>open(side));
@@ -168,5 +168,6 @@ export function album({panel,journal,en,page,action,leave,saveFailed},area) {
     }
     render();
   }
-  index();
+  if (sideIndex===0 && journal.card(region,0)!=null) open(0);
+  else index();
 }

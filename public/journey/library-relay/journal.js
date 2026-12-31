@@ -1,3 +1,4 @@
+import { validDraft } from './parcel-logic.js';
 import { cardAccess, restoreCards, validImpression } from './impressions.js';
 import { betterPreserved } from './conservation.js';
 import { pressOrder, pressChange, pressRecord } from './press.js';
@@ -120,7 +121,9 @@ export function createJournal(read, write) {
   let stages = {};
   let bindings = {};
   let cards = {};
+  let manifests = {};
   const showIds = new Set(['sky','tide','gate','echo','bus']);
+  const manifestSize = id=>id==='final' ? 5 : showIds.has(id) ? 3 : 0;
   let active = null, records = [], revision = 0, expected, blocked = false;
   try {
     const data = read();
@@ -146,6 +149,15 @@ export function createJournal(read, write) {
           const offsets = data.stages?.[id];
           if (typeof offsets === 'string' && /^[0-7]{3}$/.test(offsets)) stages[id] = offsets;
         }
+        if (data.mail != null) {
+          const drafts = data.mail.drafts;
+          if (data.mail.v !== 1 || !drafts || typeof drafts!=='object' || Array.isArray(drafts)) blocked = true;
+          else for (const [id,value] of Object.entries(drafts)) {
+            const size = manifestSize(id);
+            if (!size) blocked = true;
+            else if (validDraft(size,value)) manifests[id] = value;
+          }
+        }
         if (data.cards != null) {
           if (data.cards.v !== 1) blocked = true;
           else cards = restoreCards(data.cards.boards,regions);
@@ -161,7 +173,9 @@ export function createJournal(read, write) {
     blocked = true;
   }
 
-  function commit(trip, nextRecords, nextEditions = editions, nextStages = stages, nextBindings = bindings, nextCards = cards) {
+  function commit(trip,nextRecords,changes={}) {
+    const { nextEditions=editions, nextStages=stages, nextBindings=bindings,
+      nextCards=cards, nextManifests=manifests } = changes;
     if (blocked || revision === Number.MAX_SAFE_INTEGER) return false;
     try {
       // A tab that slept through a different trip must refresh first.
@@ -174,6 +188,7 @@ export function createJournal(read, write) {
       };
       if (Object.keys(nextBindings).length) data.bindings = { v:1, books:nextBindings };
       if (Object.keys(nextCards).length) data.cards = {v:1,boards:nextCards};
+      if (Object.keys(nextManifests).length) data.mail = {v:1,drafts:nextManifests};
       const text = JSON.stringify(data);
       if (write(JSON.parse(text), expected) === false) return false;
       expected = text;
@@ -184,6 +199,7 @@ export function createJournal(read, write) {
       stages = nextStages;
       bindings = nextBindings;
       cards = nextCards;
+      manifests = nextManifests;
       return true;
     } catch {
       return false;
@@ -198,7 +214,7 @@ export function createJournal(read, write) {
     if (active && !extendsRun(active, next)) return false;
     if (next.complete) {
       if (!active) return false;
-      return commit(null, archive(records, next), contribute(editions, region, route.mode));
+      return commit(null, archive(records, next), {nextEditions:contribute(editions, region, route.mode)});
     }
     if (active?.plan) next.plan = matchingPlan(route,next.run,active.plan);
     return commit(next, records);
@@ -211,6 +227,13 @@ export function createJournal(read, write) {
   }
 
   return {
+    manifest(id) {
+      return manifestSize(id) ? manifests[id] ?? null : null;
+    },
+    fileManifest(id,value) {
+      if (!validDraft(manifestSize(id),value)) return false;
+      return commit(active,records,{nextManifests:{...manifests,[id]:value}});
+    },
     binding,
     card(region,side) {
       if (!regions.has(region) || !cardAccess(binding,region,side)) return null;
@@ -221,30 +244,30 @@ export function createJournal(read, write) {
           !cardAccess(binding,region,side)) return false;
       const pair = cards[region]?.slice() || [null,null];
       pair[side] = board;
-      return commit(active,records,editions,stages,bindings,{ ...cards,[region]:pair });
+      return commit(active,records,{nextCards:{ ...cards,[region]:pair }});
     },
     bind(region,mode,move) {
       const job = pressOrder(region,mode);
       if (!job || !(editions[region]?.found & (1 << chapters.indexOf(mode)))) return false;
       const next = pressChange(job,bindings[region]?.[mode],move);
       if (!next) return false;
-      return commit(active,records,editions,stages,{
+      return commit(active,records,{nextBindings:{
         ...bindings, [region]:{ ...bindings[region], [mode]:next }
-      });
+      }});
     },
     stage(id) {
       return showIds.has(id) ? stages[id] : undefined;
     },
     turn(id,offsets) {
       if (!showIds.has(id) || typeof offsets !== 'string' || !/^[0-7]{3}$/.test(offsets)) return false;
-      return commit(active,records,editions,{ ...stages, [id]:offsets });
+      return commit(active,records,{nextStages:{ ...stages, [id]:offsets }});
     },
     edition(region) {
       return Object.hasOwn(editions, region) ? { ...editions[region] } : { found:0, edited:0 };
     },
     publish(region, page) {
       const next = turnPage(editions,region,page);
-      return !!next && commit(active,records,next);
+      return !!next && commit(active,records,{nextEditions:next});
     },
     plan(route) {
       if (!active?.plan || active.run.key !== route?.key) return null;

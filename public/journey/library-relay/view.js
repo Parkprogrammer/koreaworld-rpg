@@ -177,6 +177,18 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
     }
   }
   function collection(parent, leave) {
+    const mail = action(parent,en ? 'Lost parcel mysteries' : '분실 소포 추리 수첩',async()=>{
+      mail.disabled = true;
+      try {
+        const {mailroom} = await import('./mailroom.js');
+        if (!live() || !panel.contains(mail)) return;
+        mailroom({panel,journal,en,area,page,action,leave,choose:chooseRegion,names,saveFailed});
+      } catch {
+        if (!live() || !panel.contains(mail)) return;
+        mail.disabled = false;
+        problem(en ? 'Could not open the mailroom.' : '우편실을 열지 못했습니다.');
+      }
+    });
     const press = action(parent,en ? 'Bookbinding studio' : '손제본 공방',async()=>{
       press.disabled = true;
       try {

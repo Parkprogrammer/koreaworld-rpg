@@ -5,7 +5,7 @@ import { chapters } from './editions.js';
 import { pressOrder } from './press.js';
 import { cutout } from './cutouts.js';
 
-export function studio({ panel,journal,en,area,page,action,leave,choose,names,saveFailed }) {
+export function studio({ panel,journal,en,area,page,action,leave,choose,names,saveFailed },initialMode) {
   const lang = en ? 1 : 0;
   let region = area;
   const number = n => en ? n + (n===1 ? ' turn' : ' turns') : n + '회';
@@ -139,5 +139,6 @@ export function studio({ panel,journal,en,area,page,action,leave,choose,names,sa
       el('p',details,[...log].join(', '));
     }
   }
-  catalogue();
+  if (initialMode && journal.binding(region,initialMode)) desk(initialMode);
+  else catalogue();
 }
