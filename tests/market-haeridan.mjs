@@ -8,16 +8,17 @@ const [id,lat,lon,r,load]=MARKETS.find(([key])=>key==='market-haeridan');
 const {site,walls}=await load();
 assert.equal(site.id,id);
 assert.ok(Math.hypot((lon-126.978)*88237.38-site.x,(37.5665-lat)*110950-site.z)<.1);
-const [sheet]=await Promise.all(site.sheets.map(loadTable));
-const tiles=Object.values(sheet).map(t=>t.px);
-for(const [i,[x,y,w,h]] of tiles.entries()){
-  assert.ok(x>=0 && y>=0 && x+w<=1024 && y+h<=960);
-  for(const [u,v,a,b] of tiles.slice(i+1)) assert.ok(x+w<=u || u+a<=x || y+h<=v || v+b<=y,"overlapping display artwork");
+for(const sheet of await Promise.all(site.sheets.map(loadTable))){
+  const tiles=Object.values(sheet).map(t=>t.px);
+  for(const [i,[x,y,w,h]] of tiles.entries()){
+    assert.ok(x>=0 && y>=0 && x+w<=1024 && y+h<=960);
+    for(const [u,v,a,b] of tiles.slice(i+1)) assert.ok(x+w<=u || u+a<=x || y+h<=v || v+b<=y,"overlapping display artwork");
+  }
 }
 const plan=layout(site,(x,z)=>2+.01*(x-site.x)+.02*(z-site.z),true);
 assert.ok(plan.parts.position.every(Number.isFinite));
 assert.ok(plan.parts.index.length<30000);
-for(const label of ['해리단사진관','50 / 50','DUPLIT','RAW & SWEET','스타★부동산','송정동 핫도그','뷰티인 해리단'])
+for(const label of ['해리단사진관','50 / 50','DUPLIT','RAW & SWEET','스타★부동산','송정동 핫도그','뷰티인 해리단','PONYFILM','DEEP FLOW','BUSAN BADA SAND','TAIGA TEMPURA'])
   assert.ok(plan.signs.some(s=>s.text===label),label);
 const buildings=[], roads=[];
 for(const z of [532,533]){
@@ -31,6 +32,8 @@ for(const z of [532,533]){
 const pins=[
   [192362.75,266498], [192362.8125,266498],
   [192363.25,266435], [192323.53125,266524.109375], [192323.53125,266524.109375],
+  [192380.796875,266471.40625], [192392.390625,266472.65625],
+  [192390.109375,266489.609375], [192390.109375,266489.609375],
 ];
 assert.equal(walls.length,pins.length);
 for(const [i,[x,z,angle]] of walls.entries()){
