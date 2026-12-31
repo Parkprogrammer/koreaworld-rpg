@@ -285,11 +285,7 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
   const { X, Z, out, segs, lines, project } = G, cost = COST[mode] || COST.drive;
   const nearest = ([x, z], heading) => {
     let best = null, bd = Infinity;
-    if (!Number.isFinite(x) || !Number.isFinite(z) || !(far >= 0)) return null;
-    // Include the final partial ring, even when far is under 200 m.
-    const radius = Number.isFinite(far) ? far : 2500;
-    let r = min(200, radius);
-    const consider = i => {
+    for (let r = 200; r <= far && !best; r *= 3.5) lines.near(x, z, r, i => {
       const s = segs[i];
       if (!cost[s.c]) return;
       let [t, u, v] = project(s, x, z);
@@ -303,17 +299,12 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
       }
       let d = hypot(u - x, v - z);
       if (d > r) return;
-      if (mode === 'drive' && Number.isFinite(heading) && s.way) { // the carriageway that runs our way, not the one across the median
+      if (heading != null && s.way) { // the carriageway that runs our way, not the one across the median
         const L = hypot(X[s.b] - X[s.a], Z[s.b] - Z[s.a]) || 1;
         d += 12 * (1 - s.way * ((X[s.b] - X[s.a]) * -Math.sin(heading) + (Z[s.b] - Z[s.a]) * -Math.cos(heading)) / L);
       }
       if (d < bd) { bd = d; best = { s, t, x: u, z: v, d: hypot(u - x, v - z) }; }
-    };
-    for (;;) {
-      lines.near(x, z, r, consider);
-      if (r === radius || best && bd <= r) break;
-      r = min(radius, r * 3.5);
-    }
+    });
     return best;
   };
   const A = nearest(from, yaw), B = nearest(to), walk = mode === 'walk';
@@ -339,11 +330,15 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
     }
     heap[i] = f; heap[i + 1] = n;
   }
-  // At a junction the pin can use any legal arm without travelling
-  // against the direction of the road picked by the spatial index.
-  const atNode = (p, n) => p.x === X[n] && p.z === Z[n];
-  const start = (n, open) => { if (open || atNode(A, n)) { g[n] = hypot(X[n] - A.x, Z[n] - A.z) * cost[A.s.c]; push(g[n] + h(n), n); } };
+  const start = (n, open) => { if (open) { g[n] = hypot(X[n] - A.x, Z[n] - A.z) * cost[A.s.c]; push(g[n] + h(n), n); } };
   start(a1, walk || A.s.way >= 0); start(a0, walk || A.s.way <= 0);
+  // At a junction the pin can use any legal arm without travelling
+  // against the direction of the street picked by the spatial index.
+  const atNode = (p, n) => p.x === X[n] && p.z === Z[n];
+  if (!walk && A.s.way) {
+    const upstream = A.s.way > 0 ? a0 : a1;
+    if (atNode(A, upstream)) start(upstream, true);
+  }
   let found = -1, total = Infinity, close = -1, cd = Infinity;
   while (heap.length && heap[0] < total) {
     const f = heap[0], n = heap[1], tail = heap.pop(), score = heap.pop();
@@ -422,11 +417,8 @@ function indexRoute(P) {
   return bounds;
 }
 
-/** Where on the line the player is: { i: the next point, off: metres beside the line, left: metres still to go }. */
-export function along(way, x, z, from = 0) {
-  const P = way.pts;
-  if (P.length === 1) return { i: 0, off: hypot(P[0][0] - x, P[0][1] - z), left: 0 };
-  const bounds = P.length > 2 * BLOCK && (progress.get(P) || indexRoute(P));
+function alongBlocks(P, x, z, from) {
+  const bounds = progress.get(P) || indexRoute(P);
   let best = 0, off = Infinity, left = 0, score = Infinity;
   function scan(start, end, rest) {
     for (let i = end; i > start; i--) {
@@ -442,21 +434,34 @@ export function along(way, x, z, from = 0) {
       rest += L;
     }
   }
-  if (!bounds) scan(0, P.length - 1, 0);
-  else {
-    // Seed with the last known block, then rule out only boxes too far
-    // away to win. A jump to another part of the route is still found.
-    const seed = min(bounds.length - 5, max(0, floor((from - 1) / BLOCK) * 5));
-    const visit = j => {
-      const start = j / 5 * BLOCK;
-      scan(start, min(start + BLOCK, P.length - 1), bounds[j + 4]);
-    };
-    visit(seed);
-    for (let j = bounds.length - 5; j >= 0; j -= 5) {
-      if (j === seed || x < bounds[j] - score || x > bounds[j + 2] + score ||
-          z < bounds[j + 1] - score || z > bounds[j + 3] + score) continue;
-      visit(j);
-    }
+  // Seed with the last known block, then rule out only boxes too far
+  // away to win. A jump to another part of the route is still found.
+  const seed = min(bounds.length - 5, max(0, floor((from - 1) / BLOCK) * 5));
+  const visit = j => {
+    const start = j / 5 * BLOCK;
+    scan(start, min(start + BLOCK, P.length - 1), bounds[j + 4]);
+  };
+  visit(seed);
+  for (let j = bounds.length - 5; j >= 0; j -= 5) {
+    if (j === seed || x < bounds[j] - score || x > bounds[j + 2] + score ||
+        z < bounds[j + 1] - score || z > bounds[j + 3] + score) continue;
+    visit(j);
   }
   return { i: best, off, left };
+}
+
+/** Where on the line the player is: { i: the next point, off: metres beside the line, left: metres still to go }. */
+export function along(way, x, z, from = 0) {
+  if (way.pts.length > 2 * BLOCK) return alongBlocks(way.pts, x, z, from);
+  const P = way.pts;
+  let best = 0, off = Infinity, left = 0, rest = 0;
+  for (let i = P.length - 1; i > 0; i--) {
+    const [ax, az] = P[i - 1], dx = P[i][0] - ax, dz = P[i][1] - az, L2 = dx * dx + dz * dz || 1, L = sqrt(L2);
+    const t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / L2)), d = hypot(ax + t * dx - x, az + t * dz - z);
+    // Where the line meets itself again, stay on the part that was being followed.
+    const w = d + (abs(i - from) > 12 ? 15 : 0);
+    if (w < off) { off = w; best = i; left = rest + L * (1 - t); }
+    rest += L;
+  }
+  return { i: best, off: P.length > 1 ? off : hypot(P[0][0] - x, P[0][1] - z), left };
 }

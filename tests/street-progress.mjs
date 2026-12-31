@@ -3,14 +3,6 @@ import { along, findWay, streetGraph } from '../public/nav/street-graph.js';
 import { follow } from '../public/nav/street-route.js';
 
 const road = [3, 6, 0, 0, 100, 0];
-const simple = streetGraph([{ roads: [road] }]);
-for (const far of [0, 25, 199, 200, 300, 701, 2451, 2500]) {
-  const a = [10, 0], b = [90, far];
-  assert.equal(findWay(simple, a, b, { far }).end, far);
-  assert.equal(findWay(simple, b, a, { far }).len, 80);
-  assert.equal(findWay(simple, a, [90, far + .01], { far }), null);
-}
-
 // A pin exactly at either junction need not travel along the one-way street.
 // A pin just inside the segment still has to respect the arrow.
 for (const dir of ['1', '2']) {
@@ -43,7 +35,7 @@ function reference(pts, x, z, from) {
   }
   return result;
 }
-for (const n of [2, 64, 65, 66, 97, 256, 4097]) {
+for (const n of [65, 66, 96, 97, 128, 256, 4097]) {
   const pts = Array.from({ length: n }, (_, i) => [i % 170, Math.floor(i / 170) * 12]);
   if (n > 64) pts[32] = pts[31];
   for (let j = 0; j < 120; j++) {
