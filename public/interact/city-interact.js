@@ -382,7 +382,7 @@ export async function createCityInteract(g) {
   };
   // 길에 놓인 물건: 줍고, 던지고, 발에 차인다 (loose.js)
   const loose = createLoose({ st, g, coll: g.coll, hands, find: n => (g.scene ? objNamed(n, 7) : null), T: { toss: '던지기', bin: '쓰레기통에 버리기', shoot: '슛', scored: '🏀 골인!' } });
-  const cleaners = streetCleaners(g, loose, show);
+  const cleaners = streetCleaners(g, loose, (title, sub, rows) => show(title, sub, rows, null, 'ci-cleaner'));
   const knock = createKnock({ st, g, coll: g.coll, hands }); // 가게 앞 간판, 상자, 봉투, 킥보드: 부딪히면 흔들리고 넘어진다
   if (window.__game) window.__game.loose = loose, window.__game.knock = knock, window.__game.openShop = (x, z, y) => shopFor(x, z, y, true);
   // 넘어진 간판이나 상자는 그 가게 사람이 나와 다시 세운다. 처음 넘어졌을 때 받는다 (shopkeeper.js)
@@ -688,9 +688,9 @@ export async function createCityInteract(g) {
 
   // 공용 패널: 제목, 부제, 버튼 목록, 링크
   let openAt = null; // 창을 연 자리: 순간이동이나 탈것으로 멀리(40 m) 가면 창을 닫는다 (택시 목록이 다른 동네까지 따라오던 것)
-  async function show(title, sub, rows, link) {
+  async function show(title, sub, rows, link, cardClass = '') {
     open = true; openAt = [st.pos.x, st.pos.z]; panel.innerHTML = ''; panel.classList.remove('ci-side');
-    const card = el('div', 'ci-card', null, panel), hd = el('div', 'ci-hd', null, card);
+    const card = el('div', cardClass ? 'ci-card ' + cardClass : 'ci-card', null, panel), hd = el('div', 'ci-hd', null, card);
     el('b', null, title, hd);
     const bal = el('span', 'ci-bal', '', hd);
     g.quests().then(q => { bal.textContent = fmt(T.bal, { n: balance(q).toLocaleString() }); });
@@ -709,7 +709,7 @@ export async function createCityInteract(g) {
         busy = true;
         try {
           const ok = await fn();
-          if (card.parentNode) { if (ok !== false) close(); else show(title, sub, rows, link); }
+          if (card.parentNode) { if (ok !== false) close(); else show(title, sub, rows, link, cardClass); }
         } finally { busy = false; }
       };
       if (typeof price === 'number' && price > 0) {
