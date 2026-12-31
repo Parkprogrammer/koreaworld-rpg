@@ -8,7 +8,7 @@ const slots = [.41, 0, -.41];
 export const TRUCK_CAPACITY = slots.length;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-async function hire(id, needed) {
+export async function hire(id, needed) {
   const [{ citizenAvatar }, { getStage }, { GESTURES }] = await Promise.all([
     import('../npc/citizen-avatar.js'), import('../people/stage.js'), import('../people/gestures.js')
   ]);
@@ -55,7 +55,7 @@ export function loader(T, scene, source) {
   }
   return {
     place(m) { root.position.set(m[4], m[5], m[6]); root.rotation.y = Math.atan2(m[7], m[8]); },
-    draw(load, lift, carried, dump) {
+    draw(load, lift, carried, dump, second) {
       hardware.count = bags.count = 0;
       const y = .97 + lift * .23, z = -2.63 + lift * .14;
       box(0, y, z, 1.46, .07, .4, 0x627078, -.42 * lift);
@@ -72,6 +72,7 @@ export function loader(T, scene, source) {
           -2.36 - smooth(t) * 1.05, .85, i * 2 + t * 1.4);
       });
       if (carried) sack(...carried);
+      if (second) sack(...second);
       for (const mesh of [hardware, bags]) {
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -140,6 +141,23 @@ export function approach(graph, p, curb, unseen, agents) {
     }
   }
   return best;
+}
+
+// Local poses shared by the street crew and the player's passengers.
+export function inHand(j, b) {
+  const k = j.state === 'pick' ? Math.sin(Math.PI * j.t / 1.6) : 0;
+  const up = j.state === 'load' ? smooth(Math.min(1, j.t / .8)) : 0;
+  const reach = .16 + .24 * k + .45 * up, c = Math.cos(j.yaw), s = Math.sin(j.yaw);
+  return [b, j.x - .31 * c + reach * s, j.y + (.78 - .38 * b.sy + .88 * up) * (1 - k),
+    j.z + .31 * s + reach * c, 1, j.yaw];
+}
+
+export function ontoTruck(b, t, slot) {
+  const f = smooth(Math.min(1, Math.max(0, (t - .8) / .65)));
+  const lift = Math.sin(Math.PI * f);
+  const carried = t >= .8 ? [b, mix(-.53, slots[slot], f),
+    mix(1.66 - .38 * b.sy, 1.09, f) + .18 * lift, mix(-2.75, -2.36, f), 1 - .15 * f] : null;
+  return { lift, carried };
 }
 
 export function createCollection(T, scene, curb, recruit = hire, unseen) {
@@ -226,10 +244,7 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
         if (walk(-.22, 0, -3.36)) { j.yaw = 0; phase('load', 'load'); }
         break;
       case 'load': {
-        const f = smooth(Math.min(1, Math.max(0, (t - .8) / .65)));
-        lift = Math.sin(Math.PI * f);
-        if (t >= .8) carried = [b, mix(-.53, slots[load.length], f),
-          mix(1.66 - .38 * b.sy, 1.09, f) + .18 * lift, mix(-2.75, -2.36, f), 1 - .15 * f];
+        ({ lift, carried } = ontoTruck(b, t, load.length));
         if (t >= 1.45) {
           curb.release(b, true); j.held = false; carried = null; load.push(b);
           phase('leave');
@@ -246,13 +261,7 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
       case 'cab':
         if (walk(-1.28, 0, 1.26)) return finish();
     }
-    if (j.held && !carried) {
-      const k = j.state === 'pick' ? Math.sin(Math.PI * j.t / 1.6) : 0;
-      const up = j.state === 'load' ? smooth(Math.min(1, j.t / .8)) : 0;
-      const reach = .16 + .24 * k + .45 * up, c = Math.cos(j.yaw), s = Math.sin(j.yaw);
-      carried = [b, j.x - .31 * c + reach * s, j.y + (.78 - .38 * b.sy + .88 * up) * (1 - k),
-        j.z + .31 * s + reach * c, 1, j.yaw];
-    }
+    if (j.held && !carried) carried = inHand(j, b);
     a.obj.position.set(m[4] + j.x * m[8] + j.z * m[7], m[5] + j.y, m[6] - j.x * m[7] + j.z * m[8]);
     a.obj.rotation.y = Math.atan2(m[7], m[8]) + j.yaw;
     a.step(dt, speed);

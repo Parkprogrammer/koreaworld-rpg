@@ -1,3 +1,4 @@
+import { createCrew } from './sanitation-crew.js';
 import { buildDepot, depotFor } from './refuse-depot.js';
 import { loader, TRUCK_CAPACITY } from '../traffic-ext/collection.js';
 import { works } from './wear.js';
@@ -9,21 +10,23 @@ const size = { w: .49, h: .42, d: .45, bag: true };
 const counts = ['야간 수거 · 0/3', '야간 수거 · 1/3', '야간 수거 · 2/3'];
 const patrol = '밤에 수거차로 골목을 돌아보세요';
 
-function truck(T, fleet, source) {
+function truck(T, fleet, model, curb, cargo, credit, recruit) {
   const root = new T.Group();
   root.rotation.y = Math.PI;
   fleet.root.add(root);
-  const hopper = loader(T, root, source);
+  const hopper = loader(T, root, curb.bagSource());
+  const crew = model && createCrew(root, model, curb, cargo, credit, recruit);
   return {
-    draw(cargo, lift, first, dump) {
-      root.visible = !first;
-      hopper.draw(cargo, lift, null, dump);
+    model, curb, crew,
+    draw(lift, first, dump) {
+      root.visible = !first || !!crew?.outside;
+      hopper.draw(cargo, Math.max(lift, crew?.lift || 0), crew?.carried(0), dump, crew?.carried(1));
     },
-    dispose() { hopper.dispose(); root.removeFromParent(); }
+    dispose() { crew?.dispose(); hopper.dispose(); root.removeFromParent(); }
   };
 }
 
-export function create({ THREE: T, scene, st }, D) {
+export function create({ THREE: T, scene, st, hireCrew }, D) {
   const g = globalThis.__game, car = st.car, cargo = [];
   const mine = () => g.fleet?.isSanitationTruck && !car.wrecked;
   const rear = () => ({ x: car.pos.x + Math.sin(car.yaw) * 2.65, y: car.pos.y, z: car.pos.z + Math.cos(car.yaw) * 2.65 });
@@ -63,24 +66,25 @@ export function create({ THREE: T, scene, st }, D) {
     if (st.mode !== 'drive') return show('가득 찼어요. 수거차에 타세요', car.pos);
     show(distance(car.pos, depot) < 12 ? '처리장 반입구 중앙에 정차하세요' : '처리장까지 수거차를 운전하세요', depot);
   }
+  function credit(bag) {
+    cargo.push(bag);
+    last = target = null; scan = 0;
+    D.done({ base: worth('sanitation', SEC.sanitation()), xp: 70, text: '쓰레기봉투 적재 완료' });
+  }
   function finish(item, loaded) {
     if (held !== item) return;
     held = null;
     if (g.loose.load === item.mesh) g.loose.letGo();
     item.mesh.removeFromParent(); item.mesh.dispose();
     item.curb.release(item.bag, loaded);
-    if (loaded) {
-      cargo.push(item.bag);
-      press = 1;
-      D.done({ base: worth('sanitation', SEC.sanitation()), xp: 70, text: '쓰레기봉투 적재 완료' });
-    }
+    if (loaded) { press = 1; credit(item.bag); }
     last = target = null;
   }
   const free = () => g.loose && !g.loose.busy && !g.loose.load && !g.loose.held;
   const canPick = b => walking() && free() && near(st.pos, b, 1.65) && near(car.pos, b, 16);
   async function pick() {
     const curb = scene.userData.curbBags, bag = target;
-    if (busy || stopped || full() || held || !bag || bag.player || !canPick(bag) || !curb?.take(bag)) return;
+    if (busy || stopped || rig?.crew?.outside || full() || held || !bag || bag.player || !canPick(bag) || !curb?.take(bag)) return;
     busy = true;
     const source = curb.bagSource(), mesh = new T.InstancedMesh(source.geometry, source.material, 1);
     mesh.setColorAt(0, bag.color);
@@ -120,6 +124,7 @@ export function create({ THREE: T, scene, st }, D) {
     if (held && (!walking() || held.curb !== curb || !curb.held.has(held.bag.id) || g.loose.load !== held.mesh)) finish(held, false);
     if (unloading && !mine()) unloading = 0;
     if (!mine()) return show('수거차가 없어요. 퇴근 후 다시 출근하세요');
+    if (rig?.crew?.outside) return show(rig.crew.collecting ? '동료가 수거 중이에요. 잠시 기다리세요' : '동료가 다시 타고 있어요');
     if (full()) return deliver(dt);
     if (held) return canLoad() ? show('뒤쪽 적재대에 실으세요', rear(), ['load', '수거차에 싣기', load])
       : show('봉투를 들고 수거차 뒤로 가세요', rear());
@@ -138,12 +143,13 @@ export function create({ THREE: T, scene, st }, D) {
     }
     if (!target) return show(patrol);
     if (!near(car.pos, target, 16)) return show('수거차를 몰고 배출 장소로 가세요', target);
-    if (!walking()) return show('수거차를 세우고 내리세요', target);
+    if (!walking()) return show(rig?.crew?.ready ? '봉투 옆에 정차하면 동료가 수거해요' : '수거차를 세우고 내리세요', target);
     if (!free()) return show('먼저 양손을 비우세요', target);
     if (!canPick(target)) return show('길가의 봉투로 걸어가세요', target);
     show('봉투를 집어 수거차로 가져가세요', target, ['pick', '봉투 집기', pick]);
   }
   return {
+    get crewOutside() { return !!rig?.crew?.outside; },
     wear: works({ cloth: '#145446', vest: '#b4de49', gloves: '#e6e2cf', boots: true }),
     rest: () => ({ name: title(), line: patrol }), step,
     frame(dt) {
@@ -155,9 +161,12 @@ export function create({ THREE: T, scene, st }, D) {
       }
       const curb = scene.userData.curbBags;
       if (!mine() || !curb || !g.fleet.root) { rig?.dispose(); rig = null; return; }
-      rig ??= truck(T, g.fleet, curb.bagSource());
+      const model = g.fleet.root.children.find(o => o.userData.sanitation);
+      if (rig && (rig.model !== model || rig.curb !== curb)) { rig.dispose(); rig = null; }
+      rig ??= truck(T, g.fleet, model, curb, cargo, credit, hireCrew);
+      rig.crew?.update(dt, car, st.mode === 'drive' && parked() && !busy && !held && !full() && !unloading);
       press = Math.max(0, press - dt);
-      rig.draw(cargo, Math.sin(Math.PI * (unloading || press)), !!g.cj?.fp, unloading);
+      rig.draw(Math.sin(Math.PI * (unloading || press)), !!g.cj?.fp, unloading);
     },
     stop() { stopped = true; removeDepot?.(); if (held) finish(held, false); rig?.dispose(); }
   };

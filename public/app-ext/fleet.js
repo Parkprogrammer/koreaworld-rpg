@@ -557,8 +557,9 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
 
   function updateGroundVehicle(dt, keys, velVec) {
     const c = st.car, spec = FleetSpecs[currentId]; c.nitro ??= 1;
-    if (c.raceLock) c.kickX = c.kickZ = c.spin = 0;
-    if (c.raceLock) { c.speed = c.drift = 0; c.boosting = false; velVec.set(0, 0, 0); root.position.copy(c.pos); root.rotation.set(0, c.yaw, 0); return; }
+    const driveLocked = c.raceLock || (activeModel?.userData.sanitation && st.duty?.job?.crewOutside);
+    if (driveLocked) c.kickX = c.kickZ = c.spin = 0;
+    if (driveLocked) { c.speed = c.drift = 0; c.boosting = false; velVec.set(0, 0, 0); root.position.copy(c.pos); root.rotation.set(0, c.yaw, 0); return; }
     let [, side, sh, , acc, brk] = c.wrecked ? [0, 0, 0, 0, 0, 0] : axes(keys), steerIn = -side, hand = keys.has('Space');
     const touch = !c.wrecked && (st.padDrive || st.touchDrive); // 게임패드(pad/pad.js)와 터치 핸들은 같은 모양
     if (touch) {

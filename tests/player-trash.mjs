@@ -181,6 +181,65 @@ assert.equal(curb.held.size, 0);
 assert.equal(loose.load, null);
 assert.equal(g.fleet.root.children.length, 0);
 assert.ok([...curb.available.values()].some(x => x.z === 36), 'shift ended before loading');
+// Both passenger seats share the shift's cargo and the same curb registry.
+// Seat poses are stubbed. Movement, door, bag ownership and pay are real.
+const model = new THREE.Group(), door = new THREE.Group();
+model.userData = { sanitation: true, seats: [[.5, .67, 1.3], [-.5, .67, 1.3], [0, .67, 1.3]] };
+door.name = 'door-1'; model.add(door); g.fleet.root.add(model);
+let disposed = 0;
+const recruit = async () => ({
+  obj: new THREE.Group(), acts: { start() {}, end() {} },
+  step(dt, speed, move, c) { this.obj.userData.sitting = !!c?.sit; },
+  dispose() { disposed++; this.obj.removeFromParent(); }
+});
+const passengerJob = () => createSanitation({ THREE, scene, st, hireCrew: recruit }, {
+  me: () => st.car.pos, show(m) { mission = m; }, move() {}, say() {},
+  done({ base }) { assert.ok(base > 0); paid++; }
+});
+const team = passengerJob();
+const frame = () => { team.frame(.05); team.step(.05); };
+curb.setHomes([[5, 30.1], [12, 31], [12, 33], [11, 35]].map(([x, z]) => [0, 1, x, .1, z, 0, 1]));
+tick();
+st.mode = 'drive'; st.car.speed = 3;
+frame(); await Promise.resolve();
+const mates = [1, 2].map(i => model.parent.getObjectByName('sanitation-mate-' + i));
+for (let i = 0; i < 35; ++i) frame();
+assert.ok(mates.every(a => a.userData.sitting));
+assert.notEqual(mates[0].position.x, mates[1].position.x);
+assert.ok(!team.crewOutside);
+st.car.speed = 0;
+let together = false, opened = false, peak = 0;
+for (let i = 0; i < 2100; ++i) {
+  frame();
+  opened ||= door.rotation.y > 1;
+  together ||= mates.every(a => !a.userData.sitting);
+  peak = Math.max(peak, curb.held.size);
+  if (paid >= 7 && !team.crewOutside) break;
+}
+assert.ok(together && opened);
+assert.equal(peak, 2);
+assert.ok(mates.every(a => a.userData.sitting));
+assert.equal(door.rotation.y, 0);
+assert.equal(curb.held.size, 0);
+assert.equal(paid, 7);
+assert.ok(mission.name.endsWith('3/3'));
+assert.equal(mission.x, bay.x);
+team.stop();
+assert.equal(disposed, 2);
+assert.equal(g.fleet.root.children.length, 1);
+
+curb.setHomes([[0, 1, 11, .1, 31.5, 0, 1]]); tick();
+const cancel = passengerJob();
+cancel.frame(.05); await Promise.resolve();
+for (let i = 0; i < 220 && !curb.held.size; ++i) cancel.frame(.05);
+assert.ok(curb.held.size > 0);
+cancel.stop(); tick();
+assert.equal(curb.held.size, 0);
+assert.equal(disposed, 4);
+assert.equal(paid, 7);
+assert.equal(door.rotation.y, 0);
+assert.equal(g.fleet.root.children.length, 1);
+console.log('[PASS] two sanitation passengers, concurrent pickup, shared capacity, boarding and cancellation');
 night.dispose();
 assert.equal(scene.children.length, 0);
 console.log('[PASS] player bag from front door to curb, retrieval, crew interruption, unloading a full truck and resuming the shift');

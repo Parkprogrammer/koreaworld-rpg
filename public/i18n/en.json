@@ -1,5 +1,8 @@
 {
   "수거차를 불러오지 못했어요. 다시 출근해 주세요": "Could not load the garbage truck. Please start your shift again.",
+  "동료가 수거 중이에요. 잠시 기다리세요": "Wait while the crew collects the bags",
+  "동료가 다시 타고 있어요": "The crew is getting back in",
+  "봉투 옆에 정차하면 동료가 수거해요": "Stop beside the bags for your crew to collect them",
   "야간 수거 · 0/3": "Night collection 0/3",
   "야간 수거 · 1/3": "Night collection 1/3",
   "야간 수거 · 2/3": "Night collection 2/3",
