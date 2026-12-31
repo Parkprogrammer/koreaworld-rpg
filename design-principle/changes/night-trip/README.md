@@ -1,7 +1,7 @@
 # 첫차까지 / Until the first train
 
-기준 6a078d3525022416afc76bad12da2128b6aca063  
-변경 349a94829d4d67bec8afa0850c73863aa0cbebd0
+기준 9e8167352ce3d3b7d07670dd6b9f04d1e91984a4
+변경 ca1a41dc23d2bf8ab1c874f3b632473ff753d0c8
 
 퀘스트 창의 도시 도장 탭에서 지역 놀이와 날씨를 고릅니다. 되감기 탐정 다음에 첫차까지가 들어갑니다. 기존 카드는 뒤로 이동합니다. 밤을 고른 뒤 같은 창에서 차편, 정류장 수첩, 분실물 접수, 정산과 아침 편지를 볼 수 있습니다. 도시 도장 목록으로 돌아가면 선택한 분류가 유지됩니다.
 
@@ -17,6 +17,6 @@ The city stamp tab gains a card after Rewind Detective in Local activities and w
 
 Each folder pairs the original before, after and pixel diff for one view and language. Each filename begins with pc, mobile or landscape.
 
-Rechecked against main 111ed1c4fa39e236ba66821016efb9d32e91fae1. No change in the quest dialog, CSS, translations or city entry. The intervening regional pass edits affect a separate optional view.
+최신 main의 지역 놀이 목록과 사전을 반영해 한영 21개 화면을 기기별로 다시 비교했습니다. 누락된 화면은 없습니다.
 
-최신 main에서 퀘스트 창, 스타일, 번역과 도시 진입 코드가 그대로임을 확인했습니다. 지역 패스는 별도 화면입니다.
+Refreshed all 21 views against the current activity list and dictionary in both languages on all three device sizes. No missing comparisons.
