@@ -11,6 +11,19 @@ function obstructed(runs,x,z){
   }
   return false;
 }
+// Freestanding A-boards are visual props. Check the entire shovel stroke,
+// including the operator and the two outside corners of the blade.
+function boardInWay(boards,x,y,z,u,v){
+  if(!boards?.visible)return false;
+  const a=boards.instanceMatrix.array;
+  for(let i=12;i<boards.count*16;i+=16){
+    const dx=a[i]-x,dz=a[i+2]-z;
+    if(Math.abs(dx)>3||Math.abs(dz)>3||Math.abs(a[i+1]-y)>1.2)continue;
+    const along=dx*u+dz*v;
+    if(along>.12&&along<2.77&&Math.abs(dx*v-dz*u)<.82)return true;
+  }
+  return false;
+}
 export function shops(c,make=hire,key='shopLandings',lane=0){
   const shovel=parts(c,4),paths=[];
   const estate=key==='estateEntries';
@@ -20,13 +33,16 @@ export function shops(c,make=hire,key='shopLandings',lane=0){
     const h=c.g.surfaceAt(x,z,d.y,1);
     return estate && along+offset<=d.end ? Math.max(d.y+.05,h) : h;
   }
-  let job,next=0,steps;
+  let job,next=0,steps,boards,version;
   function stop(){job?.actor?.dispose();job=null;}
   return {update(dt){
     shovel.reset();
-    if(!estate && steps!==c.scene.userData.shopStepRuns){
+    if(!estate && c.time>=next && !boards?.parent)
+      boards=c.scene.children.find(o=>o.name==='sidewalk-boards'&&o.isInstancedMesh);
+    if(!estate && (steps!==c.scene.userData.shopStepRuns||version!==boards?.instanceMatrix.version)){
+      version=boards?.instanceMatrix.version;
       steps=c.scene.userData.shopStepRuns;
-      if(job&&obstructed(steps,job.x,job.z)){
+      if(job&&(obstructed(steps,job.x,job.z)||boardInWay(boards,job.x,job.y,job.z,job.u,job.v))){
         if(job.path)paths.splice(paths.indexOf(job.path),1);
         stop();
       }
@@ -39,7 +55,7 @@ export function shops(c,make=hire,key='shopLandings',lane=0){
         for(const d of doors){
           const {nx:u,nz:v,y}=d,x=d.x+lane*v+offset*u,z=d.z-lane*u+offset*v;
           if(!(Math.hypot(x-c.p.x,y-c.p.y,z-c.p.z)<18)||paths.some(p=>p.x===x&&p.z===z&&c.burial-p.b<65))continue;
-          if(obstructed(steps,x,z))continue;
+          if(obstructed(steps,x,z)||boardInWay(boards,x,y,z,u,v))continue;
           if(estate && d.end<offset+2.13 && c.g.streamer.collider.kindAt?.(x+2.13*u,z+2.13*v)===1)continue;
           const task=job={d,x,z,y,u,v};
           make(key+lane,()=>job===task).then(actor=>{
@@ -57,15 +73,17 @@ export function shops(c,make=hire,key='shopLandings',lane=0){
     const a=(t%2)/2,k=.5-.5*Math.cos(a*Math.PI*2),lift=Math.max(0,-Math.sin(2*Math.PI*a));
     const r=.74+.28*k,X=x+u*r,Z=z+v*r,Y=ground(job.d,X,Z,r);
     if(!(Math.abs(Y-y)<.7))return stop();
-    const yaw=Math.atan2(u,v),h=.93-.11*k+.15*lift,l=.29+.3*k;
+    // Keep the crossbar within arm's reach. Preserve the blade's travel
+    // and join the two moving endpoints with the shaft.
+    const yaw=Math.atan2(u,v),h=1.04-.032*k+.115*lift,l=.29+.11*k;
     actor.obj.position.set(X,Y,Z);actor.obj.rotation.y=yaw;
     const visible=actor.push(dt,h,l,lift)!==false;
     const put=(b,q,w,H,D,color,pitch=0)=>visible&&shovel.put(X+b*u,Y+q,Z+b*v,w,H,D,yaw,color,pitch);
-    const tip=l+.52,base=ground(job.d,X+u*tip,Z+v*tip,r+tip);
+    const tip=.81+.3*k,span=tip-l,base=ground(job.d,X+u*tip,Z+v*tip,r+tip);
     if(!(Math.abs(base-Y)<.35))return stop();
     const H=base-Y+.095+.32*lift;
     put(l,h,.51,.038,.038,0x292f32);
-    put(l+.26,(h+H)/2,.036,Math.hypot(h-H,.52),.036,0xb1a387,-Math.atan2(.52,h-H));
+    put(l+span/2,(h+H)/2,.036,Math.hypot(h-H,span),.036,0xb1a387,-Math.atan2(span,h-H));
     put(tip,H,.78,.2,.05,0xae3c16,-.38);
     put(tip+.12,H-.08,.79,.025,.22,0x677478);
     if(!job.path){

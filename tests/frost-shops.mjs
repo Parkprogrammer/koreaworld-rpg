@@ -33,5 +33,16 @@ c.time+=2.1;jobs.update(.03);await Promise.resolve();jobs.update(.03);
 assert.equal(staff.length,2);
 assert.equal(staff[1].position.x,4);
 assert(sample(4));
+// An A-board may be placed after the worker was assigned.
+const board=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),1);
+board.name='sidewalk-boards';scene.add(board);
+board.setMatrixAt(0,new T.Matrix4().makeTranslation(4.48,0,1.64));
+board.instanceMatrix.needsUpdate=true;
+c.time+=2.1;jobs.update(.03);await Promise.resolve();jobs.update(.03);
+assert.equal(retired,2);assert.equal(staff.length,2);assert(!sample(4));
+board.setMatrixAt(0,new T.Matrix4().makeTranslation(4.48,4,1.64));
+board.instanceMatrix.needsUpdate=true;
+c.time+=2.1;jobs.update(.03);await Promise.resolve();jobs.update(.03);
+assert.equal(staff.length,3);assert(sample(4));
 jobs.dispose();
 console.log('PASS frost-shops');
