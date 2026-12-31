@@ -933,7 +933,9 @@ function buildLandmarkFootprints(lm, gy) {
       else if (c.solid) fp.solid = gy + c.solid; // closed only up to here
       // Wings of one complex can have separate entrances and roofs.
       // An overpass or its canopy must not call a lift from the street.
-      if (lm.walkableRoof) fp.walkableRoof = true;
+      // Cave models author individual landings, treads and outcrops.
+      // Raised deck fixtures have an explicit underside above the street.
+      if (lm.walkableRoof || id.startsWith('cave-') || lm.plat && low != null && top > fp.low && top - fp.low <= 1.5) fp.walkableRoof = true;
       if (lifts) {
         const lift = c.lift !== false && (Array.isArray(lifts) ? lifts[c.lift ?? 0] : lifts);
         fp.roofLift = lift;
@@ -1830,7 +1832,7 @@ export function* landmarkSteps({
         e.plat = plat;
         const guards = e.footprints = rails.map(([pts, low, top]) => {
           const fp = localPolyFootprint(e.x, e.z, pts, 0, e.y + top);
-          fp.low = e.y + low;
+          fp.low = e.y + low; fp.walkableRoof = true;
           return fp;
         });
         footprints.push(...guards);
