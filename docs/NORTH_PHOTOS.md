@@ -523,6 +523,24 @@ Pyongyang lines 1, 2 and 3 use 79 stop positions across both directions. Three p
 - [남포](https://www.flickr.com/photos/zaruka/3964562070/)에서 양쪽으로 갈라진 발코니를, [개성](https://www.flickr.com/photos/mytripsmypics/6285826826/)에서 난간 아래쪽의 얼룩과 창 앞 그늘을 살폈다. Nampo shows two short balcony stacks. Kaesong shows stains below the parapets and shade over the windows.
 - [평양](https://www.flickr.com/photos/mytripsmypics/7273022620/)의 화분과 [위화도](https://www.asiapress.org/korean/2025/10/photo/after_one_year-2/)의 빨래도 참고했다. Plants in Pyongyang and laundry on Wihwa Island informed the small household details. The map has no record of the contents of individual balconies.
 
+<a id="window-solar"></a>
+### 살림집 창턱과 난간의 태양광판 / Household solar panels
+
+[개성 아파트 사진](https://www.dailynk.com/%EA%B0%9C%EC%84%B1%EC%8B%9C-%EC%A3%BC%EB%AF%BC-%ED%83%9C%EC%96%91%EC%97%B4%ED%8C%90%EC%9D%80-%EB%A7%90-%EA%B7%B8%EB%8C%80%EB%A1%9C/)을 보면 창턱에 작은 판이 비스듬히 걸쳐 있고 그 아래에 삼각형 받침이 있다. [접경 지역 사진](https://www.38north.org/2023/05/north-koreas-energy-sector-civilian-solar-power/)에는 발코니 난간에 기댄 판과 지붕에 놓인 판이 보인다. [지방의 전기 이용에 관한 기록](https://www.asiapress.org/rimjin-gang/2026/10/society-economy/home-appliances/)에서도 단층집 지붕과 아파트 발코니를 구분한다.
+
+평양 도심 밖 평지붕 아파트 일부에만 달았다. 볕 드는 쪽의 계단실과 모서리를 피해 창가나 난간을 골랐다. 셀 개수, 금속 틀 폭, 기울기, 설치한 집과 수량은 추정이다. 실제 보급률을 나타내지 않는다.
+
+The Kaesong photograph shows tilted panels on window sills, supported from below. The photographs from near the border and the report on household appliances also show devices on balconies and low roofs. We placed small framed modules on some flat-roofed blocks outside central Pyongyang, avoiding stair windows and end walls. The cells, frame width, angle, buildings and counts are estimates. The distribution is for scenery only.
+
+<a id="stovepipes"></a>
+### 농가의 연통과 안테나 / Stovepipes and aerials
+
+[보천 부근의 단층집](https://www.flickr.com/photos/moreska/6178411164)을 보면 연통 꼭대기의 작은 사각 구멍으로 하늘이 비친다. 지붕 너머로는 가로대가 여러 개 달린 안테나가 보인다. [함흥에서 부전군으로 가는 길](https://theramblingwombat.com/2020/09/09/driving-from-hamhung-to-pujon-county-north-korea-part-b/)에서 찍은 사진에도 길게 올라온 연통이 있다.
+
+게임에서는 낮은 살림집 일부에 이런 형태를 썼다. 차양을 따로 단 집이나 기와지붕은 기존 굴뚝을 유지했다. 철판을 접은 밑동과 빗물 덮개, 안테나를 받치는 두 빗대의 치수는 추정했다. 어느 집에 연통과 안테나가 있는지는 확인할 수 없어 모양이 맞는 지붕 중 일부에만 붙였다.
+
+In the photograph of a house near Pochon, the sky shows through a small rectangular vent below the flue cap. Several aerial elements project above the roof. A photograph taken on the way from Hamhung to Pujon County shows another tall flue. The folded metal skirt, cap and two mast stays use estimated dimensions. Tiled roofs and houses with a projecting porch hood keep their previous chimneys. Individual placements on low homes are illustrative.
+
 <a id="chongsan"></a>
 ### 청산리혁명사적관 / Chongsan-ri Revolutionary Museum
 
@@ -1567,6 +1585,17 @@ The [Songo farm photograph](https://www.news1.kr/photos/8122502) informed the sa
 The [University of Vienna gallery](https://dnk.univie.ac.at/200413/north-koreas-cities/jeongju/) shows six fins extending above the roof and willows flanking the entrance. We compared [Rainer Dormels on Jongju](https://dnk.univie.ac.at/fileadmin/user_upload/p_koreanologie/North_Korean_Cities/Jeongju/06_Jongju_W14.Korr_01.pdf) with the [mapped outline](https://www.openstreetmap.org/way/220786862) and the railway, river and open ground in 2025 and 2026 Sentinel-2 imagery. The entrance orientation, heights, unseen walls, roof, lettering and steps are estimates.
 
 [Club photographs](https://exploredprk.com/articles/a-badminton-loving-couple-reclaims-their-youth/) informed the contrasting shirts. A [report from Musan](https://www.dailynk.com/english/north-korea-students-badminton-boom-musan/) describes outdoor badminton elsewhere in the country. The two players, court and hours are fictional. No photographs or satellite images ship with the game.
+
+<a id="changgwang-row"></a>
+### 창광음식점거리 / Changgwang Restaurant Street
+
+[2014년 정면](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812159919593%29.jpg)과 [팔각창 근접 사진](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812160353136%29.jpg)에서 승리식당과 약산식당의 간판 색과 글자, 벽의 타일, 유리문과 실외기, 가로수 밑동을 살폈다. [밤에 켜진 글자](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812160278826%29.jpg)와 [2019년 거리](https://commons.wikimedia.org/wiki/File:Changgwang_Street_from_Koryo_Hotel%2C_Pyongyang.jpg)를 대조했다. [상가](https://www.openstreetmap.org/way/411078901)와 [아파트](https://www.openstreetmap.org/way/411078902)의 굴곡을 따로 잡았다. 2025년 9월, 2026년 5월과 6월의 센티널 2호 영상은 큰길의 방향과 블록 규모를 살피는 데 썼다. 개별 식당 자리와 깊이, 높이, 창틀과 뒷면은 추정이다.
+
+[거리 매대](https://www.flickr.com/photos/kernbeisser/4297412802/), [평양 빙수 판매 사진](https://www.fnnews.com/news/202007160700255755)과 [빙수 탁자](https://www.tongilnews.com/news/articleView.html?idxno=211121)를 참고했다. 여름 사진을 특정 점포에 연결할 근거는 없다. 겨울의 차와 영업시간, 주민 두 명은 연출이다. 사진을 게임에 포함하지 않았다.
+
+The [2014 facade](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812159919593%29.jpg) and [closer view](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812160353136%29.jpg) show the lettering, tiles, octagonal windows, doors, condensers and whitewashed tree bases. Compare the [illuminated signs](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812160278826%29.jpg) with the [street in 2019](https://commons.wikimedia.org/wiki/File:Changgwang_Street_from_Koryo_Hotel%2C_Pyongyang.jpg). The [shops](https://www.openstreetmap.org/way/411078901) and [flats](https://www.openstreetmap.org/way/411078902) have separate outlines. Sentinel 2 imagery from September 2025, May and June 2026 informed the avenue alignment and block scale. We estimated individual restaurant positions, heights, recesses, joinery and rear elevations.
+
+The [street stalls](https://www.flickr.com/photos/kernbeisser/4297412802/), [shaved ice vendor](https://www.fnnews.com/news/202007160700255755) and [tables](https://www.tongilnews.com/news/articleView.html?idxno=211121) inform the counter. The summer pictures do not establish an exact address. The two residents, hours and winter tea are fictional. No photograph is included in the game.
 
 <a id="rajin-shore-homes"></a>
 

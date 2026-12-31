@@ -79,6 +79,33 @@ assert.deepEqual(tilted.wall,distant.wall);
 assert.ok(tilted.wall.detail.includes(-10000));
 assert.ok(!distant.det && !distant.coll);
 
+// Angled roofs at two Float32 grid spacings. Reusing a rod's side
+// normals once flipped two cuts at the end of a mast stay.
+for(const [pts,tv]of [
+  [[308642.7,-240417.3,308653.5,-240419.2,308654.5,-240413.9,308643.7,-240412],true],
+  [[258101,-579963,258110.6,-579960.2,258108.7,-579953.7,258099.1,-579956.5],false],
+]){
+  const home=(finish,h,lod='near')=>build(true,2,finish,pts,2,h,lod);
+  const roof=h=>home(6,h);
+  const near=await roof(5),mid=await home(6,5,'mid');
+  assert.deepEqual(near.wall,mid.wall);
+  assert.equal(near.coll.length,1);
+  assert.ok(!mid.det&&!mid.coll);
+  const top=m=>Math.max(...m.det.pos.filter((_,i)=>i%3===1));
+  assert.ok(top(near)>6.14);
+  assert.equal(top(near)>7,tv);
+  assert.ok(top(await home(8,5))<6,'keep the traditional tile roof');
+  assert.ok(top(await roof(7.5))<8.5,'keep the taller building');
+  const {pos,idx,norm}=near.det;
+  const point=i=>new T.Vector3().fromArray(pos,i*3);
+  for(let j=0;j<idx.length;j+=3){
+    const p=point(idx[j]),b=point(idx[j+1]),c=point(idx[j+2]);
+    if(Math.max(p.y,b.y,c.y)<=5.7)continue;
+    const n=b.sub(p).cross(c.sub(p));
+    for(let k=0;k<3;k++)assert.ok(n.dot(new T.Vector3().fromArray(norm,3*idx[j+k]))>1e-6);
+  }
+}
+
 // A long livestock building has a high ventilation band and a
 // single door in each end. It must never acquire office windows.
 const byre=[18,18,69,18,69,27,18,27];
@@ -124,6 +151,37 @@ assert.ok(cores[0]>30 && cores[3]<48);
 assert.ok(Math.abs(door[0]+door[1]-cores[0]-cores[1])<.01);
 const slab=await build(true,0,3,rectangle,1,28);
 assert.ok(slab.det.idx.length>120 && slab.coll[0].win>20);
+// Kaesong sills and a gallery, a Chongjin block, then a synthetic
+// northeast block. At that easting a narrow rail once lost a triangle.
+for(const [pts,h,finish,limit]of [
+  [[-37666.6015625,-44410.6015625,-37647.19921875,-44404.69921875,-37644.6015625,-44413,-37664,-44418.8984375],16,7,206],
+  [[-37280,-44940.5,-37278.5,-44933.1015625,-37261.19921875,-44936.3984375,-37262.69921875,-44943.80078125],27.5,7,210],
+  [[247116.296875,-467833,247106.796875,-467829.90625,247109.59375,-467822.5,247119.09375,-467825.59375],26.5,9,204],
+  [[299571,-560233,299583.3,-560245.1,299590,-560238.3,299577.7,-560226.2],18,6,180]
+]){
+  const near=await build(true,0,finish,pts,1,h);
+  const mid=await build(true,0,finish,pts,1,h,'mid');
+  assert.deepEqual(mid.wall,near.wall);
+  assert.ok(!mid.det&&!mid.coll);
+  const {pos,norm,detail,idx}=near.det;
+  assert.ok(idx.length<=3*limit);
+  const start=detail.indexOf(7000);
+  assert.ok(start>=0);
+  const point=i=>new T.Vector3().fromArray(pos,3*i);
+  const face=new T.Vector3().fromArray(norm,3*start);
+  assert.ok(face.y>.3&&face.z>.32);
+  const top=point(start+1),low=point(start+2);
+  assert.ok(top.y-low.y>.5&&low.z>top.z+.16);
+  let count=0;
+  for(let i=0;i<idx.length;i+=3){
+    const a=idx[i];
+    if(detail[a]!==7000)continue;
+    const p=point(a),b=point(idx[i+1]).sub(p),c=point(idx[i+2]).sub(p);
+    assert.ok(b.cross(c).dot(new T.Vector3().fromArray(norm,3*a))>1e-5);
+    count++;
+  }
+  assert.equal(count,48,'one panel, two brackets and no collapsed rim');
+}
 // A continuous concrete gallery, two short stacks, and an east-facing
 // block near the edge of the map. Keep the original number of windows
 // and the old detail ceiling (triangles and vertices, including the pots).
