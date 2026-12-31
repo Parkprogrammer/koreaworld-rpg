@@ -17,7 +17,7 @@ export function lit(m) {
   return m;
 }
 
-export function createHeld({ THREE, props, group, people = 224, vertices = 6e3 }) {
+export function createHeld({ THREE, props, group, renderer, people = 224, vertices = 6e3 }) {
   const owners = new Set(), rel = new THREE.Matrix4(), body = new THREE.Matrix4(), at = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), box = new THREE.Box3();
   // one draw: the shapes in one store, and a matrix for every thing that is out
   function sheet(material, first, name) {
@@ -39,7 +39,23 @@ export function createHeld({ THREE, props, group, people = 224, vertices = 6e3 }
     return {
       get mesh() { return store?.mesh || null; }, get used() { return used; }, begin() { used = 0; },
       put(g, m) { if (used >= people) return; out[used * 2] = shape(g); out[used * 2 + 1] = used; m.toArray(matrices.image.data, used++ * 16); },
-      end() { if (!store) return; for (let i = 0; i < used; i++) out[i * 2] = out[i * 2].range; store.show(out, used * 2); if (used) matrices.needsUpdate = true; store.mesh.visible = used > 0; },
+      end() {
+        if (!store) return;
+        for (let i = 0; i < used; i++) out[i * 2] = out[i * 2].range;
+        store.show(out, used * 2);
+        store.mesh.visible = used > 0;
+        if (!used) return;
+        if (renderer?.isWebGLRenderer) {
+          // Every frame rewrites the prefix. Even if a mesh was hidden
+          // for a while only its current rows can be read by this draw.
+          const rows = Math.ceil(used / wide);
+          matrices.clearUpdateRanges();
+          if (rows < matrices.image.height && rows <= 4) {
+            for (let y = 0; y < rows; y++) matrices.addUpdateRange(y * wide * 16, Math.min(wide, used - y * wide) * 16);
+          }
+        }
+        matrices.needsUpdate = true;
+      },
       dispose() { store?.mesh.removeFromParent(); store?.dispose(); matrices.dispose(); material.dispose(); },
     };
   }

@@ -120,6 +120,9 @@ export function regionalCheckIn(time) {
     if(began!=null && (began<until-period*1000 || began>=until)){
       return toast(tr('탑승 마감 / 입구에서 다음 항공편으로 다시 수속하세요.'));
     }
+    // A seat reprint may coincide with a live route change. Require
+    // a fresh approach before issuing a pass to the replacement city.
+    if(pass && pass.slot===flight.slot && pass.to!==flight.dest.code)return missed(toast);
     const label=kioskSeat(flight.slot,at<0,traveller);
     const tag=matches(flight)?pass.tag:null;
     if(pass?.tag&&!tag)missed(toast);

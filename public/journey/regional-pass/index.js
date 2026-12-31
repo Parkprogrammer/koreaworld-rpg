@@ -1,5 +1,5 @@
 import { restore,requests,extend,checkpoint } from './catalog.js';
-import { bookmarks,legs } from './planner.js';
+import { bookmarks,legs,readPlan,removePlanItem } from './planner.js';
 import { createPass, reach } from './progress.js';
 const sections = new Map([
   ['tourism',['문화유산','Heritage',() => import('./tourism.js')]],
@@ -10,8 +10,7 @@ const sections = new Map([
 ]);
 
 export async function connect(ctx) {
-  let store;
-  const pass = createPass(ctx,(category,id)=>store?.removeFromPlan(category,id));
+  const pass = createPass(ctx,(category,id)=>removePlanItem(ctx.saved,category,id));
   const book = bookmarks(ctx);
   let disposed = false, dialog, pending;
   function dispose() {
@@ -30,10 +29,6 @@ export async function connect(ctx) {
   const {category,id,index} = trip ?? {};
   const current = () => !disposed && ctx.saved.passTrip===trip &&
     trip?.category===category && trip?.id===id && trip?.index===index;
-  if (!disposed && ctx.saved.passPlan) {
-    const {planStore} = await import('./circuit.js');
-    store = planStore(ctx);
-  }
   let ready = true;
   if (current()) {
     if (category==='outings') await restoreOuting(trip,current);
@@ -158,8 +153,11 @@ export async function connect(ctx) {
         });
       }
       note(t('완주 도장','Completed')+'  '+pass.done.size);
-      if (store?.ids.length && sections.has(store.category)) {
-        action(t('저장한 일정','Saved plan')+'  '+store.ids.length,()=>plan(store.category));
+      const category = ctx.saved.passPlan?.category;
+      if (sections.has(category)) {
+        const ids = readPlan(ctx.saved,category);
+        if (ids.length)
+          action(t('저장한 일정','Saved plan')+'  '+ids.length,()=>plan(category));
       }
       for (const [key,row] of sections) action(row[en?1:0]+'  ›',()=>list(key));
       action(outingsTitle+'  ›',outings);
@@ -228,7 +226,7 @@ export async function connect(ctx) {
       try {
         const {showPlan,planStore} = await import('./plan-sheet.js');
         if (signal.aborted || !d.open) return;
-        store ??= planStore(ctx);
+        const store = planStore(ctx);
         const ui = {t,en,button,body,action,el,d,note};
         await showPlan({ui,pass,book,store,sections,home,detail,extend,reset,routes},key,starting,signal);
       } catch {
