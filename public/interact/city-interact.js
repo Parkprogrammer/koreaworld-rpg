@@ -1793,7 +1793,19 @@ export async function createCityInteract(g) {
     const at = door.front(doorOf(c, st.pos), c), outside = { camYaw: st.camYaw, camPitch: st.camPitch, camDist: st.camDist, yaw: st.yaw };
     st.seat = control; prompt.style.display = 'none'; lastPh = null;
     // Stop work on the room as soon as the guided walk is interrupted.
-    const walked = door.approach(at).then(ok => { if (!ok) mine.cancel = true; return ok; });
+    const walked = door.approach(at).then(async ok => {
+      if (!ok) mine.cancel = true;
+      const game = globalThis.__game, winter = game?.weather?.winter;
+      if (ok && entering === mine && winter?.depth > .2 && !entryCancelled(mine)) {
+        game.hands?.react?.('sleeve', { seconds: .66, still: true });
+        await new Promise(done => setTimeout(done, 660));
+        if (entering !== mine || entryCancelled(mine)) return false;
+        winter.shake?.();
+        game.hands?.react?.('bounce', { seconds: .48, still: true });
+        await new Promise(done => setTimeout(done, 480));
+      }
+      return ok && entering === mine && !entryCancelled(mine);
+    });
     const [mod, spm] = await Promise.all([roomMod ||= import(new URL('interact/interiors.js', D.baseURI).href + retry), real ? loadPeople() : null, indoor()]);
     await Promise.race([mod.ready?.(J.rooms[c.sk]), new Promise(f => setTimeout(f, 2500))]);   // chairs and breads from a file; the room does without them
     // A body swap, boarded bus or teleport can precede the first lazy import.
