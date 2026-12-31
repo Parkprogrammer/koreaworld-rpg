@@ -83,7 +83,7 @@
 
 ### 시민과 차량
 
-독립 실행의 `ChunkCollider`에는 현재 세션의 지형 조회 함수를 넘깁니다. 인도에서 흙길로 옮겨 가는 시민, 도로 분류와 머리 위 여유 공간에 같은 상세 지형을 씁니다. `npm run test:pc-city -- --place gyeongnam`은 통영에서 뛰는 시민의 높이를 PC로 보내는 프레임에서 검사합니다. 세종은 기본 검사에서 대통령기록관의 보행을 확인하고, 시민의 생각도 확인하는 프로필에서는 어진동 정부청사 앞을 방문합니다. 해수면 기준으로 제작한 교량과 해안 지형에는 땅의 높이를 다시 더하지 않습니다.
+독립 실행의 `ChunkCollider`에는 현재 세션의 지형 조회 함수를 넘깁니다. 한강과 낙산공원에서는 `sampleTerrainTile`로 렌더링과 같은 1m 삼각형을 먼저 읽습니다. 그 밖에서는 기존 지형을 씁니다. `node tests/pc-bridge-contact.mjs`로 교량과 산책로, 시민의 발밑을 확인합니다. 인도에서 흙길로 옮겨 가는 시민, 도로 분류와 머리 위 여유 공간에 같은 상세 지형을 씁니다. `npm run test:pc-city -- --place gyeongnam`은 통영에서 뛰는 시민의 높이를 PC로 보내는 프레임에서 검사합니다. 세종은 기본 검사에서 대통령기록관의 보행을 확인하고, 시민의 생각도 확인하는 프로필에서는 어진동 정부청사 앞을 방문합니다. 해수면 기준으로 제작한 교량과 해안 지형에는 땅의 높이를 다시 더하지 않습니다.
 
 `shared`는 기준 실행이다. `mini`, `full`, `ultra`는 시민 활동 한도, 일반 차량 수, 길 찾기 시간과 예측 거리를 단계별로 늘린다. 한도는 실제 인원과 다르다. 길과 일과가 허용해야 사람이 나타난다. 결과에 영향을 주는 변경을 검증할 때는 기본값과 확대된 표본을 구분해 기록한다. 버스와 긴급 차량, 배송 같은 서비스 공급량은 그대로다. 고속 이동이나 복층 도로에서 보행자의 좌표가 갑자기 달라지면 이전 속도를 버린다.
 
@@ -249,7 +249,7 @@ Keep ordinary source checks short. Run the following manually for delayed locati
 
 ### Residents, faces and transport
 
-Pass the session's own terrain sampler to `ChunkCollider`. A walker leaving a pavement, road classification and overhead clearance all use the same loaded heights. `npm run test:pc-city -- --place gyeongnam` checks the height of a runner in Tongyeong in the frame sent to the native client. In Sejong the shared city sweep visits the Presidential Archives. Profiles that also check nearby thoughts visit the street by the government complex in Eojin-dong. Bridges and shorelines authored relative to sea level keep their source height, including when the tile below them contains dry land.
+Pass the session's own terrain sampler to `ChunkCollider`. Use `sampleTerrainTile` to read the rendered metre triangles along the Han and at Naksan Park, falling back to the ordinary grid elsewhere. Run `node tests/pc-bridge-contact.mjs` for the bridge deck and foot paths under the player and other walkers. A walker leaving a pavement, road classification and overhead clearance all use the same loaded heights. `npm run test:pc-city -- --place gyeongnam` checks the height of a runner in Tongyeong in the frame sent to the native client. In Sejong the shared city sweep visits the Presidential Archives. Profiles that also check nearby thoughts visit the street by the government complex in Eojin-dong. Bridges and shorelines authored relative to sea level keep their source height, including when the tile below them contains dry land.
 
 - `shared` runs the original settings. `mini`, `full` and `ultra` extend the active population, ordinary traffic, path planning and driver look-ahead. Service vehicle capacity stays with the original managers. A larger population can change nearby reactions. Do not assume identical frames. Record the budget used in comparisons.
 - A worker selects up to 12, 32 or 72 nearby people. It uses memory, reflection, summarisation and pooled work from `research/seoulsim/society`. Samples include activities, conditions and observed meetings. The player's current body is excluded. The original city board can display these thoughts. During a face-to-face exchange “What is on your mind?” can recall a witnessed event after other dialogue rules have run. Existing promises and long-term relationships use normal game storage. The worker’s memories expire at shutdown.

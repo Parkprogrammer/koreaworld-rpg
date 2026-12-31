@@ -186,10 +186,15 @@ export function sampleTri(H, nx, nz, x0, z0, cell, x, z, CV) {
   const i = Mf(fx), j = Mf(fz), u = fx - i, v = fz - j, o = j * nx + i;
   return quadH(H[o], H[o + 1], H[o + nx], H[o + nx + 1], u, v, quadFlip(H, CV, o, nx));
 }
+// Use the same triangle under a foot or a planted object as in the
+// rendered mesh, including metre surveys at the river and on the hills.
+export function sampleTerrainTile(t,x,z) {
+  return fineHeight(t,x,z) ?? sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, x, z, t.cover);
+}
 function readH(x, z, out, idx) {
   const t = getCachedT(x, z), cf = _kr?.rockAt?.(x,z) ?? cgcFloorAt(x, z) ?? (z < -11000 ? _kr?.north?.deck?.(x,z) ?? null : null);
   const h = cf !== null ? cf : t && x >= t.x0 && z >= t.z0 && x <= t.x0 + (t.n - 1.0001) * t.cell && z <= t.z0 + (t.n - 1.0001) * t.cell
-    ? fineHeight(t,x,z) ?? sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, x, z, t.cover)
+    ? sampleTerrainTile(t,x,z)
     : pavementLevel?.(x,z) ?? (inOv(x, z) || (OV && !_kr) ? sampleTri(OV.heights, OV.nx, OV.nz, OV.x0, OV.z0, OV.cell, x, z, OV.cover)
       : _kr ? _kr.macroHeightAt(x, z) : 0);
   if (out) { out[idx] = h; return; }
