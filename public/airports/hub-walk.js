@@ -460,6 +460,7 @@ export function hubs(field, api) {
   }
   let crowdT = 0;
   return {
+    get handingIn() { return !!busy; },
     list, walk, leave, get on() { return on; }, get trip() { return arrivalOnly || st?.airTrip; }, get at() { return { d, k, y }; }, get path() { return path; }, get next() { return on && next(); }, get offer() { return near; },
     visitors(t) { const e = min(.1, max(0, t - crowdT)); crowdT = t; return people(e); },
     /** Who comes in for somebody on the floor or for the player: npc/room-help.js. In the axes of the terminal, metres from its middle. */
