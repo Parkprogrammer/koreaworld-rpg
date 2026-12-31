@@ -844,6 +844,10 @@ In Kaesong or Chongjin, look up at the sunny side of an apartment block with fiv
 
 Some low houses have [tall flues and TV aerials](NORTH_PHOTOS.md#stovepipes). Look up through the rectangular opening under a flue cap to see the sky.
 
+사리원시 지도 핀에서 동쪽 7m, 남쪽 26m쯤에 [용마루 끝을 올린 집](NORTH_PHOTOS.md#pale-hips)이 있다. 흰 선이 네 모서리까지 이어진다.
+
+A house about 7 m east and 26 m south of the Sariwon pin has [a white ridge with raised ends](NORTH_PHOTOS.md#pale-hips). Four pale seams run down to the corners.
+
 북한 건물을 그리는 모듈은 해당 구역의 건물을 처음 그릴 때 불러온다. 한 지붕의 용마루와 처마 높이는 근경과 중경에서 같다. 마당이 파인 집은 실제 외곽선을 따라 지붕을 나눈다. 경사진 지붕은 충돌면도 경사를 적용한다. 지표 고도는 기본 40 m 격자에 맞췄고 주요 지역에는 더 조밀한 격자를 쓴다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 추정이다.
 
 The building module loads with the first KP building job. Ridge and eave heights match across near and middle distance. Roof planes follow re-entrant corners around courtyards. The collision surface follows the roof slope. Elevation uses a 40 m base grid and a finer grid in selected areas. Railings, eaves, stone steps, bridge members and lighting are estimates.

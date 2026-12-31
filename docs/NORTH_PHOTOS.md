@@ -541,6 +541,15 @@ The Kaesong photograph shows tilted panels on window sills, supported from below
 
 In the photograph of a house near Pochon, the sky shows through a small rectangular vent below the flue cap. Several aerial elements project above the roof. A photograph taken on the way from Hamhung to Pujon County shows another tall flue. The folded metal skirt, cap and two mast stays use estimated dimensions. Tiled roofs and houses with a projecting porch hood keep their previous chimneys. Individual placements on low homes are illustrative.
 
+<a id="pale-hips"></a>
+### 낮은 살림집의 흰 마루선 / Pale ridges on low homes
+
+[남양협동농장 사진](https://www.tongilnews.com/news/articleView.html?idxno=218106)에서 염소가 풀을 뜯는 들판 뒤로 낮은 집들이 보인다. 어두운 지붕 위에 흰 선이 이어지고 양 끝은 살짝 올라가 있다. [접경 농촌의 옥수수밭 너머 지붕](https://www.dailynk.com/english/photos-heat-wave-and-sanctions-bring-increased-hardship-to-sino-north-korea-border/)에도 비슷한 마감이 보인다. [다른 마을의 지붕 사진](https://www.38north.org/2026/10/across-the-border-an-area-awaiting-rural-development/)에는 붉은 기와가 흰 부분에 겹쳐 있다.
+
+게임에서는 회색과 갈색 계열의 낮은 우진각지붕 일부에 흰 마루선을 둘렀다. 용마루의 양 끝에서 추녀마루가 두 갈래씩 뻗어 나간다. 재료와 치수, 어느 집에 이런 마감을 했는지는 추정이다. 기와집의 휘어진 처마와 현관 차양이 따로 달린 집의 지붕은 유지했다.
+
+In the photograph of goats grazing at Namyang, pale ridges rise slightly at the ends. The cornfield photograph shows a similar edge. Red tiles overlap the pale finish in another village. The game uses a light plaster finish on a selection of low hipped roofs. Four folds descend from the raised tips to the eaves. Materials, dimensions and placements are estimates. Dark tiled roofs retain their curved eaves. Homes with a separate porch canopy keep their existing roof trim.
+
 <a id="chongsan"></a>
 ### 청산리혁명사적관 / Chongsan-ri Revolutionary Museum
 

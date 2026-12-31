@@ -106,6 +106,34 @@ for(const [pts,tv]of [
   }
 }
 
+// Check the four folded hips on a shared ridge. In the northeast
+// Float32 positions can be more than six centimetres apart.
+for(const pts of [
+  [282053.5,-566478.5,282069.1,-566483.3,282071.3,-566476,282055.7,-566471.2],
+  [-121847.2,-231431.6,-121836.3,-231418.9,-121843.1,-231413,-121854,-231425.8],
+]){
+  const house=(color,lod='near')=>build(true,2,color,pts,2,5.5,lod);
+  const {wall,det,coll}=await house(7),mid=await house(7,'mid');
+  assert.deepEqual(wall,mid.wall);
+  assert.ok(!mid.det&&!mid.coll);
+  const tips=d=>d.pos.filter((v,i)=>i%3===1&&Math.abs(v-5.718)<.001).length;
+  assert.equal(tips(det),2);
+  assert.equal(tips((await house(8)).det),0,'keep the dark tile');
+  const plain=await house(6);
+  assert.equal(tips(plain.det),0);
+  assert.equal(coll.length,1);
+  assert.equal(det.idx.length-plain.det.idx.length,38*3);
+  assert.equal(det.pos.length-plain.det.pos.length,20*3);
+  const {pos,idx,norm}=det;
+  const p=i=>new T.Vector3().fromArray(pos,i*3);
+  for(let j=0;j<idx.length;j+=3){
+    const a=p(idx[j]),b=p(idx[j+1]),c=p(idx[j+2]);
+    if(Math.max(a.y,b.y,c.y)<5.5)continue;
+    const n=b.sub(a).cross(c.sub(a));
+    for(let i=j;i<j+3;i++)assert.ok(n.dot(new T.Vector3().fromArray(norm,3*idx[i]))>1e-6);
+  }
+}
+
 // A long livestock building has a high ventilation band and a
 // single door in each end. It must never acquire office windows.
 const byre=[18,18,69,18,69,27,18,27];

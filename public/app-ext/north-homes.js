@@ -621,6 +621,44 @@ function aerial(detail,at,span,top,f) {
   }
 }
 
+// A plaster ridge with turned-up ends and four diagonal folds.
+// The outer margins sink into the roof. Sharing each crease vertex
+// keeps the rounded edges joined at the precision of the world grid.
+function hipCovers(detail,at,ax,az,span,inset,run,end,top,rise,color){
+  const w=.22,flank=.037,fold=(.081+flank)/w,turn=w*inset/run;
+  const pitch=rise/run,steep=rise/inset;
+  const shoulder=span-.422,low=top-pitch*w-flank,y=top-rise*end;
+  const shade=tint(color,.714);
+  function pin(x,h,z,u=0,v=0,c=color){
+    const l=hypot(u,1,v);
+    return detail.v(...at(x,h,z),(u*ax-v*az)/l,1/l,(u*az+v*ax)/l,c,5000);
+  }
+  const ridge=x=>[pin(x,low,-w,0,-pitch-fold),pin(x,top+.081,0),
+    pin(x,low,w,0,pitch+fold)];
+  const west=ridge(-shoulder),east=ridge(shoulder);
+  for(const i of [0,2])detail.q(west[1],east[1],east[i],west[i]);
+  for(const u of [-1,1]){
+    const m=u*(span+end*inset),h=u*(span+turn),endRidge=u<0?west:east;
+    const tip=pin(u*span,top+.218,0),joint=pin(h,low,0,u*(steep+fold*run/inset));
+    for(const v of [-1,1]){
+      const bend=pin(h,top-pitch*w+.081,v*w,u*steep*.5,v*pitch*.5);
+      const root=pin(h-u*w,low,v*w,-u*fold,v*(pitch+fold*inset/run));
+      detail.q(endRidge[1],tip,root,endRidge[1+v]);
+      detail.t(tip,bend,root);
+      detail.t(tip,bend,joint);
+      const z=run*end*v;
+      const corner=pin(m,y+.081,z,u*steep*.5,v*pitch*.5);
+      const left=pin(m-u*w,y-flank,z,-u*fold,v*(pitch+fold*inset/run));
+      const right=pin(m,y-flank,z-v*w,u*(steep+fold*run/inset),-v*fold);
+      detail.q(bend,corner,left,root);
+      detail.q(bend,corner,right,joint);
+      const toe=pin(m+u*.067,y-.083,z+v*.067,u*.86,v*.86,shade);
+      detail.t(left,corner,toe);
+      detail.t(right,corner,toe);
+    }
+  }
+}
+
 function flashing(detail,quad,at,ax,az,w,top,pitch,color){
   const low=top-pitch*.175-.018;
   const slope=(top+.068-low)/.175, l=hypot(slope,1);
@@ -1297,7 +1335,14 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
     const block=(u,y,v,w,b,d,c,closed=false)=>box(detail,...at(u,y,v),w,b,d,c,ax,az,undefined,closed);
     if (shape && !barrel && rect) {
       if(home && !tiled) {
-        flashing(detail,quad,at,ax,az,inset?span:U,top,rise/run,ridgeColor);
+        // Estimate the finish of some low neutral roofs. Keep the
+        // mapped roof plane, dark tile hips and porch budget intact.
+        const pale=shape===2&&rows===1&&h>=3.5&&h<=5.5&&half>=3.65&&half<=10&&
+          run>=1.97&&run<=5.4&&span>=1.8&&rise>=.69&&!counter&&!gate&&!porchRoof&&
+          (idx===3||idx===5||idx===7)&&(abs(cx+108000)>=18000||abs(cz+162000)>=18000)&&
+          (seed>>>17)%127>=17&&(seed>>>2)%7<2;
+        if(pale)hipCovers(detail,at,ax,az,span,inset,run,V/run,top,rise,tint(trim,.865+f*.233));
+        else flashing(detail,quad,at,ax,az,inset?span:U,top,rise/run,ridgeColor);
         // Samples of plausible mounts, not a count of panel owners.
         // Keep old tile, courtyard and east-west facing pitches clear.
         const draw=(seed>>>17)%127;
