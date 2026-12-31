@@ -114,7 +114,7 @@ export const KINDS = {
   dabang: { wall: 'brick', c: '#5c3728', trim: '#2c1d15', win: 'grid', sill: .95, top: 'wood', tc: '#2f1e15', hood: 'flat', hc: '#2c1d15', deep: .5, out: ['pots'], lamp: 'globes' },
   dark: { wall: 'steel', c: '#2a2c2f', trim: '#1b1c1e', win: 'dark', sill: .1, top: 'steel', hood: 'flat', hc: '#1b1c1e', deep: .7, out: ['planter'], lamp: 'strip' },
 };
-export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles', 'photobooth', 'copier', 'bowls', 'florist', 'taps', 'sofa', 'stationery', 'tteok', 'claw', 'banchan', 'laundry', 'desktop', 'tyres', 'tools', 'optics', 'bed', 'chest', 'herbs', 'mackerel', 'waffle', 'piano', 'twists', 'paintcans', 'sot', 'rods', 'gelato', 'butcher', 'lattice', 'aquarium', 'denim', 'shoes', 'quilts', 'lobby', 'roller'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
+export const WINDOWS = ['grid', 'big', 'fold', 'dark', 'counter', 'solid', 'none', 'lowfold', 'slats', 'showcase', 'sash', 'books', 'tank', 'bags', 'surf', 'steamer', 'gallery', 'vintage', 'jewels', 'textiles', 'pastry', 'floats', 'dryfish', 'produce', 'espresso', 'loaves', 'cycle', 'brazier', 'press', 'propeller', 'roaster', 'eomuk', 'scuba', 'livewell', 'onggi', 'noodles', 'photobooth', 'copier', 'bowls', 'florist', 'taps', 'sofa', 'stationery', 'tteok', 'claw', 'banchan', 'laundry', 'desktop', 'tyres', 'tools', 'optics', 'bed', 'chest', 'herbs', 'mackerel', 'waffle', 'piano', 'twists', 'paintcans', 'sot', 'rods', 'gelato', 'butcher', 'lattice', 'aquarium', 'denim', 'shoes', 'quilts', 'lobby', 'blinds', 'roller'], HOODS = ['shingle', 'metal', 'cloth', 'stripes', 'flat', 'tarp'], OUT = ['stools', 'chairs', 'basins', 'gas', 'briquettes', 'drum', 'bench', 'pots', 'planter', 'board', 'banner', 'crates', 'step', 'deck', 'menu', 'tub'], LAMPS = ['goose', 'bulbs', 'lanterns', 'globes', 'strip'];
 
 // Many of the game's signs are bare white letters. On a pale front the band behind them is a darker shade of the wall, or the colour of the posts.
 const light = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
@@ -178,6 +178,7 @@ export function front(W, o, w, bay, lv = 2, can = () => true, open = true, heigh
         if (near && win === 'grid') for (const y of [sill + (2.38 - sill) * .36, sill + (2.38 - sill) * .7]) W.box(x0, x1, y - .016, y + .016, 0, .06, trim, 0, 'btlr');
         if (near && win === 'fold') W.box(x0, x1, .82, .86, 0, .07, trim, 0, 'btlr');
         if (near && win === 'dark') for (let i = 0; i < n; i++) { const m = x0 + span * (i + .5) / n + (i & 1 ? -1 : 1) * span / n * .36; W.box(m - .015, m + .015, .9, 1.5, .09, .115, rgb('#a58a55'), 0, 'bt'); }
+        if (win === 'blinds' && open) blinds(W, x0, x1, sill, rgb(k.c2 || k.c), near);
         if (win === 'sash') papers(W, sashes(k, w, bay), sill, trim, near, open, seed);
         if (win === 'slats') screen(W, x0, x1, sill, da, db, c, trim, near, open);
         if (win === 'pastry') pastryWindow(W, x0, x1, sill, trim, near, open, seed);
@@ -2030,6 +2031,20 @@ function teaHouse(W, w, first, da, db, near, can) {
 }
 
 export const FITTINGS = ['atriumLeft', 'atriumRight', 'stoneGate', 'dome', 'cornerSkewers', 'skewers', 'tea', 'clerestory', 'brickArch', 'fringe', 'louvres', 'tiles', 'float', 'menuStrip', 'tubes', 'steel', 'timber'];
+// Chunhaeru's bamboo blinds stop inside the frame. Leave gaps for the room
+// behind them and let the standard metal shutter take over after closing.
+function blinds(W, l, r, sill, colour, near) {
+  const rows = near ? 28 : 12, bottom = sill + .18, pitch = (2.33 - bottom) / rows;
+  for (let i = 0; i < rows; i++) {
+    const y = bottom + pitch * i;
+    W.box(l + .05, r - .05, y, y + pitch * .64, .028, .049, colour, S.wood, 'btlr');
+  }
+  if (near) for (const fraction of [.18, .82]) {
+    const x = l + (r - l) * fraction;
+    W.box(x - .009, x + .009, bottom, 2.33, .05, .056, mul(colour, .45), S.cloth, 'btlr');
+  }
+}
+
 function fittings(W, k, l, r, near, can, open) {
   const w = r - l, x = (l + r) / 2, face = rgb(k.hc || k.c), trim = rgb(k.trim);
   const plate = (a, b, y, z, d, c, s = S.paint) => W.box(a, b, y, z, d - .032, d, c, s, 'bt');
