@@ -46,11 +46,13 @@ import { awning } from './awning.js';
 import { coat } from './coat.js';
 import { help } from './help.js';
 import { families } from './families.js';
+import { goods } from './goods.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   ctx.controls=new Map();ctx.people=[];
   const effects = [
+    goods(ctx),
     families(ctx),
     help(ctx),
     coat(ctx),
@@ -115,7 +117,7 @@ export function winterField(T,scene,g){
     state.mu=state.ice?.2:state.snow>.35?.4:state.wet>.3?.91:1;
     return state;
   }
-  return {get moist(){return !!ctx.moist;},use,shake:()=>ctx.shake?.(),traction:s=>ctx.traction(s),get depth(){return ctx.cover;},sheltered:ctx.sheltered,at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
+  return {get moist(){return !!ctx.moist;},use,goods:()=>ctx.goods(),equip:name=>ctx.equip(name),shake:()=>ctx.shake?.(),traction:s=>ctx.traction(s),get depth(){return ctx.cover;},sheltered:ctx.sheltered,at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
     contact(x,y,z,dx,dz,side,len){
       for(const e of effects)e.contact?.(x,y,z,dx,dz,side,len);
     },
