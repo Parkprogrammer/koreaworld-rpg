@@ -2,8 +2,8 @@
 
 | 비교 / Comparison | 코드 / Code |
 | --- | --- |
-| 변경 전 / Before | `7a1a215ec9bee113d850b89526bfb6844ac03f61` |
-| 변경 후 / After | `ca7f7ebed87fb48b00e56433b10afa9f75c65ca5` |
+| 변경 전 / Before | `aa0c664edf3a7329c7e6ee963dcaf644c5b5a449` |
+| 변경 후 / After | `6a759877c49fdec5bd5d8e2f2992958b39723f9c` |
 
 ## 한국어
 
@@ -11,7 +11,7 @@
 
 기존 도서관 목록에는 책 배달 진입 버튼이 생겨 아래 검색 항목이 이동합니다. 이후 화면은 모두 새 기능입니다. 변경 전에는 해당 기능이 없어 같은 위치의 목록을 보여 줍니다. 파일 내용이 일치하는 변경 전 화면은 한 번만 저장했습니다. 최초 목록은 `catalog-ko`, 부산에서 열어 본 기록은 `archive-ko`, 그 외 화면은 `dispatch-ko`의 변경 전 이미지를 사용합니다. 차이 이미지에서 바뀐 픽셀은 주황색입니다.
 
-변경 후에는 위 변경 전 버전의 공통 파일과 새 책 배달 코드를 함께 사용했습니다. 22개 화면의 언어와 기기 조합 88개를 다시 촬영했습니다. 변경 전 이미지는 모두 일치했습니다. 변경 후와 차이 이미지 중 6장은 RGB 값이 최대 2만큼 달랐습니다. 비교 도구의 표시 기준인 12를 넘는 픽셀이 없어 기존 이미지를 유지했습니다.
+현재 main과 제안 브랜치에서 실제로 읽은 파일을 각각 13개와 49개 대조했습니다. 22개 화면을 두 언어와 두 기기에서 다시 촬영했습니다. 88쌍과 차이 이미지 중 11개 경로에서 채널당 최대 1단계의 차이가 있었습니다. 비교 도구의 기준인 12를 넘는 픽셀이 없어 기존 이미지를 유지했습니다.
 
 ## English
 
@@ -19,7 +19,7 @@ The fixture starts with an empty city record in Daejeon at game coordinates (301
 
 The delivery button moves the directory filters down. The following views are new, so the original directory at the same location supplies their baseline. Exact duplicate baseline images are stored once. The initial catalogue uses the Before in `catalog-en` and the archive uses the Busan directory in `archive-en`. Other views share the Before in `dispatch-en`. Orange marks changed pixels.
 
-The After run applied the feature files to the shared inputs from Before. All 88 comparisons (22 screens, two languages and two devices) were captured again. Every Before matched exactly. Six After or Diff images varied by at most two RGB levels per channel. No pixel exceeded the comparison tool's threshold of 12, so the original images are retained.
+We checked the 13 files read from main and 49 files read from the proposed branch against their Git objects. We recaptured all 22 views in both languages on both devices. Across the 88 pairs and their diffs, 11 image paths varied by at most one level per RGB channel. No pixel crossed the threshold of 12, so we retained the existing images.
 
 ## 조작 확인 / Interaction checks
 
