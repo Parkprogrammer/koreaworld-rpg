@@ -93,7 +93,12 @@ export function createNearAvatars({ scene, THREE, ground, foot }) {
     body.onPose = bones => {
       held = null;
       e.mood = e.driver.pose({ bones, list: list(), leg: body.leg, bodyY: body.bodyY, look, lap: body.info?.lap }, e.dt, true); const needs = e.driver.acts.needs(), down = e.habits.parked; body.falls = e.driver.acts.playing('knocked_down');
-      if (needs.length || down.length || e.hands) (e.hands ||= stage.held.owner({ bones, list: list(), marks: e.driver.marks })).show(needs, down, body.position, body.yaw, body.size, e.dt); if (e.a) table(e); if (body.tip) { const b = bones.Body; tipped.fromArray(body.tip); b.position.applyQuaternion(tipped); b.quaternion.premultiply(tipped); } e.dt = 0; e.posed = true;
+      if (needs.length || down.length || e.hands) (e.hands ||= stage.held.owner({ bones, list: list(), marks: e.driver.marks })).show(needs, down, body.position, body.yaw, body.size, e.dt);
+      if (e.a) {
+        e.a._held = (e.a._held & DRAWN.dog) | e.habits.drawn;
+        table(e);
+      }
+      if (body.tip) { const b = bones.Body; tipped.fromArray(body.tip); b.position.applyQuaternion(tipped); b.quaternion.premultiply(tipped); } e.dt = 0; e.posed = true;
     };
     // The prop batch starts empty every frame. Decide which hands to use
     // after this frame's visibility and joint rows are known. On a skipped
@@ -108,7 +113,19 @@ export function createNearAvatars({ scene, THREE, ground, foot }) {
         } else held = null;
       }
       body.farClip = held ? stage.far.show(body, body.clip, held.on, held.needs, e.habits.parked) : null;
-      if (e.a) e.a._held = (e.a._held & DRAWN.dog) | (held && stage.far.drew ? e.habits.drawn : 0);
+      if (e.a) {
+        // A first bake can run out of time for a second prop. Never
+        // duplicate one the distant body has already put in the draw.
+        let bits = held ? e.habits.drawn : 0;
+        if (bits && !stage.far.drew) {
+          if (!stage.far.missing?.length) bits = 0;
+          else for (const name of stage.far.missing) {
+            if (name === 'grocery-bag' || name === 'shopping-bag' || name === e.a.buy?.id) bits &= ~DRAWN.bag;
+            else bits &= ~DRAWN[name];
+          }
+        }
+        e.a._held = (e.a._held & DRAWN.dog) | bits;
+      }
     };
     cast.set(id, e); return e;
   }
