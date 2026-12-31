@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {circuit} from '../public/journey/regional-pass/circuit.js';
 import {RAIL_DATA} from '../public/journey/rail-data.js';
 import {connect} from '../public/journey/regional-pass/index.js';
 import {createPass} from '../public/journey/regional-pass/progress.js';
@@ -232,4 +233,38 @@ test('launch the Yangsan to Jinju crossing from the phone, board twice, and fini
     phone.dispose();
   }
   assert.equal(reads.mock.callCount(),2);
+});
+
+test('onward plans do not repeat a bus hidden inside a rail journey',()=>{
+  const relay = routes.find(r=>r.id===relayPrefix+'nakdong');
+  const [initial,final] = [...relay.awards.values()].map(id=>buses.find(b=>b.id===id));
+  const other = routes.find(r=>r.id===relayPrefix+'museum');
+  const options = {startId:relay.id,maxGap:300,budget:1000,count:5};
+  for (const duplicate of [initial,final,other]) {
+    const pair = [relay,duplicate];
+    assert.deepEqual(circuit(pair,options),[relay]);
+    assert.deepEqual(circuit(pair,{...options,startId:duplicate.id}),[duplicate]);
+  }
+  const middle = buses.find(b=>b.id==='transit-extra-yangsan-10');
+  const plan = circuit([relay,middle,final],options);
+  assert.deepEqual(plan,[relay,middle]);
+});
+
+test('a bus completed inside a relay leaves the saved plan at its last stop',async t=>{
+  mockPack(t);
+  const route = routes.find(r=>r.id===relayPrefix+'nakdong');
+  const [[end,first],[,last]] = route.awards;
+  const ctx = session({passPlan:{category:'bus',ids:[first,route.id,last]}});
+  ctx.saved.passTrip = {category:'bus',id:route.id,index:0};
+  const pass = await connect(ctx);
+  for (const stop of route.stops.slice(0,end)) pass.step(...point(stop));
+  assert.deepEqual(ctx.saved.passPlan.ids,[first,route.id,last]);
+  pass.step(...point(route.stops[end]));
+  assert.deepEqual(ctx.saved.passPlan.ids,[route.id,last]);
+  pass.dispose();
+  const resumed = await connect(ctx);
+  for (const stop of route.stops.slice(end+1)) resumed.step(...point(stop));
+  assert.equal(ctx.saved.passPlan,undefined);
+  assert.deepEqual(ctx.saved.passStamps,[first,last,route.id]);
+  resumed.dispose();
 });
