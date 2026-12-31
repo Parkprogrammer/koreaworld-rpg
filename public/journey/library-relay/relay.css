@@ -128,3 +128,5 @@
 #reading-directory .paper-line span { line-height: 28px; height: 28px; background: #263e51; border-radius: 4px; }
 #reading-directory .paper-line .paper-on { background: #275565; color: #f9dd9d; }
 #reading-directory .paper-line .paper-match { background: #194a40; color: #90fada; font-size: 12px; }
+#reading-directory .relay-panel > strong { display: block; margin-bottom: 6px; }
+#reading-directory .relay-panel .relay-note small { display: block; }

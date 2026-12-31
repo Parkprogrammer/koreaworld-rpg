@@ -15,12 +15,19 @@ export function cityJournal(saved, storage) {
   return createJournal(
     () => {
       const data = snapshot();
-      if (!data && saved?.libraryRelay) throw Error('City save removed');
+      if (data?.libraryRelay == null && saved?.libraryRelay != null) throw Error('City save removed');
       return data?.libraryRelay ?? null;
     },
-    next => {
-      if (!saved || !Object.isExtensible(saved)) return false;
+    (next, expected) => {
+      if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return false;
+      // An immutable city mirror must not produce a durable handoff that
+      // the game reports as failed. Check before calling setItem.
+      const field = Object.getOwnPropertyDescriptor(saved, 'libraryRelay');
+      if (field ? !field.writable || !field.enumerable : !Object.isExtensible(saved)) return false;
+      // Re-use the latest unrelated city progress, but reject changes to
+      // this journal between the optimistic check and this final read.
       const data = snapshot() ?? saved;
+      if (JSON.stringify(data.libraryRelay ?? null) !== expected) return false;
       storage.setItem(key, JSON.stringify({ ...data, libraryRelay: next }));
       saved.libraryRelay = next;
       return true;

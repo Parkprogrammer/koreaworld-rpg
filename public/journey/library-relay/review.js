@@ -7,7 +7,7 @@ import { requests } from './readers.js';
 export function review({ route, region, run, page, action, panel, leave, retry, label, metres, en }) {
   const report = debrief(route,run);
   if (!report) return leave();
-  const { frames,books,minimum,biggest,peak,empty } = report;
+  const { frames,books,minimum,biggest,redundant,peak,empty } = report;
   const letters = requests(route,region);
   const lang = en ? 1 : 0;
   const titles = mask=>letters.flatMap((letter,i)=>mask & (1<<i) ? [letter.title[lang]] : []).join(', ');
@@ -35,10 +35,14 @@ export function review({ route, region, run, page, action, panel, leave, retry, 
     if (step.drop) row(summary,'전달한 책','Delivered',titles(step.drop));
     if (step.take) row(summary,'수거한 책','Collected',titles(step.take));
     row(summary,'인계 후 가방','Bag after handoff',titles(step.state.bag) || (en ? 'Empty' : '비어 있음'));
-    if (step.extra > 0) {
+    if (step.extra > 0 || step.visits > 0) {
       const note = el('div',panel,null,'relay-note');
-      el('p',note,en ? 'This decision added ' + metres(step.extra) + ' to the shortest possible finish.' :
+      if (step.extra) el('p',note,en ? 'This decision added ' + metres(step.extra) + ' to the shortest possible finish.' :
         '이 선택으로 최단 완주 거리가 ' + metres(step.extra) + ' 늘었습니다.');
+      else el('p',note,en ? 'You can keep the same distance with fewer handoffs.' :
+        '같은 거리로 인계 횟수를 줄일 수 있습니다.');
+      if (step.visits > 0) row(note,'대안으로 줄어드는 인계 횟수','Fewer handoffs with this alternative',String(step.visits));
+      if (step.visits < 0) row(note,'대안에 필요한 추가 인계 횟수','Extra handoffs with this alternative',String(-step.visits));
       row(note,'대안','Alternative',stop(step.alternative.at));
       row(note,'수거할 책','Collect',titles(step.alternative.take) || (en ? 'No pickup' : '수거 없음'));
       if (retry) {
@@ -66,6 +70,8 @@ export function review({ route, region, run, page, action, panel, leave, retry, 
     action(panel,en ? 'Step through route' : '순서대로 복기',()=>framesAt(0));
     if (biggest) action(panel,en ? 'Find largest detour' : '가장 큰 우회 찾기',
       ()=>framesAt(biggest.index),'relay-main');
+    if (redundant) action(panel,en ? 'Find an extra handoff' : '줄일 수 있는 인계 찾기',
+      ()=>framesAt(redundant.index));
     el('h3',panel,en ? 'Trace individual books' : '책별 이동 기록');
     for (const [i,book] of books.entries()) {
       const card = el('article',panel);

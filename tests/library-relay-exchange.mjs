@@ -1,0 +1,152 @@
+// Run the actual public library directory with the game's position and navigation callbacks.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const read = path => readFileSync(new URL('../public' + path, import.meta.url));
+const { rows } = JSON.parse(read('/data/library-local/dj.json'));
+const [, , x, z] = rows[0];
+const origin = 'http://localhost:19443';
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ?
+  { executablePath: process.env.CHROMIUM_PATH } :
+  process.env.GITHUB_ACTIONS === 'true' && process.platform === 'linux' ? { channel: 'chrome' } : {});
+try {
+  for (const en of [false, true]) for (const touch of [false, true]) {
+    const viewport = touch ? { width: 320, height: 640 } : { width: 1280, height: 800 };
+    const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch });
+    page.setDefaultTimeout(5000);
+    const errors = [], requests = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      assert.equal(url.origin, origin);
+      const path = url.pathname;
+      if (path === '/') return route.fulfill({ contentType: 'text/html', body:
+        '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">' +
+        '<script src="/i18n/i18n.js"></script><button id="open">Open</button>' });
+      if (!/^\/[\w/-]+\.(?:css|js|json)$/.test(path)) return route.abort();
+      requests.push(path);
+      return route.fulfill({
+        contentType: path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'application/json',
+        body: read(path)
+      });
+    });
+    await page.goto(origin);
+    await page.evaluate(async ({ en, x, z }) => {
+      if (en) await window.__i18n.enable();
+      const { openReadingDirectory } = await import('/journey/reading-directory.js');
+      const core = { saved: {}, cityAt: () => ({ id: '대전 유성구' }) };
+      const pos = { x, z };
+      window.__game = { st: { pos } };
+      document.querySelector('#open').onclick = () => openReadingDirectory({
+        position: pos,
+        mark(x, z, name) { window.marker = [x, z, name]; },
+        travel(x, z, name) {
+          window.destination = [x, z, name];
+          Object.assign(pos, { x, z });
+        }
+      }, { core });
+    }, { en, x, z });
+
+    const click = target => touch ? target.tap() : target.click();
+    const dialog = page.locator('#reading-directory[open]');
+    const panel = dialog.locator('.relay-panel');
+    const desk = panel.locator('.relay-stop');
+    const handoff = desk.locator('.relay-main');
+    const next = panel.locator(':scope > article').first().locator('.md-actions button');
+    const journal = () => page.evaluate(() => JSON.parse(localStorage.getItem('koreaCityStamps')).libraryRelay);
+    async function enter(firstVisit = false) {
+      await click(page.locator('#open'));
+      await dialog.locator('article').first().waitFor();
+      if (firstVisit) {
+        assert(!requests.some(p => p.startsWith('/journey/library-relay/') && p.endsWith('.js')));
+      }
+      await click(dialog.locator('.relay-open'));
+      await panel.locator('h2').waitFor();
+    }
+    async function checkLayout() {
+      assert(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth + 1 &&
+        d.getBoundingClientRect().width <= innerWidth), await panel.innerText());
+      if (en) assert.doesNotMatch(await panel.innerText(), /[가-힣]/);
+    }
+
+    await enter(true);
+    assert.match(await panel.innerText(), en ? /fictional/ : /게임 속 설정/);
+    await checkLayout();
+    await click(panel.getByRole('button', { name: en ? 'Start delivery' : '운송 시작', exact: true }));
+    const signedUp = await journal();
+    const control = (ko, english) => panel.getByRole('button', { name: en ? english : ko, exact: true });
+    await click(control('경로 연습', 'Practice route'));
+    await click(control('인계 추가', 'Add handoff'));
+    await checkLayout();
+    assert.deepEqual(await journal(), signedUp, 'practice cannot advance the saved shift');
+    await click(control('인계 되돌리기', 'Undo handoff'));
+    await click(control('연습 나가기', 'Leave practice'));
+    assert.deepEqual(await journal(), signedUp);
+    const pickup = desk.locator('label');
+    await click(pickup);
+    assert(await handoff.isDisabled());
+    await click(pickup);
+    assert(await handoff.isEnabled());
+    // Moving away after opening a counter must not put a book into the bag.
+    await page.evaluate(() => { window.__game.st.pos.x += 100; });
+    await click(handoff);
+    await panel.locator('[role=alert]').waitFor();
+    assert.deepEqual((await journal()).active.run.log, []);
+    await page.evaluate(() => { window.__game.st.pos.x -= 100; });
+    await click(control('현재 위치 확인', 'Refresh position'));
+    await click(handoff);
+    assert.deepEqual((await journal()).active.run.log, [[0, 1]]);
+    await checkLayout();
+    await click(next.first());
+    const marker = await page.evaluate(() => window.marker);
+    assert(rows.some(([name, , a, b]) => a === marker[0] && b === marker[1] && name === marker[2]));
+    await enter();
+    await click(next.last());
+    assert.deepEqual(await page.evaluate(() => window.destination), marker);
+    await enter();
+    await checkLayout();
+    // Deliberately separate the return and pickup at the same desk on touch.
+    // The debrief should offer to replay that decision without writing a trip.
+    if (touch) {
+      await click(pickup);
+      await click(handoff);
+      assert.deepEqual((await journal()).active.run.log, [[0, 1], [1, 0]]);
+    }
+    await click(handoff);
+    const log = touch ? [[0, 1], [1, 0], [1, 2]] : [[0, 1], [1, 2]];
+    assert.deepEqual((await journal()).active.run.log, log);
+    await click(next.last());
+    assert.deepEqual(await page.evaluate(() => window.destination), [x, z, rows[0][0]]);
+    await enter();
+    await click(handoff);
+    assert.equal(await panel.locator('h2').innerText(), en ? 'Back at the library' : '출발 도서관에 돌아왔어요');
+    await click(control('운송 복기', 'Review delivery'));
+    await panel.locator('.relay-map').waitFor();
+    await checkLayout();
+    const completed = await journal();
+    assert.equal(completed.active, null);
+    assert.equal(completed.records.length, 1);
+    assert.deepEqual(completed.records[0].run.log, [...log, [0, 0]]);
+    const extra = control('줄일 수 있는 인계 찾기', 'Find an extra handoff');
+    assert.equal(await extra.count(), touch ? 1 : 0);
+    if (touch) {
+      await click(extra);
+      assert.match(await panel.innerText(), en ? /same distance/ : /같은 거리/);
+      assert.equal(await control('수정한 계획으로 새 운송 시작', 'Start again with this plan').count(), 1);
+      await checkLayout();
+    } else await click(control('순서대로 복기', 'Step through route'));
+    assert.equal(await panel.locator('select option').count(), log.length + 1);
+    await click(control('복기 종료', 'Exit review'));
+    assert.deepEqual(await journal(), completed);
+    await click(dialog.locator('.md-header button'));
+    await enter();
+    await panel.locator('select').first().waitFor();
+    assert.deepEqual(await journal(), completed);
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log('[PASS] Library exchange, travel and return', en ? 'EN' : 'KO', viewport.width);
+  }
+} finally {
+  await browser.close();
+}

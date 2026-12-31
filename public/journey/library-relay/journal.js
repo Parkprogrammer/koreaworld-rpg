@@ -99,6 +99,18 @@ function encode(entry) {
   return row;
 }
 
+// A newer courier may extend an individual trip without replacing the
+// envelope version. Repacking a log would silently erase those additions.
+// Ordinary malformed handoffs can still be ignored by replay().
+function needsNewReader(entry) {
+  if (!entry || typeof entry !== 'object') return false;
+  if (Object.keys(entry).some(k => k !== 'region' && k !== 'run' && k !== 'shelf' && k !== 'plan' && k !== 'preserved')) return true;
+  return [entry.run, entry.plan, entry.preserved].some(run => !!run && typeof run === 'object' && (
+    (run.v != null && run.v !== 1) ||
+    Object.keys(run).some(k => k !== 'v' && k !== 'key' && k !== 'log')
+  ));
+}
+
 // read returns parsed JSON, or null for an empty slot. Both callbacks are
 // synchronous. The old slot remains usable when storage is full or unavailable.
 export function createJournal(read, write) {
@@ -113,6 +125,9 @@ export function createJournal(read, write) {
       // Never overwrite a newer save format with an empty older journal.
       if (data.v !== 1) blocked = true;
       else {
+        // Keep existing known records readable, even when we cannot write.
+        blocked = needsNewReader(data.active) || (Array.isArray(data.records) &&
+          (data.records.length > RECORD_LIMIT || data.records.some(needsNewReader)));
         if (Number.isSafeInteger(data.revision) && data.revision >= 0) revision = data.revision;
         if (Array.isArray(data.records)) {
           for (const row of data.records.slice(0, RECORD_LIMIT).reverse()) {
@@ -135,17 +150,18 @@ export function createJournal(read, write) {
   }
 
   function commit(trip, nextRecords, nextEditions = editions, nextStages = stages) {
-    if (blocked) return false;
+    if (blocked || revision === Number.MAX_SAFE_INTEGER) return false;
     try {
       // A tab that slept through a different trip must refresh first.
       // This detects stale snapshots, not simultaneous cross-tab writes.
-      if (JSON.stringify(read()) !== expected) return false;
+      const current = read();
+      if (JSON.stringify(current) !== expected) return false;
       const data = {
-        v: 1, revision: revision + 1,
+        ...current, v: 1, revision: revision + 1,
         stages: nextStages, editions: nextEditions, active: encode(trip), records: nextRecords.map(encode)
       };
       const text = JSON.stringify(data);
-      if (write(JSON.parse(text)) === false) return false;
+      if (write(JSON.parse(text), expected) === false) return false;
       expected = text;
       revision = data.revision;
       active = trip;

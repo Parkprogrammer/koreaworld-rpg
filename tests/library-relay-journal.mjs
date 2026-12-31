@@ -5,6 +5,7 @@ import { libraryRows } from '../public/journey/reading-catalog.js';
 import { dispatch, pin, shifts } from '../public/journey/library-relay/dispatch.js';
 import { handoff, planner, startRun, terminal } from '../public/journey/library-relay/run.js';
 import { createJournal, RECORD_LIMIT } from '../public/journey/library-relay/journal.js';
+import { cityJournal } from '../public/journey/library-relay/storage.js';
 
 function slot(initial = null) {
   return {
@@ -131,6 +132,87 @@ const extraVisit = [[0, 1], [0, 2], [1, 4], [2, 8], [0, 0]];
   assert.equal(broken.save(region, route, first), false);
   for (const log of [null, [[1, 7]], [[0, 2, 1]], [null], [[0, 3], [0, 3]]])
     assert.equal(journal.save(region, route, { log }), false);
+}
+
+// Newer trip fields cannot be reproduced by the current replay format.
+// A compatible envelope extension can be retained without interpreting it.
+{
+  const old = slot(), journal = old.open();
+  play(journal, other, together);
+  assert.ok(journal.save(region, route, first));
+  old.data.future = { themes: ['poetry'] };
+  for (const extend of [
+    data => { data.active.run.v = 2; },
+    data => { data.active.run.reservations = [3]; },
+    data => { data.records[0].bagPolicy = 'reserved'; },
+    data => { data.records[0].run.v = 2; },
+    data => { data.revision = Number.MAX_SAFE_INTEGER; }
+  ]) {
+    const newer = slot(structuredClone(old.data));
+    extend(newer.data);
+    const previous = JSON.stringify(newer.data), reader = newer.open();
+    assert.equal(reader.save(region, route, first), false);
+    assert.equal(reader.discard(), false);
+    assert.equal(newer.writes, 0);
+    assert.equal(JSON.stringify(newer.data), previous);
+  }
+  assert.ok(old.open().discard());
+  assert.deepEqual(old.data.future, { themes: ['poetry'] });
+}
+
+// Exercise the actual city storage adapter, including the fallback when
+// the city has not saved a first stamp yet.
+{
+  let raw = null, writes = 0, full = false;
+  const storage = {
+    getItem(key) { assert.equal(key, 'koreaCityStamps'); return raw; },
+    setItem(key, value) {
+      assert.equal(key, 'koreaCityStamps');
+      if (full) throw Error('quota');
+      writes++;
+      raw = value;
+    }
+  };
+  const city = { cities: { Seoul: 42 } };
+  const j = cityJournal(city, storage);
+  full = true;
+  assert.equal(j.save(region, route, first), false);
+  assert.equal(raw, null);
+  assert.equal(Object.hasOwn(city, 'libraryRelay'), false);
+  full = false;
+  assert.ok(j.save(region, route, first));
+  assert.deepEqual(JSON.parse(raw), city);
+  const immutable = Object.defineProperty({}, 'libraryRelay', { value: city.libraryRelay, enumerable: true });
+  assert.equal(cityJournal(immutable, storage).cancel(route), false);
+  assert.equal(writes, 1);
+  const next = handoff(route, first, route.stops[1], 1, 4);
+  raw = JSON.stringify({ ...city, album: { foreign: [1, 3] } });
+  assert.ok(j.save(region, route, next));
+  assert.deepEqual(JSON.parse(raw).album, { foreign: [1, 3] });
+  assert.deepEqual(cityJournal(JSON.parse(raw), storage).resume(route), next);
+
+  // Another tab replaces the relay between validation and the final city
+  // read. Its result survives. No successful change leaks into this tab.
+  const stale = cityJournal(city, storage);
+  const changed = JSON.parse(raw);
+  changed.libraryRelay.revision++;
+  changed.libraryRelay.active = null;
+  let checks = 0;
+  storage.getItem = () => {
+    if (++checks === 2) raw = JSON.stringify(changed);
+    return raw;
+  };
+  assert.equal(stale.cancel(route), false);
+  assert.deepEqual(JSON.parse(raw), changed);
+  assert.deepEqual(stale.resume(route), next);
+  assert.equal(writes, 2);
+
+  for (const removed of [null, '{}', '[]', 'bad JSON']) {
+    raw = removed;
+    assert.equal(cityJournal(city, storage).save(region, other, startRun()), false);
+    assert.equal(raw, removed);
+  }
+  assert.equal(writes, 2);
 }
 
 // Reload every handoff in every province. Inventory and distance come from

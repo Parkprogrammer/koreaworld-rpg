@@ -111,6 +111,16 @@ for (const order of [[safe,short],[short,safe]]) {
   const copy = open().preserved('대전',route.key);
   copy.log.length = 0;
   assert.deepEqual(open().preserved('대전',route.key),safe);
+  // Unknown subformats must remain intact, even if the fastest record
+  // is still readable and the caller starts a new shift.
+  const durable = structuredClone(data);
+  data.records[0].preserved.v = 2;
+  assert.equal(open().save('대전',route,startRun()),false);
+  assert.equal(data.records[0].preserved.v,2);
+  data = durable;
+  assert.ok(open().save('대전',route,startRun()));
+  assert.deepEqual(open().preserved('대전',route.key),safe);
+  assert.ok(open().cancel(route));
   data.records[0].preserved = pack([[0,1]]);
   assert.equal(open().preserved('대전',route.key),null);
   assert.deepEqual(open().best('대전',route.key),short);

@@ -54,3 +54,14 @@ finish(slow);
 assert.deepEqual(journal.best(region,route.key),short);
 assert.equal(journal.best('제주',route.key),null);
 console.log('Book traces, detours and replay plans passed');
+
+// A split exchange is invisible in a distance-only comparison. Keep the
+// confirmed first pickup and offer a new plan with a combined handoff.
+const pair = dispatch(rows,rows[0],'exchange');
+const split = debrief(pair,{v:1,key:pair.key,log:[[0,1],[1,0],[1,2],[0,0]]});
+assert.equal(split.biggest,null);
+assert.deepEqual(split.redundant,{index:1,visits:1});
+const combined = revise(pair,split,split.redundant.index);
+assert.deepEqual(combined.log,[[0,1],[1,2],[0,0]]);
+assert.equal(combined.metres,split.metres);
+assert.equal(debrief(pair,packRun(pair,combined)).redundant,null);

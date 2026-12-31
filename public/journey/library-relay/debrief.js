@@ -12,7 +12,7 @@ export function debrief(route, run) {
     carried:0, pickup:null, arrival:null
   }));
   let state = startRun();
-  let empty = 0, peak = 0, biggest = null;
+  let empty = 0, peak = 0, biggest = null, redundant = null;
   const frames = [];
   const baseline = solve(state);
   for (const [i,[at,take]] of final.log.entries()) {
@@ -32,15 +32,19 @@ export function debrief(route, run) {
     const after = solve(state);
     // The change in optimal total isolates the cost of just this decision.
     const extra = length + after.metres - best.metres;
+    // Compare shortest continuations on both sides of this decision. A
+    // detour can save counter visits, so keep the signed difference.
+    const visits = 1 + after.visits - best.visits;
     const frame = {
-      at, take, drop, length, state, before,
+      at, take, drop, length, state, before, visits,
       extra:extra > 1e-6 ? extra : 0,
       alternative:best.move && { ...best.move }
     };
     if (frame.extra > (biggest?.extra ?? 0)) biggest = { index:i, extra:frame.extra };
+    if (!frame.extra && visits > (redundant?.visits ?? 0)) redundant = { index:i, visits };
     frames.push(frame);
   }
-  return { frames, books, empty, peak, biggest, minimum:baseline.metres, metres:final.metres };
+  return { frames, books, empty, peak, biggest, redundant, minimum:baseline.metres, metres:final.metres };
 }
 
 // Reuse the original handoffs up to the chosen decision and compute the
