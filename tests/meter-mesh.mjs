@@ -200,7 +200,20 @@ for (const corner of [0, 2600]) for (const edge of [1,51]) {
   fullGrid.get(0).fill(0x5555, 2601);
   fullGrid.get(0)[step] = 3;
   fullGrid.get(2048)[ridge] = 13;
+  // A phone can use the same batched renderer. Its packed layout and
+  // distance bands must survive even when the survey crosses the threshold.
+  const low = refineMeter(ground, fullGrid, 0, 0, 100, 'packed', null, true);
+  const original = refineMeter(ground, fullGrid, 0, 0, 100, 'packed');
+  assert.equal(low.fullMeter, false);
+  assert.equal(low.meter.length, fullGrid.size);
+  assert.deepEqual(low.idx, original.idx);
+  assert.deepEqual(low.pos, original.pos);
+  assert.deepEqual(meterView(low, false, true).next().value, meterView(original, false, true).next().value);
+  const small = new Map(fullGrid);
+  small.delete(0);
+  assert.ok(!refineMeter(ground, small, 0, 0, 100, false, null, true).meter);
   const deck = refineMeter(ground, fullGrid, 0, 0, 100, false, null, true);
+  assert.equal(deck.fullMeter, true);
   const source = deck.meter;
   const distant = meterView(deck, false, true).next().value;
   for (const [key, mark] of [[0, step], [2048, ridge]]) {

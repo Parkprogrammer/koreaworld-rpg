@@ -101,7 +101,7 @@ export function refineMeter(base, fine, ox=base.tx*1000, oz=base.tz*1000, size=1
   const mesh = {...base,pos,norm,col,idx};
   if (meter) {
     mesh.meter = meter;
-    if (fullMeter) mesh.fullMeter = true;
+    mesh.fullMeter = fullMeter;
   }
   return mesh;
 }
