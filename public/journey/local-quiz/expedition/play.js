@@ -1,3 +1,4 @@
+import {fieldNotes, bindNotes, showTimeline} from './timeline.js';
 import {townName} from '../towns.js';
 
 // A review visits just the missed steps. Retain the route, distractor
@@ -48,6 +49,7 @@ export function playTrip({screen, session, log, meta, ui, indexPage, overview, s
     act(phase === 'trip' && log.persistent ? t('멈추고 나중에 계속', 'Pause and resume later') : back, indexPage);
   }
 
+  let game, roundNumber = 0;
   function results() {
     const score = session.summary();
     const {act, active} = screen(t('탐방 결과', 'Trip results'));
@@ -62,6 +64,19 @@ export function playTrip({screen, session, log, meta, ui, indexPage, overview, s
         if (session.review()) ask();
       }, true);
     } else note(t('모든 과제를 해결했어요.', 'All tasks solved.'));
+    const notes = fieldNotes(score.visits, session.snapshot().answers,
+      stop => townName(stop.cityId, en) + ' / ' + stopName(stop));
+    if (notes.length >= 3) {
+      function openNotes() {
+        game ??= bindNotes(notes, meta.seed + '/' + roundNumber);
+        showTimeline({game, screen, ui, results, retry() {
+          roundNumber++;
+          game = null;
+          openNotes();
+        }});
+      }
+      act(t('흩어진 탐방 일지', 'Scattered field notes'), openNotes);
+    }
     const round = score.visits.map(v => v.stop).filter(p => p.row);
     if (round.length) {
       act(t('탐방한 장소', 'Visited places'), async () => {

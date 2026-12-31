@@ -180,10 +180,32 @@ try {
   const stamps = journal(storage).stamps;
   assert.equal(stamps.length, 3);
   assert.equal(stamps[0].correct, stops[0].cards.length - 1);
+  const beforeGame = data;
+  resume.find('Scattered field notes')();
+  assert.match(resume.heading(), /^Scattered field notes \/ 1 \//);
+  const firstGap = resume.find('At the start');
+  resume.find('Reveal stop and task numbers')();
+  firstGap();
+  assert.ok(resume.all().some(n => /^Stop [123], task /.test(n.textContent)));
+  resume.find('‹ Trip results')();
   resume.find('Review / 1')();
   resume.find(cards[0].options[cards[0].answer])();
   resume.find('Results')();
   assert.deepEqual(journal(storage).stamps, stamps);
+  resume.find('Scattered field notes')();
+  assert.ok(resume.all().some(n => /^Stop [123], task /.test(n.textContent)));
+  // Use only controls still offered by the game. Every try either files
+  // a note or rules out at least one gap.
+  for (let i = 0; i < 21 && resume.heading() !== 'Journal restored'; i++) {
+    resume.find(/^(At the start|Between |At the end)/)();
+  }
+  assert.equal(resume.heading(), 'Journal restored');
+  assert.ok(resume.all().some(n => n.textContent.startsWith('★ ')));
+  assert.ok(!resume.all().some(n => /[가-힣]/.test(n.textContent)));
+  resume.find('Shuffle again')();
+  assert.match(resume.heading(), /^Scattered field notes \/ 1 \//);
+  resume.find('‹ Trip results')();
+  assert.equal(data, beforeGame);
   resume.find('Another trip in this region')();
   assert.ok(resume.all().some(n => n.textContent.startsWith('✓ ')));
   resume.find('Regional challenges')();

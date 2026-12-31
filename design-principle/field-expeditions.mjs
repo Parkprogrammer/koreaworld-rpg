@@ -37,4 +37,22 @@ export async function run({page, side, url, capture}) {
   await capture('question', 'dialog');
   if (after) await page.locator('dialog section button').first().click();
   await capture('answer', 'dialog');
+  if (after) {
+    const next = page.getByRole('button', {name: '다음 과제', exact:true});
+    for (let i = 1; i < 15 && await next.count(); i++) {
+      await next.click();
+      await page.locator('dialog section button').first().click();
+    }
+    await choose('결과 보기');
+  }
+  await capture('results', 'dialog');
+  if (after) await choose('흩어진 탐방 일지');
+  await capture('timeline', 'dialog');
+  if (after) {
+    await choose('방문 순서 단서');
+    const gap = page.getByRole('button', {name: /^(맨 앞에|맨 뒤에|[0-9]+번과 [0-9]+번 사이)$/});
+    for (let i = 0; i < 20 && await gap.count(); i++) await gap.first().click();
+    await page.getByRole('heading', {name:'일지 복원 완료'}).waitFor();
+  }
+  await capture('restored', 'dialog');
 }
