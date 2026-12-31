@@ -1717,8 +1717,9 @@ export class ChunkCollider {
         if (gOnly && li >= k0 && b0.bx !== undefined) continue;
         if (b0.hydrant && (p === this.impactCar || this.hydrantsDown?.has(b0.hydrant))) continue;
         if (underground && b0.bx == null && b0.rt == null) continue;
-        // Only the first list (extra) uses low for raised landmark details.
         if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r) continue;
+        // A roof installation has no wall in the storeys below it.
+        if (!gOnly && li === 1 && props && y + 1.7 < b0.base) continue;
         // A foot clears a low box. A landmark stair can span two risers
         // within the body radius, and a backrest rises above its seat.
         const probe = li < k0 && !b0._landmark && !b0.walkableRoof && !this.streetTops?.THINGS[b0.kind] ? stepY : y;

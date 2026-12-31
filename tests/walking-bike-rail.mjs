@@ -150,10 +150,31 @@ console.log('Walk, jump, fall, stand and step down on ordinary solids passed');
 // panel or backrest can still push the walker away from a false landing.
 const catalog = JSON.parse(readFileSync(new URL('../public/data/rooftop-props-meta.json', import.meta.url)));
 coll.streetTops = streetTops;
+const plant = {...prop(23.6), base:20, kind:'roof-hvac-tower'};
+coll.propObstacles = [plant];
+start(0);
+assert.equal(coll.push(P, .35, .5), null, 'no machinery wall on a lower floor');
+assert.ok(coll.push(P, .35, 20.5), 'the room stops someone on the roof');
 let landings = 0;
 for (const [slot, boxes] of Object.entries(catalog.obstacles)) {
   const model = catalog.files[slot];
   coll.propObstacles = boxes.map(([cx,cz,a,b,h], i) => ({...prop(h,a,b,cx,cz),kind:i ? '' : model}));
+  if (model === 'stream-stepping-stones') {
+    start(0);
+    assert.equal(coll.footingAt(P,0,1),-Infinity,'water between stones');
+    for (const dt of [1/60,.05,.1]) {
+      start(-3.6); at(-3.6,-.105); keys.add('KeyW');
+      for (let i=0;i<5.2/dt;i++) {
+        updateWalk(dt);
+        if (Math.abs(forward()) < 2.5) assert.equal(P.y,.3,'one foot on each stone');
+      }
+      assert.ok(forward()>3 && P.y===0,'back to the bank');
+      keys.clear();
+    }
+    start(0,.3);
+    for (let i=0;i<8;i++) updateWalk(.05);
+    assert.equal(P.y,0,'a fall into the gap stays a fall');
+  }
   for (const b of coll.propObstacles) {
     const faces = streetTops.topsOf(b);
     if (!faces.length) faces.push({x:(b.x0+b.x1)/2, z:(b.z0+b.z1)/2, h:b.top});

@@ -130,7 +130,18 @@ export function createWalking(
     const terrain = heightAt(P.x, P.z), road = coll.roadAt(P.x, P.z, P.y + .85, P.y);
     const deck = Mx(road, surfaceAt(P.x, P.z, P.y, 1.2)), roof = P.y > terrain + .5 ? coll.roofAt(P.x, P.z, P.y) : -Infinity;
     // Query before gravity so a long downward frame cannot pass through a prop.
-    const rawG = floor ?? Mx(roof, deck, coll.footingAt?.(P, deck, P.y + (st.onGround ? STEP : 0)) ?? -Infinity);
+    let rawG = floor ?? Mx(roof, deck, coll.footingAt?.(P, deck, P.y + (st.onGround ? STEP : 0)) ?? -Infinity);
+    // The body crosses the space between two stepping stones before
+    // both feet do. Only bridge a stride while actually walking and
+    // with solid support for each foot at the current height.
+    if (floor == null && mv && st.onGround && !st.bike && rawG < P.y - .1 && coll.footingAt) {
+      const dx = P.x - oldX, dz = P.z - oldZ, d = Mh(dx, dz);
+      if (d > 1e-5 && d <= sp * dt + 1e-6) {
+        const u = .35 * dx / d, v = .35 * dz / d;
+        if (coll.footingAt({ x: P.x - u, z: P.z - v }, deck, P.y + .02) >= P.y - .02 &&
+            coll.footingAt({ x: P.x + u, z: P.z + v }, deck, P.y + .02) >= P.y - .02) rawG = P.y;
+      }
+    }
     const g = Number.isFinite(rawG) ? rawG : P.y, wasAir = !st.onGround;
     coyoteT = st.onGround ? .12 : Mx(0, coyoteT - dt);
     if (floor==null && keys.has('Space') && (st.onGround || coyoteT > 0)) {

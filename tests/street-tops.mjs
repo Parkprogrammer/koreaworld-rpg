@@ -41,6 +41,13 @@ function box(kind, x = 0, y = 0, z = 0, yaw = 0, sx = 1, sy = 1, sz = 1) {
     }
     assert.ok(checked >= 2, 'sample the surface of ' + kind);
   }
+  // The water between the stones and the passage between cooling towers
+  // stay open. Check each separate block against its drawn surface.
+  for (const kind of ['stream-stepping-stones', 'roof-hvac-tower']) {
+    const high = await modelTop(kind);
+    for (const [x, z, , , h] of meta.obstacles[meta.files.indexOf(kind)])
+      near(high(x, z), h, .02, kind + ' at ' + x + ', ' + z);
+  }
   for (const [kind, t] of Object.entries(THINGS)) {
     const i = meta.files.indexOf(kind); assert.ok(i >= 0, `${kind} is still placed`); assert.deepEqual(meta.obstacles[i][0], t.box, kind);
     const high = await modelTop(kind);
