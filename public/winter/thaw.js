@@ -28,7 +28,7 @@ export function thaw(c){
       const dt=Math.min(12,c.time-a.t);a.t=c.time;
       a.melt=Math.min(1,Math.max(0,a.melt+dt*(Math.max(0,temp)/160-c.fall/42)));
       s.snow*=1-a.melt;s.wet=Math.max(s.wet,a.melt,g.weather?.groundWet||0);
-      if(temp>1)a.ice=false;
+      if(temp>1 || (s.snow<.04 && s.wet<.14))a.ice=false;
       else if(temp<0 && (s.wet>.14 || s.ice))a.ice=true;
       s.ice=a.ice;
     },
