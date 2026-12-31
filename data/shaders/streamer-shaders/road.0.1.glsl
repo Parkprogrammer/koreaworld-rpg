@@ -21,6 +21,7 @@ tn=tn*2.-1.;\
 tn.xy*=s;\
 return normalize((viewMatrix*vec4(normalize(T*tn.x+B*tn.y+N*tn.z),0.)).xyz);\
 }
+uniform vec4 uPlough[32];
 varying vec2 vRdUv;
 uniform vec4 uFrostGrid[17];
 vec3 frostCell(ivec2 v){
