@@ -597,6 +597,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     const rev = brk && c.speed < .5 && revT > .1 && !(touch?.brake && !touch.reverse);
     Object.assign(I, { auto: false, pull: (c.bent || 0) + soft.pull, acc: back ? 0 : acc, brk: back ? acc : rev ? 0 : brk, rev: rev ? brk : 0, steer: clamp(steerIn, -1, 1), hand, boost, slope, mu: gk * land.mu * soft.mu, roll: land.roll + soft.roll, wrecked: !!c.wrecked, air: !!c.impactAir || !!c.vy, vmax, race: c.raceMode, weak });
     I.mu=grip*land.mu*soft.mu;
+    I.frozen=!!surface?.ice;
     if (c.ai) follow(I, c, spec);
     const { vx, vz } = D3.step(c, spec, I, dt);
     const spd = abs(c.speed); c.pos.x += vx * dt; c.pos.z += vz * dt;
