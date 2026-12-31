@@ -423,12 +423,24 @@ The [drinks kiosk](https://commons.wikimedia.org/?curid=31721107) shows white ri
 
 | 지도에 표시된 매점 / Mapped kiosks | 게임에서의 추정 용도 / Illustrative use |
 | --- | --- |
-| [4816593612](https://www.openstreetmap.org/node/4816593612), [9032354263](https://www.openstreetmap.org/node/9032354263), [9044420270](https://www.openstreetmap.org/node/9044420270), [9767883440](https://www.openstreetmap.org/node/9767883440) | 청량음료 / Drinks |
+| [4816593612](https://www.openstreetmap.org/node/4816593612), [9032354263](https://www.openstreetmap.org/node/9032354263), [9044420270](https://www.openstreetmap.org/node/9044420270), [9767883440](https://www.openstreetmap.org/node/9767883440) | 청량음료, 겨울 군고구마 / Drinks, roasted sweet potatoes in winter |
 | [4816593630](https://www.openstreetmap.org/node/4816593630), [9044420273](https://www.openstreetmap.org/node/9044420273), [9044465357](https://www.openstreetmap.org/node/9044465357) | 잡화 / Dry goods |
 
 OpenStreetMap의 `shop=kiosk` 점이 위치의 근거다. 가까운 산책로나 도로를 향해 판매창을 돌리고, 보행로와 겹치거나 지면 높이 차가 큰 후보는 제외했다. 사진 속 매점과 개별 지점의 일치 여부는 확인하지 못했다. 외벽 치수, 간판 문구, 진열 상품과 가려진 면은 추정했다. 판매와 인구 통계에는 연결하지 않는다.
 
 Locations come from OpenStreetMap `shop=kiosk` nodes. The windows face a nearby path or road. Sites on paths or with large changes in ground height were left out. The photos do not establish which node depicts the photographed kiosk. Dimensions, sign wording, stock and unseen elevations are estimates. These exteriors have no sales or population records.
+
+<a id="pyongyang-roast"></a>
+
+### 평양의 겨울 군고구마 매점 / Winter snack kiosks in Pyongyang
+
+[연합뉴스에 실린 사진 네 장 중 앞 세 장](https://www.yna.co.kr/view/AKR20221108086900535)에서 흰 바탕에 진한 붉은 글자, 미닫이창 아래로 건네는 손, 군밤을 담은 흰 그릇, 붉은 모자와 조끼, 청록색 소매를 참고했다. [겨울 거리 풍경을 소개한 방송](https://imnews.imbc.com/replay/unity/6437040_32256.html)은 평양에서 밤과 고구마를 구워 파는 모습을 설명한다. [간식 사진](https://world.kbs.co.kr/special/northkorea/contents/news/koreatoday_view.htm?No=432481&lang=e)은 밤껍질 사이로 보이는 노란 속과 고구마의 어두운 껍질을 그릴 때 참고했다.
+
+위 표에서 청량음료로 분류한 네 곳에만 겨울 모습을 적용했다. 실제 판매 지점과 시기, 영업시간은 확인하지 못했다. 구이기의 서랍과 선반, 옷 색의 조합, 진열 수량과 판매원의 동작은 추정이다. 사진을 게임에 넣지 않았다.
+
+The first three [Yonhap photographs](https://www.yna.co.kr/view/AKR20221108086900535) show red lettering on white, hands passing a parcel under a sliding sash, white bowls of chestnuts, red caps and vests and a teal sleeve. An [MBC report](https://imnews.imbc.com/replay/unity/6437040_32256.html) describes roasting chestnuts and sweet potatoes in the street. The [KBS food photograph](https://world.kbs.co.kr/special/northkorea/contents/news/koreatoday_view.htm?No=432481&lang=e) informed the yellow splits in the chestnut shells and the dark sweet potato skins.
+
+Only the four drinks kiosks in the table above change in winter. The sites, dates and opening hours of real vendors are unconfirmed. The oven drawers, shelf, colour combinations, quantities and gesture are estimates. All artwork was made in code.
 
 <a id="exhibition-stall"></a>
 

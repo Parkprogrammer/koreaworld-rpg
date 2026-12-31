@@ -192,6 +192,10 @@ Search for **Korean Stamp Museum**. Facing the front, look at the left pillar of
 
 Search for `Hwanggumbol` to arrive on the footpath from the intersection of Ponghwa and Kyonghung streets. The clock between the windows on the left shows the time in the game. Climb the two steps under the red letters and walk between the pillars to the glass doors. In winter, the [flower beds and octagonal planters](NORTH_PHOTOS.md#hwanggumbol) on either side of the path lose their flowers and leaves.
 
+황금벌역 지도 핀에서 동쪽으로 138m, 남쪽으로 49m쯤 가면 녹색 띠를 두른 매점이 있다(39.02723, 125.72783). 나뭇잎이 지면 청량음료 간판이 [군고구마](NORTH_PHOTOS.md#pyongyang-roast)로 바뀐다. 게임 속 아침 8시부터 저녁 6시까지 구이기 옆에 군밤을 담은 흰 그릇과 고구마가 놓인다. 판매창에 다가가면 판매원이 고개를 들고 그릇을 내민다. 물건을 사는 기능은 없다.
+
+About 138 m east and 49 m south of the station pin, look for the kiosk with green trim (39.02723, 125.72783). When the trees shed their leaves, a [roast sweet potato sign](NORTH_PHOTOS.md#pyongyang-roast) replaces the drinks sign. From 8 am to 6 pm in the game, white bowls of chestnuts and a tray of sweet potatoes stand beside the oven. Approach the window to see the seller look up and offer a bowl. There is no purchase action.
+
 ### 화성거리와 라진광장 게시판 / Hwasong Street and Rajin Square
 
 평양 화성거리(39.08901, 125.78126)에서 돌 받침 위를 보면 금속 테두리 안에 붉은 장식이 있는 살림집 두 동을 그린 그림이 보인다. 라선 라진광장(42.24975, 130.30455) 가까이에서는 라진항과 비파도, 고깃배 그림이 나란히 서 있다. [게시판 사진과 위치 자료](NORTH_PHOTOS.md#street-posters)를 참고했고 안쪽 그림과 글씨는 새로 그렸다.
