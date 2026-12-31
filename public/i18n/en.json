@@ -12844,7 +12844,7 @@
   "한 입 먹기": "Take a bite",
   "뒤집기": "Flip",
   "빈대떡 뒤집기 돕기": "Help flip the pancakes",
-  "따뜻한 자리에 앉기: {name} {n}원": "Sit on the warm bench: {name} {n} won",
+  "따뜻한 자리에 앉기: {name} {n}원": "Sit down: {name}, {n} won",
   "먹자골목은 9시부터 23시까지": "Food lane open 9:00 to 23:00",
   "지금은 자리를 덮어 두었어요. 아침 9시에 다시 열어요": "The stalls are covered for the night. They open again at 9:00",
   "둘러보면서 먹고 싶은 음식을 가리키세요. 움직이면 일어나요": "Look around to point at what you want to eat. Move to stand up",
@@ -36271,5 +36271,8 @@
   "경동시장은 08:00~18:00에 열고 격주 일요일에 쉬어요.": "Gyeongdong Market opens from 08:00 to 18:00 and closes on alternate Sundays.",
   "중부시장은 05:00~19:00에 열고 첫째, 셋째 일요일에는 쉬어요.": "Jungbu Market opens from 05:00 to 19:00 and closes on the first and third Sundays.",
   "방산시장은 평일 08:00~19:00, 토요일 08:00~15:00에 열고 일요일에는 쉬어요.": "Bangsan opens from 08:00 to 19:00 on weekdays and from 08:00 to 15:00 on Saturdays. Closed on Sundays.",
-  "순대국밥은 매일 09:00~22:30에 드실 수 있어요.": "Sundae gukbap is served daily from 09:00 to 22:30."
+  "순대국밥은 매일 09:00~22:30에 드실 수 있어요.": "Sundae gukbap is served daily from 09:00 to 22:30.",
+  "동묘 벼룩시장 영업시간 보기": "See Dongmyo Flea Market hours",
+  "평일엔 낮 12시부터, 주말과 공휴일엔 오전 10시부터 장이 서요. 오후 6시에 닫아요.": "Stalls open at noon on weekdays and 10 am on weekends and holidays. The market closes at 6 pm.",
+  "📬 \"{w}\" 엽서가 잘 도착했대요": "📬 Your postcard arrived. \"{w}\""
 }
