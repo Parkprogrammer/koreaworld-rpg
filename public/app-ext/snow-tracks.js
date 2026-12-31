@@ -1,3 +1,4 @@
+import {winterField} from '../winter/field.js';
 // Metres. A single transparent batch of ground-aligned impressions, with
 // independent circular histories so traffic cannot evict a walker's last step.
 const { hypot, abs, min, max, sin, cos } = Math;
@@ -58,6 +59,7 @@ void main(){
 }`;
 
 export function createSnowTracks(T,scene,game){
+  const field=winterField(T,scene,game);
   const low=game.env?.quality==='low';
   const cap=low?768:1792;
   const plane=new T.PlaneGeometry(1,1);
@@ -73,7 +75,7 @@ export function createSnowTracks(T,scene,game){
   const prev=new WeakMap(),matrix=new T.Matrix4(), road=new Uint8Array(cap);
   const pool=(start,size)=>({start,size,next:0,count:0});
   const feet=pool(0,low?192:448),tyres=pool(feet.size,cap-feet.size);
-  const coll=game.streamer.collider,point=new T.Vector3();
+  const coll=game.streamer.collider;
   const height=(x,z,y)=>game.surfaceAt(x,z,y,.39);
   let frame=0,elapsed=0,changed=false,focus,npcBudget,carBudget;
   let latestFall=0,latestTime=0;
@@ -85,10 +87,10 @@ export function createSnowTracks(T,scene,game){
     else {attr.clearUpdateRanges();attr.addUpdateRange(0,attr.array.length);}
   }
   function clear(x,y,z){
-    return coll.clearedAt?.(point.set(x,y,z));
+    const q=field.at(x,y,z);return q.clean||q.snow<.04;
   }
   function mark(x,y,z,dx,dz,width,len,side,phase){
-    if(clear(x,y,z))return;
+    if(age.z<=0 || clear(x,y,z))return;
     const h=height(x,z,y);
     if(!(abs(h-y)<.36))return;
     const l=len*.5,r=width*.5;
@@ -103,7 +105,8 @@ export function createSnowTracks(T,scene,game){
     matrix.set(width*dz,len*dx,0,x,c-d,b-a,1,h+.008,-width*dx,len*dz,0,z,0,0,0,1);
     mesh.setMatrixAt(k,matrix);
     stamp.setXYZW(k,age.x,age.y,side,phase);
-    road[k]=coll.kindAt(x,z,true,h)===1?1:0;
+    road[k]=coll.kindAt(x,z,true,h)?1:0;
+    field.contact(x,h,z,dx,dz,side,len);
     dirty(mesh.instanceMatrix,k);dirty(stamp,k);
     latestFall=age.x;latestTime=age.y;changed=true;
   }
@@ -194,7 +197,9 @@ export function createSnowTracks(T,scene,game){
     }
   }
   return {
+    field,
     update(dt,pos,cover,fall){
+      field.update(dt,pos,cover,fall);
       age.x+=dt*fall;age.y+=dt;age.z=min(1,max(0,(cover-.06)*2.25));
       elapsed+=dt;if(elapsed<stepTime)return;
       frame++;focus=pos;changed=false;
@@ -238,6 +243,6 @@ export function createSnowTracks(T,scene,game){
       }
       elapsed=0;
     },
-    dispose(){scene.remove(mesh);mesh.dispose();plane.dispose();mat.dispose();}
+    dispose(){field.dispose();scene.remove(mesh);mesh.dispose();plane.dispose();mat.dispose();}
   };
 }
