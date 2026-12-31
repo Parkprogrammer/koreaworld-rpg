@@ -2,7 +2,8 @@
 // Corporation (introduce/history.jsp). Row pitches, colours and aisles are estimates.
 // Coordinates come from gen_hero_stadiums.py --site, including the gap over the stairs.
 import {
-  Box3, BufferGeometry, Color, DataTexture, DoubleSide, Float32BufferAttribute, Group,
+  Box3, BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, DynamicDrawUsage,
+  Float32BufferAttribute, Group, InstancedBufferAttribute,
   LinearFilter, LinearMipmapLinearFilter, MeshBasicMaterial,
   InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Sphere, Vector3,
 } from 'three';
@@ -42,12 +43,18 @@ function surface() {
     }
     indices.push(i,i+1,i+2, i,i+2,i+3);
   }
-  function finish() {
+  function finish(compact=false) {
     const g = new BufferGeometry();
     g.setAttribute('position',new Float32BufferAttribute(vertices,3));
     g.setAttribute('color',new Float32BufferAttribute(colors,3));
     g.setIndex(indices);
     g.computeVertexNormals();
+    if (compact) {
+      // Treads use linear colours and flat normals. Positions stay full precision.
+      const normal = Int8Array.from(g.attributes.normal.array,n => Math.round(n*127));
+      g.setAttribute('normal',new BufferAttribute(normal,3,true));
+      g.setAttribute('color',new BufferAttribute(Uint8Array.from(colors,c => Math.round(c*255)),3,true));
+    }
     return g;
   }
   return { quad, finish };
@@ -206,7 +213,7 @@ function stands() {
       }
     }
   }
-  return { blocks, length, steps:finish() };
+  return { blocks, length, steps:finish(true) };
 }
 
 // Small enamel numbers. Keep a single printable sheet for the entire stadium.
@@ -235,34 +242,134 @@ function numberSheet() {
   return map;
 }
 
-function markers(mesh,numbers,material) {
-  const positions = [], uv = [], faces = [];
-  const p = new Vector3(), matrix = new Matrix4();
-  for (let i=0;i<mesh.count;i++) {
-    mesh.getMatrixAt(i,matrix);
-    const x=(numbers[i]-1)%8, y=Math.floor((numbers[i]-1)/8);
-    for (const [s,t] of [[0,0],[1,0],[1,1],[0,1]]) {
-      p.set((s-.5)*.096,.798+t*.05,-.234-t*.003).applyMatrix4(matrix);
-      positions.push(p.x,p.y,p.z);
-      uv.push((x+.12+.76*s)/8,(y+.12+.76*t)/8);
-    }
-    const k=i*4;
-    faces.push(k,k+1,k+2,k,k+2,k+3);
+// Sixteen neighbouring seats move between the three shared meshes together.
+// Each occupied slot holds exactly one run. Removing one fills its hole from
+// the tail, so a change of detail never copies the rest of the stadium.
+const runSize = 16;
+const near = 12, middle = 44, hysteresis = 1.5;
+const cells = (a, b, fn) => {
+  for (let i=Math.floor(a/8); i<=Math.floor(b/8); i++) fn(i);
+};
+
+// Bound memory by counting runs that can reach each 8 m square, including
+// the hysteresis margin. Ignoring height makes this conservative at both tiers.
+function poolSize(runs,radius) {
+  const counts = new Map();
+  let maximum = 0;
+  const r = radius+hysteresis;
+  for (const {box:{min,max}} of runs) {
+    cells(min.x-r,max.x+r,i => cells(min.z-r,max.z+r,j => {
+      const key = i*256+j;
+      const n = (counts.get(key) || 0)+runSize;
+      counts.set(key,n);
+      maximum = Math.max(n,maximum);
+    }));
   }
-  const g = new BufferGeometry();
-  g.setAttribute('position',new Float32BufferAttribute(positions,3));
-  g.setAttribute('uv',new Float32BufferAttribute(uv,2));
-  g.setIndex(faces);
-  return new Mesh(g,material);
+  return maximum;
 }
 
-// One draw per occupied block, regardless of the number of rows. Swap the
-// shared mould at a distance without moving or reallocating any instances.
+function seatPool(group, detail, material, size) {
+  const mesh = new InstancedMesh(mould(detail),material,size);
+  mesh.receiveShadow = true;
+  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(size*3),3).setUsage(DynamicDrawUsage);
+  // The coarse bound stays valid while individual runs move between meshes.
+  mesh.boundingSphere = new Sphere(new Vector3(0,16,0),160);
+  mesh.count = 0;
+  group.add(mesh);
+  return { mesh, detail, slots:[], first:size, end:0 };
+}
+
+function copyRun(run, to, slot) {
+  const start = slot*runSize, source = run.slot*runSize;
+  for (const key of ['instanceMatrix','instanceColor']) {
+    const out = to.mesh[key], input = run.pool.mesh[key].array, n = out.itemSize;
+    out.array.set(input.subarray(source*n,(source+runSize)*n),start*n);
+  }
+  to.slots[slot]=run;
+  run.pool=to;
+  run.slot=slot;
+  to.first=Math.min(to.first,start);
+  to.end=Math.max(to.end,start+runSize);
+}
+
+function moveRun(run, to) {
+  const from=run.pool, hole=run.slot;
+  copyRun(run,to,to.slots.length);
+  const tail=from.slots.pop();
+  if (tail!==run) copyRun(tail,from,hole);
+}
+
+function upload(pool) {
+  const { mesh, slots, first, end } = pool;
+  const count = slots.length*runSize;
+  mesh.count=count;
+  mesh.visible=count>0;
+  if (end>first) {
+    for (const a of [mesh.instanceMatrix,mesh.instanceColor]) {
+      // A culled mesh may still have a previous upload pending.
+      if (a.updateRanges.length) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0,count*a.itemSize);
+      } else a.addUpdateRange(first*a.itemSize,(end-first)*a.itemSize);
+      a.needsUpdate=true;
+    }
+    pool.first=mesh.instanceMatrix.count;
+    pool.end=0;
+  }
+}
+
+// One reusable sheet of quads for the numbers within reading distance.
+function numberPlates(group, size) {
+  const g=new BufferGeometry(), indices=[];
+  const positions=new Float32BufferAttribute(size*12,3).setUsage(DynamicDrawUsage);
+  const uv=new Float32BufferAttribute(size*8,2).setUsage(DynamicDrawUsage);
+  for (let i=0;i<size*4;i+=4) indices.push(i,i+1,i+2,i,i+2,i+3);
+  g.setAttribute('position',positions);
+  g.setAttribute('uv',uv);
+  g.setIndex(indices);
+  g.setDrawRange(0,0);
+  const mesh=new Mesh(g,new MeshBasicMaterial({map:numberSheet()}));
+  mesh.frustumCulled=false;
+  group.add(mesh);
+  const corners=[[0,0],[1,0],[1,1],[0,1]], matrix=new Matrix4(), p=new Vector3();
+  return {
+    update(pool,eye,light,moved) {
+      mesh.material.color.setScalar(.82-.58*light);
+      if (!moved) return;
+      let k=0;
+      for (const run of pool.slots) {
+        if (run.box.distanceToPoint(eye)>7) continue;
+        for (let i=0;i<runSize;i++) {
+          pool.mesh.getMatrixAt(run.slot*runSize+i,matrix);
+          const number=run.numbers[i]-1, x=number%8, y=Math.floor(number/8);
+          for (const [s,t] of corners) {
+            p.set((s-.5)*.096,.798+t*.05,-.234-t*.003).applyMatrix4(matrix);
+            positions.setXYZ(k,p.x,p.y,p.z);
+            uv.setXY(k++,(x+.12+.76*s)/8,(y+.12+.76*t)/8);
+          }
+        }
+      }
+      mesh.visible=k>0;
+      g.setDrawRange(0,k/4*6);
+      if (k) for (const a of [positions,uv]) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0,k*a.itemSize);
+        a.needsUpdate=true;
+      }
+    },
+    dispose() {
+      mesh.material.map.dispose();
+      mesh.material.dispose();
+      g.dispose();
+    },
+  };
+}
+
 function buildWorldcupBowl(parent) {
   const group = new Group();
   group.name = 'Sangam stands';
   const { blocks, length, steps } = stands();
-  const chairs = [0,1,2].map(mould);
   const finish = roughness => new MeshStandardMaterial({
     vertexColors:true, roughness, side:DoubleSide, emissive:0x303642, emissiveIntensity:0,
   });
@@ -272,71 +379,66 @@ function buildWorldcupBowl(parent) {
   group.add(stairs);
   const palette = [0x3c4351,0x505867,0x666f7c,0x79828e,0x9198a1,0x9ba4ae,0xb8bdc1].map(c => new Color(c));
   const color = new Color(), matrix = new Matrix4(), pos = new Vector3();
-  const tags = new MeshBasicMaterial({map:numberSheet()});
-  // Number the two halves between consecutive aisles as a continuous run.
+  const far = seatPool(group,0,shell,capacity);
   const rowCounts = new Map();
-  let used=0, seats=0, seed=2002;
-  const sections = blocks.map((block,index) => {
-    let count=0;
-    for (const row of block) {
-      used+=row.usable;
-      row.count=Math.round(used*capacity/length)-seats;
-      const key = 64*(32*Math.floor(index/32)+row.section)+row.row;
-      row.first = (rowCounts.get(key) ?? 0)+1;
-      rowCounts.set(key,row.first+row.count-1);
-      seats+=row.count;
-      count+=row.count;
-    }
-    const mesh = new InstancedMesh(chairs[0],shell,count);
-    const bounds = new Box3(), numbers = new Uint8Array(count);
-    mesh.receiveShadow = true;
-    let i=0;
-    for (const { x,y,z,dx,dz,offset,usable,count,shade,first } of block) {
+  let used=0, seats=0, seed=2002, run;
+  for (const [index,block] of blocks.entries()) {
+    for (const { x,y,z,dx,dz,offset,usable,shade,section,row } of block) {
+      used+=usable;
+      const count=Math.round(used*capacity/length)-seats;
+      const key = 64*(32*Math.floor(index/32)+section)+row;
+      const first = (rowCounts.get(key) ?? 0)+1;
+      rowCounts.set(key,first+count-1);
       const pitch=usable/count, w=Math.min(1.08,pitch/.474);
       for (let j=0;j<count;j++) {
+        if (seats%runSize===0) {
+          run={pool:far,slot:far.slots.length,box:new Box3(),numbers:new Uint8Array(runSize)};
+          far.slots.push(run);
+        }
         const t=offset+(j+.5)*pitch;
         pos.set(x+dx*t,y,z+dz*t);
-        bounds.expandByPoint(pos);
+        run.box.expandByPoint(pos);
         matrix.set(dx*w,0,-dz,pos.x, 0,1,0,y, dz*w,0,dx,pos.z, 0,0,0,1);
         seed = (Math.imul(1664525,seed)+1013904223)>>>0;
-        numbers[i] = first+j;
-        mesh.setMatrixAt(i,matrix);
-        mesh.setColorAt(i++,color.copy(palette[seed%palette.length]).multiplyScalar(shade));
+        run.numbers[seats%runSize] = first+j;
+        far.mesh.setMatrixAt(seats,matrix);
+        far.mesh.setColorAt(seats++,color.copy(palette[seed%palette.length]).multiplyScalar(shade));
       }
     }
-    bounds.expandByScalar(1);
-    mesh.boundingSphere = bounds.getBoundingSphere(new Sphere());
-    group.add(mesh);
-    return { mesh, bounds, numbers, labels:null };
-  });
+  }
+  const runs=far.slots.slice();
+  const pools=[far,seatPool(group,1,shell,poolSize(runs,middle)),seatPool(group,2,shell,poolSize(runs,near))];
+  const tags=numberPlates(group,poolSize(runs,7));
+  const last=new Vector3(Infinity,Infinity,Infinity);
   parent.add(group);
   return {
     update(eye,light) {
       pos.subVectors(eye,parent.position);
       shell.emissiveIntensity = 1.21*light;
       stone.emissiveIntensity = .66*light;
-      tags.color.setScalar(.82-.58*light);
-      for (const section of sections) {
-        const {mesh,bounds,numbers,labels} = section;
-        const d = bounds.distanceToPoint(pos);
-        mesh.geometry = chairs[d<12 ? 2 : d<44 ? 1 : 0];
-        if (d<6 && !labels) group.add(section.labels=markers(mesh,numbers,tags));
-        if (d>9 && labels) {
-          labels.removeFromParent();
-          labels.geometry.dispose();
-          section.labels=null;
+      const moved=last.distanceToSquared(pos)>.75**2;
+      if (moved) {
+        last.copy(pos);
+        // Release slots before occupying new ones, including on a teleport.
+        for (const run of runs) {
+          const d=run.box.distanceToPoint(pos);
+          const level=run.pool.detail;
+          run.next=d<near+(level===2 ? hysteresis : 0) ? 2
+            : d<middle+(level>=1 ? hysteresis : 0) ? 1 : 0;
+          if (run.next!==level && level) moveRun(run,far);
         }
+        for (const run of runs) if (run.next && run.pool===far) moveRun(run,pools[run.next]);
+        for (const pool of pools) upload(pool);
       }
+      tags.update(pools[2],pos,light,moved);
     },
     dispose() {
       group.removeFromParent();
-      for (const {mesh,labels} of sections) {
+      for (const {mesh} of pools) {
         mesh.dispose();
-        labels?.geometry.dispose();
+        mesh.geometry.dispose();
       }
-      tags.map.dispose();
       tags.dispose();
-      for (const g of chairs) g.dispose();
       steps.dispose();
       shell.dispose();
       stone.dispose();

@@ -99,7 +99,12 @@ for (const [id, field, width, eave] of [['jamsil-stadium', .36, 240, 36], ['worl
     const group = e.nearGroup.children[0];
     const blocks = group.children.filter(o => o.isInstancedMesh);
     const tags = group.children.filter(o => o.material.isMeshBasicMaterial);
-    assert.ok(tags.length && tags.every(o => o.geometry.attributes.uv.array.every(n => n>0 && n<1)));
+    assert.equal(blocks.length,3,'single batch per seat detail level');
+    assert.equal(tags.length,1,'one sheet of seat numbers');
+    assert.equal(group.children.length,5,'bounded draw count for the entire bowl');
+    const label = tags[0].geometry;
+    const activeUV = label.attributes.uv.array.subarray(0,label.drawRange.count*8/6);
+    assert.ok(activeUV.length && activeUV.every(n => n>0 && n<1));
     const staircase = group.children[0];
     const risers = 2*layout.lowerRows;
     for (let i=0;i<layout.rings.length;i+=4) {
@@ -131,6 +136,29 @@ for (const [id, field, width, eave] of [['jamsil-stadium', .36, 240, 36], ['worl
         assert.ok(m.elements[8]*x+m.elements[10]*z<0,'faces pitch');
       }
     }
+    // Check the same positions and colours after a full rebucket. A swap must
+    // preserve every seat even if its old slot was the last one in the batch.
+    const seats = () => {
+      const byPosition = new Map();
+      for (const mesh of blocks) {
+        assert.ok(mesh.count<=mesh.instanceMatrix.count);
+        const rgb = mesh.instanceColor.array;
+        for (let j=0;j<mesh.count;j++) {
+          mesh.getMatrixAt(j,m);
+          const [x,y,z] = m.elements.slice(12,15).map(v => Math.round(v*100));
+          byPosition.set((x*4000+y)*30000+z,rgb[j*3]+rgb[j*3+1]+rgb[j*3+2]);
+        }
+      }
+      assert.equal(byPosition.size,66704);
+      return byPosition;
+    };
+    const original = seats();
+    for (const [x,y,z] of [[100,16,0],[-52,26,70],[0,200,0],[a,4,b]]) {
+      visitWorldcup(e,eye.set(x,y,z),0,true);
+      assert.deepEqual(seats(),original);
+      assert.ok(label.drawRange.count<=label.index.count);
+    }
+    assert.ok(label.drawRange.count>0,'seat numbers return');
     let released=0;
     blocks.forEach(o => o.addEventListener('dispose', () => released++));
     visitWorldcup(e,eye.set(400,0,0),0,true);
