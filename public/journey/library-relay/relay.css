@@ -130,3 +130,47 @@
 #reading-directory .paper-line .paper-match { background: #194a40; color: #90fada; font-size: 12px; }
 #reading-directory .relay-panel > strong { display: block; margin-bottom: 6px; }
 #reading-directory .relay-panel .relay-note small { display: block; }
+#reading-directory .press-stack {
+  display:grid;
+  gap:5px;
+  padding:12px 4px;
+}
+#reading-directory .press-stack .press-sheet {
+  display:flex;
+  justify-content:space-between;
+  gap:8px;
+  align-items:center;
+  min-height:46px;
+  min-width:0;
+  padding:8px 12px;
+  font-size:15px;
+  font-weight:600;
+  background:#fff3d4;
+  color:#48321d;
+  border:1px solid #e4cca0;
+  border-left:7px double #936042;
+  border-radius:3px 10px 10px 3px;
+  box-shadow:0 3px #ac8d6e;
+}
+#reading-directory .press-stack .press-back {
+  background:repeating-linear-gradient(130deg,#213e54,#213e54 8px,#28485f 8px,#28485f 14px);
+  color:#f3fbff;
+  border-color:#8ac1d2;
+  box-shadow:0 3px #122c41;
+}
+#reading-directory .press-stack .press-lift { outline:2px dashed #ffba58; outline-offset:1px; }
+#reading-directory .press-stack .press-sheet:focus-visible { outline:3px solid #65fce6; }
+#reading-directory .press-stack .press-sheet:hover { box-shadow:0 3px #6fe4c4; }
+#reading-directory .press-cover {
+  text-align:center;
+  color:#fff1cf;
+  margin:16px auto;
+  padding:32px 14px;
+  width:min(95%,280px);
+  box-sizing:border-box;
+  border:5px double #e4bf78;
+  border-left:12px ridge #527681;
+  background:linear-gradient(110deg,#163744,#26545c);
+  border-radius:4px 12px 12px 4px;
+  box-shadow:2px 4px #d7bf9a;
+}

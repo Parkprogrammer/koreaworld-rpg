@@ -176,7 +176,7 @@ export async function playDelivery(page, locale, checkpoint) {
   await page.evaluate(()=>{
     const data = JSON.parse(localStorage.getItem('koreaCityStamps'));
     Object.assign(data.libraryRelay.editions,{
-      '강원':{found:2,edited:0},'대전':{found:14,edited:0},'제주':{found:1,edited:0}
+      '강원':{found:2,edited:0},'대전':{found:15,edited:0},'제주':{found:1,edited:0}
     });
     localStorage.setItem('koreaCityStamps',JSON.stringify(data));
   });
@@ -200,6 +200,45 @@ export async function playDelivery(page, locale, checkpoint) {
   for (let beat=0;beat<8;beat++) await click('다음','Next');
   assert.equal(await panel.locator('.paper-scene .paper-prop').count(),3);
   await layout();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'detached'});
+  // The two Daejeon deliveries plus the remaining contributor letters
+  // above should give access to four binding jobs, but no finished books.
+  await enter();
+  await click('손제본 공방','Bookbinding studio');
+  const volume = en ? 'Read the district collection' : '권역 문고 읽기';
+  assert.equal(await panel.getByRole('button',{name:volume}).count(),0);
+  const bind = panel.getByRole('button',{name:en ? 'Bind book' : '책 제본하기',exact:true});
+  await bind.first().waitFor();
+  assert.equal(await bind.count(),4);
+  const beforeBinding = await readSave();
+  for (const [index,cuts] of ['1213','41423','1424352','152463513'].entries()) {
+    await bind.first().click();
+    const sheets = panel.locator('.press-sheet');
+    assert.equal(await sheets.count(),index+3);
+    for (const n of cuts) await sheets.nth(Number(n)-1).click();
+    await panel.locator('.press-cover').waitFor();
+    await layout();
+    await click('공방 책장','Studio catalogue');
+  }
+  const afterBinding = await readSave();
+  for (const field of ['records','editions','stages','active'])
+    assert.deepEqual(afterBinding.libraryRelay[field],beforeBinding.libraryRelay[field]);
+  await click('권역 문고 읽기','Read the district collection');
+  const titles = new Set();
+  for (let i=0;i<4;i++) {
+    if (i) await click('다음 권','Next book');
+    titles.add(await panel.locator('.press-cover h3').innerText());
+    await layout();
+  }
+  assert.equal(titles.size,4);
+  await click('앞 권','Previous book');
+  await click('다음 권','Next book');
+  await click('문고 닫기','Close collection');
+  await panel.locator('select').selectOption('제주');
+  assert.equal(await bind.count(),1);
+  assert.equal(await panel.getByRole('button',{name:volume}).count(),0);
+  assert.deepEqual(await readSave(),afterBinding);
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'detached'});
   console.log('[PASS]',locale,'delivery, cancellation, map, return, exhibition and saved shelf');

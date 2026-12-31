@@ -59,5 +59,20 @@ export async function run({ page, side, url, capture }) {
       await button('줄일 수 있는 인계 찾기', 'Find an extra handoff').click();
     }
     await shot('review');
+    if (side === 'after') {
+      await button('복기 종료', 'Exit review').click();
+      await button('손제본 공방', 'Bookbinding studio').click();
+      await button('책 제본하기', 'Bind book').click();
+      await button('힌트', 'Hint').click();
+    }
+    await shot('binding');
+    if (side === 'after') {
+      for (let i=0;i<4;i++) {
+        if (i) await button('힌트','Hint').click();
+        await dialog.locator('.press-lift').last().click();
+      }
+      await dialog.locator('.press-cover').waitFor();
+    }
+    await shot('bound');
   }
 }

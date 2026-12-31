@@ -143,6 +143,35 @@ try {
     await enter();
     await panel.locator('select').first().waitFor();
     assert.deepEqual(await journal(), completed);
+    const studio = control('손제본 공방','Bookbinding studio');
+    assert(!requests.includes('/journey/library-relay/studio.js'));
+    await click(studio);
+    await click(control('책 제본하기','Bind book'));
+    const sheets = panel.locator('.press-sheet');
+    assert.equal(await sheets.count(),3);
+    await click(sheets.nth(1));
+    await click(control('한 번 되돌리기','Undo turn'));
+    await click(sheets.first());
+    const saved = await journal();
+    assert.equal(saved.bindings.books['대전'].exchange.log,'1');
+    await click(dialog.locator('.md-header button'));
+    await enter();
+    await click(studio);
+    await click(control('제본 이어하기','Continue binding'));
+    await checkLayout();
+    for (let i=0;i<3;i++) {
+      await click(control('힌트','Hint'));
+      const hinted = panel.locator('.press-lift');
+      assert.ok(await hinted.count());
+      await click(hinted.last());
+    }
+    assert.equal(await panel.locator('h2').innerText(),en ? 'Book bound' : '제본 완료');
+    assert.equal(await panel.locator('.press-cover svg').count(),1);
+    await checkLayout();
+    assert.deepEqual((await journal()).records,completed.records);
+    assert.equal((await journal()).bindings.books['대전'].exchange.best.length,4);
+    await click(control('다시 도전','Try again'));
+    assert.equal(await sheets.count(),3);
     assert.deepEqual(errors, []);
     await page.close();
     console.log('[PASS] Library exchange, travel and return', en ? 'EN' : 'KO', viewport.width);

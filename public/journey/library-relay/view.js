@@ -177,6 +177,18 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
     }
   }
   function collection(parent, leave) {
+    const press = action(parent,en ? 'Bookbinding studio' : '손제본 공방',async()=>{
+      press.disabled = true;
+      try {
+        const {studio} = await import('./studio.js');
+        if (!live() || !panel.contains(press)) return;
+        studio({panel,journal,en,area,page,action,leave,choose:chooseRegion,names,saveFailed});
+      } catch {
+        if (!live()) return;
+        press.disabled = false;
+        problem(en ? 'Could not open the studio.' : '공방을 열지 못했습니다.');
+      }
+    });
     const theater = action(parent,en ? 'Traveling paper theater' : '전국 순회 종이극장',async()=>{
       theater.disabled = true;
       try {

@@ -1,5 +1,6 @@
 import { betterPreserved } from './conservation.js';
-import { restoreEditions, contribute, turnPage } from './editions.js';
+import { pressOrder, pressChange, pressRecord } from './press.js';
+import { chapters, restoreEditions, contribute, turnPage } from './editions.js';
 import { libraryAreas } from '../reading-areas.js';
 import { dispatch, pin, shifts } from './dispatch.js';
 import { packRun, resumeRun, terminal } from './run.js';
@@ -116,6 +117,7 @@ function needsNewReader(entry) {
 export function createJournal(read, write) {
   let editions = {};
   let stages = {};
+  let bindings = {};
   const showIds = new Set(['sky','tide','gate','echo','bus']);
   let active = null, records = [], revision = 0, expected, blocked = false;
   try {
@@ -142,6 +144,10 @@ export function createJournal(read, write) {
           const offsets = data.stages?.[id];
           if (typeof offsets === 'string' && /^[0-7]{3}$/.test(offsets)) stages[id] = offsets;
         }
+        if (data.bindings != null) {
+          if (data.bindings.v !== 1) blocked = true;
+          else bindings = data.bindings.books ?? {};
+        }
         editions = restoreEditions(data.editions, records.map(r=>r.result));
       }
     }
@@ -149,7 +155,7 @@ export function createJournal(read, write) {
     blocked = true;
   }
 
-  function commit(trip, nextRecords, nextEditions = editions, nextStages = stages) {
+  function commit(trip, nextRecords, nextEditions = editions, nextStages = stages, nextBindings = bindings) {
     if (blocked || revision === Number.MAX_SAFE_INTEGER) return false;
     try {
       // A tab that slept through a different trip must refresh first.
@@ -160,6 +166,7 @@ export function createJournal(read, write) {
         ...current, v: 1, revision: revision + 1,
         stages: nextStages, editions: nextEditions, active: encode(trip), records: nextRecords.map(encode)
       };
+      if (Object.keys(nextBindings).length) data.bindings = { v:1, books:nextBindings };
       const text = JSON.stringify(data);
       if (write(JSON.parse(text), expected) === false) return false;
       expected = text;
@@ -168,6 +175,7 @@ export function createJournal(read, write) {
       records = nextRecords;
       editions = nextEditions;
       stages = nextStages;
+      bindings = nextBindings;
       return true;
     } catch {
       return false;
@@ -189,6 +197,20 @@ export function createJournal(read, write) {
   }
 
   return {
+    binding(region,mode) {
+      const job = pressOrder(region,mode);
+      if (!job || !(editions[region]?.found & (1 << chapters.indexOf(mode)))) return null;
+      return pressRecord(job,bindings[region]?.[mode]);
+    },
+    bind(region,mode,move) {
+      const job = pressOrder(region,mode);
+      if (!job || !(editions[region]?.found & (1 << chapters.indexOf(mode)))) return false;
+      const next = pressChange(job,bindings[region]?.[mode],move);
+      if (!next) return false;
+      return commit(active,records,editions,stages,{
+        ...bindings, [region]:{ ...bindings[region], [mode]:next }
+      });
+    },
     stage(id) {
       return showIds.has(id) ? stages[id] : undefined;
     },
