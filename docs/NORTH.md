@@ -150,6 +150,12 @@ Both scenes appear in dry weather from 8 am to 6 pm. The drinks stand closes whe
 
 Opposite the market in Rajin (42.25124, 130.31523), look for the 자전거보관소 sign. Walk between the rows of 24 parked bicycles and look through the circular opening beside the booth. Two open racks near the shoe factory (42.26850, 130.28858) hold another six. The parked bikes are scenery. [Photo references and estimates](NORTH_PHOTOS.md#rajin-bikes)
 
+### 원산과 사리원 연유판매소 / Fuel stops in Wonsan and Sariwon
+
+**원산 연유판매소 (외관 추정)**에서 푸른 처마를 따라 걸으면 가운데가 솟은 철골 지붕 밑으로 주유기가 두 줄로 보인다. 녹색 마름모를 두른 매장 옆으로 약 407 m 북동쪽에 가면 평지붕을 단 다른 판매소가 나온다. **사리원 문명 연유판매소**는 이층 매장과 타일 기둥 사이로 길이 난다. 주유기 양쪽에는 휘발유, 디젤유 글자가 세로로 붙어 있다. [사진과 지도](NORTH_PHOTOS.md#fuel-courts)를 참고한 외관이다. 건물 안으로 들어가거나 기름을 살 수는 없다.
+
+At **Wonsan Fuel Station (estimated exterior)** the open trusses rise over two rows of pumps. Look for the green diamonds on the office. Another stop with a flat canopy stands about 407 m to the northeast. At **Sariwon Munmyong Fuel Station** the lane runs between tiled columns beside a two-storey shop. The shapes and signs are estimates from photographs. Both places are exterior scenes. The meters stay at zero and there is no fuel purchase.
+
 ### 함흥 신흥관 / Sinhung Restaurant, Hamhung
 
 지도에서 **함흥 신흥관**을 고르면 분수 뒤로 흰 박공과 청록색 기와가 겹쳐 보인다. 정원 한쪽에 선 둥근 분수는 중심에서 금속관이 여러 방향으로 뻗어 있다. 큰길에서 돌길을 따라 여덟 계단을 오르면 긴 회랑에 닿는다. 위를 보면 창살과 처마를 받치는 공포가 보인다. 건물 가운데는 하늘이 보이는 안뜰 두 곳이 있다.

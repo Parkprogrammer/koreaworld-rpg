@@ -27,6 +27,8 @@ import { kilju } from '../public/app-ext/north-world.js';
 import { createScenery as streamBridge } from '../public/app-ext/north-kilju.js';
 import { paddyLane } from '../public/app-ext/north-world.js';
 import { createScenery as oxCart } from '../public/app-ext/north-gaepung-lane.js';
+import { fuelCourts } from '../public/app-ext/north-world.js';
+import { createScenery as loadCourt } from '../public/app-ext/north-fuel-court.js';
 import { jadeRow } from '../public/app-ext/north-world.js';
 import { createScenery as rajinShops } from '../public/app-ext/north-rajin-front.js';
 import { foodStreet } from '../public/app-ext/north-world.js';
@@ -268,6 +270,7 @@ try{
   points.push([sindo.x,sindo.z],[sindo.x-28,sindo.z-71]);
   points.push([kilju.x,kilju.z],[kilju.x-64,kilju.z+66]);
   points.push([paddyLane.x,paddyLane.z]);
+  for(const {x,z} of fuelCourts)points.push([x,z],[x-55,z-63],[x+62,z+54]);
   points.push([jadeRow.x,jadeRow.z]);
   points.push([foodStreet.x,foodStreet.z],[foodStreet.x-89,foodStreet.z+165]);
   points.push([pasture.x,pasture.z],[pasture.x-92,pasture.z-159]);
@@ -4461,6 +4464,70 @@ try{
       if(old===undefined)delete globalThis.__game;else globalThis.__game=old;
       if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
     }
+  }
+
+  // Check the actual lanes, the four roof supports, and the old
+  // shop footprints. Keep enough width for traffic between islands.
+  for(const site of fuelCourts){
+    const n=world.north,{x,z,angle,y,court}=site,r=angle*Math.PI/180;
+    const at=(u,v)=>[x+u*Math.cos(r)-v*Math.sin(r),z+u*Math.sin(r)+v*Math.cos(r)];
+    const name=['원산 연유판매소 (외관 추정)',null,'사리원 문명 연유판매소'][court];
+    if(name){
+      const place=n.places.find(p=>p.name===name);
+      const [px,pz,h]=n.view(name,place.x,place.z);
+      assert.ok(place.en.endsWith(court?'Fuel Station':'(estimated exterior)'));
+      assert.ok(Math.hypot(px-place.x,pz-place.z)<.036);
+      assert.ok(Math.cos(h+Math.atan2(x-px,pz-z))>.999);
+      assert.ok(!collider.hits({x:px,z:pz},.47));
+    }
+    if(court){
+      const [x,z]=at(...(court===1?[22.45,-19.2]:[4.76,-13.27]));
+      const top=collider.roofAt(x,z,Infinity);
+      assert.ok(top-y>4.9&&top-y<6.51);
+      assert.equal(collider.lastRoof.win,court===1?12:28);
+    }
+    const view=loadCourt({T,scene,sites:[site],collider});
+    await view.ready;
+    assert.equal(scene.children.length,1);
+    const mesh=scene.getObjectByName('KP fuel court'),cost=measure(mesh,true,false,true);
+    assert.ok(cost.tris<31000&&cost.bytes<1910000);
+    const roof=(u,v)=>collider.roofAt(...at(u,v),Infinity);
+    const high=roof(.113,.61),low=roof(6.91,.61);
+    assert.ok(high-y>5.5&&high-y<8.32);
+    assert.ok(!court?high-low>1.809:Math.abs(high-low)<.004);
+    assert.equal(collider.roofAt(x,z,y,.3,y+2),-Infinity);
+    const [a,b]=[[4.125,4.069],[3.636,3.811],[4.219,3.417]][court];
+    for(const i of [-1,1])for(const j of [-1,1]){
+      const [x,z]=at(i*a,j*b);
+      assert.ok(collider.push({x,z},.238,y+1.6));
+    }
+    let steps=0;
+    const floor=view.surface.floor;
+    function path(u,v,w,d,r){
+      const length=Math.ceil(Math.hypot(w-u,d-v)/.093);
+      let last;
+      for(let j=0;j<=length;j++){
+        const [x,z]=at(u+(w-u)*j/length,v+(d-v)*j/length);
+        const h=Math.max(surfaceAt(x,z),floor(x,z)??-Infinity);
+        assert.ok(Number.isFinite(h)&&(last==null||Math.abs(h-last)<.169));
+        assert.ok(!collider.push({x,z},r,h+.41));
+        steps++;last=h;
+      }
+    }
+    path(-15,0,15,0,1.316);
+    path(-.49,-1.68,.49,-1.68,.443);
+    if(!court){
+      path(-17,.316,17,-.462,1.513);
+      path(-18,8.24,18,8.077,1.502);
+      path(-2,17,-2,6.237,.417);
+      path(-7.46,-8.55,7.32,-8.55,.382);
+    }
+    if(court===1)path(-12,-.61,12,1.284,1.34);
+    assert.ok(Math.abs(floor(x,z)-y-.173)<1e-6);
+    releaseOwned(view,mesh.geometry);
+    assert.equal(cost.getReleased(),3);assert.equal(collider.extra.length,base);
+    assert.equal(scene.children.length,0);assert.equal(floor(x,z),undefined);
+    console.log('Fuel court',court,cost.tris,cost.bytes,steps,'lane samples and release');
   }
 
   // The shop and salon entrances share one roof but have different open

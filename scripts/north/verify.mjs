@@ -19,6 +19,7 @@ import { musanCentre } from '../../public/app-ext/north-world.js';
 import { musanMarket } from '../../public/app-ext/north-world.js';
 import { lookouts } from '../../public/app-ext/north-guide.js';
 import { paddyLane } from '../../public/app-ext/north-world.js';
+import { fuelCourts } from '../../public/app-ext/north-world.js';
 import { jadeRow } from '../../public/app-ext/north-world.js';
 import { foodStreet } from '../../public/app-ext/north-world.js';
 import { pasture } from '../../public/app-ext/north-world.js';
@@ -4620,6 +4621,31 @@ for(const p of heritage) {
     assert.equal(local.deck(x,z),undefined);
   }
   displayHour=saved;
+}
+
+// Leave on the first import and drive from one Wonsan court
+// to the other. Retire the contact boxes and pavement together.
+{
+  const [a,b,c]=fuelCourts,name='KP fuel court';
+  const pump=()=>scene.getObjectByName(name);
+  assert.ok(!pump());
+  const pending=local.prime(a.x,a.z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!pump());
+  for(const site of [a,b,c,b,a]){
+    const {x,z,y}=site;
+    await local.prime(x,z,collider);
+    const m=pump();
+    assert.ok(m&&Math.abs(local.deck(x,z)-y-.173)<1e-5);
+    assert.ok(Math.hypot(m.position.x-x,m.position.z-z)<.01);
+    assert.equal(scene.children.filter(p=>p.name===name).length,1);
+    for(const other of fuelCourts)if(other!==site){
+      assert.equal(local.deck(other.x,other.z),undefined);
+    }
+  }
+  await local.prime(0,0,collider);
+  assert.ok(!pump());assert.equal(local.deck(a.x,a.z),undefined);
 }
 
 // Rajin, abandon the first request, enter again and take the street

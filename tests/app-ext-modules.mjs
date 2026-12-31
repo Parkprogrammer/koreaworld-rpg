@@ -356,6 +356,54 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-rajin-flats.js') {
     assert.deepEqual(imps, ['./north-rajin-masonry.js', './north-rajin-form.js']);
+  } else if (f === 'public/app-ext/north-fuel-block.js') {
+    assert.deepEqual(imps, ['./north-homes.js', './north-rajin-masonry.js', './north-fuel-window.js']);
+  } else if (f === 'public/app-ext/north-fuel-window.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-fuel-glyph.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-fuel-signs.js') {
+    assert.deepEqual(imps, ['./north-fuel-glyph.js']);
+  } else if (f === 'public/app-ext/north-fuel-dials.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-fuel-slabs.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-fuel-ink.js') {
+    assert.deepEqual(imps, ['./north-fuel-glass.js', './north-fuel-signs.js', './north-fuel-dials.js', './north-fuel-slabs.js']);
+  } else if (f === 'public/app-ext/north-fuel-dimensions.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-fuel-apron.js') {
+    assert.deepEqual(imps, ['./north-fuel-slabs.js']);
+  } else if (f === 'public/app-ext/north-fuel-court.js') {
+    assert.deepEqual(imps, ['./north-fuel-tools.js', './north-fuel-firs.js', './north-fuel-fence.js', './north-fuel-store.js', './north-display-kit.js', './north-park-kit.js', './north-fuel-ink.js', './north-fuel-dimensions.js', './north-fuel-stops.js', './north-fuel-apron.js', './north-fuel-canopy.js', './north-fuel-masts.js', './north-fuel-pumps.js', './north-fuel-drums.js']);
+  } else if (f === 'public/app-ext/north-fuel-stops.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js']);
+  } else if (f === 'public/app-ext/north-fuel-canopy.js') {
+    assert.deepEqual(imps, ['./north-fuel-truss.js', './north-fuel-dials.js', './north-fuel-signs.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-fuel-truss.js') {
+    assert.deepEqual(imps, ['./north-moorings.js']);
+  } else if (f === 'public/app-ext/north-fuel-masts.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-fuel-slabs.js', './north-fuel-apron.js']);
+  } else if (f === 'public/app-ext/north-fuel-hose.js') {
+    assert.deepEqual(imps, ['./north-moorings.js']);
+  } else if (f === 'public/app-ext/north-fuel-pumps.js') {
+    assert.deepEqual(imps, ['./north-fuel-masts.js', './north-fuel-dials.js', './north-fuel-signs.js', './north-fuel-hose.js']);
+  } else if (f === 'public/app-ext/north-fuel-drums.js') {
+    assert.deepEqual(imps, ['./north-fuel-dials.js', './north-fuel-masts.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-fuel-glass.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-fuel-bay.js') {
+    assert.deepEqual(imps, ['./north-fuel-glass.js']);
+  } else if (f === 'public/app-ext/north-fuel-store.js') {
+    assert.deepEqual(imps, ['./north-fuel-glass.js', './north-fuel-dials.js', './north-fuel-bay.js']);
+  } else if (f === 'public/app-ext/north-fuel-fence.js') {
+    assert.deepEqual(imps, ['./north-moorings.js']);
+  } else if (f === 'public/app-ext/north-fuel-firs.js') {
+    assert.deepEqual(imps, ['./north-moorings.js']);
+  } else if (f === 'public/app-ext/north-fuel-tools.js') {
+    assert.deepEqual(imps, ['./north-fuel-fittings.js', './north-parked-bike.js', './north-moorings.js', './north-fuel-masts.js', './north-fuel-apron.js', './north-fuel-drums.js']);
+  } else if (f === 'public/app-ext/north-fuel-fittings.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-fuel-apron.js']);
   } else if (f === 'public/app-ext/north-rajin-front.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-park-kit.js', './north-rajin-barber.js', './north-rajin-goods.js', './north-rajin-salon.js', './north-rajin-paint.js', './north-rajin-sashes.js', './north-rajin-trim.js', './north-rajin-paving.js', './north-rajin-trees.js']);
   } else if (f === 'public/app-ext/north-rajin-trim.js') {
