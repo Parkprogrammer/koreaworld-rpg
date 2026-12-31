@@ -2,8 +2,8 @@
 
 | 비교 / Comparison | 코드 / Code |
 | --- | --- |
-| 변경 전 / Before | `aa0c664edf3a7329c7e6ee963dcaf644c5b5a449` |
-| 변경 후 / After | `6a759877c49fdec5bd5d8e2f2992958b39723f9c` |
+| 변경 전 / Before | `3fd20346f76be66d274f1f88cb9b713f9925d90a` |
+| 변경 후 / After | `bc12e1f26fbcae63cd95014d5cd755a5bcaa5001` |
 
 ## 한국어
 
@@ -11,7 +11,7 @@
 
 기존 도서관 목록에는 책 배달 진입 버튼이 생겨 아래 검색 항목이 이동합니다. 이후 화면은 모두 새 기능입니다. 변경 전에는 해당 기능이 없어 같은 위치의 목록을 보여 줍니다. 파일 내용이 일치하는 변경 전 화면은 한 번만 저장했습니다. 최초 목록은 `catalog-ko`, 부산에서 열어 본 기록은 `archive-ko`, 그 외 화면은 `dispatch-ko`의 변경 전 이미지를 사용합니다. 차이 이미지에서 바뀐 픽셀은 주황색입니다.
 
-현재 main과 제안 브랜치에서 실제로 읽은 파일을 각각 13개와 49개 대조했습니다. 22개 화면을 두 언어와 두 기기에서 다시 촬영했습니다. 88쌍과 차이 이미지 중 11개 경로에서 채널당 최대 1단계의 차이가 있었습니다. 비교 도구의 기준인 12를 넘는 픽셀이 없어 기존 이미지를 유지했습니다.
+현재 main과 제안 브랜치에서 실제로 읽은 파일을 각각 13개와 49개 대조했습니다. 22개 화면을 두 언어와 두 기기에서 다시 촬영했습니다. 소포 속 물건을 뜻하는 ‘실패’가 게임 결과로 읽히지 않게 ‘실이 감긴 실패’로 풀어 썼습니다. 한국어 모바일 단서와 한국어 PC 및 모바일 도착 기록에서 변경 후 화면과 차이 이미지 6개를 갱신했습니다. 나머지 11개 경로의 채널별 차이는 최대 2로 비교 기준 12보다 작아 기존 이미지를 유지했습니다.
 
 ## English
 
@@ -19,7 +19,7 @@ The fixture starts with an empty city record in Daejeon at game coordinates (301
 
 The delivery button moves the directory filters down. The following views are new, so the original directory at the same location supplies their baseline. Exact duplicate baseline images are stored once. The initial catalogue uses the Before in `catalog-en` and the archive uses the Busan directory in `archive-en`. Other views share the Before in `dispatch-en`. Orange marks changed pixels.
 
-We checked the 13 files read from main and 49 files read from the proposed branch against their Git objects. We recaptured all 22 views in both languages on both devices. Across the 88 pairs and their diffs, 11 image paths varied by at most one level per RGB channel. No pixel crossed the threshold of 12, so we retained the existing images.
+We verified all 13 files read from main and all 49 files read from the proposed branch against Git. We recaptured 22 views in both languages on both devices. The Korean word for a spool can also mean failure, so the parcel now explicitly mentions thread. We updated the six After and Diff images for the Korean mobile clues and both Korean register views. Eleven other image paths differed by at most two levels per RGB channel, below the comparison threshold of 12. We kept those images.
 
 ## 조작 확인 / Interaction checks
 
