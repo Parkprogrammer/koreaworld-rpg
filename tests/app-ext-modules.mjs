@@ -2187,7 +2187,11 @@ for (const f of walk('public/app-ext')) {
       }
     }
   } else if (f.startsWith('public/app-ext/regional-transit/')) {
-    const expected = { 'planner.js': ['./planner-time.js', './planner-walk.js'], 'planner-time.js': ['./planner-walk.js'] };
+    const expected = {
+      'planner.js': ['./transfer-walks.js', './planner-time.js', './planner-walk.js'],
+      'transfer-walks.js': ['./planner-time.js'],
+      'planner-time.js': ['./planner-walk.js'],
+    };
     assert.deepEqual(imps, expected[f.split('/').at(-1)] || []);
     for (const spec of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/regional-transit/' + spec, import.meta.url)));
   } else if (f === 'public/app-ext/nature-search.js') {
