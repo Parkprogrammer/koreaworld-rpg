@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { campaign, chapters, extras } from '../../public/journey/moving-day/campaign.js';
+import { campaign, chapters, extras, canSend } from '../../public/journey/moving-day/campaign.js';
 import { delivery } from '../../public/journey/moving-day/post/ledger.js';
 import { badges, snapshot, report, resume } from '../../public/journey/moving-day/co-op/progress.js';
 
@@ -9,7 +9,7 @@ function setup() {
   const get = key=>memory.get(key);
   const put = (key,value)=>memory.set(key,value);
   const book = campaign(get,put);
-  const mail = delivery(get,put,i=>book.all()[i].complete);
+  const mail = delivery(get,put,i=>canSend(book.progress(i)));
   const rows = ()=>snapshot(book,mail);
   function play(level,key,score=80) {
     const stage = book.stage(level,key);
@@ -106,7 +106,7 @@ test('Report excludes unplayed levels from its mean and shows locked, new and re
   assert.equal(cargo.scores[2].result.score,80);
   for (const key of extras) {
     assert.equal(report(rows(),key).scores[2].unlocked,true);
-    assert.equal(report(rows(),key).scores[0].unlocked,false);
+    assert.equal(report(rows(),key).scores[0].unlocked,true);
   }
 });
 
@@ -137,4 +137,17 @@ test('Completed postage books persist independently of in-progress saved games',
   assert.equal(resume(rows()).length,0);
   assert.deepEqual(reload().stage(3,'stamps').data,sample);
   assert.equal(reload().progress(3).results.stamps.score,80);
+});
+
+test('Any workshop can unlock mail on a fresh book without a move',()=>{
+  for (const key of extras) {
+    const {book,play,reload} = setup();
+    assert.equal(canSend(book.progress(0)),false);
+    play(0,key);
+    const restored = reload();
+    assert.equal(canSend(restored.progress(0)),true);
+    assert.deepEqual(Object.keys(restored.progress(0).results),[key]);
+    assert.equal(canSend(restored.progress(1)),false);
+    assert.equal(restored.stage(0,'truck'),null);
+  }
 });

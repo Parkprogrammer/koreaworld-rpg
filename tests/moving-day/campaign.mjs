@@ -35,14 +35,14 @@ test('Unique stable IDs and bilingual dispatch cards for every district',()=>{
   }
 });
 
-test('Each move resumes across reloads and unlocks only its own six optional activities',()=>{
+test('Each move resumes across reloads and keeps independent local jobs available',()=>{
   const db = fixture();
   for (let level=0;level<households.length;level++) {
     for (const [i,name] of chapters.entries()) {
       const book = db.open();
       assert.equal(book.all()[level].played,i);
       assert.equal(book.stage(level,chapters[i+1]),null);
-      assert.equal(book.stage(level,extras[0]),null);
+      assert.ok(book.stage(level,extras[0]));
       assert.equal(book.visit(level,households[level].district),false);
       const draft = {i,trail:['b']};
       const stage = book.stage(level,name);
@@ -110,7 +110,7 @@ test('Noncontiguous records cannot unlock later jobs or fabricate visits',()=>{
   const book = db.open();
   assert.equal(book.all()[0].visited,false);
   assert.equal(book.stage(0,'meal'),null);
-  assert.equal(book.stage(0,'garden'),null);
+  assert.deepEqual(book.progress(0).results.garden,excellent);
   assert.deepEqual(book.progress(0).drafts,{});
 });
 

@@ -19,7 +19,7 @@ function card(ui,item,filter) {
   const {t} = ui;
   const trigger = action('parcel-'+item.id,'',()=>ui.parcel(item.id,filter),'md-house');
   const {route,from,done,available,carried,location,count} = item;
-  const state = !available ? t(['이사 먼저', 'Move first']) :
+  const state = !available ? t(['일감 먼저', 'Job first']) :
     done ? t(['배달 완료', 'Delivered']) : carried ? t(['전달', 'Deliver']) : t(['수령', 'Collect']);
   const destination = done ? t(item.item) : t(location.area) + ' / ' + state;
   trigger.append(stamp(from),group('md-side',
@@ -58,8 +58,8 @@ export function postOffice(ui,filter='all') {
   if (!lists[filter].length) {
     const message = {
       here:['지금 이 구역에서 주고받을 꾸러미가 없습니다.', 'No pickups or handovers here right now.'],
-      bag:['가방이 비었습니다. 이사를 마친 이웃의 동네에서 첫 꾸러미를 받으세요.',
-        'Your bag is empty. Collect a parcel in the district of a neighbour you helped move.'],
+      bag:['가방이 비었습니다. 일감을 마친 이웃의 동네에서 첫 꾸러미를 받으세요.',
+        'Your bag is empty. Collect a parcel in the district of a neighbour you helped.'],
       done:['세 번 전달을 마친 편지의 기념품이 여기 남습니다.', 'Complete three deliveries for a keepsake.']
     };
     nodes.push(el('p','md-copy',t(message[filter])));
@@ -158,9 +158,9 @@ export function parcelPage(ui,id,filter,notice) {
     el('p','md-copy',t(route.request))
   ];
   if (!available) {
-    nodes.push(el('p','md-small',t(['보낸 사람의 이사를 마치면 시작할 수 있어요.',
-      'Finish the sender’s move to start this route.'])),
-      action('move',t(['이사 돕기', 'Help move']),()=>ui.open(households.indexOf(from)),'md-primary'));
+    nodes.push(el('p','md-small',t(['이 이웃의 일감 중 한 가지를 마치면 배달이 시작됩니다.',
+      'Finish any local job for the sender to unlock this route.'])),
+      action('move',t(['동네 일감 고르기', 'Choose a local job']),()=>ui.visit(households.indexOf(from)),'md-primary'));
     return nodes;
   }
   nodes.push(action('stamp-book',t(['우편 도장 공방', 'Postage workshop']),

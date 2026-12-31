@@ -1,108 +1,58 @@
-# 이삿날 / Moving Day
+# 이삿날 / Moving day
 
-도시 도장 탭에서 여행 수집 기록을 고르고 이사 수첩을 엽니다.
-여덟 가구 중 어느 곳에서든 시작할 수 있습니다.
-사다리차, 트럭, 골목길, 그림 복원, 새집 배치와 저녁 주문을 차례로 마치면 이사가 끝납니다.
-수첩은 이사한 이웃과 물건의 기억을 저장합니다. 게임 화폐나 기존 도장을 쓰지 않습니다.
+Before `111ed1c4fa39e236ba66821016efb9d32e91fae1`  
+After `1b1a6ebfe8f579b2719509e2b6dc07aecfcf5748`
 
-In City Stamps select Travel collections and open the dispatch book.
-Choose any of the eight households. Finish a lift shift, truck packing, street route,
-print restoration, furniture layout and dinner service to move them into their new home.
-No wallet, XP, NPC position or existing stamp record changes.
+기존 도시 도장 놀이 목록에서 물수제비 아래에 이웃 목록을 여는 카드를 한 장 추가했습니다. 메뉴의 다른 동작과 카드 순서는 유지됩니다. 새 화면은 기존 버전에 없으므로 아래에 변경 후 모습만 별도로 첨부합니다.
 
-## 다시 찾아갈 때 / Coming back
+The city play section gains one card after stone skipping. The adjacent cards retain their previous order. The new dialog has no counterpart on main, so the extra captures below show only the new flow.
 
-- 새집 소식에서 일곱 가지 동네 일감을 자유롭게 선택합니다.
-- 이사를 마친 구를 방문해 새집 소식을 열면 이웃의 쪽지가 남습니다.
-- 이웃 우편함에서 부탁을 고릅니다. 해당 구에서 수령 또는 전달을 누르세요.
-- 각 경로에는 세 번의 전달이 있습니다. 기념품은 마지막 전달 후 남습니다.
-- 지도에는 구 대표 지점이 표시됩니다. 집 주소와 이웃은 가상입니다.
-- 배달 순서는 직선거리로 계산합니다. 교통이나 실제 도로 정보는 쓰지 않습니다.
+| 화면 / View | 입력 / Input | Before | After | Changed |
+| --- | --- | --- | --- | --- |
+| 1280 × 720 EN | Mouse | [PC](pc-before.png) | [PC](pc-after.png) | 1.07% |
+| 390 × 844 KO | Touch | [Mobile](mobile-before.png) | [Mobile](mobile-after.png) | 6.36% |
+| 844 × 390 KO | Touch | [Landscape](landscape-before.png) | [Landscape](landscape-after.png) | 2.40% |
+| 320 × 670 EN | Touch | [Small](small-before.png) | [Small](small-after.png) | 3.87% |
 
-Open New address to try seven independent local jobs or read a note in the district.
-Neighbour mail begins with a pickup in the sender’s district after the move.
-Collect and hand over parcels manually in the destination districts.
-Each route ends with a keepsake after three deliveries. The bag carries three parcels.
-Pins point to existing district landmarks. The new homes and residents are fictional.
-The route suggestion minimises straight-line distances to landmarks, without traffic or road data.
+[사다리차 / Lift](pair/mobile-after.png) → [적재 / Truck](cargo/mobile-after.png) → [가구 배치 / Layout](room/pc-after.png) → [집들이 / Visit](tour/pc-after.png) → [저녁 / Evening](night/mobile-after.png)
 
-## 기록과 복구 / Persistence
+실제 퀘스트 창과 도시 기능을 고정된 테스트 환경에서 열어 비교했습니다. 사다리차에서 상자 두 개를 내리고, 되돌리기와 다시 하기를 거친 뒤 페이지를 새로 열어 이사를 마치고 집을 다시 방문했습니다. 지형과 시민의 실시간 시뮬레이션은 이 비교에 포함되지 않습니다.
 
-- 브라우저의 같은 출처와 기기에서 이어집니다. 다른 기기나 계정으로 동기화하지 않습니다.
-- 다른 탭이 먼저 저장하면 덮어쓰지 않고 임시 진행으로 전환합니다.
-- 연습에서는 실제 판의 진행이나 점수를 바꾸지 않습니다.
-- 재도전하면 가장 높은 점수가 남고 동점일 때 조작 수가 적은 기록이 남습니다.
+The visual runner mounts the real quest manager and city modules with a fixed test environment. On each viewport we collected two boxes, undid and redid the lift, reloaded, finished the move and revisited the saved room. The comparison excludes streaming terrain and live citizen simulation.
 
-The journal and courier log use separate localStorage keys on this origin.
-A failed storage write, incompatible format or concurrent edit switches to session-only play.
-Reloading loses temporary progress. There is no account or cloud synchronisation.
-Practice boards are disposable. Best results survive replays, with fewer moves breaking ties.
-The postage album retains three difficulty pages per household.
 
-## 화면 비교 재현 / Reproducing the comparison
+## 집들이 버퍼 / Tour buffers
 
-Install dependencies in the baseline and proposed worktrees. From the proposed checkout
-serve the two roots on separate loopback ports using the included fixture.
+Before `d2b56ee8d827fbf1a9be2d92855e0305977514f3`  
+After `c933d516a0fb32f468ff0b667783cc96c3847f47`
 
-```sh
-review=design-principle/changes/moving-day
-node "$review/fixture.mjs" /path/to/main 5261
-# In another terminal
-node "$review/fixture.mjs" . 5262
-```
+같은 이사를 마친 뒤 가구 J를 방문하고 저녁에 시점을 돌려 가구 A를 선택했습니다. 24줄 단위로 렌더링하며 최대 가로 해상도는 540픽셀입니다. 작은 화면에서 모서리가 조금 더 부드럽게 보일 수 있습니다. 대화창과 가구 버튼의 위치는 유지됩니다. 가로 모바일에서 아래쪽은 이전과 같이 스크롤합니다.
 
-In a third terminal run the scenario once per device and language.
-Use a dedicated output directory outside the worktree.
+After the same move, visit J, switch to evening, rotate, look down and visit A. The new 24-row raster caps width at 540 pixels. Edges change on high-density displays. Controls stay in place. Landscape phones scroll vertically as before.
 
-```sh
-review=design-principle/changes/moving-day
-for device in pc mobile landscape; do
-  for lang in ko en; do
-    MOVING_DEVICE="$device" MOVING_LANG="$lang" npm run ui:visual -- \
-      --before http://127.0.0.1:5261/ --after http://127.0.0.1:5262/ \
-      --scenario "$review/scenario.mjs" --out /tmp/moving-day-review
-  done
-done
-node "$review/smoke.mjs"
-node --test tests/moving-day.mjs
-```
+| View | Before | After | Diff | Changed |
+| --- | --- | --- | --- | --- |
+| tour mobile | [before](buffers/tour/mobile-before.png) | [after](buffers/tour/mobile-after.png) | [diff](buffers/tour/mobile-diff.png) | 1.75% |
+| night mobile | [before](buffers/night/mobile-before.png) | [after](buffers/night/mobile-after.png) | [diff](buffers/night/mobile-diff.png) | 1.33% |
+| tour pc | [before](buffers/tour/pc-before.png) | [after](buffers/tour/pc-after.png) | [diff](buffers/tour/pc-diff.png) | 0.00% |
+| night pc | [before](buffers/night/pc-before.png) | [after](buffers/night/pc-after.png) | [diff](buffers/night/pc-diff.png) | 0.00% |
+| tour landscape | [before](buffers/tour/landscape-before.png) | [after](buffers/tour/landscape-after.png) | [diff](buffers/tour/landscape-diff.png) | 1.80% |
+| night landscape | [before](buffers/night/landscape-before.png) | [after](buffers/night/landscape-after.png) | [diff](buffers/night/landscape-diff.png) | 3.39% |
+| tour small | [before](buffers/tour/small-before.png) | [after](buffers/tour/small-after.png) | [diff](buffers/tour/small-diff.png) | 3.65% |
+| night small | [before](buffers/night/small-before.png) | [after](buffers/night/small-after.png) | [diff](buffers/night/small-diff.png) | 3.62% |
 
-실제 퀘스트 관리자, 웹 스타일과 번역 사전을 사용합니다. 현재 구는 마포구로 고정합니다.
-3D 세계, 거리 이동, 지형과 NPC는 재현하지 않습니다. 기존 화면은 같은 탭의 여행 수집 기록입니다.
-새 화면은 이전 버전에 없으므로 같은 진입점을 기준으로 비교합니다.
-PC는 1280×720, 세로 터치는 390×844, 가로 터치는 844×390이며 배율은 1입니다.
+## 이웃 이름 / Neighbour name
 
-The fixture uses the web quest manager, CSS and translation dictionary.
-District detection is fixed to Mapo. It does not exercise 3D rendering, travel between
-districts, terrain, native controls or NPCs. The existing Travel collections tab is
-the baseline for newly added screens that have no prior equivalent.
-PC 1280×720, portrait touch 390×844, landscape touch 844×390, scale 1.
-The smoke run also checks a narrow 320×700 viewport.
+Before `3dcdb34c98bfb45044994f15cce36271486f11d3`  
+After `b49048444573359e5bb0c51c416efdd4ea5e6462`
 
-## 비교 순서 / Plate order
+도시 놀이에서 이삿날의 여덟 번째 이웃을 선택했습니다. 재료 이름과 구별하기 위해 이름표를 유리 씨로 바꿨습니다. 영어 표기는 Yuri로 유지됩니다. 같은 시나리오에서 이름표만 한국어 두 화면에서 달라졌습니다.
 
-원본 크기의 화면 세 장을 세로 모바일에서는 왼쪽부터, 나머지는 위부터 읽습니다.
-Read the three unscaled captures left to right on portrait mobile plates and top to bottom otherwise.
+Select the eighth neighbour from the same directory. The Korean heading adds an honorific to distinguish the name from glass in the shared dictionary. The English heading remains Yuri.
 
-| Folder | 1 | 2 | 3 |
-| --- | --- | --- | --- |
-| start | Travel collections | Dispatch | Household |
-| book | Records | Activity scores | Resume |
-| goals | Goals | Recommendation | Result |
-| lift | Day | Night | Practice |
-| truck | Packing | Donation | Practice |
-| travel | Route | Print | Dinner |
-| home | Furniture | Guest walk | Practice |
-| news | New home | Local jobs | Crane |
-| craft | Garden | Lanterns | Mural |
-| trade | Market | Reuse | Mail bag |
-| mail | Parcel | Delivery order | Postage |
-
-## 검토 기준 / Compared revisions
-
-- 이전 / Before 010a6f0eeb040233ec14e93736f928625ad1da40
-- 이후 / After daa570727a22cc312c083e5d6094f15f74cfdd97
-
-각 모드에서 한국어와 영어 33개 화면을 확인했습니다. 기존 탭에는 이사 수첩 카드가 하나 더 보입니다. 새 화면은 별도 대화상자에서만 열립니다.
-
-Reviewed 33 screens per language and device. Travel collections gains one card. New screens open inside the journal dialog. No missing comparisons.
+| View | Before | After | Diff | Changed |
+| --- | --- | --- | --- | --- |
+| mobile | [before](yuri/mobile-before.png) | [after](yuri/mobile-after.png) | [diff](yuri/mobile-diff.png) | 0.03% |
+| pc | [before](yuri/pc-before.png) | [after](yuri/pc-after.png) | [diff](yuri/pc-diff.png) | 0.00% |
+| landscape | [before](yuri/landscape-before.png) | [after](yuri/landscape-after.png) | [diff](yuri/landscape-diff.png) | 0.03% |
+| small | [before](yuri/small-before.png) | [after](yuri/small-after.png) | [diff](yuri/small-diff.png) | 0.00% |

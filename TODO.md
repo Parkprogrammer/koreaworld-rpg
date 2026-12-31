@@ -116,9 +116,9 @@ First version: the citizen with the deepest bond, one hall, three jobs. Builds o
 
 ### 이삿날 / Moving day
 
-- [x] 도시 도장 → 여행 수집 기록 → 이사 수첩. 여덟 가구의 사다리차, 적재, 운행, 상자 그림 복원, 가구 배치와 첫 저녁을 플레이하고 같은 구에서 안부를 확인합니다. 실제 건물이나 NPC는 바꾸지 않습니다.
-- [x] City stamps → Travel collections → dispatch book. Eight fictional households, six stages per move and return visits in the same district. Homes persist in the local journal. No changes to real buildings or world NPCs.
-- [ ] 다음 단계는 3D 집과 상호작용 연결입니다. A future step is to connect these records to 3D homes and interactions.
+진행 중. J에서 도시 놀이의 이사 돕기를 열면 가상 이웃 여덟 명의 사다리차 퍼즐, 짐 싣기, 하차와 가구 배치, 식사, 수첩에서 새집 3D 재방문을 할 수 있습니다. 월드에서 실제 시민의 거주지를 바꾸는 단계는 남아 있습니다.
+
+In progress. Open Help with a move in the city play section of J to run a ladder truck, pack, unload, furnish and revisit eight fictional homes in 3D after dinner. Changing a resident's address in the live world is still open.
 
 이웃의 이사를 돕습니다. 사다리차가 창문으로 상자를 내리고, 나는 트럭 짐칸에 무거운 것부터 빈틈없이 쌓습니다. 상자에서 나온 물건으로 이 사람이 어떻게 살았는지 알게 되고, 새집에서는 바닥에 앉아 짜장면을 먹습니다. 다음에 그 동네에 가면 그 사람이 정말 그 집에 삽니다.
 
@@ -127,6 +127,11 @@ First version: the citizen with the deepest bond, one hall, three jobs. Builds o
 Help a neighbour move. A ladder truck brings boxes down from the window while you pack the lorry tightly, heavy things first. What comes out of the boxes tells you how this person lived, and in the new home you eat jajangmyeon on the floor. Next time you visit, they really live there.
 
 First version: ten items, one lorry, a move inside one district. Builds on `public/interact/hands.js`, `public/interact/loose.js` and `public/home`.
+
+### 서울 이웃 협동조합 / Seoul neighbourhood co-op
+
+- [x] 도시 도장 → 여행 수집 기록 → 조합 수첩. 여덟 구에서 공방과 장터 등 일곱 일감을 골라 이웃의 배달 부탁을 엽니다. 이사 도전은 선택입니다. 기존 놀이의 이삿날과 저장 기록을 공유하지 않습니다.
+- [x] In Travel collections, finish a local job to open the sender's district mail. Eight routes with three handovers each. The optional six-stage challenge has separate saves from Moving day in Local activities.
 
 ### 하나씩 늘어나는 합주 / A band that gathers
 

@@ -140,6 +140,8 @@ function remaining(row,objective) {
 function nextAction(row,steps) {
   if (!steps.length) return null;
   const key = steps[0];
+  if (extras.includes(key)) return key;
+  if (key==='post') return row.delivery.available ? 'post' : 'stamps';
   if (!row.next || row.row.results[key]) return key;
   return row.next;
 }
@@ -178,7 +180,7 @@ export function report(rows,key) {
     row,
     result:row.row.results[key] ?? null,
     resume:row.working.includes(key),
-    unlocked:row.stats.complete || row.next===key || Boolean(row.row.results[key])
+    unlocked:extras.includes(key) || row.stats.complete || row.next===key || Boolean(row.row.results[key])
   }));
   const played = scores.filter(r=>r.result);
   const sum = played.reduce((v,r)=>v+r.result.score,0);

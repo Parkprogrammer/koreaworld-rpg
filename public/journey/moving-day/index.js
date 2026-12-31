@@ -1,6 +1,6 @@
 import { delivery } from './post/ledger.js';
 import { postOffice, parcelPage, plan } from './post/index.js';
-import { campaign, extras } from './campaign.js';
+import { campaign, extras, canSend } from './campaign.js';
 import { el, group, action, announce } from './elements.js';
 import { names, stylesheet, loadChapter } from './chapters.js';
 import { dispatch, dossier, address, records, receipt } from './journal.js';
@@ -18,12 +18,12 @@ export async function openMoving(options) {
   const book = session ??= campaign(key => localStorage.getItem(key),
     (key,raw) => localStorage.setItem(key,raw));
   const post = postal ??= delivery(key=>localStorage.getItem(key),
-    (key,raw)=>localStorage.setItem(key,raw),level=>book.all()[level].complete);
+    (key,raw)=>localStorage.setItem(key,raw),level=>canSend(book.progress(level)));
   const dialog = el('dialog');
   dialog.id = 'moving-day';
   dialog.translate = false;
   dialog.lang = english ? 'en' : 'ko';
-  dialog.setAttribute('aria-label',t(['이삿날', 'Moving Day']));
+  dialog.setAttribute('aria-label',t(['서울 이웃 협동조합', 'Seoul neighbourhood co-op']));
   const sheet = el('div','md-sheet');
   sheet.tabIndex = -1;
   const warning = announce(el('div','md-warning'));
@@ -77,7 +77,7 @@ export async function openMoving(options) {
     return generation;
   }
 
-  const title = t(['이삿날', 'Moving Day']);
+  const title = t(['서울 이웃 협동조합', 'Seoul neighbourhood co-op']);
   const ui = {
     book, t, options, post,
     office: filter => show(title,ui.list,postOffice(ui,filter)),
@@ -137,7 +137,7 @@ export async function openMoving(options) {
   document.body.append(dialog);
   try {
     dialog.showModal();
-    sheet.textContent = t(['이사 수첩 준비 중', 'Opening dispatch book']);
+    sheet.textContent = t(['조합 수첩 준비 중', 'Opening co-op journal']);
     await stylesheet('main');
     if (dialog.open) ui.list();
   } catch (error) {

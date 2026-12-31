@@ -23,6 +23,12 @@ function empty() {
   return { results: {}, drafts: {}, visited: false };
 }
 
+// Workshop visitors can start district correspondence without replaying
+// the move from the separate City Stamps activity.
+export function canSend(row) {
+  return Boolean(row?.results.meal || extras.some(key => row?.results[key]));
+}
+
 export function available(progress) {
   const next = chapters.findIndex(key => !progress.results[key]);
   return next < 0 ? chapters.length : next;
@@ -49,13 +55,11 @@ function restore(row) {
     if (!validInt(result?.score, 100) || !validInt(result?.moves, 999999)) break;
     progress.results[key] = { score: result.score, moves: result.moves };
   }
-  if (progress.results.meal) {
-    for (const key of extras) {
-      const draft = copy(row?.drafts?.[key]);
-      if (draft) progress.drafts[key] = draft;
-      const result = improve(null,row?.results?.[key]);
-      if (result) progress.results[key] = result;
-    }
+  for (const key of extras) {
+    const draft = copy(row?.drafts?.[key]);
+    if (draft) progress.drafts[key] = draft;
+    const result = improve(null,row?.results?.[key]);
+    if (result) progress.results[key] = result;
   }
   progress.visited = Boolean(progress.results.meal && row?.visited === true);
   return progress;
@@ -103,9 +107,7 @@ export function campaign(read, write) {
   function stage(level, key) {
     const row = byId[households[level]?.id];
     if (!row) return null;
-    if (extras.includes(key)) {
-      if (!row.results.meal) return null;
-    } else if (!chapters.includes(key) || chapters.indexOf(key) > available(row)) return null;
+    if (!extras.includes(key) && (!chapters.includes(key) || chapters.indexOf(key) > available(row))) return null;
     return {
       get data() { return copy(row.drafts[key]); },
       save(value) {

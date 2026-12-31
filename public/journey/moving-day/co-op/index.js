@@ -96,8 +96,8 @@ export function ongoing(ui) {
   }
   const nodes = [tabs(ui,'ongoing'),el('h2','',t(['진행 중인 판', 'In progress'])+' / '+drafts.length)];
   if (drafts.length) nodes.push(cards);
-  else nodes.push(el('p','md-copy',t(['아직 진행 중인 퍼즐이 없습니다. 이사 목록에서 시작하세요.',
-    'No unfinished puzzles. Start with the dispatch book.'])),action('list',t(['이사 목록', 'All moves']),ui.list));
+  else nodes.push(el('p','md-copy',t(['아직 진행 중인 퍼즐이 없습니다. 이웃 목록에서 시작하세요.',
+    'No unfinished puzzles. Start from the neighbour list.'])),action('list',t(['이웃 목록', 'All neighbours']),ui.list));
   if (post.bag.length) {
     nodes.push(action('deliver',t(['배달 가방 확인', 'Check the mail bag'])+' / '+post.bag.length,
       ()=>ui.office('bag')));

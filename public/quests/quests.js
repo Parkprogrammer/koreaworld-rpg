@@ -796,6 +796,12 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             if (cd.findsCard) { const v = cd.findsCard(); addCard(v.got, v.title, v.desc, v.go ? [['🍢 야시장으로', () => { toggle(false); v.go(); }]] : []); }
             // 물수제비: 물가에서 Shift+K 두 번, 자리마다 최고 기록
             if (cd.skipCard) { const v = cd.skipCard(); addCard(v.got, v.title, v.desc, []); }
+            addCard(false, '이삿날', '이웃 여덟 명의 짐을 싣고, 새집을 꾸미고, 짜장면 한 그릇을 나눠요.', [
+              guide('이사 돕기', async () => {
+                const { showMovingDay } = await import('../journey/move/open.js');
+                return () => showMovingDay(cd);
+              }, '이삿날 수첩을 열지 못했습니다.'),
+            ]);
             // 고양이 도감: 지방 도시 골목의 길고양이와 친해진 털 무늬
             if (cd.catsCard) { const v = cd.catsCard(); addCard(v.got, v.title, v.desc, []); }
             // 시장 심부름: 광역시 전통시장 가게 주인의 작은 배달
@@ -841,15 +847,15 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             for (const c of cd.railCards?.(P.x, P.z) || []) addCard(c.got, c.title, c.desc, c.go ? [['🚄 다음 역으로', () => { toggle(false); c.go(); }]] : []);
           }
           if (show('travel')) {
-            addCard(false, english() ? 'Moving Day' : '이삿날',
-              english() ? 'Help eight Seoul neighbours move and revisit their homes.' : '서울 이웃 여덟 가구의 이사를 돕고 새집을 다시 찾아가세요.',
-              [guide(english() ? 'Open the dispatch book' : '이사 수첩 열기', async () => {
+            addCard(false, english() ? 'Seoul neighbourhood co-op' : '서울 이웃 협동조합',
+              english() ? 'Try seven local jobs and carry parcels across eight districts.' : '일감 일곱 가지를 골라 서울 여덟 구에 꾸러미를 전하세요.',
+              [guide(english() ? 'Open co-op journal' : '조합 수첩 열기', async () => {
                 const { openMoving } = await import(new URL('../journey/moving-day/index.js', import.meta.url).href);
                 return options => openMoving({
                   ...options, english: english(), districts: dists,
                   current: () => Dist.detectSeoulDistrictStrict(O.lat - P.z / O.kz, O.lon + P.x / O.kx)?.code
                 });
-              }, '이사 수첩을 다시 열어 주세요.')]);
+              }, '조합 수첩을 다시 열어 주세요.')]);
             // 엽서 앨범: 지방 사진 명소 구도와 저장한 엽서
             if (cd.albumCard) {
               const v = cd.albumCard(P.x, P.z);
