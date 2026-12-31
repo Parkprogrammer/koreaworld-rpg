@@ -4,7 +4,7 @@ import { buildHall } from './jamsil-hall.js';
 export function create(kit) {
   const { g, st, coll, THREE } = kit;
   const canvas = globalThis.__game?.renderer?.domElement;
-  let entry, route, hall, ride, controller, down, firstPerson = false;
+  let entry = null, route, hall, ride, controller, down, firstPerson = false;
   const eligible = () => st.mode === 'walk' && !st.bike && !st.metro && !st.stay && !g.traffic?.()?.riding;
   const walking = {
     walk(p, x, z) {
@@ -12,10 +12,10 @@ export function create(kit) {
     }
   };
 
-  // Use the existing C camera toggle. Shorten the boom under a stair or
-  // when backing into a wall. Both views retain normal mouse/touch look.
+  // Use the existing C camera toggle. Keep the boom below the passage
+  // ceilings and above the backs of the steeper upper rows.
   const view = {
-    model: null, inside: true, step() {}, dispose: reset,
+    model: null, inside: true, dark: true, step() {}, dispose: reset,
     next() { firstPerson = !firstPerson; },
     act() { return false; },
     apply(camera, target) {
@@ -24,7 +24,7 @@ export function create(kit) {
       const sx = Math.sin(yaw), cz = Math.cos(yaw);
       const hall = route.foot.hall;
       const zoom = Math.min(1, st.camDist / 6);
-      const eye = ride ? 1.23 : 1.58;
+      const eye = ride ? (firstPerson ? 1.2 : 1.39) : 1.58;
       const distance = firstPerson ? -.26 : (hall ? 1.17 : ride ? 1.45 : 2.2) * zoom;
       const d = Math.cos(pitch) * distance;
       const h = Math.sin(pitch) * distance;
@@ -43,7 +43,7 @@ export function create(kit) {
   }
   function step() {
     const stadium = globalThis.__game?.landmarks?.get('jamsil-stadium');
-    if (stadium !== entry || (entry && !entry.nearLoaded)) {
+    if ((stadium?.nearLoaded ? stadium : null) !== entry) {
       reset();
       hall?.(); hall = route = entry = null;
       if (stadium?.nearLoaded) {
@@ -64,7 +64,7 @@ export function create(kit) {
     if (!close()) return;
     const arrival = st.tpFrom;
     const pose = { x, y, z, yaw: seat.yaw };
-    st.camYaw = seat.yaw + Math.PI; st.camPitch = .19;
+    st.camYaw = seat.yaw + Math.PI; st.camPitch = seat.y > 16 ? .33 : .22;
     ride = kit.ride({
       sit: .435, leave: true,
       at() { return arrival === st.tpFrom && close() && !g.keys?.has('Space') ? pose : null; },

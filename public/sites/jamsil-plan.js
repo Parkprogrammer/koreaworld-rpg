@@ -20,7 +20,7 @@ function flight(x, z, dx, dz, y, top, half = 1.6) {
   for (let i = 0; i <= n; i++) {
     const a = (i * (len - 1.6) / n + (i > n / 2 ? 1.6 : 0)) / len;
     const b = a + (i === n / 2 ? 1.6 : (len - 1.6) / n) / len;
-    steps.push({ a, b, y: y + (top - y) * Math.min(i + 1, i <= n / 2 ? n / 2 : i) / n });
+    steps.push({ a, b, y: y + (top - y) * (i < n / 2 ? i + 1 : i) / n });
   }
   return { x, z, dx, dz, len, y, top, steps, width,
     point(t, h, w) { return [x + dx * t - dz / len * w, h, z + dz * t + dx / len * w]; } };
@@ -80,7 +80,18 @@ export function access(entry) {
     if (foot && (Math.abs(h - foot.y) > .7 || Math.hypot(x - foot.x, z - foot.z) > 2)) foot = null;
     const end = plan(p.x - entry.x, p.z - entry.z);
     if (!foot && (!gate(end.x, end.z) || end.x < 104 || Math.abs(h - base) > .65)) return;
-    if (end.x > 109) { foot = null; return; }
+    if (end.x > 109 || (end.x > 105.8 && !gate(end.x, end.z))) { foot = null; return; }
+    // Follow the narrow footwell laterally without drifting over the
+    // next row. Always leave through a stair or the cross aisle.
+    if (foot?.seats && (x !== end.x || z !== end.z)) {
+      const { front, start } = foot.seats;
+      const q = local(end.x, end.z);
+      const gap = (q.x - start.x) * front.x + (q.z - start.z) * front.z;
+      const delta = Math.min(.07, Math.max(-.07, .215 - gap));
+      const target = plan(q.x + front.x * delta, q.z + front.z * delta);
+      const next = surface(target.x, target.z, h);
+      if (next?.seats === foot.seats) { end.x = target.x; end.z = target.z; }
+    }
     // Small probes keep even a long sprint frame on the correct flight.
     const n = Math.max(1, Math.ceil(Math.hypot(end.x - x, end.z - z) / .11));
     const dx = (end.x - x) / n, dz = (end.z - z) / n;

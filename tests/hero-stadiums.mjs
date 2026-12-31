@@ -299,6 +299,7 @@ for (const [id, top] of [['gocheok-dome', 67.59], ['kspo-dome', 31.8]]) {
     const route = access({ x: 0, y: 0, z: 0, seating: detail });
     const p = { ...local(111, z), y: .09 };
     function go(x, z) {
+      const leavingRow = route.foot?.seats;
       const q = local(x, z), n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / .247);
       const dx = (q.x - p.x) / n, dz = (q.z - p.z) / n;
       for (let i = 0; i < n; i++) {
@@ -308,7 +309,9 @@ for (const [id, top] of [['gocheok-dome', 67.59], ['kspo-dome', 31.8]]) {
         assert.ok(Math.abs(p.y - next) <= .51, 'no jump between levels');
         p.y = next;
       }
-      assert.ok(Math.hypot(q.x - p.x, q.z - p.z) < .01, 'walk to ' + [x, z] + ' from ' + JSON.stringify(plan(p.x, p.z)));
+      // The footwell centres the walker in the front half of a tread.
+      const tolerance = leavingRow || route.foot?.seats ? .32 : .01;
+      assert.ok(Math.hypot(q.x - p.x, q.z - p.z) < tolerance, 'walk to ' + [x, z] + ' from ' + JSON.stringify(plan(p.x, p.z)));
     }
     go(98, z);
     assert.ok(route.foot?.hall);

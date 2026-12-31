@@ -40,6 +40,12 @@ export function buildHall(kit, entry) {
     }
   }
   b.box(96.65, base - .16, 0, 12.3, .16, 38, { ...concrete, tile: 2, skip: 'bnews' });
+  // Inside returns on the four cut-outs in the single-sided facade.
+  for (const z of [-16.2, -8.1, 0, 8.1, 16.2]) {
+    const outside = Math.abs(z) > 15, x = outside ? 101.7 : 102.35;
+    b.box(x, base, z, .47, 3.11, 3.43, { ...concrete, tile: 2.9 });
+    b.box(x-.26, base, z, .09, .19, 3.47, deep);
+  }
   for (const z of doors) {
     b.box(103.3, base - .13, z, 1.1, .13, 4.4, concrete);
     b.box(103.88, base - .1, z, .06, .1, 4.4, trim);
@@ -51,12 +57,41 @@ export function buildHall(kit, entry) {
     b.box(x, base, z, w, 1.09, d, { ...concrete, color: 0x568185, tile: 1.1 });
     b.box(x, 1.27, z, w, .085, d, trim);
     b.box(x, 1.355, z, w, 3.22, d, { ...concrete, tile: 2.8 });
-    b.box(x, 4.575, z, w, 20.7, d, { ...concrete, tile: 4.5 });
+    b.box(x, 4.575, z, w, 16.65, d, { ...concrete, tile: 4.5 });
   }
   wall(96.15, -18.94, 11.7, .17); wall(96.15, 16, 11.7, .17);
   wall(90.4, 0, .2, 5.98);
   wall(90.4, -13.63, .2, 10.67); wall(90.4, 12.12, .2, 7.7);
-  b.box(90.4, 3.2, 0, .2, 22, 16.6, { ...concrete, tile: 4 });
+  b.box(90.4, 3.2, 0, .2, 18, 16.6, { ...concrete, tile: 4 });
+  // Follow the underside of the balcony. The west wall must end below
+  // the front rows, with clear headroom over the top landing to its east.
+  const roof = x => 20.8 + .76 * (x - 90);
+  function ceiling(a, u, l, r) {
+    b.wall([a,roof(a),l],[u,roof(u),l],[u,roof(u),r],[a,roof(a),r], { ...concrete, tile: 3 });
+  }
+  ceiling(90.4, 103.7, -19, 5.85);
+  ceiling(90.4, 103.7, 9.07, 16);
+  ceiling(90.4, 94.5, 5.85, 9.07);
+  ceiling(100.1, 103.7, 5.85, 9.07);
+  const landing = landings[2][4];
+  for (const z of [5.85, 9.07]) {
+    b.wall([94.5,roof(94.5),z],[100,roof(100),z],[100,landing+2.18,z],[94.5,landing+2.18,z], concrete);
+    b.box(97.25, landing, z, 5.5, 2.17, .1, { ...concrete, tile: 1.85 });
+  }
+  b.box(97.36, landing+2.15, 7.45, 5.72, .075, 3.22, { ...concrete, skip: '' });
+  b.box(98.36, landing+2.08, 7.45, .15, .08, 1.86, { ...glow, skip: '' });
+  // Horizontal spandrels behind the exterior columns and vertical window
+  // mullions let daylight through the openings between successive levels.
+  for (const z of [-18.92, 15.99]) {
+    b.quad([90.4,20.8,z], [103.7,20.8,z], [103.7,roof(103.7),z], [90.4,roof(90.4),z], concrete);
+  }
+  for (const y of [3.27, 8.9, 14.4, 19.6, 25, 29.5]) {
+    const x = y <= 3.27 ? 101.99 : y < 14 ? 102.7 : 103.68;
+    b.box(x, y, -1.4, .27, 1.73, 34.5, { ...concrete, tile: 3.4 });
+    b.box(x-.13, y+.22, -1.4, .12, .27, 34.5, steel);
+    if (y > 29) continue;
+    for (let j = -8; j < 7; j++) b.box(x, y+1.7, 2.22*j, .095, 4, .11, deep);
+  }
   for (const z of [-5.6, 5.6]) board(90.92, 2.47, z, 0, -1.39, low, exit);
   for (const z of [-12.1, 0, 12.1]) board(90.53, 1.62, z, 0, -1.38, turn);
   board(94, 2.62, -15.3, -1.38, 0, high, exit);
@@ -85,7 +120,9 @@ export function buildHall(kit, entry) {
     for (const { a, b: end, y } of steps) {
       const left = point(a, y, -width(a)), right = point(a, y, width(a));
       if (y > prev) {
-        b.quad(point(a, prev, -width(a)), point(a, prev, width(a)), right, left, deep);
+        const p = point(a, y-.031, -width(a)), q = point(a, y-.031, width(a));
+        b.quad(point(a, prev, -width(a)), point(a, prev, width(a)), q, p, { ...concrete, color: 0x989793 });
+        b.quad(p, q, right, left, trim);
       }
       const nose = a + .055 / f.len;
       const l = point(nose, y, -width(nose)), r = point(nose, y, width(nose));
@@ -96,7 +133,7 @@ export function buildHall(kit, entry) {
     if (dx) {
       // Meet both jambs of the hood at the end of the stairs.
       for (const w of [-1,1]) b.box(72.74, f.top, f.z + w*1.555, 1.08, 2.18, .085, concrete);
-      b.box(72.74, f.top+2.14, f.z, 1.08, .05, 3.15, concrete);
+      b.box(72.74, f.top+2.14, f.z, 1.08, .48, 3.15, { ...concrete, skip: '' });
     }
     // The stair soffit follows the two slopes and the level rest exactly.
     const breaks = [0, .5 - .8/f.len, .5 + .8/f.len, 1];
