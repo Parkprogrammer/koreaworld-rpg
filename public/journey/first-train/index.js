@@ -168,7 +168,7 @@ export function openNight({ addCard, reset, back, english, storage, active = () 
       const info = [];
       if (s.ticket?.until >= s.minute) info.push(pair('ticket', clock(s.ticket.until)));
       const rain = night.showers.filter(([, end]) => end > s.minute);
-      if (rain.length) info.push(pair('rain', rain.map(interval => interval.map(clock).join('–')).join(' / ')));
+      if (rain.length) info.push(pair('rain', rain.map(interval => interval.map(clock).join('~')).join(' / ')));
       if (s.umbrella) info.push(w('parasol'));
       if (s.snack) info.push(w('snack'));
       if (actions.some(a => a.blocked)) info.push(w('full'));
