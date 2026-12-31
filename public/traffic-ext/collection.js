@@ -221,6 +221,16 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
   }
   function bind(ag) {
     truck = ag; spawn = ag.spawnN; day = curb.day;
+    // A truck reassigned across town may still be interpolating from the
+    // old road. Sample the local street before freezing it for boarding.
+    if (passenger && !ag.edge.ys && !ag.edge.bridge && !ag.edge.deckLanes) {
+      const g = globalThis.__game, m = ag.motion;
+      const y = g?.heightAt?.(m[4], m[6]);
+      if (Number.isFinite(y) && Math.abs(m[5] - y) > 1.5) {
+        m[5] = g.surfaceAt?.(m[4], m[6], y + .5, .2) ?? y;
+        ag._gx = NaN;
+      }
+    }
     const rig = kit = loader(T, scene, curb.source);
     kit.place(ag.motion); kit.draw(load, 0);
     const needed = () => rig === kit;
@@ -354,11 +364,17 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
         const m = this.motion;
         if (!m || trip) return;
         // Keep the normal off-camera traffic recycler from moving this truck.
-        truck.way = searching;
+        if (truck.way !== searching) { truck.way = searching; truck.hl = null; }
         if (lift > 0) { lift = Math.max(0, lift - dt); kit.draw(load, Math.sin(lift * Math.PI)); }
-        if (waiting) { m[1] = 0; m[2] = .6; truck.sig = 3; return; }
+        if (waiting) {
+          m[1] = 0; m[2] = .6; truck.sig = 3;
+          return;
+        }
+        // Keep the usual collection speed even with a pinned route.
+        if (load.length === TRUCK_CAPACITY) return;
+        m[1] = Math.min(m[1], 2.8);
         skip += Math.abs(m[1]) * dt;
-        if (skip >= 3 && load.length < TRUCK_CAPACITY && !truck.cv) {
+        if (skip >= 3 && !truck.cv) {
           for (const b of curb.available.values()) {
             if (b.player || Math.abs(b.y - m[5]) > .8) continue;
             const x = b.x - m[4], z = b.z - m[6], ahead = x * m[7] + z * m[8];
@@ -431,7 +447,7 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
           const m = ag.motion;
           // Reassignment can span hills. Do not ease from the previous road's
           // elevation while the new driver is waiting at the boarding point.
-          if (passenger) m[5] = run.bag.y;
+          if (passenger) { m[5] = run.bag.y; ag._gx = NaN; }
           ag.edge = ag._collectionEdge = run.e; ag.lane = 0; ag.lo = NaN; ag.nf = ag.nx = ag.hl = null;
           ag.turn = ag.pt = ag.sig = 0; m[0] = run.start; m[1] = 2; m[2] = 0; ag._gd = 30;
           return;

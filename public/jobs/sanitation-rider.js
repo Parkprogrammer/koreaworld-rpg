@@ -13,7 +13,7 @@ export function rideWithDriver(g, ticket) {
     const f = seat.doing.arg.rise = rise * rise * (3 - 2 * rise);
     st.pos.copy(point(.94, -3.46 + .49 * f, .425 * f));
     st.yaw = Math.atan2(m[7], m[8]);
-    st.vy = 0; st.onGround = true;
+    st.vy = 0; st.onGround = true; g.velVec?.set(0, 0, 0);
     const person = g.getPerson?.();
     person?.position.copy(st.pos); person?.rotation.set(0, st.yaw, 0);
   }

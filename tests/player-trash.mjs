@@ -266,9 +266,10 @@ const actionFor = id => {
 };
 const climb = () => { for (let i = 0; i < 20; i++) st.seat?.(.05); };
 pos.set(8, .05, 27);
-m.splice(0, 9, 25, 2, 0, 0, 8, .05, 28, 0, 1);
+m.splice(0, 9, 25, 2, 0, 0, 8, 2.85, 28, 0, 1);
 actionFor('join')(); step(); await Promise.resolve(); step();
 assert.equal(st.mode, 'walk');
+assert.equal(m[5], 0, 'boarding starts at the local ground level');
 assert.equal(m[1], 0);
 pos.set(8.94, .05, 24.54);
 actionFor('board')(); climb();
