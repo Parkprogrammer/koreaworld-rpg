@@ -20,10 +20,12 @@ import { drift } from './drift.js';
 import { branches } from './branches.js';
 import { icicles } from './icicles.js';
 import { doorsteps } from './doorsteps.js';
+import { roofSlide } from './roof-slide.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   const effects = [
+    roofSlide(ctx),
     doorsteps(ctx),
     icicles(ctx),
     branches(ctx),
