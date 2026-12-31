@@ -1001,6 +1001,14 @@ Search **Manpo Riverside Village** to start on the terrace across from Boldung I
 
 [강 건너에서 본 주택과 수확철 풍경 / River views and harvest photographs](NORTH_PHOTOS.md#manpo-river-homes)
 
+#### 강변 흙길의 목탄차 / A lorry on the river verge
+
+**만포 강변마을**에서 지붕이 연두색인 집들을 지나 큰길로 내려간다. 길 건너 강 쪽 흙길에 자루를 높이 실은 화물차가 서 있다. 앞 유리 밑에는 둥근 전조등이 네 개다. 짐칸 쪽으로 돌아서면 세 줄의 끈이 자루를 감싸고 뒷바퀴 두 겹의 자국이 마른 풀 옆으로 이어진다. 맑거나 흐린 날 7시부터 18시 전까지 가까이 가면 운전석 뒤 검은 뚜껑 위에 흰 연기가 풀어진다. 동작 줄이기를 켜면 연기는 보이지 않는다.
+
+Walk down past the mint roofs in **Manpo Riverside Village**. Across the road on the river side, four round headlights face down the verge. Three ropes follow the load and the twin rear tyres have left separate tracks in the dirt. Up close, watch a wisp rise behind the cab from 07:00 until 18:00 in dry weather. With reduced motion the lid stays clear.
+
+[목탄차의 사진과 추정한 부분 / Photographs and reconstruction](NORTH_PHOTOS.md#manpo-lorry)
+
 ### 해주려관 / Haeju Hotel
 
 **해주려관**을 검색하면 광장에서 건물을 바라본다. 지붕 글자 뒤로 한 층 높은 부분이 보인다. 유리 계단실에서부터 빗물관과 실외기를 따라 걷다 보면 낮은 차양과 세 현관이 나온다. 경사진 광장 쪽에서는 계단 왼쪽에 드러난 단이 오른쪽보다 많다. 광장에는 붉은 보도블록과 회색 차도가 교차한다. 검고 흰 경계석을 따라가면 자전거와 신문 게시대가 보인다. 저녁이면 광장에 가로등 네 개가 켜진다.
