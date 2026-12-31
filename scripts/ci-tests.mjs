@@ -366,6 +366,7 @@ const northPacks = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  [/^(?:public\/winter\/pipes\.js|public\/winter\/field\.js)$/, ['frost-pipes']],
   [/^(?:public\/winter\/fabric\.js|public\/app-ext\/snow-cover\.js)$/, ['frost-fabric']],
   [/^(?:public\/winter\/heated\.js|public\/winter\/field\.js)$/, ['frost-heated']],
   [/^(?:public\/winter\/inlets\.js|data\/shaders\/streamer-shaders\/road\.1\.1\.glsl)$/, ['frost-inlets']],
