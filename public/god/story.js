@@ -66,7 +66,7 @@ export function roll(s, day, J) {
     if (x.end || !J.k[x.k]) { delete st[u]; continue; } // 결말을 본 다음 날에는 자리를 비운다
     const prev = x.i, hit = x.i >= 0 && !!x.ok;
     if (x.i >= 0) x.g[x.i] = hit ? 1 : 0;
-    x.i++; x.d = day; x.ok = 0; delete x.far; delete x.t; delete x.w0;
+    x.i++; x.d = day; x.ok = 0; delete x.far; delete x.lp; delete x.t; delete x.w0;
     if (x.i >= J.k[x.k].s.length) {
       const c = x.g.reduce((a, b) => a + b, 0), all = x.g.length; x.end = c >= all ? J.k[x.k].pick?.low && x.c === 0 ? 2 : 3 : c ? 2 : 1; // 1 도움 없음, 2 조금, 3 다
       const a = s.std ||= []; a.push([u, x.k, day, x.end]); if (a.length > 40) a.shift();
