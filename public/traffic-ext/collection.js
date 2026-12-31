@@ -193,7 +193,7 @@ export function ontoTruck(b, t, slot) {
 }
 
 export function createCollection(T, scene, curb, recruit = hire, unseen) {
-  let truck, kit, rider, job, spawn, day, trip, retry = 0, dispatch = 0, check = 0;
+  let passenger, truck, kit, rider, job, spawn, day, trip, retry = 0, dispatch = 0, check = 0;
   const load = [], searching = new Map();
   function finish() {
     if (!job) return;
@@ -208,6 +208,7 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
     job = null;
   }
   function dispose() {
+    passenger?.leave();
     trip?.dispose(); trip = null; retry = 0;
     if (truck?.way === searching) truck.way = null;
     finish(); rider?.actor.dispose(); rider = null; kit?.dispose(); kit = truck = null; load.length = 0;
@@ -321,8 +322,61 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
     a.step(dt, speed);
     kit.draw(load, lift, carried);
   }
+  // The street route retains ownership of the truck and its cargo. A player
+  // takes the free left step and handles the stops until leaving the shift.
+  function reserve() {
+    if (passenger || trip || load.length === TRUCK_CAPACITY) return;
+    dispatch = check = 0;
+    let waiting = true, skip = 0, lift = 0;
+    const ticket = passenger = {
+      get valid() { return passenger === ticket; },
+      get motion() { return this.valid && rider && !job && truck?.spawnN === spawn ? truck.motion : null; },
+      get waiting() { return waiting; },
+      get transferring() { return !!trip; },
+      get loaded() { return load.length; },
+      depart() {
+        if (!this.motion || !waiting) return;
+        waiting = false; skip = 0;
+        truck.motion[2] = 0; truck.sig = 0;
+      },
+      stop() {
+        if (!this.motion || trip || load.length === TRUCK_CAPACITY || truck.cv) return;
+        waiting = true;
+        truck.motion[1] = 0; truck.motion[2] = .6; truck.sig = 3;
+      },
+      add(bag) {
+        if (!this.motion || !waiting || load.length >= TRUCK_CAPACITY || !curb.held.has(bag.id)) return false;
+        curb.release(bag, true); load.push(bag); lift = 1;
+        kit.draw(load, 0);
+        return true;
+      },
+      update(dt) {
+        const m = this.motion;
+        if (!m || trip) return;
+        // Keep the normal off-camera traffic recycler from moving this truck.
+        truck.way = searching;
+        if (lift > 0) { lift = Math.max(0, lift - dt); kit.draw(load, Math.sin(lift * Math.PI)); }
+        if (waiting) { m[1] = 0; m[2] = .6; truck.sig = 3; return; }
+        skip += Math.abs(m[1]) * dt;
+        if (skip >= 3 && load.length < TRUCK_CAPACITY && !truck.cv) {
+          for (const b of curb.available.values()) {
+            if (b.player || Math.abs(b.y - m[5]) > .8) continue;
+            const x = b.x - m[4], z = b.z - m[6], ahead = x * m[7] + z * m[8];
+            if (ahead <= .6 && ahead >= -5 && Math.hypot(x, z) <= 8) { this.stop(); break; }
+          }
+        }
+      },
+      leave() {
+        if (!this.valid) return;
+        if (this.motion && waiting) this.depart();
+        if (truck?.way === searching && load.length < TRUCK_CAPACITY) truck.way = null;
+        passenger = null;
+      }
+    };
+    return ticket;
+  }
   return {
-    dispose,
+    dispose, reserve,
     get state() { return job?.state ?? trip?.state; },
     get loaded() { return load.length; },
     update(tr, p, dt) {
@@ -334,6 +388,10 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
         kit.place(truck.motion);
         if (job) return work(dt, p);
         if (rider) onStep(rider, dt, 1);
+        if (passenger && !trip) {
+          passenger.update(dt);
+          if (passenger.waiting || load.length < TRUCK_CAPACITY) return;
+        }
         if (trip) {
           if (trip.step(p, dt)) { trip.dispose(); trip = null; retry = 1; }
           return;
@@ -352,18 +410,28 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
           return;
         }
       }
-      if (check > 0 || !curb.available.size) return;
+      if (check > 0 || (!passenger && !curb.available.size)) return;
       check = .3;
+      if (passenger && !truck) {
+        const local = tr.agents.filter(a => a.kind === 'garbage' && near(a) && !a.cv && !a.way &&
+          !a.edge.ys && !a.edge.bridge && Math.abs(a.motion[5] - p.y) < 3);
+        local.sort((a, b) => Math.hypot(a.motion[4] - p.x, a.motion[6] - p.z) -
+          Math.hypot(b.motion[4] - p.x, b.motion[6] - p.z));
+        if (local.length) { bind(local[0]); return; }
+      }
       const ownerBag = curb.available.get('player');
       const nearby = ownerBag && distance(p, ownerBag) < 69;
-      if (!truck && unseen && (!tr.regional || nearby) && dispatch <= 0) {
-        dispatch = nearby ? 3 : 8;
+      if (!truck && unseen && (!tr.regional || nearby || passenger) && dispatch <= 0) {
+        dispatch = passenger ? 1 : nearby ? 3 : 8;
         const ag = tr.agents.find(a => a.kind === 'garbage' && !a.off && !a.c0 && a.active && !a.cv &&
-          a !== tr.riding?.agent && Math.hypot(a.motion[4] - p.x, a.motion[6] - p.z) > (nearby ? 48 : 150) &&
-          unseen(a.motion[4], a.motion[6]));
-        const run = ag && approach(tr.graph, p, curb, unseen, tr.agents);
-        if (run && (!tr.regional || (run.bag.player && run.e.kr))) {
+          a !== tr.riding?.agent && Math.hypot(a.motion[4] - p.x, a.motion[6] - p.z) > (nearby || passenger ? 48 : 150) &&
+          (passenger || unseen(a.motion[4], a.motion[6])));
+        const run = ag && approach(tr.graph, p, curb, passenger ? () => true : unseen, tr.agents);
+        if (run && (!tr.regional || ((run.bag.player || passenger) && run.e.kr))) {
           const m = ag.motion;
+          // Reassignment can span hills. Do not ease from the previous road's
+          // elevation while the new driver is waiting at the boarding point.
+          if (passenger) m[5] = run.bag.y;
           ag.edge = ag._collectionEdge = run.e; ag.lane = 0; ag.lo = NaN; ag.nf = ag.nx = ag.hl = null;
           ag.turn = ag.pt = ag.sig = 0; m[0] = run.start; m[1] = 2; m[2] = 0; ag._gd = 30;
           return;
