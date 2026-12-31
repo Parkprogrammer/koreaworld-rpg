@@ -1343,6 +1343,16 @@ Search for **Sasumgol Branch School, Tokchon (approximate location)**. Cross the
 
 Two pupils play catch from 8 am to 4.30 pm in dry weather from spring through autumn. With reduced motion, one stands holding the ball. The site and hours are estimates. [Sources and estimates](NORTH_PHOTOS.md#sasumgol)
 
+### 창성각 앞골목 (위치 추정) / Changsonggak restaurant lane (approximate location)
+
+**창성각 앞골목 (위치 추정)**을 검색하면 창성읍 큰길 옆에 도착한다. 자전거를 지나 돌판을 따라가면 창성각 현관이다. 계단에 올라서면 현판 양옆에 옅은 꽃무늬가 보인다. 마당에서 돌아보면 가게 건너편 살림집에 빨래가 걸려 있다.
+
+봄부터 가을 사이 게임 시각 오전 8시부터 오후 5시 전까지는 줄무늬 차양 아래에서 판매원이 빵 쟁반을 들어 보인다. 눈이 오거나 폭풍이 불면 덧문을 닫는다. 동작 줄이기를 켜면 쟁반을 든 채 멈춘다. [자료와 추정한 범위](NORTH_PHOTOS.md#changsonggak)
+
+Search for **Changsonggak restaurant lane (approximate location)**. Pass the bicycle and follow the paving stones up to the steps. Look for pale flower panels on either side of the entrance. Turn towards the street to see laundry hanging across from the shop.
+
+From spring through autumn a vendor presents a tray of bread under a striped awning between 8 am and 5 pm in game time. The shutters close in snow or storms. Reduced motion holds the tray still. [Sources and estimates](NORTH_PHOTOS.md#changsonggak)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.

@@ -104,6 +104,8 @@ import { createScenery as descentView } from '../public/app-ext/north-pegae-desc
 import { createScenery as pegaeView } from '../public/app-ext/north-pegae-yard.js';
 import { sasum } from '../public/app-ext/north-world.js';
 import { createScenery as sasumView } from '../public/app-ext/north-sasum-lane.js';
+import { changsonggak } from '../public/app-ext/north-world.js';
+import { createScenery as courtView } from '../public/app-ext/north-changsonggak-lane.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -300,6 +302,7 @@ try{
   points.push([phungdok.x,phungdok.z],[phungdok.x-98,phungdok.z-111],[phungdok.x+72,phungdok.z+92]);
   points.push([pegae.x,pegae.z],[pegae.x+62,pegae.z-29],[pegae.x-799,pegae.z-76]);
   points.push([sasum.x,sasum.z],[sasum.x-39,sasum.z-57],[sasum.x+63,sasum.z+59]);
+  points.push([changsonggak.x,changsonggak.z],[changsonggak.x-38,changsonggak.z-73],[changsonggak.x+47,changsonggak.z+39]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -7402,6 +7405,83 @@ try{
     assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
     assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
     console.log('[PASS] Sasumgol bridge, terrace, ball and release',tris,'triangles',bytes,'bytes',count,'steps');
+  }
+  // Changsong. Enter from the high street, take the steps and
+  // approach the counter from the side of the lane.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='창성각 앞골목 (위치 추정)');
+    assert.equal(place?.en,'Changsonggak restaurant lane (approximate location)');
+    for(const j of [-640,-641])assert.match(n.walls(-312,j),/north-changsonggak-block\.js$/);
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X+155530.338722,Z+320026.077054)<.075);
+    assert.ok(Math.cos(Math.atan2(18.492065,-45.426378)+yaw)>.999);
+    const {x,z,angle}=changsonggak,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const view=courtView({T,scene,collider,sites:[changsonggak],terrain:n.terrain});
+    await view.ready;
+    const mesh=scene.getObjectByName('KP Changsong restaurant court');
+    const crew=scene.getObjectByName('KP bread counter');
+    const g=mesh.geometry,h=g.attributes.color,still=measure(mesh,true,false,true);
+    const moving=measure(crew,false,false,true);
+    const tris=still.tris+moving.tris,bytes=still.bytes+moving.bytes;
+    assert.ok(tris<48300&&bytes<1650000);
+    assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+    const pos={x:crew.position.x-3,z:crew.position.z+2};
+    function show(k,hour){
+      view.watch(()=>({k}),hour);view.frame(79,pos,hour);
+      return g.drawRange.count;
+    }
+    assert.equal(show('summer',12),g.index.count);
+    const colors=h.array.slice();
+    assert.ok(crew.visible&&crew.geometry.drawRange.start>0);
+    assert.ok(show('bare',12)<g.index.count);
+    assert.equal(crew.geometry.drawRange.start,0);
+    assert.equal(show('spring',11),g.index.count);
+    assert.notDeepEqual(h.array,colors);
+    assert.equal(show('autumn',13),g.index.count);
+    assert.notDeepEqual(h.array,colors);
+    show('summer',12);
+    assert.deepEqual(h.array,colors);
+    const find=key=>crew.skeleton.bones.find(b=>b.name===key);
+    const tray=find('tray'),hands=[find('hand-1'),find('hand1')];
+    const end=new T.Vector3(),tip=new T.Vector3();
+    let high=0,low=Infinity;
+    for(let i=0;i<=475;i++){
+      view.frame(i*20,pos,12);
+      const {x,y,z}=tray.position;
+      high=Math.max(high,y);low=Math.min(low,y);
+      for(const s of [-1,1]){
+        end.set(0,-.259,0).applyMatrix4(find('fore'+s).matrixWorld);
+        const hand=hands[(s+1)/2].position;
+        assert.ok(end.distanceTo(hand)<.00001);
+        assert.ok(tip.set(x+.249*s,y+.039,z-.036).distanceTo(hand)<.00001);
+      }
+    }
+    assert.ok(high>1.1&&low>.923&&low<.926);
+    let count=0;
+    function visit(a,b,m,n){
+      const steps=Math.ceil(Math.hypot(m-a,n-b)/.091);
+      let last;
+      for(let i=0;i<=steps;i++){
+        const [x,z]=at(a+(m-a)*i/steps,b+(n-b)*i/steps);
+        const y=Math.max(surfaceAt(x,z),view.surface.floor(x,z)??-Infinity);
+        assert.ok(!collider.push({x,z},.4,y+.47));
+        assert.ok(!i||Math.abs(last-y)<.19);
+        last=y;count++;
+      }
+    }
+    visit(10.214,63.612,.273,15.584);
+    for(const d of [-1.63,0,1.63]){
+      visit(8.18+d,65,8.18+d,33);
+      visit(8.18+d,33,d,20);
+      visit(d,20,d,11.28);
+      visit(-29.277,26+d,23.96,26+d);
+    }
+    visit(8.18,33,14.866,31.977);
+    view.dispose();view.dispose();
+    assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
+    assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+    console.log('[PASS] Changsonggak stairs, service and release',tris,'triangles',bytes,'bytes',count,'steps');
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.

@@ -1702,6 +1702,17 @@ The 2016 views show a single storey, pale plaster, four paired windows and an as
 
 The chosen footprint, about 16 by 8 m on a wooded slope, has no recorded use. Two Sentinel-2 scenes from 2026 help trace the shore and woods at 10 m resolution. The pin is an estimate. The divided roofs, brick piers and white rails on the neighbouring courtyard house borrow from photos of rural housing in Tokchon and Songchon. The stream bed, footbridge alignment, window trim, plantings, notice layout, play schedule and two generic figures are interpretations.
 
+<a id="changsonggak"></a>
+### 창성각 앞골목 / Changsonggak restaurant lane
+
+[창성각 정면](https://kancc.org/bbs/board.php?bo_table=news&wr_id=38454)에서 가운데가 들어간 현관, 청록색 기와, 흰 기둥과 난간, 금빛 글자와 붉은 판을 확인했다. 작은 글은 읽을 수 없어 줄로만 표시했다. [2012년 창성읍 전경](https://bannedthought.net/Korea-DPRK/PictorialKorea/2012/PK2012-11-OCR.pdf#page=6)에서 주변 살림집의 지붕색과 층수를, [2013년 현지 사진](https://michaelharrison.org.uk/wp-content/uploads/2021/07/Korea-Pictorial-2013-08.pdf#page=3)과 같은 해 6월의 창성군 보도 사진 묶음(Paperblog 559665)에서 병 뚜껑, 빵 모양과 흰 상의에 푸른 앞치마를 두른 차림을 참고했다.
+
+[창성읍](https://www.openstreetmap.org/node/3706915185)과 [영주천](https://www.openstreetmap.org/way/37181481)을 따라 2013년 보도에 실린 위성 사진과 2026년 5월 4일과 8월 27일 Sentinel-2의 10 m 영상(51TXE)을 대조해 하천과 시가지 방향을 살폈다. [식당으로 잡은 건물](https://www.openstreetmap.org/way/768677849), [상점](https://www.openstreetmap.org/way/768677859)과 [살림집](https://www.openstreetmap.org/way/768677860)은 윤곽만 확인했다. 세 곳의 용도와 높이, 벽의 꽃무늬, 보도, 화단과 빨래는 추정이다. 실내에 진열된 빵과 병을 참고해 야외 판매대와 가상의 판매원을 만들었다. 자리와 영업시간은 게임용 설정이다.
+
+The front view shows a recessed entrance, blue-green tiles, pale columns and railings, gold letters and a red plate. Only bands stand in for unreadable lines. The town panorama informed the roof colours and storey counts. The 2013 pictures show jar lids, loaves, white shirts and blue aprons.
+
+An overhead view published in 2013 and two 10 m Sentinel-2 scenes from May and August 2026 helped orient the settlement along the river. The three footprints have no recorded use. Their functions, heights, floral reliefs, paving, planting and laundry are estimates. Indoor displays inspired the outdoor counter. The vendor, stall location and opening hours are fictional.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
