@@ -730,6 +730,9 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         z0 = Mmin(z0, wz); z1 = Mmax(z1, wz);
       }
       const box = { pts, x0, x1, z0, z1, top: y + h * sy, base: y, kind: bounds === boxes[0] ? meta.files[i] : '' };
+      // The mechanical room belongs to its roof, a stepping stone to its
+      // stream bed. Neither is a wall through the storeys below it.
+      if (i === 1 || i === 38) box.low = y - 1.7;
       if (i === 11) box.hydrant = Math.round(x*4) + ',' + Math.round(z*4);
       // A fence stops people and cars (push) but not the arm of a street lamp above it (hits, which knows no height): as a rail, with bx and rt.
       if (i === 10) { box.bx = 0; box.rt = y - 1; }

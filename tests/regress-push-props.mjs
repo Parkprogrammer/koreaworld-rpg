@@ -60,6 +60,7 @@ const streetRows = [[7, 0, 0, 0, 1.57, 0.97], [8, 72.6, 0, -9.7, -1.98], [9, 109
 // A parcel locker and a post box stand where rooftops.js keeps one (it draws the share of them that Seoul really has).
 const bakeRows = [[23, 90.5, 0.5, 24.7, 2.62], [27, 50, 0.5, 10.3, 3.14], [15, 0, 0, 60, 0], [28, -20, 0, -60, 0], [29, 0, 0, -60, 0], [30, 20, 0, -60, 0], ...streetRows], tileOf = r => Math.floor(r[1] / 1e3) + '_' + Math.floor(r[3] / 1e3);
 for (const [i,slot] of [15,69,148,148,148,148].entries()) bakeRows.push([slot,121+i*3,0,60,0]);
+bakeRows.push([names.indexOf('roof-hvac-tower'), 100, 20, 96, .37]);
 const warnings = [];
 let props, pending;
 try {
@@ -97,6 +98,14 @@ try {
   assert.equal(coll.push({ x: 0, z: 0 }, .3, .5), null, 'gantry lane must stay open');
   assert.ok(coll.push({ x: .1, z: 10.2 }, .3, .5), 'gantry leg blocks movement');
   const origin = new THREE.Vector3(), matrix = new THREE.Matrix4();
+  const plant = scene.getObjectByName('roof-hvac-tower');
+  assert.ok(plant.count > 0 && plant.visible);
+  plant.getMatrixAt(0, matrix);
+  origin.set(-.825, 0, 0).applyMatrix4(matrix);
+  assert.equal(coll.push(origin, .35, .5), null, 'no machinery wall on a lower floor');
+  assert.equal(coll.hits(origin, .35), false, 'no street footprint for rooftop machinery');
+  assert.equal(coll.footingAt(origin, 20, 25), 23.6, 'mechanical room roof');
+  assert.ok(coll.push(origin, .35, 20.5), 'the room stops someone on the roof');
   guardrail.getMatrixAt(0, matrix);
   origin.set(.1, 0, 0).applyMatrix4(matrix);
   assert.ok(coll.push({ x: origin.x, z: origin.z }, .3, .5), 'guardrail blocks movement');

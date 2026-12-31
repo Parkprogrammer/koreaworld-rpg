@@ -150,11 +150,6 @@ console.log('Walk, jump, fall, stand and step down on ordinary solids passed');
 // panel or backrest can still push the walker away from a false landing.
 const catalog = JSON.parse(readFileSync(new URL('../public/data/rooftop-props-meta.json', import.meta.url)));
 coll.streetTops = streetTops;
-const plant = {...prop(23.6), base:20, kind:'roof-hvac-tower'};
-coll.propObstacles = [plant];
-start(0);
-assert.equal(coll.push(P, .35, .5), null, 'no machinery wall on a lower floor');
-assert.ok(coll.push(P, .35, 20.5), 'the room stops someone on the roof');
 let landings = 0;
 for (const [slot, boxes] of Object.entries(catalog.obstacles)) {
   const model = catalog.files[slot];
