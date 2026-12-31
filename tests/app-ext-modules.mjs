@@ -2242,7 +2242,7 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./snow-tracks.js']);
     assert.match(rd(f), /import\('\.\/snow-tracks\.js'\)/);
   } else if (f === 'public/app-ext/snow-tracks.js') {
-    assert.deepEqual(imps, []);
+    assert.deepEqual(imps, ['../winter/field.js']);
   } else if (f === 'public/app-ext/flight-feel.js') {
     // The AI assist view of the suit, fetched the first time somebody looks through its eyes.
     assert.deepEqual(imps, ['./suit-view.js']);
