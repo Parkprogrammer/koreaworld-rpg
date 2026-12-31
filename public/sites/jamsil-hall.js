@@ -79,6 +79,8 @@ export function buildHall(kit, entry) {
     b.box(97.25, landing, z, 5.5, 2.17, .1, { ...concrete, tile: 1.85 });
   }
   b.box(97.36, landing+2.15, 7.45, 5.72, .075, 3.22, { ...concrete, skip: '' });
+  b.box(100.08, landing+2.15, 7.45, .16, .96, 3.28, { ...concrete, skip: '' });
+  board(100.21, landing+2.26, 7.45, 0, -1.36, high);
   b.box(98.36, landing+2.08, 7.45, .15, .08, 1.86, { ...glow, skip: '' });
   // Horizontal spandrels behind the exterior columns and vertical window
   // mullions let daylight through the openings between successive levels.
@@ -133,7 +135,7 @@ export function buildHall(kit, entry) {
     if (dx) {
       // Meet both jambs of the hood at the end of the stairs.
       for (const w of [-1,1]) b.box(72.74, f.top, f.z + w*1.555, 1.08, 2.18, .085, concrete);
-      b.box(72.74, f.top+2.14, f.z, 1.08, .48, 3.15, { ...concrete, skip: '' });
+      b.box(72.74, f.top+2.14, f.z, 1.11, .48, 3.15, { ...concrete, skip: '' });
     }
     // The stair soffit follows the two slopes and the level rest exactly.
     const breaks = [0, .5 - .8/f.len, .5 + .8/f.len, 1];
