@@ -89,15 +89,6 @@ assert.ok(home && curb.take(home));
 curb.release(home, true);
 g.hour = 23.7; tick();
 assert.ok(!curb.available.has(home.id));
-// No stop and no hazards for a worker who cannot take the bag.
-giveUp('no people', null, true);
-const parked = { ...curb, available: new Map([[b.id, b]]) };
-const off = createCollection(THREE, scene, parked, hire);
-const moving = { ...ag, motion: [25, 2, 0, 0, b.x + 3, 0, b.z + 2, 0, 1], sig: 0 };
-assert.ok(nextBag(parked, moving.motion));
-off.update({ agents: [moving] }, p, .05);
-assert.deepEqual([off.state, moving.motion[1], moving.motion[2], moving.sig], [undefined, 2, 0, 0]);
-off.dispose();
 g.hour = 12; tick();
 assert.equal(scene.children.length, 0);
 night.dispose();
@@ -184,3 +175,24 @@ assert.equal(ag.way, null);
 assert.equal(extra.length, 0);
 assert.ok(!scene.getObjectByName('curbside-loader'));
 console.log('[PASS] interrupted NPC transfer releases the intake and leaves the replacement driver alone');
+
+// Switching off people lasts until the next visit. Do this after the
+// full round trip. First prove the same approach would stop for a bag.
+const parked = { ...curb, available: new Map([[b.id, b]]) };
+const moving = { active: true, slot: 2, kind: 'garbage', edge: { c: 3, L: 60 }, spawnN: 1, sig: 0,
+  motion: [25, 2, 0, 0, b.x + 3, 0, b.z + 2, 0, 1] };
+assert.ok(nextBag(parked, moving.motion));
+const off = createCollection(THREE, scene, parked, hire);
+const drive = () => off.update({ agents: [moving] }, p, .05);
+drive();
+assert.deepEqual([off.state, moving.motion[1], moving.motion[2], moving.sig], ['wait', 0, .6, 3]);
+giveUp('no people', null, true);
+drive();
+await Promise.resolve();
+assert.deepEqual([off.state, moving.motion[2], moving.sig], [undefined, 0, 0]);
+assert.ok(!scene.getObjectByName('curbside-loader'));
+moving.motion[1] = 2;
+for (let i = 0; i < 10; i++) drive();
+assert.deepEqual([off.state, moving.motion[1], moving.motion[2], moving.sig], [undefined, 2, 0, 0]);
+off.dispose();
+console.log('[PASS] A disabled crew clears the stop and hazards, including during recruitment');
