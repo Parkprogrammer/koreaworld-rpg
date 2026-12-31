@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { REGIONS } from '../public/journey/regional-pass/relay/directory.js';
 import { orderPack, packProgress, recommend, serviceRecord } from '../public/journey/regional-pass/relay/dispatch.js';
 import { validate } from '../public/journey/regional-pass/relay/packs.js';
+import { rounds } from '../public/journey/regional-pass/relay/rounds.js';
 import { openDesk } from '../public/journey/regional-pass/relay/sheet.js';
 
 // Compare complete, paginated province listings against the bounded selector.
@@ -33,7 +34,9 @@ for (const region of REGIONS) {
 // completed routes. Seven fresh deliveries leave one on the second page.
 const province = REGIONS.find(r=>r.count>12);
 const file = new URL('../public/journey/regional-pass/relay/packs/'+province.id+'.json',import.meta.url);
-const pack = JSON.parse(readFileSync(file,'utf8'));
+const single = JSON.parse(readFileSync(file,'utf8'));
+// The province page lists the two-pickup rounds after the single deliveries.
+const pack = [...single,...rounds(province,single)];
 const controls = [];
 function el(tag,text) {
   const item = { tag, text, value:'', replaceChildren(){}, setAttribute(k,v){ this[k]=v; } };
@@ -97,7 +100,7 @@ click('‹ Delivery routes');
 assert.ok(controls.some(c=>c.text.startsWith('Delivered 2 / '+pack.length)));
 click('Unfinished only');
 assert.ok(!visible().includes(first));
-mail = national;
+mail = [...national,...pack.slice(single.length).map(r=>r.id)];
 click('Unfinished only');
 assert.ok(controls.some(c=>c.text.startsWith('Delivered '+pack.length+' / '+pack.length)));
 assert.equal(visible().length,6);

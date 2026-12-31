@@ -42,8 +42,13 @@ assert.ok(c.rows.every(r => r.badge === '⬜' && r.got === 0)); assert.equal(c.t
 assert.equal(c.rows.find(r => r.key === 'pass').goal, 5);
 // 추천: 후보 중 가장 가까운 것(30 m 옆 두류공원 사진 명소)
 assert.equal(c.next.key, 'photo'); assert.equal(c.next.label, '두류공원'); assert.ok(c.next.d < 31);
-const cands = cd.achieveCands(dx + 30, dz);
-assert.deepEqual(new Set(cands.map(k => k.key)), new Set(['city', 'food', 'photo', 'view', 'rail', 'pass', 'market', 'tour']), 'festivals only when one is on');
+// The festivals follow the calendar, so take a day without any and a day with one, whatever today is.
+const { FEST_DATA } = await import('../public/journey/festival-data.js');
+const { createFestivalCore } = await import('../public/journey/festival-core.js');
+const calendar = createFestivalCore(FEST_DATA, toXZ), dayWhen = on => { for (let k = 0, t = Date.UTC(2026, 0, 1, 3); k < 366; k++, t += 864e5) if (!!calendar.activeList(t).length === on) return t; };
+const kinds = now => new Set(cd.achieveCands(dx + 30, dz, now).map(k => k.key)), rest = ['city', 'food', 'photo', 'view', 'rail', 'pass', 'market', 'tour'];
+assert.deepEqual(kinds(dayWhen(false)), new Set(rest), 'no festival when none is on');
+assert.deepEqual(kinds(dayWhen(true)), new Set([...rest, 'fest']), 'a festival when one is on');
 assert.ok(c.desc.includes('💡 다음 추천: 📸 <span>두류공원</span> 30m'));
 // 단추: 지도 표시, 가기
 c.btns[0][1](); assert.equal(mapApi.dest.label, '두류공원'); assert.equal(toasts.at(-1), '🧭 두류공원 30m, 지도에 표시');
@@ -67,8 +72,6 @@ let row = cd.achieveCard(0, 0).rows.find(r => r.key === 'market'); assert.equal(
 assert.equal(toasts.slice(nT).filter(t => t.startsWith('🧺')).length, 1, 'market toast unchanged (once a day)');
 assert.ok(JSON.parse(mem.get('koreaCityStamps')).mktv[m.name]);
 // 축제 구경: 기간 중 400 m 안
-const { FEST_DATA } = await import('../public/journey/festival-data.js');
-const { createFestivalCore } = await import('../public/journey/festival-core.js');
 const fc = createFestivalCore(FEST_DATA, toXZ), f = fc.fests[0];
 let fd = Date.UTC(2026, 0, 1, 3); while (!fc.active(f, fd)) fd += 864e5;
 cd.checkFest(f.x + 390, f.z, fd);
