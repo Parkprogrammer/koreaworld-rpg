@@ -78,6 +78,22 @@ const td = new TextDecoder();
 
 const walls=new URL('north-homes.js',import.meta.url).href;
 const shops=new URL('north-fronts.js',import.meta.url).href;
+// Approach cells from scripts/north/street-walls.mjs.
+const courtWallCells=new Set([
+  -6751148,-6677421,-5972247,-5407127,-5398935,-4932630,-4603973,-4579391,-4563012,-4538447,-4497927,-4497926,
+  -4489736,-4481104,-4472913,-4472912,-4472911,-4464718,-4464714,-4448329,-4399188,-4317741,-4309826,-4301634,
+  -4293435,-4285244,-4277059,-4277052,-4252162,-4243970,-4047065,-3825925,-3654168,-3645976,-3637783,-3449238,
+  -3367884,-3334505,-3334504,-2941104,-2941103,-2752890,-2744699,-2728943,-2687148,-2605939,-2548578,-2442090,
+  -1975829,-1770996,-1163372,-1089714,-1048738,-377379,-369547,-369187,-361356,-361355,146933,744253,
+  769193,843405,1195372,1269093,1276954,1285146,1465684,1473876,1531265,1547318,1547319,1547320,
+  1555510,1555511,1555512,1645560,1768978,1768979,1981470,2227210,2227211,2235402,2243593,3774730,
+  3782920,3782922,3791111,3791112,4168614,4176807,4176808,4176809,4176810,4184999,4185000,4610938,
+  4701014,4709204,4709205,4717396,4725588,4733780,5397298,6789638,6797831,6814138,7231939,7551292,
+  7551337,7567720,7617133,7755812,7788745,8009718,8042487,8042488,8115943,8165381,8181779,8189961,
+  8198153,8222739,8312906,8345542,8533733,8575071,8583263,8607811,8616039,8755154,8763341,8763342,
+  8763348,8771541,8788048,8951733,9435049,9500573,9500574,9500577,9508765,9508766,10205138,10213330
+]);
+
 const tanchonHomes=new URL('./north-tanchon.js',import.meta.url).href;
 const pohangHomes=new URL('./north-pohang.js',import.meta.url).href;
 const haejuHotel=new URL('./north-haeju-hotel.js',import.meta.url).href;
@@ -2005,6 +2021,55 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   // The three station parks span 360 m along the railway. Keep their
   // trunks in the walking collider until the farthest one is out of reach.
   let square,squareJob;
+  // The centre can sit just beyond the current cell. Test a small
+  // window across the seam, once per 32 m step, before requesting art.
+  let courtWalls,wallTicket,wallAgain=0,wallX,wallZ,nearWallRun=false;
+  function releaseStreetWalls(){
+    wallTicket?.abort();
+    wallTicket=null;
+    courtWalls?.dispose();
+    courtWalls=null;
+  }
+  function wallsNearby(i,j){
+    for(let a=floor((i-6)/8);a<=floor((i+6)/8);a++)
+      for(let b=floor((j-6)/8);b<=floor((j+6)/8);b++)
+        if(courtWallCells.has(a*8192+b))return true;
+    return false;
+  }
+  function frontWalls(pos,collider){
+    if(!scene||!loadHeritage||signal.aborted||!collider?.addExtra)return;
+    const i=floor(pos.x/32),j=floor(pos.z/32);
+    if(i!==wallX||j!==wallZ){
+      wallX=i;wallZ=j;nearWallRun=wallsNearby(i,j);
+      if(!nearWallRun)releaseStreetWalls();
+    }
+    if(!nearWallRun)return;
+    if(courtWalls)return courtWalls.update(pos,collider);
+    if(wallTicket){
+      wallTicket.at={pos,collider};
+      return;
+    }
+    const T=globalThis.__game?.THREE;
+    if(!T||Date.now()<wallAgain)return;
+    const job=wallTicket=new AbortController();
+    job.at={pos,collider};
+    Promise.all([loadHeritage('north-court-walls.js'),file('street-walls',job.signal)])
+      .then(([m,buf])=>{
+        if(job!==wallTicket||job.signal.aborted||signal.aborted)return;
+        const a=job.at;
+        courtWalls=m.boundaryWalls({T,scene,buf,blocked});
+        courtWalls.update(a.pos,a.collider);
+      }).catch(e=>{
+        if(job!==wallTicket||job.signal.aborted)return;
+        job.abort();
+        courtWalls?.dispose();
+        courtWalls=null;
+        wallAgain=Date.now()+15000;
+        console.warn('KP walls',e);
+      }).finally(()=>{if(job===wallTicket)wallTicket=null;});
+  }
+
+
   function releaseSquare(){
     squareJob?.abort();
     squareJob=null;
@@ -2787,6 +2852,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       vehicles?.dispose();
       regional?.dispose();
       plaza?.clear();
+      releaseStreetWalls();
       gliders?.clear();
       rollers?.clear();
       fair?.clear();
@@ -3155,6 +3221,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       garden?.watch(pos,light,collider);
       corner?.watch(pos,light,collider);
       fishMarket?.watch(pos,light,collider);
+      frontWalls(pos,collider);
       for(const person of anglers)person?.watch(pos,light,collider);
       if(tackle.bytes && (pos.x-walkway.x)**2+(pos.z-walkway.z)**2>500**2)tackle.bytes=null;
       for (const d of districts.values()) d.city?.update(pos, loaded, treeSeason, seasonTint, light);
