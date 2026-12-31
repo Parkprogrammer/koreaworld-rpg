@@ -501,6 +501,13 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
   }
   const api = {
     fitCamera, setRailBores,
+    // The active height hook reports the pavement, even below a mountain.
+    // Use the actual bore here, including the first metres below the portal.
+    coveredAt(x,y,z) {
+      if (!inT) return false;
+      const h=segY(inT.G,x,z);
+      return h!=null && abs(y-h)<1.1 && (inT.t!==8 || streamer.terrainHeightAt?.(x,z)>h+3.3);
+    },
     portals: L, ramps, tunnels, tolls, gantries: gants, get junctions() { return GJ; }, rampY, hook, hideProps, get inside() { return inT; }, detail,
     update(dt, P) {
       // 지형은 자료 도착과 순간이동 직후에도 갱신한다. 소품과 표지판은 기존 주기 유지.
