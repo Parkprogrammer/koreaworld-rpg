@@ -58,15 +58,22 @@ export function makeKit({ THREE, scene, place }) {
     hour: () => G().clockH?.() ?? 12,
     kst: () => new Date(gameNow() + 9 * 36e5),
     onFoot: () => { const { st, traffic, interact } = G(); return st.mode === 'walk' && !st.metro && !st.seat && !st.home?.active && !traffic?.riding && !interact?.inside; },
-    /** takes won from the purse. false: not enough, nothing taken */
-    async pay(won, valid) {
+    /** False means nothing taken. An optional decline handler gets
+     * the shortfall, or null if payment itself was unavailable. */
+    async pay(won, valid, decline) {
       if (visit.signal.aborted) return false;
       const current = visitor(K);
       const q = await G().ensureQuests?.().catch(() => null);
-      if (!current() || !q?.addWon) return false;
-      const balance = q.stats?.()?.won ?? 0;
-      // A boarding check can park a rental. Only run it for a payable fare.
-      return balance >= won && (!valid || valid()) && q.addWon(-won) !== false;
+      if (!current()) return false;
+      const balance = q?.addWon && q.stats?.()?.won;
+      if (Number.isFinite(balance) && Number.isFinite(won) && won >= 0) {
+        if (balance < won) { decline?.(won - balance); return false; }
+        // A boarding check can park a rental. Only run it for a payable fare.
+        if (valid && !valid()) return false;
+        if (q.addWon(-won) !== false) return true;
+      }
+      decline?.(null);
+      return false;
     },
     async reward(xp, won = 0) {
       const current = visitor(K);

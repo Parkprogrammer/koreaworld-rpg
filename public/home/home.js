@@ -781,7 +781,7 @@ export function homeGeometry(THREE, ITEMS, mat) {
       B('cabW', -3.25, 0, -0.6, 1.85, H - 0.06, 0.58, '#eeebe5', 0.006); for (let i = 1; i < 3; i++) B('black', -4.17 + i * 0.617, 0.05, -0.305, 0.004, H - 0.16, 0.004, '#666', 0); block(A, -0.9, -2.3, -0.3);
       for (const x of [-3.59, -3.51, -2.91, -2.84]) B('chrome', x, 0.83, -0.295, 0.014, 0.48, 0.022, '#f3ead8', 0);
       curtainAt(-3.25, S - 0.12, 0.7, 2.22, '#d7d0c4'); curtainAt(-2.15, S - 0.12, 0.7, 2.22, '#d7d0c4');
-      spots.push({ id: 'bed', x: -1.55, z: 1.25, r: 0.5, icon: '🛏️', acts: ['sleep', 'nap'], lie: { x: -2.35, z: 1.25, yaw: PI / 2, h: 0.62 } }, { id: 'wardrobe', x: -3.2, z: 0.05, r: 0.35, icon: '👔', acts: ['dress'] });
+      spots.push({ id: 'bed', x: -1.55, z: 1.25, r: 0.68, icon: '🛏️', acts: ['sleep', 'nap'], lie: { x: -2.35, z: 1.25, yaw: PI / 2, h: 0.62 } }, { id: 'wardrobe', x: -3.2, z: 0.05, r: 0.35, icon: '👔', acts: ['dress'] });
       lamp(-2.6, H - 0.2, 1.1, '#fff7ee', 2.4);
       // 작은방: 싱글 침대(머리 북쪽), 책상(북쪽 벽), 책장
       const rx = (M + Bx) / 2, deskX = Bx - 1.15; // 문 앞 회전 공간과 침대까지 이어지는 통로를 비운다.
@@ -906,6 +906,28 @@ export function homeReadingAt({ seat, lie, x, z }) {
   if (!lie) return { x, z, yaw: 0 };
   const side = sign(x - lie.x);
   return { x: lie.x + side * .38, z, yaw: side * PI / 2, h: lie.h };
+}
+
+// 원룸의 매트리스 가장자리는 TV와 독서에도 쓰지만 유일한 잠자리다.
+// 처음 앉을 때와 이후 자리를 옮길 때 같은 목록을 쓴다.
+export function homeFamilySeats(built) {
+  return built.spots.filter(sp => sp.seat && !sp.lie).sort((a, b) => /^sofa/.test(b.id) - /^sofa/.test(a.id));
+}
+
+// 선택 직전에 누르던 방향은 손을 뗄 때까지 그 활동에서만 무시한다.
+// 가구 후보는 다음 검색까지 남으므로 집과 하던 일이 여전히 같은지도 확인한다.
+export function homeControls(G, current) {
+  const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
+  const moving = mv => MOVE.some(q => G.keys.has(q)) || !!(mv && (abs(mv[0]) > 0.3 || abs(mv[1]) > 0.3));
+  return {
+    moving,
+    picked(a) { if (a && !a.lock && moving(G.mobile?.axes?.())) a.waitRelease = true; },
+    interrupts(a, move) {
+      if (a.waitRelease && !move) a.waitRelease = false;
+      return move && !a.lock && !a.waitRelease;
+    },
+    valid(c, a = null) { return current() === c && c.act === a; },
+  };
 }
 
 export async function createHome(G) {
@@ -1159,6 +1181,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   const upB = D.createElement('button'); upB.id = 'hm-up'; upB.textContent = T.up; action.append(upB, bar);
   upB.addEventListener('click', e => { e.stopPropagation(); if (cur?.act) endAct(false); });
   let menuActs = null;
+  const input = homeControls(G, () => menuActs ? null : cur);
   menu.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     e.stopPropagation();
@@ -1195,12 +1218,17 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   }
   // 집과 하던 일은 그 몸의 것이다. 몸이 바뀌면 문밖으로 나와, 다음 몸이 남의 집에 남거나 요리 값과 욕구를 대신 받지 않게 한다
   addEventListener('koop:body', () => { if (cur) exit(true); });
+  // Capture runs before the chat input can consume its own numbers and Escape.
+  const editing = el => el?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el?.tagName);
   addEventListener('keydown', e => {
-    if (!cur || !menuActs) return;
+    if (!cur || !menuActs || e.defaultPrevented || e.repeat || e.isComposing || e.keyCode === 229 ||
+        e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || editing(e.target) || editing(D.activeElement) ||
+        getComputedStyle(menu).visibility === 'hidden') return;
     const n = +e.key; if (n >= 1 && n <= menuActs.length) { e.preventDefault(); e.stopImmediatePropagation(); pickAct(n - 1); }
     else if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeMenu(); }
   }, true);
   function openMenu(sp) {
+    stopAuto();
     menuActs = sp.acts.map(k => [k, sp]);
     menu.innerHTML = menuActs.map(([k], i) => { const a = T.acts[k]; return `<button data-i=${i}><span>${a[0]}</span>${a[1]}<small>${i + 1}</small></button>`; }).join('');
     const cancel = D.createElement('button'); cancel.dataset.cancel = ''; cancel.textContent = '취소';
@@ -1208,7 +1236,10 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     ind.el.classList.add('choosing'); menu.classList.add('on'); D.exitPointerLock?.();
   }
   function closeMenu() { menuActs = null; menu.classList.remove('on'); ind.el.classList.remove('choosing'); }
-  function pickAct(i) { const m = menuActs?.[i]; closeMenu(); if (m) doAct(m[0], m[1]); }
+  function pickAct(i) {
+    const m = menuActs?.[i]; closeMenu();
+    if (m) doAct(m[0], m[1]);
+  }
 
   // 효과음: 물(샤워), 지글지글(요리), 문 (WebAudio, 소리 파일 0)
   let snd = null;
@@ -1291,7 +1322,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     D.body.classList.add('hm-in'); drawUi();
     D.getElementById('mini')?.setAttribute('aria-label', tr('위치와 이동 정보'));
     setTimeout(() => { if (cur?.built !== built) return; (globalThis.__koopSfx?.cue?.('home_door', .5, undefined, undefined, { own: true }) || tone([[660, 0, 0.12, 'sine'], [880, 0.1, 0.16, 'sine']])); G.toast?.(visit ? fill(tr('{n}님 집에 놀러 왔어요'), { n: visit.name }) : fill(D.body.classList.contains('mb-touch') && T.welcome2T || T.welcome2, { f: pl.fl, k: tr(T.kinds[pl.type]) })); }, 150);
-    G.ui?.addBusy && !api._busy && (api._busy = 1, G.ui.addBusy(() => !!menuActs));
+    G.ui?.addBusy && !api._busy && (api._busy = 1, G.ui.addBusy(() => !!menuActs, ind.el));
     void opts; return true;
   }
   function envMap() { // 방 안을 비추는 반사광(환경맵): 지금 조명으로 한 번 굽는다
@@ -1371,11 +1402,11 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     const NPC0 = typeof G.npc === 'function' ? G.npc() : G.npc;
     /* 가족 시민(family.js): 거리 일과와 같은 일과에서 지금 집에 있는 사람만. 이름, 나이, 성별도 거리의 그 사람과 같다 */
     const FC = F.famCitizens(me, NPC0?.citizens || [], { rest: NPC0?.rest });
-    const seats = c.built.spots.filter(sp => sp.seat).sort((a, b) => (/^sofa/.test(b.id) - /^sofa/.test(a.id)));
+    c.familySeats = homeFamilySeats(c.built);
     const NPC = typeof G.npc === 'function' ? G.npc() : G.npc; if (!NPC?.ready) return; // 거리 시민이 아직 없으면 가족도 없다
     FC.forEach(fc => {
       if (!F.famHomeAt(fc, h)) return;
-      const sp = seats.shift(); if (!sp) return;
+      const sp = c.familySeats[c.fam.length]; if (!sp) return;
       const m = { k: fc.fam.k, l: fc.fam.l, name: fc.displayName };
       const q = { npc: fc, guestScene: c.scene, inside: 'home', id: fc.uuid, x: 0, y: 0, z: 0, yaw: 0, mode: 'sit', p: random() };
       const f = { m, q, c: fc, x: sp.seat.x, z: sp.seat.z, yaw: sp.seat.yaw, seat: sp, mode: 'sit', wait: 8 + random() * 20, t: -1e9 };
@@ -1412,7 +1443,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   }
   function stepFamily(dt) {
     const c = cur; if (!c?.fam?.length) return;
-    const seats = c.built.spots.filter(sp => sp.seat), kitchen = c.built.spots.filter(sp => /^(fridge|sink|stove)/.test(sp.id));
+    const seats = c.familySeats, kitchen = c.built.spots.filter(sp => /^(fridge|sink|stove)/.test(sp.id));
     for (const f of c.fam) {
       if (f.q.held) { if (f.mode === 'walk') { f.mode = 'stand'; f.goal = null; f.wait = 2; } poseFamily(f); continue; } // hit, or on the floor: npc/room-reacts.js
       if (f.mode === 'walk') {
@@ -1487,8 +1518,10 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   const floorY = (x, z) => { for (const [a, b, c2, d, y] of cur.built.floors) if (x >= a && x <= c2 && z >= b && z <= d) return y; return 0; };
 
   // 활동: 앉기, 눕기, 서서 하기. 움직이면 일어난다(잠과 샤워는 끝날 때까지)
-  const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
   // quiet: 일정 따라가기가 시키는 일. 자세와 화면만 보이고 욕구, 돈, 시계, 알림은 건드리지 않는다. 다음 일이 올 때까지 이어진다
+  // Translate the whole action. English uses different verb forms for
+  // starting and stopping the same chore.
+  const stopLabel = label => tr(fill(T.stop, { a: label }));
   function doAct(k, sp, quiet) {
     const c = cur, a = T.acts[k]; if (!c) return;
     if (c.act?.book) endAct(false);
@@ -1497,8 +1530,12 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       if (/sit|lie/.test(pose) && friends().some(f => (f.sit || f.lie != null) && hypot(f.x - at.x, f.z - at.z) < .4)) { G.toast?.(tr('다른 사람이 쓰고 있는 자리예요')); return; }
       if (quiet) { dur = 0; opt2 = { fx: opt2.fx === 'sleep' ? null : opt2.fx, steam: opt2.steam }; }
       c.act = { k, pose, at, t: 0, t0: performance.now(), dur, lock: opt2.lock, done: opt2.done, fx: opt2.fx, steam: opt2.steam, label: a[1] }; if (dur) bar.classList.add('on');
+      // Single-action furniture never opens the menu. Capture the approach
+      // here so both direct taps and menu choices wait for release.
+      if (!quiet) input.picked(c.act);
+      if (k === 'read') c.act.book = true; // 자리를 잡은 뒤에만 people/player.js에 책을 요청한다
       const mobile = D.body.classList.contains('mb-touch');
-      upB.textContent = mobile && dur ? fill(tr(T.stop), { a: tr(a[1]) }) : T.up;
+      upB.textContent = mobile && dur ? stopLabel(a[1]) : T.up;
       upB.classList.toggle('on', !quiet && (mobile || pose !== 'stand' || !!opt2.lock));
       // 카메라: 화면을 보는 일은 어깨 뒤에서, 눕기는 위에서, 나머지는 얼굴이 보이게 비스듬히 앞에서
       const behind = /^(tv|console|pc|game|cook|dishes|wash|air|art|watch|run)$/.test(k);
@@ -1526,7 +1563,6 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       case 'nap': startPose('lie', lie, 5, { done: () => { apply('nap', a[0] + ' ' + a[1]); finish(T.done.nap); } }); return;
       case 'read':
         startPose(seat || lie ? 'sit' : 'stand', homeReadingAt(sp), 6, { fx: 'read', done: () => { apply('read', a[0] + ' ' + a[1]); finish(T.done.read); } });
-        c.act.book = true; // 책을 든 손과 책은 people/player.js가 보여 준다
         return;
       case 'cook': {
         const cost = LU.cookCost; startPose('stand', sp.at, 6, { lock: 1, fx: 'cook', steam: sp.steam, done: async () => { const q = await G.ensureQuests?.().catch(() => null); if (q?.addWon && q.addWon(-cost) === false) return G.toast?.(LU.t.noMoney); apply('cook', a[0] + ' ' + a[1]); c.meal = true; serveMeal(); for (const f of c.fam || []) if (f.mode !== 'walk') f.wait = min(f.wait, 0.5 + random()); /* 밥 다 됐다 부르면 바로 온다 */ finish(fill(T.done.cook, { p: cost.toLocaleString() })); } });
@@ -1549,7 +1585,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   // 일정 따라가기(npc-life.js)가 집 안 일을 시킨다: 그 자리까지 방을 걸어가서 한다. 못 가면 false
   const homeUses = () => new Set(cur ? [...cur.built.spots.flatMap(sp => sp.acts), ...(cur.cat ? ['pet'] : [])] : []);
   async function settle(k) {
-    const c = cur; if (!c) return false;
+    const c = cur; if (!c || menuActs) return false;
     c.auto = null;
     const spots = k === 'pet' ? c.cat ? [{ id: 'cat', x: c.cat.x, z: c.cat.z, r: 0.8 }] : [] : c.built.spots.filter(sp => sp.acts.includes(k) && !(c.fam || []).some(f => f.seat === sp || f.goal?.sp === sp));
     const sp = spots.find(q => q.id === 'bed') || spots[floor(random() * spots.length)]; if (!sp) return false;
@@ -1603,12 +1639,14 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     const c = cur; if (!c) { st.seat = null; return false; }
     if (st.mode !== 'walk') { exit(true); return false; }
     if (c.px != null && hypot(st.pos.x - c.px, st.pos.z - c.pz) > 12) { exit(true, true); return false; } // 폰 순간이동, 택시 등으로 집 밖에 옮겨졌다
+    // A held stick or key must not walk us away from the chosen furniture.
+    if (menuActs) { G.velVec?.set(0, 0, 0); return true; }
     dt = min(dt || 1 / 60, 0.25); c.t += dt;
-    const k = G.keys, mv = G.mobile?.axes?.(), moving = MOVE.some(q => k.has(q)) || !!(mv && (abs(mv[0]) > 0.3 || abs(mv[1]) > 0.3));
+    const k = G.keys, mv = G.mobile?.axes?.(), moving = input.moving(mv);
     if (moving) stopAuto();
     if (c.act) {
       const a = c.act;
-      if (moving && !a.lock) { endAct(false); }
+      if (input.interrupts(a, moving)) { endAct(false); }
       else {
         // 프레임이 잠깐 멈춰도 활동을 건너뛰지 않게 한 번에 0.25초까지만.
         const now = performance.now(); a.t += min(0.25, (now - a.t0) / 1000); a.t0 = now;
@@ -1621,7 +1659,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       }
     }
     const f = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0), sd = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
-    const mob = G.mobile?.axes?.() || null; let fx = f, fs = sd; if (mob && (abs(mob[0]) > 0.1 || abs(mob[1]) > 0.1)) { fs = mob[0]; fx = -mob[1]; }
+    let fx = f, fs = sd; if (mv && (abs(mv[0]) > 0.1 || abs(mv[1]) > 0.1)) { fs = mv[0]; fx = -mv[1]; }
     const sp = k.has('ShiftLeft') || k.has('ShiftRight') ? 3.4 : 1.9;
     G.velVec?.set(0, 0, 0);
     if (c.auto) stepAuto(c, dt);
@@ -1716,16 +1754,17 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   // E 키 후보: 집 안에서는 가구, 밖에서는 집 건물 앞 '들어가기'
   function near(out) {
     const c = cur; if (!c || menuActs) return;
-    if (c.act) { out.push({ kind: 'home', d: 0, r: 1, icon: '⏹️', label: fill(T.stop, { a: tr(c.act.label) }), run: () => endAct(false) }); return; }
+    const a = c.act;
+    if (a) { out.push({ kind: 'home', d: 0, r: 1, icon: '⏹️', label: stopLabel(a.label), run: () => input.valid(c, a) && endAct(false) }); return; }
     let best = null, bd = 9;
     for (const sp of c.built.spots) { if (sp.seat && (c.fam || []).some(f => f.seat === sp || f.goal?.sp === sp)) continue; /* 가족이 앉은 자리 */ const d = hypot(c.lx - sp.x, c.lz - sp.z); if (d < sp.r && d < bd) { bd = d; best = sp; } }
     for (const f of c.fam || []) { const d = hypot(c.lx - f.x, c.lz - f.z); if (d < 0.95 && d < bd) { bd = d; best = { id: 'fam', fam: f, r: 0.95 }; } }
-    if (best?.fam) { const f = best.fam; out.push({ kind: 'home', d: bd, r: 0.95, icon: '👪', label: fill(tr(T.famTalk), { l: `${tr(f.m.l)} ${tr(f.m.name || '')}`.trim() }), run: () => talkFamily(f) }); return; }
+    if (best?.fam) { const f = best.fam; out.push({ kind: 'home', d: bd, r: 0.95, icon: '👪', label: fill(tr(T.famTalk), { l: `${tr(f.m.l)} ${tr(f.m.name || '')}`.trim() }), run: () => input.valid(c) && talkFamily(f) }); return; }
     if (c.cat) { const d = hypot(c.lx - c.cat.x, c.lz - c.cat.z); if (d < 0.8 && d < bd) { bd = d; best = { id: 'cat', x: c.cat.x, z: c.cat.z, r: 0.8, icon: '🐈', acts: ['pet'] }; } }
     if (!best) return;
     const sp = best, acts = sp.acts.filter(k => k !== 'eatHome' || c.meal || !sp.acts.includes('sit'));
     const label = acts.length === 1 ? T.acts[acts[0]][1] : fill(T.many, { s: tr(T.spot[sp.id.replace(/\d+$/, '')] || ''), n: acts.length });
-    out.push({ kind: 'home', d: bd, r: sp.r, icon: acts.length === 1 ? T.acts[acts[0]][0] : sp.icon, label, run: () => (acts.length === 1 ? doAct(acts[0], sp) : openMenu({ ...sp, acts })) });
+    out.push({ kind: 'home', d: bd, r: sp.r, icon: acts.length === 1 ? T.acts[acts[0]][0] : sp.icon, label, run: () => input.valid(c) && (acts.length === 1 ? doAct(acts[0], sp) : openMenu({ ...sp, acts })) });
   }
   function exit(silent, keepPos) {
     const c = cur; if (!c) return; stopAuto(); if (c.act) { const a = c.act; c.act = null; if (a.fx === 'sleep') { fade.classList.remove('on'); fade.textContent = ''; } }

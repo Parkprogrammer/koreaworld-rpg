@@ -836,6 +836,10 @@ The lifted corners on some rectangular hipped roofs and the timber below them fo
 
 Look up from the street in Hamhung, Chongjin or Nampo. Some apartment blocks have long balconies, others two short stacks. Look for the canopy above the top storey, the shadow under each slab and the partitions between windows. The worn parapets, planter boxes and folded cloth draw on [street photographs](NORTH_PHOTOS.md#concrete-balconies). The arrangement on each block and the household details are inferred.
 
+개성이나 청진의 5층에서 11층 사이 아파트를 볕 드는 쪽에서 올려다보면 [작은 태양광판](NORTH_PHOTOS.md#window-solar)이 보이기도 한다. 짧은 발코니 옆 창턱이나 긴 발코니 난간에 비스듬히 걸려 있다. 어느 집에 달렸는지는 추정이다.
+
+In Kaesong or Chongjin, look up at the sunny side of an apartment block with five to eleven storeys. Some [small solar panels](NORTH_PHOTOS.md#window-solar) project from sills beside the balconies. Others hang from the parapet of a long gallery. Individual placements are estimates.
+
 북한 건물을 그리는 모듈은 해당 구역의 건물을 처음 그릴 때 불러온다. 한 지붕의 용마루와 처마 높이는 근경과 중경에서 같다. 마당이 파인 집은 실제 외곽선을 따라 지붕을 나눈다. 경사진 지붕은 충돌면도 경사를 적용한다. 지표 고도는 기본 40 m 격자에 맞췄고 주요 지역에는 더 조밀한 격자를 쓴다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 추정이다.
 
 The building module loads with the first KP building job. Ridge and eave heights match across near and middle distance. Roof planes follow re-entrant corners around courtyards. The collision surface follows the roof slope. Elevation uses a 40 m base grid and a finer grid in selected areas. Railings, eaves, stone steps, bridge members and lighting are estimates.
@@ -1262,6 +1266,16 @@ On dry summer and autumn days grain dries on four mats. Three workers tend the s
 Search for **Jongju Youth Gymnasium**. Seven vertical banks of windows face the willows. Climb eight steps to see the plaque and the frames around the entrance doors. The portable net to the right hangs a little lower in the middle. A spare racket sticks out of a bag on the bench.
 
 Two residents play badminton from 7 am to 6.30 pm outside winter. Rain, snow and storms interrupt the game. Reduced motion holds the players and shuttle still. The game and the court in front of the gym are fictional. [Map and photographs](NORTH_PHOTOS.md#jongju)
+
+### 창광음식점거리 / Changgwang Restaurant Street
+
+**창광음식점거리**를 검색하면 고려호텔 앞 서쪽 보도에서 출발한다. 승리식당과 약산식당의 돌출 글자 아래로 꽃무늬 띠가 이어진다. 녹색 작은 타일 벽에는 흰 팔각창, 유리문 곁에는 차림표와 세로 간판이 있다. 길 건너에서 보면 뒤편 아파트가 다섯 곳에서 거리 쪽으로 돌출해 있다.
+
+비나 눈, 폭풍이 없는 날 오전 8시부터 오후 6시까지 매대에서 빙수를 건네고 겨울에는 차를 내는 장면을 볼 수 있다. 오후 6시부터 다음 날 오전 6시까지는 식당 조명이 켜진다. 식당의 위치와 영업시간, 두 사람의 모습은 게임용으로 추정했다. [지도와 사진](NORTH_PHOTOS.md#changgwang-row)
+
+Search for **Changgwang Restaurant Street** to start on the west pavement across from the Koryo Hotel. A floral band runs below the raised lettering of Sungri and Yaksan. Look for white octagonal windows on green tiles and the vertical sign by the menu. From the other side of the avenue you can see five projecting bays in the flats above.
+
+On dry days from 8 am to 6 pm a vendor serves shaved ice, switching to tea for winter. The restaurant lights come on at 6 pm and go out at 6 am. The individual premises, hours and people are estimates for the game. [Map and photographs](NORTH_PHOTOS.md#changgwang-row)
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
 

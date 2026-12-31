@@ -1601,6 +1601,38 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-moorings.js', './north-jongju-stone.js']);
   } else if (f === 'public/app-ext/north-jongju-drains.js') {
     assert.deepEqual(imps, ['./north-moorings.js', './north-jongju-stone.js']);
+  } else if (f === 'public/app-ext/north-changgwang-block.js') {
+    assert.deepEqual(imps, ['./north-fronts.js', './north-rajin-masonry.js', './north-changgwang-plan.js', './north-changgwang-walls.js']);
+  } else if (f === 'public/app-ext/north-changgwang-plan.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-changgwang-walls.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-changgwang-yard.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-park-kit.js', './north-changgwang-art.js', './north-changgwang-balconies.js', './north-changgwang-shops.js', './north-changgwang-paving.js', './north-changgwang-trees.js', './north-changgwang-curb.js', './north-changgwang-stall.js', './north-changgwang-service.js', './north-changgwang-spill.js', './north-changgwang-hall.js']);
+  } else if (f === 'public/app-ext/north-changgwang-art.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js']);
+  } else if (f === 'public/app-ext/north-changgwang-balconies.js') {
+    assert.deepEqual(imps, ['./north-changgwang-plan.js', './north-changgwang-art.js']);
+  } else if (f === 'public/app-ext/north-changgwang-shops.js') {
+    assert.deepEqual(imps, ['./north-changgwang-art.js', './north-changgwang-plan.js']);
+  } else if (f === 'public/app-ext/north-changgwang-letters.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-changgwang-hall.js') {
+    assert.deepEqual(imps, ['./north-changgwang-art.js', './north-changgwang-shops.js', './north-changgwang-letters.js']);
+  } else if (f === 'public/app-ext/north-changgwang-paving.js') {
+    assert.deepEqual(imps, ['./north-changgwang-art.js']);
+  } else if (f === 'public/app-ext/north-changgwang-trees.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-kimchaek-kit.js', './north-changgwang-art.js']);
+  } else if (f === 'public/app-ext/north-changgwang-curb.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-changgwang-art.js']);
+  } else if (f === 'public/app-ext/north-changgwang-dress.js') {
+    assert.deepEqual(imps, ['./north-arm-poses.js', './north-kimchaek-kit.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-changgwang-service.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-park-kit.js', './north-arm-poses.js', './north-kimchaek-kit.js', './north-changgwang-art.js', './north-changgwang-stall.js', './north-changgwang-dress.js']);
+  } else if (f === 'public/app-ext/north-changgwang-stall.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-changgwang-art.js']);
+  } else if (f === 'public/app-ext/north-changgwang-spill.js') {
+    assert.deepEqual(imps, ['./north-changgwang-art.js']);
   } else if (f === 'public/app-ext/north-apple-picker.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-arm-poses.js', './north-pedestrian.js']);
   } else if (f === 'public/app-ext/north-musan-centre.js') {

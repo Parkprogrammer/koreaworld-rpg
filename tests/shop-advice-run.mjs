@@ -28,7 +28,7 @@ const toasts = [], wallet = { stats: () => ({ won: 1e5 }), addWon() {} };
 let gu = '마포구';
 let worker = null;
 let wxNow = { mode: 'clear' };
-const openPanel = (sido = null, keys = new Set(), scene = new THREE.Scene(), {root, coll} = {}) => createCityInteract({ THREE, st, keys, coll, camera: new THREE.PerspectiveCamera(), scene, velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [], regional: !!sido }), streamer: { root, nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
+const openPanel = (sido = null, keys = new Set(), scene = new THREE.Scene(), {root, coll} = {}) => createCityInteract({ THREE, st, keys, coll, camera: new THREE.PerspectiveCamera(), scene, velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], toXZ: () => [1e6, 1e6], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [], regional: !!sido }), streamer: { root, nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
 const keys = new Set(), scene0 = new THREE.Scene(), ci = await openPanel(null, keys, scene0);
 const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
 // A paid row selects an item. Only the footer button commits the purchase.
@@ -340,6 +340,44 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     st.pos.x = 0; worker = priorWorker;
   }
   const { recentSpend } = await import('../public/lib/spend-log.js');
+  // Approach a real chair with A still down (the phone stick sets the
+  // same key). A second E before the next offer must not stand us up.
+  {
+    await ci.run(c);
+    const tick = () => { st.seat(1 / 30); ci.update(1 / 30); };
+    for (let i = 0; i < 30; ++i) tick();
+    keys.add('KeyA');
+    for (let i = 0; i < 75 && ci.current?.kind !== 'seat'; ++i) tick();
+    const chair = ci.current;
+    assert.equal(chair?.kind, 'seat');
+    ci.use();
+    st.seat(1 / 30);
+    assert.equal(st.seat.netPose()?.sit, chair.seatHeight, 'carried movement keeps the chair');
+    ci.use();
+    assert.ok(st.seat.netPose(), 'retry before the first seated scan');
+    for (let i = 0; i < 7; ++i) tick();
+    assert.equal(ci.current?.label, J.t.seatOrder);
+    ci.use();
+    assert.ok(ci.open, 'the next offer opens the menu');
+    ci.close(); ci.update(.2);
+    keys.clear(); st.seat(1 / 30);
+    assert.ok(st.seat.netPose(), 'releasing the stick keeps the chair');
+    keys.add('KeyA'); st.seat(1 / 30);
+    assert.equal(st.seat.netPose(), null, 'pressing the same direction again stands up');
+    assert.equal(ci.current, null, 'no stale ordering prompt after standing');
+    ci.run(chair); st.seat(1 / 30);
+    assert.ok(st.seat.netPose());
+    keys.add('ArrowUp'); st.seat(1 / 30);
+    assert.equal(st.seat.netPose(), null, 'another direction works while A is still held');
+    keys.clear();
+    ci.run(chair); tick();
+    const original = worker;
+    worker = { life: { n: { uuid: 'next-visitor', age: 30 } } };
+    ci.use();
+    assert.ok(!ci.open && !st.seat.netPose(), 'a different visitor cannot open the prior order');
+    worker = original;
+    ci.exitRoom();
+  }
   for (const counter of [false, true]) {
     await ci.run(c);
     assert.ok(ci.inside);
