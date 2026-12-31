@@ -108,6 +108,18 @@ Figure 3-9 on page 122 of the 2014 Korea Institute for Industrial Economics and 
 
 OpenStreetMap contributors supply the road and building references. Contains modified Copernicus Sentinel data (2024, 2025, 2026). The 10 m images S2A_51SYD_20241026_0_L2A, S2B_51SYD_20250429_0_L2A, S2B_51SYD_20261001_0_L2A and S2A_51SYD_20261008_1_L2A help distinguish open ground from surrounding blocks. No image pixels are included.
 
+<a id="rural-verges"></a>
+
+### 논밭 옆 표주와 코스모스 / Roadside markers and cosmos
+
+[함흥에서 부전군으로 올라가는 길](https://theramblingwombat.com/2020/09/07/a-drive-through-pujon-county-north-korea-part-a/)의 사진에서 길과 밭 사이 흰 표주의 검은 띠, 성천강 쪽에 핀 꽃, 가로수 사이의 빈 곳을 살폈다. 함흥에서 돌아오며 찍은 [논과 꽃길](https://www.flickr.com/photos/toonsarah/49069692788/), [흰 꽃과 봉오리](https://www.flickr.com/photos/toonsarah/49069697673/), [분홍 꽃과 잎](https://www.flickr.com/photos/toonsarah/49069697003/)을 보고 꽃잎 끝의 갈라짐, 황색 꽃술과 가늘게 갈라진 잎을 만들었다. [도로변 코스모스에 대한 여행 기록](https://koryogroup.com/blog/a-pyongyang-home-companion-no-2-exploring-the-cosmos)도 참고했다.
+
+지도의 도로와 농경지 피복 자료를 함께 보고 놓을 자리를 골랐다. 표주의 크기와 간격, 꽃철, 마른 풀과 강아지풀이 섞인 모습은 추정했다. 같은 재료를 다른 지방의 들길에도 적용했다. 사진에서 모든 위치를 확인한 것은 아니다.
+
+Photographs on the drive from Hamhung towards Pujon show black bands on white roadside markers, clusters of pink and white cosmos and gaps along the Songchon River. The three photographs on the return trip show the scale of a patch against a field, the buds, divided leaves and notched petals. The model uses original geometry and colours.
+
+The road centre lines and cropland cover guide the placement. The size and spacing of markers, flowering season, seed heads and use of this pattern along other provincial roads are estimates. No individual marker or flower is a surveyed point.
+
 <a id="gyenam"></a>
 #### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
 
@@ -626,6 +638,18 @@ Walkable paving replaces short sections of the [side road](https://www.openstree
 센티넬 2호의 2025년 9월 21일과 2026년 5월 14일 자연색 영상에서 회관 안에 중심이 드는 10m 화소 12개는 사적관 안의 22개보다 대체로 어두웠다. 나무와 그림자가 섞이므로 두 지붕의 명암 차이만 참고했다. 재료는 확인할 수 없다.
 
 On 21 September 2025 and 14 May 2026 the median of the 12 Sentinel-2 natural colour pixels centred on the hall footprint was darker than that of the 22 centred on the museum. At 10 m resolution trees and shadows mix with the roofs. Only relative brightness guided the design. The images cannot confirm the materials. Tile 51SYD, Level 2A. Contains modified Copernicus Sentinel data (2025 and 2026).
+
+<a id="windbreaks"></a>
+
+### 들길과 밭둑의 줄나무 / Trees beside lanes and fields
+
+[함흥에서 나오는 길](https://www.flickr.com/photos/toonsarah/49070217471/)의 논 뒤에는 키가 크고 폭이 좁은 나무가 한데 모여 있다. [함흥으로 가는 길](https://www.flickr.com/photos/toonsarah/49070428982/)에서는 밭 너머 낮은 나무의 꼭대기가 들쭉날쭉하다. [고성 고개 남쪽의 밭](https://www.flickr.com/photos/zaruka/4964914651/), [길 가장자리](https://www.flickr.com/photos/zaruka/4965525842/), [마을 앞 들판](https://www.flickr.com/photos/zaruka/4965532498/)을 함께 보고 긴 줄 사이로 경작지가 열리는 모습을 참고했다. 길가 밑동의 흰칠은 [정평 일대 사진](https://www.flickr.com/photos/zaruka/9479448470/)에서 본 처리를 응용했다.
+
+[평안남도](https://www.openstreetmap.org/way/1454947916), [강원도](https://www.openstreetmap.org/way/1548734877), [황해남도](https://www.openstreetmap.org/way/1416523656), [함경북도](https://www.openstreetmap.org/way/548711545) 등의 줄 위치는 OpenStreetMap 기여자의 자료다. 사진은 이 네 지점을 촬영한 기록이 아니다. 줄마다 실제 그루 수, 수종, 흰칠 여부를 알 수 없어 간격과 색을 추정했다. 방풍 효과를 계산하지 않는다.
+
+The two Hamhung views show both tall compact crowns and a lower, uneven line beyond the crops. The southern pass views show gaps between stands, white roadside posts and long views across the fields. A roadside view near Jongphyong informed the short band of limewash. The models use new bark, twigs and leaf shapes drawn in code. The game includes no photo pixels.
+
+Of 194 source ways in the final set, four specify deciduous foliage, three specify broad leaves and the rest have neither tag. The mix of shapes, branch heights, seasons and roadside treatment is an interpretation. A mapped line records neither individual trees nor their present condition. See the [source and licence notes](NORTH.md).
 
 <a id="farm-homes"></a>
 ### 청산리 살림집 / Chongsan-ri Farm Homes

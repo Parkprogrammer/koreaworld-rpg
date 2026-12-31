@@ -88,6 +88,28 @@ import { ChunkCollider, sampleTri, pointInPoly } from '../../src/streamer.js';
 const read = path => readFileSync(new URL('../../public/' + path, import.meta.url));
 // Check every content-addressed shard, including the ones outside the demo cities.
 const inflate = name => inflateRawSync(read('north/'+name+'.bin'));
+// The header is followed by one 16 byte root per sampled point. Check
+// the gate on both sides of every tile boundary, including diagonals.
+{
+  const buf=inflate('windbreaks');
+  assert.equal(buf.toString('ascii',0,4),'KTR1');
+  assert.equal(buf.length,4+2340*16);
+  const keys=new Set(),roots=new Set();
+  const source=read('app-ext/north-world.js').toString();
+  const gate=source.match(/const beltCells=new Set\(\[([^\]]+)\]\)/);
+  assert.ok(gate);
+  for(let i=4;i<buf.length;i+=16){
+    const x=buf.readInt32LE(i)*.1,z=buf.readInt32LE(i+8)*.1;
+    const k=x+','+z;
+    assert.ok(!roots.has(k));
+    roots.add(k);
+    assert.ok(Math.hypot(buf.readInt8(i+14),buf.readInt8(i+15))<125);
+    for(let u=Math.floor((x-246)/2000);u<=Math.floor((x+246)/2000);u++)
+      for(let v=Math.floor((z-246)/2000);v<=Math.floor((z+246)/2000);v++)keys.add(u*1024+v);
+  }
+  assert.deepEqual(new Set(gate[1].match(/-?\d+/g).map(Number)),keys);
+  assert.ok(!keys.has(Math.floor(-107900/2000)*1024+Math.floor(-161100/2000)));
+}
 const atlas = JSON.parse(inflate('atlas'));
 const all = new Set(), active = new Set(), layers = ['t','r','rw','m'];
 // During a rebuild, exercise the game's decoders on every macro against
@@ -865,6 +887,7 @@ globalThis.createImageBitmap=async blob=>{
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 let pendingCorn;
 let pendingFilm;
+let pendingEdge;
 let skiSigns=0,hotelSigns=0;
 let sinuijuSigns=0;
 let rajinSigns=0;
@@ -879,6 +902,7 @@ const local = await loadNorth({ toXZ:xy, scene, land, sampleTri,
     if(name==='north-skaters.js')return import('../../public/app-ext/north-skaters.js');
     if(name==='north-plaza.js')return import('../../public/app-ext/north-plaza.js');
     if(name==='north-chongjin-walk.js')return import('../../public/app-ext/north-chongjin-walk.js');
+    if(name==='north-field-edges.js')return new Promise(resolve=>{pendingEdge=resolve;});
     if(name==='north-inpungwon.js')return import('../../public/app-ext/north-inpungwon.js');
     if(name==='north-jangchonwon.js')return import('../../public/app-ext/north-jangchonwon.js');
     if(name==='north-cycles.js')return import('../../public/app-ext/north-cycles.js');
@@ -892,8 +916,11 @@ const local = await loadNorth({ toXZ:xy, scene, land, sampleTri,
     if(name==='north-grain-yards.js')return import('../../public/app-ext/north-grain-yards.js');
     if(name==='north-trains.js')return import('../../public/app-ext/north-trains.js');
     if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
-    const {paintHeritage,animateRides,createFountains,postWind,createScenery}=await import('../../public/app-ext/'+name);
-    return {animateRides,createFountains,postWind,createScenery,paintHeritage(g,cell,lamps,art) {
+    // Count painted panels without dropping the factories used on approach.
+    const part=await import('../../public/app-ext/'+name);
+    const {paintHeritage}=part;
+    if(!paintHeritage)return part;
+    return {...part,paintHeritage(g,cell,lamps,art) {
       const painted=paintHeritage(g,cell,lamps,art);
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
@@ -6519,6 +6546,66 @@ assert.ok(!fleet.children.some(m=>m.visible));
   assert(!near());
   delete collider.byChunk;
 }
+// A real field road north of Hamhung. The model must not attach
+// from a late import once the camera is in Pyongyang or airborne.
+{
+  const x=46258,z=-270254,key='92,-541',game=globalThis.__game;
+  const before={...game};
+  const lane={c:3,w:7,pts:[[x-115,z],[x+115,z]]};
+  const near=new Map([[key,{lod:'near',rs:[lane]}]]);
+  const posts=()=>scene.getObjectByName('KP field markers');
+  const bloom=()=>scene.getObjectByName('KP roadside cosmos');
+  let ready=false,crop=11;
+  const live=new Set();
+  const fieldCollider={...collider,roadReady:()=>ready,kindAt:()=>0,hits:()=>false,
+    addExtra(rows){for(const b of rows)live.add(b);},
+    removeExtra(rows){for(const b of rows)assert.ok(live.delete(b));},
+  };
+  const view=(a,b,loaded=near,k='autumn',y=39.2)=>{
+    local.update({x:a,z:b,y},loaded,fieldCollider,()=>({k}));
+  };
+  try{
+    Object.assign(game,{coverAt:()=>crop,heightAt:()=>39.2,weather:{mode:'clear'},mobile:{}});
+    view(x,z);
+    assert.ok(!pendingEdge);
+    ready=true;crop=3;
+    view(x-18,z);
+    crop=11;view(x,z,new Map());
+    view(x+18,z,near,'summer',105);
+    view(x,z,new Map([[key,{lod:'far',rs:[lane]}]]));
+    assert.ok(!pendingEdge);
+    view(x-18,z);
+    assert.equal(typeof pendingEdge,'function');
+    const module=await import('../../public/app-ext/north-field-edges.js');
+    pendingEdge(module);pendingEdge=null;
+    await new Promise(resolve=>setImmediate(resolve));
+    view(...xy(39.02,125.75));
+    assert.ok(!posts()&&!bloom()&&!live.size);
+    view(x,z);
+    assert.ok(posts()?.count>=8&&posts().count===live.size);
+    assert.ok(bloom().count>18);
+    game.mobile.lowSpecActive=true;
+    view(x-18,z);
+    assert.ok(bloom().count>0&&bloom().count<=18);
+    view(x,z,near,'bare');
+    assert.ok(!bloom().visible&&live.size===posts().count);
+    game.weather.mode='snow';
+    view(x-18,z);
+    assert.ok(!bloom().visible);
+    view(x,z,new Map());
+    assert.ok(!bloom()&&!posts()&&!live.size);
+    game.weather.mode='clear';
+    view(x+18,z);
+    assert.ok(live.size&&!pendingEdge);
+    view(x,z,near,'summer',86);
+    assert.ok(!posts()&&!bloom()&&!live.size);
+  }finally{
+    for(const attr of ['coverAt','heightAt','weather','mobile']){
+      if(attr in before)game[attr]=before[attr];else delete game[attr];
+    }
+  }
+}
+
 // Interrupt the approach, then verify open bays and the daily
 // routine twice before leaving the two streets.
 {
