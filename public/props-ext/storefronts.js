@@ -39,6 +39,7 @@ export const DISTRICTS = [
   { files: ['dongseongno-north', 'dongseongno-middle', 'dongseongno-south'], box: [142540, 143115, 187690, 188705], tiles: [285, 286, 375, 377] }, // Dongseongno, Daegu: scripts/dongseongno/README.md
   { files: ['ingye-nahye'], box: [4770, 5140, 33435, 33750], tiles: [9, 10, 66, 67] }, // 나혜석거리
   { place: 'eunhaeng', files: ['eunhaeng-skyroad'], box: [39520, 39890, 137180, 137575], tiles: [79, 79, 274, 275] }, // eunhaeng, Daejeon
+  { place: 'gungdong', files: ['gungdong-rodeo'], box: [32790, 32990, 133580, 133710], tiles: [65, 65, 267, 267] }, // Gung-dong, Daejeon
   { place: 'dunsan', files: ['dunsan-timeworld'], box: [35000, 35390, 134535, 134930], tiles: [70, 70, 269, 269] }, // dunsan, Daejeon
 ];
 // A local module may cover just one lane. Do not reserve the entire surrounding
