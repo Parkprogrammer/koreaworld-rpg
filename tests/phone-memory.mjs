@@ -116,9 +116,15 @@ assert.match(lean('webgl/WebGLShadowMap.js'), /new WebGLRenderTarget\( _shadowMa
   setFlagsFromString('--expose_gc'); const gc = runInNewContext('gc');
   const { roadWorker, manifest } = await import('../scripts/lib/seoul-road-worker.mjs'), { haloRoadSegs } = await import('../src/streamer.js');
   const haloRoads = haloRoadSegs(manifest.mapRoads); assert.ok(haloRoads.length > 5e4, 'no road pieces to test with');
-  const build = await roadWorker({ haloRoads }), held = () => { gc(); gc(); return process.memoryUsage().heapUsed / 2 ** 20; };
+  // The default worker keeps only bridge approaches. The Naksan tile
+  // (4,-3) has streets but no such bridge. Exercise all four streets.
+  let fitted = 0;
+  const build = await roadWorker({ haloRoads, observePavement(road, ranges, ht, pass) { if (pass === 1) fitted++; } });
+  fitted = 0; // Skip the empty bridge warm-up in roadWorker.
+  const held = () => { gc(); gc(); return process.memoryUsage().heapUsed / 2 ** 20; };
   const before = held();
-  for (const [x, z] of [[2, 1], [2, -1], [4, -3], [8, 5]]) assert.ok(build(x, z)?.road, 'a street tile');
+  for (const [x, z] of [[2, 1], [2, -1], [4, -3], [8, 5]]) assert.ok((await build(x, z))?.road?.idx.length, 'a street tile ' + x + ',' + z);
+  assert.equal(fitted, 4, 'all four pavement passes');
   const more = held() - before;
   assert.ok(more < 9, `a builder holds ${more.toFixed(1)} MB more after four tiles`);
   console.log(`city builder ok, ${more.toFixed(1)} MB after four tiles`);
