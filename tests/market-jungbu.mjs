@@ -82,10 +82,14 @@ for (const [n, f] of [['bc1', bc1], ['etc1', etc1]]) { const o = un[n](f(img, w,
     market = create({ ...K, THREE, scene, G: () => game, ground: () => floor, show: m => (scene.add(m), m), drop: m => m.removeFromParent() });
     market.step(.41);
     // One stretch is rebuilt per step. Stop as soon as the new batch is on screen.
+    const heights = () => {
+      const ys = market.mesh.geometry.attributes.position;
+      return Array.from({ length: ys.count }, (_, i) => ys.getY(i) * market.mesh.scale.y + market.mesh.position.y);
+    };
     const rebuild = old => {
       for (let i = 0; i <= market.parts.length && market.mesh?.geometry === old; i++) market.step(.41);
       assert.ok(market.mesh && market.mesh.geometry !== old);
-      return market.mesh.geometry.attributes.position.getY(0) * market.mesh.scale.y;
+      return heights();
     };
     const y = rebuild();
     const before = market.mesh.geometry, signs = market.stalls.filter(q => q.signs?.length && Math.hypot(q.x - 1973, q.z - 100) < 78);
@@ -98,10 +102,15 @@ for (const [n, f] of [['bc1', bc1], ['etc1', etc1]]) { const o = un[n](f(img, w,
     market.step(.41);
     assert.ok(signs.every(q => q.y === floor), 're-hang nearby signs without waiting for the visitor to walk away');
     assert.ok(market.men.list.length && market.men.list.every(q => q.floor === floor));
-    assert.ok(Math.abs(rebuild(before) - y - 1.5) < .001);
+    const shifted = (points, by) => points.length === y.length && points.every((h, i) => Math.abs(h - y[i] - by) < .001);
+    assert.ok(shifted(heights(), 1.5), 'carry the old batch with a uniform rise while the new one loads');
+    assert.ok(shifted(rebuild(before), 1.5));
     const after = market.mesh.geometry;
     market.step(.41);
     assert.equal(market.mesh.geometry, after);
+    // A flat fallback can be much lower than the street. Check all packed heights, including the high signs.
+    floor += 18; market.step(.41); market.step(.41);
+    assert.ok(shifted(rebuild(after), 19.5), 'no Int16 wrap after a large terrain correction');
   } finally {
     market?.dispose();
     if (worker === undefined) delete globalThis.Worker; else globalThis.Worker = worker;
