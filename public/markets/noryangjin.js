@@ -21,10 +21,29 @@ export function create(K) {
   const folk = createPeople(K, F, V), meal = createMeal(K, F, V, folk);
   const edge = ground(72, 40);
   let dead = false, paying = false, slow = 0, lots = false, sale = null, lot = null, place = '', deal = null, bet = null, called = -1, hum = 0, told = false;
-  const clock = () => Date.now() / 1000, menu = (...a) => G().interact?.show?.(...a), money = n => L('{n}원', { n: won(n) });
+  const clock = () => Date.now() / 1000, money = n => L('{n}원', { n: won(n) });
 
+  function menu(title, hint, rows) {
+    const current = visitor(K);
+    return G().interact?.show?.(title, hint, rows.map(([label, price, run]) =>
+      [label, price, () => { if (!dead && current() && K.onFoot()) return run(); }]));
+  }
   // ---- choosing a fish and asking for a better price
   const stallAt = p => { if (p.y > M.C1 || p.y < .6) return null; let best = null, d = 2.3; for (const s of M.STALLS) { const a = abs(p.x - s.x), b = (p.z - s.z) * (s.yaw ? -1 : 1); if (a > 1.5 || b < -.3 || b > 2) continue; const e = a + b * .5; if (e < d) { d = e; best = s; } } return best; };
+  // A second search can land on the roof, since the hall is already solid.
+  // Restore the sales floor once, only at the requested live fish counter.
+  let lastTrip;
+  function arrive(p) {
+    const st = G().st, trip = st.tpFrom;
+    if (trip === lastTrip) return;
+    lastTrip = trip;
+    if (trip?.[3] !== 'search' || !K.onFoot() || performance.now() - trip[2] > 15000 ||
+        !(hypot(st.pos.x - trip[4], st.pos.z - trip[5]) < .7) || M.placeAt(p.x, M.F1, p.z) !== 'hall' ||
+        stallAt({ ...p, y: M.F1 })?.trade !== 'live') return;
+    const y = Math.max(base + M.F1, G().heightAt(st.pos.x, st.pos.z));
+    if (!Number.isFinite(y) || y >= base + M.C1) return;
+    st.pos.y = y; st.vy = 0; p.y = y - base;
+  }
   function look(s) {
     const who = folk.seller(s), list = M.offer(s, K.kst());
     folk.busy(who, 'serve'); folk.say(who, '어서 오세요! 뭐 찾으세요?');
@@ -40,7 +59,7 @@ export function create(K) {
     ]);
   }
   async function buy(s, o, price, gift) {
-    const ok = visitor(K), valid = () => !dead && ok() && stallAt(here()) !== null;
+    const ok = visitor(K), valid = () => !dead && ok() && K.onFoot() && stallAt(here()) === s;
     if (paying) return; if (K.kept.bag) { K.say('손에 든 생선부터 2층에서 먹고 오세요'); return; }
     paying = true; let paid = false; try { paid = await K.pay(price, valid); } finally { paying = false; }
     if (!paid) { if (valid()) K.say('돈이 모자라요. {n}원이 필요해요', { n: won(price) }); return; }
@@ -50,17 +69,51 @@ export function create(K) {
   }
 
   // ---- the auction: a guess of the price while a lot is called
+  const atBoard = (p, session) => M.placeAt(p.x, p.y, p.z) === 'sale' && hypot(p.x - M.siteOf(session), p.z - 8) < 26;
   function guess() {
-    const t = clock(); if (!sale) return; const l = M.lotAt(sale, t), pick = M.choices(l);
+    const session = M.saleAt(K.kst(), K.hour());
+    if (!session || session !== sale || !atBoard(here(), session)) return;
+    if (bet) return K.say('내 예상가 {n}원', { n: won(bet.won) });
+    const l = M.lotAt(session, clock()), pick = M.choices(l);
     if (l.k > M.CALL - 4) return K.say('이번 경매는 거의 끝났어요. 다음 물건에서 맞혀 보세요');
-    menu(L(sale.name), [L('{name} {unit}. 얼마에 낙찰될까요?', { name: L(l.name), unit: L(l.unit) }), L('손가락 신호를 보낸 중도매인의 번호와 값이 전광판에 떠요.')], pick.map(n => [L('{n}원에 낙찰', { n: won(n) }), null, () => { bet = { n: l.n, won: n }; K.say('전광판을 지켜보세요'); }]));
+    const hint = [L('{name} {unit}. 얼마에 낙찰될까요?', { name: L(l.name), unit: L(l.unit) }),
+      L('예상 낙찰가 {a}~{b}원', { a: won(l.lo), b: won(l.hi) }),
+      L('손가락 신호를 보낸 중도매인의 번호와 값이 전광판에 떠요.')];
+    menu(L(sale.name), hint, pick.map(n => [L('{n}원에 낙찰', { n: won(n) }), null, () => {
+      const p = here(), live = M.lotAt(session, clock());
+      if (bet || !atBoard(p, session)) return;
+      if (M.saleAt(K.kst(), K.hour()) !== session || live.n !== l.n || live.sold)
+        return K.say('이번 경매는 거의 끝났어요. 다음 물건에서 맞혀 보세요');
+      bet = { n: l.n, won: n, price: l.won, session, day: floor(K.kst().getTime() / 864e5), current: visitor(K) };
+      K.say('전광판을 지켜보세요');
+    }]));
+  }
+  function settle(q) {
+    if (q.won !== q.price) {
+      K.say('{n}원에 낙찰됐어요. 다음에 또 맞혀 보세요', { n: won(q.price) });
+      return;
+    }
+    const count = K.kept.right = (K.kept.right || 0) + 1;
+    K.save();
+    K.reward(count < 4 ? 20 : 8);
+    K.say('맞혔어요! {n}원에 낙찰됐어요', { n: won(q.price) });
   }
   function auction(p) {
-    const l = lot = sale ? M.lotAt(sale, clock()) : null; if (!l) return;
+    const l = lot = sale ? M.lotAt(sale, clock()) : null;
+    if (!l) { bet = null; return; }
+    if (bet) {
+      const q = bet, d = K.kst();
+      const valid = q.current() && q.session === sale && M.saleAt(d, K.hour()) === sale &&
+        floor(d.getTime() / 864e5) === q.day && atBoard(here(), sale);
+      if (!valid || l.n !== q.n || l.sold) {
+        bet = null;
+        // A tab returning on the following lot may have missed the bell.
+        if (valid && (l.n === q.n && l.sold || l.n === q.n + 1)) settle(q);
+      }
+    }
     if (l.sold && called !== l.n) {
-      called = l.n; if (p) folk.call(sale, L('{cap}번, {n}원 낙찰!', { cap: l.cap, n: won(l.won) }));
-      if (bet?.n === l.n) { const right = bet.won === l.won; bet = null; if (right) { const n = K.kept.right = (K.kept.right || 0) + 1; K.save(); K.reward(n < 4 ? 20 : 8); K.say('맞혔어요! {n}원에 낙찰됐어요', { n: won(l.won) }); } else K.say('{n}원에 낙찰됐어요. 다음에 또 맞혀 보세요', { n: won(l.won) }); }
-      else if (bet && bet.n < l.n) bet = null;
+      called = l.n;
+      if (p) folk.call(sale, L('{cap}번, {n}원 낙찰!', { cap: l.cap, n: won(l.won) }));
     }
   }
 
@@ -83,10 +136,18 @@ export function create(K) {
       if (dead) return; const p = here(), add = (icon, label, run, d = .4) => out.push({ kind: 'visit', s: 'noryangjin', x, z, d, r: 1.6, low: -1, icon, label: L(label), run });
       if (meal.near(out, x, z, p)) return; if (!K.onFoot()) return; const at = M.placeAt(p.x, p.y, p.z), h = K.hour();
       if (at === 'hall') { const s = stallAt(p); if (!s) return; if (s.trade === 'live') add('🐟', '활어 고르기', () => look(s)); else if (!M.isOpen(s.trade, h)) add('🌙', '지금은 닫은 점포', () => K.say(s.trade === 'fresh' ? '선어 점포는 새벽 1시 반에 열고 밤 10시에 닫아요' : s.trade === 'shell' ? '패류 점포는 새벽 1시에 열고 밤 10시에 닫아요' : '냉동 점포는 새벽 3시 반에 열고 밤 10시에 닫아요')); }
-      else if (at === 'sale') { if (sale && !bet) { if (hypot(p.x - M.siteOf(sale), p.z - 8) < 26) add('🔨', '낙찰가 맞히기', guess, 1); } else if (!sale && lots) add('🌙', '경매 시간 보기', times, 1.2); else if (!sale && p.z > 8) add('📋', '경매 시간 보기', times, 1.4); }
+      else if (at === 'sale') {
+        if (sale && hypot(p.x - M.siteOf(sale), p.z - 8) < 26) {
+          const l = M.lotAt(sale, clock());
+          const label = bet ? L('내 예상가 {n}원', { n: won(bet.won) })
+            : l.k > M.CALL - 4 ? L('다음 물건까지 {n}초', { n: Math.ceil(M.LOT - l.k) })
+              : L('{s} 낙찰가 맞히기 (무료)', { s: L(l.name) });
+          add('🔨', label, guess, 1);
+        } else if (!sale) add(lots ? '🌙' : '📋', '경매 시간 보기', times, 1.2);
+      }
     },
     step(dt) {
-      if (dead) return; const p = here(); V.U.uT.value = (V.U.uT.value + dt) % 1000; ride(p, dt); if (lot?.sold === false && lot.k + dt >= M.CALL || slow <= .2) auction(place === 'sale' || place === 'dock');
+      if (dead) return; const p = here(); arrive(p); V.U.uT.value = (V.U.uT.value + dt) % 1000; ride(p, dt); if (lot?.sold === false && lot.k + dt >= M.CALL || slow <= .2) auction(place === 'sale' || place === 'dock');
       if ((slow -= dt) <= 0) {
         slow = .25; const h = K.hour(), d = K.kst(); sale = M.saleAt(d, h); lots = M.lotsOut(d, h); if (!sale) bet = null; place = M.placeAt(p.x, p.y, p.z); V.eat = M.isOpen('eat', h); V.aim(p.x, p.y, p.z, lots); folk.hours(h, sale);
         if (!told && (place === 'hall' || place === 'sale')) { told = true; if (!K.kept.in) { K.kept.in = 1; K.save(); K.reward(15); K.say('노량진수산시장. 활어를 고르고 흥정해서 2층에서 먹어 보세요'); } }
