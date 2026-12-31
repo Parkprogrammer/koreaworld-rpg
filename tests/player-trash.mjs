@@ -1,5 +1,6 @@
 // Real home bag, hands/load, night registry and collection route. Only the
 // avatar animation and elapsed wall clock are replaced for this test.
+import { create as createSanitation } from '../public/jobs/sanitation.js';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createNightTrash } from '../public/props-ext/night-trash.js';
@@ -80,6 +81,54 @@ assert.equal(mesh.parent, null);
 assert.equal(trash.waiting, null);
 g.hour = 23; tick();
 assert.ok(!curb.available.has('player'));
+// A sanitation shift competes with the NPC crew for the same physical bags.
+g.fleet = { currentId: 'truck_1t', root: new THREE.Group() };
+st.car = { pos: new THREE.Vector3(8, 0, 31), yaw: 0, speed: 0 };
+let mission, paid = 0;
+const duty = createSanitation({ THREE, scene, st, agents: [] }, {
+  me: () => st.mode === 'drive' ? st.car.pos : pos,
+  show(m) { mission = m; }, move() {},
+  done({ base }) { assert.ok(base > 0); paid++; }
+});
+const advance = () => { duty.step(.5); duty.frame(.05); return mission.acts[0]?.[2]; };
+curb.available.set('player', b);
+assert.equal(advance(), undefined, 'cannot earn money from own bag');
+curb.available.delete('player');
+curb.setHomes([[0, 0, 5, .1, 32, 0, 1], [0, 1, 5, .1, 33, 0, 1]]);
+tick();
+pos.set(5, .1, 32);
+st.mode = 'drive';
+assert.equal(advance(), undefined);
+st.mode = 'walk';
+const grab = advance(), first = [...curb.available.values()].find(x => x.z === 32);
+assert.ok(curb.take(first));
+await grab();
+assert.equal(loose.load, null, 'NPC already took this one');
+curb.release(first, false); tick();
+await advance()();
+assert.ok(loose.load && pose === 'carry_bag');
+assert.equal(advance(), undefined, 'not at rear');
+pos.set(8, 0, 34.6);
+const load = advance();
+st.car.speed = 2;
+await load();
+assert.equal(paid, 0);
+st.car.speed = 0;
+await Promise.all([load(), load()]);
+assert.equal(paid, 1);
+assert.equal(loose.load, null);
+assert.ok(curb.collected.has(first.id));
+tick();
+assert.ok(!curb.available.has(first.id));
+pos.set(5, .1, 33);
+await advance()();
+assert.ok(loose.load);
+duty.stop(); tick();
+assert.equal(paid, 1);
+assert.equal(curb.held.size, 0);
+assert.equal(loose.load, null);
+assert.equal(g.fleet.root.children.length, 0);
+assert.ok([...curb.available.values()].some(x => x.z === 33), 'shift ended before loading');
 night.dispose();
 assert.equal(scene.children.length, 0);
 console.log('[PASS] player bag from front door to curb, retrieval, crew interruption and loading');

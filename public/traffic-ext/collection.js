@@ -32,7 +32,7 @@ async function hire(id, needed) {
 
 // Retrofit the 1 t packer with a hydraulic loading cradle, striped sill and
 // grab rails. One batch for the moving hardware, one for up to three sacks.
-function loader(T, scene, source) {
+export function loader(T, scene, source) {
   const root = new T.Group(), pose = new T.Object3D(), tint = new T.Color();
   root.name = 'curbside-loader';
   const hardware = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshStandardMaterial({ roughness: .55 }), 32);

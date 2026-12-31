@@ -22,7 +22,7 @@ export function armOf(p) {
 }
 const own = q => { q.onUpload(function () { this.clearUpdateRanges(); }); return q; };
 // 거리의 차 한 칸(im, slot)과 같은 모습의 따로 그리는 차. moved: 꼭짓점 자리를 따로 가진다
-function single(THREE, scene, im, slot, name, moved) {
+export function single(THREE, scene, im, slot, name, moved) {
   const src = im.rIM || im, A = src.geometry.attributes, Inst = A.aSig?.constructor || THREE.InstancedBufferAttribute, g = new THREE.BufferGeometry(), color = new THREE.Color(1, 1, 1), one = new THREE.Matrix4();
   for (const k in A) if (!A[k].isInstancedBufferAttribute) g.setAttribute(k, moved && k === 'position' ? own(A[k].clone()) : A[k]);
   g.setIndex(src.geometry.index);
