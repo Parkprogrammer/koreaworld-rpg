@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {loadRegion, openExpedition, signature} from '../public/journey/local-quiz/expedition/notebook.js';
+import {journal, STORAGE_KEY} from '../public/journey/local-quiz/expedition/journal.js';
+import {chapters} from '../public/journey/local-quiz/expedition/chapters.js';
+import {restoreStops} from '../public/journey/local-quiz/expedition/itinerary.js';
+
+const pack = (id, extra) => JSON.parse(readFileSync(
+  'public/journey/local-quiz/' + (extra ? 'extra' : 'packs') + '/' + id + '.json'));
+const base = pack('gw', false);
+const supplement = pack('gw', true);
+const signal = new AbortController().signal;
+const requests = [];
+const provider = async (id, options) => {
+  requests.push([id, !!options.extra]);
+  assert.equal(options.signal, signal);
+  return options.extra ? supplement : base;
+};
+const full = await loadRegion('gw', signal, true, provider);
+assert.deepEqual(requests, [['gw', false], ['gw', true]]);
+assert.deepEqual(full.rows, [...base, ...supplement]);
+assert.equal(full.extra, true);
+
+requests.length = 0;
+const primary = await loadRegion('gw', signal, false, provider);
+assert.deepEqual(requests, [['gw', false]]);
+assert.equal(primary.extra, false);
+assert.deepEqual(primary.rows, base);
+const fallback = await loadRegion('gw', signal, true, async (_, {extra}) => {
+  if (extra) throw Error('Unavailable');
+  return base;
+});
+assert.deepEqual(primary, fallback);
+await assert.rejects(loadRegion('gw', signal, true, async (_, {extra}) => {
+  if (!extra) throw Error('Primary failed');
+  return supplement;
+}), /Primary failed/);
+const cancel = new AbortController();
+await assert.rejects(loadRegion('gw', cancel.signal, true, async (_, {extra}) => {
+  if (extra) cancel.abort();
+  return extra ? supplement : base;
+}), {name: 'AbortError'});
+
+// Use the same button contract as the practice dialog. Keep detached
+// handlers callable to simulate taps queued before the view changed.
+function ui(en = true) {
+  const body = {children: []};
+  let page = 0;
+  const controller = new AbortController();
+  function el(tag, textContent, css, parent = body) {
+    const item = {
+      tag, textContent, css, children: [], handlers: {},
+      setAttribute(name, value) { this[name] = value; },
+      focus() { this.focused = true; },
+      addEventListener(name, callback) { this.handlers[name] = callback; },
+      get childElementCount() { return this.children.length; },
+    };
+    parent.children.push(item);
+    return item;
+  }
+  function all(parent = body) {
+    return parent.children.flatMap(n => [n, ...all(n)]);
+  }
+  function find(matcher) {
+    const buttons = all().filter(n => n.tag === 'button');
+    const match = buttons.find(n => typeof matcher === 'string'
+      ? n.textContent === matcher : matcher.test(n.textContent));
+    assert.ok(match, String(matcher) + ' missing in ' + buttons.map(n => n.textContent));
+    return match.click;
+  }
+  return {
+    en, body, el, all, find, signal: controller.signal, current: '강원 영월군',
+    reset() { body.children = []; return ++page; },
+    valid(token) { return token === page; },
+    note(value) { return el('p', value); },
+    button(label, callback, parent, primary) {
+      const b = el('button', label, '', parent);
+      b.click = callback;
+      b.primary = primary;
+      return b;
+    },
+    heading() { return all().find(n => n.tag === 'h2')?.textContent; },
+    close() { controller.abort(); },
+  };
+}
+
+let data = null;
+const storage = {
+  getItem(key) { assert.equal(key, STORAGE_KEY); return data; },
+  setItem(key, text) { assert.equal(key, STORAGE_KEY); data = text; },
+};
+const saved = () => journal(storage).active;
+function open(en = true) {
+  const page = ui(en);
+  openExpedition(page, storage);
+  return page;
+}
+const original = globalThis.fetch;
+let offline = false;
+let block;
+try {
+  globalThis.fetch = async url => {
+    const extra = url.pathname.includes('/extra/');
+    const id = url.pathname.split('/').at(-1).replace('.json', '');
+    if (block) await block;
+    if (offline && extra) throw Error('Network');
+    return {ok: true, json: () => pack(id, extra)};
+  };
+
+  const stale = open();
+  let unblock;
+  block = new Promise(resolve => { unblock = resolve; });
+  const wait = stale.find('Gangwon')();
+  stale.find('‹ Expedition journal')();
+  block = null;
+  unblock();
+  await wait;
+  assert.equal(stale.heading(), 'Field expeditions');
+  const leave = stale.find('Gangwon');
+  stale.close();
+  await leave();
+  assert.equal(stale.heading(), 'Field expeditions');
+
+  const page = open();
+  await page.find('Gangwon')();
+  page.find('Regional challenges')();
+  page.find(/^Lights out at the observatory/)();
+  page.find('Play remaining tasks')();
+  assert.equal(saved(), null);
+  page.find(/^Start trip/)();
+  const trip = saved();
+  assert.equal(trip.keys.length, 3);
+  const stops = restoreStops(trip.keys, full.index, chapters, full.rows, trip.seed, true);
+  const cards = stops.flatMap(s => s.cards);
+  assert.equal(signature(stops), trip.revision);
+  const wrong = (cards[0].answer + 1) % 3;
+  const tap = page.find(cards[0].options[wrong]);
+  tap();
+  tap();
+  assert.deepEqual(saved().answers, [wrong]);
+  assert.equal(saved().pending, true);
+  page.find('Pause and resume later')();
+  page.close();
+
+  const translated = open(false);
+  await translated.find(/^이어서 탐방/)();
+  assert.ok(translated.all().some(n => n.textContent.includes('언어로 바꾸면')));
+  assert.equal(saved().en, true);
+  translated.close();
+
+  offline = true;
+  const resume = open();
+  await resume.find(/^Resume trip/)();
+  assert.equal(resume.heading(), 'Gangwon');
+  assert.equal(saved().pending, true);
+  offline = false;
+  await resume.find('Retry')();
+  assert.ok(resume.all().some(n => n.textContent === cards[0].why));
+  for (const [i, card] of cards.entries()) {
+    if (i) resume.find(card.options[card.answer])();
+    resume.find(i === cards.length - 1 ? 'Results' : 'Next task')();
+  }
+  assert.equal(saved(), null);
+  assert.equal(resume.heading(), 'Trip results');
+  const stamps = journal(storage).stamps;
+  assert.equal(stamps.length, 3);
+  assert.equal(stamps[0].correct, stops[0].cards.length - 1);
+  resume.find('Review / 1')();
+  resume.find(cards[0].options[cards[0].answer])();
+  resume.find('Results')();
+  assert.deepEqual(journal(storage).stamps, stamps);
+  resume.find('Another trip in this region')();
+  assert.ok(resume.all().some(n => n.textContent.startsWith('✓ ')));
+  resume.find('Regional challenges')();
+  resume.find(/^✓ Lights out at the observatory/)();
+  resume.find('Replay completed route')();
+  resume.find('‹ Change trip')();
+  resume.find('‹ Gangwon')();
+  resume.find('‹ Expedition journal')();
+  resume.find(/^My record/)();
+  const details = resume.all().find(n => n.tag === 'details');
+  assert.equal(details.childElementCount, 1);
+  details.open = true;
+  details.handlers.toggle();
+  details.handlers.toggle();
+  assert.equal(details.childElementCount, 4);
+
+  const next = open();
+  await next.find(/^Start here/)();
+  next.find('District circuit')();
+  next.find(/^Start trip/)();
+  const corrupt = JSON.parse(data);
+  corrupt.active.revision = 'retired';
+  data = JSON.stringify(corrupt);
+  const changed = open();
+  await changed.find(/^Resume trip/)();
+  changed.find('Discard unfinished trip')();
+  assert.equal(saved(), null);
+  assert.deepEqual(journal(storage).stamps, stamps);
+} finally {
+  globalThis.fetch = original;
+}
+console.log('Expedition journal, offline packs, lazy records, pause, retry and review verified');
