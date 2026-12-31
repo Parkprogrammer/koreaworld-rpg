@@ -29,11 +29,13 @@ import { rescue } from './snow-rescue.js';
 import { shelter } from './shelter.js';
 import { pavement } from './pavement.js';
 import { tyres } from './tyres.js';
+import { chains } from './chains.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   ctx.controls=new Map();
   const effects = [
+    chains(ctx),
     tyres(ctx),
     pavement(ctx),
     shelter(ctx),
