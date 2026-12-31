@@ -27,6 +27,7 @@ uniform float uCity;
 uniform float uUnder;
 uniform float uDense;
 uniform float uWhite;
+uniform float uRadius;
 uniform vec4 uLamp[${LAMPS}];
 varying vec4 vUv;
 varying vec4 vInfo;
@@ -133,7 +134,7 @@ const SNOW_V = HEAD + `
   vec3 mid = a - t * .5;
   float z = max(-mid.z, .05);
   // 크고 작은 송이: 작은 것이 대부분, 뭉친 큰 송이는 드묾
-  float real = mix(.0028, .0115, rnd * rnd * rnd) * (.7 + .4 * k);
+  float real = uRadius * mix(.0028, .0115, rnd * rnd * rnd) * (.7 + .4 * k);
   // 초점 밖(코앞)은 크고 흐리게
   float blur = .0042 * max(0., 1.7 - z);
   float r = max(real + blur, .72 * uPx * z);
@@ -296,10 +297,18 @@ export function sheetPixels(rnd) {
 // 스물넷마다 가까운 층 6, 가운데 17, 넓은 장 1(다섯에 하나는 먼 장막): 앞에서부터 잘라도(약한 비) 층 비율이 그대로
 export const layerOf = i => i % 24 === 23 ? ((i / 24 | 0) % 5 === 4 ? 3 : 2) : i % 4 === 1 ? 0 : 1;
 
+export function flakeType(temp=-3){
+  if(!Number.isFinite(temp))temp=-3;
+  const powder=Math.min(1,Math.max(0,(-temp-3)/6));
+  const sleet=Math.min(1,Math.max(0,(temp+.7)/2.3));
+  return {fall:SNOW_FALL*(1-.3*powder+1.55*sleet),
+    radius:1+.34*Math.max(0,1-Math.abs(temp+1)/2)-.27*powder-.36*sleet,
+    drift:.45+.14*powder-.24*sleet};
+}
 export function createPrecip({ THREE, scene, root }) {
   let seed = 7; const rnd = () => { seed = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9 | 0; let t = Math.imul(seed ^ (seed >>> 12), 0x297a2d39); return ((t ^ (t >>> 15)) >>> 0) / 4294967296; };
   const V = () => new THREE.Vector3(), sky = { get value() { return scene.fog?.color || white; } }, white = new THREE.Color(.6, .62, .65);
-  const lamp = new Float32Array(LAMPS * 4), shared = { uOff: { value: V() }, uEye: { value: V() }, uPx: { value: .002 }, uCover: { value: 0 }, uGlow: { value: 0 }, uCity: { value: 0 }, uLamp: { value: lamp }, uSky: sky, uSheet: { value: null } };
+  const lamp = new Float32Array(LAMPS * 4), shared = { uRadius: {value:1}, uOff: { value: V() }, uEye: { value: V() }, uPx: { value: .002 }, uCover: { value: 0 }, uGlow: { value: 0 }, uCity: { value: 0 }, uLamp: { value: lamp }, uSky: sky, uSheet: { value: null } };
   const sets = {}, cur = V(), last = V(), eye = V(), size = new THREE.Vector2();
   let seen = false, under = 0, underT = 0, lampT = 0, lamps = [], indoor = false, time = 0, cursor = 0;
   const G = () => globalThis.__game;
@@ -410,7 +419,11 @@ export function createPrecip({ THREE, scene, root }) {
       S.u.uTime.value = (time / SPLASH_T) % 4096; S.u.uAmt.value = rain.amt; S.u.uBright.value = 1.1;
       ground(p, 10); S.mesh.visible = !indoor;
     }
-    if (on.snow) run('snow', snow, SNOW_FALL, .45, 1.5 - .3 * night);
+    if (on.snow) {
+      const type = flakeType(g?.weather?.liveData?.tempC);
+      shared.uRadius.value=type.radius;
+      run('snow',snow,type.fall,type.drift,1.5-.3*night);
+    }
   }
   return { get on() { return seen; }, update, sets, uniforms: shared, dispose() { shared.uSheet.value?.dispose(); for (const { mesh } of Object.values(sets)) { root.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); } } };
 }
