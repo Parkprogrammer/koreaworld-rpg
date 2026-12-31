@@ -641,6 +641,19 @@ if(uSnowAge<0.){
 // A road dries in patches: wheel tracks first, hollows last. Fully wet and fully dry stay as they are.
 float wetHere=S(0.,.4,uWet*1.4-1.+clamp(.55+3.2*(mac-.5)-.35*rdWt,0.,1.));
 float rdSl=uSnow*max(1.-abs(uSnowAge),0.)*rdAsp*(rdWt*.85+.25)*(1.-rdSn),rdWet=max(wetHere,rdSl*.5);\
+if(uFrostGrid[0].w>0.){
+  vec3 d=vR01W-uFrostGrid[0].xyz;
+  float weight=1.-smoothstep(3.9,6.2,max(abs(d.x),abs(d.z)));
+  if(weight>0. && abs(d.y)<1.7){
+    vec2 q=d.xz*.5+3.5;
+    ivec2 j=ivec2(floor(q));vec2 t=fract(q);
+    vec3 localSnow=mix(mix(frostCell(j),frostCell(j+ivec2(1,0)),t.x),
+                       mix(frostCell(j+ivec2(0,1)),frostCell(j+ivec2(1)),t.x),t.y);
+    rdSn*=mix(1.,localSnow.x,weight);
+    rdWet=max(rdWet,weight*localSnow.y);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.79,.845,.9),weight*localSnow.z);
+  }
+}
 rdPud=max(S(.50,.70,mac+rdPud)*wetHere,rdSl*.45);
 if(isWalk>.5)rdPud*=.45+.25*walkSeal;
 // The gutter sheet outlasts the lanes as the road dries.

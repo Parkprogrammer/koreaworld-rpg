@@ -27,10 +27,12 @@ import { snowballs } from './snowballs.js';
 import { busDelays } from './bus-delays.js';
 import { rescue } from './snow-rescue.js';
 import { shelter } from './shelter.js';
+import { pavement } from './pavement.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
   const effects = [
+    pavement(ctx),
     shelter(ctx),
     rescue(ctx),
     busDelays(ctx),
