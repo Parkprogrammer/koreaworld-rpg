@@ -20,12 +20,12 @@ import { SEONGNAM as SEONGNAM_DATA } from './ulsan-sites-data.js';
 // 제주 동문시장,칠성로(다섯째,여섯째 자리, 지붕 그림, 감귤,생선 좌판)
 import { DONGMUN, CHILSEONG } from './sokcho-market.js';
 import { DONGMUN as DONGMUN_DATA, CHILSEONG as CHILSEONG_DATA } from './jeju-market-data.js';
-// Optional stall profile: local sign pattern, canopy and merchandise colours, lamp length (m).
+// Optional stall profile: canopy and merchandise colours, lamp length (m).
 export const MARKETS = [
   ['daegu-seomun', 35.86943, 128.57991, 170],
   ['jeonju-nambu', 35.8124, 127.1468, 140],
   ['busan-bupyeong', 35.10137, 129.02456, 180],
-  ['busan-yongho', 35.1169191, 129.1122202, 149, { display: 'produce', stem: '용호골목|용호야채', cloth: 0x158379, goods: [0x699b37, 0x42733e, 0xe78a28, 0xdee7a5], lamp: 2.45 }],
+  ['busan-yongho', 35.1169191, 129.1122202, 149, { display: 'produce', cloth: 0x158379, goods: [0x699b37, 0x42733e, 0xe78a28, 0xdee7a5], lamp: 2.45 }],
   ['cheongju-yukgeori', 36.62826, 127.49053, 150],
   ['pohang-jukdo', 36.03523, 129.36826, 200],
   ['suwon-paldalmun', 37.27658, 127.01885, 180],

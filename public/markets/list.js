@@ -1,9 +1,10 @@
-// The famous markets of Seoul: [id, lat, lon, metres from there at which it wakes, module], as the rows of ../visit/places.js, which loads them.
+// The famous markets: [id, lat, lon, metres from there at which it wakes, module], as the rows of ../visit/places.js, which loads them.
 // One module per market in this folder, each with its own files. Middles are read off the map (OpenStreetMap contributors, ODbL).
 export const MARKETS = [
   ['market-gwangjang', 37.57020, 126.99982, 340, () => import('./gwangjang.js')], // Gwangjang
   ['market-namdaemun', 37.55938, 126.97636, 400, () => import('./namdaemun.js')], // Namdaemun
   ['market-mangwon', 37.55704, 126.90581, 350, () => import('./mangwon.js')], // Mangwon and World Cup markets
+  ['market-busan-yongho', 35.1169191, 129.1122202, 265, () => import('./busan-yongho.js')],
   ['market-noryangjin', 37.51481, 126.93782, 300, () => import('./noryangjin.js')], // Noryangjin fish market
   ['market-gyeongdong', 37.58056, 127.03994, 440, () => import('./gyeongdong.js')], // Gyeongdong, herb market, Cheongnyangni
   ['market-jungang', 37.56704, 127.01971, 310, () => import('./jungang.js')], // Seoul Jungang market in Sindang
