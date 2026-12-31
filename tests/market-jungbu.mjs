@@ -55,12 +55,32 @@ assert.deepEqual([[13, 10], [12, 10], [12, 16], [14, 16]].map(([n, h]) => isOpen
 const said = [], paid = [], won = []; let up = true, money = 60000, now = d(2026, 12, 30);
 globalThis.__game = { st: { pos: { x: 0, y: 0, z: 0 } } };
 const { play } = await import('../public/markets/jungbu-play.js');
-const K = { kept: {}, kst: () => now, L: (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v?.[k] ?? ''), say: (s, v) => said.push(K.L(s, v)), save() {}, signal: new AbortController().signal, hour: () => 10, async pay(n, ok) { await 0; if (!ok() || money < n) return false; money -= n; paid.push(n); return true; }, async reward(xp, w) { won.push([xp, w]); } };
+const buyer = { st: {}, npc: { life: { n: { uuid: 'a' } } } };
+const K = { place: { id: 'market-jungbu' }, G: () => buyer, onFoot: () => true, kept: {}, kst: () => now, L: (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v?.[k] ?? ''), say: (s, v) => said.push(K.L(s, v)), save() {}, signal: new AbortController().signal, hour: () => 10, async pay(n, ok) { await 0; if (!ok() || money < n) return false; money -= n; paid.push(n); return true; }, async reward(xp, w) { won.push([xp, w]); } };
 const men = { list: [], busy() {}, say() {} }, fun = play(K, { stalls: [...A.map(q => ({ ...q, part: 'jungbu', art: lane })), ...B.map(q => ({ ...q, part: 'bangsan', art: bang }))], men, open: () => up });
-const s = fun.list[0]; await Promise.all([fun.buy(s, 'anchovy'), fun.buy(s, 'anchovy')]); assert.deepEqual(paid, [GOODS.anchovy.won], 'two quick presses pay once');
+const s = fun.list[0];
+for (const stall of [s, fun.list.find(b => b.q.part === 'bangsan')]) {
+  buyer.st.pos = { x: stall.x, z: stall.z };
+  const pending = fun.buy(stall, stall.q.kind.buy); buyer.st.pos.x += 9; await pending;
+  buyer.st.pos.x = stall.x;
+  const { visitor } = await import('../public/lib/visitor.js'), here = visitor(K);
+  buyer.npc.life.n.uuid += 'b'; await fun.buy(stall, stall.q.kind.buy, here);
+  assert.deepEqual(paid, [], 'left during payment or another person chose from an old card');
+  assert.equal(K.kept.jungbu?.bag, undefined);
+}
+buyer.st.pos = { x: s.x, z: s.z }; await Promise.all([fun.buy(s, 'anchovy'), fun.buy(s, 'anchovy')]); assert.deepEqual(paid, [GOODS.anchovy.won], 'two quick presses pay once');
 for (const id of STOCK) await fun.buy(s, id); await fun.buy(s, 'kelp'); assert.equal(won.length, 1, 'one reward a day'); assert.ok(money >= 0);
 now = d(2026, 12, 31); assert.deepEqual(fun.errand().stock, [], 'a new day, a new errand'); up = false; const had = money; await fun.buy(s, 'kelp'); assert.equal(money, had, 'nothing is sold after closing');
-{ const out = []; fun.near(s.x, s.z, out); assert.equal(out.length, 0); up = true; fun.near(s.x, s.z, out); assert.equal(out.length, 1); }
+{
+  const out = []; fun.near(s.x, s.z, out); assert.equal(out.length, 0);
+  for (const part of ['jungbu', 'bangsan']) {
+    const at = fun.list.find(b => b.q.part === part), near = [];
+    buyer.st.activityTrip = { id: K.place.id, close: () => true };
+    fun.near(at.x, at.z, near);
+    assert.equal(near[0].label, '영업시간 보기'); near[0].run();
+    assert(said.at(-1).includes(part === 'jungbu' ? '05:00' : '15:00')); assert.equal(money, had);
+  }
+  buyer.st.activityTrip = null; up = true; fun.near(s.x, s.z, out); assert.equal(out.length, 1); }
 for (const id of STOCK) assert.ok(fun.list.some(q => ({ anchovy: ['anchovy', 'shrimp'], pollack: ['pollack', 'gulbi'], laver: ['laver'] })[id === 'kelp' ? 'laver' : id].includes(q.q.kind.buy)), id + ' is sold somewhere');
 
 // ---- the sheet, four bits a texel: decoded again it must look like the drawn picture
@@ -70,6 +90,52 @@ const un = { bc1(D) { const V = new DataView(D.buffer), o = new Float32Array(w *
   etc1(D) { const o = new Float32Array(w * h * 3); for (let b = 0; b < w * h / 16; b++) { const q = D.subarray(b * 8, b * 8 + 8), diff = q[3] & 2, flip = q[3] & 1, s3 = v => v > 3 ? v - 8 : v, base = [0, 1].map(k => [0, 1, 2].map(i => { if (!diff) return (k ? q[i] & 15 : q[i] >> 4) * 17; const v = (q[i] >> 3) + (k ? s3(q[i] & 7) : 0); assert.ok(v >= 0 && v < 32); return v << 3 | v >> 2; })), t = [q[3] >> 5, q[3] >> 2 & 7], hi = q[4] << 8 | q[5], lo = q[6] << 8 | q[7];
     for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) { const n = x * 4 + y, k = flip ? +(y > 1) : +(x > 1), m = MOD[t[k]], v = (hi >> n & 1 ? -1 : 1) * m[lo >> n & 1]; o.set(base[k].map(c => Math.max(0, Math.min(255, c + v))), (((b / 16 | 0) * 4 + y) * w + b % 16 * 4 + x) * 3); } } return o; } };
 for (const [n, f] of [['bc1', bc1], ['etc1', etc1]]) { const o = un[n](f(img, w, h)); let e = 0; for (let i = 0; i < w * h; i++) for (let c = 0; c < 3; c++) e += (o[i * 3 + c] - img[i * 4 + c]) ** 2; const db = 10 * Math.log10(255 ** 2 / (e / w / h / 3)); assert.ok(db > 30, `${n}: ${db.toFixed(1)} dB`); }
+
+// Late paving under a stationary visitor. The shops, merchants and signs all have to move together.
+{
+  const THREE = await import('three'), { create } = await import('../public/markets/jungbu.js');
+  const scene = new THREE.Scene(), game = { st: { pos: { x: 1973, z: 100 } }, streamer: {}, renderer: { getContext: () => ({ getExtension: () => true }) } };
+  let floor = 12, market;
+  const worker = globalThis.Worker;
+  globalThis.Worker = class { postMessage() {} terminate() {} }; // leave the optional picture sheet pending
+  try {
+    market = create({ ...K, THREE, scene, G: () => game, ground: () => floor, show: m => (scene.add(m), m), drop: m => m.removeFromParent() });
+    market.step(.41);
+    // One stretch is rebuilt per step. Stop as soon as the new batch is on screen.
+    const heights = () => {
+      const ys = market.mesh.geometry.attributes.position;
+      return Array.from({ length: ys.count }, (_, i) => ys.getY(i) * market.mesh.scale.y + market.mesh.position.y);
+    };
+    const rebuild = old => {
+      for (let i = 0; i <= market.parts.length && market.mesh?.geometry === old; i++) market.step(.41);
+      assert.ok(market.mesh && market.mesh.geometry !== old);
+      return heights();
+    };
+    const y = rebuild();
+    const before = market.mesh.geometry, signs = market.stalls.filter(q => q.signs?.length && Math.hypot(q.x - 1973, q.z - 100) < 78);
+    assert.ok(signs.length && signs.every(q => q.y === floor));
+    floor += .5;
+    market.step(.41);
+    floor += 1;
+    market.step(.41);
+    assert.equal(market.mesh.geometry, before);
+    market.step(.41);
+    assert.ok(signs.every(q => q.y === floor), 're-hang nearby signs without waiting for the visitor to walk away');
+    assert.ok(market.men.list.length && market.men.list.every(q => q.floor === floor));
+    const shifted = (points, by) => points.length === y.length && points.every((h, i) => Math.abs(h - y[i] - by) < .001);
+    assert.ok(shifted(heights(), 1.5), 'carry the old batch with a uniform rise while the new one loads');
+    assert.ok(shifted(rebuild(before), 1.5));
+    const after = market.mesh.geometry;
+    market.step(.41);
+    assert.equal(market.mesh.geometry, after);
+    // A flat fallback can be much lower than the street. Check all packed heights, including the high signs.
+    floor += 18; market.step(.41); market.step(.41);
+    assert.ok(shifted(rebuild(after), 19.5), 'no Int16 wrap after a large terrain correction');
+  } finally {
+    market?.dispose();
+    if (worker === undefined) delete globalThis.Worker; else globalThis.Worker = worker;
+  }
+}
 
 // ---- the ground is handed back to the map when the place closes (markets/floor.js), and the shared shops of these lanes stay away
 const src = fs.readFileSync(new URL('../public/markets/jungbu.js', import.meta.url), 'utf8'); assert.match(src, /holdFloor\(/); assert.match(src, /dispose\(\) \{[^\n]*off\?\.\(\)/); assert.ok(!/keepers\(/.test(src));

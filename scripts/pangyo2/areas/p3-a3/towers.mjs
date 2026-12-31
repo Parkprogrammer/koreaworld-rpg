@@ -2,7 +2,7 @@
 // Known from the notice: 2 storeys below ground, homes by building and line, community rooms under 101 and 103, day care on the first floor of 104,
 // the gate beside 101 and 102, steps west of 101 and east of 103, a sunken court north of 104, solar panels on every roof.
 // Plan, place and turn of the towers: roofs and shadows in eight Sentinel-2 images of October and November 2026, about 5 m. Fronts, colours and levels are estimated.
-import { along, plant, fin, addBlob, GLASS, GLOW } from '../../site.mjs';
+import { along, offset, plant, fin, addBlob, GLASS, GLOW } from '../../site.mjs';
 import { shopfront, stairs, solar, columns } from '../../facades.mjs';
 import { wings, familyFront, familyBack, gable, roof, number, box, strip, court, patch, sunny } from './homes.mjs';
 
@@ -39,12 +39,15 @@ function tower(a, { n, y, line }) {
     roof(a, ring, top, WALL, { joint: [joint] });
     const [p, q] = k ? [line[1], line[2]] : [line[0], line[1]];
     solar(a, along(p, q, k ? .45 : .12, 3), along(p, q, k ? .88 : .55, 3), top + .2, { rows: 2, pitch: 3 });
-    a.mass(ring, y - 3, top + 1.2, 0xd6d2ca, { wall: 1 });
+    a.mass(ring, y - 3, top + 1.2, 0xd6d2ca, { wall: 1, roof: top });
   });
   // Lift and stair head at the elbow, under a pale frame.
   const c = strip(along(line[1], line[0], .16), along(line[1], line[2], .16), 6.4); box(a, c, top, top + 4.2, 0xc9c5bc, 0x9b9a95);
   const f = strip(along(line[1], line[0], .2, 0), along(line[1], line[2], .2, 0), 8.4); a.slab(f, top + 5, WALL); a.slab(f, top + 4.6, WALL, { down: true });
   a.walls(f, e => e.quad(a.b, 0, e.len, a.up(top) + 4.6, a.up(top) + 5, 0, WALL));
+  a.cap(c, top, top + 4.2);
+  // Stay on the slab when vertices round to centimetres.
+  a.cap(offset(f, -.01), top + 4.6, top + 5);
   const [px, pz] = a.at(along(line[1], line[0], .33)); plant(a, px, pz, a.up(top), 2.4, 2.4, 1.8);
 }
 /** Entrance hall on the north side of a tower with a canopy. */

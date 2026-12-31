@@ -1,6 +1,7 @@
 import { sampleEdgeAt } from '../../../src/traffic/road-graph.js';
 import { ownOff } from '../../../src/traffic/lanes.js';
 import assert from 'node:assert/strict';
+import { createShelterWait } from '../../../public/npc/regional-crowd.js';
 import { pedestrianFlow } from '../../../public/npc/walking.js';
 import { profile,installDetail,attachDetail } from './detail.mjs';
 
@@ -325,7 +326,8 @@ for (const name of ['mini','full','ultra']) {
 
 // Run the actual steering choice through the PC reader. A pair headed
 // into a narrow gap should not walk differently because somebody looked.
-function passing(name,reverse,interrupt,cross=false) {
+function passing(name,reverse,interrupt,path='head') {
+  const cross=path==='corner',along=path==='overtake';
   installDetail({budget:profile(name)});
   try {
     const detail=globalThis.__koopDetail;
@@ -333,18 +335,19 @@ function passing(name,reverse,interrupt,cross=false) {
     const make=(id,side)=>({npc:{uuid:'passer-'+id},x:side*.08,y:1,z:side*2.64,
       yaw:side<0?0:Math.PI,hs0:id,hs:1,gaitMode:1,gesture:'none'});
     const a=make(7,-1),b=make(8,1),order=reverse?[b,a]:[a,b],pos={x:0,y:1,z:0};
+    if (along) Object.assign(b,{z:.06,yaw:0});
     if (cross) Object.assign(b,{x:2.6,z:.08,yaw:-Math.PI/2});
     const game={worldFrames:0,st:{mode:'walk',pos,yaw:0},
       camera:{position:pos,quaternion:{x:0,y:0,z:0,w:1},aspect:1.6,fov:60},
       manifest:{origin:{lat:37,lon:127,kx:88000,kz:111000}},
       npc:{active:order,crowd:[],visualPose:()=>[0,0,game.worldFrames*dt,0]}};
     const frames=[],looks=[];
-    for (let i=0;i<99;i++) {
+    for (let i=0;i<(along?210:99);i++) {
       flow.frame(order,dt);
       for (const p of order) {
-        const speed=p===a?1.21:1.28;
+        const speed=along ? (p===a?1.65:.95) : (p===a?1.21:1.28);
         const west=cross && p===b;
-        const {fx,fz,scale}=flow.steer(p,west?-1:0,west?0:p===a?1:-1,speed,dt);
+        const {fx,fz,scale}=flow.steer(p,west?-1:0,west?0:along||p===a?1:-1,speed,dt);
         p.x+=fx*dt*speed*scale;
         p.z+=fz*dt*speed*scale;
         const yaw=Math.atan2(fx,fz)-p.yaw;
@@ -355,7 +358,7 @@ function passing(name,reverse,interrupt,cross=false) {
       detail?.frame(game.npc,dt);
       const sample=worldFrame(game);
       assert.equal(faceBlock(sample).length,88);
-      if (i===39) {
+      if (i===39 || along && Math.abs(a.z-b.z)<.2) {
         const original=structuredClone(order);
         assert.deepEqual(worldFrame(game),sample,'read twice on the same simulation tick');
         assert.deepEqual(order,original);
@@ -382,10 +385,37 @@ for (const name of ['full','ultra']) {
   assert.ok(looks.some(([a,b])=>a[0]>.1 && b[0]>.1 && b[1]>.59));
   assert.ok(looks.every(([a])=>a[1]===0),'one answering nod');
   assert.ok(looks.slice(65).flat().every(quiet),'eyes ahead once past');
-  const atCorner=passing(name,false,null,true);
-  assert.deepEqual(atCorner,passing(name,true,null,true));
+  const atCorner=passing(name,false,null,'corner');
+  assert.deepEqual(atCorner,passing(name,true,null,'corner'));
   assert.ok(atCorner.looks.some(([a,b])=>a[0]>.1 && b[0]<-.1),'look across a crossing path');
   assert.ok(atCorner.looks.slice(65).flat().every(quiet));
+}
+// A walker passing from behind can see the person ahead first.
+// Wait for the actual pass before answering. Keep the web trajectory.
+const overtake=(name,reverse=false,interrupt)=>passing(name,reverse,interrupt,'overtake');
+const file=overtake('shared');
+assert.ok(file.looks.flat().every(quiet));
+assert.deepEqual(overtake('mini'),file);
+const abreast=file.frames.findIndex(([,az,,bz])=>az>=bz);
+for (const name of ['full','ultra']) {
+  const {frames,looks}=overtake(name);
+  assert.deepEqual(frames,file.frames);
+  assert.deepEqual(overtake(name,true),{frames,looks});
+  const start=looks.findIndex(([a])=>a[0]>.01),reply=looks.findIndex(([,b])=>b[0]<-.01);
+  assert.ok(start>0 && start<abreast && reply>=abreast && reply<abreast+7);
+  assert.ok(looks.some(([a])=>a[0]>.15) && looks.some(([,b])=>b[0]<-.1));
+  assert.ok(looks.flat().every(([,tilt,smile])=>!tilt && !smile));
+  assert.ok(looks.slice(abreast+23).flat().every(quiet));
+}
+for (const stop of [
+  b=>{ b.wsPh=1; },
+  b=>{ b._walk.by={}; },
+  b=>{ b.npc={uuid:'new-walker'}; },
+  b=>{ b._crossWalk=true; }
+]) {
+  const {looks}=overtake('full',false,(i,a,b)=>{ if (i===abreast-2) stop(b); });
+  assert.ok(looks.slice(0,abreast-2).some(([a])=>a[0]>.05));
+  assert.ok(looks.slice(abreast-2).flat().every(quiet));
 }
 // A missing partner, a different level, an interruption, another body
 // or a new occupant of a pooled slot must release both faces.
@@ -408,4 +438,79 @@ for (const change of [
   assert.ok(looks.slice(38).flat().every(quiet));
 }
 console.log('[PASS] Passing walkers exchange a glance once, then yield to the original poses');
+// Keep the shelter's real standing spots, including its offset and yaw.
+// The second person walks the last metre and checks the time first.
+function settle(name,reverse=false,change) {
+  const fps=30;
+  const people=Array.from({length:2},(_,i)=>({
+    npc:{uuid:'rider-'+i},x:-3-i*.3,z:4+i*.2,y:1,hs0:7*i,hs:1,gaitMode:0
+  }));
+  const wait=createShelterWait(null,{seoul:1});
+  for (let t=1;t<=24;t++) wait.frame(1,t,18.2,[{x:-2,z:4,tx:1,tz:0}],[],people,{px:0,pz:0,unseen:()=>true});
+  const [a,b]=people,active=reverse?[b,a]:[a,b];
+  for (const p of people) Object.assign(p,{x:p.st.x,z:p.st.z,yaw:p.st.yaw});
+  const eye={x:0,y:1,z:0},dt=1/fps;
+  const game={worldFrames:0,st:{mode:'walk',pos:eye,yaw:0},
+    camera:{position:eye,quaternion:{x:0,y:0,z:0,w:1},aspect:1.6,fov:60},
+    manifest:{origin:{lat:37,lon:127,kx:88000,kz:111000}},
+    npc:{active,crowd:[],visualPose:()=>[0,0,game.worldFrames*dt,0],life:{n:{uuid:'viewer'}}}};
+  const rows=[];
+  installDetail({budget:profile(name)});
+  try {
+    for (let i=0;i<fps*8;i++) {
+      const time=i*dt;
+      b.z=b.st.z+Math.max(0,1-time);
+      b.gaitMode=time<1 ? 1 : 0;
+      b.gesture=time>=1 && time<5 ? 'watch' : 'none';
+      game.worldFrames++;
+      if (change) change(i,a,b,game,wait);
+      globalThis.__koopDetail?.frame(game.npc,dt);
+      const sample=worldFrame(game);
+      if (i===Math.round(fps*5.55)) {
+        assert.deepEqual(worldFrame(game),sample);
+        assert.ok(!JSON.stringify(sample).includes('rider-'));
+      }
+      const faces=sample.faces.map(f=>f.slice(1,4));
+      rows.push(reverse?faces.reverse():faces);
+    }
+  } finally { delete globalThis.__koopDetail; }
+  return rows;
+}
+for (const name of ['shared','mini']) assert.ok(settle(name).flat().every(quiet));
+for (const name of ['full','ultra']) {
+  const rows=settle(name);
+  assert.deepEqual(settle(name,true),rows);
+  assert.ok(rows.slice(0,150).flat().every(quiet),'finish looking at the watch');
+  const start=rows.findIndex(([a])=>a[0]<-.02),reply=rows.findIndex(([,b])=>b[0]>.02);
+  assert.ok(start>150 && reply-start>=6 && reply-start<16);
+  assert.ok(rows.some(([,b])=>b[1]>.5),'small answering nod');
+  assert.ok(rows.slice(191).flat().every(quiet));
+}
+for (const change of [
+  a=>{ a._rd=11; },
+  (a,b,g,wait)=>{
+    // A bus just opened its door, before the first person steps out.
+    const bus={slot:2,active:true,isBus:true,len:11,spawnN:1,doorAt:1,_dw:10,
+      edge:{id:3},motion:[0,0,9,0,-2.5,0,4,0,1]};
+    wait.frame(.05,25,18.2,[{x:-2,z:4,tx:1,tz:0}],[bus],[a,b],{px:0,pz:0,unseen:()=>true});
+    assert.equal(wait.stats.calls,1);
+    assert.equal(a._rd,10);
+    assert.equal(b._rd,10);
+    a.yaw=a.st.yaw;
+    b.yaw=b.st.yaw;
+  },
+  a=>{ a.wsPh=true; },
+  a=>{ a.npc={uuid:'replacement'}; },
+  a=>{ a.y+=3; },
+  a=>{ a.st={...a.st}; },
+  a=>{ a.st.qk.line.reverse(); },
+  a=>{ a.st.qk.line.shift(); },
+  (a,b,g)=>{ g.npc.life.n.uuid='changed'; },
+  (a,b,g)=>{ g.st.pos.x+=30; }
+]) {
+  const rows=settle('full',false,(i,a,b,g,w)=>{ if (i===157) change(a,b,g,w); });
+  assert.ok(rows.slice(150,157).some(([a])=>a[0]<-.02));
+  assert.ok(rows.slice(157).flat().every(quiet));
+}
+console.log('[PASS] Neighbours at a bus shelter acknowledge an arrival, wait for idle gestures and stop at boarding');
 await import('./test-conversations.mjs');

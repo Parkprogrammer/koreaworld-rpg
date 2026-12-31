@@ -50,6 +50,25 @@ assert.equal(first.estimated, true);
 assert.equal(activeWorkChoice(b, 60), null, 'advice need not be reciprocal');
 assert.equal(activeWorkChoice(a, 59), null);
 assert.equal(activeWorkChoice(a, first.until), null);
+
+// Waiting to ask a current worker is different from an ongoing search.
+// Learn about a retirement only when the friend has time to tell us.
+for (const retired of [false, true]) {
+  const [person, source] = structuredClone([a, b]);
+  delete source.p.workSample;
+  source.p.age = 65;
+  if (retired) source.p.job = '은퇴';
+  stop(source, 82);
+  assert.ok(seeksAdvice(person, source, 83));
+  meet([person, source], 84, 2);
+  assert.ok(seeksAdvice(person, source, 84), 'a greeting disclosed no change of job');
+  meet([person, source], 108);
+  assert.equal(person.encounter.at, 108);
+  assert.ok(relationship(person, source.id, 109).friend);
+  assert.equal(seeksAdvice(person, source, 132), !retired, 'stop waiting only after explicit retirement');
+  assert.deepEqual(person.workChoice, retired ? null : first);
+}
+
 assert.equal(meet([b, a], 62).pairs, 0);
 assert.equal(meet([b, a], 84, 2).pairs, 1); // less than two minutes after walking
 assert.deepEqual(a.workChoice, first, 'a greeting did not become a consultation');
@@ -64,6 +83,14 @@ for (const bad of [
 a.workChoice = readWorkChoice(a.id, row);
 meet([b, a], 108);
 const choice = structuredClone(activeWorkChoice(a, 108));
+{
+  const [searcher, source] = structuredClone([a, b]);
+  delete source.p.workSample;
+  Object.assign(source.p, { age: 65, job: '은퇴' });
+  meet([source, searcher], 132);
+  assert.equal(searcher.encounter.at, 132);
+  assert.deepEqual(searcher.workChoice, choice, 'an existing search can continue after retirement');
+}
 assert.equal(choice.stage, 'seek');
 assert.equal(choice.peer, b.id);
 assert.equal(activeWorkChoice(a, choice.until), null);
@@ -363,6 +390,36 @@ assert.equal(seeksAdvice(seeker, colleague, 206), false);
 seeker.workChoice = readWorkChoice(seeker.id, packWorkChoice(seeker));
 assert.equal(seeksAdvice(seeker, colleague, 228), true);
 assert.equal(seeksAdvice(seeker, close, 228), false);
+// A friend can retire without leaving a work sample. The seeker learns
+// this only in conversation. Missing details are not a retirement notice.
+for (const retired of [false, true]) {
+  const [person, friend] = structuredClone([seeker, colleague]);
+  const lead = structuredClone(person.workChoice);
+  delete friend.p.workSample;
+  friend.p.age = 65;
+  if (retired) friend.p.job = '은퇴';
+  stop(friend, 227);
+  assert.ok(seeksAdvice(person, friend, 228), 'a profile alone cannot tell a friend about a retirement');
+  assert.deepEqual(person.workChoice, lead);
+  meet([person, friend], 228);
+  assert.equal(person.encounter.peer, friend.id);
+  assert.equal(person.encounter.at, 228);
+  assert.ok(relationship(person, friend.id, 229).friend);
+  if (retired) delete lead.review;
+  assert.deepEqual(person.workChoice, lead);
+  person.workChoice = readWorkChoice(person.id, packWorkChoice(person));
+  assert.equal(seeksAdvice(person, friend, 252), !retired);
+  const next = worker(7, lead.field, 50);
+  for (const t of [252, 276, 300]) meet([person, next], t);
+  assert.equal(person.workChoice.review, retired ? next.id : friend.id);
+  friend.p.stopX = 1;
+  meet([person, friend, next], 324);
+  assert.equal(person.encounter.at, 324);
+  assert.equal(person.encounter.peer, retired ? next.id : friend.id);
+  assert.equal(person.workChoice.review, retired ? 'done' : friend.id);
+  assert.equal(person.workChoice.until, lead.until);
+}
+
 // The adviser they intended to ask can no longer confirm this field.
 // A missing profile or a new occupation must not change a prior decision.
 for (const ksco of ['판매', undefined]) {
@@ -384,6 +441,14 @@ meet([seeker, colleague], 252);
 assert.equal(seeksAdvice(seeker, colleague, 276), false);
 const reviewed = structuredClone(seeker.workChoice);
 assert.equal(reviewed.review, 'done');
+{
+  const [person, friend] = structuredClone([seeker, colleague]);
+  friend.p.job = '은퇴';
+  delete friend.p.workSample;
+  meet([person, friend], 276);
+  assert.equal(person.encounter.at, 276);
+  assert.deepEqual(person.workChoice, reviewed, 'retirement does not erase advice already given');
+}
 close.p.workSample.workX = 8;
 meet([seeker, close], 276);
 assert.ok(seeker.workChoice.value < reviewed.value);
