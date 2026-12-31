@@ -3634,6 +3634,21 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
 
   // HUD 장소 줄(main.js updateHud)용: 지금 도시의 가장 가까운 미발견, 서울 밖 tick 뒤 값
   // 퀘스트 창 '전국 도시' 탭: 기념품 상자 카드 하나(받은 것 아이콘, 못 받은 곳 ⬜)
+  function capsuleCard() {
+    const en = englishPass(), current = core.saved.capsule;
+    const title = en ? 'Time capsule' : '타임캡슐';
+    const desc = current
+      ? (en ? 'Return to the spot where you left your letter.' : '편지를 묻은 곳으로 돌아가 보세요.')
+      : (en ? 'Leave a souvenir and a letter for yourself in 30 days.' : '30일 뒤의 나에게 기념품과 편지를 남겨 보세요.');
+    const label = current ? (en ? 'Check capsule' : '캡슐 확인') : (en ? 'Write a letter' : '편지 쓰기');
+    async function open() {
+      try {
+        const { openCapsule } = await import('./capsule.js');
+        openCapsule({ G, saved: core.saved, key: STORE_KEY, souvenirs: souv.items(), toXZ, hour: () => clockNow(Date.now()) });
+      } catch { toast?.(englishPass() ? 'Unable to load the time capsule.' : '타임캡슐을 불러오지 못했습니다.'); }
+    }
+    return { title, desc, label, open };
+  }
   function souvenirCard() {
     const { got, n } = souv.progress();
     return {
@@ -4723,6 +4738,9 @@ body.photo-mode #view-hint{display:none}`;
   }
   async function exportCode() {
     let code;
+    if (core.saved.capsule && !globalThis.confirm?.(globalThis.__i18n?.on
+      ? 'The code includes your time capsule. Anyone with the code can read the letter, even before opening day. Copy it?'
+      : '타임캡슐이 포함됩니다. 코드를 가진 사람은 개봉일 전에도 편지를 읽을 수 있습니다. 복사할까요?')) return null;
     try { code = await saveEncode(core.saved); }
     catch (e) { toast?.(codeErr(e)); return null; }
     const ok = await copyText(code);
@@ -4952,7 +4970,7 @@ body.photo-mode #view-hint{display:none}`;
       go: () => teleport?.(s.x, s.z, s.name),
     };
   }
-  Object.assign(api, { mail, checkMail, mailCard });
+  Object.assign(api, { mail, checkMail, mailCard, capsuleCard });
   api.recordRailRide = recordRailRide;
   if (G) G.cities = api;
   return api;
