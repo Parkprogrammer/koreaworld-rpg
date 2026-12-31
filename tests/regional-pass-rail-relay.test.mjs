@@ -32,8 +32,8 @@ function mockPack(t) {
 }
 
 test('each journey connects real station pairs and complete forward bus sequences',()=>{
-  assert.equal(routes.length,15);
-  assert.equal(new Set(routes.map(r=>r.id)).size,15);
+  assert.equal(routes.length,33);
+  assert.equal(new Set(routes.map(r=>r.id)).size,33);
   assert.equal(routes.filter(r=>r.awards.size===2).length,5);
   for (const r of routes) {
     const line = RAIL_DATA.lines.find(l=>l[0]===r.line);
@@ -56,14 +56,39 @@ test('each journey connects real station pairs and complete forward bus sequence
   }
 });
 
+test('new departures preserve station transfers and allow only one check-in per position',()=>{
+  const extra = routes.filter(r=>r.id.startsWith(relayPrefix+'from-'));
+  assert.equal(new Set(extra.map(r=>r.from[0])).size,18);
+  assert.equal(new Set(extra.map(r=>r.line)).size,7);
+  for (const route of extra) {
+    const [[last,busId]] = route.awards;
+    const bus = buses.find(b=>b.id===busId);
+    const board = last+1-bus.stops.length;
+    const [tx,tz] = point(route.to);
+    const [bx,bz] = point(route.stops[board]);
+    const gap = Math.hypot(tx-bx,tz-bz);
+    assert.ok(gap<=3000,route.id);
+    assert.equal(board,gap>240?2:1);
+    if (board===2) assert.deepEqual(point(route.stops[1]),[tx,tz]);
+    const ctx = session(), pass = createPass(ctx);
+    assert.ok(pass.start('bus',route));
+    for (const stop of route.stops) {
+      const pos = point(stop);
+      assert.ok(pass.step(...pos));
+      assert.equal(pass.step(...pos),false,route.id);
+    }
+    assert.deepEqual(ctx.saved.passStamps,[busId,route.id]);
+  }
+});
+
 test('expanded catalogue is searchable, original journeys and their saves are unchanged',async t=>{
   const fetch = mockPack(t);
   const all = await extend('bus');
   assert.deepEqual(all.slice(0,buses.length),buses);
   assert.equal(fetch.mock.callCount(),1);
   const planner = createPlanner(all,{favorites:new Set(),done:new Set(),toXZ});
-  assert.equal(planner.select({query:'철도 연계'}).count,15);
-  assert.equal(planner.select({query:'rail relay'}).count,15);
+  assert.equal(planner.select({query:'철도 연계'}).count,33);
+  assert.equal(planner.select({query:'rail relay'}).count,33);
   assert.equal(planner.select({query:'철도 연계 강릉'}).items[0].route.id,relayPrefix+'highlands');
   for (const route of routes) assert.deepEqual(await extend('bus',undefined,route.id),[route]);
   assert.deepEqual(await extend('bus',undefined,buses[0].id),[buses[0]]);

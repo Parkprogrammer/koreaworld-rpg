@@ -18,10 +18,30 @@ const stations = {
   masan: ['마산', 'Masan', 35.2359, 128.57728],
   banseong: ['반성', 'Banseong', 35.17472, 128.25806],
   jinju: ['진주', 'Jinju', 35.15135, 128.1243],
-  suncheon: ['순천', 'Suncheon', 34.94569, 127.50188]
+  suncheon: ['순천', 'Suncheon', 34.94569, 127.50188],
+  daejeon: ['대전역', 'Daejeon', 36.33278, 127.43227],
+  gimcheongumi: ['김천구미', 'Gimcheongumi', 36.1137, 128.1808],
+  gwangjusongjeong: ['광주송정역', 'Gwangju Songjeong', 35.1382, 126.79211],
+  mokpo: ['목포', 'Mokpo', 34.79178, 126.38598],
+  jeonju: ['전주', 'Jeonju', 35.85046, 127.16013],
+  namwon: ['남원', 'Namwon', 35.411, 127.361],
+  yeosuexpo: ['여수엑스포', 'Yeosu Expo', 34.753, 127.748],
+  jinyeong: ['진영', 'Jinyeong', 35.29861, 128.77389],
+  changwonjungang: ['창원중앙', 'Changwon Jungang', 35.24227, 128.70186],
+  cheongnyangni: ['청량리', 'Cheongnyangni', 37.58, 127.047],
+  manjong: ['만종', 'Manjong', 37.35636, 127.8964],
+  jecheon: ['제천', 'Jecheon', 37.12856, 128.20619],
+  hoengseong: ['횡성', 'Hoengseong', 37.48278, 128.01028],
+  gupo: ['구포', 'Gupo', 35.20667, 128.99639],
+  haman: ['함안', 'Haman', 35.24925, 128.42479],
+  hadong: ['하동', 'Hadong', 35.06369, 127.76185],
+  yeongdong: ['영동', 'Yeongdong', 36.17222, 127.78667],
+  cheongdo: ['청도', 'Cheongdo', 35.64, 128.74639]
 };
 
 const lines = {
+  'ktx-honam': ['KTX 호남선', 'Honam KTX'],
+  'ktx-jeolla': ['KTX 전라선', 'Jeolla KTX'],
   'ktx-gangneung': ['KTX 강릉선', 'Gangneung KTX'],
   'ktx-gangneung-donghae': ['KTX 동해행 노선', 'Donghae KTX'],
   'ktx-gyeongjeon': ['KTX 경전선', 'Gyeongjeon KTX'],
@@ -48,7 +68,25 @@ const journeys = [
   ['gallery', 'sangdong', 'wondong', 'gyeongbu', 'yangsan-2', 'miryang-singok-1'],
   ['riverside', 'mulgeum', 'miryang', 'gyeongbu', 'miryang-susan-2', 'yangsan-10'],
   ['hills', 'mulgeum', 'banseong', 'gyeongjeon-east', 'jinju-1', 'yangsan-10'],
-  ['campus', 'mulgeum', 'jinju', 'gyeongjeon-east', 'jinju-380', 'yangsan-10']
+  ['campus', 'mulgeum', 'jinju', 'gyeongjeon-east', 'jinju-380', 'yangsan-10'],
+  ['from-daejeon', 'daejeon', 'jinju', 'ktx-gyeongjeon', 'jinju-380'],
+  ['from-gimcheongumi', 'gimcheongumi', 'miryang', 'ktx-gyeongjeon', 'miryang-6-1'],
+  ['from-gwangjusongjeong', 'gwangjusongjeong', 'osong', 'ktx-honam', 'cheongju-500'],
+  ['from-mokpo', 'mokpo', 'osong', 'ktx-honam', 'cheongju-500'],
+  ['from-jeonju', 'jeonju', 'osong', 'ktx-jeolla', 'cheongju-500'],
+  ['from-namwon', 'namwon', 'osong', 'ktx-jeolla', 'cheongju-500'],
+  ['from-yeosuexpo', 'yeosuexpo', 'osong', 'ktx-jeolla', 'cheongju-500'],
+  ['from-jinyeong', 'jinyeong', 'wondong', 'gyeongjeon-east', 'yangsan-2'],
+  ['from-changwonjungang', 'changwonjungang', 'miryang', 'ktx-gyeongjeon', 'miryang-susan-2'],
+  ['from-cheongnyangni', 'cheongnyangni', 'jinbu', 'ktx-gangneung', 'pyeongchang-211'],
+  ['from-manjong', 'manjong', 'pyeongchang', 'ktx-gangneung', 'pyeongchang-183'],
+  ['from-jecheon', 'jecheon', 'osong', 'chungbuk', 'cheongju-500'],
+  ['from-hoengseong', 'hoengseong', 'jinbu', 'ktx-gangneung', 'pyeongchang-211'],
+  ['from-gupo', 'gupo', 'mulgeum', 'gyeongbu', 'yangsan-32'],
+  ['from-haman', 'haman', 'banseong', 'gyeongjeon-east', 'jinju-1'],
+  ['from-hadong', 'hadong', 'jinju', 'gyeongjeon-east', 'jinju-380'],
+  ['from-yeongdong', 'yeongdong', 'miryang', 'gyeongbu', 'miryang-4-toero-3'],
+  ['from-cheongdo', 'cheongdo', 'wondong', 'gyeongbu', 'yangsan-2']
 ];
 
 const base = 'transit-extra-';
