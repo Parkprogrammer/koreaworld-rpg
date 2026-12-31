@@ -26,6 +26,8 @@ export async function checkWalk(page, touch) {
 // Waiting at a bus stop puts a line of up to three rows and three buttons under
 // the place card. Start citizens are rarely at a stop, so lay one out here.
 async function checkBusLine(page) {
+  // The game measures the place card again after the screen turned.
+  await page.waitForFunction(() => Math.abs(parseFloat(document.body.style.getPropertyValue('--plan-r')) - document.querySelector('#explore-plan').getBoundingClientRect().right) < 3, null, { timeout: 20000 });
   const hit = await page.evaluate(() => {
     const real = document.getElementById('bus-bar'), next = real?.nextSibling;
     real?.remove();
@@ -40,9 +42,11 @@ async function checkBusLine(page) {
     bar.append(text, row);
     document.body.append(bar);
     const found = [];
-    for (const sel of ['#mb-stick', '#npc-life-btn', '#mb-actions button']) for (const el of document.querySelectorAll(sel)) {
+    const parts = [text, ...row.children].map(e => e.getBoundingClientRect());
+    for (const el of document.querySelectorAll('#mb-stick, #npc-life-btn, #explore-plan, #mb-actions button, #mb-ctx button')) {
       const a = el.getBoundingClientRect();
-      if (a.width && [text, ...row.children].some(e => { const b = e.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; })) found.push(sel);
+      const b = a.width && parts.find(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
+      if (b) found.push('#' + el.id + ' ' + [a.left, a.top, a.right, a.bottom].map(Math.round) + ' at ' + [b.left, b.top, b.right, b.bottom].map(Math.round));
     }
     const at = bar.getBoundingClientRect(), seen = at.width > 0 && at.top >= 0 && at.bottom <= innerHeight;
     bar.remove();
