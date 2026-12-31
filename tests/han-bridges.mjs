@@ -46,10 +46,14 @@ const { HAN_BRIDGES } = SRC;
   // Follow the live road profile even when it loads after the sign atlas.
   const { bridgeExit } = await imp('public/props-ext/exit-signs.js');
   const exits = JSON.parse(fs.readFileSync(path.join(ROOT,'public/data/exit-signs.json'),'utf8')).s;
-  const locate = geo => exits.map(([x,z,,,,name]) => bridgeExit(geo,x,z,name)).filter(Boolean);
+  const locate = geo => exits.map(([x,z,dx,dz]) => bridgeExit(geo,x,z,dx,dz)).filter(Boolean);
   assert.equal(locate({profiles:[]}).length,0);
   const [sign,...others] = locate(HG.hanDecks());
   assert.ok(sign && !others.length);
+  const geo = HG.hanDecks();
+  assert.deepEqual(bridgeExit(geo,204,6767,-.538,.843),sign);
+  assert.equal(bridgeExit(geo,204,6767,.538,-.843),undefined,'opposite direction');
+  assert.equal(bridgeExit(geo,178,6793,-b.ux,-b.uz),undefined,'parking approach');
   const { cx,cz,ux,uz,arm,bottom,y } = sign;
   const s = sl(cx,cz), {edge,out} = d.bays[0];
   const lateral = (cx-b.x1)*b.nx+(cz-b.z1)*b.nz-offsetAt(b.curve,s);

@@ -8,10 +8,14 @@ const R2 = 1.44e6, PW = 2.6, PH = 2.5, PY = 3.2;
 // Use the fitted road anchor to identify that approach. Estimate a
 // cantilever above the outside lane before the deck widens, with its
 // single support on the parapet. The sign and text still share a frame.
-export function bridgeExit(geo, x, z, name) {
-  if (name !== '동작대교남단') return;
-  const b = geo?.profiles[12], d = b?.decks[0], side = d?.bays?.[0];
-  if (side?.fit?.[z]?.[0] !== x) return;
+export function bridgeExit(geo, x, z, dx, dz) {
+  const b = geo?.profiles?.[12], d = b?.decks[0], side = d?.bays?.[0];
+  const anchor = side?.fit?.[z];
+  // Only the southbound link at the abutment, regardless of the
+  // language or spacing of the exit name. Other links share this fit.
+  if (!anchor || anchor[0] !== x || !(dx*b.ux + dz*b.uz < -.9)) return;
+  const at = (anchor[1]-b.x1)*b.ux + (anchor[2]-b.z1)*b.uz;
+  if (Math.abs(at) > 15) return;
   const s = 98, l = geo.offsetAt(side.out, s) + 2;
   const c = geo.offsetAt(b.curve, s) + l;
   return {
@@ -46,7 +50,7 @@ export function createExitSigns({ atlas, line, legendMesh, THREE, hanDecks }, sc
       const GREEN = [.02, .32, .16], GREY = [.55, .56, .57], WHITE = [.93, .94, .92];
       for (const [x, z, dx, dz, w, name, ref] of D) {
         if ((x - px) ** 2 + (z - pz) ** 2 > R2) continue;
-        const fit = bridgeExit(geo, x, z, name);
+        const fit = bridgeExit(geo, x, z, dx, dz);
         const ux = fit?.ux ?? dx, uz = fit?.uz ?? dz, rx = -uz, rz = ux;
         const off = Math.min(14, w / 2) + 2.2, cx = fit?.cx ?? x + rx * off, cz = fit?.cz ?? z + rz * off;
         const gy = fit?.y ?? G?.surfaceAt?.(x, z) ?? heightAt(x, z), bottom = gy + (fit?.bottom ?? PY);
