@@ -74,7 +74,33 @@ function retrace(field,t,action,checked){
   assert.ok(gate.reserve(t,0));
   gate.arrive(t,st,toast);
   move(-jetX,0);
+  if(action==='lounge-edge'){
+    // Touching the lounge edge is not a new departure. Retracing the
+    // incoming bridge must preserve both the bag and the arrival guide.
+    along(-16.701);
+    along(-16.7);
+    assert.ok(stand.indicators.exit,field.code+' at lounge edge');
+    along(-19.001);
+    assert.ok(!gate.booking);
+    along(20);
+    assert.equal(receipts(),Number(checked));
+    assert.equal(guides(),1);
+    return;
+  }
   along(-15.3);
+  if(action==='booking-edge'){
+    along(-16.799);
+    along(-16.8);
+    assert.ok(!gate.booking,field.code+' at gate entry');
+    along(-16.801);
+    assert.ok(gate.booking);
+    along(-16.7);
+    assert.ok(gate.booking,field.code+' before gate release');
+    along(-16.699);
+    assert.ok(!gate.booking);
+    assert.equal(stand.indicators.reclaim,checked);
+    return;
+  }
   assert.equal(stand.indicators.reclaim,checked);
   // Cross the gate in small steps and stop in the vestibule at -17.55.
   for(let i=0;i<9;i++)move(0,-.25);
@@ -149,7 +175,7 @@ function retrace(field,t,action,checked){
 let terminals=0;
 for(const field of airports)for(const t of field.terminals) {
   if(hubOf(field,t))continue;
-  for(const action of ['return','miss','bridge','fly','rescan','threshold','cross'])for(const checked of [true,false])
+  for(const action of ['return','miss','bridge','fly','rescan','threshold','cross','lounge-edge','booking-edge'])for(const checked of [true,false])
     retrace(field,t,action,checked);
   for(const side of [-1,1]){
     descend(field,t,side*1.17,.1,true);
