@@ -1063,6 +1063,7 @@ const owners = [
   [/^tools\/pc\/(?:develop|sync|mesh-cache|unreal|stage|world\/(?:region-cache|region-reach|compile-region|build-inputs|visits))\.mjs$/, ['pc-reuse']],
   [/^(?:tools\/pc\/world\/|apps\/unreal\/(?:BuildTools\/world\.cpp|Source\/KOOPWorld\/(?:Public\/Koop(?:Mesh|Frame)\.h|KoopLive\.cpp)))/, ['pc-world']],
   [/^scripts\/lib\/cxx\.mjs$/, ['pc-unreal', 'pc-world', 'pc-scenes', 'pc-stops', 'pc-weather']],
+  [/^(?:public\/(?:app-ext\/rooftops|lib\/shader-shelf|props\/block-yards|props-ext\/(?:plaza-season|street-clear)|palaces\/ponds)|src\/landmarks\/night)\.js$/, ['one-piece-jobs', 'street-clear', 'plaza-season', 'shader-shelf', 'landmark-night', 'palace-ponds']],
   [/^(?:apps\/unreal\/|tools\/pc\/(?:unreal|skip-table|stone|ue-textures)\.mjs$|public\/journey\/skip-core\.js$)/, ['pc-unreal']],
   [/^tests\/helpers\/taxi-queue\.mjs$/, ['regional-taxi-stands', 'regional-ktx-taxi-queue']],
   [/^(?:research\/seoulsim\/data\/(?:economy-kr|korea-targets)|public\/data\/social\/korea-social)\.json$/, ['nationsim-tiles']],
