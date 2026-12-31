@@ -200,10 +200,53 @@ if (packs) {
     for (let i = 0; i < cloth.slot.length; i++) if (cloth.slot[i] === s && cloth.position[i * 3] > 0 && cloth.position[i * 3 + 1] < a[1] && cloth.position[i * 3 + 2] > a[2] + .05) { let w = 0, sum = 0; for (let k = i * 4; k < i * 4 + 4; k++) { sum += cloth.weights[k]; if (cloth.joints[k] === foot) w += cloth.weights[k]; } assert.equal(sum, 255); front++; if (w > 200) most++; }
     assert(front > 1 && most > front * .8, `${name}-${sex}: ${most} of ${front} points of the hem follow the foot`);
   }
+  // From a side street we can see the gap between an eye and the cheek.
+  // Cast towards the actual triangles of the shared walk, including the
+  // lower skin budget when gloves are worn. Distances here are in metres.
+  function faceContact({ mesh: { position, index }, spans, scale }) {
+    const range = kind => spans.find(([k]) => k === kind);
+    const [, start, end] = range('skin'), [, from, to] = range('marks');
+    const point = i => new THREE.Vector3().fromArray(position, 3 * index[i]);
+    const skin = [];
+    for (let i = start; i < end; i += 3) skin.push([point(i), point(i + 1), point(i + 2)]);
+    const ray = new THREE.Ray(), hit = new THREE.Vector3();
+    let top = -Infinity, bottom = Infinity;
+    function contact(p) {
+      ray.origin.copy(p); ray.origin.z++;
+      let z = -Infinity;
+      for (const [a, b, c] of skin) if (ray.intersectTriangle(a, b, c, true, hit)) z = Math.max(z, hit.z);
+      const gap = (p.z - z) * scale;
+      assert(gap > 0 && gap < .008, `face detail is ${gap * 1000} mm from the skin`);
+      top = Math.max(top, p.y); bottom = Math.min(bottom, p.y);
+    }
+    for (let i = from; i < to; i += 3) {
+      const a = point(i), b = point(i + 1), c = point(i + 2);
+      contact(a); contact(b); contact(c); contact(a.add(b).add(c).multiplyScalar(1 / 3));
+    }
+    assert((top - bottom) * scale > .045, 'the mouth and brows both survive at street distance');
+  }
+  {
+    const winter = await P.build({ ...look, shape: { child: .95 }, props: ['gloves', 'backpack', 'glasses-square'] }, 3);
+    faceContact(winter);
+    const { mesh: { position, index }, spans } = winter;
+    const [, a, b] = spans.find(([k]) => k === 'marks'), [, l, r] = spans.find(([k]) => k === 'prop');
+    let brow = -Infinity;
+    for (let i = a; i < b; i++) brow = Math.max(brow, position[index[i] * 3 + 1]);
+    for (const side of [-1, 1]) {
+      const rim = new Set();
+      for (let i = l; i < r; i++) {
+        const k = index[i] * 3;
+        if (position[k + 1] > brow - .07 && position[k] * side > .02) rim.add(k);
+      }
+      assert(rim.size >= 12, 'both spectacle rims survive alongside a backpack and gloves');
+    }
+  }
+
   // a long coat stays outside the knee that swings ahead: how far trousers that show stand off it
   { const { createBody } = await import('../public/people/pose.js'), bank = openMotion(read('public/avatar-assets/motion.bin'));
     for (const sex of ['f', 'm']) { // the full pack: the light one has too few points for this measure
       const dressed = { ...look, sex, ...faceFor(5, { sex, age: 40 }), shape: { heavy: .24, tall: .05 }, wear: [{ name: 'slacks' }, { name: 'sweater' }, { name: 'coat-mac' }], shoes: { name: 'derby' } }, h = await P.harvest(dressed), info = await P.build(dressed, 3), body = createBody(THREE, bank, info), m = h.kinds.cloth, n = m.slot.length, M = new Float32Array(200 * 12), at = new Float32Array(n * 3), up = new Float32Array(n * 3);
+      faceContact(info);
       const of = name => h.slots.findIndex(u => (u.uMap || u.map) === `${name}-${sex}-c`), coat = of('coat-mac'), legs = of('slacks'); assert(coat > 0 && legs > 0); let most = 0; const outer = m.index.filter(v => m.slot[v] === coat);
       for (const phase of [.1, .2, .6, .65, .7, .75]) {
         body.play(bank.clips.get('callR'), phase); body.settle(); body.world(); body.write(M, 0);
