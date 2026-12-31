@@ -1914,6 +1914,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         if (c.c < 2 || c.c > 4) sc -= 3;
         else if (FX?.mealRoad?.(c.mx, c.mz)) sc += 0.6;
       }
+      // A concrete mixer keeps to the c 2..4 streets round its building site.
+      if (ag.fz === 'site' && FX && !FX.edgeOk('site', c)) sc -= 3;
       // [BLDG-A] V53 evening parcel rounds: a box van or 1 t truck near Busan and Daegu homes leans to the residential streets
       if (vanEve > 0 && (ag.kind === 'kcar_box' || ag.kind === 'truck') && c.kr) { if (c.c >= 3 && FX?.nearHome?.(c.mx, c.mz, 150)) sc += 2 * vanEve; else if (c.c <= 2 && cur.kr && cur.c >= 3 && FX?.nearHome?.(cur.mx, cur.mz, 150)) sc -= vanEve; }
       // [BLDG-A] V51 container truck: keeps to regional c 0..2 roads and takes the edge heading most towards its trip target
@@ -2456,6 +2458,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
             // bus behind saw the bus at the stop only from 12 m, stood within one frame from 9 m/s and sank up to 2 m into it.
             const ke = oe === me ? om[0] > m[0] && me : oe === ag.nx && ag.nf === me && oe, kS = ag.isBus && ke && dot >= .92 ? busStop(ag, ke) : 0;
             const kerb = kS > 0 && om[0] > kS - 40 && om[0] < kS + 8 && Mabs(kerbSide(ke, om[0], ag.len) - ag.wid * .5 - .3 - o.ref.lo) <= lim;
+            // Where two lanes draw together, a faster car right beside us is gone before we could touch it. It has no gap to us yet, and
+            // the rule below made a truck stop dead from 34 km/h for it. Sideways we gain 2.5 m/s² up to 2.2 m/s (updateAgentPose).
+            // Not below 5 m/s, where waiting is no hard stop, nor at a fork or on a curve, where the bodies stand at an angle.
+            const reach = (ag.len + o.ref.len) * .5, apart = Mmax(0, reach - along) / (om[1] - m[1]);
+            if (!into && !queued && !kerb && m[1] > 5 && om[1] > m[1] && along < reach + 1.6 && o.ref.edge === ag.edge && dot >= .92 && !ag.edge.forkEnd && !ag.edge.forkStart && !ag.cv && !o.ref.cv &&
+                apart * Mmin(2.2, Mabs(ag.lv || 0) + 1.25 * apart) < lat - lim) continue;
             if (!into && !queued && !kerb && (dot < .92 || o.ref.edge !== ag.edge || ag.swT > 0 ||
                 ag.lane === o.ref.lane && (ag.pk === ag.edge) === (o.ref.pk === ag.edge) && (ag.turn || o.ref.turn || om[0] <= m[0] || Mabs(ag.lo - o.ref.lo) <= lim) ||
                 Mabs(ownOff(ag, ag.edge, om[0]) - o.ref.lo) > lim)) continue;
@@ -3773,6 +3781,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (ag.fz === 'down' && !ag.em && (next.c < 2 || !FX?.nearHub(next.mx, next.mz, 400)) && canRetire(ag, px, pz)) { spawnAgent(ag, px, pz, i + Mfloor(simTime * 7)); return true; }
     // [BLDG-A] V51 a container truck about to leave the regional c 0..2 roads of the port corridors starts again in them when out of view
     if (ag.fz === 'port' && !FX?.edgeOk('port', next) && canRetire(ag, px, pz)) { spawnAgent(ag, px, pz, i + Mfloor(simTime * 7)); return true; }
+    // A concrete mixer about to leave the streets round its site starts again on them when out of view, like the others above.
+    if (ag.fz === 'site' && FX && !FX.edgeOk('site', next) && canRetire(ag, px, pz)) { spawnAgent(ag, px, pz, i + Mfloor(simTime * 7)); return true; }
     // [BLDG-B] an expressway-only car (xo) about to leave the expressway starts again on it when out of view
     if (ag.xo && (next.c || !next.kr) && canRetire(ag, px, pz)) { spawnAgent(ag, px, pz, i + Mfloor(simTime * 7)); return true; }
     if (ag.turn && !ag.pursuit && !ag.sr && next.v !== e.u && laneCount(e) > 1) tlS[0]++, tlS[1] += !laneFits(e, ag.turn, ag.lane, laneCount(e));
