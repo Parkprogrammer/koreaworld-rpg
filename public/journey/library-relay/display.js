@@ -11,7 +11,7 @@ export function displayBooks({ region, key, journal, panel, en, action, page, le
   const lang = en ? 1 : 0;
   const puzzle = exhibition(route);
   const session = shelfSession(puzzle, journal.shelf(region, key));
-  page(en ? 'The missing shelf plan' : '사라진 전시 배치도');
+  page(en ? 'The missing shelf plan' : '사라진 전시 배치도',region);
   el('p', panel, en ?
     'The shelf plan disappeared. Arrange the delivered books from left to right using the librarian’s notes. Choose a book, then its new place.' :
     '배달한 책을 전시할 배치도가 사라졌어요. 사서의 메모대로 왼쪽부터 책을 놓으세요. 옮길 책을 고른 뒤 새 자리를 누르면 됩니다.');

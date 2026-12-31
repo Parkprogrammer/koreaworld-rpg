@@ -35,11 +35,12 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
   const area = active?.region || region;
   const source = libraryAreas.find(([id]) => id === area);
   let route, state, letters, optimal, alert, selected;
-  function page(title) {
+  function page(title, displayArea = area) {
     panel.replaceChildren();
     const bar = el('div', panel, null, 'md-bar');
     action(bar, en ? 'Back to directory' : '도서관 목록으로', back);
-    el('small', bar, en ? source?.[1] || '' : area);
+    const displayName = libraryAreas.find(([id])=>id === displayArea)?.[lang];
+    if (displayName) el('small', bar, displayName);
     const heading = el('h2', panel, title);
     heading.tabIndex = -1;
     heading.focus({preventScroll:true});
@@ -127,7 +128,21 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
     optimal = planner(route);
     letters = requests(route, area);
   }
-  function signup() {
+  function collection(parent, leave) {
+    const launch = action(parent, en ? 'Readers’ anthology' : '독자가 쓴 이야기', async () => {
+      launch.disabled = true;
+      try {
+        const { anthology } = await import('./anthology.js');
+        if (!live() || !panel.contains(launch)) return;
+        anthology({ journal, panel, en, action, page, leave, saveFailed, area, names, choose:signup });
+      } catch {
+        if (!live()) return;
+        launch.disabled = false;
+        problem(en ? 'Could not open the anthology.' : '작품집을 열지 못했습니다.');
+      }
+    });
+  }
+  function signup(preferred) {
     page(en ? 'Carry books between libraries' : '도서관 사이에 책을 배달하세요');
     el('p', panel, en ? 'Choose a starting library. Pick up requests, deliver each book and return to the start.'
       : '출발 도서관을 정하고 책을 수거하세요. 신청한 도서관에 모두 전달한 뒤 출발지로 돌아오면 됩니다.');
@@ -138,6 +153,7 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
     home.setAttribute('aria-label', en ? 'Starting library' : '출발 도서관');
     const mode = select(panel, Object.keys(shifts).map(k => [k, names[k][lang]]));
     mode.setAttribute('aria-label', en ? 'Shift' : '운송 유형');
+    if (Object.hasOwn(shifts,preferred)) mode.value = preferred;
     const preview = el('div', panel);
     function update() {
       preview.replaceChildren();
@@ -163,6 +179,7 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
     }
     home.onchange = mode.onchange = update;
     update();
+    collection(panel,signup);
     overview();
   }
 
@@ -253,6 +270,7 @@ export async function openRelay({ panel, dialog, options, cd, region, signal, ba
       if (state.metres <= best.metres + 1e-6)
         el('strong', panel, en ? 'You matched the shortest route.' : '최단 경로로 운송했습니다.');
       exhibit(panel, area, route.key, () => draw());
+      collection(panel, () => draw());
       action(panel, en ? 'Pick another shift' : '다음 운송 고르기', signup, 'relay-main');
       ledger();
       overview();

@@ -292,3 +292,9 @@ export function requests(route, region) {
     return travelling[(seed + slot) % travelling.length];
   });
 }
+
+// The local reader for a given shift is the same at all starting branches.
+export function localReader(region, mode) {
+  if (!Object.hasOwn(local,region) || !Object.hasOwn(slices,mode)) return null;
+  return local[region][slices[mode][0]];
+}

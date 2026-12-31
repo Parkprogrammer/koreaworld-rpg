@@ -1,3 +1,4 @@
+import { restoreEditions, contribute, turnPage } from './editions.js';
 import { libraryAreas } from '../reading-areas.js';
 import { dispatch, pin, shifts } from './dispatch.js';
 import { packRun, resumeRun, terminal } from './run.js';
@@ -80,6 +81,7 @@ function encode(entry) {
 // read returns parsed JSON, or null for an empty slot. Both callbacks are
 // synchronous. The old slot remains usable when storage is full or unavailable.
 export function createJournal(read, write) {
+  let editions = {};
   let active = null, records = [], revision = 0, expected, blocked = false;
   try {
     const data = read();
@@ -98,13 +100,14 @@ export function createJournal(read, write) {
         const trip = replay(data.active);
         if (trip?.complete) records = archive(records, trip);
         else active = trip;
+        editions = restoreEditions(data.editions, records.map(r=>r.result));
       }
     }
   } catch {
     blocked = true;
   }
 
-  function commit(trip, nextRecords) {
+  function commit(trip, nextRecords, nextEditions = editions) {
     if (blocked) return false;
     try {
       // A tab that slept through a different trip must refresh first.
@@ -112,7 +115,7 @@ export function createJournal(read, write) {
       if (JSON.stringify(read()) !== expected) return false;
       const data = {
         v: 1, revision: revision + 1,
-        active: encode(trip), records: nextRecords.map(encode)
+        editions: nextEditions, active: encode(trip), records: nextRecords.map(encode)
       };
       const text = JSON.stringify(data);
       if (write(JSON.parse(text)) === false) return false;
@@ -120,6 +123,7 @@ export function createJournal(read, write) {
       revision = data.revision;
       active = trip;
       records = nextRecords;
+      editions = nextEditions;
       return true;
     } catch {
       return false;
@@ -134,12 +138,19 @@ export function createJournal(read, write) {
     if (active && !extendsRun(active, next)) return false;
     if (next.complete) {
       if (!active) return false;
-      return commit(null, archive(records, next));
+      return commit(null, archive(records, next), contribute(editions, region, route.mode));
     }
     return commit(next, records);
   }
 
   return {
+    edition(region) {
+      return Object.hasOwn(editions, region) ? { ...editions[region] } : { found:0, edited:0 };
+    },
+    publish(region, page) {
+      const next = turnPage(editions,region,page);
+      return !!next && commit(active,records,next);
+    },
     active() {
       return active && { region: active.region, mode: active.result.mode, home: active.home };
     },
