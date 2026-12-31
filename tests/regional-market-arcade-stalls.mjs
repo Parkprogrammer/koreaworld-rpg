@@ -1,9 +1,10 @@
 // [BLDG-D] gpu-a shots-1214-h 수원 4: 팔달문시장 아케이드(37.2762,127.0180)에 좌판,물건이 없고 밤에 속이 어두움 검사 (node tests/regional-market-arcade-stalls.mjs)
-//   public/props/market-streets.js arcadeStalls 옵션(런타임 create는 ARCADE_STALLS = 수원 팔달문시장만): market-arcades.js 지붕 칸마다 좌판 + 물건, 칸 2개마다 매단 등(t: 2), 밤 층(등 발광 + 웅덩이)
-//  1. 옵션 없음: 팔달문 3×3 배치에 t: 2, rec.under 없음(예전과 같음). ARCADE_STALLS = ['suwon-paldalmun']
+//   public/props/market-streets.js arcadeStalls 옵션(런타임 create는 ARCADE_STALLS = 수원 팔달문시장 및 지역별 좌판): market-arcades.js 지붕 칸마다 좌판 + 물건, 칸 2개마다 매단 등(t: 2), 밤 층(등 발광 + 웅덩이)
+//  1. 옵션 없음: 팔달문 3×3 배치에 t: 2, rec.under 없음(예전과 같음). 수원 팔달문시장 포함
 //  2. 옵션: 결정적, 쏜 자리 40 m 안 좌판 6+, 등 4+, 좌판마다 가운데,네 모서리가 건물 밖이고 지붕 칸 안(가로 반폭 안, 골목 1.6 m 안), 좌판 위 물건 2 ~ 3, 물건 바닥 = 좌판 윗면
 //     등 = 지붕 칸 가운데 처마 − 0.45 m, 등 수 = 칸 수 절반(올림), 좌판 수 ≤ 칸 × 2, 칸 폭 < 4.4 m엔 좌판 없음
 //  3. 런타임(create): 낮(uGlow 0)엔 메시 2개 그대로, 밤(streetlight-pools uGlow 1)엔 market-arcade-lamps(등 수, 발광 = 1.2)와 웅덩이(같은 재질), 좌판,물건은 상자 메시(t: 2는 안 그림), dispose 뒤 장면 빔
+import { MARKETS } from '../public/props/market-arcades.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,12 +33,12 @@ globalThis.fetch = async url => {
   if (i >= 0) { const fp = path.join('public', s.slice(i)); if (!fs.existsSync(fp)) return { ok: false, status: 404 }; const b = fs.readFileSync(fp); return { ok: true, status: 200, arrayBuffer: async () => ab(b) }; }
   return new Response(null, { status: 404 });
 };
-const SITES = [['suwon-paldalmun', 37.2762, 127.0180]].map(([id, la, lo]) => { const [x, z] = toXZ(la, lo); return { id, x, z, TX: Math.floor(x / CHUNK_SIZE), TZ: Math.floor(z / CHUNK_SIZE), raws: [] }; });
+const SITES = [['suwon-paldalmun', 37.2762, 127.0180], ...MARKETS.filter(m => m[4]?.goods)].map(([id, la, lo]) => { const [x, z] = toXZ(la, lo); return { id, x, z, TX: Math.floor(x / CHUNK_SIZE), TZ: Math.floor(z / CHUNK_SIZE), raws: [] }; });
 
 const kr = createKoreaStreamer({ scene: null, manifest, assetUrl: p => p, seoulOv: null, seoulTilesByNum: new Map() });
 await kr.readyP;
 const st = SITES[0];
-for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const ch = await kr.buildChunk(st.TX + dx, st.TZ + dz); st.raws.push({ tx: st.TX + dx, tz: st.TZ + dz, buf: ch.raw }); }
+for (const site of SITES) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const ch = await kr.buildChunk(site.TX + dx, site.TZ + dz); site.raws.push({ tx: site.TX + dx, tz: site.TZ + dz, buf: ch.raw }); }
 globalThis.fetch = origFetch;
 let last, rr;
 const ready = new Promise(r => { rr = r; });
@@ -55,13 +56,48 @@ const L = { THREE, createStreetProps: sp.createStreetProps, pip: sp.pip, run: sp
 const MSmod = await import('../public/props/market-streets.js'), MS = MSmod.make(L), MA = MS.A;
 const mk = MA.circlesOf({ manifest });
 
+for (const st of SITES.slice(1)) {
+  const H = (x, z) => 0.002 * (x - st.x) + 0.001 * (z - st.z);
+  const blds = st.built.flatMap(c => c.coll.filter(b => sp.isBldg(b) && b.pts)), roads = st.built.flatMap(c => c.roads);
+  const rd = sp.run(sp.roadIndex(roads, 9, undefined, 0.3)), bAt = sp.gridIndex(blds, b => [b.x0 - 0.4, b.z0 - 0.4, b.x1 + 0.4, b.z1 + 0.4]);
+  const inB = (x, z) => bAt(x, z).some(o => sp.isBldg(o) && sp.pip(x, z, o.pts));
+  const ua = mk.filter(m => m.id === st.id);
+
+  const total = { cells: 0, lamps: 0, stalls: 0, goods: 0 };
+  for (const c of st.built) {
+    const ctx = { tx: c.tx, tz: c.tz, roads, bAt, rd, H, mk, arcadeStalls: ua };
+    const out = MS.place(ctx), counts = MS.placeSteps.last.under;
+    if (!counts) continue;
+    assert.deepEqual(MS.place(ctx), out);
+    for (const key in total) total[key] += counts[key];
+    for (const item of out) assert.ok([item.x, item.y, item.z, ...item.s].every(Number.isFinite));
+    const counters = out.filter(i => i.s[0] === 2.6);
+    assert.equal(counters.length, counts.stalls);
+    assert.equal(out.filter(i => i.s[0] === 2.88).length, 2 * counts.stalls);
+    for (const i of counters) {
+      assert.ok(!inB(i.x, i.z));
+      for (const e of [-1.3, 1.3]) for (const d of [-0.45, 0.45]) {
+        const x = i.x + Math.cos(i.yaw) * e + Math.sin(i.yaw) * d;
+        const z = i.z - Math.sin(i.yaw) * e + Math.cos(i.yaw) * d;
+        assert.ok(!inB(x, z), st.id);
+      }
+    }
+    const pieces = { snacks: 8, fish: 5, produce: 4 }[ua[0].stall.display];
+    assert.equal(out.length, 3 * (counts.stalls + counts.lamps) + pieces * counts.goods);
+    assert.equal(out.filter(i => i.t === 2 && i.s[2] === ua[0].stall.lamp).length, counts.lamps);
+  }
+  assert.ok(total.cells >= 15 && total.stalls >= 4 && total.lamps >= 8, st.id);
+  assert.ok(total.goods >= 2 * total.stalls);
+  console.log(st.id, total);
+}
+
 const H = (x, z) => 0.002 * (x - st.x) + 0.001 * (z - st.z);
 const blds = st.built.flatMap(c => c.coll.filter(b => sp.isBldg(b) && b.pts)), roads = st.built.flatMap(c => c.roads);
 const rd = sp.run(sp.roadIndex(roads, 9, undefined, 0.3)), bAt = sp.gridIndex(blds, b => [b.x0 - 0.4, b.z0 - 0.4, b.x1 + 0.4, b.z1 + 0.4]);
 const inB = (x, z) => bAt(x, z).some(o => sp.isBldg(o) && sp.pip(x, z, o.pts));
 const ua = mk.filter(m => m.id === 'suwon-paldalmun');
 // 1
-assert.deepEqual(MSmod.ARCADE_STALLS, ['suwon-paldalmun']);
+assert.deepEqual(MSmod.ARCADE_STALLS, ['suwon-paldalmun', ...mk.filter(m => m.stall).map(m => m.id)]);
 const all = [], res = { cells: 0, stalls: 0, goods: 0, lamps: 0 };
 for (const c of st.built) {
   const ctx = { tx: c.tx, tz: c.tz, roads, bAt, rd, H, mk };
