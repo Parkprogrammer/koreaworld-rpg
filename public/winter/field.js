@@ -50,11 +50,16 @@ export function winterField(T,scene,g){
     thaw(ctx),
     compression(ctx),
   ];
+  function use(code){
+    const a=g.st;
+    if(g.modalOpen||a.mode!=='walk'||!a.onGround||a.seat||a.bike||g.traffic?.riding)return;
+    if(code==='BracketRight')ctx.salt();
+    if(code==='BracketLeft')ctx.throwSnow();
+  }
   function action(e){
     if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.defaultPrevented||g.modalOpen||g.st.mode!=='walk'||!g.st.onGround||g.st.seat||g.st.bike||g.traffic?.riding)return;
     if(e.target?.closest?.('input,textarea,select,[contenteditable]'))return;
-    if(e.code==='BracketRight')ctx.salt();
-    if(e.code==='BracketLeft')ctx.throwSnow();
+    use(e.code);
   }
   globalThis.addEventListener?.('keydown',action);
   const q=new T.Vector3();
@@ -66,7 +71,7 @@ export function winterField(T,scene,g){
     state.mu=state.ice?.2:state.snow>.35?.4:state.wet>.3?.91:1;
     return state;
   }
-  return {get moist(){return !!ctx.moist;},sheltered:ctx.sheltered,at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
+  return {get moist(){return !!ctx.moist;},use,get depth(){return ctx.cover;},sheltered:ctx.sheltered,at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
     contact(x,y,z,dx,dz,side,len){
       for(const e of effects)e.contact?.(x,y,z,dx,dz,side,len);
     },
