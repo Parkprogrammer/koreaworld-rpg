@@ -182,6 +182,8 @@ body.mb-touch #quest-modal #q-body[data-section=guide] kbd+span {display:block;m
 body.mb-port #quest-hud .qh-acts { gap:6px; margin-top:7px; }
 body.mb-port #quest-hud .qh-acts button { padding:4px 7px; }
 /* The portrait driving card shares its row with the speedometer. */
+body.explore.mb-port #quest-hud:has([data-qact=blade]) .qh-top[aria-expanded=true] { flex-wrap:wrap; gap:0 4px; }
+body.explore.mb-port #quest-hud:has([data-qact=blade]) .qh-top[aria-expanded=true] > span:first-child { overflow-wrap:normal; }
 body.mb-port #quest-hud .qh-acts:has([data-qact=empty], [data-qact=blade]) { flex-direction:column; }
 body.mb-port #quest-hud .qh-acts:has([data-qact=empty], [data-qact=blade]) button { white-space:normal; overflow-wrap:anywhere; min-height:44px; }
 #quest-hud .qh-acts:has([data-qact=shovel], [data-qact=blade]) { flex-wrap:wrap; }
