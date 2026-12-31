@@ -138,7 +138,8 @@ export function createWalking(
     }
     // Integrate the jump over the frame. A low frame rate must not take
     // several centimetres off the apex and make the same bin unreachable.
-    const pY = P.y; P.y += (st.vy - 10 * dt) * dt; st.vy -= 20 * dt;
+    // Keep the existing full downward step while following sloping ground.
+    const pY = P.y; P.y += (st.vy - (st.onGround ? 20 : 10) * dt) * dt; st.vy -= 20 * dt;
     if (st.vy > 0) { const cl = coll.roadCeilAt(P.x, P.z, pY, P.y + 1.7); if (P.y + 1.7 > cl) { P.y = Mx(g, cl - 1.7); st.vy = 0; } }
     // Keep a grounded walker on a descending stair. Never pull a jump or a drop down to the deck.
     const stepDown = mv && st.onGround && st.vy <= 0 && g === deck && g > terrain && pY - g <= .20;
