@@ -485,7 +485,9 @@ if(uSnow>.001){
   rdSn=max(edge,mix(mix(.82-.16*mid-.3*busy,.26+.2*smear-.08*busy,tyre),laidOver(vR01L.xz),cross))*(1.-.85*S(hw-.4,hw-.2,absA)*(1.-isRbt));
   // Old snow: the carriageway is ploughed and salted. What was pushed aside lies behind the kerb, on the pavement.
   rdSn*=1.-max(uSnowAge,0.);
-  rdGrime=(1.-edge)*mix(clamp(.4+.25*mid+.4*busy+.4*tyre,0.,1.),.7,cross);
+  float dirtyRidge=S(hw-.76,hw-.12,absA)*(1.-S(hw,hw+.19,absA))*S(.12,.64,uSnow);
+  rdSn=max(rdSn,dirtyRidge*(.46+.39*mac)*(1.-.74*cross));
+  rdGrime=.74*dirtyRidge+(1.-edge)*mix(clamp(.4+.25*mid+.4*busy+.4*tyre,0.,1.),.7,cross);
 }
 }\
 rdRough=mix(rdRough,.77+.05*(1.-grit),anyP);\
