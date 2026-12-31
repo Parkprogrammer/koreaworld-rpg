@@ -32,6 +32,18 @@ export const QUALITY = {
 };
 const NEAR = ['skin', 'eyes', 'lash', 'cloth', 'hair', 'teeth', 'prop'];
 
+// Individuals can occupy any of the reserved seats. The following crowd
+// seats are packed anew, including walkers seen only in a shadow.
+export function placeRange(texture, reserved, far, shadow, ground) {
+  if (texture.image.height !== 1) return;
+  let end = reserved;
+  for (const list of [far, shadow, ground]) {
+    for (let i = 1; i < list.length; i += 3) end = Math.max(end, list[i] + list[i + 1]);
+  }
+  texture.clearUpdateRanges();
+  if (end * 4 < texture.image.width) texture.addUpdateRange(0, end * 16);
+}
+
 /** The far shape in a leaning seat: the turn and the lean ([x, y, z, w], before the turn) as one rotation, in the places batch.js reads it from */
 export function lean(place, o, yaw, [x, y, z, w]) {
   const c = Math.cos(yaw / 2), s = Math.sin(yaw / 2), k = c * w - s * y < 0 ? -1 : 1;
@@ -41,6 +53,43 @@ export function lean(place, o, yaw, [x, y, z, w]) {
 // How far the people of the street are kept from those of the room while both are drawn, m: less than a pixel tall from there, and
 // near enough for the joints to stay exact to a fraction of a millimetre
 export const AWAY = 4e3;
+
+// The crowd borrows a small cast of shapes. On a busy street there may never be
+// a frame with an idle worker. Let one of the two regular requests serve the
+// closest missing walker in view, within the 15 m where walkers appear at once.
+// The remaining cast is still prepared only in idle time.
+export function createCastQueue() {
+  const waiting = [];
+  let active = false, lastCast = false, nearest = null, best = Infinity;
+  function add(s, soon = false) {
+    if (s.dead || s.mesh || waiting.includes(s)) return;
+    if (soon) waiting.unshift(s); else waiting.push(s);
+  }
+  function remove(s) {
+    if (s === nearest) { nearest = null; best = Infinity; }
+    const i = waiting.indexOf(s); if (i >= 0) waiting.splice(i, 1);
+  }
+  function notice(s, d2, clock) {
+    if (d2 > 15 * 15 || d2 >= best || s.asking >= 0 || s.failed > clock || s.mesh || s.dead) return;
+    nearest = s; best = d2;
+  }
+  function start(clock, busy, other, fetch) {
+    const near = nearest;
+    nearest = null; best = Infinity;
+    if (busy >= 2) return false;
+    // When both kinds of requests keep coming, give individual bodies
+    // the next free turn even if a shared shape took less than a frame.
+    if (other && lastCast) { lastCast = false; return false; }
+    if (active || !waiting.length) return false;
+    const s = near || (!busy && !other && waiting.find(w => w.failed <= clock));
+    if (!s || s.dead || s.mesh || s.asking >= 0) return false;
+    remove(s); active = lastCast = true;
+    // fetchShape records the retry time on failure. An uncast shape stays gone.
+    void fetch(s, 3).finally(() => { active = false; add(s); });
+    return true;
+  }
+  return { add, remove, notice, start };
+}
 
 export async function createLevels({ THREE, renderer, camera, base, motion, bank, quality = 'high', people, pictures, worker = () => new Worker(new URL('./parts-worker.js', import.meta.url), { type: 'module' }), shadowRange = 110, far = 420 }) {
   const Q = typeof quality === 'string' ? QUALITY[quality] : quality, live = Q.near[0] + Q.near[1] + Q.near[2], art = createArt({ THREE, renderer, base, sizes: Q.art, pictures });
@@ -52,7 +101,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
 
   const rows = Array.from({ length: live }, (_, i) => live - 1 - i), seats = Array.from({ length: Q.people }, (_, i) => Q.people - 1 - i), jointData = B.joints.image.data, place = B.place.image.data;
   const frustum = new THREE.Frustum(), vp = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 1.25), order = [], origin = group.position, count = { live: 0, far: 0, shown: [0, 0, 0, 0], triangles: 0 }; let frame = 0;
-  let busy = 0, clock = 0, street = null; const shapes = new Set(), waiting = [], flocks = new Set();
+  let busy = 0, clock = 0, street = null; const shapes = new Set(), cast = createCastQueue(), flocks = new Set();
 
   // What is drawn of a person: up to five shapes. Usually one person's own; a member of the cast lends theirs to many.
   class Shape {
@@ -114,7 +163,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
   // far shapes: when there is no room, folded clothes of people out of sight go first
   function keepFar(mesh) { let r = B.stores.far.put(mesh); if (!r) for (const p of all.values()) if (p.shape.folded && !p.seen) { p.shape.unfold(); if ((r = B.stores.far.put(mesh))) break; } return r; }
   // The graphics context was lost and came back: every shape is built again, the closest people first. What is known about a person stays.
-  function refill() { walks.whole(); for (const s of shapes) { const had = s.mesh; Object.assign(s, { mesh: null, near: [null, null, null], sat: ['', '', ''], folded: null, foldedFor: '', failed: 0, full: -1 }); if (had && s.lend && !waiting.includes(s)) waiting.push(s); } }
+  function refill() { walks.whole(); for (const s of shapes) { const had = s.mesh; Object.assign(s, { mesh: null, near: [null, null, null], sat: ['', '', ''], folded: null, foldedFor: '', failed: 0, full: -1 }); if (had && s.lend) cast.add(s); } }
   async function fetchShape(s, l, wanted = '') {
     busy++; s.asking = l; const pose = l < 3 || s.mesh ? wanted : '';
     try {
@@ -148,8 +197,9 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
 
   const levels = {
     group, rigs, stats: () => ({ people: all.size, ...count, rows: walks.used, art: Math.round(art.bytes() / 1048576) }), clock: B.clock, people: all, art, batches: B,
-    // cast: a shape that waits to be lent; it is built when nobody in view needs anything. flock: something with draw(), called by update()
-    cast(look, soon = false) { const s = new Shape(look); s.lend = true; if (soon) waiting.unshift(s); else waiting.push(s); return s; }, uncast(s) { const i = waiting.indexOf(s); if (i >= 0) waiting.splice(i, 1); s.gone(); },
+    cast(look, soon = false) { const s = new Shape(look); s.lend = true; cast.add(s, soon); return s; },
+    uncast(s) { cast.remove(s); s.gone(); },
+    approaching(s, d2) { cast.notice(s, d2, clock); },
     flocks, firstFree: Q.people, room: Q.flock, live, tiny: TINY, sharp: SHARP[2], walks, place, seats,
     // shape: one of the cast. dye: { top, bottom, shoes: factors on the cloth's linear colour, packed: the same for the far shape }
     add(look, id = Symbol('person'), { shape, dye } = {}) { if (all.has(id)) return all.get(id); if (!seats.length) return null; const p = new Person(id, look, seats.pop(), shape, dye); all.set(id, p); return p; },
@@ -199,8 +249,13 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
       // what to build next: people without any shape first, except that nobody within a few metres waits for those behind them; then the closest whose shape is too plain
       // somebody who falls, in clothes that have to come to rest on their legs, comes before all of them: it takes them less than a second. The same once they get up again
       if (busy < 3) for (const p of order) { const s = p.shape; if ((p.falls && p.pose || s.sat[p.want] === 'lie') && p.mesh && p.want < 3 && p.lacks(p.want) && s.asking < 0 && s.failed <= clock && s.full !== B.room()) { void fetchShape(s, p.want, p.pose); break; } }
-      if (busy < 2) { let next = null, l = -1, pose = '', later = null, close = false; for (const p of order) { const s = p.shape; if (s.asking >= 0 || s.failed > clock) continue; if (!p.mesh) { if (!close) { next = s; l = 3; pose = ''; } break; } if (!next && p.want < 3 && p.lacks(p.want) && s.full !== B.room()) { next = s; close = p.want < 2; pose = p.pose; l = p.want === 0 && !p.near[1] && !p.near[2] ? 2 : p.want; } if (!next && p.level > p.want && p.level < 3 && p.near[p.level] && p.lacks(p.level)) { next = s; pose = p.pose; l = p.level; } if (!later && p.unfolded) later = p; } if (!next && later) { next = later.shape; pose = later.pose; l = 3; } if (next) void fetchShape(next, l, pose);
-        else if (!busy && waiting.length) { const i = waiting.findIndex(s => s.failed <= clock); if (i >= 0) { const s = waiting.splice(i, 1)[0]; if (!s.mesh) void fetchShape(s, 3).then(() => { if (!s.mesh && !s.dead) waiting.push(s); }); } } }
+      let next = null, l = -1, pose = '';
+      if (busy < 2) {
+        let later = null, close = false;
+        for (const p of order) { const s = p.shape; if (s.asking >= 0 || s.failed > clock) continue; if (!p.mesh) { if (!close) { next = s; l = 3; pose = ''; } break; } if (!next && p.want < 3 && p.lacks(p.want) && s.full !== B.room()) { next = s; close = p.want < 2; pose = p.pose; l = p.want === 0 && !p.near[1] && !p.near[2] ? 2 : p.want; } if (!next && p.level > p.want && p.level < 3 && p.near[p.level] && p.lacks(p.level)) { next = s; pose = p.pose; l = p.level; } if (!later && p.unfolded) later = p; }
+        if (!next && later) { next = later.shape; pose = later.pose; l = 3; }
+      }
+      if (!cast.start(clock, busy, !!next, fetchShape) && next) void fetchShape(next, l, pose);
 
       // moving and placing
       const lists = NEAR.map(() => []), farList = [], shadow = [], under = []; let near1 = 0; count.live = count.far = count.triangles = 0; count.shown.fill(0);
@@ -216,7 +271,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
           // Somebody who is stepped now and then (calm) keeps the joints written last, until the next step or until they are asked for from elsewhere
           const at = p.row * LIVE_BONES * 12, kept = p.calm?.() && p.keptRow === p.row && p.keptBody === p.body && p.keptLevel === l && p.keptX === q.x && p.keptY === q.y && p.keptZ === q.z && p.keptYaw === p.yaw && p.keptEast === origin.x && p.keptUp === origin.y && p.keptSouth === origin.z && p.fade >= 1;
           if (kept) p.waited += dt;
-          else { stance(m, l, dt + (p.waited || 0)); m.body.write(jointData, at); if (p.of) p.turn(jointData, at, origin); sway(p, l, dt); p.waited = 0; if (p.calm) { p.keptEast = origin.x; p.keptUp = origin.y; p.keptSouth = origin.z; p.keptRow = p.row; p.keptBody = p.body; p.keptLevel = l; p.keptX = q.x; p.keptY = q.y; p.keptZ = q.z; p.keptYaw = p.yaw; } }
+          else { stance(m, l, dt + (p.waited || 0)); m.body.write(jointData, at); if (p.of) p.turn(jointData, at, origin); sway(p, l, dt); B.poses?.mark(p.row); p.waited = 0; if (p.calm) { p.keptEast = origin.x; p.keptUp = origin.y; p.keptSouth = origin.z; p.keptRow = p.row; p.keptBody = p.body; p.keptLevel = l; p.keptX = q.x; p.keptY = q.y; p.keptZ = q.z; p.keptYaw = p.yaw; } }
         } else {
           p.onFar?.();
           if (!p.lent && (p.foldClip !== p.clip || p.wasOwn)) { p.foldClip = p.clip; p.pose = walks.fold(p.info, p.clip); }
@@ -227,8 +282,10 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
         if (l === 3) { farList.push(small, p.seat); count.triangles += (small.solid || small.ni) / 3; count.far++; } else { p.shape.unused[l] = clock; const r = p.near[l]; NEAR.forEach((k, i) => { if (r[k]) { lists[i].push(r[k], p.row); count.triangles += r[k].ni / 3; } }); if (l < 2) near1 = lists[4].length; }
       }
       const farMany = [], shadowMany = [], underMany = []; if (flocks.size) { const c = { clock, dt, eye: eye2, focal, tiny: levels.tiny, frustum: view2, out, origin: out ? { x: origin.x, y: origin.y, z: origin.z + away } : origin, shadowRange, ground: GROUND, square: B.square, farMany, shadowMany, underMany, count }; for (const f of flocks) f.draw(c); }
+      placeRange(B.place, Q.people, farMany, shadowMany, underMany);
       NEAR.forEach((k, i) => B.stores[k].show(lists[i])); const h = lists[4], soft = []; for (let i = near1 - 2; i >= 0; i -= 2) { soft.push(h[i].soft || h[i], h[i + 1]); if (!h[i].soft) count.triangles += h[i].ni / 3; } B.stores.soft.show(soft);
-      B.stores.ground.show(under, undefined, underMany); B.lists.far = farList; B.lists.shadow = shadow; B.lists.farMany = farMany; B.lists.shadowMany = shadowMany; B.joints.needsUpdate = B.place.needsUpdate = true;
+      B.stores.ground.show(under, undefined, underMany); B.lists.far = farList; B.lists.shadow = shadow; B.lists.farMany = farMany; B.lists.shadowMany = shadowMany; B.place.needsUpdate = true;
+      if (!B.poses) B.joints.needsUpdate = true;
     },
     dispose() { helper.dispose(); art.dispose(); walks.texture.dispose(); B.dispose(); all.clear(); },
   };

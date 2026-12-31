@@ -213,6 +213,11 @@ UNESCO describes the transition from plains to mountains toward the east. The go
 
 ### 자전거와 짐받이 / Bicycles in everyday use
 
+<a id="harvest-bike"></a>
+[2017년 11월 원산 해변 사진](https://www.gettyimages.co.uk/detail/news-photo/in-a-photo-taken-on-november-18-a-woman-carrying-cabbage-news-photo/886391558)에서 앞바구니 위로 드러난 배추와 뒤에 눕혀 실은 노란 자루, 짙은 겉옷을 참고했다. [농촌에서 짐을 실은 자전거](https://www.dailynk.com/english/bicycles-still-main-driver-of-nort/)에서 짐을 가로질러 묶는 형태를 비교했다. 배추 수와 자루 크기, 끈의 위치는 추정이다. 게임에서는 계절에 관계없이 북한의 여러 길에서 보일 수 있다.
+
+The November 2017 Wonsan photograph shows cabbage above the rim of a wire basket, a yellow sack behind the saddle and a rider in a dark jacket. Rural photographs show how riders secure loads across their bikes. We estimated the number of heads, sack dimensions and strap positions. The bike may appear on different paths in the North throughout the year.
+
 사진 속 인물의 얼굴은 재현하지 않았다. 손잡이와 짐받이 높이, 옷과 소지품의 색, 바구니 모양을 비교했다.
 
 We compared handlebar and rack heights, garment and luggage colours, and the shape of the baskets. Riders are fictional.
@@ -418,12 +423,24 @@ The [drinks kiosk](https://commons.wikimedia.org/?curid=31721107) shows white ri
 
 | 지도에 표시된 매점 / Mapped kiosks | 게임에서의 추정 용도 / Illustrative use |
 | --- | --- |
-| [4816593612](https://www.openstreetmap.org/node/4816593612), [9032354263](https://www.openstreetmap.org/node/9032354263), [9044420270](https://www.openstreetmap.org/node/9044420270), [9767883440](https://www.openstreetmap.org/node/9767883440) | 청량음료 / Drinks |
+| [4816593612](https://www.openstreetmap.org/node/4816593612), [9032354263](https://www.openstreetmap.org/node/9032354263), [9044420270](https://www.openstreetmap.org/node/9044420270), [9767883440](https://www.openstreetmap.org/node/9767883440) | 청량음료, 겨울 군고구마 / Drinks, roasted sweet potatoes in winter |
 | [4816593630](https://www.openstreetmap.org/node/4816593630), [9044420273](https://www.openstreetmap.org/node/9044420273), [9044465357](https://www.openstreetmap.org/node/9044465357) | 잡화 / Dry goods |
 
 OpenStreetMap의 `shop=kiosk` 점이 위치의 근거다. 가까운 산책로나 도로를 향해 판매창을 돌리고, 보행로와 겹치거나 지면 높이 차가 큰 후보는 제외했다. 사진 속 매점과 개별 지점의 일치 여부는 확인하지 못했다. 외벽 치수, 간판 문구, 진열 상품과 가려진 면은 추정했다. 판매와 인구 통계에는 연결하지 않는다.
 
 Locations come from OpenStreetMap `shop=kiosk` nodes. The windows face a nearby path or road. Sites on paths or with large changes in ground height were left out. The photos do not establish which node depicts the photographed kiosk. Dimensions, sign wording, stock and unseen elevations are estimates. These exteriors have no sales or population records.
+
+<a id="pyongyang-roast"></a>
+
+### 평양의 겨울 군고구마 매점 / Winter snack kiosks in Pyongyang
+
+[연합뉴스에 실린 사진 네 장 중 앞 세 장](https://www.yna.co.kr/view/AKR20221108086900535)에서 흰 바탕에 진한 붉은 글자, 미닫이창 아래로 건네는 손, 군밤을 담은 흰 그릇, 붉은 모자와 조끼, 청록색 소매를 참고했다. [겨울 거리 풍경을 소개한 방송](https://imnews.imbc.com/replay/unity/6437040_32256.html)은 평양에서 밤과 고구마를 구워 파는 모습을 설명한다. [간식 사진](https://world.kbs.co.kr/special/northkorea/contents/news/koreatoday_view.htm?No=432481&lang=e)은 밤껍질 사이로 보이는 노란 속과 고구마의 어두운 껍질을 그릴 때 참고했다.
+
+위 표에서 청량음료로 분류한 네 곳에만 겨울 모습을 적용했다. 실제 판매 지점과 시기, 영업시간은 확인하지 못했다. 구이기의 서랍과 선반, 옷 색의 조합, 진열 수량과 판매원의 동작은 추정이다. 사진을 게임에 넣지 않았다.
+
+The first three [Yonhap photographs](https://www.yna.co.kr/view/AKR20221108086900535) show red lettering on white, hands passing a parcel under a sliding sash, white bowls of chestnuts, red caps and vests and a teal sleeve. An [MBC report](https://imnews.imbc.com/replay/unity/6437040_32256.html) describes roasting chestnuts and sweet potatoes in the street. The [KBS food photograph](https://world.kbs.co.kr/special/northkorea/contents/news/koreatoday_view.htm?No=432481&lang=e) informed the yellow splits in the chestnut shells and the dark sweet potato skins.
+
+Only the four drinks kiosks in the table above change in winter. The sites, dates and opening hours of real vendors are unconfirmed. The oven drawers, shelf, colour combinations, quantities and gesture are estimates. All artwork was made in code.
 
 <a id="exhibition-stall"></a>
 
@@ -517,6 +534,42 @@ Pyongyang lines 1, 2 and 3 use 79 stop positions across both directions. Three p
 - [함흥 역전거리](https://www.flickr.com/photos/kernbeisser/2483178436/)와 [청진](https://www.flickr.com/photos/zaruka/9257306155/)의 처마, 세로 칸막이와 콘크리트 난간 아래쪽을 참고했다. The top canopy, vertical screens and concrete edges follow views of Yokjon Street in Hamhung and a block in Chongjin.
 - [남포](https://www.flickr.com/photos/zaruka/3964562070/)에서 양쪽으로 갈라진 발코니를, [개성](https://www.flickr.com/photos/mytripsmypics/6285826826/)에서 난간 아래쪽의 얼룩과 창 앞 그늘을 살폈다. Nampo shows two short balcony stacks. Kaesong shows stains below the parapets and shade over the windows.
 - [평양](https://www.flickr.com/photos/mytripsmypics/7273022620/)의 화분과 [위화도](https://www.asiapress.org/korean/2025/10/photo/after_one_year-2/)의 빨래도 참고했다. Plants in Pyongyang and laundry on Wihwa Island informed the small household details. The map has no record of the contents of individual balconies.
+
+<a id="window-solar"></a>
+### 살림집 창턱과 난간의 태양광판 / Household solar panels
+
+[개성 아파트 사진](https://www.dailynk.com/%EA%B0%9C%EC%84%B1%EC%8B%9C-%EC%A3%BC%EB%AF%BC-%ED%83%9C%EC%96%91%EC%97%B4%ED%8C%90%EC%9D%80-%EB%A7%90-%EA%B7%B8%EB%8C%80%EB%A1%9C/)을 보면 창턱에 작은 판이 비스듬히 걸쳐 있고 그 아래에 삼각형 받침이 있다. [접경 지역 사진](https://www.38north.org/2023/05/north-koreas-energy-sector-civilian-solar-power/)에는 발코니 난간에 기댄 판과 지붕에 놓인 판이 보인다. [지방의 전기 이용에 관한 기록](https://www.asiapress.org/rimjin-gang/2026/10/society-economy/home-appliances/)에서도 단층집 지붕과 아파트 발코니를 구분한다.
+
+평양 도심 밖 평지붕 아파트 일부에만 달았다. 볕 드는 쪽의 계단실과 모서리를 피해 창가나 난간을 골랐다. 셀 개수, 금속 틀 폭, 기울기, 설치한 집과 수량은 추정이다. 실제 보급률을 나타내지 않는다.
+
+The Kaesong photograph shows tilted panels on window sills, supported from below. The photographs from near the border and the report on household appliances also show devices on balconies and low roofs. We placed small framed modules on some flat-roofed blocks outside central Pyongyang, avoiding stair windows and end walls. The cells, frame width, angle, buildings and counts are estimates. The distribution is for scenery only.
+
+<a id="stovepipes"></a>
+### 농가의 연통과 안테나 / Stovepipes and aerials
+
+[보천 부근의 단층집](https://www.flickr.com/photos/moreska/6178411164)을 보면 연통 꼭대기의 작은 사각 구멍으로 하늘이 비친다. 지붕 너머로는 가로대가 여러 개 달린 안테나가 보인다. [함흥에서 부전군으로 가는 길](https://theramblingwombat.com/2020/09/09/driving-from-hamhung-to-pujon-county-north-korea-part-b/)에서 찍은 사진에도 길게 올라온 연통이 있다.
+
+게임에서는 낮은 살림집 일부에 이런 형태를 썼다. 차양을 따로 단 집이나 기와지붕은 기존 굴뚝을 유지했다. 철판을 접은 밑동과 빗물 덮개, 안테나를 받치는 두 빗대의 치수는 추정했다. 어느 집에 연통과 안테나가 있는지는 확인할 수 없어 모양이 맞는 지붕 중 일부에만 붙였다.
+
+In the photograph of a house near Pochon, the sky shows through a small rectangular vent below the flue cap. Several aerial elements project above the roof. A photograph taken on the way from Hamhung to Pujon County shows another tall flue. The folded metal skirt, cap and two mast stays use estimated dimensions. Tiled roofs and houses with a projecting porch hood keep their previous chimneys. Individual placements on low homes are illustrative.
+
+<a id="pale-hips"></a>
+### 낮은 살림집의 흰 마루선 / Pale ridges on low homes
+
+[남양협동농장 사진](https://www.tongilnews.com/news/articleView.html?idxno=218106)에서 염소가 풀을 뜯는 들판 뒤로 낮은 집들이 보인다. 어두운 지붕 위에 흰 선이 이어지고 양 끝은 살짝 올라가 있다. [접경 농촌의 옥수수밭 너머 지붕](https://www.dailynk.com/english/photos-heat-wave-and-sanctions-bring-increased-hardship-to-sino-north-korea-border/)에도 비슷한 마감이 보인다. [다른 마을의 지붕 사진](https://www.38north.org/2026/10/across-the-border-an-area-awaiting-rural-development/)에는 붉은 기와가 흰 부분에 겹쳐 있다.
+
+게임에서는 회색과 갈색 계열의 낮은 우진각지붕 일부에 흰 마루선을 둘렀다. 용마루의 양 끝에서 추녀마루가 두 갈래씩 뻗어 나간다. 재료와 치수, 어느 집에 이런 마감을 했는지는 추정이다. 기와집의 휘어진 처마와 현관 차양이 따로 달린 집의 지붕은 유지했다.
+
+In the photograph of goats grazing at Namyang, pale ridges rise slightly at the ends. The cornfield photograph shows a similar edge. Red tiles overlap the pale finish in another village. The game uses a light plaster finish on a selection of low hipped roofs. Four folds descend from the raised tips to the eaves. Materials, dimensions and placements are estimates. Dark tiled roofs retain their curved eaves. Homes with a separate porch canopy keep their existing roof trim.
+
+<a id="earthen-jars"></a>
+### 처마 밑 옹기 / Storage jars under the eaves
+
+[만경대 전시 가옥의 부엌과 마당](https://harimayatokubei.hatenablog.com/entry/2016/09/04/003623)에서 바닥이 좁고 어깨가 둥근 옹기와 짚 덮개를 볼 수 있다. [다른 각도에서 본 뜰](https://wp.me/p8hGQB-F2)에는 갈색과 잿빛 단지가 나란히 놓여 있다.
+
+지방의 낮은 집 가운데 일부에 옹기를 하나나 두 개씩 놓았다. 몸통에 띠를 두르고 주둥이 위에 짚 덮개나 뚜껑을 얹었다. 전시 가옥의 살림살이를 참고해 크기와 색, 자리를 짐작했다. 실제 가구별 보관 방식은 확인하지 못했다.
+
+Two photographs of the display house at Mangyongdae show the narrow feet and rounded shoulders, a straw cover, and pots in different shades of brown and grey. A few low homes in the game have one or two such jars along a side wall. A band circles the belly below the neck and lid. The model borrows shapes from this exhibit. Dimensions, colours and locations are estimates.
 
 <a id="chongsan"></a>
 ### 청산리혁명사적관 / Chongsan-ri Revolutionary Museum
@@ -1041,6 +1094,22 @@ The photograph by Matt Reichel just outside Kilju shows the girders deepening at
 
 We compared four crossings near Kilju using the distance and angle to the tracks, the stream course and the ridge behind the bridge. The linked OpenStreetMap crossing is one plausible fit. The three Copernicus Sentinel-2 views and GLO-30 elevations cannot identify the exact location or clearance. The deck follows roughly 41 m of mapped road. Two estimated footprints give way to the channel. All 515 mapped buildings in this tile remain.
 
+<a id="chongjin-rail"></a>
+
+### 청진청년역 광장 / Chongjin Chongnyon Station square
+
+[2014년 정면 사진](https://www.flickr.com/photos/21005841%40N04/15552634164)에서 양쪽 날개의 창을 위아래 두 층으로 나눈 흰 창턱과 시계 위의 장식 위치를 보았다. [승강장 쪽 사진](https://www.flickr.com/photos/32681890%40N06/26835254038)에는 살구색 벽과 가로로 긴 흰 띠가 보인다. [2015년 역 앞 거리](https://www.flickr.com/photos/tpeddle/22161135582)에서 둥글게 다듬은 관목과 파란 기둥 위의 구형 전등을 참고했다.
+
+[역사](https://www.openstreetmap.org/way/388618176) 앞 [둥근 녹지](https://www.openstreetmap.org/way/388728476)의 위치를 게임 안의 도로와 맞췄다. 2025년 9월과 2026년 10월의 Sentinel-2 L2A 영상은 넓은 철도 부지와 시가지 방향을 비교하는 데 썼다. 승강장의 너비와 길이, 등주 위치, 화단의 계절별 배색과 네 갈래 진입로는 추정했다.
+
+[청진 거리 사진](https://www.toonsarah-travels.blog/chongjin-a-very-different-north-korean-city/)에서 매대의 곡면 지붕과 두 폭의 풍경화가 있는 대기소를 보았다. [여러 도시의 짐수레 사진](https://www.asiapress.org/rimjin-gang/2014/07/news/handcart-porter-business/)에서 철제 손잡이와 큰 바퀴, 자루 묶는 법을 참고했다. 이 자료의 청진 사진에서 옅은 웃옷과 수레에 실린 짐가방을, [길가의 짐꾼 사진](https://www.flickr.com/photos/32681890%40N06/54220466278)에서 파란 체크 머릿수건과 장화를 보았다. 역 안팎의 배치와 짐꾼이 다니는 길, 근무 시간과 계절별 옷차림은 연출이다. 사진은 게임에 넣지 않았다.
+
+The [2014 street front](https://www.flickr.com/photos/21005841%40N04/15552634164) shows two storeys of windows with white sills and the panel above the clock. The [platform side](https://www.flickr.com/photos/32681890%40N06/26835254038) shows apricot render and a white band. The clipped bushes and blue lamps with globe heads come from a [2015 view along the avenue](https://www.flickr.com/photos/tpeddle/22161135582).
+
+The [station](https://www.openstreetmap.org/way/388618176) and [oval green](https://www.openstreetmap.org/way/388728476) follow OpenStreetMap. Modified Copernicus Sentinel data from September 2025 and October 2026 helped orient the rail yard against the city. The platform dimensions, lamp positions, four approaches and seasonal planting are estimates.
+
+[Street views in Chongjin](https://www.toonsarah-travels.blog/chongjin-a-very-different-north-korean-city/) show the curved roof of a drinks stand and two paintings on a green shelter. [Porters in several towns](https://www.asiapress.org/rimjin-gang/2014/07/news/handcart-porter-business/) supplied details of the handles, wheels and tied sacks. The Chongjin photograph shows a pale shirt and a single bag. A [side view of a porter](https://www.flickr.com/photos/32681890%40N06/54220466278) shows a blue checked scarf and boots. The arrangement at the station, the porter's path, hours and seasonal outfits are imagined. All the artwork is drawn in the game.
+
 <a id="chongjin-walk"></a>
 
 ### 청진청년공원 남쪽 정원길 / Gardens south of Chongjin Youth Park
@@ -1121,6 +1190,7 @@ The bends of [OpenStreetMap way 134112903](https://www.openstreetmap.org/way/134
 
 - [꽃이 핀 대홍단 밭](https://www.hmap.co.kr/en/post/view.php?no=6985)과 [화보의 감자밭](https://kfausa.org/wp-content/uploads/2020/04/Panorama-of-Korea.pdf#page=123)은 낮고 흰 꽃이 수평으로 멀리 이어지는 모습, 밭 사이의 흙길과 두둑 폭을 참고했다. The summer photographs informed the low canopy, white flowers along the rows and bare turning space beside the road.
 - [가을걷이 현장의 트럭과 뜨락또르](https://www.dailynk.com/대홍단-감자풍년-평양-주민-화색-현/)에서 파란 운전실, 높게 쌓이는 짐과 갈라진 앞유리를 살폈다. [밭에 늘어선 자루와 굴취기](https://www.valensinuclear.com/fr/articles/coree-du-nord---lagriculture-de-kim)는 붉은 기계의 크기와 흰 자루 간격, [감자를 줍는 모습](https://www.potatopro.com/news/2016/bad-potato-harvest-north-korea)은 모자챙과 무릎 자세를 잡는 데 참고했다. The harvest pictures show the divided windscreen, load above the sides, scale of the red implement, spacing of the sacks and a bent knee under a broad hat.
+- [대홍단 가을걷이](https://www.dailynk.com/대홍단-감자풍년-평양-주민-화색-현/)에서 화물차 쪽으로 올라가는 붉은 철판의 경사, 바깥에 세운 보강재와 길게 뻗은 받침대를 살폈다. [적재함에서 내다본 밭](https://www.dailynk.com/20220915-2/)에서는 감자의 색과 크기 차이를 참고했다. 밭길을 남기려고 두 차량의 좌우 위치는 사진과 바꿨다. 가려진 벨트와 유압 장치의 모양, 이동 속도, 튀는 정도는 추정했다. The two photographs inform the rising red sides, ribs, long supports and uneven load. The game reverses the vehicles to keep the wheel track open. The concealed belt, hydraulic parts, speed and bounce are estimates.
 - [OpenStreetMap 도로 202866013](https://www.openstreetmap.org/way/202866013)와 [Copernicus Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) 52TDM의 2025년 5월 16일, 9월 18일, 2026년 5월 1일 영상을 대조했다. 길 남쪽 넓은 경작지의 한쪽에 장면을 배치했다. 좌표는 농장 입구나 사진 촬영 지점을 뜻하지 않는다. Sentinel-2 imagery on 16 May and 18 September 2025 and 1 May 2026 shows field boundaries beside the road. The pin marks a playable corner of those fields.
 - 영상 한 칸은 10 m다. 특정 해의 작물과 농기계 종류, 기계 밑면, 꽃과 이랑 수, 일하는 시간과 옷차림은 추정했다. 게임에는 직접 그린 잎, 꽃, 베와 흙 표면만 들어간다. The 10 m imagery does not identify a crop or resolve individual machines. Crop choice, machinery underneath, numbers of rows and blossoms, clothes and hours are interpretations. The game draws the textures locally. It carries no photograph or satellite image.
 
@@ -1176,6 +1246,18 @@ The [view across the square](https://commons.wikimedia.org/wiki/File:Haeju_Hotel
 The [building footprint](https://www.openstreetmap.org/way/1024098227) measures about 66 by 15 m. Height to the upper roof is estimated at 18 m. Mapped heights and floor counts have priority. The depth of the upper level, sides and rear, pipework, steps and curtain colours are estimates. Aerial views and photographs show open ground leading to the [street](https://www.openstreetmap.org/way/104673734). The estimated 70 by 60 m apron excludes a single inferred volume. All mapped building outlines remain.
 
 Copernicus Sentinel-2 L2A, 10 m, 2025-09-21 `S2C_51SYC_20250921_0_L2A` and 2026-09-16 `S2C_51SYC_20260916_0_L2A`.
+
+<a id="chongjin-shelters"></a>
+
+### 청진의 무궤도전차 정류장 / Chongjin trolleybus shelters
+
+[청진의 무궤도전차에서 찍은 사진](https://www.flickr.com/photos/toonsarah/49024720273/)에서 흰 밑동 위의 초록 기둥 세 개와 얇은 지붕, 풍경화 아래 놓인 짐을 살폈다. 왼쪽에는 분홍 꽃이 핀 산을, 오른쪽에는 나무 사이로 물이 흐르는 계곡을 직접 그렸다.
+
+게임에서는 청진에 지붕과 무궤도전차 표시가 있는 승강장 19곳에 이 모습을 적용했다. 사진 속 승강장의 정확한 위치, 다른 정류장의 생김새와 의자 유무는 확인하지 못했다. 보도에 맞춰 처마와 걸상 폭을 조절했다. 청진 다섯 곳, 신의주와 원산, 평양 각 한 곳은 건물과 보도 턱을 피해 게임 안에서 차양과 대기 위치를 0.6~6.2m 옮겼다. 지도 원본의 속성과 운행 정보는 그대로다.
+
+[A photograph through a trolleybus window in Chongjin](https://www.flickr.com/photos/toonsarah/49024720273/) shows three green columns on white feet, a shallow canopy and luggage under two suspended landscapes. The pink hillside and a stream in the woods are new illustrations.
+
+This is a regional interpretation for 19 mapped, covered trolleybus platforms in Chongjin. The precise stop in the photograph, the design of the others and whether each has a seat are unknown. The eaves and seat fit the existing pavement. Five stops in Chongjin and one each in Sinuiju, Wonsan and Pyongyang use small offsets of 0.6 to 6.2 m to clear walls and kerbs. No map tags or services have changed.
 
 <a id="haeju-stops"></a>
 
@@ -1316,6 +1398,17 @@ The OpenStreetMap station, six-sided building, avenue and footpath establish the
 - The station photograph informed the three name panels, clock, window rhythm, wall tiles, whitewashed trunks, folding sign, flags and red bags. A second street photograph informed the summer sleeve band, three buttons and white shoes.
 - The vestibule, side and rear elevations, bicycle arrangement, head count, choreography, seasonal wardrobe and hours are estimates. The four Sentinel-2 scenes show the relationship of the square to the road. They cannot resolve lettering or individual trees. All geometry, lettering and textures are drawn in game.
 
+<a id="jangja-skating"></a>
+### 장자강의 겨울 빙판 / Winter skating on the Jangja River
+
+[2025년 1월 2일 데일리NK 기사](https://www.dailynk.com/english/north-korea-frozen-rivers-competition-thaws-state-control/)에는 자강도 장자강에 얼음이 얼면 주민들이 스케이트 경기를 보러 온다고 나온다. 기사 사진은 평양이다. [평양의 긴 겨울옷 사진](https://www.koreatimes.co.kr/foreignaffairs/northkorea/20190219/north-koreans-love-long-padded-jackets-photos)에서 털깃과 누빔, [대동강변 사진](https://regimewatch.com/nk/article/taedong-riverside-resounds-with-people-s-happy-laughter-ff6aae97)에서 밝은 색 부츠와 몸을 기울인 자세를 참고했다. [장자강](https://www.openstreetmap.org/way/37690752)에서 경기한 위치를 특정할 자료는 없다. 인풍원 앞의 자리와 코스, 경기 시간, 사람 수, 작은 깃발과 보온병은 추정이다.
+
+Copernicus Sentinel-2 L2A 51TYF의 [지표 분류](https://docs.sentinel-hub.com/api/latest/data/sentinel-2-l2a/)에서 코스 안을 2m 간격으로 찍어 20m 격자 13칸을 살폈다. 2025년 8월 12일과 11월 22일에는 13칸이 모두 물이었다. 2024년 12월 5일에는 물 7칸과 눈 또는 얼음 6칸이었다. 2025년 1월 24일, 2026년 1월 4일과 2월 13일에는 모두 눈 또는 얼음이었다. 영상으로 얼음 두께나 실제 방문 시 안전을 판단할 수 없다.
+
+[Daily NK](https://www.dailynk.com/english/north-korea-frozen-rivers-competition-thaws-state-control/) reported crowds watching skating on the Changja River in Jagang Province. The article's photograph shows Pyongyang. [Padded coats](https://www.koreatimes.co.kr/foreignaffairs/northkorea/20190219/north-koreans-love-long-padded-jackets-photos) and [bright skates](https://regimewatch.com/nk/article/taedong-riverside-resounds-with-people-s-happy-laughter-ff6aae97) are visual references from Pyongyang. The course below Inpung Health Complex, racing hours, people, pennants, stool and flask are estimates.
+
+Samples at 2 m spacing within the oval covered thirteen 20 m cells of Copernicus Sentinel-2 L2A tile 51TYF. All were classified as water on 12 August and 22 November 2025. Seven were water and six snow or ice on 5 December 2024. All thirteen were snow or ice on 24 January 2025, 4 January and 13 February 2026. These classifications cannot establish the thickness or safety of the ice. Only the game's weather and tree season drive the scene.
+
 <a id="jangja-landing"></a>
 ### 강계 장자강 선착장 (위치 추정) / Jangja River Landing, Kanggye (approximate location)
 
@@ -1395,6 +1488,15 @@ The veranda, windows, garden walls, gates and drying produce take their cues fro
 
 [Two views from the court](https://koryogroup.com/travel-guide/volleyball-with-north-koreans-chilbosan-north-korea-travel-guide) show pines lining a dirt pitch, a net on blue posts and a mix of everyday clothes and sportswear. The [village plan](#chilbo-courts) helped place the court. Trees, seating, flasks, line and net dimensions, outfits, movements, team size and hours are interpretations for the game.
 
+<a id="taechon-avenue"></a>
+### 태천읍 중심거리 / Taechon Avenue
+
+[2020년 5월 태천군 사진](https://www.news1.kr/nk/society/3943234)에서 연분홍, 연두, 하늘색의 낮은 건물과 짙은 색 띠, 나무 밑동의 흰 칠, 낮은 철책과 흰 기둥, 잎이 나기 전의 분홍 꽃통, 둥근 등과 붉은 세로 간판을 참고했다. 사진 한 장으로 촬영 지점과 점포를 특정할 수 없다. [읍 중심](https://www.openstreetmap.org/node/2246306887)에서 남쪽으로 내려가는 [도로](https://www.openstreetmap.org/way/223509159)의 건물 네 동을 골랐다. 가게와 나무 자리, 난간 색, 글씨, 층수와 뒤쪽 모습은 추정했다.
+
+The camera stands on the footpath near 39.917025 N, 125.495839 E. The street direction and its connection to the roundabout were checked against modified Copernicus Sentinel-2 L2A imagery, tile 51TYE, 29 May 2025, 11 September and 28 October 2026. At 10 m these images cannot establish individual shopfronts, trees or pavement widths. The four mapped lots keep their wall contacts. The rectangular elevations approximate the small changes in bearing along each lot.
+
+The arrangements of bottles on shelves and formal dresses draw on [a shop along the Kaesong highway](https://www.flickr.com/photos/mytripsmypics/26018961958/) and [a shop interior](https://www.flickr.com/photos/baronreznik/24614028656/). 이 두 장은 다른 지역의 참고 사진이다. 유리창과 직물 무늬, 꽃과 간판은 직접 그렸다. 사진이나 위성 영상을 게임에 포함하지 않는다.
+
 <a id="kowon-shops"></a>
 ### 고원역 서쪽 상점거리 / Shops west of Kowon station
 
@@ -1445,6 +1547,150 @@ The location is an estimate near [Unhung-ri](https://www.openstreetmap.org/node/
 The [June 2026 exterior](https://kpl.gov.la/en/detail.aspx?id=101808) shows the sloped cladding, blue clock tower, car under the canopy and planting beds. The [August opening](https://www.spnews.co.kr/news/articleView.html?idxno=110217) and [interior view](https://chosonsinbo.com/2026/08/28-408/) show the lettering, clock, staircases and folded ceiling.
 
 The [station point](https://www.openstreetmap.org/node/13968292523) and [roof outline](https://www.openstreetmap.org/way/1532715323) were checked against Copernicus Sentinel-2 L2A scenes S2C_52SCJ_20251008_0_L2A and S2B_52SCJ_20261008_0_L2A, distinguishing this site from the [Kalma building](https://www.openstreetmap.org/way/1435686843) to the southwest. The platforms follow five tracks in the game. The rear elevation, passages, signs, planting and lighting are interpretations. The game contains no photographs or satellite tiles.
+
+<a id="songgok"></a>
+### 과일군 송곡리 과수원 / Songgok-ri Orchard, Kwail County
+
+[송곡리](https://www.openstreetmap.org/node/10034726937) 북서쪽에서 [과수원](https://www.openstreetmap.org/way/1562145236)을 지나는 [농로](https://www.openstreetmap.org/way/1562145235)가 [큰길](https://www.openstreetmap.org/way/1095703385)을 만난다. 2026년 5월과 10월 위성 영상에서 주변 과수 지대를 비교했다. [맞은편 긴 건물](https://www.openstreetmap.org/way/1254687474)은 윤곽만 알려져 있다. 경사지의 창 높이와 여섯 출입구, 지붕 모양은 추정했다.
+
+[과일군 수확 화보 28, 29쪽](https://assets.korearisk.com/uploads/sites/5/2020/10/dprk-korea-2020-1101.pdf#page=16)에서 낮게 퍼진 가지, 흰 나무 밑동, 노란 상자와 선별하는 두 사람의 옷차림을 참고했다. 화보는 여러 리를 다룬다. 사진 속 밭이 이곳인지는 확인되지 않았다. 화물차와 짐 묶는 방식은 [과일군 복숭아 운송 사진](https://www.sisaweekly.com/news/articleView.html?idxno=32187)을 참고했다. 이 필지의 작물과 나무 간격, 작업 위치와 시각은 게임에서 정했다.
+
+The map locates the lane and orchard northwest of Songgok-ri. Copernicus Sentinel-2 L2A scenes S2C_51SXC_20260529_0_L2A and S2A_51SXC_20261028_0_L2A show the surrounding fields. Only the footprint is known for the long building across the road. Its six gates, roof and stepped windows are estimates.
+
+The county harvest spread on pages 28 and 29 covers several villages. It informed the low branches, white trunk bases, yellow bins and work clothes. The blue truck takes its proportions from a photograph of a peach delivery. The crop at this particular plot, tree spacing, loading area and working hours are interpretations. No photograph or satellite tile ships with the game.
+
+<a id="sabong"></a>
+### 청진 사봉 전차정류장 / Sabong tram stop, Chongjin
+
+[사봉 정류장](https://www.openstreetmap.org/node/8807715255)과 기존 전차 노선을 맞췄다. 정류장 표지는 지도 지점에서 약 4.5m 떨어진 게임 속 정차 위치를 기준으로 세웠다. [청진의 전차 사진](https://www.gruzovikpress.ru/article/9912-razvitie-transportnogo-turizma-v-severnoy-koree-krayniy-sever-korei/)에 보이는 1115호에서 회백색 차체, 청록색 띠, 기울어진 앞 유리와 세 곳의 출입문을 참고했다. 가려진 쪽과 대차, 집전장치의 구조, 문이 접히는 각도는 추정했다.
+
+[청진 시내 사진 모음](https://www.flickr.com/photos/tobeyfootsteps/albums/72157711191877598/)에서 낮은 주택의 벽돌색 난간과 긴 창열, 살림집의 녹색 발코니, 푸른 가로등 받침과 흰 사슬, 나무 아래를 달리는 자전거를 살펴봤다. [다른 청진 거리 사진](https://www.toonsarah-travels.blog/chongjin-a-very-different-north-korean-city/)으로 보도와 도로의 폭을 비교했다. 사진 속 건물이 사봉에 있다는 뜻은 아니다. 개별 건물의 층수와 입면, 상점의 종류와 진열품, 뒷문과 계단, 창가의 화분과 빨래, 가로수와 의자, 게시판과 자전거의 위치, 한 주민이 상가를 한 바퀴 도는 모습은 재구성했다.
+
+[평라선 위 전차교](https://www.openstreetmap.org/way/122712886)와 [반대편 구간](https://www.openstreetmap.org/way/122712887)은 길 양 끝에서 선로 높이가 이어지게 했다. 철도 위의 높이와 접속 경사는 추정값이다. 도로 양옆 선로와 겹친 추정 건물만 비웠다. 게임에 사진이나 위성 영상은 넣지 않았다.
+
+The mapped Sabong stop is about 4.5 metres from the stopping point on the in-game track. The photograph of car 1115 informed the pale body, teal band, raked cab windows and three folding entrances. The far side, running gear, pantograph and door angles are estimates.
+
+The street albums show brick-red rails, green recessed balconies, blue lamp bases, white chains and everyday bicycles. They document Chongjin at city scale. The elevations at these two addresses, shop trades, display goods, back steps, plants, laundry, trees, benches, notice case and the rider's circuit are interpretations. Both spans above the Pyongra Line have estimated clearances and approaches. Only generated infill on the tram path was removed. The game includes no photographs or satellite imagery.
+
+<a id="munak"></a>
+### 만포 문악동 농로 / Munak Farm Lane, Manpo
+
+[문악동](https://www.openstreetmap.org/node/9515546536) 서쪽에서 [길](https://www.openstreetmap.org/way/802736240)이 굽어지는 곳 안쪽의 건물 여섯 동을 골랐다. [ㄱ자 건물](https://www.openstreetmap.org/way/802736252)에는 두 방향으로 지붕을 얹고, [긴 건물](https://www.openstreetmap.org/way/802736247)에는 창고를 가정해 하역대와 출입구 네 개를 붙였다. 지도에는 건물 용도가 없다. 2025년 8월과 9월, 2026년 10월의 위성 영상으로 주변 경작지와 마을의 관계를 비교했다. 집 앞 이랑과 나무, 담장까지 구분한 것은 아니다.
+
+[2024년 10월 만포 사진 10장](https://www.asiapress.org/rimjin-gang/2024/11/photo/manpo-2/) 중 4번에서 지붕 위 강냉이와 기와 끝을, 6번에서 마름모 담장, 연한 청록색 집, 풀단을 든 농장원의 옷차림을 봤다. 7번은 풀을 뜯는 소, 9번은 회벽의 손자국과 철문을 덮은 쇠판, 보수 중인 집의 지붕과 차양을 그릴 때 참고했다. 사진에 나온 집의 정확한 위치는 확인되지 않았다. 소와 농장원의 동작과 시간, 밭작물, 건물 외관과 농기구 배치는 추정이다. 사진과 위성 영상은 배포하지 않는다.
+
+The six outlines inside the road bend west of [Munak-dong](https://www.openstreetmap.org/node/9515546536) are OpenStreetMap ways 802736247, 802736248 and 802736251 to 802736254. The L-shaped footprint has two pitched roofs in the model. The use of the long building as a storehouse is an interpretation. Copernicus Sentinel-2 L2A scenes S2C_52TBL_20250812_0_L2A, S2C_52TBL_20250921_0_L2A and S2A_52TBL_20261028_1_L2A give field and settlement context at 10 m resolution.
+
+The [ASIAPRESS photographs of Manpo](https://www.asiapress.org/rimjin-gang/2024/11/photo/manpo-2/) were taken across the river in October 2024. Frames 4 and 6 informed the drying maize, wall colours and work clothes. Frame 7 shows grazing cattle. Frame 9 shows the door covers, handprints and work on the roof. These are regional references. The photographs cannot be tied to these particular footprints. The facades, planting, tools, motions and schedule are estimates. No photographs or satellite tiles ship with the game.
+
+<a id="tongchon"></a>
+### 통천 종합상점 / Tongchon Department Store
+
+[2010년 통천 사진](https://www.flickr.com/photos/zaruka/4951841747/) 설명에 따르면 북쪽에서 다리를 건너자마자 보이는 시가지다. 사진의 위치 표시는 [바닷가](https://www.flickr.com/photos/zaruka/4951809201/), [골목](https://www.flickr.com/photos/zaruka/4952512628/) 사진과 같다. 이 좌표를 그대로 쓰지 않고 [다리](https://www.openstreetmap.org/way/178446274)와 길의 방향, [종합상점](https://www.openstreetmap.org/way/1475435518)의 둥근 모서리, [옆 건물](https://www.openstreetmap.org/way/1475435530)의 긴 외벽을 비교했다. 2025년 6월과 9월, 2026년 6월의 센티널 위성 영상과 [통천의 다른 사진](https://commons.wikimedia.org/wiki/File:Tongchon.jpg)은 시가지와 해안의 위치 관계를 보는 데 썼다.
+
+세 층의 창, 기둥과 띠의 무늬, 현관 장식, 옆 건물 꽃무늬와 주민의 옷차림은 첫 사진을 참고했다. 상점 이름 외에 옥상과 길가의 글자는 대체 문구다. 높이, 타원형 장식 가운데와 뒷면, 나무와 빨래, 주민의 자세와 시간대는 추정했다. 건물 내부와 주민 통계는 추가하지 않았다.
+
+Ray Cunningham's [2010 street photograph](https://www.flickr.com/photos/zaruka/4951841747/) describes the town just across the bridge coming from the north. Its tag is shared with a [coastal view](https://www.flickr.com/photos/zaruka/4951809201/) and a [lane](https://www.flickr.com/photos/zaruka/4952512628/). The approach, rounded corner, signed store and neighbouring row support the match to OpenStreetMap ways 178446274, 1475435518 and 1475435530. [A separate view of Tongchon](https://commons.wikimedia.org/wiki/File:Tongchon.jpg) and Copernicus Sentinel-2 L2A scenes S2A_52SCJ_20250622_0_L2A, S2A_52SDJ_20250910_1_L2A and S2B_52SDJ_20260610_0_L2A give the coastal context at town scale.
+
+Three rows of windows, two tile patterns, the entrance, flower panels and clothing draw on the first photograph. Words other than the store name are substitutions. Heights, unseen faces, the centre of the ornament, trees, washing, poses and times are estimates. The scene adds exteriors and local figures only. No photos or satellite imagery are distributed.
+
+<a id="raksan"></a>
+### 락산 바닷마을 / Raksan coastal village
+
+[2015년 10월 동해안 어촌](https://www.flickr.com/photos/32681890%40N06/24809723155/) 사진에는 촬영 좌표가 없다. 바위와 해안선, 언덕, 철길의 배치를 비교해 [락산역](https://www.openstreetmap.org/node/1847114822)과 [방진역](https://www.openstreetmap.org/node/1847114887) 사이의 [평라선](https://www.openstreetmap.org/way/597558915) 아래 [주거지](https://www.openstreetmap.org/way/203984998)를 골랐다. 이 사진을 찍은 곳인지는 확인하지 못했다. ‘락산 바닷마을’은 남서쪽으로 약 2.4 km 떨어진 역에서 따온 게임 속 이름이다. 코페르니쿠스 GLO-30과 2026년 6월 2일 센티널 2호 영상은 경사와 물가, 바위 위치를 가늠하는 데 썼다.
+
+[라진 부근](https://www.flickr.com/photos/32681890%40N06/22586705398/)의 지붕과 안테나, [함흥에서 청진으로 가는 길](https://www.flickr.com/photos/21005841%40N04/21277966529/)과 [칠보산 부근 농가](https://www.flickr.com/photos/moreska/7105515609/)의 농작물과 담, [라선 앞바다](https://www.flickr.com/photos/zaruka/9247160191/)의 목선도 참고했다. [살림집](https://www.openstreetmap.org/way/508942204) 등 14동은 지도에 표시된 윤곽에, 5동은 기존 게임이 채워 넣은 자리에 맞췄다. 집과 겹치던 [골목](https://www.openstreetmap.org/way/242492662)과 [막다른 길](https://www.openstreetmap.org/way/242492663)은 연결점을 유지하며 굽은 구간과 끝을 조정했다. 기와 무늬와 높이, 담장과 출입구, 밭과 수확물, 배와 그물을 놓은 곳, 소파 블록과 바위의 모양은 추정했다.
+
+An [October 2015 photograph of an east coast fishing village](https://www.flickr.com/photos/32681890%40N06/24809723155/) has no coordinates. The offshore rock, coastline, slope and railway suggested a settlement below the Pyongra line between Raksan and Pangjin. The location of the photograph remains unconfirmed. The name in the game refers to the station about 2.4 km southwest. Copernicus GLO-30 and Sentinel-2 L2A scene S2C_52TEM_20260602_0_L2A informed the relief, shore and placement of the rock.
+
+The other photographs above show aerials near Rajin, crops and walls on the east coast and a boat off Rason. Fourteen buildings follow OpenStreetMap outlines and five use existing infill. The game adjusts two lane centre lines to clear the houses, retaining shared junctions. Roof patterns, heights, courtyard entrances, walls, planting, drying produce, the placement of the boat and net, wave breakers and the shape of the rock are interpretations. No photographs or satellite imagery ship with the game.
+
+<a id="amrok-fairground"></a>
+### 신의주 압록강변 유희장 / Riverside fairground, Sinuiju
+
+[2008년 강 쪽에서 본 바퀴](https://commons.wikimedia.org/wiki/File%3ANever_moving_ferris_wheel_in_Sinuiju_%28DPRK%29.jpg), [2011년 나무 너머 정면](https://commons.wikimedia.org/wiki/File:Sinuiju_Fairground_(6647184623).jpg)과 [2018년 옆모습](https://commons.wikimedia.org/wiki/File:Amusement_park_in_Sinuiju.jpg)에서 바퀴의 테와 가새, 객실 아래의 반원, 회전그네의 기둥과 팔을 비교했다. 비스듬히 본 바퀴 위 객실의 간격을 12칸부터 16칸까지 비교한 결과 두 시점에서 가장 잘 맞는 14칸을 골랐다. [원통 모양 객실](https://commons.wikimedia.org/wiki/File%3ASinuiju_amusement_park.jpg)과 [철교 옆 숲](https://commons.wikimedia.org/wiki/File%3APark_near_Sino-Korea_Friendship_Bridge_-_Sinuiju_%28DPRK%29.jpg)도 참고했다.
+
+[바퀴](https://www.openstreetmap.org/way/573092160), [회전그네](https://www.openstreetmap.org/way/573092147), [원통형 기구](https://www.openstreetmap.org/way/573092150)와 [작은 기구](https://www.openstreetmap.org/way/573092153)의 중심, [강 쪽 건물](https://www.openstreetmap.org/way/573092156)과 [바퀴 뒤 건물](https://www.openstreetmap.org/way/573092158)의 윤곽은 OpenStreetMap 기여자 자료(ODbL)를 썼다. 지도에서 기종까지 확인할 수 없어서 사진과 크기를 보고 대응시켰다. [다른 놀이기구 뒤의 노란 벽과 띠창](https://commons.wikimedia.org/wiki/File:Rozbitý_kolotoč_v_Sinuiju_-_panoramio.jpg)은 색과 창 모양만 참고했다. [인근 강가 포장](https://commons.wikimedia.org/wiki/File:Riverside_park_in_Sinuiju.jpg)과 Copernicus Sentinel-2 영상은 강둑과 나무가 이어지는 방향을 살피는 데 썼다. 영상의 10 m 화소로는 놀이기구를 식별할 수 없다.
+
+작은 기구의 형태, 계단과 좌석, 매표소 앞면의 글자, 식재, 지붕과 창문 세부는 추정했다. [2007년 조망 기록](https://www.kookje.co.kr/news2011/asp/newsbody.asp?code=2500&key=20071109.22031194711)과 촬영 당시의 정지한 모습을 참고했다. 현재의 가동 여부는 알 수 없다.
+
+The 2008, 2011 and 2018 views above show a braced rim, open half-round cabins and a suspended chair ride. Of 12 to 16 evenly spaced cabins projected into two oblique views, 14 best fit the visible centres. OpenStreetMap contributors (ODbL) supply four ride centres and two building footprints. Matching a ride to each outline is an estimate. The smaller ride, seats, stairs, ticket office lettering, planting, roof and window details are interpretations. A separate ride gives a reference for the cream walls and dark window bands. Copernicus Sentinel-2 scenes help place the wooded riverbank. The 10 m pixels cannot resolve individual rides. The stationary display refers to historical views and says nothing about operation today. No photo pixels are included.
+
+<a id="songo"></a>
+### 신천군 송오리 탈곡마당 / Songo-ri threshing yard, Sinchon
+
+[황해남도 신천군 송오리](https://www.openstreetmap.org/node/10966079645)의 주택들 동쪽에 길쭉한 건물이 세 동 있다. [북쪽 건물](https://www.openstreetmap.org/way/1137882944)의 두 날개와 [뒤편 건물](https://www.openstreetmap.org/way/1137882945), [남쪽 건물](https://www.openstreetmap.org/way/1137882943)의 윤곽은 지도에서 가져왔다. 2025년과 2026년의 위성 영상으로 마을과 논 사이의 빈터, 들로 이어지는 길의 방향을 살폈다. [신천읍 가을걷이 위성사진 비교](https://www.dailynk.com/20251014-3/)는 같은 군에서도 벼를 베는 시기가 달라짐을 보여 준다.
+
+[송오농장 가을걷이 사진](https://www.news1.kr/photos/8122502)에 보이는 포대의 겹과 바느질선, 밀짚모자, 작업복, 앞쪽 볏단을 참고했다. [밀과 보리 수확 사진](https://www.news1.kr/photos/6718940)은 여름 작업의 참고 자료다. [곡산군 등 다른 농장의 사진](https://www.joongang.co.kr/article/25016825)에서 파란 적재함과 앞뒤 바퀴 크기, 벼를 묶어 세운 모양을 참고했다. 사진의 촬영 지점과 건물의 실제 용도는 확인되지 않았다. 농장원의 모습과 동작, 건조 자리, 수레와 창고의 재료와 배치는 추정이다.
+
+Three OpenStreetMap outlines east of the houses in [Songo-ri](https://www.openstreetmap.org/node/10966079645) frame this yard. Ways 1137882943 to 1137882945 include the two short wings on the north side. Copernicus Sentinel-2 L2A scenes S2C_51SYC_20250623_0_L2A, S2C_51SYC_20250921_0_L2A, S2B_51SYC_20260514_0_L2A and S2C_51SYC_20260916_0_L2A show the fields and settlement at 10 m resolution. [Daily NK](https://www.dailynk.com/20251014-3/) compares harvest dates near Sinchon town.
+
+The [Songo farm photograph](https://www.news1.kr/photos/8122502) informed the sack seams and stacks, straw hat, clothes and foreground bundles. [Wheat and barley harvesting](https://www.news1.kr/photos/6718940) informed the summer scene. The [regional photographs](https://www.joongang.co.kr/article/25016825) show a blue trailer with unequal wheels and upright sheaves at other farms. The image locations and use of these buildings are unconfirmed. The workers are fictional. Their movements, hours, equipment and the shed finishes are interpretations. No photographs or satellite images ship with the game.
+
+<a id="jongju"></a>
+### 정주청년체육관 / Jongju Youth Gymnasium
+
+[빈 대학교의 정주 사진](https://dnk.univie.ac.at/200413/north-koreas-cities/jeongju/)에는 버드나무 사이로 체육관의 세로 기둥 여섯 개가 지붕선 위로 솟아 있다. [라이너 도어멜스의 정주 조사](https://dnk.univie.ac.at/fileadmin/user_upload/p_koreanologie/North_Korean_Cities/Jeongju/06_Jongju_W14.Korr_01.pdf)와 [지도상의 건물 윤곽](https://www.openstreetmap.org/way/220786862)을 대조했다. 2025년과 2026년의 센티널 2호 영상에서 철길과 물길, 건물 주변의 빈터를 살폈다. 출입구 방향과 높이, 사진에 가려진 벽과 지붕, 계단과 명판은 추정이다.
+
+[북한 배드민턴 동호인 사진](https://exploredprk.com/articles/a-badminton-loving-couple-reclaims-their-youth/)과 [무산군의 야외 경기 기사](https://www.dailynk.com/english/north-korea-students-badminton-boom-musan/)를 참고했다. 정주에서 찍은 사진은 아니다. 두 주민은 가상 인물이며 코트와 경기 시간은 게임에서 정했다.
+
+The [University of Vienna gallery](https://dnk.univie.ac.at/200413/north-koreas-cities/jeongju/) shows six fins extending above the roof and willows flanking the entrance. We compared [Rainer Dormels on Jongju](https://dnk.univie.ac.at/fileadmin/user_upload/p_koreanologie/North_Korean_Cities/Jeongju/06_Jongju_W14.Korr_01.pdf) with the [mapped outline](https://www.openstreetmap.org/way/220786862) and the railway, river and open ground in 2025 and 2026 Sentinel-2 imagery. The entrance orientation, heights, unseen walls, roof, lettering and steps are estimates.
+
+[Club photographs](https://exploredprk.com/articles/a-badminton-loving-couple-reclaims-their-youth/) informed the contrasting shirts. A [report from Musan](https://www.dailynk.com/english/north-korea-students-badminton-boom-musan/) describes outdoor badminton elsewhere in the country. The two players, court and hours are fictional. No photographs or satellite images ship with the game.
+
+<a id="changgwang-row"></a>
+### 창광음식점거리 / Changgwang Restaurant Street
+
+[2014년 정면](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812159919593%29.jpg)과 [팔각창 근접 사진](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812160353136%29.jpg)에서 승리식당과 약산식당의 간판 색과 글자, 벽의 타일, 유리문과 실외기, 가로수 밑동을 살폈다. [밤에 켜진 글자](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812160278826%29.jpg)와 [2019년 거리](https://commons.wikimedia.org/wiki/File:Changgwang_Street_from_Koryo_Hotel%2C_Pyongyang.jpg)를 대조했다. [상가](https://www.openstreetmap.org/way/411078901)와 [아파트](https://www.openstreetmap.org/way/411078902)의 굴곡을 따로 잡았다. 2025년 9월, 2026년 5월과 6월의 센티널 2호 영상은 큰길의 방향과 블록 규모를 살피는 데 썼다. 개별 식당 자리와 깊이, 높이, 창틀과 뒷면은 추정이다.
+
+[거리 매대](https://www.flickr.com/photos/kernbeisser/4297412802/), [평양 빙수 판매 사진](https://www.fnnews.com/news/202007160700255755)과 [빙수 탁자](https://www.tongilnews.com/news/articleView.html?idxno=211121)를 참고했다. 여름 사진을 특정 점포에 연결할 근거는 없다. 겨울의 차와 영업시간, 주민 두 명은 연출이다. 사진을 게임에 포함하지 않았다.
+
+The [2014 facade](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812159919593%29.jpg) and [closer view](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812160353136%29.jpg) show the lettering, tiles, octagonal windows, doors, condensers and whitewashed tree bases. Compare the [illuminated signs](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812160278826%29.jpg) with the [street in 2019](https://commons.wikimedia.org/wiki/File:Changgwang_Street_from_Koryo_Hotel%2C_Pyongyang.jpg). The [shops](https://www.openstreetmap.org/way/411078901) and [flats](https://www.openstreetmap.org/way/411078902) have separate outlines. Sentinel 2 imagery from September 2025, May and June 2026 informed the avenue alignment and block scale. We estimated individual restaurant positions, heights, recesses, joinery and rear elevations.
+
+The [street stalls](https://www.flickr.com/photos/kernbeisser/4297412802/), [shaved ice vendor](https://www.fnnews.com/news/202007160700255755) and [tables](https://www.tongilnews.com/news/articleView.html?idxno=211121) inform the counter. The summer pictures do not establish an exact address. The two residents, hours and winter tea are fictional. No photograph is included in the game.
+
+<a id="phungdok-homes"></a>
+### 순천 풍덕리 살림집 / Phungdok-ri Homes, Sunchon
+
+[풍덕리 지명](https://www.openstreetmap.org/node/11724194572)과 [남쪽 큰길](https://www.openstreetmap.org/way/1370976843)을 기준으로 2025년 9월 21일과 2026년 5월 14일, 6월 23일 센티널 2호 영상을 살폈다. 큰길 안쪽의 붉은 띠와 건너편 경작지는 보인다. 10 m 화소로 처마와 담장을 구별할 수는 없다. 게임의 기존 추정 건물 4채를 다시 그리고 그 주변을 채웠다. 안길, 집 수와 층수, 밭고랑, 물길과 수종은 추정이다.
+
+- 순천시 [풍탄농장 보도 사진](https://www.spnews.co.kr/news/articleView.html?idxno=99367)과 [살림집 화보](https://regimewatch.com/nk/article/new-houses-built-in-sunchon-city-ec59528d)를 보고 붉은 맞배지붕이 직각으로 만나는 모양과 흰 처마, 가로 널판, 대문과 나무살 담장, 꽃밭과 글씨를 그렸다. [새집들이 사진](https://www.news1.kr/photos/7842976)의 황토색 돌출 창과 층별 난간도 참고했다. 풍덕리를 이 농장으로 특정하지 않았다.
+- [신의주 위화도 아파트에서 내다 말리는 옥수수와 빨래](https://www.asiapress.org/rimjin-gang/2025/10/society-economy/after_one_year-2/), [가정용 태양판](https://www.dailynk.com/전력도-자력갱생-北주민-태양판-좋아져-국가-전/), [자전거의 짐받이와 바구니](https://commons.wikimedia.org/?curid=48833975)를 참고했다. 정확한 집과 소품 위치, 조명과 빨래 시간은 연출이다.
+
+The [village label](https://www.openstreetmap.org/node/11724194572) and the [road to its south](https://www.openstreetmap.org/way/1370976843) anchor three Sentinel 2 views from 21 September 2025, 14 May and 23 June 2026. They show red bands uphill of the road and cultivated ground opposite. Individual eaves and fences are smaller than a 10 m pixel. The game replaces four estimated shells and fills in around them. The lanes, house counts, heights, furrows, channels and trees are estimates.
+
+- The [Phungthan Farm report](https://www.spnews.co.kr/news/articleView.html?idxno=99367) and [Sunchon photo sequence](https://regimewatch.com/nk/article/new-houses-built-in-sunchon-city-ec59528d) informed the crossed gables, white trim, siding, gates, timber screens, flower beds and signs. The ochre bays and rails draw on a [move-in photograph](https://www.news1.kr/photos/7842976). We could not establish that these pictures show Phungdok-ri.
+- For life around the houses we consulted [balconies on Wihwa Island](https://www.asiapress.org/rimjin-gang/2025/10/society-economy/after_one_year-2/), [household solar panels](https://www.dailynk.com/전력도-자력갱생-北주민-태양판-좋아져-국가-전/) and [bicycle details](https://commons.wikimedia.org/?curid=48833975). The locations of these objects, washing hours and lighting are fictional. No reference photograph is included in the game.
+
+<a id="pegaebong-ski"></a>
+### 삼지연 베개봉스키장 / Pegaebong Ski Centre, Samjiyon
+
+[2인승 삭도](https://www.openstreetmap.org/way/202491787)와 [활주로](https://www.openstreetmap.org/way/202491785)를 기준으로 삼지연 시내 쪽에서 서쪽 산으로 오르는 선을 잡았다. 센티널 2호 52TDM의 2025년 9월 18일과 2026년 5월 1일 영상을 대조해 숲 사이로 난 빈 터를 확인했다. 10 m 화소로는 지주나 출입구를 구별할 수 없다.
+
+- [시가지 전경](https://kkfonline.com/wp-content/uploads/2020/09/City-Of-Samjiyon.pdf#page=11)과 [베개봉스키장](https://kkfonline.com/wp-content/uploads/2023/01/Changed-City-of-Samjiyon.pdf#page=24), [현지 사진](https://chosonsinbo.com/2024/01/18-163/)을 함께 보았다. [2025년 3월 사진](https://assets.korearisk.com/uploads/sites/5/2025/03/Kumsugangsan-2025-0301.pdf#page=17)에서 의자의 은빛 관, 두 좌석 위의 굽은 걸이, 복장과 안전망의 색을 참고했다.
+- [첫째 건물](https://www.openstreetmap.org/way/754928798), [둘째 건물](https://www.openstreetmap.org/way/754928799), [동쪽 건물](https://www.openstreetmap.org/way/1228112062)의 대략적인 윤곽과 붉은 지붕, [스키종합편의](https://www.openstreetmap.org/node/13057209959)의 명칭을 반영했다. 매표소, 보관소와 대여 창구의 배치, 탑과 창호의 모양, 시계와 안내판은 재구성했다. 삭도의 높이, 지주 수, 의자의 간격과 속도는 게임 지형에 맞췄다.
+
+The mapped double chairlift and downhill run locate the older Pegaebong slope west of the town. Sentinel-2 L2A scenes from 18 September 2025 and 1 May 2026 show the opening in the woods. The 10 m pixels cannot locate towers or doors. The linked panoramas and winter pictures informed the hanging frames, paired seats, clothing and netting. Map outlines and roof tags guided the three lower buildings. Their façades, stairways, signboards, clock, ticket office, equipment storage and rental counter are reconstructions. Cable height, tower and chair spacing, speed and service hours are game estimates. No photograph or satellite image is bundled with the game.
+
+<a id="pegaebong-upper"></a>
+#### 베개봉 정상과 활강 / Pegaebong ridge and downhill run
+
+- [겨울 사진 9쪽](https://www.bannedthought.net/Korea-DPRK/PictorialKorea/2020/PK2020-01-OCR.pdf#page=9)에서 겹친 초록 지붕, 비탈 쪽으로 난 지붕창과 철골 지주의 X자 버팀대를 보았다. [이 건물](https://www.openstreetmap.org/way/226371157)이 사진 속 산장이라고 추정했다.
+- [삼지연의 스키장 사진](https://chosonsinbo.com/2024/01/18-163/)을 참고해 고글, 여러 색의 옷 조각, 무릎 아래 형광색과 회전할 때 바깥 스키가 눈을 밀어내는 모습을 그렸다. 인물의 생김새를 본뜨거나 사진을 게임에 넣지 않았다.
+- 나머지 건물은 지도에 표시된 네 곳의 윤곽을 따랐다. [232405446](https://www.openstreetmap.org/way/232405446), [232405448](https://www.openstreetmap.org/way/232405448), [232405449](https://www.openstreetmap.org/way/232405449), [232405450](https://www.openstreetmap.org/way/232405450). 건물의 용도, 문과 창문, 돌벽, 층계 및 울타리는 게임 지형에 맞춰 추정했다.
+
+The [mapped run](https://www.openstreetmap.org/way/202491785) gives a centre line. The two lanes, pace and visitors are invented. Gravity, drag and braking shape the speed along the sampled terrain. Visitors lean into bends, flex their knees and raise snow from the loaded edge. They appear only when the chairlift is in service. The green gable is a tentative match to the winter photograph. Roofs and porches on the other four footprints are estimates.
+
+<a id="sasumgol"></a>
+### 덕천 사슴골분교 / Sasumgol Branch School, Tokchon
+
+[2016년 사진](https://exploredprk.com/articles/a-school-in-mountainous-village-school-in-mountainous-village/)과 [화보 34쪽과 35쪽](https://kkfonline.com/wp-content/uploads/2020/08/Dpr-Korea-Juche-105-12.pdf#page=19)에서 연분홍 한 층 교사, 비대칭 창 네 쌍, 회색 기와, 돌축대, 계단 여섯 단과 노란 다리를 참고했다. [2025년 현관 사진](https://www.dailynk.com/20251119-1/)에 보이는 덕천시삼탄소학교 사슴골분교 현판과 철제 종은 별도로 만들었다. [2025년 5월 기사](https://chosonsinbo.com/2025/05/30-266/)는 금성호반에 학생 두 명이 다니는 분교가 있다고 전한다.
+
+공개 자료로 분교의 좌표를 특정할 수 없어 금성호 서쪽 물가 산길의 [용도 미상 건물](https://www.openstreetmap.org/way/1010901589)에 배치했다. 폭 약 16m, 깊이 약 8m의 윤곽과 [옆길](https://www.openstreetmap.org/way/1010901586), 경사를 기준으로 삼았다. [Sentinel-2 5월 1일](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_52TBK_20260501_0_L2A)과 [9월 11일](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_52TBK_20260911_0_L2A)의 2026년 10m 자연색 영상으로 호안과 수림의 범위만 비교했다. [ㄷ자형 주택](https://www.openstreetmap.org/way/693614287)은 지도 윤곽을 따랐다. 외장은 [덕천 신성농장과 성천군의 주택 사진](https://www.kancc.org/bbs/board.php?bo_table=news&wr_id=40561)을 참고했다. 어느 사진도 해당 주택의 주소를 확인해 주지 않는다.
+
+The 2016 views show a single storey, pale plaster, four paired windows and an ash grey tiled roof above the stone terrace. The doorway in the 2025 photograph has a burgundy board and an iron bell. A May 2025 account places the school on Lake Kumsong and mentions two students.
+
+The chosen footprint, about 16 by 8 m on a wooded slope, has no recorded use. Two Sentinel-2 scenes from 2026 help trace the shore and woods at 10 m resolution. The pin is an estimate. The divided roofs, brick piers and white rails on the neighbouring courtyard house borrow from photos of rural housing in Tokchon and Songchon. The stream bed, footbridge alignment, window trim, plantings, notice layout, play schedule and two generic figures are interpretations.
 
 <a id="rajin-shore-homes"></a>
 
@@ -1667,6 +1913,7 @@ The [Musu street photograph](https://www.flickr.com/photos/kernbeisser/241211308
 
 ### 신의주 위화도 하단동 상가 / Hadan Shops, Wihwa Island
 
+- [2025년 가을 아시아프레스의 위화도 사진 두 번째 장](https://www.asiapress.org/rimjin-gang/2025/10/society-economy/after_one_year-2/)에서 흰 난간 안에 노랗게 쌓인 강냉이, 옆에 걸친 흰 천과 아래층 짐을 참고했다. 같은 섬의 상가 위층에 옮겨 놓은 장면이다. 어느 집인지, 받침의 모양, 상자에 두른 끈과 짐을 내놓는 시간은 추정했다. The second photograph shows pale corn, laundry and luggage. The model borrows this arrangement for the flats above the shops. The individual flat, drying board, straps and hours are estimates.
 - [2025년 7월 말 강 건너에서 찍은 전경](https://cdn.tongilnews.com/news/photo/202508/214134_110198_344.jpg)과 [유리창을 닦는 주민과 양복점 간판](https://cdn.tongilnews.com/news/photo/202508/214134_110199_415.jpg)을 함께 봤다. [사진 설명](https://blog.jinbo.net/pulip41/23323)과 [수해 뒤 달라진 강변](https://www.asiapress.org/korean/2025/10/recommended/after_one_year/)도 참고했다.
 - [밤에 강 건너에서 본 위화도 주택](https://www.asiapress.org/korean/2025/10/photo/after_one_year-2/2/)에서는 흰빛과 노란빛이 계단실 아래와 처마에 비치고, 이웃한 집마다 창의 밝기가 다르다. 이 사진을 참고해 하단동 건물에 빛을 입혔다. 사진에 나온 동과 게임 속 건물이 같은지는 확인되지 않았다. 밝기와 점등 시간은 연출이다.
 - [하단1양복점](https://www.openstreetmap.org/node/14124572552)과 [신문도서열람실](https://www.openstreetmap.org/node/14124572551) 위치 부근에 긴 상가와 계단실이 돌출된 살림집을 배치했다. 맞은편에서 보이지 않는 뒷벽과 현관, 보도, 강 쪽 난간과 빨래는 추정했다.
@@ -1705,6 +1952,14 @@ The low roofs follow the bridge view above. All eight outlines are mapped, inclu
 - [2025년 9월 혜산](https://www.asiapress.org/rimjin-gang/2026/10/society-economy/home-appliances/)의 첫 사진에서 처마에서 조금 물러난 낮은 틀과 푸른 전지판, 가는 가로줄을 봤다. [38 North의 접경 도시 사진](https://www.38north.org/2023/05/north-koreas-energy-sector-civilian-solar-power/)에서 크기와 기울기를 비교했다. A low frame and rows of cells follow the first photograph from Hyesan, taken in September 2025. The border town photographs show how the size and tilt vary.
 - [데일리NK의 지붕 사진](https://www.dailynk.com/english/massive-increase-in-solar-panel-use-in-north-korea/) 오른쪽의 파란 지붕과 [온수기 근접 사진](https://www.fntoday.co.kr/news/articleView.html?idxno=405175)에서 붉은 받침과 가로 물통, 물통 아래로 비스듬히 내려오는 관들을 확인했다. The water heater above the blue roof has a cylindrical tank and a red frame. The closer view shows the tubes and triangular braces below.
 - 지붕 방향과 경사, 용마루 길이를 보고 놓을 수 있는 곳만 골랐다. 위치, 크기, 전지와 관의 수, 나타나는 빈도는 추정했다. 공동주택 창밖에 매단 판은 별개다. The renderer uses roof direction, slope and available ridge length. The fittings, dimensions, cell and tube counts and frequency are illustrative. Panels hanging from apartment windows are a separate case.
+
+<a id="porch-roof"></a>
+
+### 현관의 맞배지붕 / Gables over front doors
+
+[원산 인근 농가 두 채](https://www.flickr.com/photos/mytripsmypics/8237615068/)에서 현관 위로 짧게 내민 지붕과 푸른 테두리, 유리가 두 칸인 문을 참고했다. [안변군 천삼리 살림집](https://www.flickr.com/photos/mytripsmypics/39179278494/)은 현관 옆의 넓은 박공과 푸른색 처마를 보여 준다. 게임에서는 일부 단층집의 지붕 높이와 벽 길이에 맞춰 작은 차양을 붙였다. 집마다의 위치, 폭과 색은 추정했다.
+
+[Two houses near Wonsan](https://www.flickr.com/photos/mytripsmypics/8237615068/) show short gables with blue trim and two panes above each door panel. A [house in Chonsam-ri, Anbyon](https://www.flickr.com/photos/mytripsmypics/39179278494/) has a wider projecting gable beside the entrance and blue eaves. The game fits a small hood to some rectangular one-storey homes. Locations, sizes and colours are estimates.
 
 <a id="firewood"></a>
 

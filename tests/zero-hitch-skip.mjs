@@ -69,6 +69,33 @@ await test('scene and stepped warmup submit live materials only and release thei
   zh.dispose();
 });
 
+await test('a static survey behind the camera can still cast a shadow and appear in another view', () => {
+  const { renderer, camera, scene, log, zh } = rig({gl:{}});
+  const geo = new THREE.BoxGeometry(80, 3, 2), obj = new THREE.Mesh(geo), mat = {name:'gallery'};
+  geo.computeBoundingBox();
+  obj.userData.surveyBox = geo.boundingBox;
+  obj.position.z = 8;
+  obj.updateMatrixWorld();
+  const draw = (cam, world) => {
+    cam.updateMatrixWorld();
+    renderer.renderBufferDirect(cam, world, geo, mat, obj, null);
+  };
+  draw(camera, scene);
+  assert.equal(log.drawn.length, 0);
+  draw(camera, null);
+  draw(camera.clone(), scene);
+  assert.equal(log.drawn.length, 2);
+  camera.rotation.y = Math.PI;
+  draw(camera, scene);
+  assert.equal(log.drawn.length, 3);
+  camera.rotation.y = 0;
+  obj.position.z = .5;
+  obj.updateMatrixWorld();
+  draw(camera, scene);
+  assert.equal(log.drawn.length, 4, 'a crossing edge is kept');
+  zh.dispose();
+});
+
 await test('ordinary, shadow and proven vehicle draws preserve the renderer and all six arguments', () => {
   const scene = new THREE.Scene(), camera = new THREE.Camera(), geo = {}, group = {}, obj = { visible: true };
   const surface = {}, car = { plain: {} }, program = {}, draws = [];
@@ -126,6 +153,29 @@ for (const on of [true, false]) await test(`landmark warmup polls the shadow pro
   assert.equal(renderer.shadowMap.enabled, on);
   await waiting;
   assert.deepEqual(checked, on ? [true] : [false, true]);
+  zh.dispose();
+});
+
+await test('a landmark orders its shaders a mesh at a time, and the city is searched for lights once a slice', async () => {
+  const { renderer, scene, zh } = rig({ gl: { fenceSync() {} } }), state = new Map(), seen = [];
+  renderer.isWebGLRenderer = true; renderer.shadowMap.enabled = false;
+  let walks = 0; const lamp = new THREE.PointLight(), dark = new THREE.PointLight(); dark.visible = false; scene.add(lamp, dark);
+  const walk = THREE.Object3D.prototype.traverseVisible; scene.children[0].traverseVisible = function (cb) { walks++; walk.call(this, cb); };
+  renderer.properties.get = m => state.get(m) || {};
+  renderer.compile = (o, camera, target) => {
+    const lights = [], made = new Set(); target.traverseVisible(c => { if (c.isLight) lights.push(c); }); o.traverseVisible(c => { if (c.isLight) lights.push(c); });
+    o.traverse(c => { if (c.isMesh) { made.add(c.material); state.set(c.material, { currentProgram: { program: {}, isReady: () => true } }); seen.push([c.name, renderer.shadowMap.enabled, lights.length]); } });
+    return made;
+  };
+  const site = new THREE.Group(), own = new THREE.PointLight(); site.add(own);
+  for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial()); m.name = `m${i}`; if (i === 3) m.layers.mask = 0; site.add(m); }
+  const waiting = warmObj(site);
+  assert.ok(seen.length < 8, 'not all in one go');
+  await waiting;
+  assert.deepEqual(seen.map(([n, on]) => n + on), ['m0', 'm1', 'm2', 'm4'].flatMap(n => [n + false, n + true]), 'every mesh that can be seen, with and without shadows');
+  assert.ok(seen.every(([, , n]) => n === 2), 'the light of the city that is on, and the one of the landmark');
+  assert.ok(walks < seen.length, `${walks} searches for ${seen.length} orders`);
+  assert.equal(renderer.shadowMap.enabled, false); assert.ok(!Object.hasOwn(scene, 'traverseVisible'));
   zh.dispose();
 });
 

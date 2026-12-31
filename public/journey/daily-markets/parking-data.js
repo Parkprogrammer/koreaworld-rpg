@@ -1,4 +1,5 @@
 import { pages } from './parking-files.js';
+import { readPage } from './read-page.js';
 
 const safe = s => typeof s === 'string' && s.trim() && s.length <= 100 && !/[<>\p{Cc}\p{Cf}]/u.test(s);
 const inRange = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
@@ -14,13 +15,24 @@ function lot(entry, market) {
   return { name, x:x / 10, z:z / 10, fee, bays, gap };
 }
 
-// Rows are sorted by the player's position. Neither the array index nor
-// a market name alone identifies a record across provinces or releases.
+// Both pages are capped at 200. Compare the projected numbers directly
+// without formatting two sets of float keys or allocating a second index.
+function findMarket(markets, name, x, z) {
+  let match;
+  for (let i = 0; i < markets.length; i++) {
+    const market = markets[i];
+    if (market.x !== x || market.z !== z || market.name !== name) continue;
+    if (match) throw Error('Ambiguous market link');
+    match = market;
+  }
+  return match;
+}
+
 export function bindLots(page, region, markets, toXZ) {
   if (page?.v !== 1 || page.region !== region || !Array.isArray(page.rows) ||
-      page.rows.length > markets.length || page.rows.length > 200) throw Error('Invalid parking page');
-  const key = (name,x,z) => name + '/' + x + '/' + z;
-  const byPoint = new Map(markets.map(m => [key(m.name,m.x,m.z),m]));
+      !Array.isArray(markets) || markets.length > 200 || page.rows.length > markets.length) {
+    throw Error('Invalid parking page');
+  }
   const index = new Map();
   for (const record of page.rows) {
     if (!Array.isArray(record) || record.length < 4 || record.length > 5) throw Error('Invalid market link');
@@ -28,7 +40,8 @@ export function bindLots(page, region, markets, toXZ) {
     if (!safe(name) || !inRange(lat,33000000,39000000) || !inRange(lon,124000000,132000000)) {
       throw Error('Invalid market coordinates');
     }
-    const market = byPoint.get(key(name, ...toXZ(lat / 1e6,lon / 1e6)));
+    const [x, z] = toXZ(lat / 1e6, lon / 1e6);
+    const market = findMarket(markets, name, x, z);
     if (!market || index.has(market)) throw Error('Stale market link');
     const nearest = lot(closest, market);
     let free = nearest.fee ? null : nearest;
@@ -45,7 +58,6 @@ export function bindLots(page, region, markets, toXZ) {
 export async function loadLots(region, rows, toXZ, signal) {
   const url = pages.get(region);
   if (!url) return new Map();
-  const response = await fetch(url, {signal});
-  if (!response.ok) throw Error('Missing market parking');
-  return bindLots(await response.json(), region, rows, toXZ);
+  const page = await readPage(url, signal);
+  return bindLots(page, region, rows, toXZ);
 }

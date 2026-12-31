@@ -113,18 +113,28 @@ async function board(data, id, context, pages) {
 // service at the same terminal can avoid a walk between the two buses.
 function callsAt(rows, target, incoming, endpoint) {
   const byKerb = new Map();
-  for (const row of rows) row[4].forEach(([id, x, z], at) => {
-    if (id !== target) return;
-    const reused = endpoint && (incoming
-      ? row[2] === endpoint[3] && row[3] === endpoint[4]
-      : x === endpoint[3] && z === endpoint[4]);
-    if (!incoming) [x, z] = [row[2], row[3]];
-    const key = x + ':' + z + (reused ? '*' : ''), old = byKerb.get(key);
-    if (!old || at < old.at || (at === old.at && row[5] < old.row[5])) {
-      byKerb.set(key, { row, at, x, z });
+  for (const row of rows) for (let at = 0; at < row[4].length; at++) {
+    const call = row[4][at];
+    if (call[0] !== target) continue;
+    const x = incoming ? call[1] : row[2], z = incoming ? call[2] : row[3];
+    const key = x + ':' + z, old = byKerb.get(key);
+    const wins = !old || at < old.at || (at === old.at && row[5] < old.row[5]);
+    if (wins) byKerb.set(key, { row, at, x, z });
+    if (!old || !endpoint) continue;
+    // Preserve the original winner's place in the map, even if a later
+    // service takes it. Retain alternatives only if they can save a pin.
+    const other = wins ? old : { row, at, x, z };
+    const point = incoming ? other.row : other.row[4][other.at];
+    const offset = incoming ? 2 : 1;
+    if (point[offset] !== endpoint[3] || point[offset + 1] !== endpoint[4]) continue;
+    // Express and intercity buses can share both kerbs.
+    const extra = key + (endpoint[1] === kinds[other.row[0]] + ', 추정 위치' ? '**' : '*');
+    const prev = byKerb.get(extra);
+    if (!prev || other.at < prev.at || (other.at === prev.at && other.row[5] < prev.row[5])) {
+      byKerb.set(extra, other);
     }
-  });
-  return byKerb.values();
+  }
+  return byKerb;
 }
 
 export async function changeDetails(data, { from, via, to, boardAt = via }, context, stops, leg) {
@@ -132,14 +142,31 @@ export async function changeDetails(data, { from, via, to, boardAt = via }, cont
   if (boardAt !== via && data.twins?.[via] !== boardAt) throw Error('Invalid shared terminal');
   const [a, b] = await Promise.all([from, boardAt].map(id => board(data, id, context, pages)));
   checkAbort(context.signal);
-  const onward = [...callsAt(b, to, false)];
+  // Retain both sides of a shared transfer kerb until we know which
+  // pair can reuse the itinerary endpoints without a longer walk.
+  const start = stops?.[leg], end = stops?.[leg + 1];
+  const incoming = callsAt(a, via, true, start);
+  const onward = [...callsAt(b, to, false, end).values()];
+  function reuse(first, second) {
+    // A nearby stop for another service is not the chosen boarding point.
+    // Only prefer a complete pair of matching itinerary pins on a tie.
+    if (!start || !end || stops.length >= MAX_STOPS) return false;
+    const arrival = second.row[4][second.at];
+    return start[0] === data.places[from][0] && end[0] === data.places[to][0] &&
+      start[1] === kinds[first.row[0]] + ', 추정 위치' && end[1] === kinds[second.row[0]] + ', 추정 위치' &&
+      first.row[2] === start[3] && first.row[3] === start[4] && arrival[1] === end[3] && arrival[2] === end[4];
+  }
+  function better(first, second, hops, estimates, prior) {
+    if (hops !== prior.hops) return hops < prior.hops;
+    if (estimates !== prior.estimates) return estimates < prior.estimates;
+    return reuse(first, second) && !reuse(prior.first, prior.second);
+  }
   let best;
-  for (const first of callsAt(a, via, true)) for (const second of onward) {
+  for (const first of incoming.values()) for (const second of onward) {
     const gap = Math.hypot(first.x - second.x, first.z - second.z);
     const hops = first.at + second.at + 2;
     const estimates = first.row[5] + second.row[5];
-    if (!best || gap < best.gap || (gap === best.gap &&
-        (hops < best.hops || (hops === best.hops && estimates < best.estimates)))) {
+    if (!best || gap < best.gap || (gap === best.gap && better(first, second, hops, estimates, best))) {
       best = { first, second, gap, hops, estimates };
     }
   }
@@ -160,13 +187,12 @@ export async function changeDetails(data, { from, via, to, boardAt = via }, cont
     } catch { return false; }
   }
   if (fits(best)) return best;
-  const alternatives = [...callsAt(b, to, false, stops[leg + 1])];
   let saved;
-  for (const first of callsAt(a, via, true, stops[leg])) for (const second of alternatives) {
+  for (const first of incoming.values()) for (const second of onward) {
     if (Math.hypot(first.x - second.x, first.z - second.z) !== best.gap) continue;
     const hops = first.at + second.at + 2;
     const estimates = first.row[5] + second.row[5];
-    if (saved && (hops > saved.hops || (hops === saved.hops && estimates >= saved.estimates))) continue;
+    if (saved && !better(first, second, hops, estimates, saved)) continue;
     const candidate = { first, second, gap: best.gap, hops, estimates };
     if (fits(candidate)) saved = candidate;
   }

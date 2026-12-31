@@ -6,6 +6,7 @@
 //   (public/props/mountain-sites.js draws the pavilions), tall boxes by summit transmitter masts made low equipment houses
 //   (MOUNTAIN_DROP, MOUNTAIN_LOWER come in the deps: app-ext modules import nothing from the bundle)
 import { catalogueLayers, packTerraces } from './catalogue-layers.js';
+import { easeRoadGrades } from './road-grades.js';
 import earcut from './earcut.js';
 import { hillHome, hillTile, hillView } from '../structs/hill-paint.js';
 import { groundOf, coverGround, dressTile, lotOf, schoolRaster, packedSchoolRaster, copySchoolGround } from './campus-ground.js';
@@ -1329,7 +1330,7 @@ function decodeBuildingSlot(m, tx, tz, kp, bounds, onlyGreenhouses = false, sign
   return { blds, signs };
 }
 
-function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seoulTilesByNum, seoulTile, terrainDetailInstaller, onWorldChange }) {
+function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, multi, seoulOv, seoulTilesByNum, seoulTile, terrainDetailInstaller, onWorldChange }) {
   const O = manifest.origin, KB = KOREA_WORLD_BOUNDS;
   const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
   let kov = null, atlas = null, horizon = null, gHex = 0, sCtx = null;
@@ -1365,7 +1366,7 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     ov = horizonOv(ov);
     const qW = ov.nx - 1, qH = ov.nz - 1, sq = new Uint8Array(qW * qH);
     const r = buildOvMesh(scene, ov, {
-      kr: 1, em: gHex, hook: terrainDetailInstaller, name: atlas?.cfg?.k?.[17] || 'korea-horizon-skirt',
+      kr: 1, multi, em: gHex, hook: terrainDetailInstaller, name: atlas?.cfg?.k?.[17] || 'korea-horizon-skirt',
       mask: seoulOv && (idx => {
         const sX0 = seoulOv.x0 + 1e3, sX1 = seoulOv.x0 + (seoulOv.nx - 1) * seoulOv.cell - 1e3, sZ0 = seoulOv.z0 + 1e3, sZ1 = seoulOv.z0 + (seoulOv.nz - 1) * seoulOv.cell - 1e3;
         for (let j = 0; j < qH; j++) for (let i = 0; i < qW; i++) {
@@ -1373,6 +1374,12 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
           if (qx >= sX0 && qx + ov.cell <= sX1 && qz >= sZ0 && qz + ov.cell <= sZ1) { const q = j * qW + i; sq[q] = 1; idx.fill(0, q * 6, q * 6 + 6); }
         }
       }),
+    });
+    // Replacing the national overview (north on/off) also retires the
+    // two lookup textures used to draw the visible row spans in one call.
+    if (multi) r.mesh.geometry.addEventListener('dispose', () => {
+      r.mesh._matricesTexture.dispose();
+      r.mesh._indirectTexture.dispose();
     });
     return { ...r, coverTile:horizonCover(r), qW, qH, sq, source: ov, mT: new Set(), qC: new Uint8Array(qW * qH) };
   }
@@ -2130,18 +2137,39 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
     // Bounds include the 20 m shared rim of each tile (scripts/bake-east-relief.mjs).
     const valley = tx >= 143 && tx <= 147 && tz >= 20 && tz <= 24 ? 'data/arihills.bin'
       : tx >= 120 && tx <= 126 && tz >= 63 && tz <= 68 ? 'data/yangbangsan.bin' : null;
-    const missingDEM = (localDem || valley || missedBefore) && dEnt.some(([, v]) => !v);
+    // Graded streets in Pangyo need their neighbours at the same resolution
+    // when a missing elevation tile leaves just the coarse overview.
+    const northPangyo = tx >= 8 && tx <= 10 && tz >= 17 && tz <= 18;
+    const pangyo = northPangyo || tx >= 10 && tx <= 12 && tz >= 17 && tz <= 19 ? 'data/pangyo.bin' : null;
+    const relief = valley || pangyo;
+    const missingDEM = (localDem || relief || missedBefore) && dEnt.some(([, v]) => !v);
     const pats = localDem
       ? (fast || missingDEM ? await demPatches(localDem) : null)
-      : (missingDEM ? await demPatches(valley || DEM_PATCHES_URL) : null);
-    if (valley && missingDEM && !pats) missing(demPatches, valley);
+      : (missingDEM ? await demPatches(relief || DEM_PATCHES_URL) : null);
+    if (relief && missingDEM && !pats) missing(demPatches, relief);
     if (yeongju && (fast || missingDEM) && !pats) missing(demPatches, localDem);
     const chogang = tx === 80 && bend && (pats || !fast && !missingDEM)
       ? await import('./chogang.js').catch(() => null) : null;
     // Avoid a temporary pair per grid point when offline. The inside
     // of a local patch doesn't need a second, coarse elevation lookup.
     // Blend the deeper valley floors back into the overview over 1.2 km.
-    const patch = (x, z) => pats?.length ? patchHeight(pats, x, z, valley ? 1200 : undefined) : null;
+    // The older Pangyo file contains just the station and first valley.
+    const extra = pangyo && pats?.length > 1;
+    const terraces = northPangyo && extra ? pats.slice(1) : null;
+    const local = extra ? pats.slice(0, 1) : pats;
+    const basePatch = (x, z) => local?.length ? patchHeight(local, x, z, valley ? 1200 : pangyo ? 80 : undefined) : null;
+    // Fade the northern hills into the existing patch and the overview.
+    // The upper edge of the station district keeps its original heights.
+    const patch = !terraces ? basePatch : (x, z) => {
+      const north = patchHeight(terraces, x, z);
+      if (!north || !north[1]) return basePatch(x, z);
+      const t = north[1];
+      if (t === 1) return north;
+      const base = basePatch(x, z);
+      if (!base) return north;
+      const s = (1 - t) * base[1];
+      return [(north[0] * t + base[0] * s) / (s + t), s + t];
+    };
     const fallback = (x, z, p = patch(x, z)) => {
       if (p?.[1] === 1) return p[0];
       const m = macroHeightAt(x, z);
@@ -2168,9 +2196,11 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
         if (p) heights[q] += p[1] * (p[0] - heights[q]);
       }
     }
+    let gradeTunnels;
     if (land) { // level ground where a road goes into a tunnel (public/structs/korea-tunnels.js)
       const B = await tunnels('all'), near = new Set();
       for (let a = -1; a < 3; a++) for (let b = -1; b < 3; b++) for (const t of B?.at(tx * 2 + a, tz * 2 + b) || []) near.add(t);
+      if (near.size) gradeTunnels = near;
       if (near.size) gradeMouths(heights, n, cell, x0, z0, near, elevation, q => cover[q] === 3);
     }
     await brk();
@@ -2649,6 +2679,8 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
       await brk();
     }
     await brk();
+    if (land && !north?.owns(tx * 2, tz * 2))
+      easeRoadGrades(n, x0, z0, rSlots, heights, cover, noDem, bltM, gradeTunnels);
     if (uiam && (fast || anyNoDem)) uiam.banks(n, cell, x0, z0, heights, noDem, fast, hPre, inlandW, lakeYG);
     chogang?.level(x0, z0, n, cell, heights, cover, inlandW, lakeYG);
     shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW);
@@ -2733,6 +2765,12 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seou
             const x=u-100*i,z=v-100*j,k=v*n+u;
             const w=Mn(6,7-Mx(2-x,x-102,2-z,z-102));
             if(w<=weights[k])continue;
+            // The local terrace samples already include the transition from Seoul.
+            // Keep the shared edge exact. Never apply the fade twice at a pad anchor.
+            if (terraces && w < 6) {
+              const wx = x0 + u * cell, wz = z0 + v * cell;
+              if (patchHeight(terraces, wx, wz)?.[1] === 1 && elevation(wx, wz) === null) continue;
+            }
             weights[k]=w;
             const p=Mn(104,Mx(0,z))*n+Mn(104,Mx(0,x));
             heights[k]=(nb.heights[p]*w+original[k]*(6-w))/6;

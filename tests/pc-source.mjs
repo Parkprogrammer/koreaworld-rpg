@@ -207,12 +207,13 @@ try {
   // Audit the names without expanding the handoff. The DB, tab bookmarks
   // and actor-specific prefixes are source names, never stored values.
   const stays={
-    device:['koop.run.last','koop.sw.off','koop.sw.try'],
+    device:['koop.desktop.1.6.13.until','koop.run.last','koop.sw.off','koop.sw.try'],
     interface:['koopMessages'],
     connection:['seoulworld-rpg.community','seoulworld-rpg.community.allow'],
     private:['seoulworld-rpg.street-pairs.v1'],
     session:['koop:rail-itinerary:1','seoulworld-rpg:day-trip:1'],
     localplay:['koop.sites','koreaworld.intermodal.visits.v1','seoulworld-rpg.ci.bowl','seoulworld-rpg.er-debt.v1',
+      'koop.neighbor-stories.v1','koreaworld.county-life.v1',
       'seoulworld-rpg.haebangchon.v1','seoulworld-rpg.places.v1','seoulworld-rpg.seongsu-shoes.v1',
       'seoulworld-rpg.yeouido.ticket.v1','seoulworld.trail-plans.v1'],
     localactor:['seoulworld-rpg.islands.v1','seoulworld-rpg.rural.v1','seoulworld-rpg.journey.active.v1.',
@@ -231,7 +232,7 @@ try {
   }
   assert.equal(byKey.get(unreviewed),'review');
   assert.equal(audit.total.review,1);
-  assert.equal(audit.total.device,7);
+  assert.equal(audit.total.device,8);
   for (const group of ['localplay','localactor','session']) assert.equal(audit.total[group],stays[group].length);
   if (process.platform!=='win32') {
     symlinkSync(fixture('index.html'),fixture(hero));
@@ -327,6 +328,11 @@ try {
   Object.defineProperty(globalThis,'location',{configurable:true,value:new URL(origin)});
   const sample=sampleStorageNames({origin,keys:reviewed});
   assert.deepEqual(sample,{ids:[reviewed.indexOf(slotKeys[0])],unknown:1});
+  // A change to the desktop notice or the world format still needs review.
+  for (const key of ['koop.neighbor-stories.v1','koreaworld.county-life.v1','koop.desktop.1.6.13.until']) {
+    mock.key=i=>i?key+'.other':key;
+    assert.deepEqual(sampleStorageNames({origin,keys:reviewed}),{ids:[reviewed.indexOf(key)],unknown:1});
+  }
   // Only the static stem was reviewed. A runtime actor ID must stay opaque.
   mock.key=i=>i?'seoulworld-rpg.journey.plan.v1.private-actor':'koop.sites';
   assert.deepEqual(sampleStorageNames({origin,keys:reviewed}),{ids:[reviewed.indexOf('koop.sites')],unknown:1});

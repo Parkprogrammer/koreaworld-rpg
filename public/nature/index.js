@@ -61,16 +61,31 @@ export function left(built, listed, prefix) {
 /** Solids of a walkable strip, in runs of 4 steps: the collider keeps things clear of a whole solid's circle, so a long one would claim the banks */
 // A slanted end advances along the path by skew metres per metre
 // to the right. Match its two edges even when split into short parts.
+// The walker probes half a metre above the feet. Leave 20 cm of step
+// clearance on the cap so a landing or a sloping rail cannot push them off.
 export function strip(P, hw, rail, skew = 0) {
   const out = [], q = (x0, x1, a, b, low, up, o) => ({ low, top: Math.max(a[1], b[1]) + up, rise: [a[0], a[1] + up, b[0], b[1] + up], pts: [[x0, a[0] - .03], [x1, a[0] - .03], [x1, b[0] + .03], [x0, b[0] + .03]], ...o });
   for (let i = 0; i + 1 < P.length; i += 4) {
     const seg = P.slice(i, i + 5), t = (seg[0][0] + seg.at(-1)[0]) / 2, parts = [];
-    for (let j = 0; j + 1 < seg.length; j++) { const a = [seg[j][0] - t, seg[j][1]], b = [seg[j + 1][0] - t, seg[j + 1][1]]; parts.push(q(-hw, hw, a, b, Math.min(a[1], b[1]) - .6, 0)); if (rail) for (const e of [-1, 1]) parts.push(q(e * hw - .04, e * hw + .04, a, b, Math.min(a[1], b[1]) - .2, rail, { in: true, see: true, guard: .5 })); }
+    for (let j = 0; j + 1 < seg.length; j++) { const a = [seg[j][0] - t, seg[j][1]], b = [seg[j + 1][0] - t, seg[j + 1][1]]; parts.push(q(-hw, hw, a, b, Math.min(a[1], b[1]) - .6, 0)); if (rail) for (const e of [-1, 1]) parts.push(q(e * hw - .04, e * hw + .04, a, b, Math.min(a[1], b[1]) - .2, rail, { in: true, see: true, guard: .3 })); }
     if (skew) for (const part of parts) for (const p of part.pts) p[1] += p[0] * skew;
     out.push({ t, parts });
   }
   return out;
 }
+export function siteReady(st, s) {
+  const { x, z } = s, radius = Math.max(0, s.r || 0);
+  // Small visual spans need both banks. They can be in the terrain
+  // cache long before the streets and walkable surfaces arrive.
+  if (s.terrainOnly) return st.groundReady(x - radius, z - radius) && st.groundReady(x + radius, z - radius)
+    && st.groundReady(x - radius, z + radius) && st.groundReady(x + radius, z + radius);
+  const r = radius + 20, f = Math.floor;
+  for (let tx = f((x - r) / 500); tx <= f((x + r) / 500); tx++)
+    for (let tz = f((z - r) / 500); tz <= f((z + r) / 500); tz++)
+      if (st.roadsOfChunk(tx, tz, true) === null) return false;
+  return st.collider.warmAt?.(x, z, 3) !== false;
+}
+
 // The player must stay near a ready site for three successive scans.
 // Keep only observations from this scan and the preceding one. Crossing
 // many villages in flight must not accumulate keys for every place passed.
@@ -353,7 +368,7 @@ export function createNature({ THREE, atlas, line, hanDecks }, scene) {
     const ms = performance.now() - t0; if (ms > stats.maxMs) { stats.maxMs = ms; stats.slowest = j.k; } // the longest slice and whose it was
     if (jobs.length) raf = requestAnimationFrame(pump);
   };
-  const ready = s => { const st = G().streamer, f = Math.floor, r = Math.max(0, s.r || 0) + 20; for (let tx = f((s.x - r) / 500); tx <= f((s.x + r) / 500); tx++) for (let tz = f((s.z - r) / 500); tz <= f((s.z + r) / 500); tz++) if (st.roadsOfChunk(tx, tz, true) === null) return false; return st.collider.warmAt?.(s.x, s.z, 3) !== false; };
+  const ready = s => siteReady(G().streamer, s);
   const tick = setInterval(() => {
     const g = G(), P = g?.st?.pos; if (dead || !P || !g.streamer?.collider?.kindAt || !g.streamer.roadsOfChunk || !g.manifest?.origin) return;
     sea.tick(P.x, P.z);
