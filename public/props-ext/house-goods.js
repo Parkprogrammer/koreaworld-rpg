@@ -199,7 +199,9 @@ export function createHouseGoods(scene, { stairs, blocked }) {
     place({ coll, px, pz, h, dayNo, gu, low, shops, segs, taken, put, end }) {
       const t0 = performance.now(), RR = low ? R_LOW : R, H = G().heightAt;
       if (!H) return true;
-      if (stats.off) return true;
+      const curb = scene.userData.curbBags;
+      if (stats.off) { curb?.setHomes([]); return true; }
+      const bags = [];
       if (gu !== from || known.size > 4000) { known.clear(); poles.clear(); from = gu; }
       doors = entrances(px, pz, RR + 30); stats.doors = performance.now() - t0; const laid = stats.laid;
       let done = true, houses = 0, things = 0;
@@ -220,7 +222,15 @@ export function createHouseGoods(scene, { stairs, blocked }) {
         if (step < -.05 || step > .16) return null;
         return -d > .3 * 2 * deep && step > .03 ? back + step : min(y, ...ys);
       };
-      const show = list => { for (const q of list) if (!taken(q[2], q[4])) { put(...q); things++; } };
+      const show = list => {
+        for (const q of list) if (!taken(q[2], q[4])) {
+          // Share the moving bag batch when the night service is present.
+          // Cartons, food waste and daytime props keep their own renderer.
+          if (curb && q[0] === GOODS.bag) bags.push(q);
+          else put(...q);
+          things++;
+        }
+      };
       const lay = (b, seed) => {
         const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, top = b.top - H(cx, cz), area = (b.x1 - b.x0) * (b.z1 - b.z0);
         if (!(top > 2.6 && top < 19) || area < 26 || area > 620) return null;
@@ -283,10 +293,11 @@ export function createHouseGoods(scene, { stairs, blocked }) {
         }
         if (q.length && isOut(houseTimes(gu, night, seed, true, floor(p.x / 120) * 4099 + floor(p.z / 120)), h)) show(q);
       }
+      curb?.setHomes(bags);
       stats.houses = houses; stats.things = things; stats.ms = max(stats.ms, performance.now() - t0);
       if (stats.laid === laid) stats.steady = performance.now() - t0;
       return done;
     },
-    dispose() { known.clear(); poles.clear(); delete scene.userData.houseGoods; },
+    dispose() { scene.userData.curbBags?.setHomes([]); known.clear(); poles.clear(); delete scene.userData.houseGoods; },
   };
 }

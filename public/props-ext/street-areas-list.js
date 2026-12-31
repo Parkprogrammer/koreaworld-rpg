@@ -1,5 +1,13 @@
 // Written by scripts/streets/build.mjs: the areas of data/streets/ and their boxes [x0, x1, z0, z1]. Do not edit.
 export const STREETS = {
+  // 카이스트 북측 연구단지와 과학로
+  kaistnorth: [33120,35200,131500,132700],
+  // 카이스트 정문과 서측 진입로
+  kaistmain: [33120,34550,132700,133390],
+  // 어은동과 한빛아파트 주변
+  eoeun: [33120,34550,133390,133800],
+  // 갑천 건너 만년동
+  mannyeon: [34550,35200,132700,133800],
   namdaemun: [-330,340,380,1060],
   dongdaemun: [2060,3095,-300,700],
   gwangjang: [1805,2795,-900,-300],
