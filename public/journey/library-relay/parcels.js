@@ -12,7 +12,7 @@ const cases = {
     title:['새벽 우편함의 발자국','Footprints in the dawn mailbox'],
     start:['별고양이가 다녀간 아침, 우체통 안에 소포 세 개가 있었습니다. 발자국이 주소를 가렸어요. 창구의 도착 기록을 복원해 주세요.',
       'The morning after the star cat visited, we found three parcels. Paw prints covered the labels. Rebuild the arrival register.'],
-    objects:[['푸른 먹지','Blue carbon paper'],['종이 방울','Paper bell'],['실패','Spool of thread']],
+    objects:[['푸른 먹지','Blue carbon paper'],['종이 방울','Paper bell'],['실이 감긴 실패','Spool of thread']],
     clues:[['beside',4,1],['gap',2,0],['next',2,1],['before',3,5],['away',5,1]],
     end:['실을 방울에 꿰고 먹지 위를 굴리자 작은 동그라미가 이어졌어요. 매표소에서 길을 잃은 아이가 그 점을 따라 맨 앞줄을 찾았습니다.',
       'We threaded the bell and rolled it over the carbon paper. A child lost at the box office followed its dotted trail to the front row.'],

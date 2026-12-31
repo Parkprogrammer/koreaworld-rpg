@@ -9,7 +9,10 @@ export const traces = [];
 // Run the same browser path against build output with --dist. Versioned
 // styles and data URLs carry a query string in production.
 const root = new URL(process.argv.includes('--dist') ? '../../dist/' : '../../public/',import.meta.url);
-const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined});
+// GitHub's Linux runners provide Chrome without a bundled Playwright browser.
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ?
+  { executablePath: process.env.CHROMIUM_PATH } :
+  process.env.GITHUB_ACTIONS === 'true' && process.platform === 'linux' ? { channel: 'chrome' } : {});
 try {
   for (const locale of ['ko','en']) {
     const page = await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
