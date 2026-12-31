@@ -2137,18 +2137,22 @@ function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, multi, seoulO
     // Bounds include the 20 m shared rim of each tile (scripts/bake-east-relief.mjs).
     const valley = tx >= 143 && tx <= 147 && tz >= 20 && tz <= 24 ? 'data/arihills.bin'
       : tx >= 120 && tx <= 126 && tz >= 63 && tz <= 68 ? 'data/yangbangsan.bin' : null;
-    const missingDEM = (localDem || valley || missedBefore) && dEnt.some(([, v]) => !v);
+    // Graded streets in Pangyo need their neighbours at the same resolution
+    // when a missing elevation tile leaves just the coarse overview.
+    const pangyo = tx >= 10 && tx <= 12 && tz >= 17 && tz <= 19 ? 'data/pangyo.bin' : null;
+    const relief = valley || pangyo;
+    const missingDEM = (localDem || relief || missedBefore) && dEnt.some(([, v]) => !v);
     const pats = localDem
       ? (fast || missingDEM ? await demPatches(localDem) : null)
-      : (missingDEM ? await demPatches(valley || DEM_PATCHES_URL) : null);
-    if (valley && missingDEM && !pats) missing(demPatches, valley);
+      : (missingDEM ? await demPatches(relief || DEM_PATCHES_URL) : null);
+    if (relief && missingDEM && !pats) missing(demPatches, relief);
     if (yeongju && (fast || missingDEM) && !pats) missing(demPatches, localDem);
     const chogang = tx === 80 && bend && (pats || !fast && !missingDEM)
       ? await import('./chogang.js').catch(() => null) : null;
     // Avoid a temporary pair per grid point when offline. The inside
     // of a local patch doesn't need a second, coarse elevation lookup.
     // Blend the deeper valley floors back into the overview over 1.2 km.
-    const patch = (x, z) => pats?.length ? patchHeight(pats, x, z, valley ? 1200 : undefined) : null;
+    const patch = (x, z) => pats?.length ? patchHeight(pats, x, z, valley ? 1200 : pangyo ? 80 : undefined) : null;
     const fallback = (x, z, p = patch(x, z)) => {
       if (p?.[1] === 1) return p[0];
       const m = macroHeightAt(x, z);
