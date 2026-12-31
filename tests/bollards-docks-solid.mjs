@@ -159,6 +159,13 @@ assert.ok(TOP.streetlights === 10 && BODY === .4, 'the posts of the street are a
   }
   assert.equal(foot(point(4,-.6)), -Infinity);
   assert.equal(foot(point(0,.95)), -Infinity);
+  const before = point(0,-1.2), across = point(.14,-.99);
+  for (const height of [0, 1.03, 2.9]) {
+    const p = across.clone(); p.y = height;
+    c.streetDecks.slide(p, before.x, before.z, 0);
+    const expected = height === 1.03 ? point(.14,-1.2) : across;
+    assert.ok(Math.hypot(p.x-expected.x,p.z-expected.z)<.001, 'side of the shelter at '+height);
+  }
   const [top,under] = hits(-.6);
   const approach = point(0, -1.6), inward = point(0, -.6).sub(approach);
   st.pos.copy(approach);

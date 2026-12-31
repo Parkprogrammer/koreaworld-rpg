@@ -73,9 +73,15 @@ export const streetCovers = new Map([
 // Regional entrances use the inclined sheet in subway-meta.json.
 function panel(b, x, z, underside) {
   const dx = x - b.x, dz = z - b.z;
+  if (dx * dx + dz * dz > b.range2) return;
   const u = abs(dx * b.ux + dz * b.uz), v = dx * b.vx + dz * b.vz;
   const h = b.sheet ? b.sheet(u, v, underside) : transitRoof(b, u, v, underside);
   if (h != null) return b.y + h * b.sy;
+}
+
+function across(b, x, z, feet, step) {
+  const low = panel(b, x, z, true);
+  return low < feet + 1.7 - 1e-6 && (panel(b, x, z, false) ?? low) > feet + step + 1e-6;
 }
 
 function transitRoof(b, u, v, underside) {
@@ -116,8 +122,21 @@ export function createStreetDecks(cellAt, obstacles) {
       // Inverse of the horizontal axes, preserving nonuniform plan scale.
       const sx = a[j] ** 2 + a[j+2] ** 2, sz = a[j+8] ** 2 + a[j+10] ** 2;
       if (!sx || !sz || !(a[j+5] > 0)) return;
-      covers.push({ bus, code, sheet, x:a[j+12], y:a[j+13], z:a[j+14], sy:a[j+5],
+      // The largest plan is the 16 by 10 m fuel canopy.
+      covers.push({ bus, code, sheet, x:a[j+12], y:a[j+13], z:a[j+14], sy:a[j+5], sx, range2:64 * sx + 25 * sz,
         ux:a[j]/sx, uz:a[j+2]/sx, vx:a[j+8]/sz, vz:a[j+10]/sz });
+    },
+    // At the apex of a jump the head can meet the side of a sheet even
+    // when vertical speed is already negative. Keep the motion along it.
+    slide(p, x0, z0, step) {
+      for (const b of covers) {
+        if (p.y + 1.7 <= b.y + 2.4 * b.sy || !across(b, p.x, p.z, p.y, step) || across(b, x0, z0, p.y, step)) continue;
+        const u = ((p.x - x0) * b.ux + (p.z - z0) * b.uz) * b.sx;
+        const dx = u * b.ux, dz = u * b.uz;
+        if (!across(b, x0 + dx, z0 + dz, p.y, step)) { p.x = x0 + dx; p.z = z0 + dz; }
+        else if (!across(b, p.x - dx, p.z - dz, p.y, step)) { p.x -= dx; p.z -= dz; }
+        else { p.x = x0; p.z = z0; }
+      }
     },
     top(x, z, limit) {
       let best = -Infinity;

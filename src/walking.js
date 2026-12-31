@@ -112,6 +112,7 @@ export function createWalking(
     else {
       // A bicycle sprint or a long walking frame can cross a thin rail.
       const radius = .35, probe = P.y + .5, step = P.y + STEP + 1e-6;
+      if (mv) coll.streetDecks?.slide(P, oldX, oldZ, st.onGround ? STEP : 0);
       if (mv && sp * dt > radius && (st.bike || coll.extra?.length || coll.propObstacles?.length)) {
         const dx = P.x - oldX, dz = P.z - oldZ, distance = Mh(dx, dz);
         // Only split travel, not a relocation by an entrance or a prop.

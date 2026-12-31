@@ -4,7 +4,7 @@ import { KINDS, lob, move, hoop, shapes, createLoose } from '../public/interact/
 import { createHands, GYM } from '../public/interact/hands.js';
 import { CONTACT_MOVES } from '../public/people/contact-moves.js';
 import { footing } from '../public/people/feet.js';
-import { addTread, treadAt, treadsOf, flightsOf, rows } from '../public/people/treads.js';
+import { addTread, treadAt, propTreadAt, treadsOf, flightsOf, rows } from '../public/people/treads.js';
 import { decodeRoadStructures } from '../public/lib/road-structures.js';
 import fs from 'node:fs';
 
@@ -66,6 +66,10 @@ for (const m of ['pick_up', 'carry_thing', 'toss', 'sit_up', 'carry_box', 'carry
 {
   const legs = [0, 1].map(i => ({ f: i * 24, t: i * 24 + 12, up: 0, tip: 0 })), W = new Float64Array(48), put = (i, x, z) => { W[i * 24 + 3] = x; W[i * 24 + 11] = z; W[i * 24 + 15] = x; W[i * 24 + 23] = z + .13; }, settle = g => { for (const l of legs) l.up = l.tip = 0; let d = 0; for (let i = 0; i < 90; i++) d = footing(legs, W, 1 / 60, 0, 0, 0, g, d, 1); return d; };
   put(0, .1, 0); put(1, -.1, 0); let d = settle(flat); assert.ok(Math.abs(d) < 1e-6 && !legs[0].up && !legs[0].tip, 'level ground changes nothing');
+  assert.equal(propTreadAt(undefined, 0, 0, .15), .15, 'stand on a low pallet');
+  const deck = {top: (x, z) => x < 0 ? -Infinity : 2.7 + z * .05};
+  assert.equal(propTreadAt(deck, -.1, 0, 2.7), 2.7, 'a foot hanging over the lip');
+  assert.ok(Math.abs(propTreadAt(deck, .1, .2, 2.7) - 2.71) < 1e-6, 'toe on a sloping sheet');
   d = settle((x, z) => z * .3); assert.ok(legs.every(l => l.tip > .25 && l.tip < .33), 'soles follow the slope'); d = settle(x => x * .4); assert.ok(Math.abs(d + .04) < .005 && Math.abs(legs[0].up - .08) < .01 && legs[1].up < .005, 'across a slope the upper knee bends');
   put(0, .1, .3); d = settle((x, z) => (z > .2 ? .16 : 0)); assert.ok(Math.abs(legs[0].up - .16) < .01 && Math.abs(d) < .01 && Math.abs(legs[0].tip) < .01, 'one foot on the step'); d = settle((x, z) => (z > .2 ? -3 : 0)); assert.ok(Math.abs(d) < .01, 'a foot over an edge does not pull the body down');
 }

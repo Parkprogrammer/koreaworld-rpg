@@ -67,7 +67,7 @@ export function createStreetTops({ P, st, coll, tops, dt, ground = () => 0, movi
     // While walking, keep the cache through small steps and gentle slopes.
     const y = foot ?? P.y;
     if (all === laid && v === version && extra === C?.extra && count === extra?.length && down === C?.hydrantsDown?.size
-        && abs(y - at.y) <= (foot == null ? .5 : 1e-6) && hypot(P.x - at.x, P.z - at.z) < 3) return near;
+        && (foot == null && !st.onGround || abs(y - at.y) <= (foot == null ? .5 : 1e-6)) && hypot(P.x - at.x, P.z - at.z) < 3) return near;
     extra = C?.extra; count = extra?.length; down = C?.hydrantsDown?.size;
     laid = all; version = v; at = { x: P.x, y, z: P.z }; near = [];
     const by = (b, r) => P.x > b.x0 - r && P.x < b.x1 + r && P.z > b.z0 - r && P.z < b.z1 + r;
