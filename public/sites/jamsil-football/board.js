@@ -1,4 +1,5 @@
-import { END, HALF, REST, HZ, GOAL, PASS, SHOT, CHIP, TACKLE, roles, shirts, interval, attack } from './match.js';
+import { GOAL, PASS, SHOT, CHIP, TACKLE, roles, shirts } from './match.js';
+import { HZ, interval, attack, finished, half as halfIndex, timeOf } from './clock.js';
 
 const style = `
 #jf {position:fixed;z-index:12;inset:0;pointer-events:none;color:#f6faff;font:650 13px/1.3 system-ui,sans-serif;--ink:#0a192bf5;--mint:#9ff5cb;--red:#c92442;--blue:#145aca}
@@ -15,6 +16,17 @@ const style = `
 #jf .jf-strip strong {font-size:19px;min-width:18px;text-align:center}
 #jf .jf-strip span {color:var(--mint);padding:0 6px;font-variant-numeric:tabular-nums}
 #jf .jf-actions {gap:4px;padding:4px}
+#jf .jf-time {padding:5px 7px;background:none;font-variant-numeric:tabular-nums;color:var(--mint);line-height:1.35}
+#jf .jf-time small {display:block;font-size:10px;color:#b3cadb}
+#jf .jf-line {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+#jf .jf-line b {font-size:16px;text-align:left}
+#jf .jf-line b:last-child {text-align:right}
+#jf .jf-title {display:flex;align-items:center;justify-content:space-around;padding:10px;border-radius:8px;background:linear-gradient(105deg,var(--red) 48%,var(--blue) 52%);font-size:17px}
+#jf .jf-title strong {font-size:22px;padding:3px 13px;border-radius:6px;background:#091931}
+#jf .jf-bar {width:100%;height:4px;border-radius:5px;background:#5596ff;margin-top:5px}
+#jf .jf-bar div {background:#ff5069;height:100%;border-radius:5px}
+#jf .jf-charge {height:7px;width:136px;box-sizing:border-box;border:1px solid #fff9;border-radius:5px;background:#102039;overflow:hidden}
+#jf .jf-charge div {height:100%;background:linear-gradient(90deg,#72edbf,#ffd670 65%,#ff7050);transform-origin:left}
 #jf .jf-bright,#jf [aria-pressed=true] {background:var(--mint);color:#081f25}
 #jf .jf-info {padding:6px 12px;gap:8px;white-space:nowrap;font-size:12px}
 #jf .jf-box {position:absolute;z-index:2;pointer-events:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:min(344px,92vw);box-sizing:border-box;padding:15px;flex-direction:column;align-items:stretch;gap:12px;max-height:92dvh;overflow-y:auto}
@@ -51,17 +63,16 @@ body.mb-touch #jf .jf-pad {bottom:calc(23px + var(--mb-b,0px));right:calc(16px +
 body.mb-touch #jf .jf-pad .jf-actions {display:grid;grid-template-columns:1fr 1fr;gap:5px;background:none;box-shadow:none;border:none}
 body.mb-touch #jf .jf-pad button {min-height:52px;width:72px;background:#122942eb;border:1px solid #fff6;border-radius:18px;padding:4px}
 body.mb-touch #jf .jf-pad button:last-child {position:absolute;bottom:139px;right:152px;width:58px;min-height:46px}
-body.mb-touch #jf .jf-pad button:nth-child(2) {background:#a7f8c7;color:#062e2a}
+body.mb-touch #jf .jf-pad button[aria-pressed=true],body.mb-touch #jf .jf-pad button:nth-child(2) {background:#a7f8c7;color:#062e2a}
 body.mb-touch #jf canvas {right:auto;left:12px;bottom:calc(229px + var(--mb-b,0px));width:106px;height:74px}
 body:has(#jf.jf-playing:not([hidden])) :is(#mb-btn-car,#mb-btn-jump,#mb-ctx,#keys) {display:none!important}
 body:has(#jf.jf-playing:not([hidden])) #mb-btn-boost {bottom:146px;right:25px}
 body:has(#jf.jf-playing:not([hidden])) #mb-btn-power {bottom:146px;right:97px}
-@media(max-height:520px) {body:has(#jf:not([hidden])) #ui-coach {visibility:hidden!important}
-body.photo-mode #jf,body.ui-quiet #jf {display:none}
-#jf .jf-mark {position:absolute;transform:translate(-50%,-14px);filter:drop-shadow(0 1px 2px #172b23);border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid #fff}
-@media(min-width:1000px) and (max-width:1260px) {body:not(.mb-touch) #jf .jf-top {left:calc(50% - 94px)}}
-@media(max-width:999px) {body:not(.mb-touch) #jf .jf-top {top:60px}}
-body.mb-touch #jf .jf-top {top:6px} #jf .jf-field {padding:5px 0;gap:4px} #jf .jf-box {gap:6px;padding:8px} body.mb-touch #jf canvas {bottom:12px;left:50%;transform:translateX(-50%)}}
+@media(max-height:520px) {
+body.mb-touch #jf .jf-top {top:6px}
+body.mb-touch #jf .jf-strip b,body.mb-touch #jf .jf-strip button {padding:5px}
+body.mb-touch #jf .jf-strip button span {padding:0 2px}
+ #jf .jf-field {padding:5px 0;gap:4px} #jf .jf-box {gap:6px;padding:8px} body.mb-touch #jf canvas {bottom:12px;left:50%;transform:translateX(-50%)}}
 `;
 const events = ['','킥오프','스로인','코너킥','골킥','오프사이드','프리킥','페널티킥','득점!'];
 const teams = ['레드','블루'];
@@ -109,7 +120,9 @@ export function board({tr,fill},game,actions) {
   };
   for (const event of ['pointerdown','pointerup','touchstart','mousedown','click','wheel']) root.addEventListener(event,e=>e.stopPropagation());
   const top = box(root,'top'), strip = box(top,'strip');
-  const time = node(strip,'span');
+  const timeButton = button(strip,'',()=>{ record.hidden=false; },'jf-time');
+  const time = node(timeButton,'div');
+  const caption = node(timeButton,'small','',tr('경기 기록'));
   node(strip,'b','jf-red',tr(teams[0]));
   const red = node(strip,'strong');
   node(strip,'i','','|');
@@ -124,6 +137,33 @@ export function board({tr,fill},game,actions) {
   const join = button(controls,'선수 참가',()=>{ menu.hidden=false; },'jf-bright');
   const again = button(controls,'다음 경기',()=>game.start(),'jf-bright');
   const info = box(top,'info');
+  const gauge = box(top,'charge'), meter = node(gauge,'div');
+  const record = box(root,'box');
+  record.hidden = true;
+  const heading = box(record,'head');
+  const phase = node(heading,'strong');
+  button(heading,'닫기',()=>{record.hidden=true;});
+  const title = box(record,'title');
+  node(title,'b','',tr(teams[0]));
+  const total = node(title,'strong');
+  node(title,'b','',tr(teams[1]));
+  const stats = [['control','점유율'],['shots','슈팅'],['saves','선방'],['passes','패스 성공'],['corners','코너킥'],['offside','오프사이드'],['fouls','파울']].map(([key,label])=>{
+    const item = node(record,'div'), line = box(item,'line');
+    const left = node(line,'b');
+    node(line,'span','',tr(label));
+    const right = node(line,'b'), bar = node(box(item,'bar'),'div');
+    return s=>{
+      const [a,b] = s.stats;
+      const part = a[key]+b[key] ? a[key]/(a[key]+b[key]) : .5;
+      const value = (team,share) => key==='control' ? share+'%' : key==='passes' ?
+        team.complete+' / '+team.passes : String(team[key]);
+      const share = Math.round(part*100);
+      text(left,value(a,share)); text(right,value(b,100-share));
+      bar.style.width = share+'%';
+    };
+  });
+  const footnote = box(record,'note');
+  let shown = '', refreshed = 0;
   const menu = box(root,'box');
   menu.hidden = true;
   const head = box(menu,'head');
@@ -154,14 +194,26 @@ export function board({tr,fill},game,actions) {
     });
   }
   node(menu,'div','jf-note',tr('등번호를 골라 한 선수로 뛰세요. 빈자리는 AI가 맡습니다. 전후반 각 45분, 휴식 15분입니다.'));
+  node(menu,'div','jf-note',tr('시선으로 조준하세요. 슛을 길게 눌렀다 놓으면 더 강하게 찹니다.'));
   const pad = box(root,'pad'), row = box(pad,'actions');
   const labels = [];
   for (const [key,action,label] of [['J',PASS,'패스'],['K',SHOT,'슛'],['L',CHIP,'로빙 패스'],['Space',TACKLE,'태클']]) {
     const el = button(row,'',()=>game.button(action));
+    if (action===SHOT) {
+      el.title = tr('길게 눌러 슛 강도를 조절하세요.');
+      el.onpointerdown = e=>{
+        if (e.button!==0) return;
+        el.setPointerCapture(e.pointerId); actions.charge();
+      };
+      el.onpointerup = actions.shoot;
+      el.onpointercancel = actions.cancel;
+      el.oncontextmenu = e=>e.preventDefault();
+      el.onclick = e=>{el.blur(); if (!e.detail) game.button(SHOT);};
+    }
     node(el,'kbd','',key);
     labels.push(node(el,'span','',tr(label)));
   }
-  const find = button(row,'',actions.aim);
+  const find = button(row,'',actions.find);
   node(find,'kbd','','B');
   node(find,'span','',tr('공 보기'));
   const marker = box(root,'mark');
@@ -170,22 +222,42 @@ export function board({tr,fill},game,actions) {
   const c = map.getContext('2d');
   let next = 0;
   function mark(at) {
-    marker.hidden = !at || !menu.hidden;
+    marker.hidden = !at || !menu.hidden || !record.hidden;
     if (at) {
       marker.style.left = (50+50*at.x)+'%';
       marker.style.top = (50-50*at.y)+'%';
     }
   }
-  function update(show,me,eye,seated,tracking,now) {
+  function update(show,me,eye,seated,tracking,locking,now) {
     root.hidden = !show;
-    if (!show) {menu.hidden=true;return;}
-    const s = game.s, live = s.tick>=0, end = s.tick===END, playing = me>=0;
-    const half = interval(s), second = s.tick>=HALF+REST;
+    if (!show) {menu.hidden=record.hidden=true;return;}
+    const s = game.s, live = s.tick>=0, end = finished(s), playing = me>=0;
+    const half = interval(s), second = halfIndex(s);
     root.classList.toggle('jf-playing',playing);
     const period = !live ? '잠실 축구' : end ? '경기 종료' : half ? '하프타임' : second ? '후반' : '전반';
-    text(time,tr(period)+(live ? ' '+clock(half ? HALF+REST-s.tick : s.tick-(second ? REST : 0)) : ''));
+    const stamp = timeOf(s);
+    const clockText = tr(period)+(live ? ' '+clock(half ? stamp.remaining : stamp.clock) : '');
+    text(time,clockText);
+    text(caption,stamp.extra && !half ? '+'+clock(stamp.extra)+'  '+tr('기록') : tr('경기 기록'));
+    if (period!==shown) {
+      record.hidden = !half && !end;
+      if (half || end) menu.hidden = true;
+      shown = period;
+    }
+    if (!record.hidden && now>=refreshed) {
+      text(phase,clockText);
+      text(total,s.score.join(' : '));
+      for (const update of stats) update(s);
+      text(footnote,half ? tr('휴식이 끝나면 진영을 바꿔 후반을 시작합니다.') :
+        end ? tr('경기가 종료되었습니다.') : tr('전후반 각 45분, 휴식 15분입니다. 득점과 반칙으로 지연된 시간은 추가합니다.'));
+      refreshed = now+200;
+    }
+    const power = actions.strength();
+    gauge.hidden = !power;
+    if (power) meter.style.transform = 'scaleX('+power+')';
     text(red,String(s.score[0])); text(blue,String(s.score[1]));
     controls.hidden = playing; exit.hidden = !playing;
+    if (find.ariaPressed!==String(locking)) find.setAttribute('aria-pressed',String(locking));
     watch.hidden = eye && live && seated;
     text(watch,tr(eye && live ? '3인칭 전환' : '1인칭 관람'));
     follow.hidden = !seated;
@@ -194,14 +266,15 @@ export function board({tr,fill},game,actions) {
     again.hidden = !end || !game.authority;
     if (end || playing) menu.hidden = true;
     if (!menu.hidden) lineup();
-    top.hidden = !menu.hidden;
-    pad.hidden = map.hidden = !playing || end || half;
+    top.hidden = !menu.hidden || !record.hidden;
+    pad.hidden = map.hidden = !playing || end || half || !record.hidden;
     const note = [];
     if (!game.ready) note.push(tr('경기 연결 중'));
     else if (game.want>=0 && !playing) note.push(tr('선수 배정 중'));
     if (live && !end && !half && s.restart) {
       const team = s.restart===GOAL ? +(attack(s,0)!==Math.sign(s.ball.z)) : s.players[s.last].team;
-      note.push(tr(teams[team])+' '+tr(events[s.restart]));
+      const number = s.restart===GOAL && s.scorer>=0 && s.players[s.scorer].team===team ? ' '+shirts[s.scorer%11] : '';
+      note.push(tr(teams[team])+number+' '+tr(events[s.restart]));
     }
     if (game.ready && game.room && !playing) note.push(fill('같은 방 {n}명',{n:Math.max(1,game.rows.length)}));
     if (playing && !end && !half) {
@@ -219,6 +292,7 @@ export function board({tr,fill},game,actions) {
       const pace = Math.round(s.players[me].energy*100);
       if (pace<75) note.push(fill('체력 {n}%',{n:pace}));
     }
+    if (playing && !half && !end && game.s.players[me].volley) note.push(tr('바로 슛'));
     text(info,note.join('   /   ')); info.hidden=!note.length;
   }
   return {update,mark,dispose(){root.remove();}};

@@ -2,13 +2,26 @@ import { angle, local, plan } from '../jamsil-plan.js';
 import { board } from './board.js';
 import { pitch } from './pitch.js';
 import { Session } from './session.js';
-import { attack, END, HALF, REST, PASS, SHOT, CHIP, TACKLE } from './match.js';
+import { PASS, SHOT, CHIP, TACKLE } from './match.js';
+import { attack, secondAt, interval, finished } from './clock.js';
 
 const keys = {KeyJ:PASS,KeyK:SHOT,KeyL:CHIP,Space:TACKLE};
 export function football(kit,entry,stands) {
   const {g,st} = kit, game = new Session(), field = pitch(kit,entry);
   let back, tracking = false, last = performance.now(), second = false;
-  const ui = board(kit,game,{watch,follow,leave,aim});
+  let pressed = null, locking = false;
+  const strength = () => pressed==null ? 0 : Math.min(1,.22+(performance.now()-pressed)/990);
+  const cancel = () => { pressed = null; };
+  function charge() {
+    if (back && !interval(game.s) && !finished(game.s)) pressed = performance.now();
+  }
+  function shoot() {
+    if (pressed!=null && back && !document.hidden && !document.body.classList.contains('ui-modal')) {
+      game.button(SHOT,strength());
+    }
+    cancel();
+  }
+  const ui = board(kit,game,{watch,follow,leave,find,charge,shoot,cancel,strength});
   const projected = new kit.THREE.Vector3();
   let mine = false;
   const feet = {x:0,z:0};
@@ -34,11 +47,13 @@ export function football(kit,entry,stands) {
   }
   function faceOff() {
     const p = game.s.players[game.slot], d = attack(game.s,p.team);
-    second = game.s.tick>=HALF+REST;
+    second = game.s.tick>=secondAt(game.s);
     st.camYaw = angle+(d>0 ? Math.PI : 0);
     st.camPitch = .15;
   }
   function leave(restore=true) {
+    locking = false;
+    cancel();
     game.choose(-1);
     if (!back) return;
     if (st.seat===control) {
@@ -82,11 +97,20 @@ export function football(kit,entry,stands) {
     const x = (f*Math.sin(yaw)-r*Math.cos(yaw))/d, z = (f*Math.cos(yaw)+r*Math.sin(yaw))/d;
     game.keys = {x,z,yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),sprint:down('ShiftLeft','ShiftRight')};
   }
+  // Follow while running off the ball. Release the view on the first
+  // touch so the next pass or shot goes where the player looks.
+  function find() {
+    if (!back || interval(game.s) || finished(game.s)) return;
+    if (game.s.owner===game.slot) { st.camPitch = .50; return; }
+    locking = !locking;
+    if (locking) aim();
+  }
   function aim() {
     const b = game.s.ball, at = local(b.x,b.z);
     const x = st.pos.x-entry.x-at.x, z = st.pos.z-entry.z-at.z;
     st.camYaw = Math.atan2(x,z);
-    st.camPitch = Math.min(.95,Math.atan2(st.pos.y-entry.y+(back ? 1.29 : .84)-b.y,Math.hypot(x,z)));
+    const pitch = Math.atan2(st.pos.y-entry.y+(back ? 1.29 : .84)-b.y,Math.hypot(x,z));
+    st.camPitch = back ? Math.max(-.42,Math.min(.52,pitch)) : pitch;
   }
   function mark() {
     const b = game.s.ball, at = local(b.x,b.z);
@@ -103,10 +127,16 @@ export function football(kit,entry,stands) {
     if (back && e.code==='KeyX') {
       leave();
     } else if (back && keys[e.code]) {
-      if (!e.repeat) game.button(keys[e.code]);
-    } else if (back && e.code==='KeyB') aim();
+      if (!e.repeat) {
+        if (keys[e.code]===SHOT) charge();
+        else game.button(keys[e.code]);
+      }
+    } else if (back && e.code==='KeyB') { if (!e.repeat) find(); }
     else return;
     e.stopImmediatePropagation(); e.preventDefault();
+  }
+  function release(e) {
+    if (e.code==='KeyK' && pressed!=null) shoot();
   }
   function step() {
     const now = performance.now(), dt = Math.min(.2,(now-last)/1000);
@@ -120,6 +150,7 @@ export function football(kit,entry,stands) {
     }
     game.connect(here ? globalThis.__game?.online?.status?.() : null,now);
     if (back) inputs();
+    if (pressed!=null && (interval(game.s) || finished(game.s))) cancel();
     game.step(now);
     if (game.denied) {
       game.denied = false;
@@ -128,7 +159,7 @@ export function football(kit,entry,stands) {
     if (back && (game.slot<0 || game.want<0)) leave();
     if (!back && here && game.want>=0 && game.slot===game.want) enter();
     if (back) {
-      if (second!==(game.s.tick>=HALF+REST)) faceOff();
+      if (second!==(game.s.tick>=secondAt(game.s))) faceOff();
       followPlayer(dt);
       control();
     }
@@ -136,26 +167,32 @@ export function football(kit,entry,stands) {
     if (tracking) aim();
     const me = back ? game.slot : -1;
     const possession = me>=0 && game.s.owner===me;
+    if (!back || possession || interval(game.s) || finished(game.s)) locking = false;
+    if (locking) aim();
     if (possession!==mine && back) {
       if (possession && game.s.restart) aim();
-      if (possession && (game.s.restart || st.camPitch<.45)) st.camPitch = .50;
+      if (possession && (game.s.restart || st.camPitch<.45 || st.camPitch===.52)) st.camPitch = .50;
       if (!possession && Math.abs(st.camPitch-.50)<.01) st.camPitch = .15;
     }
     mine = possession;
-    ui.update(here,me,stands.eye(),stands.seated(),tracking,now);
+    ui.update(here,me,stands.eye(),stands.seated(),tracking,locking,now);
     if (here && (back || stands.seated() || (inStadium && a.x<80))) mark();
     else ui.mark(null);
     field.draw(game,me,dt,Math.hypot(a.x,a.z),feet);
     return here && (back || stands.eye());
   }
-  const visible = ()=>game.visible();
+  const visible = ()=>{ cancel(); game.visible(); };
   (globalThis.__keyClaims ||= new Set()).add(claims);
   document.addEventListener('visibilitychange',visible);
   window.addEventListener('keydown',key,true);
+  window.addEventListener('keyup',release,true);
+  window.addEventListener('blur',cancel);
   return {step,get playing(){return !!back;},start:()=>game.start(),dispose(){
     leave(false); game.close(); field.dispose(); ui.dispose();
     globalThis.__keyClaims?.delete(claims);
     document.removeEventListener('visibilitychange',visible);
     window.removeEventListener('keydown',key,true);
+    window.removeEventListener('keyup',release,true);
+    window.removeEventListener('blur',cancel);
   }};
 }

@@ -1,15 +1,16 @@
 import { puppet, shapes } from '../../visit/rig.js';
 import { athlete, LIMBS, KEEPERS, HIP } from '../../grounds/figures.js';
 import { createBody } from '../../grounds/gait.js';
-import { createWash } from '../../grounds/lamps.js';
 import { whistle, KICK_OFF, FULL_TIME } from '../../grounds/sound.js';
-import { angle } from '../jamsil-plan.js';
-import { END, GOAL, KICKOFF, interval, shirts, clip } from './match.js';
+import { supporters } from './stands.js';
+import { angle, local } from '../jamsil-plan.js';
+import { GOAL, KICKOFF, THROW, shirts, clip } from './match.js';
+import { interval, finished, attack } from './clock.js';
 
 const uniforms = [[0xe9273d,0x740e24],[0x105ad9,0xe9effc]];
 const digits = [63,6,91,79,102,109,125,7,127,111];
 const segments = [[0,1,1],[1,.5,0],[1,-.5,0],[0,-1,1],[-1,-.5,0],[-1,.5,0],[0,0,1]];
-function kit(T,b,i) {
+function uniform(T,b,i) {
   const official = i>=22, keeper = !official && i%11===0;
   const side = +(i>=11);
   const colors = official ? [0xfcd731,0x232630] : keeper ? KEEPERS[side] : uniforms[side];
@@ -48,11 +49,13 @@ function football(T,b) {
   }
 }
 
-export function pitch({THREE,scene,night},entry) {
+export function pitch(kit,entry) {
+  const {THREE,scene,night} = kit;
+  const stands = supporters(kit,entry);
   const T = shapes(THREE), light = {value:0}, bodies = [], ball = LIMBS*25;
   T.lit = .65;
   for (let i=0;i<25;i++) {
-    kit(T,i*LIMBS,i);
+    uniform(T,i*LIMBS,i);
     bodies.push(createBody(i*LIMBS));
   }
   football(T,ball);
@@ -63,10 +66,16 @@ export function pitch({THREE,scene,night},entry) {
   }
   const rig = puppet(THREE,T,ball+27,{name:'Jamsil football',x:entry.x+.5,y:entry.y+.36,z:entry.z+2.5,night:light,reach:70});
   rig.mesh.rotation.y = angle;
-  const wash = createWash(THREE,{flat:(z,x)=>[x,z]},'football');
-  wash.mesh.position.copy(rig.mesh.position);
-  wash.mesh.rotation.y = angle;
-  scene.add(rig.mesh,wash.mesh);
+  // Use the city's shared light pools to illuminate the grass, with
+  // contact shadows in the player mesh. No extra night-only mesh.
+  const lights = [];
+  for (const x of [-21,0,21]) for (const z of [-42,-21,0,21,42]) {
+    const at = local(x,z);
+    lights.push({x:entry.x+at.x,y:entry.y+5,z:entry.z+at.z,r:26,k:1.4});
+  }
+  const illuminate = kit.spill(lights);
+  rig.mesh.castShadow = false;
+  scene.add(rig.mesh);
   const spots = Array.from({length:26},()=>({x:0,z:0,y:0}));
   let previous, last, spin = 0;
   function smooth(i,x,z,y,alpha) {
@@ -77,19 +86,20 @@ export function pitch({THREE,scene,night},entry) {
     return a;
   }
   function draw(game,me,dt,far,feet) {
-    const s = game.s, paused = interval(s) || s.tick>=END;
+    const s = game.s, paused = interval(s) || finished(s);
+    stands.draw(s,far);
     const alpha = 1-Math.exp(-(game.authority ? 36 : 16)*dt);
     const b = smooth(25,s.ball.x,s.ball.z,s.ball.y,alpha);
     spin += dt*Math.hypot(s.ball.vx,s.ball.vz)*6;
     rig.put(ball,b.x,b.y,b.z,Math.atan2(s.ball.vx,s.ball.vz),spin);
     light.value = night();
-    wash.mesh.visible = light.value>.35;
+    illuminate(light.value>.35);
     for (const p of s.players) {
       const at = p.i===me ? feet : p;
       const {x,z} = smooth(p.i,at.x,at.z,0,p.i===me ? 1 : alpha);
       const body = bodies[p.i], moving = p.kick && !paused;
-      const cheer = s.restart===GOAL && p.team===s.players[s.last].team;
-      const pose = cheer ? {arm:2.76} : !p.role && moving ? {arm:1.85,crouch:.35} : null;
+      const cheer = s.restart===GOAL && attack(s,p.team)===Math.sign(b.z);
+      const pose = s.restart===THROW && s.owner===p.i ? {arm:2.85} : cheer ? {arm:2.76} : !p.role && moving ? {arm:1.85,crouch:.35} : null;
       body.move(rig,x,0,z,b.x,b.z,dt,pose);
       if (moving && p.role) rig.limb(body.b+1,.09,HIP,0,-1.12*Math.sin(.32*p.kick));
       if (p.i===me) {
@@ -113,6 +123,7 @@ export function pitch({THREE,scene,night},entry) {
     previous = true;
   }
   return {draw,dispose() {
-    rig.mesh.removeFromParent(); rig.mesh.geometry.dispose(); rig.mat.dispose(); rig.free(); wash.dispose();
+    stands.dispose();
+    rig.mesh.removeFromParent(); rig.mesh.geometry.dispose(); rig.mat.dispose(); rig.free(); illuminate(false);
   }};
 }

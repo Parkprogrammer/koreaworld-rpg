@@ -1,7 +1,8 @@
 // Separate world on the game's own relay, scoped to the current Together
 // channel. It elects one simulator, transfers its last complete world to a
 // successor and rejects world frames from other sockets. No chat messages.
-import { HZ, END, GOAL, match, tick, clip } from './match.js';
+import { GOAL, match, tick, clip } from './match.js';
+import { HZ, END, finished, endAt, counts } from './clock.js';
 
 const round = v => Math.round(v*1000)/1000;
 const between = (n,a,b) => Number.isFinite(n) && n>=a && n<=b;
@@ -9,34 +10,52 @@ const int = (n,a,b) => Number.isInteger(n) && between(n,a,b);
 const validId = id => typeof id==='string' && /^[a-zA-Z0-9_-]{1,48}$/.test(id);
 
 // univ-world fixed actor rows. Keep the actor count constant even with no
-// human players. The last actor is the ball. pond is the six-field global
+// human players. The ball and two team records follow. pond is the six-field global
 // state tuple. Include simulation timers and RNG for a mid-play handover.
 export function frame(s,owners) {
   const people = s.players.map(p=>[round(p.x),0,round(p.z),round(p.vx),round(Math.hypot(p.vx,p.vz)),
-    round(p.vz),+!!p.role,p.cool,round(p.energy),round(p.dx),p.call/HZ,round(p.dz)+1,p.kick,0,0,owners[p.i] || '']);
+    round(p.vz),+!!p.role,p.cool,round(p.energy),round(p.dx),p.call/HZ,round(1+p.dz),p.kick,p.volley/HZ,round(p.power),owners[p.i] || '']);
   const b = s.ball;
   people.push([round(b.x),round(b.y),round(b.z),round(b.vx),Math.abs(round(b.vz)),round(b.vy),+(b.vz<0),
-    s.owner+1,0,0,s.last+1,0,s.restart,0,0,'ball']);
-  return {people,birds:[],cars:[],pond:[s.wait/HZ,['jf1',s.tick,s.seed,s.off,s.held].join('/'),...s.score,0,0]};
+    s.owner+1,0,0,s.last+1,0,s.restart,s.penaltyFlight/HZ,s.delivery,
+    ['ball',s.goalTick,s.scorer,...s.added].join('/')]);
+  // Fixed, bounded counters. No team names or peer-provided display text.
+  for (const stat of s.stats) {
+    const tag = counts.map(k=>stat[k].toString(36)).join('/');
+    people.push([0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,tag]);
+  }
+  return {people,birds:[],cars:[],pond:[s.wait/HZ,['jf2',s.tick,s.seed,s.off,s.held].join('/'),...s.score,0,0]};
 }
 export function read(world) {
   const rows = world?.people, h = world?.pond;
-  if (!Array.isArray(rows) || rows.length!==23 || !Array.isArray(h) || typeof h[1]!=='string') return;
+  if (!Array.isArray(rows) || rows.length!==25 || !Array.isArray(h) || typeof h[1]!=='string') return;
   const [version,...nums] = h[1].split('/'), [time,seed,off,held] = nums.map(Number);
-  if (version!=='jf1' || !int(time,-1,END) || !int(seed,0,4294967295) || !int(off,0,2**22-1) ||
-      !int(held,0,END) || !between(h[0],0,8) || !int(h[2],0,100) || !int(h[3],0,100)) return;
+  if (version!=='jf2' || !int(time,-1,END*2) || !int(seed,0,4294967295) || !int(off,0,2**22-1) ||
+      !int(held,0,END*2) || !between(h[0],0,8) || !int(h[2],0,100) || !int(h[3],0,100)) return;
   const b = rows[22];
   if (!rows.every(r=>Array.isArray(r) && r.length===16 && r.slice(0,15).every(Number.isFinite) &&
       Math.abs(r[0])<35 && Math.abs(r[2])<=54 && Math.abs(r[3])<40 && Math.abs(r[5])<40) ||
       !between(b[1],0,15) || !between(b[4],0,40) || !int(b[7],0,22) || !int(b[10],1,22) || !int(b[12],0,GOAL) ||
       (b[12] && (!h[0] || (!b[7] && b[12]!==GOAL)))) return;
   const s = match(seed), owners = [];
+  if (typeof b[15]!=='string' || !between(b[13],0,2) || !int(b[14],0,3)) return;
+  const [tag,when,who,first,second] = b[15].split('/');
+  if (tag!=='ball' || !int(+when,-1,time) || !int(+who,-1,21) || !int(+first,0,END) || !int(+second,0,END)) return;
+  Object.assign(s,{goalTick:+when,scorer:+who,added:[+first,+second],delivery:b[14],penaltyFlight:Math.round(b[13]*HZ)});
+  if (time>endAt(s)) return;
+  for (let side=0;side<2;side++) {
+    const tag = rows[23+side][15];
+    if (typeof tag!=='string') return;
+    const parts = tag.split('/');
+    if (parts.length!==counts.length || !parts.every(v=>/^[0-9a-z]{1,4}$/.test(v))) return;
+    counts.forEach((k,i)=>{s.stats[side][k] = parseInt(parts[i],36);});
+  }
   for (const p of s.players) {
     const r = rows[p.i], id = r[15];
     if (id!=='' && (!validId(id) || owners.includes(id))) return;
-    if (!int(r[7],0,HZ) || !between(r[8],0,1) || !between(r[10],0,3) || !int(r[12],0,12)) return;
+    if (!int(r[7],0,HZ) || !between(r[8],0,1) || !between(r[10],0,3) || !int(r[12],0,12) || !between(r[13],0,.44) || !between(r[14],0,1) || !between(r[9],-1,1) || !between(r[11],0,2)) return;
     owners.push(id);
-    Object.assign(p,{x:r[0],z:r[2],vx:r[3],vz:r[5],cool:r[7],energy:r[8],dx:r[9],call:Math.round(r[10]*HZ),dz:r[11]-1,kick:r[12]});
+    Object.assign(p,{x:r[0],z:r[2],vx:r[3],vz:r[5],cool:r[7],energy:r[8],dx:r[9],call:Math.round(r[10]*HZ),dz:r[11]-1,kick:r[12],volley:Math.round(r[13]*HZ),power:r[14]});
   }
   Object.assign(s.ball,{x:b[0],y:b[1],z:b[2],vx:b[3],vy:b[5],vz:b[6] ? -b[4] : b[4]});
   Object.assign(s,{tick:time,off,held,wait:Math.round(h[0]*HZ),score:h.slice(2,4),owner:b[7]-1,last:b[10]-1,restart:b[12]});
@@ -48,16 +67,18 @@ export function read(world) {
 // Repeat the last button edge until the next one, so a short press survives
 // the difference between display, physics and relay rates.
 export function command(p) {
-  const code = Math.round(p.speed*100);
+  const raw = Math.round(p.speed*1e5), code = Math.floor(raw/1000);
   if (!validId(p.id) || !int(p.y,0,22) || !between(p.yaw,-Math.PI,Math.PI) ||
       !between(Math.hypot(p.x,p.z),0,1.001) || !int(code,0,5119)) return;
   return {id:p.id,slot:p.y-1,x:p.x,z:p.z,yaw:p.yaw,sprint:!!(code&1),start:!!(code&2),
-    action:Math.floor(code/4)%5,serial:Math.floor(code/20)};
+    power:(raw%1000)/999,action:Math.floor(code/4)%5,serial:Math.floor(code/20)};
 }
 
 export class Session {
-  constructor() {
-    this.s = match();
+  constructor(seed = Date.now()>>>0) {
+    this.seed = seed;
+    this.s = match(seed);
+    this.power = .5;
     this.owners = Array(22).fill('');
     this.keys = {x:0,z:0,yaw:0,sprint:false};
     this.want = -1;
@@ -72,7 +93,7 @@ export class Session {
   get ready() { return !!this.id; }
   get authority() { return this.ready && this.id===this.host; }
   choose(i) {
-    if (!int(i,-1,21) || (i>=0 && (this.owners[i] || this.want>=0 || !this.ready || this.s.tick===END))) return false;
+    if (!int(i,-1,21) || (i>=0 && (this.owners[i] || this.want>=0 || !this.ready || finished(this.s)))) return false;
     this.want = i;
     this.action = 0;
     if (i>=0) this.start();
@@ -82,20 +103,23 @@ export class Session {
   }
   start() {
     if (this.s.tick<0) this.request = true;
-    if (this.s.tick===END && this.authority) {
-      this.s = match(this.s.seed); this.request = true;
+    if (finished(this.s) && this.authority) {
+      this.s = match(this.s.seed);
+      this.debt = 0;
+      this.request = true;
     }
     this.next = 0;
   }
-  button(action) {
+  button(action,power=.5) {
     if (this.slot<0) return;
     this.action = action;
+    this.power = clip(power,0,1);
     this.serial = (this.serial+1)%256;
     this.next = 0;
   }
   pose() {
     const {x,z,yaw,sprint} = this.keys;
-    return {t:'pose',x,z,y:this.want+1,yaw,speed:(this.serial*20+this.action*4+(this.request ? 2 : 0)+Number(sprint))/100};
+    return {t:'pose',x,z,y:this.want+1,yaw,speed:(this.serial*20+this.action*4+(this.request ? 2 : 0)+Number(sprint)+Math.round(this.power*999)/1000)/100};
   }
   assign() {
     const requests = this.rows.filter(r=>r.id!==this.id);
@@ -121,7 +145,7 @@ export class Session {
     if (m.t==='welcome' || m.t==='state') {
       const was = this.authority;
       this.host = m.host;
-      this.rows = (m.players || []).map(command).filter(Boolean);
+      this.rows = (m.players || []).filter(Boolean).map(command).filter(Boolean);
       if (!was && this.authority) {
         this.seen = new Map(this.rows.map(r=>[r.id,r.serial]));
         this.debt = this.next = 0;
@@ -147,7 +171,7 @@ export class Session {
       this.owners.fill('');
       this.rows = [];
       this.id = this.host = room ? '' : 'local';
-      if (this.room || room) this.s = match();
+      if (this.room || room) this.s = match(this.seed);
       this.room = room;
       this.request = this.want>=0;
       this.retry = this.debt = this.next = 0;
@@ -155,7 +179,7 @@ export class Session {
     if (!room || this.ws || now<this.retry) return;
     this.retry = now+3000;
     const url = new URL(status.endpoint,location.href);
-    url.searchParams.set('room','seoulworld-jf1-'+room);
+    url.searchParams.set('room','seoulworld-jf2-'+room);
     url.searchParams.set('name','jamsil');
     let ws;
     try { ws = this.ws = new WebSocket(url); } catch { return; }
@@ -182,6 +206,7 @@ export class Session {
     if (!this.ready) return;
     if (this.authority) {
       this.debt += dt*HZ/1000;
+      if (this.s.tick<0 || finished(this.s)) this.debt = Math.min(this.debt,1);
       // A slow render frame can contain multiple real ticks. Consume each
       // button only once, and bound catch-up work per animation frame.
       if (this.debt>=1) {
@@ -193,9 +218,8 @@ export class Session {
       }
     }
     if (this.room && now>=this.next) {
-      // With no fixture in progress the board is static. The clock is still
-      // authoritative and any button or roster change wakes publication.
-      this.next = now+(this.s.tick<0 || this.s.tick===END ? 500 : 95);
+      // Slow down on a static scoreboard. A button or roster change wakes it.
+      this.next = now+(this.s.tick<0 || finished(this.s) ? 500 : 95);
       this.send(this.pose());
       if (this.authority) this.send({t:'world',world:frame(this.s,this.owners)});
     }
