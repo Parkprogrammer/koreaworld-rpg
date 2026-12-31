@@ -18,6 +18,7 @@ const tables=new Set([
   'data/annexes.json','data/real-shops.json','data/shop-wall-boxes.json',
   'scripts/sanbon/upper-fronts.mjs',
   'scripts/jongno/avenue-fronts.mjs','scripts/jongno/nakwon-fronts.mjs',
+  'scripts/moran/upper-fronts.mjs',
   'scripts/snu-station/bongcheon-ro-fronts.mjs','scripts/snu-station/gwanak-ro-fronts.mjs',
   'scripts/snu-station/corner-fronts.mjs','scripts/snu-station/east-fronts.mjs','scripts/snu-station/north-fronts.mjs',
   'scripts/snu-station/sharosu-fronts.mjs','scripts/snu-station/upper-fronts.mjs','scripts/snu-station/west-fronts.mjs'
