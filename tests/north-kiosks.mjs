@@ -155,6 +155,8 @@ import { taehongdan } from '../public/app-ext/north-world.js';
 import { createScenery as potatoes } from '../public/app-ext/north-taehongdan.js';
 import { createScenery as rimhanCourts } from '../public/app-ext/north-rimhan-courts.js';
 import { createScenery as posang } from '../public/app-ext/north-posang.js';
+import { manpoCargo } from '../public/app-ext/north-world.js';
+import { createScenery as cargoView } from '../public/app-ext/north-manpo-yard.js';
 import { createScenery as manpo } from '../public/app-ext/north-manpo.js';
 import { createScenery as haean } from '../public/app-ext/north-haean.js';
 import { hotelSteps, taebong } from '../public/app-ext/north-world.js';
@@ -1209,6 +1211,82 @@ try{
     const late=make(()=>Promise.resolve(null));
     late.dispose();
     await late.ready;
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    // Both pavements remain open between the village and the truck.
+    const makeCargo=(terrain=n.terrain)=>cargoView({T,scene,collider,terrain,sites:[manpoCargo]});
+    const prior=globalThis.__game,media=globalThis.matchMedia,still={matches:false};
+    const clear={mode:'clear'};
+    let cargo;
+    try{
+      globalThis.__game={...prior,weather:clear};
+      globalThis.matchMedia=()=>still;
+      cargo=makeCargo();
+      await cargo.ready;
+      const body=scene.getObjectByName('KP Manpo cargo truck');
+      const cloud=scene.getObjectByName('KP Manpo wisps');
+      assert.ok(body.isMesh&&cloud.isPoints&&!cloud.visible);
+      const report=measure(body,false,false,true);
+      assert.ok(report.tris>17000&&report.tris<=21000);
+      const smokeBytes=cloud.material.map.image.data.byteLength+
+        Object.values(cloud.geometry.attributes).reduce((n,a)=>n+a.array.byteLength,0);
+      assert.ok(report.bytes+smokeBytes<375000);
+      let freed=0;
+      for(const r of [cloud.geometry,cloud.material,cloud.material.map])r.addEventListener('dispose',()=>freed++);
+      assert.equal(collider.extra.length,base+1);
+
+      // Measure the lowest tread on all six tyres against the in-game tile.
+      const wheels=[[2.17,-.939],[2.17,.939]];
+      for(const side of [-1,1])for(const d of [.783,1.095])wheels.push([-1.98,side*d]);
+      const gaps=wheels.map(()=>Infinity),p=new T.Vector3();
+      const attr=body.geometry.attributes.position;
+      for(let j=0;j<attr.count;j++){
+        p.fromBufferAttribute(attr,j).multiply(body.scale);
+        if(p.y>.084)continue;
+        const i=wheels.findIndex(([u,v])=>Math.abs(u-p.x)<.28&&Math.abs(v-p.z)<.125);
+        if(i<0)continue;
+        p.applyQuaternion(body.quaternion).add(body.position);
+        gaps[i]=Math.min(gaps[i],p.y-surfaceAt(p.x,p.z));
+      }
+      assert.ok(gaps.every(h=>Math.abs(h)<.006),gaps.join(' '));
+      const {x:cx,z:cz}=manpoCargo;
+      assert.ok(collider.push({x:cx,z:cz},.35,surfaceAt(cx,cz)+.52));
+      for(let i=-21;i<=21;i++){
+        const u=-48.5+i*.24;
+        for(const v of [-8.6,8.6,11.62,15.72])walk(lower(u,v));
+      }
+      for(const u of [-53.1,-43.91])for(let v=10.4;v<=16;v+=.21)walk(lower(u,v));
+
+      cargo.watch(null,12,manpoCargo);
+      cargo.frame(312,manpoCargo);
+      assert.ok(cloud.visible);
+      const dots=cloud.geometry.attributes.position.array.slice();
+      cargo.frame(993,manpoCargo);
+      assert.notDeepEqual(cloud.geometry.attributes.position.array,dots);
+      cargo.frame(1010,{x:cx+52,z:cz});
+      assert.ok(!cloud.visible);
+      still.matches=true;
+      cargo.frame(1020,manpoCargo);
+      assert.ok(!cloud.visible);
+      still.matches=false;
+      for(const [time,weather] of [[18,'clear'],[6,'clear'],[15,'storm'],[12,'rain'],[11,'snow']]){
+        clear.mode=weather;
+        cargo.watch(null,time,manpoCargo);
+        assert.ok(!cloud.visible);
+      }
+      cargo.dispose();
+      assert.equal(report.getReleased(),2);
+      assert.equal(freed,3);
+      console.log('[PASS] Manpo cargo lorry, six tyres, both pavements, wisps and release',
+        report.tris,'triangles',report.bytes+smokeBytes,'bytes');
+    }finally{
+      cargo?.dispose();
+      if(prior===undefined)delete globalThis.__game;else globalThis.__game=prior;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+    const delayed=makeCargo(()=>Promise.resolve(null));
+    delayed.dispose();
+    await delayed.ready;
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
     console.log('[PASS] Manpo, hillside stairs and eight gates',tris,'triangles',bytes,'bytes');

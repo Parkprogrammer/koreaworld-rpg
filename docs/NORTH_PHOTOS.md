@@ -1218,6 +1218,16 @@ The Manpo photographs inform the cart, clothing and resting ox. The example from
 
 © OpenStreetMap contributors. Contains modified Copernicus Sentinel data (2026).
 
+<a id="manpo-lorry"></a>
+
+### 만포의 목탄차 / A wood gas lorry in Manpo
+
+- 아시아프레스의 [2024년 만포 사진](https://www.asiapress.org/korean/2024/11/photo/superlens-4/)에서 긴 짙은 녹색 차체, 은색 가로줄이 들어간 앞면, 둥근 전조등 네 개, 높은 짐칸과 밝은 자루를 참고했다. 기사도 자루에 든 물건을 식량으로 추정할 뿐이다.
+- 에릭 라포르그가 [2011년 청산리에서 찍은 통](https://www.flickr.com/photos/mytripsmypics/28110128859)을 보고 뚜껑 손잡이와 바깥 고리, 둥근 손잡이, 그을음 사이로 드러난 녹슨 자국을 그렸다. [2010년 고성 고갯길 사진](https://www.flickr.com/photos/zaruka/4965510092/)은 연기의 색과 퍼지는 방향, [조지프 페리스의 2013년 사진 모음](https://josephferrispics.wordpress.com/2013/06/17/north-korean-wood-gasification-trucks/)은 짐칸의 널판과 걸쇠, 뒤판의 흰 글씨를 확인하는 데 썼다.
+- 만포에서 촬영된 차량을 다른 지역 차량의 세부와 조합했다. 주차 지점과 작업 번호, 자루 수와 묶는 방법, 운행 시간과 바퀴 자국은 게임을 위해 정했다. 현장 인물과 차량 식별 번호는 옮기지 않았다.
+
+The [Manpo photograph](https://www.asiapress.org/korean/2024/11/photo/superlens-4/) shows a long green cab, bright grille rails and four round lights below pale sacks. The cargo is unidentified. The lid and rust marks follow [a different vehicle at Chongsan-ri](https://www.flickr.com/photos/mytripsmypics/28110128859). The [rural pass](https://www.flickr.com/photos/zaruka/4965510092/) and [Joseph Ferris's photographs](https://josephferrispics.wordpress.com/2013/06/17/north-korean-wood-gasification-trucks/) show the drifting plume and folding sides. The parking place, paint numbers, lashings, wheel tracks and hours are imagined. All geometry and colours were made for the game.
+
 <a id="manpo-river-homes"></a>
 
 ### 만포 강변마을 / Manpo Riverside Village

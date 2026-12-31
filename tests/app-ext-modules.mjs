@@ -1509,6 +1509,30 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-moorings.js']);
   } else if (f === 'public/app-ext/north-tongchon-seasons.js') {
     assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-manpo-parts.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-manpo-ruts.js') {
+    assert.deepEqual(imps, ['./north-manpo-parts.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-manpo-chassis.js') {
+    assert.deepEqual(imps, ['./north-manpo-parts.js', './north-moorings.js', './north-manpo-ruts.js']);
+  } else if (f === 'public/app-ext/north-manpo-nose.js') {
+    assert.deepEqual(imps, ['./north-manpo-parts.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-manpo-cab.js') {
+    assert.deepEqual(imps, ['./north-manpo-parts.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-manpo-tray.js') {
+    assert.deepEqual(imps, ['./north-manpo-parts.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-manpo-sacks.js') {
+    assert.deepEqual(imps, ['./north-manpo-tray.js', './north-manpo-parts.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-manpo-vessel.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-manpo-parts.js', './north-manpo-tray.js']);
+  } else if (f === 'public/app-ext/north-manpo-yard.js') {
+    assert.deepEqual(imps, ['./north-manpo-verge.js', './north-manpo-plume.js', './north-display-kit.js', './north-park-kit.js', './north-manpo-parts.js', './north-manpo-chassis.js', './north-manpo-cab.js', './north-manpo-nose.js', './north-manpo-paint.js', './north-manpo-tray.js', './north-manpo-vessel.js', './north-manpo-sacks.js']);
+  } else if (f === 'public/app-ext/north-manpo-paint.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-manpo-plume.js') {
+    assert.deepEqual(imps, ['./north-manpo-vessel.js']);
+  } else if (f === 'public/app-ext/north-manpo-verge.js') {
+    assert.deepEqual(imps, ['./north-manpo-parts.js']);
   } else if (f === 'public/app-ext/north-raksan-rows.js') {
     assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-raksan-block.js') {
