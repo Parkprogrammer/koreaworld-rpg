@@ -1577,6 +1577,17 @@ The [University of Vienna gallery](https://dnk.univie.ac.at/200413/north-koreas-
 
 [Club photographs](https://exploredprk.com/articles/a-badminton-loving-couple-reclaims-their-youth/) informed the contrasting shirts. A [report from Musan](https://www.dailynk.com/english/north-korea-students-badminton-boom-musan/) describes outdoor badminton elsewhere in the country. The two players, court and hours are fictional. No photographs or satellite images ship with the game.
 
+<a id="changgwang-row"></a>
+### 창광음식점거리 / Changgwang Restaurant Street
+
+[2014년 정면](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812159919593%29.jpg)과 [팔각창 근접 사진](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812160353136%29.jpg)에서 승리식당과 약산식당의 간판 색과 글자, 벽의 타일, 유리문과 실외기, 가로수 밑동을 살폈다. [밤에 켜진 글자](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812160278826%29.jpg)와 [2019년 거리](https://commons.wikimedia.org/wiki/File:Changgwang_Street_from_Koryo_Hotel%2C_Pyongyang.jpg)를 대조했다. [상가](https://www.openstreetmap.org/way/411078901)와 [아파트](https://www.openstreetmap.org/way/411078902)의 굴곡을 따로 잡았다. 2025년 9월, 2026년 5월과 6월의 센티널 2호 영상은 큰길의 방향과 블록 규모를 살피는 데 썼다. 개별 식당 자리와 깊이, 높이, 창틀과 뒷면은 추정이다.
+
+[거리 매대](https://www.flickr.com/photos/kernbeisser/4297412802/), [평양 빙수 판매 사진](https://www.fnnews.com/news/202007160700255755)과 [빙수 탁자](https://www.tongilnews.com/news/articleView.html?idxno=211121)를 참고했다. 여름 사진을 특정 점포에 연결할 근거는 없다. 겨울의 차와 영업시간, 주민 두 명은 연출이다. 사진을 게임에 포함하지 않았다.
+
+The [2014 facade](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812159919593%29.jpg) and [closer view](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812160353136%29.jpg) show the lettering, tiles, octagonal windows, doors, condensers and whitewashed tree bases. Compare the [illuminated signs](https://commons.wikimedia.org/wiki/File:Laika_ac_Changgwang_Street_%2812160278826%29.jpg) with the [street in 2019](https://commons.wikimedia.org/wiki/File:Changgwang_Street_from_Koryo_Hotel%2C_Pyongyang.jpg). The [shops](https://www.openstreetmap.org/way/411078901) and [flats](https://www.openstreetmap.org/way/411078902) have separate outlines. Sentinel 2 imagery from September 2025, May and June 2026 informed the avenue alignment and block scale. We estimated individual restaurant positions, heights, recesses, joinery and rear elevations.
+
+The [street stalls](https://www.flickr.com/photos/kernbeisser/4297412802/), [shaved ice vendor](https://www.fnnews.com/news/202007160700255755) and [tables](https://www.tongilnews.com/news/articleView.html?idxno=211121) inform the counter. The summer pictures do not establish an exact address. The two residents, hours and winter tea are fictional. No photograph is included in the game.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
