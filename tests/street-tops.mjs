@@ -30,7 +30,7 @@ function box(kind, x = 0, y = 0, z = 0, yaw = 0, sx = 1, sy = 1, sz = 1) {
   for (const [kind, profile] of streetCovers) {
     const high = await modelTop(kind);
     // Sample the sheet clear of the shop's sign lamps and pavilion ridges.
-    const x = kind === 'commercial-awning' ? .61 : kind.startsWith('park-pavilion') ? 1.72 : 0;
+    const x = kind === 'commercial-awning' ? .61 : kind.startsWith('park-pavilion') ? 1.72 : kind === 'apt-gable-crown' ? 3.6 : 0;
     let checked = 0;
     for (const z of [-4, -1.22, -.5, .33, .62, .92, 1.17, 1.85, 2.3, 4]) {
       const y = profile(x, z, false);

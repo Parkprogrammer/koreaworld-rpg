@@ -123,8 +123,9 @@ export function createWalking(
     // Keep the existing full downward step while following sloping ground.
     const pY = P.y; P.y += (st.vy - (st.onGround ? 20 : 10) * dt) * dt; st.vy -= 20 * dt;
     if (st.vy > 0) { const cl = coll.roadCeilAt(P.x, P.z, pY, P.y + 1.7); if (P.y + 1.7 > cl) { P.y = Mx(g, cl - 1.7); st.vy = 0; } }
-    // Keep a grounded walker on a descending stair. Never pull a jump or a drop down to the deck.
-    const stepDown = mv && st.onGround && st.vy <= 0 && g === deck && g > terrain && pY - g <= .20;
+    // Follow a descending step or sloped prop while grounded. Keep jumps and drops free.
+    const stepDown = mv && st.onGround && st.vy <= 0 && g > terrain && pY - g <= .20 &&
+      (g === deck || floor == null && g > deck && g > roof);
     if (P.y <= g || stepDown) {
       P.y = g; st.vy = 0; st.onGround = true; coyoteT = .12;
       if (wasAir && g === roof && roof - terrain > 2) recordRoofLanding(roof, terrain);

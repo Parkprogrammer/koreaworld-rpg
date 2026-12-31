@@ -12,9 +12,9 @@ function over(o, x, z) {
   return (dx - u * k) ** 2 + (dz - v * k) ** 2 <= o.r ** 2;
 }
 
-// Only the upper slabs. Treating their whole outlines as walls would close
-// the pavement below. Dimensions from shop-alley/fronts, park-props/structures
-// and facility-props/gas. Small fasteners and individual slats are omitted.
+// A sheet only blocks its own thickness. Dimensions from shop-alley,
+// park-props/structures, roof-props/models and facility-props/gas.
+// Small fasteners, individual slats and tile rolls are omitted.
 const slab = (w, z0, z1, lo, hi) => (u, v, under) => u <= w && v >= z0 && v <= z1 ? (under ? lo : hi) : undefined;
 const fuel = profile => (u, v, under) => {
   v = abs(v);
@@ -30,7 +30,58 @@ const pavilion = tile => (u, v, under) => {
   return 2.6 + 1.43 * (1 - t) ** (tile ? 1.38 : 1.22)
     + (tile ? .2 : .09) * f ** 2.6 * t ** 3 + (under ? -.09 : .02);
 };
+function hanokGate(u, v, under) {
+  v = abs(v);
+  if (u <= 1.62 && v <= .885) {
+    if (under) return v <= (u < 1 ? .09 : .30) ? 0 : 2.75;
+    if (v <= .12) return 3.58;
+    const t = (v - .07) / .815;
+    return 3.43 - .62 * t * (1.35 - .35 * t);
+  }
+  if (u > 2.73 || v > .46) return;
+  if (under) return v <= .3 ? 0 : 2.02;
+  return v <= .09 ? 2.52 : 2.44 - .9 * (v - .06);
+}
+
+// Apartment roof with its stair head and four dormers. The open frame
+// above it is a separate surface so a walker can stand below a beam.
+function gable(u, v, under) {
+  v = abs(v);
+  if (u > 9.98 || v > 4.97) return;
+  if (under) return 0;
+  if (u <= 1.2 && v <= 1.2) return 4.55;
+  if (u <= 2.5 && v <= 2.52) return 4.41;
+  if (u > 9.8 || v > 4.85) return .68;
+  if (u > 9.24) return 3.92 - 3.24 * v / 4.85;
+  const pitch = 3.62 - 2.94 * v / 4.82, dormer = abs(u - 5.6);
+  const y = max(.68, pitch + (v <= .42 ? .12 - .05 * v / .42 : 0));
+  return dormer <= 1.1 && v <= 3.76 ? max(y, 3.01 - .52 * dormer) : y;
+}
+function gableBeams(u, v, under) {
+  v = abs(v);
+  if (abs(u - 2.6) <= .22 && v <= 4.46) return under ? (v < 3.98 ? 3.76 : .6) : 4.12;
+  if (u <= 2.38 && abs(v - 4.22) <= .2) return under ? 3.84 : 4.23;
+  if (v >= 2.5 && v <= 4.05 && (u <= .07 || abs(u - 1.2) <= .07)) return under ? 3.9 : 4.1;
+}
+function crown(u, v, under) {
+  v = abs(v);
+  if (max(u, v) > 4.7) return;
+  if (under) return 0;
+  if (abs(u - 4.27) <= .4 && abs(v - 4.27) <= .4) return 6.83;
+  if (abs(max(u, v) - 4.25) <= .04) return 1.45;
+  return max(u, v) <= 2.67 ? 3.78 : .3;
+}
+function crownBeams(u, v, under) {
+  v = abs(v);
+  if (abs(max(u, v) - 4.25) <= .22) return under ? 4.23 : 6.8;
+  if (u <= 4.1 && (v <= .12 || abs(v - 2.1) <= .12)) return under ? 6.4 : 6.66;
+  if (abs(u - 1.05) <= .06 && v <= 4.1) return under ? 6.45 : 6.6;
+}
+
 export const streetCovers = new Map([
+  ['apt-gable-crown', gable],
+  ['roof-crown-frame', crown],
+  ['hanok-gate', hanokGate],
   ['roof-helipad', slab(4.4, -4.4, 4.4, 3.36, 3.66)],
   ['park-pavilion', pavilion(false)],
   ['park-pavilion-illustrative-tile-ends', pavilion(true)],
@@ -122,15 +173,18 @@ export function createStreetDecks(cellAt, obstacles) {
       // Inverse of the horizontal axes, preserving nonuniform plan scale.
       const sx = a[j] ** 2 + a[j+2] ** 2, sz = a[j+8] ** 2 + a[j+10] ** 2;
       if (!sx || !sz || !(a[j+5] > 0)) return;
-      // The largest plan is the 16 by 10 m fuel canopy.
-      covers.push({ bus, code, sheet, x:a[j+12], y:a[j+13], z:a[j+14], sy:a[j+5], sx, range2:64 * sx + 25 * sz,
-        ux:a[j]/sx, uz:a[j+2]/sx, vx:a[j+8]/sz, vz:a[j+10]/sz });
+      // A roof attached to a building can start right at the base.
+      const y = a[j+13], sy = a[j+5], low = sheet === gable || sheet === crown || sheet === hanokGate;
+      const b = { bus, code, sheet, x:a[j+12], y, z:a[j+14], sy, sx, floor:low ? y : y + 2.4 * sy,
+        range2:(sheet === gable ? 100 : 64) * sx + 25 * sz, ux:a[j]/sx, uz:a[j+2]/sx, vx:a[j+8]/sz, vz:a[j+10]/sz };
+      covers.push(b);
+      if (sheet === gable || sheet === crown) covers.push({ ...b, sheet:sheet === gable ? gableBeams : crownBeams });
     },
     // At the apex of a jump the head can meet the side of a sheet even
     // when vertical speed is already negative. Keep the motion along it.
     slide(p, x0, z0, step) {
       for (const b of covers) {
-        if (p.y + 1.7 <= b.y + 2.4 * b.sy || !across(b, p.x, p.z, p.y, step) || across(b, x0, z0, p.y, step)) continue;
+        if (p.y + 1.7 <= b.floor || !across(b, p.x, p.z, p.y, step) || across(b, x0, z0, p.y, step)) continue;
         const u = ((p.x - x0) * b.ux + (p.z - z0) * b.uz) * b.sx;
         const dx = u * b.ux, dz = u * b.uz;
         if (!across(b, x0 + dx, z0 + dz, p.y, step)) { p.x = x0 + dx; p.z = z0 + dz; }
@@ -144,7 +198,7 @@ export function createStreetDecks(cellAt, obstacles) {
       if (list) for (const o of list)
         if (o.cap && o.y1 > best && o.y1 <= limit && over(o, x, z)) best = o.y1;
       for (const b of covers) {
-        if (limit < b.y + 2.4 * b.sy) continue;
+        if (limit < b.floor) continue;
         const y = panel(b, x, z, false);
         if (y > best && y <= limit) best = y;
       }
@@ -153,6 +207,7 @@ export function createStreetDecks(cellAt, obstacles) {
     ceil(x, z, from, to) {
       let best = Infinity;
       for (const b of covers) {
+        if (to <= b.floor) continue;
         const y = panel(b, x, z, true);
         if (y > from && y < to && y < best) best = y;
       }
@@ -163,7 +218,7 @@ export function createStreetDecks(cellAt, obstacles) {
     lip(p, dx, dz, reach = .9, nearer = Infinity) {
       let best = null;
       for (const b of covers) {
-        if (b.y + 2.4 * b.sy > p.y + 1.95 || panel(b, p.x, p.z, false) != null) continue;
+        if (b.floor > p.y + 1.95 || panel(b, p.x, p.z, false) != null) continue;
         for (let edge = .04; edge <= reach && edge < nearer; edge += .04) {
           const rim = panel(b, p.x + edge * dx, p.z + edge * dz, false);
           if (rim == null) continue;

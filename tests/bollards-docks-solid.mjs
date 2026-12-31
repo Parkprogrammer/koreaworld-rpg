@@ -130,9 +130,26 @@ assert.ok(TOP.streetlights === 10 && BODY === .4, 'the posts of the street are a
   const transform = at(-5,16,-.83).scale(new THREE.Vector3(.68,1.2,1.3)).setPosition(-5,2,16);
   const underShop = (u,v) => new THREE.Vector3(u,0,v).applyMatrix4(transform);
   shop.setMatrixAt(0,transform); scene.add(shop);
+  const structure = (name, x, y, z) => {
+    const m = new THREE.InstancedMesh(shell, shop.material, 1);
+    m.name = name; m.setMatrixAt(0, at(x,z).setPosition(x,y,z)); scene.add(m); return m;
+  };
+  const apt = structure('apt-gable-crown',32,24,25);
+  const tower = structure('roof-crown-frame',1,28,34);
+  const gate = structure('hanok-gate',20,0,18);
   metro.add(entrances); st.pos.set(20,0,0); cj.update(.5);
   const c = new ChunkCollider(); c.streetDecks = coll.streetDecks;
   const foot = (p, y = 8) => c.footingAt(p, 0, y);
+  assert.equal(foot({x:20,z:18}),3.58,'tiled ridge over the door');
+  assert.equal(foot({x:22,z:18}),2.52,'lower wall cap');
+  assert.equal(foot({x:22,z:18.5}),-Infinity,'outside the wall');
+  assert.equal(foot({x:41.9,z:29.9},35),24.68,'far corner of the eaves');
+  assert.equal(foot({x:32,z:25},35),28.55,'on the stair head');
+  assert.ok(Math.abs(foot({x:37.6,z:28.5},35)-27.01)<.001,'on a dormer');
+  const lower = {x:1,z:34};
+  assert.equal(foot(lower,36),34.66,'upper beam');
+  assert.equal(foot(lower,33),31.78,'room below the beam');
+  assert.equal(c.roadCeilAt(1,34,32,35),34.4,'clearance between the two');
   assert.equal(foot({x:6,z:0}), BOLLARD.top);
   assert.equal(foot({x:6.12,z:0}), -Infinity, 'missed the cap');
   assert.equal(foot({x:6,z:3}), -Infinity, 'fallen post');
@@ -187,7 +204,8 @@ assert.ok(TOP.streetlights === 10 && BODY === .4, 'the posts of the street are a
   const walker = {pos:p, mode:'walk', walkPhase:0, yaw:0, camYaw:0, onWalk:()=>cj.pushProps(p,.36,p.y)};
   const {updateWalk} = createWalking([c,walker,{},{},keys,new THREE.Vector3()],
     [()=>0,()=>0,()=>{},()=>person],{t:[],lsK:[]});
-  for (const [where,y] of [[{x:6,z:0},BOLLARD.top],[world(DOCKS[0][0],DOCKS[0][1]),DOCK_TOP],[front,top],[seat,.493]]) {
+  for (const [where,y] of [[{x:6,z:0},BOLLARD.top],[world(DOCKS[0][0],DOCKS[0][1]),DOCK_TOP],[front,top],[seat,.493],
+    [lower,34.66],[lower,31.78],[{x:32,z:25},28.55],[{x:20,z:18},3.58]]) {
     p.set(where.x,y+.2,where.z); walker.onGround=false; walker.vy=-28;
     for (let i=0;i<8;i++) updateWalk(.05);
     assert.ok(walker.onGround && Math.abs(p.y-y)<.001, 'landed and stayed on '+y);
@@ -198,7 +216,16 @@ assert.ok(TOP.streetlights === 10 && BODY === .4, 'the posts of the street are a
     assert.ok(p.y+1.7<=under+.001, 'head stays below shelter');
   }
   assert.equal(p.y,0);
-  shop.streetBatch.visible=false; scene.remove(stop,metro); st.pos.set(28,0,0); cj.update(.5);
+  p.set(39.5,0,26); p.y = foot(p,35); walker.camYaw = Math.PI;
+  keys.add('KeyW');
+  for (let i=0;i<24;i++) {
+    updateWalk(1/60);
+    assert.ok(walker.onGround && Math.abs(p.y-foot(p,35))<.001,'feet follow the sloping roof');
+  }
+  assert.ok(p.z>26.5,'walked down the pitch');
+  keys.clear();
+  shop.streetBatch.visible=false; scene.remove(stop,metro,apt,tower,gate); st.pos.set(28,0,0); cj.update(.5);
+  assert.equal(foot(lower,36),-Infinity,'removed frame and lower room');
   assert.equal(foot(glass), -Infinity, 'no invisible support when the batch is hidden');
   assert.equal(foot(front), -Infinity, 'removed shelter');
   assert.equal(foot({x:12,z:-10}), -Infinity, 'removed entrance');
