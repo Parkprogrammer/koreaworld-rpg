@@ -1399,10 +1399,20 @@ export function create(capBuf, o = {}) {
   async function neighborFacts(n,subject) {
     if (!n?.sim || !so.all?.some(a => a.npc === n)) return;
     if (!nsOn) {
-      if (n.sim.nsim || channel !== null || subject !== 'company' || !(local || saved) ||
+      const company = subject === 'company';
+      if (n.sim.nsim || channel !== null || (!company && subject !== 'strain') || !(local || saved) ||
           globalThis.__game?.online?.inSession || onlineHour() != null) return;
-      const now = localTime();
-      if (localBook(now)?.hasFriend(n.uuid,now)) return {companion:true};
+      // A quarrel pauses a walk without erasing the friendship. A question
+      // about company can still be answered by a different friend.
+      const now = localTime(), day = kstDay(now);
+      let quarrel = false;
+      const match = localBook(now)?.hasFriend(n.uuid,now,other => {
+        if (!localStories().hasConflict(n.uuid,other,day)) return company;
+        quarrel = true;
+        return !company;
+      });
+      if (company && match) return {companion:true};
+      if (quarrel) return {unsettledFriend:true};
       return;
     }
     const F = feed(), requested = visit, community = F?.communityId?.(), id = n.sim.agent;

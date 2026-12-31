@@ -41,6 +41,9 @@ export function describe(facts, topic, en) {
       ? `I'm looking into ${field} after talking to a friend. I'm weighing ${eng}.`
       : `친구 얘길 듣고 ${job.field}직도 알아보고 있어요. 지금은 ${ko} 때문에 고민 중이에요.`;
   }
+  if ((topic === 'company' || topic === 'strain') && facts.unsettledFriend === true) return en
+    ? "A friend and I had an argument and haven't made up yet."
+    : '친구랑 다퉜는데 아직 화해를 못 했어요.';
   if (topic === 'strain' && facts.apart === true) return en
     ? "We kept disagreeing. I'd like a little space for now."
     : '몇 번 얘기해도 생각이 자꾸 엇갈려서요. 당분간은 좀 따로 지내려고요.';
