@@ -782,7 +782,8 @@ const owners = [
   [/^public\/(?:interact\/(?:hands|contact|city-interact)|people\/contact-moves)\.js$|^public\/data\/city-interact\.json$/, ['hands-contact', 'indoor-seats']],
   [/^public\/(?:npc\/(?:bridge-walks|crosswalk|regional-crowd|npc-sim)|carjack\/street-traffic|lib\/road-structures)\.js$|^public\/data\/road-structures\.bin$/, ['bridge-walks']],          // citizens over footbridges
   [/^(?:public\/traffic-ext\/(?:signal-plan|signal-split|regional)|src\/traffic\/(?:signals|index|road-graph))\.js$/, ['signal-plan', 'signal-split', 'signal-plan-regional', 'signal-countdown', 'traffic-signals']],
-  [/^public\/(?:traffic-ext\/collection|carjack\/street-traffic|props-ext\/night-trash)\.js$/, ['curbside-collection', 'night-trash']],
+  [/^public\/(?:jobs\/(?:sanitation|sanitation-crew|sanitation-rider|refuse-depot)|home\/home|interact\/(?:player-trash|loose)|props-ext\/night-trash|traffic-ext\/collection)\.js$/, ['player-trash']],
+  [/^public\/(?:traffic-ext\/(?:collection|refuse-trip|night-services)|jobs\/refuse-depot|carjack\/street-traffic|props-ext\/night-trash)\.js$/, ['curbside-collection', 'night-trash']],
   [/^public\/carjack\/street-traffic\.js$/, ['traffic-uturn-standoff', 'turn-round']],
   [/^(?:public\/traffic-ext\/lane-choice\.js|scripts\/(?:build-turn-links|lib\/open-ends)\.mjs|public\/data\/turn-links\.json|src\/traffic\/index\.js)$/, ['traffic-flow-lanes']],
   [/^public\/traffic-ext\/lane-choice\.js$/, ['lane-discipline', 'autopilot-drive', 'traffic-cost']],
@@ -1004,7 +1005,7 @@ const owners = [
   // The PC version takes its trees and the wear of its street furniture from the browser's files.
   [/^(?:tools\/pc\/(?:unreal|ue-textures|world\/(?:tree-art|wear-art))\.mjs|public\/(?:app-ext\/(?:prop-wear|rooftops)\.js|props-ext\/(?:tree-grow|street-trees|street-tree-work)\.js|models\/street-trees\.bin|textures\/(?:street_twigs|prop_wear|bark_\w+)\.webp)|src\/season\.js)$/, ['pc-tree-art']],
   [/^(?:tools\/pc\/world\/(?:facade-finish|tile-geometry|windows)\.mjs|apps\/unreal\/(?:Source\/KOOPWorldEditor\/KoopMaterials\.h|BuildTools\/shaders\.py)|public\/props-ext\/facade-relief\.js|data\/shaders\/streamer-shaders\/wall\.0\.1\.glsl)$/, ['pc-facade']],
-  [/^(?:src\/landmarks\/jamsil-seats\.js|scripts\/(?:blender\/(?:gen_hero_stadiums|jamsil(?:_paint)?)\.py|fit-jamsil-stadium\.mjs)|public\/(?:models\/heroes\/jamsil-stadium\.glb|chunks\/height_8_5\.bin))$/, ['hero-stadiums']],
+  [/^(?:src\/landmarks\/jamsil-(?:seats|terraces)\.js|public\/sites\/jamsil(?:-plan|-hall)?\.js|scripts\/(?:blender\/(?:gen_hero_stadiums|jamsil(?:_paint)?)\.py|fit-jamsil-stadium\.mjs)|public\/(?:models\/heroes\/jamsil-stadium\.glb|chunks\/height_8_5\.bin))$/, ['hero-stadiums']],
   [/^tools\/pc\/(?:gltf|hero-images)\.mjs$/, ['pc-source','pc-reuse']],
   [/^public\/models\/heroes\/tex\//, ['pc-source']],
   [/^(?:scripts\/(?:gen-bucheon-richensia|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/bucheon-richensia\.glb)$/, ['bucheon-richensia']],
