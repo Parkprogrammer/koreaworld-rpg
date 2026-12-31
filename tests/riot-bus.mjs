@@ -96,8 +96,8 @@ W.tick = tickW;
 {
   const { createDispatch } = await import('../public/traffic-ext/dispatch.js');
   const old = G.traffic;
-  function crossing(test) {
-    const st = { mode: 'walk', pos: { x: 85, y: 0, z: 2 } }, edge = { u: 1, v: 2, L: 200, sep: true };
+  function crossing(test, x = 85) {
+    const st = { mode: 'walk', pos: { x, y: 0, z: 2 } }, edge = { u: 1, v: 2, L: 200, sep: true };
     const ag = { kind: 'policecoach', active: true, ru: true, _who: 0, edge, len: 12, wid: 2.5, lo: 2, motion: [30, 0, 0, 0, 30, 0, 2, 1, 0, Math.PI / 2, 0, 0] };
     const cars = Array.from({ length: 7 }, () => ({ active: true, len: 4.8, wid: 2, motion: [0, 3, 0, 0, 37.5, 0, 0, 0, 1] }));
     const c = { st, THREE, scene: new THREE.Scene(), agents: [ag, ...cars], coll: {}, spec: { riot: 3, riotCrew: 1 },
@@ -107,7 +107,7 @@ W.tick = tickW;
     G.traffic = { wanted: { level: 3 } };
     try {
       bus.frame(RULE.wait + DT, 0);
-      const r = bus.run; assert.ok(r); assert.ok(r.left > 28 && r.left < r.walk);
+      const r = bus.run; assert.ok(r); assert.ok(r.left > 28); assert.equal(r.left < r.walk, x === 85);
       const step = () => {
         cars.forEach((a, i) => { a.motion[6] = (i - 3) * 7 + r.t * 3 % 7; });
         d.frame(DT, r.t + DT, st.pos.x, st.pos.z);
@@ -143,6 +143,45 @@ W.tick = tickW;
     const route = ag.yard; step();
     assert.equal(ag.yard, route); assert.equal(bus.phase, 'come');
   });
+  // The planned stop is still 108 m down the road. A stream of
+  // crossing cars may clear between two slices of the next detour search.
+  crossing(({ d, r, ag, cars, bus, step }) => {
+    for (let i = 0; i < 400 && !ag.yard; i++) step();
+    const Y = ag.yard, path = Y?.path;
+    assert.ok(path); assert.equal(r.left, 108);
+    for (let i = 0; i < 90 && !r.search; i++) step();
+    const pending = r.search;
+    assert.ok(pending, 'the crossing stayed blocked long enough to replan');
+    d.yard(ag, ag.motion, DT);
+    assert.equal(ag.motion[4], 30, 'the live collision check still blocks the first step');
+    assert.equal(r.search, pending);
+    // The last car clears before the path finder gets another slice.
+    for (const car of cars) car.motion[6] += 60;
+    d.yard(ag, ag.motion, DT);
+    assert.ok(ag.motion[4] > 30, 'use the gap without waiting for a new route');
+    assert.equal(r.search, null);
+    assert.equal(ag.yard.path, path);
+    assert.equal(bus.phase, 'come');
+    for (const car of cars) car.active = false;
+    for (let i = 0; i < 600 && ag.yard; i++) step();
+    assert.equal(ag.yard, null);
+    assert.equal(d.by.stats.back, 1);
+  }, 152);
+  crossing(({ d, r, ag, step }) => {
+    // If the gap never opens, the replacement still takes over. Several
+    // searches while stationary must not create a fictitious reverse path.
+    for (let i = 0; i < 400 && !ag.yard; i++) step();
+    const Y = ag.yard;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const path = Y.path;
+      for (let i = 0; i < 90 && !r.search; i++) step();
+      assert.ok(r.search);
+      for (let i = 0; i < 400 && r.search; i++) d.by.watch(r, DT);
+      assert.ok(!r.search && Y.path && Y.path !== path);
+      assert.equal(ag.motion[4], 30);
+      assert.ok(!Y.trail?.length);
+    }
+  }, 152);
   for (const [name, change] of [
     ['60m 밖', ({ r }) => { r.x = 90.1; }], ['다른 층', ({ r }) => { r.y = 3; }],
     ['플레이어가 멀어짐', ({ c }) => { c.st.pos.x = 91; }], ['플레이어가 올라감', ({ c }) => { c.st.pos.y = 4; }],
