@@ -1,6 +1,3 @@
-// The player drives the fleet truck. Only its exterior is borrowed from traffic.
-// Both crews claim the same curb registry, so a bag can only be paid out once.
-import { single } from '../traffic-ext/tow-kit.js';
 import { buildDepot, depotFor } from './refuse-depot.js';
 import { loader, TRUCK_CAPACITY } from '../traffic-ext/collection.js';
 import { works } from './wear.js';
@@ -12,36 +9,23 @@ const size = { w: .49, h: .42, d: .45, bag: true };
 const counts = ['야간 수거 · 0/3', '야간 수거 · 1/3', '야간 수거 · 2/3'];
 const patrol = '밤에 수거차로 골목을 돌아보세요';
 
-function truck(T, fleet, agent, source) {
+function truck(T, fleet, source) {
   const root = new T.Group();
   root.rotation.y = Math.PI;
   fleet.root.add(root);
-  const body = agent && single(T, root, agent.im, agent.slot, 'my-garbage-truck', false);
   const hopper = loader(T, root, source);
-  const child = () => fleet.root.children.find(o => o.userData.fleetId || o.userData.ph);
-  let wheel = 0;
   return {
-    draw(car, dt, cargo, lift, first, dump) {
-      const model = child();
+    draw(cargo, lift, first, dump) {
       root.visible = !first;
-      if (body) {
-        if (model) model.visible = first;
-        wheel = (wheel + (car.speed || 0) * dt / (2 * Math.PI * (agent.im.wR || .45)) + 10) % 1;
-        body.light((car.braking ? 4 : 0) + (Math.floor(wheel * 64) + .5) / 64);
-      }
       hopper.draw(cargo, lift, null, dump);
     },
-    dispose() {
-      const model = child();
-      if (model && body) model.visible = true;
-      body?.dispose(); hopper.dispose(); root.removeFromParent();
-    }
+    dispose() { hopper.dispose(); root.removeFromParent(); }
   };
 }
 
-export function create({ THREE: T, scene, st, agents }, D) {
+export function create({ THREE: T, scene, st }, D) {
   const g = globalThis.__game, car = st.car, cargo = [];
-  const mine = () => g.fleet?.currentId === 'truck_1t' && !car.wrecked;
+  const mine = () => g.fleet?.isSanitationTruck && !car.wrecked;
   const rear = () => ({ x: car.pos.x + Math.sin(car.yaw) * 2.65, y: car.pos.y, z: car.pos.z + Math.cos(car.yaw) * 2.65 });
   const parked = () => mine() && Math.abs(car.speed) < .2;
   const walking = () => st.mode === 'walk' && !st.seat && parked();
@@ -171,9 +155,9 @@ export function create({ THREE: T, scene, st, agents }, D) {
       }
       const curb = scene.userData.curbBags;
       if (!mine() || !curb || !g.fleet.root) { rig?.dispose(); rig = null; return; }
-      rig ??= truck(T, g.fleet, agents.find(a => a.kind === 'garbage' && a.im?.sigA), curb.bagSource());
+      rig ??= truck(T, g.fleet, curb.bagSource());
       press = Math.max(0, press - dt);
-      rig.draw(car, dt, cargo, Math.sin(Math.PI * (unloading || press)), !!g.cj?.fp, unloading);
+      rig.draw(cargo, Math.sin(Math.PI * (unloading || press)), !!g.cj?.fp, unloading);
     },
     stop() { stopped = true; removeDepot?.(); if (held) finish(held, false); rig?.dispose(); }
   };

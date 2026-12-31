@@ -82,7 +82,7 @@ assert.equal(trash.waiting, null);
 g.hour = 23; tick();
 assert.ok(!curb.available.has('player'));
 // A sanitation shift competes with the NPC crew for the same physical bags.
-g.fleet = { currentId: 'truck_1t', root: new THREE.Group() };
+g.fleet = { currentId: 'truck_1t', isSanitationTruck: true, root: new THREE.Group() };
 st.car = { pos: new THREE.Vector3(8, 0, 31), yaw: 0, speed: 0 };
 let mission, paid = 0;
 const duty = createSanitation({ THREE, scene, st, agents: [] }, {

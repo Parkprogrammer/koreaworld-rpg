@@ -31,12 +31,12 @@ async function hire(id, needed) {
   });
 }
 
-// Retrofit the 1 t packer with a hydraulic loading cradle, striped sill and
-// grab rails. One batch for the moving hardware, one for up to three sacks.
+// Moving cradle, striped sill and two hydraulic arms on the 1 t packer.
+// One batch for the moving hardware, one for up to three sacks.
 export function loader(T, scene, source) {
   const root = new T.Group(), pose = new T.Object3D(), tint = new T.Color();
   root.name = 'curbside-loader';
-  const hardware = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshStandardMaterial({ roughness: .55 }), 32);
+  const hardware = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshStandardMaterial({ roughness: .55 }), 15);
   const bags = new T.InstancedMesh(source.geometry, source.material, 4);
   bags.count = hardware.count = 0;
   bags.frustumCulled = hardware.frustumCulled = false;
@@ -60,23 +60,13 @@ export function loader(T, scene, source) {
       for (let i = 0; i < 12; i++) box((i - 5.5) * .12, y - .03, z - .2, .12, .115, .04, i % 2 ? 0xffbd28 : 0x222933);
       for (const side of [-1, 1]) {
         const x = side * .8;
-        box(side * .898, 1.45, -.61, .022, .38, 2.06, 0x14785b);
-        box(side * .9, 1.2, -.61, .024, .065, 2.06, 0xd7ea68);
-        box(side * .9, 1.45, .18, .026, .24, .23, 0xf0f1df);
-        box(x, 1.46, -2.61, .04, .76, .05, 0xf7b929, .18);
-        box(x, 1.8, -2.48, .045, .045, .21, 0xf7b929);
-        box(x, 1.14, -2.57, .045, .045, .21, 0xf7b929);
         box(x, .77 + lift * .115, z, .07, .5 + lift * .23, .09, 0x344449);
-        box(side * .6, 2.1, -2.29, .27, .075, .095, 0xffde8a);
       }
-      // The street model has fixed props in its hopper. Cover them with
-      // a steel bed on the player truck so an empty truck really looks empty.
-      if (dump != null) box(0, 1.08, -2.17, 1.55, .24, .69, 0x41494a);
       load.forEach((b, i) => {
         if (dump == null) return sack(b, slots[i], 1.09, -2.36, .85, i * 2);
         // Stagger the sacks as they tip off the sill and fall into the grate.
         const t = Math.min(1, Math.max(0, dump * 2 - i * .5));
-        if (t < 1) sack(b, slots[i], 1.2 + t * .5 - t * t * 2.18,
+        if (t < 1) sack(b, slots[i], 1.09 + t * .5 - t * t * 2.18,
           -2.36 - smooth(t) * 1.05, .85, i * 2 + t * 1.4);
       });
       if (carried) sack(...carried);

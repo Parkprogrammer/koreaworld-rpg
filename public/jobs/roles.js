@@ -15,7 +15,7 @@ export const ROLES = {
   ktx: { icon: '🚄', name: 'KTX 기관사', job: /(고속철|고속열차|KTX).*(기관사|기장|운전)/i, module: () => import('./metro.js') },
   pilot: { icon: '✈️', name: '여객기 기장', job: /기장|조종사|파일럿/, module: () => import('./pilot.js') },
   air: { icon: '🚁', name: '응급헬기 기장', car: 'heli', livery: 'medic', post: ['hospital'], calls: true, job: /(헬기|헬리콥터|회전익).*(기장|조종)/, module: () => import('./air.js') },
-  sanitation: { icon: '♻️', name: '환경미화원', car: 'truck_1t', job: /환경\s*미화|쓰레기\s*수거|청소차\s*기사/, module: () => import('./sanitation.js') },
+  sanitation: { icon: '♻️', name: '환경미화원', car: 'truck_1t', livery: 'sanitation', job: /환경\s*미화|쓰레기\s*수거|청소차\s*기사/, module: () => import('./sanitation.js') },
   tow: { icon: '🛻', name: '견인차 기사', car: 'truck_1t', calls: true, job: /견인|레커|긴급\s*출동/, module: () => import('./tow.js') },
   fish: { icon: '🎣', name: '어부', job: /어부|어업|어선|선원/, module: () => import('./fish.js') },
 };
