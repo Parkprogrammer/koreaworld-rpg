@@ -569,8 +569,9 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     const ai = c.ai, gk = roadGrip(undefined, coll, c.pos), hp = c.hp ?? 100, two = spec.kind === 'moto';
     // 상한 차: 내구도 70부터 엔진 힘이 줄고(0에서 절반), 앞을 박아 휜 바퀴는 한쪽으로 끈다. 고치면 돌아온다(크기는 추정)
     const weak = 1 - .5 * clamp((70 - hp) / 70, 0, 1); if (hp >= 100) { c.bent = 0; c.flat = null; }
-    const surface=globalThis.__game?.weather?.winter?.at(c.pos.x,c.pos.y,c.pos.z);
-    const grip=surface?.mu??gk;
+    const winter=globalThis.__game?.weather?.winter;
+    const surface=winter?.at(c.pos.x,c.pos.y,c.pos.z);
+    const grip=surface?winter.traction(surface):gk;
     warnGrip(c,grip);
     c.vid = currentId; const fuelOn = !parked && !c.raceMode && !c.raceLock && !NO_FUEL.has(currentId); if (fuelOn) fuelSlot(c);
     const evOn = c.ev = !c.raceMode && !c.raceLock && EV.has(currentId); if (evOn && c._bid !== currentId) { const keep = c._bid == null && Number.isFinite(c.batt); if (c._bid && Number.isFinite(c.batt)) battSaveBy(c._bid, c.batt); c._bid = currentId; c.cap = capOf(currentId); c.maxKW = BATT_BY[currentId]?.[2] ?? 0; c.batt = keep ? min(c.cap, c.batt) : battLoadBy(currentId); }
