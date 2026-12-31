@@ -33479,17 +33479,17 @@
     {
       "path": "models/heroes/gwanak-weverpolis.glb",
       "watermarkId": "models/heroes/gwanak-weverpolis.glb",
-      "sha256": "0ea0d475be06784473c376ee60086b70a1a993b91411009ca177a8e9a6b0d076",
-      "bytes": 807756,
+      "sha256": "862dd52ce4fdf456738511fff5ebac2791689a368d1402755f08f79d348388ec",
+      "bytes": 808492,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2121,
-      "matchedBits": 1955,
-      "matchRate": 0.921735,
-      "zScore": 38.8454,
-      "tris": 16034,
+      "geomBits": 2119,
+      "matchedBits": 1953,
+      "matchRate": 0.921661,
+      "zScore": 38.8203,
+      "tris": 16050,
       "quantTransforms": [
         {
           "s": [
@@ -42249,17 +42249,17 @@
     {
       "path": "models/heroes/jamsil-stadium.glb",
       "watermarkId": "models/heroes/jamsil-stadium.glb",
-      "sha256": "5a8a9e27d2f34e203c8c2c456dfa57f2b434ddf7af604a926f35676805ecf1b6",
-      "bytes": 1191732,
+      "sha256": "f04688d3be05cd9c7b8436028216c821206c916bd7e7e02ce81b242693cbf516",
+      "bytes": 1192744,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1292,
-      "matchedBits": 1244,
-      "matchRate": 0.962848,
-      "zScore": 33.2736,
-      "tris": 14864,
+      "geomBits": 1302,
+      "matchedBits": 1253,
+      "matchRate": 0.962366,
+      "zScore": 33.3673,
+      "tris": 14886,
       "quantTransforms": [
         {
           "s": [
@@ -62657,16 +62657,16 @@
     {
       "path": "models/heroes/seogwipo-altteureu-hangars.glb",
       "watermarkId": "models/heroes/seogwipo-altteureu-hangars.glb",
-      "sha256": "bf1e630c3cf8cb70288090a132f52469a3c8746cc885ad8fc9827c2a26e34abb",
+      "sha256": "6df4b036ea0a2850f7d4bb27bc1b529b1ff96ee3623aeef539f03fde1e5f3efa",
       "bytes": 194800,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 508,
-      "matchedBits": 507,
-      "matchRate": 0.998031,
-      "zScore": 22.4501,
+      "geomBits": 509,
+      "matchedBits": 508,
+      "matchRate": 0.998035,
+      "zScore": 22.4724,
       "tris": 5530,
       "quantTransforms": [
         {

@@ -767,6 +767,10 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             if (cd.reviewCard) { const v = cd.reviewCard(); addCard(v.got, v.title, v.desc, []); }
             if (cd.summaryCard) { const j = cd.summaryCard(); addCard(j.got, j.title, j.desc, [['📋 공유 문구 복사', () => cd.copyShare()]]); }
             // 기념품 상자(도시 첫 도장 때 그 고장 기념품)
+            if (cd.capsuleCard) {
+              const v = cd.capsuleCard();
+              addCard(false, v.title, v.desc, [[v.label, v.open]]);
+            }
             if (cd.souvenirCard) { const v = cd.souvenirCard(); addCard(v.got, v.title, v.desc, []); }
             // 친구 엽서: 게임 주마다 다른 광역시 친구가 권한 명소, 버튼은 그 명소로 순간이동
             if (cd.mailCard) { const v = cd.mailCard(); addCard(v.got, v.title, v.desc, v.go ? [['✉️ 엽서 명소로', () => { toggle(false); v.go(); }]] : []); }
@@ -777,6 +781,12 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             if (cd.weekCard) { const v = cd.weekCard(); addCard(v.got, v.title, v.desc, v.btns); }
           }
           if (show('play')) {
+            addCard(false, '되감기 탐정', '동네 사람들의 하루를 되감아 잃어버린 물건의 행방을 추리하세요.', [
+              guide('수사 수첩 열기', async () => {
+                const { showNotebook } = await import('../god/rewind/notebook.js');
+                return () => showNotebook(window.__game);
+              }, '사건 수첩을 불러오지 못했습니다. 다시 시도해 주세요.'),
+            ]);
             // 동네 영웅: 광역시마다 지어낸 동네 사람의 부탁 세 가지
             // 야시장 밤참 길: 주말 밤 노점 4곳
             // 날씨 도장: 광역시에서 눈,비 속을 1분
@@ -786,6 +796,12 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             if (cd.findsCard) { const v = cd.findsCard(); addCard(v.got, v.title, v.desc, v.go ? [['🍢 야시장으로', () => { toggle(false); v.go(); }]] : []); }
             // 물수제비: 물가에서 Shift+K 두 번, 자리마다 최고 기록
             if (cd.skipCard) { const v = cd.skipCard(); addCard(v.got, v.title, v.desc, []); }
+            addCard(false, '이삿날', '이웃 여덟 명의 짐을 싣고, 새집을 꾸미고, 짜장면 한 그릇을 나눠요.', [
+              guide('이사 돕기', async () => {
+                const { showMovingDay } = await import('../journey/move/open.js');
+                return () => showMovingDay(cd);
+              }, '이삿날 수첩을 열지 못했습니다.'),
+            ]);
             // 고양이 도감: 지방 도시 골목의 길고양이와 친해진 털 무늬
             if (cd.catsCard) { const v = cd.catsCard(); addCard(v.got, v.title, v.desc, []); }
             // 시장 심부름: 광역시 전통시장 가게 주인의 작은 배달
