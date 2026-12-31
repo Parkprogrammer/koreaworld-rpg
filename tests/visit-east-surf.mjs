@@ -196,6 +196,10 @@ first().run(); assert.match(w.said.at(-1), /빌려주지 않습니다/); assert.
   assert(!w.P.me && w.won === cash, 'do not charge a surfer for paddling if the waves go flat before debit');
   weather.liveData = savedWaves;
   assert(offer.quick && offer.label.includes(R.RENT.toLocaleString('en-US')));
+  w.G.st.parkBike = () => false;
+  await offer.run();
+  assert(!w.P.me && !w.G.st.seat && w.won === cash, 'no charge if the bike must stay on the road');
+  delete w.G.st.parkBike;
   await Promise.all([offer.run(), offer.run()]);
   assert(w.P.me && w.G.st.seat && w.won === cash - R.RENT, 'one tap starts surf, one charge');
   w.G.st.seat(.05); w.run(.1);
@@ -205,7 +209,12 @@ first().run(); assert.match(w.said.at(-1), /빌려주지 않습니다/); assert.
   // A passenger can take over the seat without calling the board's
   // controller again. The new seat and arrival must survive cleanup.
   await goThing(w.G, name, pin);
+  w.G.st.parkBike = () => false;
   await first().run();
+  assert(!w.P.me && !w.G.st.seat && w.K.kept.rent === w.P.day.n, 'keep the paid board when parking fails');
+  delete w.G.st.parkBike;
+  await first().run();
+  assert.equal(w.won, cash - R.RENT, 'use the same board without paying again');
   const board = w.G.st.seat;
   board(.05); w.run(.1);
   const passenger = w.G.st.seat = () => true;

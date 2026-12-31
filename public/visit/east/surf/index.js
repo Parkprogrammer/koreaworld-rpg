@@ -141,7 +141,7 @@ export async function create(K) {
       rememberDay(K.kept, 'rent', S.day.n); K.save(); sound('chae', .3);
       if (direct && S.quick()) return enter();
       K.say('🏄 보드와 슈트를 빌렸습니다. 물가로 가서 바다로 들어가세요');
-    });
+    }, direct);
   }
 
   const moved = o => { const p = G().st.pos; return hypot(p.x - o.x, p.z - o.z) > 60; }, say = (text, slots, gap = 0) => { if (S.t - told < gap) return; told = S.t; K.say(text, slots); };

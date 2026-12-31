@@ -153,6 +153,15 @@ for (const [month, day, hour, live] of [[7, 3, 15, false], [12, 30, 3, false], [
   assert(first?.quick && first.label.includes('얼음낚시'), 'first prompt starts fishing');
   assert.equal(first.label.includes(Ice.FEE.toLocaleString()), live);
   assert.equal(w.won, 1e6, 'a jump never buys a ticket');
+  if (live) {
+    const charge = w.K.pay;
+    w.K.pay = async (won, valid) => valid() && charge(won);
+    st.parkBike = () => false;
+    await first.run();
+    assert.equal(w.won, 1e6, 'no charge until the bicycle pass can be saved');
+    assert(!w.P.ride && !w.K.kept.ticket && !w.K.kept.voucher);
+    delete st.parkBike;
+  }
   await Promise.all([first.run(), first.run()]);
   assert(w.P.ride && w.P.hole, 'one tap seats the player, even in the off season');
   if (month === 7) assert.ok(Math.abs(w.P.field.z - w.pos.z) > 100, 'exercise a separate bank and platform');
@@ -192,6 +201,16 @@ for (const [month, day, hour, live] of [[7, 3, 15, false], [12, 30, 3, false], [
     w.go(away.x, away.z);
     w.P.ride.stop();
     assert.equal(w.pos.x, away.x, 'unloading after travel leaves the new position alone');
+  }
+  if (live) {
+    await goThing(w.G, what, pin);
+    w.run(1);
+    st.parkBike = () => false;
+    await st.activityTrip.select(w.offers()).run();
+    assert(!w.P.ride && !w.P.hole && w.K.kept.ticket === w.P.day.n, 'a failed stop keeps the festival pass');
+    assert.equal(w.won, 1e6 - Ice.FEE);
+    assert.equal(w.K.kept.voucher, Ice.BACK);
+    delete st.parkBike;
   }
   // The friend arrives after the button appeared. Consult the latest
   // outdoor positions only on a press, not in offers or on each frame.

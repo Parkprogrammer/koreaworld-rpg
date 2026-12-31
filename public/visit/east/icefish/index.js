@@ -251,7 +251,7 @@ export function create(K) {
       K.save(); globalThis.__koopSfx?.cue?.('card_pay', .4);
       K.say('🎫 표를 샀습니다. {w}원은 화천에서 쓰는 상품권으로 돌려받았습니다', { w: R.BACK.toLocaleString() });
       if (quick) start(false);
-    });
+    }, quick);
   }
   function about() { const a = dateOf(R.nextFirst(S.day)), b = dateOf(a.n + 22); K.say('❄️ 얼음나라화천 산천어축제 {y}년 1월 {a}일~{b}일, 9시~18시, 밤낚시 21시까지. 얼음낚시 {w}원', { y: a.y, a: a.d, b: b.d, w: R.FEE.toLocaleString() }); }
   return S.expose({ field: F, gate: g, get hole() { return hole; }, freeHole: free });
