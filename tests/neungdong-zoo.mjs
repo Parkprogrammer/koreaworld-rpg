@@ -120,6 +120,11 @@ for (let visit = 0; visit < 3; visit++) {
       camera.aspect = ratio;
       st.watchAnimal(camera, target, 0.016);
       assert.ok(camera.position.distanceTo(target) > 0.5);
+      if (y.count === 2) {
+        const front = roots[yards.slice(0, yards.indexOf(y)).reduce((n, y) => n + y.count, 0) + 1].position;
+        assert.equal(target.x, front.x);
+        assert.equal(target.z, front.z);
+      }
       if (y.kind === 'elephant') {
         camera.updateProjectionMatrix();
         camera.lookAt(target);
@@ -146,6 +151,9 @@ for (let visit = 0; visit < 3; visit++) {
     assert.equal(st.camYaw, 1);
     st.camPitch += 0.01;
     st.watchAnimal(camera, target, 0.016);
+    assert.equal(st.watchAnimal, undefined);
+    out[0].run();
+    st.watchAnimal(camera, target, 5);
     assert.equal(st.watchAnimal, undefined);
     assert.ok(Number.isFinite(st.camYaw) && note && !/[가-힣]/.test(note), note);
   }

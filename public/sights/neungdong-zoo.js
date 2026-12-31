@@ -44,7 +44,10 @@ export async function create(ctx) {
   }
   function observe(p) {
     const { st, P } = ctx;
-    const animal = group.herd.find((a) => a.pen === p).root;
+    // Pairs travel in parallel lanes. Follow the animal nearest the
+    // visitor so its companion never crosses between it and the lens.
+    const residents = group.herd.filter((a) => a.pen === p);
+    const animal = residents[Math.floor(residents.length / 2)].root;
     const { x, z } = P;
     const { camYaw, camPitch, camDist } = st;
     // Frame the subject from the public side, just past the bars. Leave
