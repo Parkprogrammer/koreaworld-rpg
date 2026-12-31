@@ -427,6 +427,7 @@ const owners = [
   [/^(?:public\/(?:sw|lib\/keep-files)\.js|scripts\/(?:content-keys|vite-public-modules|pack-chunks-v2)\.mjs|src\/chunk-format\.js)$/, ['keep-files', 'module-versions']],
   [/^(?:public\/models\/[^/]+\.glb|public\/data\/(?:prop-levels|rooftop-props-meta)\.json|scripts\/prop-levels\.mjs)$/, ['prop-levels']],
   [/^(?:scripts\/shaders\.mjs|public\/data\/(?:streamer-shaders|traffic-meta)\.json)$/, ['shader-sources']],
+  [/^(?:src\/road-snow\.js|public\/traffic-ext\/(?:snow-truck|night-services)\.js|data\/shaders\/streamer-shaders\/road\.[01]\.1\.glsl)$/, ['snow-plough', 'snow-view', 'road-grip', 'seoul-road-services']],
   [/^data\/shaders\/streamer-shaders\/road\.[\d.]+\.glsl$/, ['kerb-line', 'wet-day-road']],
   [/^data\/shaders\/streamer-shaders\/(?:terrain\.[01]|road\.[01]\.1)\.glsl$/, ['trodden-snow']],
   [/^(?:public\/data\/(?:seoul-community-props|rooftop-props-meta)\.json|scripts\/(?:(?:gen|place)-small-fittings|bake-props|lib\/(?:small-fittings|fittings-mesh|near-world))\.mjs)$/, ['small-fittings']],
