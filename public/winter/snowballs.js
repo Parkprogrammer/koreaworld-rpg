@@ -10,7 +10,7 @@ export function snowballs(c){
     if(!held){
       if(c.at(p.x,p.y,p.z).snow<.3){g.toast?.('눈이 쌓인 곳에서 뭉쳐 보세요.');return;}
       held=true;ready=c.time+.7;g.hands?.react?.('pick_up',{seconds:.7});
-      g.toast?.('눈뭉치를 만들었습니다. [ 키로 던지세요.');return;
+      g.toast?.(c.touch?.() ? '눈뭉치를 만들었습니다. 눈뭉치 버튼을 다시 눌러 던지세요.' : '눈뭉치를 만들었습니다. [ 키로 던지세요.');return;
     }
     held=false;
     const u=-Math.sin(yaw),v=-Math.cos(yaw);
