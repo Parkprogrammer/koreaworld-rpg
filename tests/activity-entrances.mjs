@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from '../src/three-ns.js';
+import { setGameDay, nextGameDay } from '../public/lib/game-day.js';
 import { THINGS, goThing } from '../public/ui/things-to-do.js';
 import { nearbyActions } from '../public/ui/nearby.js';
 import { createSite as cave } from '../public/caves/site.js';
@@ -101,7 +102,43 @@ try {
     await entering;
     assert.equal(trip.pending(), false, name + ' releases control on cancellation');
   });
-} finally { Date.now = now; }
+
+  // Keep the real Saturday fixed. A saved citizen can still sleep through
+  // Sunday. A pass and an offer must belong to the day on the sign.
+  st.activityTrip = null;
+  setGameDay(null, true);
+  const tunnel = cave({ THREE, scene }, data('caves/caves').find(p => p.ko === '환선굴'));
+  pos.set(tunnel.at.x, 900, tunnel.at.z);
+  const charges = [], wallet = { stats: () => ({ won: 100000 }), addWon: v => charges.push(-v) };
+  let pay;
+  game.ensureQuests = () => new Promise(resolve => { pay = resolve; });
+  const first = tunnel.buy();
+  nextGameDay();
+  pay(wallet);
+  await first;
+  assert.deepEqual(charges, [], 'the Saturday offer expired while payment was pending');
+  assert.equal(tunnel.day.md, '0613');
+  game.ensureQuests = async () => wallet;
+  await tunnel.buy();
+  assert.deepEqual(charges, [4500]);
+  const gongju = museum({ THREE, scene }, data('museums/gongju'));
+  assert.equal(gongju.state, 'open');
+  nextGameDay();
+  tunnel.step(.6);
+  const gate = [];
+  tunnel.near(pos.x, pos.z, gate);
+  assert.equal(gate[0].icon, '🎫', 'a new day needs a new ticket');
+  tunnel.dispose();
+  pos.set(gongju.at.x, 900, gongju.at.z);
+  gongju.step(.6);
+  assert.equal(gongju.state, 'rest', 'Monday in the saved world');
+  await gongju.enter();
+  assert.equal(gongju.room, null);
+  game.online = { hour: 12 };
+  gongju.step(.6);
+  assert.equal(gongju.state, 'open', 'online play follows real Saturday');
+  gongju.dispose();
+} finally { delete game.online; delete game.ensureQuests; setGameDay(null, false); Date.now = now; }
 
 // Use the nearest public trailhead for the selected park, then build the
 // actual roadside board. A nearby point on the trail isn't the board.

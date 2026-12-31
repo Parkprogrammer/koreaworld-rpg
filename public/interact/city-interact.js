@@ -2,6 +2,7 @@ import { open as openPlace, roomId, friends, seatedAt } from '../online/place.js
 import { createFriendsTable } from './friends-table.js';
 import { loadRoom } from '../ui/room-transition.js';
 import { hypot } from '../lib/hyp.js';
+import { visitor } from '../lib/visitor.js';
 import * as shopHours from '../lib/shop-hours.js';
 import { isMeal, mealBoard, mealPrice } from '../lib/meal-options.js';
 import { REGIONS, transitAt } from '../lib/kr-life-economy.js';
@@ -559,7 +560,17 @@ export async function createCityInteract(g) {
   };
 
   let lastPh = null, qRef = null;
+  // A visit clears its prompt immediately. The hand button and the city
+  // scan at different rates. Don't hand that gap to a parked car, even
+  // when the wallet declines the purchase before the next frame.
+  let checking;
+  function holdOffer() {
+    const same = visitor({ G: () => g }), { x, z } = st.pos, trip = st.activityTrip;
+    checking = () => same() && st.activityTrip === trip && st.mode === 'walk' &&
+      !st.seat && !inside && !st.home?.active && hypot(st.pos.x - x, st.pos.z - z) < 1;
+  }
   function scan() {
+    checking = null;
     if (entering || leaving) return;
     if (seatAt && !open) seatAt.waitScan = false;
     const p = st.pos, out = [];
@@ -2028,13 +2039,14 @@ export async function createCityInteract(g) {
     if (st.stay) return true; // 실려 가거나 유치장, 응급실에 있다: 자기 카드가 E를 받는다 (life/carried.js, life/stay-room.js)
     if (entering || leaving || stopSong || inside && g.npc?.()?.open) return true;
     if (open) { close(); return true; }
-    if (st.activityTrip?.pending?.() || globalThis.__game?.visit?.settling) return true;
+    if (checking?.() || st.activityTrip?.pending?.() || globalThis.__game?.visit?.settling) return true;
     if (seatAt && lostSeat(seatAt)) { stand(); return true; }
     if (seatAt?.waitScan) return true; // retry between sitting and the first order prompt
     if (seatAt && !cur) { if (seatAt.path) seatAt.leave ||= Math.max(.05, seatAt.t); else stand(); return true; }
     if (!cur) return !!inside || !!st.home?.active || !!globalThis.__game?.visit?.reservesKey;
     if (cur.kind === 'till') { till?.press(); return true; } // the prompt stays: a press only hurries or answers
     const c = cur; cur = null; prompt.style.display = 'none'; lastPh = null;
+    if (c.activity || c.placeId || c.board) holdOffer();
     if (c.kind === 'taxi' && !canHail(st.pos)) return true;
     if (!inside && !c.run && byHand(c)) return true;
     (c.run || act[c.kind])?.(c);
@@ -2122,6 +2134,7 @@ export async function createCityInteract(g) {
     // Recheck a previously offered branch without re-scanning signs or storing a callback on it.
     isShopOpen: shop => isOpen(shop.sk, shop),
     get open() { return open || infoWin.classList.contains('on'); }, get current() { return cur; },
+    get checkingOffer() { return !!checking?.(); },
     use, close, beforeBody, run: c => (c.run || act[c.kind])?.(c), exitRoom: () => { stand(); exit(); }, get inside() { return !!inside; }, get floor() { return inside?.room; }, room: () => inside && { name: inside.c.name, sk: inside.c.sk, counter: inside.cw }, people: () => inside?.people?.info(), peopleNear: (x, z) => { const o = []; inside?.people?.near(x, z, o); return o; },
     critic: async () => (await indoor()).critic(['.ci-prompt', '#ci-prompt', '#life-pill']), // run: 다른 모듈,테스트가 상호작용 하나를 바로 실행
     update(dt) {

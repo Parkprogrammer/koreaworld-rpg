@@ -2,7 +2,7 @@
 import { makeKit } from '../visit/kit.js';
 import { daySale, hasDay, rememberDay } from '../visit/day-sale.js';
 import { pause } from '../visit/pause.js';
-import { createDay } from '../visit/east/when.js';
+import { createVisitDay } from '../visit/visit-day.js';
 import { visitor } from '../lib/visitor.js';
 import { createPortal } from './portal.js';
 import { asleep, hoursOn, stateOf } from './rules.js';
@@ -17,7 +17,7 @@ const RIDE = {
 };
 
 export function createSite({ THREE, scene }, cave) {
-  const K = makeKit({ THREE, scene, place: { id: 'cave-' + cave.id } }), { gate } = cave, clock = createDay();
+  const K = makeKit({ THREE, scene, place: { id: 'cave-' + cave.id } }), { gate } = cave, clock = createVisitDay();
   const at = { x: gate.x + sin(gate.yaw) * (gate.mouth ? 2.2 : 0), z: gate.z + cos(gate.yaw) * (gate.mouth ? 2.2 : 0) };
   const portal = gate.mouth && createPortal(K, cave);
   let day = clock.step(K.hour(), Date.now()), state = 'open', left = 0, room = null, entering = false, reading = null, warned = false, dead = false;

@@ -92,6 +92,12 @@ skip.run();
 assert.equal(ferry.raft.side, 1, 'outside the ramp even though the app trip is still active');
 pos.copy(bank);
 frame(.16);
+// A parked car and then the vehicle shortcut are both available
+// before the city is ready to offer the next action.
+const car = { motion: [0,0,0,0,pos.x,0,pos.z] };
+g.cj = { nearCar:car, nearest:()=>car };
+ids['cj-prompt'] = { style:{ display:'block' }, childNodes:[{ textContent:'F Car' }], click:assert.fail };
+hud.update(.16);
 assert.ok(hud.use());
 assert.equal(ferry.raft.side,0, 'see the last part of the approach');
 assert.equal(ferry.raft.way,-1);
@@ -100,7 +106,13 @@ assert.ok(!ferry.aboard && bank.equals(pos), 'a wait never boards or moves the v
 const approach = ferry.raft.x;
 skip.run();
 assert.equal(ferry.raft.x, approach, 'a repeated shortcut never advances the next sailing');
-let ticks = 0;
+for (let i=0; i<6; i++) frame(1/60);
+hud.update(.01);
+assert.ok(!ci.current && !ids['use-action'].dataset.action);
+assert.ok(ci.use() && hud.use(), 'no car takeover before the next offer');
+delete g.cj; delete ids['cj-prompt'];
+assert.ok(hud.use(), 'no vehicle shortcut either');
+let ticks = 1;
 while (ticks < 41 && !ferry.raft.side) { tick(.1); ticks++; }
 assert.ok(ticks >= 25 && ticks <= 35, 'the last three seconds run in real time');
 assert.equal(ferry.raft.side,-1);

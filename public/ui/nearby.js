@@ -24,7 +24,7 @@ export function nearbyActions(game, doc = document) {
   const flight=game.st.airRide;
   if(flight?.canExit)out.push({id:'airliner',target:flight,d:0,icon:'hand',text:local('비행기에서 내리기'),run:()=>flight.leave()});
   if (game.st.metro || flight) return out;
-  if (game.st.activityTrip?.pending?.() || game.visit?.settling) return out;
+  if (game.interact?.checkingOffer || game.st.activityTrip?.pending?.() || game.visit?.settling) return out;
   const gate=game.streamer?.collider?.airport;
   if (gate?.inside) {
     const target=gate.cabin(game.st);
@@ -184,7 +184,7 @@ export function mountNearby(game) {
     },
     use() {
       if (!walking()) return false;
-      if (blocked() || game.visit?.settling) return true;
+      if (blocked() || game.interact?.checkingOffer || game.visit?.settling) return true;
       if (game.streamer?.collider?.airport?.inside) refresh();
       // Only accept the offer already shown. When the site loads between
       // scans, show it first instead of acting on the earlier passer-by.
