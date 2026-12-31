@@ -122,6 +122,7 @@ def main():
                  ['옥류교', 'Okryu Bridge', 39.0250917, 125.7613291, 'l'],
                  ['대동강', 'Taedong River', 39.01959, 125.75614, 'p'],
                  ['침촌리 철길건널목', 'Chimchon-ri Railway Crossing', 38.6079637, 125.7235521, 'l'],
+                 ['평성 버스 주차장 (위치 추정)', 'Pyongsong Coach Yard (approximate location)', 39.246987791, 125.866213583, 'l'],
                  ['계남리 물가놀이터', 'Gyenam-ri Riverside Playground', 38.166387652, 125.625894032, 'l'],
                  ['함흥 신흥관', 'Sinhung Restaurant, Hamhung', 39.914012252, 127.526615675, 'l'],
                  ['평성 장수산려관', 'Jangsusan Hotel, Pyongsong', 39.247412014, 125.85928212, 'l'],

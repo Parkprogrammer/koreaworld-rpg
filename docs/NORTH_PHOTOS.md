@@ -93,6 +93,21 @@ The [northwest canal](https://www.openstreetmap.org/way/671539560) and [southeas
 
 [ESA WorldCover 2021](https://doi.org/10.5281/zenodo.7254221) marks 1,315 of the 1,517 cells in a 41 by 37 window around the crossing as cropland. The [Copernicus Sentinel-2C](https://registry.opendata.aws/sentinel-2-l2a-cogs/) natural colour view of 16 September 2026 (51SYC) and the summer photograph above inform the direction and broad green strips. Individual ridges and crops cannot be identified at 10 m. The 18 plots, rice and seasonal colours are estimates. No imagery is bundled.
 
+<a id="pyongsong-coaches"></a>
+#### 평성 버스 주차장 / Pyongsong Coach Yard
+
+[아시아프레스의 2010년 평성 사진과 설명](https://www.asiapress.org/rimjin-gang/2016/10/movie/20161007-national-bus-network/)에서 세 대의 버스, 앞유리의 행선판과 옆 유리의 커튼, 자전거, 자갈 바닥을 참고했다. 사진 설명에 신의주와 해주가 나온다. 세 번째 차에 붙인 평성 표지, 각 차의 행선지와 기종, 표의 모양과 운행 시간은 확인되지 않았다. 게임에서는 모두 주차해 있다.
+
+[장수산려관에서 본 평성 거리](https://www.qsl.net/ah6hy/pyongsong.html)의 여러 사진에서 챙을 쓴 사람, 손잡이를 앞뒤에서 잡은 두 사람과 끈으로 묶은 보따리를 참고했다. 위의 아시아프레스 보도와 [2013년 평성역 앞의 세숫물 이야기](https://www.rfa.org/korean/special-programs/fe-jn-08062013162507.html)를 보고 물을 파는 자리를 그렸다. 각각 다른 장소와 시기의 기록이다. 대야와 물통, 자전거에 붙인 짐받이, 수레가 다니는 길과 계절별 나무는 게임에서 추정했다.
+
+[산업연구원 연구보고서 2014-738 122쪽 그림 3-9](https://www.fne.or.kr/wp-content/uploads/kboard_attached/4/201901/5c52a42eb7f0b2749337.pdf#page=122)에 실린 항공사진에서 평성시장 옆 광장에 늘어선 버스를 확인했다. 도로와 [서쪽 건물](https://www.openstreetmap.org/way/108929406), [동쪽 건물](https://www.openstreetmap.org/way/108918702)을 대조했다. 사진의 모든 버스 위치를 알 수 없고 지도 속 건물이 일부 자리를 차지해 게임에서는 줄을 광장 안쪽으로 옮겼다. 2010년 사진과 항공사진이 같은 터를 담았는지는 확인하지 못했다.
+
+The 2010 photograph published by Asiapress informs the coach fronts and the gravel surface. Its caption mentions Shinuiju and Haeju. The bags, cart and visor draw on photographs taken from the Jangsusan Hotel. Reports of water sales in Pyongsong inspired the wash stand. The vehicles, accessories and figures are original interpretations. The signs and hours do not establish a timetable.
+
+Figure 3-9 on page 122 of the 2014 Korea Institute for Industrial Economics and Trade report shows a row of buses beside the market. We matched the roads and building outlines on both sides of this yard, then shifted the row away from buildings in the game. The exact location of the 2010 photograph remains uncertain.
+
+OpenStreetMap contributors supply the road and building references. Contains modified Copernicus Sentinel data (2024, 2025, 2026). The 10 m images S2A_51SYD_20241026_0_L2A, S2B_51SYD_20250429_0_L2A, S2B_51SYD_20261001_0_L2A and S2A_51SYD_20261008_1_L2A help distinguish open ground from surrounding blocks. No image pixels are included.
+
 <a id="gyenam"></a>
 #### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
 
