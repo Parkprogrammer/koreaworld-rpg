@@ -396,6 +396,10 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-pedestrian.js') {
     assert.deepEqual(imps, ['./north-moorings.js', './north-arm-poses.js']);
+  } else if (f === 'public/app-ext/north-cosmos.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-field-edges.js') {
+    assert.deepEqual(imps, ['./north-cosmos.js']);
   } else if (f === 'public/app-ext/north-samjigang-beds.js') {
     assert.deepEqual(imps, ['./north-samjigang-paint.js']);
   } else if (f === 'public/app-ext/north-samjigang-paint.js') {
