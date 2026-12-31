@@ -688,7 +688,7 @@ export function createBusService({ origin, get, loadTimetable = () => import('./
         if (previous?.name === s.name && !distinctRegionalCalls(route, previous, s)) return;
         out.push({ name: s.name, d: round(d) });
       };
-      let from = null; // [노선 거리, 거기까지 남은 길]
+      let routeDistance, remaining, stopIndex;
       if (k >= 0) {
         const here = p.arc[k] + a.motion[0], last = p.calls.at(-1);
         // joinTiles orders the stop fragments by source index. Walk that
@@ -702,14 +702,31 @@ export function createBusService({ origin, get, loadTimetable = () => import('./
           const stop = S[cursor];
           add(stop && stop.i === c.i ? stop : { name: c.e.sn }, distance);
         }
-        from = [last.d, last.a - here, last.i];
+        routeDistance = last.d; remaining = last.a - here; stopIndex = last.i;
+      } else {
+        const start = q.to && q.way ? q.way.indexOf(a.edge) : -1;
+        if (start >= 0) {
+          // The last edge ends at the stop offset, not at the next junction.
+          let w = q.to.at;
+          for (let j = start; j < q.way.length - 1; j++) w += q.way[j].L;
+          w -= a.motion[0];
+          routeDistance = q.to.d; remaining = w; stopIndex = q.to.i;
+          let target;
+          for (const s of S) if (s.i === stopIndex) { target = s; break; }
+          add(target || {}, w);
+        } else {
+          // Partial routes can have gaps. Keep the source index of the last stop passed.
+          let i = -1;
+          for (let j = S.length - 1; j >= 0; j--) {
+            if (S[j].d <= q.d + 1) { i = S[j].i; break; }
+          }
+          routeDistance = q.d; remaining = 0; stopIndex = i;
+        }
       }
-      else if (q.to && q.way?.includes(a.edge)) { const w = q.way.slice(q.way.indexOf(a.edge), -1).reduce((m, e) => m + e.L, q.to.at) - a.motion[0]; add(S.find(s => s.i === q.to.i) || {}, w); from = [q.to.d, w, q.to.i]; }
-      else from = [q.d, 0, S.findLast(s => s.d <= q.d + 1)?.i ?? -1];
-      let previous = from[2];
-      for (const s of S) if (s.i > from[2]) {
+      let previous = stopIndex;
+      for (const s of S) if (s.i > stopIndex) {
         if (!q.r.coach && s.i > previous + 1) break;
-        add(s, from[1] + s.d - from[0]);
+        add(s, remaining + s.d - routeDistance);
         previous = s.i;
       }
       if (q.r?.calls) for (const t of line(a) || []) if (t.km * 1000 > (out.at(-1)?.d || 0) + 500 && !out.some(o => o.name === t.name)) out.push({ name: t.name, d: t.km * 1000 }); // 타일이 아직 안 온 먼 곳

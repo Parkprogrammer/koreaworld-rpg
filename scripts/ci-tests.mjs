@@ -226,7 +226,9 @@ const shared = new Map(Object.entries({
   'public/npc/npc.js': ['street-reacts', 'model-module', 'npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
   'tests/helpers/real-chunks.mjs': ['real-chunks-cache', 'station-artium', 'traffic-fork-clearance'],
   'src/tree-species.js': ['tree-distance', 'worker-tree-clearance', 'pc-compat', 'pc-world'],
-  'src/streamer.js': ['tree-distance', 'stream-collision-grid', 'stream-job-stages', 'stream-shell-prepare', 'zero-hitch-skip', 'seoul-stream-water', 'korea-crossings', 'dusk-blend'],
+  'src/road-near.js': ['surface-lookup', 'sidewalk-cell', 'stream-collision-grid'],
+  'src/props/streetlight-placement.js': ['surface-lookup', 'streetlights', 'curb-layout', 'korea-c3-lamps'],
+  'src/streamer.js': ['tree-distance', 'surface-lookup', 'stream-collision-grid', 'stream-job-stages', 'stream-shell-prepare', 'zero-hitch-skip', 'seoul-stream-water', 'korea-crossings', 'dusk-blend'],
   'src/shell-pool.js': ['heap-audit', 'stream-shell-prepare'],
   'public/lib/tile-ready.js': ['stream-shell-prepare', 'flight-streaming'],
   'public/lib/clusters.js': ['stream-shell-prepare', 'webgpu-cull', 'flight-streaming'],
@@ -364,6 +366,8 @@ const northPacks = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  [/^(?:public\/winter\/surface\.js|public\/(?:winter\/field|app-ext\/(?:vehicle-fx|snow-tracks)|sfx\/(?:street|sfx))\.js)$/, ['winter-contact']],
+  [/^public\/(?:god\/(?:miracle(?:-view)?|prayer|after-wish|god)\.js|life\/life(?:-ui)?\.js|home\/home\.js|interact\/city-interact\.js|data\/god\/prayers\.json)$/, ['citizen-miracles']],
   [/^scripts\/atlas-poi(?:-quality)?\/|^public\/data\/kr-dong-points\.json$/, ['atlas-poi-quality']],
   [/^public\/data\/atlas-poi\/|^public\/ui\/atlas-sheets\.js$/, ['atlas-poi-data']],
   [/^scripts\/atlas-poi\//, ['atlas-poi-source', 'atlas-poi-data']],
@@ -412,9 +416,12 @@ const owners = [
   [/^(?:scripts\/add-estate-(?:paths|gates)\.mjs|public\/chunks\/(?:c_|manifest)|public\/data\/(?:estate-gates|building-colors)\.json|public\/props-ext\/estate-gates\.js|public\/structs\/road-(?:paint|structs)\.js)/, ['estate-paths']],
   // How long a graphics driver on Windows builds the largest shaders.
   [/^(?:data\/shaders\/|scripts\/patches\/car-cabin\.mjs|public\/props-ext\/(?:hardware-shops|laundries|workshop-fronts)\.js)/, ['shader-build-size']],
+  [/^(?:(?:data|scripts)\/sanbon\/|public\/data\/storefronts\/sanbon-rodeo\.json$)/, ['sanbon-fronts', 'regional-streets', 'storefronts']],
   // Ordinary buildings round Pangyo Station: the building tile, their walls and the lots without stalls.
   [/^(?:data\/pangyo-lots\.json|scripts\/pangyo-lots\.mjs|scripts\/patch-korea-buildings-overture\.mjs|public\/korea\/m_0_1\.bin|public\/data\/building-colors\.json|public\/props\/(?:pangyo-lots-data|block-yards)\.js)$/, ['pangyo-lots']],
   [/^(?:(?:data|scripts)\/streets\/|public\/data\/(?:street-walls|storefronts)\/|public\/props-ext\/(?:street-areas(?:-list)?|storefronts)\.js$|src\/worker-init-data\.js$)/, ['streets', 'storefronts', 'storefront-hours', 'data-contracts']],
+  [/^(?:(?:data|scripts)\/moran\/|public\/data\/storefronts\/moran-food\.json$)/, ['moran-fronts', 'regional-streets', 'storefronts']],
+  [/^(?:(?:data|scripts)\/pyeongchon\/|public\/data\/storefronts\/pyeongchon-hagwon\.json$)/, ['pyeongchon-fronts', 'regional-streets', 'storefronts']],
   [/^(?:data\/dongseongno\/|scripts\/(?:dongseongno|regional-streets)\/|scripts\/patch-korea-buildings-overture\.mjs|public\/korea\/m_8_11\.bin)/, ['dongseongno-heights', 'regional-streets', 'storefronts']],
   [/^scripts\/(?:merge-main|generated-files|lib\/json-merge)\.mjs$/, ['json-merge', 'merge-train', 'project-atlas', 'phone-ai-oracle']],
   // The outside terrain cuts lakes with islands with a copy of three's own file.
@@ -424,7 +431,9 @@ const owners = [
   [/^(?:public\/(?:sw|lib\/keep-files)\.js|scripts\/(?:content-keys|vite-public-modules|pack-chunks-v2)\.mjs|src\/chunk-format\.js)$/, ['keep-files', 'module-versions']],
   [/^(?:public\/models\/[^/]+\.glb|public\/data\/(?:prop-levels|rooftop-props-meta)\.json|scripts\/prop-levels\.mjs)$/, ['prop-levels']],
   [/^(?:scripts\/shaders\.mjs|public\/data\/(?:streamer-shaders|traffic-meta)\.json)$/, ['shader-sources']],
+  [/^(?:src\/road-snow\.js|public\/traffic-ext\/(?:snow-truck|night-services)\.js|data\/shaders\/streamer-shaders\/road\.[01]\.1\.glsl)$/, ['snow-plough', 'snow-view', 'road-grip', 'seoul-road-services']],
   [/^data\/shaders\/streamer-shaders\/road\.[\d.]+\.glsl$/, ['kerb-line', 'wet-day-road']],
+  [/^(?:src\/snow-(?:crew|banks)\.js|public\/people\/snow-worker\.js|data\/shaders\/streamer-shaders\/road\.[01]\.1\.glsl)$/, ['snow-crew']],
   [/^data\/shaders\/streamer-shaders\/(?:terrain\.[01]|road\.[01]\.1)\.glsl$/, ['trodden-snow']],
   [/^(?:public\/data\/(?:seoul-community-props|rooftop-props-meta)\.json|scripts\/(?:(?:gen|place)-small-fittings|bake-props|lib\/(?:small-fittings|fittings-mesh|near-world))\.mjs)$/, ['small-fittings']],
   [/^public\/(?:online\/(?:univ-online|seated|aircrew)|airports\/(?:seats|service|flight-view))\.js$/, ['online-avatar']],
@@ -485,6 +494,7 @@ const owners = [
   [/^public\/campus\/|gen-kaist-(?:rooms|campus)|^src\/(?:walking|hall)\.js$|kaist-(?:rooms|campus)/, ['kaist-rooms']],
   [/^public\/campus\/yard|gen-kaist-yard|kaist-yard|^src\/walking\.js$|campus-draw/, ['kaist-yard']],
   [/^(?:public\/(?:app-ext\/(?:campus-ground|korea-stream)\.js|data\/campus-ground-)|src\/landmarks\/groves\.js|tools\/pc\/(?:tile|world\/terrain)\.mjs)/, ['pc-campus']],
+  [/^public\/(?:app-ext\/(?:snow-tracks|weather|fleet)|people\/street|traffic-ext\/sign-wheel)\.js$/, ['snow-tracks']],
   [/^(?:public\/(?:app-ext\/(?:car|block)-draw|traffic-ext\/(?:sign-wheel|car-cabin))\.js|src\/fleet\/exterior\.js)$/, ['car-draw']],
   // Game code and models that change what gets drawn in the sampled scenes.
   [/^(?:src\/(?!webgpu\/|.*(?:audio|sound|i18n))|public\/(?:app-ext|props|props-ext|npc|people|lib)\/(?!north-|pyongyang)|public\/(?:landmarks|palaces|models)\/|public\/data\/(?:landmarks-meta|world-static)\.json$|tests\/helpers\/scene-triangles\.mjs$|data\/shaders\/|scripts\/vite-three-lean\.mjs$)/, ['scene-cost']],
@@ -494,6 +504,7 @@ const owners = [
   [/^(?:src\/(?!webgpu\/|.*(?:audio|sound|i18n))|public\/(?:app-ext|props|props-ext|traffic-ext|nature|lib)\/.*\.js$|scripts\/vite-three-lean\.mjs$)/, ['flight-waste']],
   [/^(?:public\/traffic-ext\/autopilot|src\/traffic\/road-names)\.js$/, ['flat-index']],
   [/^public\/npc\/(?:npc|npc-places|instance-uploads|ambient-crowd)\.js$/, ['npc-seoul-crossing', 'crowd-idle', 'crowd-grip', 'ambient-crowd']],
+  [/^public\/interact\/(?:street-cleaners|loose|city-interact)\.js$/, ['street-cleaners']],
   [/^public\/interact\/bins\.js$/, ['loose-things', 'street-scenes', 'street-bins']],
   [/^(?:public\/data\/seoul-street-bins\.json|scripts\/build-seoul-street-bins\.py)$/, ['street-bins']],
   [/^public\/npc\/purchase\.js$/, ['purchase', 'street-scenes']],
@@ -700,6 +711,7 @@ const owners = [
   [/^public\/props-ext\/busan-beach-[a-z]+\.js$/, ['busan-places']],
   [/^public\/(?:interact\/(?:vault|city-interact)|people\/contact-moves)\.js$/, ['vault']],          // climbing over fences and low walls
   [/^public\/(?:interact\/(?:loose|hands|city-interact)|people\/contact-moves)\.js$/, ['loose-things']],
+  [/^public\/(?:props-ext\/(?:bag-setout|night-trash|house-goods)|carjack\/street-traffic)\.js$/, ['bag-setout', 'night-trash', 'house-goods']],
   [/^public\/(?:interact\/(?:knock|city-interact)|props-ext\/(?:street-clutter|house-goods))\.js$/, ['knock']],          // boards, crates, bags and scooters fall over
   [/^public\/interact\/shop-door\.js$/, ['street-scenes', 'shop-doorway']],          // customers and the player have it in hand too
   [/^public\/(?:interact\/shop-door|app-ext\/prop-levels|props\/shop-(?:fronts|alley-shapes))\.js$/, ['shop-door']],          // the door it swings, and where its hinge and handle are
@@ -708,6 +720,7 @@ const owners = [
   [/^public\/(?:interact\/(?:hands|contact|city-interact)|people\/contact-moves)\.js$|^public\/data\/city-interact\.json$/, ['hands-contact', 'indoor-seats']],
   [/^public\/(?:npc\/(?:bridge-walks|crosswalk|regional-crowd|npc-sim)|carjack\/street-traffic|lib\/road-structures)\.js$|^public\/data\/road-structures\.bin$/, ['bridge-walks']],          // citizens over footbridges
   [/^(?:public\/traffic-ext\/(?:signal-plan|signal-split|regional)|src\/traffic\/(?:signals|index|road-graph))\.js$/, ['signal-plan', 'signal-split', 'signal-plan-regional', 'signal-countdown', 'traffic-signals']],
+  [/^public\/(?:traffic-ext\/collection|carjack\/street-traffic|props-ext\/night-trash)\.js$/, ['curbside-collection', 'night-trash']],
   [/^public\/carjack\/street-traffic\.js$/, ['traffic-uturn-standoff', 'turn-round']],
   [/^(?:public\/traffic-ext\/lane-choice\.js|scripts\/(?:build-turn-links|lib\/open-ends)\.mjs|public\/data\/turn-links\.json|src\/traffic\/index\.js)$/, ['traffic-flow-lanes']],
   [/^public\/traffic-ext\/lane-choice\.js$/, ['lane-discipline', 'autopilot-drive', 'traffic-cost']],
@@ -726,6 +739,7 @@ const owners = [
   [/^public\/(?:structs\/road-paint\.js|paint\/4_-3\.bin)$/, ['uiam-bridge-joins']],
   [/^scripts\/bake-dem-patches\.mjs$/, ['regional-yeongju-ground', 'chogang', 'korea-dem-patches']],
   [/^(?:scripts\/lib\/r4-north\/yeongju-link\.mjs|public\/models\/heroes\/yeongju-station-link\.glb)$/, ['regional-yeongju-link', 'yeongju-lift']],
+  [/^(?:public\/(?:lib\/paint-turns|sites\/(?:shape|myeongdong-(?:stalls|alley)(?:-art)?)|places\/hongdae-play(?:-art)?|props-ext\/(?:red-road(?:-plaza)?|myeongdong-s(?:igns|treet)))|src\/signs)\.js$/, ['paint-turns']],
   [/^public\/places\/(?:yeongju-station|sites|shapes)\.js$/, ['yeongju-lift', 'places']],
   [/^(?:scripts\/yeongju-tree-clear\.mjs|scripts\/lib\/(?:yeongju-houses\.mjs|yeongju-ground\.json|r4-north\/(?:seonbichon-outer|okgye|buseoksa|sosu-yard|sosu-museum|museom-houses)\.mjs)|public\/nature\/sosu-ground\.js|public\/models\/heroes\/(?:yeongju-(?:seonbichon-outer|seonbichon-okgye|buseoksa-halls|sosuseowon-yard|sosu-museum)|folk-yeongju-museom-houses)\.glb)$/, ['regional-yeongju-houses', 'nature-details']],
   [/^public\/nature\/mudeung-(?:ground|columns)\.js$/, ['regional-mudeung', 'nature-details']],
@@ -904,6 +918,7 @@ const owners = [
   [/^public\/metro\/metro-(?:hall|path)\.js$/, ['metro-entrance-turns']],
   [/^public\/nav\/nav\.js$/, ['nav', 'nav-routes', 'nav-crosswalk', 'module-versions']],
   [/^public\/metro\/metro-signs\.js$/, ['metro-sign-rest']],
+  [/^(?:src\/(?:frame-block|main)\.js|scripts\/vite-(?:three-lean|glsl-minify)\.mjs)$/, ['frame-block', 'shader-shelf']],
   [/^public\/ui\/read-target\.js$/, ['read-target', 'stripped-three-calls']],          // stills read a frame later on WebGL2
   [/^(?:public\/lib\/geometry-rest\.js|src\/spent\.js|scripts\/vite-three-lean\.mjs)$/, ['geometry-rest', 'webgpu-memory']],
   [/^scripts\/(?:three-plain-rows|vite-three-lean|vite-webgpu)\.mjs$/, ['three-plain-rows', 'geometry-rest', 'webgpu-memory']],
@@ -944,6 +959,10 @@ const owners = [
   [/^(?:scripts\/(?:gen-busan-centum|lib\/(?:retail-shell|highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/busan-centum-(?:department|mall)\.glb)$/, ['busan-centum']],
   [/^(?:scripts\/(?:gen-suwon-hwaseo-mall|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/suwon-hwaseo-mall\.glb)$/, ['suwon-hwaseo-mall']],
   [/^(?:scripts\/(?:gen-ulsan-exordium|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/ulsan-exordium\.glb)$/, ['ulsan-exordium']],
+  [/^(?:scripts\/(?:gen-regional-highrises|lib\/(?:regional-tower-sites|unjeong\/[^/]+|regional-highrises\/[^/]+|leveled-glass|leveled-kit|songdo-office|residential-shell))\.mjs|public\/models\/heroes\/(?:[^/]+-rise-[a-z]|paju-unjeong-[a-z0-9-]+|goyang-y-city-10[1236])\.glb)$/, ['regional-highrises']],
+  [/^(?:scripts\/(?:gen-baekseok-centre|lib\/baekseok\/[^/]+|lib\/regional-highrises\/[^/]+|lib\/(?:leveled-glass|leveled-kit|songdo-office))\.mjs|public\/models\/heroes\/(?:goyang-(?:bellacitta(?:-annex)?|baekseok-annex|baekseok-rise-[ab]|y-city-10[1236])|cheongju-ochang-rise-[a-g])\.glb)$/, ['ilsan-ochang']],
+  [/^(?:scripts\/(?:gen-regional-highrises|lib\/unjeong\/[^/]+|lib\/regional-highrises\/(?:sites|windows|foyer|build)|lib\/(?:leveled-glass|leveled-kit|songdo-office|grounds\/shapes))\.mjs|public\/models\/heroes\/paju-unjeong-[a-z0-9-]+\.glb)$/, ['unjeong']],
+  [/^tests\/lib\/(?:landmark-(?:block|walk)|packed-surfaces)\.mjs$/, ['unjeong', 'ilsan-ochang']],
   [/^(?:scripts\/(?:asset-mark|gen-daegu-gamsam-sky|lib\/(?:highrise-atlas|heritage-park-kit|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/daegu-gamsam-sky\.glb)$/, ['daegu-gamsam-sky']],
   [/^(?:scripts\/(?:gen-cheonan-pentaport|lib\/(?:highrise-atlas|songdo-office|landmark-atlas|residential-shell))\.mjs|public\/models\/heroes\/cheonan-pentaport-10[13]\.glb)$/, ['cheonan-pentaport']],
   [/^(?:scripts\/(?:asset-mark|gen-daegu-gamsam-westend|lib\/(?:highrise-atlas|heritage-park-kit|songdo-office|landmark-atlas|residential-shell))\.mjs|tests\/helpers\/regional-highrise\.mjs|public\/models\/heroes\/daegu-gamsam-westend\.glb)$/, ['daegu-gamsam-westend']],
@@ -1029,6 +1048,7 @@ const owners = [
   [/^public\/ui\/(?:screens|menus|room-transition)\./, ['citizen-drawer', 'home-indoor-ui']],
   [/^public\/ui\/(?:transport|instruments|vehicles)/, ['citizen-drawer', 'traffic-render-camera']],
   [/^public\/(?:home|interact)\/(?:home|indoor-ui|city-interact)\./, ['home-indoor-ui', 'home-access']],
+  [/^public\/home\/meal\.js$/, ['home-access', 'citizen-miracles']],
   // Rooms with a scene of their own wait for their shaders behind the curtain.
   [/^public\/(?:lib\/room-shaders|places\/hall|life\/stay-room|(?:museums|caves)\/room|sights\/(?:hyundai-seoul|insecthouse)|home\/home|people\/stage)\.js$/, ['room-shaders', 'places-hall']],
   [/^(?:src\/(?:map\.js|subway\.css)|public\/(?:ui\/indoor-map|interact\/(?:indoor-ui|interiors|city-interact)|home\/home|metro\/metro-(?:walk|path|concourse|rail|transfer))\.js)$/, ['indoor-map']],
@@ -1128,7 +1148,13 @@ const owners = [
   [/^(?:scripts\/bake-east-relief\.mjs|public\/data\/yangbangsan\.bin)$/, ['korea-dem-patches', 'visit-east-para']],
   [/^(?:public\/(?:cableways\/|data\/cableways\/|sites\/namsan-cable-rules\.js|visit\/(?:rig\.js|places\.js|east\/(?:site|ride|sound|when)\.js))|scripts\/bake-rail-bikes\.mjs|tests\/helpers\/east-world\.mjs)/, ['cableways', 'rail-bikes']],
   [/^public\/(?:interact\/(?:bowl-(?:core|game)|city-interact)\.js|data\/city-interact\.json|ui\/things-to-do\.js)$/, ['bowl']],
-  [/^(?:public\/(?:ui\/(?:things-to-do|menu)\.js|phone\/phone\.js|data\/phone\.json|quests\/quests\.js|visit\/(?:places|east\/(?:list|ride)|west\/list)\.js)|tests\/things-jump\.mjs)$/, ['things-jump']],
+  [/^(?:public\/(?:ui\/(?:things-to-do|activity-arrival|activity-shops|menu)\.js|phone\/phone\.js|data\/phone\.json|quests\/quests\.js|visit\/(?:places|east\/(?:list|ride)|west\/list)\.js)|tests\/things-jump\.mjs)$/, ['things-jump']],
+  [/^public\/ui\/(?:things-to-do|activity-arrival)\.js$/, ['activity-pins', 'activity-entrances']],
+  [/^public\/(?:ui\/(?:things-to-do|activity-arrival|nearby)|visit\/east\/icefish\/index)\.js$/, ['activity-phone']],
+  [/^public\/(?:visit\/(?:index\.js|east\/(?:gaetbae\/|site\.js))|(?:interact\/city-interact|ui\/nearby|carjack\/carjack)\.js)/, ['gaetbae-input']],
+  [/^public\/visit\/east\/gaetbae\//, ['gaetbae-fares.test']],
+  [/^public\/visit\/east\/(?:hahoe|jinju|homigot)\//, ['visit-east-app-sites']],
+  [/^public\/journey\/(?:skip-throw|city-discovery)\.js$/, ['stone-skipping']],
   [/^(?:public\/(?:phone\/|ui\/phone)|src\/phone)/, ['phone']],
   [/^(?:public\/(?:phone\/transit|app-ext\/regional-transit|data\/regional-transit)|tools\/regional-transit)\//,
     ['regional-transit-packs', 'regional-planner', 'regional-planner-worker', 'regional-journey', 'regional-calendar',
@@ -1171,7 +1197,7 @@ const owners = [
   [/^(?:src\/(?:model-module|glb-lite|gltf-lazy|landmarks\/index|fleet\/models)|public\/lib\/(?:meshopt_decoder|gltf-loader|fmb2))\.js$/, ['model-module']],
   [/^(?:src\/gltf-three\.js|scripts\/build-gltf-ext\.mjs|public\/lib\/(?:gltf-loader|picture-release|picture-stream)\.js)$/, ['gltf-release']],
   [/^(?:src|public)\/landmarks\//, ['landmark-anchors', 'landmark-merge']],
-  [/^(?:src\/landmarks\/merge-glb|public\/(?:lib\/corner-rows|props\/landmark-ground))\.js$/, ['corner-rows', 'landmark-merge', 'regional-hanok-ground-fit', 'regional-haenggung-fit', 'regional-street-props-fit']],
+  [/^(?:src\/landmarks\/merge-glb|public\/(?:lib\/(?:corner-rows|nearest-poly)|props\/landmark-ground))\.js$/, ['corner-rows', 'village-steps', 'landmark-merge', 'regional-hanok-ground-fit', 'regional-haenggung-fit', 'regional-street-props-fit']],
   [/^public\/landmarks\//, ['project-atlas']],
   [/^public\/landmarks\/(?:seokjojeon|shapes)\.js$/, ['seokjojeon-facade']],
   [/^public\/app-ext\/fountains\.js$/, ['webgpu-parity']],
@@ -1398,6 +1424,13 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
     if (available.has('webgpu-parity.mjs') && webgpuScenes().has(f)) add('webgpu-parity.mjs', f);
     const sibling = basename(f).replace(/\.[^.]+$/, '').replace(/^(?:bake|build|gen)-/, '') + '.mjs';
     if (available.has(sibling) && sibling !== 'index.mjs') add(sibling, f);
+    // public/markets/KEY.js and KEY-*.js belong to tests/market-KEY.mjs. The files all markets share run every market test.
+    const market = /^public\/markets\/([a-z]+)(?:-[\w-]+)?\.js$/.exec(f)?.[1];
+    if (market) {
+      const own = `market-${market}.mjs`, every = /^(?:list|merchants|keepers|voices|rows|walls|floor)$/.test(market);
+      for (const name of tests) if (name === own || name === 'market-merchants.mjs' || every && name.startsWith('market-')) add(name, f);
+    }
+    if (/^public\/markets\/(?:kit|sheets)\//.test(f)) for (const name of tests) if (name === 'market-kit.mjs' || name === 'market-merchants.mjs') add(name, f);
     for (const [pattern, names] of owners) {
       if (pattern.test(f)) for (const name of names) add(name + '.mjs', f);
     }

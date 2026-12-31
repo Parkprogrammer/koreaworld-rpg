@@ -1,3 +1,4 @@
+import { readPage } from './read-page.js';
 import { element, button, select, openDirectory, navigation, tr } from '../directory-controls.js';
 import { openMarketDirectory } from '../market-directory.js';
 import { regions, products } from './catalog.js';
@@ -39,9 +40,7 @@ export function openDaily(options, cd) {
     const { signal } = active;
     status.textContent = tr('장날 자료 불러오는 중');
     try {
-      const response = await fetch(region[1], { signal });
-      if (!response.ok) throw Error('Missing market data');
-      const data = await response.json();
+      const data = await readPage(region[1], signal);
       if (signal.aborted || !dialog.open) return;
       const rows = projectLocations(data, region[0], options);
       status.textContent = tr('상설장 등록 기준입니다. 실제 영업일과 재고는 달라질 수 있어요.');

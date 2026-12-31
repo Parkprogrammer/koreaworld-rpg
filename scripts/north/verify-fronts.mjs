@@ -18,6 +18,20 @@ const chilboHall=new URL('../../public/app-ext/north-chilbo-hall.js',import.meta
 const kowonBlock=new URL('../../public/app-ext/north-kowon-block.js',import.meta.url).href;
 const unhungBlock=new URL('../../public/app-ext/north-unhung-block.js',import.meta.url).href;
 const myongsasimniBlock=new URL('../../public/app-ext/north-myongsasimni-block.js',import.meta.url).href;
+const songgokBlock=new URL('../../public/app-ext/north-songgok-block.js',import.meta.url).href;
+const sabongBlock=new URL('../../public/app-ext/north-sabong-block.js',import.meta.url).href;
+const munakBlock=new URL('../../public/app-ext/north-munak-block.js',import.meta.url).href;
+const tongchonBlock=new URL('../../public/app-ext/north-tongchon-block.js',import.meta.url).href;
+const raksanBlock=new URL('../../public/app-ext/north-raksan-block.js',import.meta.url).href;
+const riverWalls=new URL('../../public/app-ext/north-riverpark-block.js',import.meta.url).href;
+const songoBlock=new URL('../../public/app-ext/north-songo-block.js',import.meta.url).href;
+const jongjuBlock=new URL('../../public/app-ext/north-jongju-block.js',import.meta.url).href;
+const restaurantBlock=new URL('../../public/app-ext/north-changgwang-block.js',import.meta.url).href;
+const phungdokBlock=new URL('../../public/app-ext/north-phungdok-block.js',import.meta.url).href;
+const pegaeSummit=new URL('../../public/app-ext/north-pegae-summit.js',import.meta.url).href;
+const pegaeBlock=new URL('../../public/app-ext/north-pegae-block.js',import.meta.url).href;
+const taechonBlock=new URL('../../public/app-ext/north-taechon-block.js',import.meta.url).href;
+const sasumBlock=new URL('../../public/app-ext/north-sasum-block.js',import.meta.url).href;
 const seafront=new Set(['497,-937','497,-936','498,-936']);
 export function facade(atlas,tx,tz) {
   if((tx===236 || tx===237) && tz===-940)return samjiyon;
@@ -28,6 +42,20 @@ export function facade(atlas,tx,tz) {
   if(tx===47 && tz===-416)return kowonBlock;
   if((tx===-200||tx===-199)&&tz===-398)return unhungBlock;
   if(tx===89&&tz===-352)return myongsasimniBlock;
+  if(tx===-355&&tz===-189)return songgokBlock;
+  if(tx===487&&tz===-931)return sabongBlock;
+  if(tx===-118&&tz===-809)return munakBlock;
+  if(tx===161&&tz===-308)return tongchonBlock;
+  if(tx===566&&tz===-1012)return raksanBlock;
+  if(tx===-456&&tz===-565)return riverWalls;
+  if(tx===-257&&(tz===-176||tz===-177))return songoBlock;
+  if(tx===-313&&tz===-471)return jongjuBlock;
+  if(tx===-219&&tz===-321)return restaurantBlock;
+  if(tx===-191&&tz===-400)return phungdokBlock;
+  if(tx===232&&tz===-941)return pegaeSummit;
+  if(tx===234&&tz===-941)return pegaeBlock;
+  if(tx===-262&&tz===-522)return taechonBlock;
+  if(tx===-107&&tz===-490)return sasumBlock;
   if(atlas.fronts.some(([x,z])=>x===tx && z===tz))return shops;
   if(tx===-225 && tz===-106)return haeju;
   if(tx===-201 && tz===-316)return jangchon;
@@ -111,6 +139,101 @@ async function verifyPohang(w,build) {
 
 // One half-kilometre cell in Jangchon. Keep the low outbuildings
 // separate, including the final swapped pair of map identifiers.
+async function verifyTaechon(w,atlas,render){
+  const tx=-262,tz=-522,route=w.north.walls(tx,tz);
+  assert.equal(route,taechonBlock);
+  for(const [i,j]of [[0,-1],[-1,0],[1,0],[0,1]]){
+    assert.equal(w.north.walls(tx+i,tz+j),facade(atlas,tx+i,tz+j));
+    assert.notEqual(w.north.walls(tx+i,tz+j),route);
+  }
+  const {buildings}=decodeChunk((await w.buildChunk(tx,tz)).raw);
+  const dem=await w.buildTerrain(tx>>1,tz>>1);
+  const first=[[-130816.60,-260844.91],[-130804.2,-260802.20],[-130760.9,-260842.41],[-130778,-260894.20]];
+  const found=buildings.filter(({pts:[x,z]})=>first.some(([a,b])=>Math.hypot(a-x,b-z)<.04));
+  assert.equal(found.length,4);
+  const raw=encodeChunk(tx,tz,found,[]);
+  const a=await render(raw,dem,route,'near'),b=await render(raw,dem,route,'mid');
+  const prev=await render(raw,dem,homes,'near');
+  assert.deepEqual(a.wall,b.wall);
+  assert.ok(!b.coll&&!b.det);
+  assert.equal(a.coll.length,4);
+  for(const [j,p] of a.coll.entries()){
+    assert.deepEqual([...p.pts],[...found[j].pts]);
+    assert.ok(p.pts.every(Number.isFinite)&&p.top>49&&p.top<51);
+  }
+  const cost=({wall,det})=>{
+    const data=[wall,det].filter(Boolean).flatMap(g=>[g.pos,g.norm,g.col,g.uv,g.detail,g.idx]);
+    assert.ok(data.every(a=>a.every(Number.isFinite)));
+    return [data.reduce((b,a)=>b+a.byteLength,0),(wall.idx.length+(det?.idx.length||0))/3];
+  };
+  const [size,tris]=cost(a),[old,count]=cost(prev);
+  assert.ok(size>old&&size-old<=370000&&tris>count&&tris-count<=3420);
+  const tile=encodeChunk(tx,tz,buildings,[]);
+  const street=await render(tile,dem,route,'near'),was=await render(tile,dem,homes,'near');
+  const [net,n]=cost(street),[prior,m]=cost(was);
+  assert.equal(net-prior,size-old);
+  assert.equal(n-m,tris-count);
+  for(const item of found){
+    const pts=item.pts.slice();
+    pts[6]+=.25;
+    for(const house of [{...item,flags:item.flags^8},{...item,pts}]){
+      const raw=encodeChunk(tx,tz,[house],[]);
+      const next=await render(raw,dem,route,'near');
+      const standard=await render(raw,dem,homes,'near');
+      assert.deepEqual(next.wall,standard.wall);
+      assert.deepEqual(next.det,standard.det);
+      assert.deepEqual(next.coll,standard.coll);
+    }
+  }
+  console.log('Taechon avenue blocks',tris-count,'triangles and',size-old,'bytes added');
+}
+async function verifySchool(w,atlas,render){
+  const tx=-107,tz=-490,route=w.north.walls(tx,tz);
+  assert.equal(route,sasumBlock);
+  for(const [i,j]of [[0,-1],[-1,0],[1,0],[0,1]]){
+    assert.equal(w.north.walls(tx+i,tz+j),facade(atlas,tx+i,tz+j));
+    assert.notEqual(w.north.walls(tx+i,tz+j),route);
+  }
+  const {buildings}=decodeChunk((await w.buildChunk(tx,tz)).raw);
+  const dem=await w.buildTerrain(tx>>1,tz>>1);
+  const first=[[-53281.2,-244819.2],[-53345.4,-244821.09]];
+  const found=buildings.filter(({pts:[x,z]})=>first.some(([a,b])=>Math.hypot(a-x,b-z)<.04));
+  assert.equal(found.length,2);
+  const raw=encodeChunk(tx,tz,found,[]);
+  const a=await render(raw,dem,route,'near'),b=await render(raw,dem,route,'mid');
+  const prev=await render(raw,dem,homes,'near');
+  assert.deepEqual(a.wall,b.wall);
+  assert.ok(!b.coll&&!b.det);
+  assert.equal(a.coll.length,4);
+  for(const p of a.coll){
+    assert.ok(p.pts.every(Number.isFinite)&&p.top>254&&p.top<262);
+  }
+  const cost=({wall,det})=>{
+    const data=[wall,det].filter(Boolean).flatMap(g=>[g.pos,g.norm,g.col,g.uv,g.detail,g.idx]);
+    assert.ok(data.every(a=>a.every(Number.isFinite)));
+    return [data.reduce((b,a)=>b+a.byteLength,0),(wall.idx.length+(det?.idx.length||0))/3];
+  };
+  const [size,tris]=cost(a),[old,count]=cost(prev);
+  assert.ok(size>old&&size-old<136000&&tris>count&&tris-count<1190);
+  const tile=encodeChunk(tx,tz,buildings,[]);
+  const street=await render(tile,dem,route,'near'),was=await render(tile,dem,homes,'near');
+  const [net,n]=cost(street),[prior,m]=cost(was);
+  assert.equal(net-prior,size-old);
+  assert.equal(n-m,tris-count);
+  for(const item of found){
+    const pts=item.pts.slice();
+    pts[6]+=.25;
+    for(const house of [{...item,flags:item.flags^8},{...item,pts}]){
+      const raw=encodeChunk(tx,tz,[house],[]);
+      const next=await render(raw,dem,route,'near');
+      const standard=await render(raw,dem,homes,'near');
+      assert.deepEqual(next.wall,standard.wall);
+      assert.deepEqual(next.det,standard.det);
+      assert.deepEqual(next.coll,standard.coll);
+    }
+  }
+  console.log('Sasumgol school and courtyard house',tris-count,'triangles and',size-old,'bytes added');
+}
 async function verifyJangchon(w,atlas,build){
   const tx=-201,tz=-316;
   assert.equal(w.north.walls(tx,tz),jangchon);
@@ -176,6 +299,184 @@ async function verifyJangchon(w,atlas,build){
   console.log('Jangchon',near.coll.length,'buildings',tris,'near triangles',bytes,'bytes');
 }
 
+async function verifyChanggwang(w,render){
+  const tx=-219,tz=-321,route=w.north.walls(tx,tz);
+  assert.equal(route,restaurantBlock);
+  const {buildings}=decodeChunk((await w.buildChunk(tx,tz)).raw);
+  const dem=await w.buildTerrain(tx>>1,tz>>1);
+  const found=buildings.filter(({pts:[x,z]})=>Math.hypot(x+109513.7,z+160149)<.04||
+    Math.hypot(x+109506.6,z+160181.6)<.04);
+  assert.equal(found.length,2);
+  const raw=encodeChunk(tx,tz,found,[]);
+  const a=await render(raw,dem,route,'near'),b=await render(raw,dem,route,'mid');
+  const prev=await render(raw,dem,shops,'near');
+  assert.deepEqual(a.wall,b.wall);
+  assert(!b.coll&&!b.det);
+  const base=a.coll.find(p=>p.k===0),block=a.coll.find(p=>p.k===1);
+  assert.equal(a.coll.length,7);
+  assert.ok(base.pts.length>140&&block.pts.length>94);
+  assert.ok(base.win>19&&block.win>1400&&a.coll.filter(c=>c.win).length===2);
+  assert.ok(Math.abs(base.top-19.16)<.01&&block.top===67);
+  assert.ok(a.coll.filter(p=>p.top>69).length===5);
+  const cost=({wall,det})=>{
+    const data=[wall,det].flatMap(g=>[g.pos,g.norm,g.col,g.uv,g.detail,g.idx]);
+    assert.ok(data.every(a=>a.every(Number.isFinite)));
+    return [data.reduce((b,a)=>b+a.byteLength,0),(wall.idx.length+det.idx.length)/3];
+  };
+  const [size,tris]=cost(a),[old,count]=cost(prev);
+  assert.ok(size-old<299000&&tris-count<2800);
+  for(const item of found){
+    const raw=encodeChunk(tx,tz,[{...item,flags:item.flags^8}],[]);
+    const next=await render(raw,dem,route,'near');
+    const standard=await render(raw,dem,shops,'near');
+    assert.deepEqual(next.wall,standard.wall);
+    assert.deepEqual(next.det,standard.det);
+    assert.deepEqual(next.coll,standard.coll);
+  }
+  console.log('Changgwang Street, five cores and two walls',tris-count,'extra triangles',size-old,'extra bytes');
+}
+
+async function verifyPhungdok(w,atlas,render){
+  const tx=-191,tz=-400,route=w.north.walls(tx,tz);
+  assert.equal(route,phungdokBlock);
+  for(const [i,j]of [[0,-1],[-1,0],[1,0],[0,1]]){
+    assert.equal(w.north.walls(tx+i,tz+j),facade(atlas,tx+i,tz+j));
+    assert.notEqual(w.north.walls(tx+i,tz+j),route);
+  }
+  const {buildings}=decodeChunk((await w.buildChunk(tx,tz)).raw);
+  const dem=await w.buildTerrain(tx>>1,tz>>1);
+  const first=[[-95041.3,-199635.8],[-95028.5,-199647.6],
+    [-95068.4,-199650.9],[-95054.2,-199660.7]];
+  const found=buildings.filter(({pts:[x,z]})=>first.some(([a,b])=>Math.hypot(a-x,b-z)<.04));
+  assert.equal(found.length,4);
+  const raw=encodeChunk(tx,tz,found,[]);
+  const a=await render(raw,dem,route,'near'),b=await render(raw,dem,route,'mid');
+  const prev=await render(raw,dem,homes,'near');
+  assert.deepEqual(a.wall,b.wall);
+  assert.ok(!b.coll&&!b.det);
+  assert.equal(a.coll.length,4);
+  for(const p of a.coll){
+    assert.equal(p.k,2);assert.equal(p.pts.length,8);
+    assert.ok(p.top>50.48&&p.top<51.61);
+    assert.equal(p.proceduralFacade,0);
+  }
+  const cost=({wall,det})=>{
+    const data=[wall,det].filter(Boolean).flatMap(g=>[g.pos,g.norm,g.col,g.uv,g.detail,g.idx]);
+    assert.ok(data.every(a=>a.every(Number.isFinite)));
+    return [data.reduce((b,a)=>b+a.byteLength,0),(wall.idx.length+(det?.idx.length||0))/3];
+  };
+  const [size,tris]=cost(a),[old,count]=cost(prev);
+  assert.ok(size<old&&tris<count);
+  for(const item of found){
+    const pts=item.pts.slice();
+    pts[6]+=.25;
+    for(const house of [{...item,flags:item.flags^8},{...item,pts}]){
+      const raw=encodeChunk(tx,tz,[house],[]);
+      const next=await render(raw,dem,route,'near');
+      const standard=await render(raw,dem,homes,'near');
+      assert.deepEqual(next.wall,standard.wall);
+      assert.deepEqual(next.det,standard.det);
+      assert.deepEqual(next.coll,standard.coll);
+    }
+  }
+  console.log('Phungdok-ri, four shells',count-tris,'triangles and',old-size,'bytes saved');
+}
+async function verifyUpperSlope(w,atlas,render){
+  const tx=232,tz=-941,route=w.north.walls(tx,tz);
+  assert.equal(route,pegaeSummit);
+  for(const [i,j]of [[0,-1],[-1,0],[1,0],[0,1]]){
+    assert.equal(w.north.walls(tx+i,tz+j),facade(atlas,tx+i,tz+j));
+    assert.notEqual(w.north.walls(tx+i,tz+j),route);
+  }
+  const {buildings}=decodeChunk((await w.buildChunk(tx,tz)).raw);
+  const dem=await w.buildTerrain(tx>>1,tz>>1);
+  const first=[[116485.797,-470153],[116411,-470139.906],[116404.898,-470128.094],
+    [116441.797,-470080.906],[116424.797,-470125.5]];
+  const found=buildings.filter(({pts:[x,z]})=>first.some(([a,b])=>Math.hypot(a-x,b-z)<.04));
+  assert.equal(found.length,5);
+  const raw=encodeChunk(tx,tz,found,[]);
+  const a=await render(raw,dem,route,'near'),b=await render(raw,dem,route,'mid');
+  const prev=await render(raw,dem,homes,'near');
+  assert.deepEqual(a.wall,b.wall);
+  assert.ok(!b.coll&&!b.det);
+  assert.equal(a.coll.length,5);
+  for(const p of a.coll){
+    assert.ok(p.pts.every(Number.isFinite)&&p.top>1594&&p.top<1631);
+  }
+  const cost=({wall,det})=>{
+    const data=[wall,det].filter(Boolean).flatMap(g=>[g.pos,g.norm,g.col,g.uv,g.detail,g.idx]);
+    assert.ok(data.every(a=>a.every(Number.isFinite)));
+    return [data.reduce((b,a)=>b+a.byteLength,0),(wall.idx.length+(det?.idx.length||0))/3];
+  };
+  const [size,tris]=cost(a),[old,count]=cost(prev);
+  assert.ok(size>old&&size-old<30000&&tris>count&&tris-count<310);
+  const tile=encodeChunk(tx,tz,buildings,[]);
+  const street=await render(tile,dem,route,'near'),was=await render(tile,dem,homes,'near');
+  const [net,n]=cost(street),[prior,m]=cost(was);
+  assert.equal(net-prior,size-old);
+  assert.equal(n-m,tris-count);
+  for(const item of found){
+    const pts=item.pts.slice();
+    pts[6]+=.25;
+    for(const house of [{...item,flags:item.flags^8},{...item,pts}]){
+      const raw=encodeChunk(tx,tz,[house],[]);
+      const next=await render(raw,dem,route,'near');
+      const standard=await render(raw,dem,homes,'near');
+      assert.deepEqual(next.wall,standard.wall);
+      assert.deepEqual(next.det,standard.det);
+      assert.deepEqual(next.coll,standard.coll);
+    }
+  }
+  console.log('Pegaebong, five upper lodges',tris-count,'triangles and',size-old,'bytes added');
+}
+async function verifyPegaebong(w,atlas,render){
+  const tx=234,tz=-941,route=w.north.walls(tx,tz);
+  assert.equal(route,pegaeBlock);
+  for(const [i,j]of [[0,-1],[-1,0],[1,0],[0,1]]){
+    assert.equal(w.north.walls(tx+i,tz+j),facade(atlas,tx+i,tz+j));
+    assert.notEqual(w.north.walls(tx+i,tz+j),route);
+  }
+  const {buildings}=decodeChunk((await w.buildChunk(tx,tz)).raw);
+  const dem=await w.buildTerrain(tx>>1,tz>>1);
+  const first=[[117236.703,-470067.188],[117243,-470024.5],[117298.297,-470052.688]];
+  const found=buildings.filter(({pts:[x,z]})=>first.some(([a,b])=>Math.hypot(a-x,b-z)<.04));
+  assert.equal(found.length,3);
+  const raw=encodeChunk(tx,tz,found,[]);
+  const a=await render(raw,dem,route,'near'),b=await render(raw,dem,route,'mid');
+  const prev=await render(raw,dem,shops,'near');
+  assert.deepEqual(a.wall,b.wall);
+  assert.ok(!b.coll&&!b.det);
+  assert.equal(a.coll.length,9);
+  assert.ok(a.coll.some(p=>p.pts.length===24));
+  for(const p of a.coll){
+    assert.ok(p.pts.every(Number.isFinite)&&p.top>1399&&p.top<1420);
+  }
+  const cost=({wall,det})=>{
+    const data=[wall,det].filter(Boolean).flatMap(g=>[g.pos,g.norm,g.col,g.uv,g.detail,g.idx]);
+    assert.ok(data.every(a=>a.every(Number.isFinite)));
+    return [data.reduce((b,a)=>b+a.byteLength,0),(wall.idx.length+(det?.idx.length||0))/3];
+  };
+  const [size,tris]=cost(a),[old,count]=cost(prev);
+  assert.ok(size-old<160000&&tris-count<1500);
+  const tile=encodeChunk(tx,tz,buildings,[]);
+  const street=await render(tile,dem,route,'near'),was=await render(tile,dem,shops,'near');
+  const [net,n]=cost(street),[prior,m]=cost(was);
+  assert.equal(net-prior,size-old);
+  assert.equal(n-m,tris-count);
+  for(const item of found){
+    const pts=item.pts.slice();
+    pts[6]+=.25;
+    for(const house of [{...item,flags:item.flags^8},{...item,pts}]){
+      const raw=encodeChunk(tx,tz,[house],[]);
+      const next=await render(raw,dem,route,'near');
+      const standard=await render(raw,dem,shops,'near');
+      assert.deepEqual(next.wall,standard.wall);
+      assert.deepEqual(next.det,standard.det);
+      assert.deepEqual(next.coll,standard.coll);
+    }
+  }
+  console.log('Pegaebong, three shells',tris-count,'triangles and',size-old,'bytes added');
+}
 export async function verifyCounters(w,atlas,manifest) {
   assert.deepEqual(atlas.fronts,counters.map(([tx,tz])=>[tx,tz]));
   let out,total=0,triangles=0;
@@ -193,6 +494,69 @@ export async function verifyCounters(w,atlas,manifest) {
     };
     await verifyHotel(w,atlas,render,-225,-106,haeju,-112141,-52683.4,18,175);
     await verifyPohang(w,render);
+    {
+      const tx=566,tz=-1012;
+      assert.equal(w.north.walls(tx,tz),raksanBlock);
+      assert.equal(facade(atlas,tx,tz),raksanBlock);
+      const raw=(await w.buildChunk(tx,tz)).raw;
+      const {buildings,roads}=decodeChunk(raw);
+      const house=buildings.find(b=>b.k===2&&b.flags===84&&b.hEst&&
+        b.pts[0]===283209.5&&b.pts[1]===-505715);
+      assert.ok(house);
+      function point(u,v){
+        return roads.some(({pts})=>{
+          for(let i=0;i<pts.length;i+=2){
+            if(Math.hypot(pts[i]-283210-u,pts[i+1]+505700-v)<.05)return true;
+          }
+        });
+      }
+      assert.ok(point(-23.2,-3.3)&&point(24.3,-7.4)&&point(104,-83.7));
+      assert.ok(!point(112.5,-82.6));
+      const dem=await w.buildTerrain(tx>>1,tz>>1);
+      const one=encodeChunk(tx,tz,[house],[]);
+      const near=await render(one,dem,raksanBlock,'near');
+      const mid=await render(one,dem,raksanBlock,'mid');
+      assert.deepEqual(near.wall,mid.wall);
+      assert(!mid.det&&!mid.coll);
+      assert.equal(near.coll.length,1);
+      assert.ok(near.coll[0].win>0&&near.coll[0].proceduralFacade===0);
+      // Tiles and joinery are on the shared lane mesh. The single
+      // building must not allocate a second set in the near worker.
+      assert.ok(!near.det);
+      const pack=near.wall;
+      assert.ok(pack.pos.every(Number.isFinite)&&pack.norm.every(Number.isFinite));
+      assert.ok(pack.idx.length&&pack.idx.every(i=>i*3<pack.pos.length));
+    }
+    {
+      const tx=-456,tz=-565;
+      assert.equal(w.north.walls(tx,tz),riverWalls);
+      assert.equal(facade(atlas,tx,tz),riverWalls);
+      const {buildings}=decodeChunk((await w.buildChunk(tx,tz)).raw);
+      const dem=await w.buildTerrain(tx>>1,tz>>1);
+      for(const [x,z,windows] of [[-227799.8,-282409.91,55],[-227867,-282371.59,20]]){
+        const hall=buildings.find(b=>b.k===2&&b.flags===28&&b.hEst&&
+          Math.hypot(b.pts[0]-x,b.pts[1]-z)<.066);
+        assert.ok(hall);
+        const raw=encodeChunk(tx,tz,[hall],[]);
+        const near=await render(raw,dem,riverWalls,'near');
+        const mid=await render(raw,dem,riverWalls,'mid');
+        assert.deepEqual(near.wall,mid.wall);
+        assert(!mid.det&&!mid.coll);
+        assert.equal(near.coll.length,1);
+        assert.equal(near.coll[0].win,windows);
+        assert.equal(near.coll[0].proceduralFacade,0);
+        for(const pack of [near.wall,near.det]){
+          assert.ok(pack.pos.every(Number.isFinite)&&pack.norm.every(Number.isFinite));
+          assert.ok(pack.idx.length&&pack.idx.every(i=>i*3<pack.pos.length));
+        }
+      }
+    }
+    await verifyChanggwang(w,render);
+    await verifyPhungdok(w,atlas,render);
+    await verifyUpperSlope(w,atlas,render);
+    await verifyPegaebong(w,atlas,render);
+    await verifyTaechon(w,atlas,render);
+    await verifySchool(w,atlas,render);
     await verifyJangchon(w,atlas,render);
     for(const [tx,tz,rows] of counters) {
       const walls=w.north.walls(tx,tz);
@@ -213,6 +577,29 @@ export async function verifyCounters(w,atlas,manifest) {
           return out;
         };
         const plain=await build(homes),shop=await build(shops),mid=await build(shops,'mid');
+        if(walls===tongchonBlock){
+          assert.deepEqual(row,[805611,-1539518,805613,-1539478,10,'shop']);
+          const east=buildings.find(q=>q.pts.length===8&&Math.abs(q.pts[0]-80580.4)<.04&&
+            Math.abs(q.pts[1]+153931.6)<.04);
+          assert.ok(east&&east.k===3&&east.hEst&&east.flags===24);
+          for(const [house,n,count] of [[b,72,38],[east,108,8]]){
+            const one=encodeChunk(tx,tz,[house],[]);
+            const near=await render(one,demBuf,walls,'near');
+            const far=await render(one,demBuf,walls,'mid');
+            assert.deepEqual(near.wall,far.wall);
+            assert.ok(!far.det&&!far.coll&&!near.det);
+            assert.equal(near.coll.length,1);
+            assert.equal(near.coll[0].pts.length,count);
+            assert.equal(near.coll[0].win,n);
+            assert.equal(near.wall.detail.filter(v=>v===7020).length,n*4);
+            for(const a of [near.wall.pos,near.wall.norm])assert.ok(a.every(Number.isFinite));
+            // Leave a measured building on the standard frontage path.
+            const raw=encodeChunk(tx,tz,[{...house,hEst:false}],[]);
+            const a=await render(raw,demBuf,walls,'near'),c=await render(raw,demBuf,shops,'near');
+            assert.deepEqual(a.wall,c.wall);assert.deepEqual(a.coll,c.coll);
+            assert.deepEqual(a.det,c.det);
+          }
+        }
         // The moored restaurant replaces this single estimated box.
         // Its doors, rails and treads load with the quay.
         if(walls===jangja){

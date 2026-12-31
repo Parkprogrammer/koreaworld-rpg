@@ -1,3 +1,4 @@
+import { createSharedMeals } from '../public/npc/shared-meal.js';
 // What npc.js decides for a citizen must reach the hands of the realistic people: the right thing in the right hand, once, and put away again.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,6 +17,79 @@ const citizen = o => ({ npc: { age: 40 }, x: 10, z: -4, y: 2, _gy: 2, yaw: 1.1, 
 const at = (c, x, z) => ({ x: c.x + Math.cos(c.yaw) * x + Math.sin(c.yaw) * z, z: c.z - Math.sin(c.yaw) * x + Math.cos(c.yaw) * z, y: 4.4 });
 function live(c, seconds = 1, options) { const acts = createActor(), h = createHabits(acts, { seed: 77, ...options }), run = s => { for (let t = 0; t < s; t += .05) { h.step(c, .05); acts.step(.05); } return acts.needs().map(x => `${x.name}.${x.side}`).sort().join(' '); }; return { acts, h, run, first: run(seconds) }; }
 
+// A pair shares the meal clock, never a wrist clock. Keep the existing
+// prop between bites and put it away when the shared event is over.
+{
+  const a=citizen({npc:{uuid:'first'},hs0:81}),b=citizen({npc:{uuid:'second'},x:11,hs0:389});
+  const meals=createSharedMeals(),guests=[a,b];
+  let completed=0;
+  assert.ok(meals.start(a,b,()=>completed++));
+  const hands=guests.map(c=>live(c,0));
+  const grips=[],bites=[0,0],was=[false,false],replay=[];
+  for (let i=0;i<280;i++) {
+    for (const [j,c] of guests.entries()) {
+      c.snack=c.st.sharedMeal.bite(true);
+      c.wt-=.05;
+      const {h,run}=hands[j];
+      run(.05);
+      const grip=h.get('snack');
+      assert.ok(grip);
+      grips[j]??=grip;
+      assert.equal(grip,grips[j]);
+      const up=grip.t>1.46 && grip.t<1.92;
+      if (up && !was[j]) bites[j]++;
+      was[j]=up;
+    }
+    replay.push(guests.map(c=>c.st.sharedMeal.foodTime));
+    assert.equal(a.snack,b.snack);
+    assert.ok(!was.every(Boolean),'friends should not bite in unison');
+    meals.tick(guests,.05,()=>true);
+  }
+  assert.deepEqual(bites,[3,3]);
+  assert.equal(completed,1);
+  assert.ok(meals.start(b,a));
+  for (const expected of replay) {
+    for (const c of guests) { c.snack=c.st.sharedMeal.bite(true); c.wt-=.05; }
+    assert.deepEqual(guests.map(c=>c.st.sharedMeal.foodTime),expected);
+    meals.tick(guests,.05,()=>true);
+  }
+  for (const {run,acts} of hands) {
+    run(.5);
+    assert.ok(!acts.playing('snack'));
+  }
+}
+
+// Ask how the other person is doing without handing them a bag.
+for (const [items, side, one, none] of [
+  [{}, 'R', false, false], [{ carry: office }, 'L', true, false],
+  [{ sbg: 1 }, 'R', true, false], [{ carry: office, sbg: 1 }, 'R', false, true],
+]) {
+  const c = citizen({ ...items, re: { hot: true, pose: 'squat' } });
+  const { h, run, first, acts } = live(c);
+  const check = h.get('react');
+  assert.equal(check.g.name, 'by_fallen');
+  assert.equal(check.side, side);
+  assert.equal(!!check.arg?.one, one);
+  assert.equal(!!check.arg?.none, none);
+  assert.equal(first, live(citizen(items)).first);
+  c.re = null;
+  assert.equal(run(1), first);
+  assert.ok(!acts.playing('by_fallen'));
+}
+
+// A person feeling faint can still lean on the free knee. Do not
+// sweep the cane or the shopping bag across the legs.
+for (const [items,side] of [[{ carry: office },'L'],[{ sbg: 1 },'R'],[{ carry: office, sbg: 1 },null]]) {
+  const c = citizen({ ...items, act: { name:'lean_knees', hold:true } });
+  const { h, first } = live(c);
+  const a = h.get('act');
+  assert.equal(a.g.name, 'lean_knees');
+  if (side) assert.equal(a.side, side);
+  assert.equal(!!a.arg?.one, !!side);
+  assert.equal(!!a.arg?.none, !side);
+  assert.equal(first, live(citizen(items)).first);
+}
+
 // 1. one thing for every field, in the hand npc-places.js uses
 const umbrella = (x, o) => { const c = citizen(o); c.soloCanopy = at(c, x, .3); return c; };
 for (const [c, want, drawn] of [
@@ -24,6 +98,27 @@ for (const [c, want, drawn] of [
   [citizen({ sbg: 1 }), 'grocery-bag.L', DRAWN.bag], [citizen({ sbg: 3, carry: office }), 'handbag.R shopping-bag.L', DRAWN.bag], [citizen({ sbg: 4 }), 'cup-iced.L', DRAWN.bag], [citizen({ ws: STY.call }), 'phone.R', 0], [citizen({ ws: STY.screen, carry: office }), 'handbag.R phone.L', 0],
   [citizen({ smk: 1 }), 'cigarette.L', 0], [citizen({ snack: 3 }), 'skewer.R', 0], [citizen({ activity: 'dog_walk', gaitMode: 1 }), 'leash.L', 0], [citizen({ ...seat, sph: true }), 'phone.R', 0], [citizen({ ...seat, spoon: { lift: 0 } }), 'spoon.R', 0],
 ]) { const r = live(c); assert.equal(r.first, want); assert.equal(r.h.drawn, drawn, want); for (const n of ['strl', 'trl', 'sbg', 'smk', 'snack', 'sph', 'spoon', 'carry', 'soloCanopy', 'ws', 'activity']) c[n] = null; assert.equal(r.run(1.2), '', `${want} is not put away`); }
+
+// The map hand stays on the screen while the free hand points. The
+// simulation can be halfway through the exchange at the first draw.
+for (const side of ['L', 'R']) {
+  const other = side === 'L' ? 'R' : 'L', arg = {age:0};
+  const c = citizen({ st: { scene:'way' }, act:{ name:'map_point', hold:true, two:true, side, arg } });
+  const r = live(c);
+  for (const age of [1, 3, 5, 8.5]) {
+    arg.age = age;
+    assert.equal(r.run(.3), 'phone.' + side);
+    const hands = new Map();
+    let look;
+    GESTURES.map_point.run({side,other,arg,hand:(s,o)=>hands.set(s,o),head:(x,y)=>{look=y;}}, .2);
+    if (age===1 || age===8.5) assert.ok((side==='L'?look:-look)>.32);
+    else assert.equal(Math.abs(look),0);
+    assert.equal(hands.get(side).hand,'phone');
+    assert.equal(hands.get(other).k,age===3 ? 1 : 0);
+  }
+  c.act = null;
+  assert.equal(r.run(.7),'');
+}
 
 // Use the same phone when a pair lowers it to see their selfie. The
 // preview needs a second hand even if the left one holds the device.
@@ -89,8 +184,91 @@ const props = createProps({ THREE: lent }), group = new THREE.Group(), held = cr
 const bodies = Object.values(rigs).map(rig => { const bones = {}, list = []; for (const [n, b] of Object.entries(rig.bones)) { const o = bones[n] = new THREE.Bone(); o.position.fromArray(b.at); list.push({ name: n, parent: b.parent, bindP: b.p, bindQ: b.q }); } return { bones, list, leg: rig.leg, bodyY: rig.bodyY, marks: rig.marks }; }), owners = bodies.map(b => held.owner(b)), spot = new THREE.Vector3(18, 1, -14);
 const names2 = Object.keys(HELD); for (let f = 0; f < names2.length; f++) { held.begin(.1); bodies.forEach((b, i) => { createPoser(bank, b).apply({ clip: 'stand', phase: .2 }, []); owners[i].show([{ name: names2[(f + i) % names2.length], side: i & 1 ? 'L' : 'R' }], i ? [] : [['stroller', '#1e3a5f', .45, .75, 1.5, 0]], spot, .4, 1); }); held.end(); assert.equal(held.count, bodies.length + 1); const m = held.meshes[0]; assert.equal(m._multiDrawCount, held.count); for (let k = 0; k < held.count; k++) assert.ok(m._multiDrawCounts[k] > 30 && m._multiDrawStarts[k] / 4 + m._multiDrawCounts[k] <= m.geometry.index.count); }
 const m = new THREE.Matrix4(), p = new THREE.Vector3(); held.begin(.1); owners[0].show([{ name: 'cup', side: 'R' }], [], spot, .4, 1); held.end(); m.fromArray(held.meshes[0]._matricesTexture.image.data); p.setFromMatrixPosition(m).add(group.position); assert.ok(p.distanceTo(spot) < 1.1 && p.y > 1.4, `the cup is ${p.toArray().map(x => x.toFixed(2))}`);
+// Check the actual bag and cane vertices on entry, while speaking and
+// while straightening up. Keeping the item attached is not enough if
+// the wrist drags it down through the pavement.
+for (const [i, body] of bodies.entries()) for (const load of [
+  { carry: { h:.96, body:0x604033 } }, { carry: office, sbg: 3 }, { sbg: 1 },
+]) {
+  const c = citizen(load), base = new THREE.Vector3(c.x,c.y,c.z);
+  const pose = createPoser(bank, body), live = createActor(), habits = createHabits(live);
+  const dt = .05;
+  for (let frame = -12; frame <= 36; frame++) {
+    c.re = frame >= 0 && frame < 23 ? { pose: 'squat', hot: true } : null;
+    habits.step(c, dt);
+    pose.apply({ clip: 'stand', phase: .2 }, live.step(dt));
+    if (frame < 0 || frame % 4) continue;
+    const needs = live.needs();
+    held.begin(dt); owners[i].show(needs, [], base, c.yaw, c._size, dt); held.end();
+    const mesh = held.meshes[0], g = mesh.geometry;
+    assert.equal(mesh._multiDrawCount, load.carry && load.sbg ? 2 : 1);
+    for (let j = 0; j < needs.length; j++) {
+      m.fromArray(mesh._matricesTexture.image.data, 16 * j);
+      const begin = mesh._multiDrawStarts[j] / 4, end = begin + mesh._multiDrawCounts[j];
+      let low = Infinity;
+      for (let k = begin; k < end; k++)
+        low = Math.min(low, p.fromBufferAttribute(g.attributes.position, g.index.array[k]).applyMatrix4(m).y + group.position.y - base.y);
+      assert.ok(needs[j].name === 'cane' ? Math.abs(low) < .01 : low > .08,
+        `${needs[j].name} on body ${i}, frame ${frame}, clearance ${low}`);
+    }
+  }
+}
+
+// Follow one physical handle on either side, through the exchange and
+// back again. Sample the batched matrix, not only the requested props.
+for (const sign of [-1, 1]) {
+  const c = citizen({ gaitMode:1, _size:sign < 0 ? .93 : 1.08 });
+  const base = new THREE.Vector3(c.x, c.y, c.z), live = createActor(), habits = createHabits(live);
+  const pose = createPoser(bank, bodies[1]);
+  const shaft = new THREE.Vector3(), prev = new THREE.Vector3(), step = 1/30;
+  let helped = false;
+  for (let i = -15; i <= 90; i++) {
+    const t = Math.max(0, Math.min(1, i / 30, (90 - i) / 30)), mix = t*t*(3 - 2*t);
+    const x = sign * (.66 * mix - .21), z = .34 - .12 * mix + .4 * mix * (1 - mix);
+    const grip = { ...at(c, x, z), y:c.y + 1.74 * c._size + .39, mix, exchange:-sign };
+    c.soloCanopy = t ? null : grip;
+    c.passGrip = t ? grip : null;
+    c._umb = i < 45 ? 0 : i < 75 ? 0x23b4a7 : undefined;
+    habits.step(c, step);
+    pose.apply({ clip:'stand', phase:.2 }, live.step(step));
+    const needs = live.needs();
+    assert.equal(needs.length, 1, 'carry only one umbrella while changing hands');
+    assert.equal(needs[0].side, x > 0 ? 'L' : 'R');
+    assert.equal(needs[0].colour, i < 45 ? '#000000' : i < 75 ? '#23b4a7' : undefined);
+    if (t === 0 || t === 1) assert.ok(habits.free.L || habits.free.R, 'one supporting hand at rest');
+    if (Math.abs(x) < .03 && !habits.free.L && !habits.free.R) helped = true;
+    held.begin(step); owners[1].show(needs, [], base, c.yaw, c._size, step); held.end();
+    assert.equal(held.meshes[0]._multiDrawCount, 1);
+    m.fromArray(held.meshes[0]._matricesTexture.image.data);
+    shaft.setFromMatrixPosition(m).add(group.position);
+    assert.ok(Math.hypot(shaft.x - grip.x, shaft.y - grip.y + .77, shaft.z - grip.z) < .001);
+    if (i > -15) assert.ok(shaft.distanceTo(prev) < .045);
+    prev.copy(shaft);
+  }
+  assert.ok(helped && (habits.free.L || habits.free.R));
+}
 for (const mesh of held.meshes) assert.equal(mesh.geometry.index.usage, THREE.DynamicDrawUsage, 'adding a new prop needs the existing indices');
 assert.ok(group.children.length <= 2 && held.meshes.every(x => x.isBatchedMesh)); owners.forEach(o => o.dispose()); held.begin(30); held.end(); assert.equal(held.count, 0);
+// The hand-off queue is packed again from slot zero even if the
+// previous frame was not uploaded. Exercise a partial last row.
+{
+  const queued = createHeld({ THREE: lent, props, group, renderer: { isWebGLRenderer: true } });
+  const box = new THREE.BoxGeometry(), matrix = new THREE.Matrix4();
+  for (const n of [1, 17, 65, 0, 32, 3]) {
+    queued.begin(.1);
+    for (let i = 0; i < n; i++) queued.later(box, matrix.makeTranslation(n + i, 3, -2).elements);
+    queued.end();
+    const mesh = queued.meshes[0], tex = mesh._matricesTexture;
+    assert.equal(mesh.visible, !!n);
+    assert.equal(mesh._multiDrawCount, n);
+    if (!n) continue;
+    const ranges = [];
+    if (n <= 64) for (let i = 0; i < n; i += 16) ranges.push({ start: i * 16, count: Math.min(16, n - i) * 16 });
+    assert.deepEqual(tex.updateRanges, ranges);
+    for (let i = 0; i < n; i++) assert.equal(tex.image.data[i * 16 + 12], n + i - group.position.x);
+  }
+  queued.dispose(); box.dispose();
+}
 // 7. one umbrella over two people, or on its way from hand to hand: drawn by us, leaning, in the hand on that side
 for (const x of [.33, -.33]) { const c = citizen({}); c.passGrip = { ...at(c, x, .2), y: 4.1, weight: 1, mix: 1, lean: [.1, .99, 0] }; const r = live(c), u = r.acts.needs().filter(n => n.name === 'umbrella'); assert.equal(u.length, 1); assert.equal(u[0].side, x > 0 ? 'L' : 'R'); assert.ok(u[0].wide > 1.1); assert.equal(r.h.drawn, DRAWN.umbrella); const g = r.acts.active()[0].arg; assert.ok(Math.abs(g.point[0] - x) < 1e-6 && Math.abs(g.point[1] - (2.1 - .77)) < 1e-6); }
 
@@ -98,10 +276,47 @@ for (const x of [.33, -.33]) { const c = citizen({}); c.passGrip = { ...at(c, x,
 {
   const { createFarThings } = await import('../public/people/far-things.js'), list = Object.values(rigs)[0], rig = { bones: bodies[0].list, leg: list.leg, bodyY: list.bodyY }; for (const b of rig.bones) { const o = bodies[0].bones[b.name]; b.offset = o.position.toArray(); b.rest = [0, 0, 0, 1]; }
   const later = [], levels = { rigs: [rig], walks: { used: 0, has: () => false } }, far = createFarThings({ THREE: lent, bank, props, held: { later: (g, m) => later.push([g, [...m]]) }, levels }), body = { info: { rig: 0, scale: 1 }, size: 1, seen: true, distance: 60, position: spot, yaw: .4, phase: .3 };
-  const c = umbrella(.2, { carry: office, gaitMode: 1 }), r = live(c), show = () => { later.length = 0; far.begin(.1); return far.show(body, 'plain', r.acts.active(), r.acts.needs(), r.h.parked); }; let clip; for (let i = 0; i < 6; i++) clip = show();
+  const c = umbrella(.2, { carry: office, gaitMode: 1 });
+  c.soloCanopy.y = c.y + 1.68 + .39;
+  const r = live(c), show = () => { later.length = 0; far.begin(.1); return far.show(body, 'plain', r.acts.active(), r.acts.needs(), r.h.parked); }; let clip; for (let i = 0; i < 6; i++) clip = show();
   assert.equal(clip, 'plain+umbrella.L'); assert.ok(far.drew && later.length === 2, 'umbrella and bag are drawn'); for (const [g, m] of later) { assert.ok(g.index.count / 3 < 700); assert.ok(Math.hypot(m[12] - spot.x, m[14] - spot.z) < .7 && m[13] - spot.y > .4 && m[13] - spot.y < 1.5, `in a hand: ${m.slice(12)}`); }
   assert.equal(far.show(body, 'stand', [{ name: 'knocked_down', side: 'R' }], [], []), 'stand+knocked_down.R', 'lies on the ground from afar too');
-  body.distance = 200; show(); assert.equal(later.length, 1, 'only the umbrella from 200 m'); levels.walks.used = 1e6; assert.equal(far.show(body, 'brisk', [{ name: 'stroller', side: 'R' }], [], []), 'brisk', 'no room for more walks'); far.dispose();
+  body.distance = 200; show(); assert.equal(later.length, 1, 'only the umbrella from 200 m');
+  // Use the same local grip as at arm's length. The distant walker
+  // keeps the baked arm motion, with no table for each shaft angle.
+  const before = far.tables;
+  const nearby = new THREE.Vector3(.2, 1.3, .3).applyAxisAngle(new THREE.Vector3(0,1,0), body.yaw).add(spot);
+  const place = () => new THREE.Vector3().fromArray(later[0][1],12);
+  assert.ok(place().distanceTo(nearby) < .001, 'same handle on a distant body');
+  for (const x of [-.25,-.05,.04,.27]) {
+    c.carry = null; c.soloCanopy = null;
+    c.passGrip = { ...at(c, x, .32), y:c.y + 2.07, weight:1, mix:.65, exchange:-1 };
+    r.run(.1); show();
+    assert.equal(later.length,1);
+    nearby.set(x,1.3,.32).applyAxisAngle(new THREE.Vector3(0,1,0), body.yaw).add(spot);
+    assert.ok(place().distanceTo(nearby) < .001, 'changing hands at a distance');
+    assert.equal(far.tables,before);
+  }
+  // One arm stays with the bag even as the umbrella widens over a companion.
+  body.distance = 15;
+  c.carry = office;
+  let sharedTables;
+  c.soloCanopy = null;
+  for (const mix of [.15,.55,1,.55,.15]) {
+    c.passGrip={...at(c,.2+.22*mix,.3),y:c.y+2.07,weight:1,mix,exchange:0};
+    r.run(.1);
+    const things=r.acts.needs(),u=things.find(n=>n.name==='umbrella');
+    assert.equal(things.length,2);
+    assert.equal(u.side,'L');
+    assert.equal(u.to.axis.assist,0);
+    assert.equal(things.find(n=>n.name!=='umbrella').side,'R');
+    show();
+    assert.equal(later.length,2);
+    sharedTables ??= far.tables;
+    assert.ok(sharedTables<=before+1);
+    assert.equal(far.tables,sharedTables,'reuse the same bag table at every angle');
+  }
+  levels.walks.used = 1e6; assert.equal(far.show(body, 'brisk', [{ name: 'stroller', side: 'R' }], [], []), 'brisk', 'no room for more walks'); far.dispose();
 }
 
 // 9. dogs: feet on the ground and not sliding, near the owner, sitting down when the owner stays

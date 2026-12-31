@@ -7,6 +7,7 @@ import * as THREE from './three-ns.js';
 import { getSignAtlas, getSignMaterial, setBaseFace } from './sign-glyphs.js';
 import { byCell, cellOf, pack, record } from './sign-view.js';
 import { DataUtils, InterleavedBuffer, InterleavedBufferAttribute } from 'three';
+import { fixedShopBands, shopBand, shopEntry } from '../public/lib/shop-entries.js';
 import { dropCpu } from './zero-hitch.js';
 
 const { min: Mmin, max: Mmax, floor: Mfl, round: Mrd, abs: Mabs } = Math, Mhy = (a, b) => Math.sqrt(a * a + b * b); // Math.hypot는 V8에서 느려 간판 배치 핫 루프에 맞지 않음
@@ -354,7 +355,7 @@ export const roomKind = (cat, name) => LOOK.rooms?.find(r => r[0].includes(cat) 
 // final sign centre into that UV interval, including any shift to avoid a neighbour.
 // Two five-nibble words fit exactly in float32. The earlier sign has priority
 // if two narrow signs land on one window. An unassigned nibble stays zero.
-function putRoom(packed, size, uv, f, t, cat, name, open) {
+function putRoom(packed, size, uv, f, t, cat, name, open, occupants, sign) {
   const v = f[18], u = Mrd(uv[v * 2]), n = Mrd(uv[v * 2 + 2]) - u;
   const bay = Mfl(t * n / f[10]);
   if (!(u >= 0 && n > 0 && bay >= 0 && bay < 10)) return packed;
@@ -363,6 +364,7 @@ function putRoom(packed, size, uv, f, t, cat, name, open) {
   if (bits & (15 << shift)) return packed;
   const kind = roomKind(cat, name) || 15;
   if (kind === 14) open.add(v * 4 + bay);
+  occupants?.push(v * 4 + bay, sign);
   packed ||= new Float32Array(size);
   for (let i = a; i < a + 12; i += 3) {
     packed[i] = -1 - u;
@@ -468,9 +470,11 @@ export function* planSignsGen(shops, ctx) {
   };
 
   const uv = ctx.rooms && (ctx.shop?.uv || ctx.shop?.attributes?.uv?.array);
-  const open = new Set();
-  let hasFaces = false, packed, lobbyWalls;
-  const pushF = (ax, az, bx, bz, y0, st, nx, nz, own, isShop, v, fallbackOnly) => {
+  // A pair links a window to its primary sign, including any extra window
+  // of a wide convenience store. Keep numeric slots, never the wall or owner.
+  const open = new Set(), occupants = ctx.trackRooms ? [] : null;
+  let hasFaces = false, packed, lobbyWalls, sideDoors;
+  const pushF = (ax, az, bx, bz, y0, st, nx, nz, own, isShop, v, fallbackOnly, entry) => {
     const dx = bx - ax, dz = bz - az, L = Mhy(dx, dz), eT = own.top - (own.ridge ? own.ridge[4] : 0), yT = Mmin(st - .08, eT - .45);
     if (!Number.isFinite(L) || L < .05) return;
     if (eT >= st - .1 && yT - y0 >= (isShop ? 1.6 : 2.4)) {
@@ -491,7 +495,19 @@ export function* planSignsGen(shops, ctx) {
           }
         }
       }
-      if (uv && isShop) f[18] = v;
+      if (isShop && (uv || ctx.shopTrim)) f[18] = v;
+      // Bind only an unambiguous tenant of this exact wall. Keep it out
+      // of the general wall search and respect the usual sign budget.
+      if (entry) {
+        const [x, z] = entry;
+        const tenants = real.filter(s => Mabs(s[0] - x) < 1e-6 && Mabs(s[1] - z) < 1e-6 && s[3] !== 6);
+        if (tenants.length === 1 && hitB(x, z) === own && !hitB(x, z, own)) {
+          f[19] = f[20] = 0;
+          (sideDoors ||= new Map()).set(tenants[0], f);
+          hasFaces = true;
+        }
+        return;
+      }
       if (ctx.signMountCm) {
         const cm = ctx.signMountCm[Mrd(ax * 10) + ',' + Mrd(az * 10)];
         if (cm) {
@@ -528,10 +544,11 @@ export function* planSignsGen(shops, ctx) {
     for (let v = 0, vc = (posA.length / 3) | 0; v + 3 < vc; v += 4) {
       if (!(v & 255)) yield;
       const a = v * 3, ax = posA[a], y0 = posA[a + 1], az = posA[a + 2], bx = posA[a + 3], bz = posA[a + 5], st = posA[(v + 3) * 3 + 1], nl = Mhy(nrmA[a], nrmA[a + 2]);
-      if (Mhy(bx - ax, bz - az) < 2.6 || nl < .5 || st - y0 < 1.8) continue;
+      const len = Mhy(bx - ax, bz - az), entry = len < 2.6 && shopEntry(len, ax, az, bx, bz);
+      if ((len < 2.6 && !entry) || nl < .5 || st - y0 < 1.8) continue;
       const nx = nrmA[a] / nl, nz = nrmA[a + 2] / nl, mx = (ax + bx) * .5, mz = (az + bz) * .5;
       const own = hitB(mx - nx * .3, mz - nz * .3) || hitB(mx - nx * .14, mz - nz * .14);
-      if (own && own.k !== 7 && !own.gw && own.top >= st - .1) pushF(ax, az, bx, bz, y0, st, nx, nz, own, 1, v);
+      if (own && own.k !== 7 && !own.gw && own.top >= st - .1) pushF(ax, az, bx, bz, y0, st, nx, nz, own, 1, v, false, entry);
     }
   }
 
@@ -567,37 +584,47 @@ export function* planSignsGen(shops, ctx) {
 
   // Upper boards belong on the solid band around a floor line, not across the windows. Same rows and ground as the
   // worker's facade (own.fl). Curtain walls and authored fronts keep the fixed heights.
-  const ground = new Map();
+  const ground = new Map(), fitted = [];
   const bandTop = (f, h, fl) => {
     const b = f[11], rows = b.fl, p = b.pts;
     if (!H || !rows || b.glassLobby || f[19] !== undefined) return 0;
-    // Myeongdong 8-gil: its modelled shop fronts were fitted around the fixed heights.
-    if (b.x1 > 560 && b.x0 < 630 && b.z1 > 325 && b.z0 < 595) return 0;
-    let g = ground.get(b);
-    if (g === undefined) {
+    if (fixedShopBands(b)) return 0;
+    let site = ground.get(b);
+    if (!site) {
       let cx = 0, cz = 0;
       for (let i = 0; i < p.length; i += 2) { cx += p[i] * 2 / p.length; cz += p[i + 1] * 2 / p.length; }
-      ground.set(b, g = H(cx, cz));
+      ground.set(b, site = { y: H(cx, cz), cx, cz });
     }
-    const step = (f[5] - .9 - g) / rows;
+    const g = site.y, step = (f[5] - .9 - g) / rows;
     if (!(step > 2.4 && step < 5)) return 0;
     const k = Mmax(Math.ceil((f[3] + h * .5 + .05 - g) / step), Mrd((f[3] + 2.35 + h * .5 - g) / step)) + fl - 2;
     return k < rows ? g + k * step + h * .5 : 0;
   };
   const officeGlass = glassRule(ctx.plain);
-  const tryPlace = (f, tP, hwR, h, fl, pad, storeys, compact) => {
+  // Slots 4 and up in the sign format are special sign types. Higher
+  // academy boards use the upper type (3), with separate occupied spans
+  // per physical storey and the tenant floor measured from that storey.
+  const tryPlace = (f, tP, hwR, h, fl, pad, storeys, compact, level = fl) => {
     // Nobody hangs a shop board on the glass of an office tower. A tenant inside has its name low on the lobby front (estimate).
     const office = f[25] = !storeys && officeGlass(f);
     if (office) {
       if (fl > 1) return 0;
       hwR = Mmin(hwR, 1.3); h = .27 + Mrd(tP * 7) % 4 * .05; pad = Mmax(pad, 1.2);
     }
-    const L = f[10], hw = Mmin(hwR, L * .42, L * .5 - pad);
+    const L = f[10], side = L < 2.6 && f[12];
+    if (side) {
+      if (fl !== 1) return 0;
+      pad = .2;
+      h = .64;
+    }
+    const hw = Mmin(hwR, L * .42, L * .5 - pad);
     // Photographed upper signs straddle a floor line below the 90 cm coping.
     // A compact tenant panel stays on the shop fascia above the first row.
-    const yT = fl < 2 ? (office ? f[2] + 3.15 : f[4]) : compact ? f[4] + (fl - 1) * .8 : storeys ? f[2] + (f[5] - .9 - f[2]) * fl / storeys + h * .5 : bandTop(f, h, fl) || f[3] + (fl === 2 ? 2.35 : 5.15) + h;
-    const yB = yT - h, occ = f[fl + 12] || (f[fl + 12] = []), lo = pad + hw, hi = L - lo;
-    if ((compact && yB < f[2] + 2.6) || hw < .95 || lo > hi + 1e-4 || (fl < 2 ? yB < f[2] + 1.8 : f[5] < yT + .65)) return 0;
+    const yT = fl < 2 ? (office ? f[2] + 3.15 : f[4]) : compact ? f[4] + (fl - 1) * .8 : storeys ? f[2] + (f[5] - .9 - f[2]) * level / storeys + h * .5 : bandTop(f, h, fl) || f[3] + (fl === 2 ? 2.35 : 5.15) + h;
+    const yB = yT - h, lo = pad + hw, hi = L - lo;
+    const spans = level > 3 ? (f.storeys ||= []) : f, index = level > 3 ? level : fl + 12;
+    const occ = spans[index] ||= [];
+    if ((compact && yB < f[2] + 2.6) || hw < (side ? .65 : .95) || lo > hi + 1e-4 || (fl < 2 ? yB < f[2] + 1.8 : f[5] < yT + .65)) return 0;
     // Each occupied interval offers two neighbours. Keep the nearest
     // legal centre, preserving the first candidate on exact ties.
     const t0 = clamp(tP, lo, hi);
@@ -622,7 +649,31 @@ export function* planSignsGen(shops, ctx) {
     }
     if (best === Infinity) return 0;
     occ.push([center - hw, center + hw]);
-    return [f, center, hw, h, yB + rise, yT + rise, fl];
+    const slot = [f, center, hw, h, yB + rise, yT + rise, fl];
+    // A shop above the street looks out from its floor, even if its
+    // lettering moves. Compact lobby panels give no clue to the storey.
+    if (fl > 1 && !compact && (storeys || f[12] || f[11].shopHead != null)) {
+      const rows = storeys || f[11].fl, roof = f[5] - .9, head = f[11].shopHead ?? f[3];
+      if (rows >= level) {
+        const step = storeys ? (roof - f[2]) / rows : (roof - head) / (rows - 1);
+        const floor = storeys ? f[2] + step * (level - 1) : shopBand(head, roof, rows, fl - 1);
+        if (step >= 2.1 && floor >= f[2] + 2.1) slot.floorY = floor;
+      }
+    }
+    if (fl > 1 && (f[12] || f[11].shopHead != null) && !compact && !storeys && f[19] === undefined && !f[11].fittedRoof && !f[11].ridge) {
+      // A tall shop can occupy two nominal floors. Match the worker's
+      // fitted window spacing between its lintel and the coping.
+      const site = ground.get(f[11]), rows = f[11].fl, roof = f[5] - .9;
+      let head = f[11].shopHead;
+      if (head == null && site && fl < rows && roof - f[3] >= (rows - 1) * 1.2 &&
+          Mrd((f[3] - site.y) / ((roof - site.y) / rows)) > 1) {
+        // Same first match and packed floor count as chunk-worker.js.
+        site.registered ??= (ctx.bldgColors?.find(c => (site.cx - c[0]) ** 2 + (site.cz - c[1]) ** 2 < c[2])?.[13] >> 4 & 255) === rows;
+        if (site.registered) head = f[3];
+      }
+      if (head != null && fl < rows) fitted.push([slot, shopBand(head, roof, rows, fl)]);
+    }
+    return slot;
   };
 
   // Reuse the ordinary wall and obstruction checks, including the porch
@@ -663,21 +714,29 @@ export function* planSignsGen(shops, ctx) {
   const placed = [], scoredC = new Map(), plq = [];
   // Reserve photographed signs before the low-spec limit. Both the register
   // and the existing POI must be inside the same footprint, even for chains.
-  if (ctx.signFaces) for (const [x, z, name, fl, nx, nz, share, h, storeys, colors, along = .5] of ctx.signFaces) {
+  if (ctx.signFaces) for (const [x, z, name, fl, nx, nz, share, h, storeys, colors, along = .5, level] of ctx.signFaces) {
     if (placed.length >= maxN) break;
     const b = hitB(x, z);
     if (!b || hitB(x, z, b)) continue;
     const i = real.findIndex(s => s[4] === name && hitB(s[0], s[1]) === b && !hitB(s[0], s[1], b));
     if (i < 0) continue;
-    const [[sx, sz, yaw, cat]] = real.splice(i, 1);
-    for (const [, f] of scoreFaces(fGrid.get((sx >> 5) * 65536 + (sz >> 5)), sx, sz, yaw * .01, b)) {
+    const tenant = real[i], [sx, sz, yaw, cat] = tenant;
+    // Some pins are at the centre of a deep lot. Only a surveyed mount
+    // may look farther, and only among the same building's shop walls.
+    const candidates = level
+      ? scoreFaces(shopByB.get(b), sx, sz, yaw * .01, b, Infinity, 32 ** 2)
+      : scoreFaces(fGrid.get((sx >> 5) * 65536 + (sz >> 5)), sx, sz, yaw * .01, b);
+    if (!level) real.splice(i, 1);
+    for (const [, f] of candidates) {
       if (f[11] !== b || nx * f[6] + nz * f[7] < .95) continue;
-      const sl = tryPlace(f, f[10] * along, f[10] * share * .5, h, fl, .3, storeys);
-      if (sl) { placed.push([...sl, cat, name, 1, colors]); break; }
+      const sl = tryPlace(f, f[10] * along, f[10] * share * .5, h, fl, .3, storeys, false, level);
+      if (sl) {
+        if (level) real.splice(i, 1);
+        sl.push(cat, name, 1, colors); sl.tenant = tenant; placed.push(sl); break;
+      }
     }
   }
   const fixed = placed.length;
-
   // 3) 실제 상가 우선 스냅 (16m 내 외벽 없으면 폐기 → 공중부양 0%, 1~3층 입체 스택 지원)
   for (let i = 0; i < real.length && placed.length < maxN; i++) {
     if (!(i & 31)) yield;
@@ -695,6 +754,8 @@ export function* planSignsGen(shops, ctx) {
         owner && !hitB(sx, sz, owner) ? owner : null, cat === 6 ? Infinity : 7);
       scoredC.set(key, { x: sx, z: sz, yaw: yawInt, faces: scored, full: cat === 6 });
     }
+    const side = sideDoors?.get(s);
+    if (side) scored = [[0, side, side[10] / 2]];
     if (!scored.length && lobbyWalls && cat !== 6) scored = lobbyFaces(sx, sz, yawInt, scored);
     if (!scored.length) continue;
     // 업종 6 = 건물 이름(Overture): 꼭대기가 아니라 1층 출입구 위 작은 금속 명판으로(벽 간판 다음에 배치)
@@ -703,6 +764,29 @@ export function* planSignsGen(shops, ctx) {
     const hw0 = clamp(name.length * .2 + .55, 1.1, 2.4), brand = BRAND_STYLE[name], hwB = brand?.[2]?.w || hw0;
     const shopHeight = brand ? .76 : .64 + hashStr(name) % 3 * .08;
     let sl = 0;
+    // Pins deep inside a market can be tens of metres from its entrance.
+    // A measured wall centre is an alternative to widening the search. Use
+    // it only in the exact same parcel and at the original pin, in turn.
+    const entrance = LOOK.entryBoards?.[name];
+    if (Array.isArray(entrance) && Mabs(sx - entrance[0]) < .05 && Mabs(sz - entrance[1]) < .05) {
+      const b = hitB(sx, sz);
+      if (b?.k === 3 && !b.ridge && !b.fittedRoof && !hitB(sx, sz, b)) {
+        const [, , x, z, half, height, depth, lettering] = entrance;
+        for (const f of shopByB.get(b) || []) {
+          const t = f[10] / 2;
+          if (f[19] !== undefined || f[20] !== undefined ||
+              Mhy(f[0] + t * f[8] - x, f[1] + t * f[9] - z) > .15) continue;
+          const mount = f.slice();
+          mount[13] = f[13] ||= [];
+          mount[4] = b.top - .075;
+          mount[19] = 0; mount[20] = depth;
+          sl = tryPlace(mount, t, half, height, 1, .3);
+          // A pin can repeat the brand. The room keeps the original tenant name.
+          if (sl && lettering) sl.lettering = lettering;
+          if (sl) break;
+        }
+      }
+    }
     // Keep one extra fallback face for tenants displaced by the host preference.
     for (let k = 0; k < Mmin(7, scored.length) && !sl; k++) {
       const f = scored[k][1], t = scored[k][2];
@@ -714,81 +798,48 @@ export function* planSignsGen(shops, ctx) {
     if (!sl && lobbyWalls) sl = fitTenant(lobbyFaces(sx, sz, yawInt, scored), hw0, hwB);
     if (sl) {
       sl.push(cat, name, 1);
+      sl.tenant = s;
       placed.push(sl);
-      if (uv && sl[6] === 1 && sl[0][12]) packed = putRoom(packed, posA.length, uv, sl[0], sl[1], cat, name, open);
+      // Keep the window assigned at the door even if the letters move.
+      if (uv && sl[6] === 1 && sl[0][12]) sl.roomAt = sl[1];
     }
   }
 
-  // The windows of a shop wall are equal parts of it. A board belongs over its own window: shops that share one stand side by side in it,
-  // and none runs across the pillar into the next shop. Modelled buildings and brands keep what was fitted to them.
-  const bays = f => Mmax(1, uv && Mrd(uv[f[18] * 2 + 2]) - Mrd(uv[f[18] * 2]) || Mrd(f[10] / 4.5)), walls = new Map();
-  for (let i = fixed; i < placed.length; i++) {
-    const it = placed[i], f = it[0], fl = it[6], name = it[8];
-    if (fl === 1 && f[12] && !f[11].glassLobby && f[19] === undefined && f[20] === undefined && !BRAND_STYLE[name] && ctx.plain?.(f[11])) putG(walls, f, placed[i]);
-  }
-  for (const [f, all] of walls) overWindows(f, all, bays(f), hitB);
+  yield* fitBoards(placed, fixed, uv, ctx, putG, hitB);
 
-  // Elsewhere a shop's board runs over most of its window (estimate), whatever the length of the name. Landmark walls and brands keep their size.
-  // First it grows around its own place, then it moves to the middle of the window. Three rounds, because a neighbour that moved leaves room.
-  // The blade above stays by the first place (home).
-  for (let k = 0; k < 3; k++) for (let i = fixed; i < placed.length; i++) {
-    const it = placed[i], f = it[0], t = it[1], hw = it[2], yB = it[4], fl = it[6], name = it[8];
-    const home = it[11] ??= [t, hw, hw];
-    if (it[14] || fl !== 1 || !f[12] || f[11].glassLobby || f[19] !== undefined || f[20] !== undefined || BRAND_STYLE[name]) continue;
-    const bay = f[10] / Mmax(1, Mrd(f[10] / 4.5)), c = k ? (Mfl(t / bay) + .5) * bay : t, u = c % bay, s0 = t - hw, own = f[13].find(o => Mabs(o[0] - s0) < 1e-6);
-    let w = (Mmin(u, bay - u) - .3) * (k && calm(it) ? 1 : .8 + hashStr(name) % 5 * .05);
-    for (const o of f[13]) if (o !== own) w = Mmin(w, (o[0] > t ? o[0] - c : c - o[1]) - SIGN_GAP);
-    if (!own || w < home[2] + .1 || [-w, w].some(e => hitB(f[0] + f[8] * (c + e) + f[6] * .25, f[1] + f[9] * (c + e) + f[7] * .25, f[11], yB))) continue;
-    it[1] = c; it[2] = w; own[0] = c - w; own[1] = c + w;
-    if (!k) home[1] = w;
+  let checked = 0;
+  let plans = yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, ctx.plain);
+  // Keep the original blade positions and budget. Move only a clear
+  // board, with its final letter height and the neighbour's tray known.
+  for (const [it, centre] of fitted) {
+    if (!(checked++ & 63)) yield;
+    const [f, t, w, h] = it, lo = centre - h / 2, hi = centre + h / 2;
+    if (lo < f[3] + .05 || hi > f[5] - .95) continue;
+    if ([-w, 0, w].some(d => {
+      const x = f[0] + f[8] * (t + d), z = f[1] + f[9] * (t + d);
+      return ctx.outsideModel?.(x, z) === false || hitB(x + f[6] * .25, z + f[7] * .25, f[11], lo);
+    })) continue;
+    if (plans.some(q => q !== it && q[0] === f && Mabs(q[1] - t) < q[2] + w + .05 && q[4] < hi + .05 && q[5] > lo - .05)) continue;
+    // Aligning the board to a new window grid must not move the tenant
+    // across the 7 m interaction limit or reorder doors on the same wall.
+    if (f[11].shopHead != null && it[4] !== lo) it.entryY = it[4];
+    it[4] = lo; it[5] = hi;
   }
-  // Then each shop has the board it could pay for: a wide band, a slim strip, a shape, or letters without a board. Modelled fronts keep theirs.
-  for (let i = fixed; i < placed.length; i++) {
-    const it = placed[i], f = it[0], t = it[1], W = it[2], h0 = it[3], yT = it[5], fl = it[6], cat = it[7], name = it[8];
-    if (fl > 3 || f[11].glassLobby || f[19] !== undefined || f[20] !== undefined || BRAND_STYLE[name] || !faced || !ctx.plain?.(f[11]) || (fl < 2 ? !f[12] : h0 < .5)) continue;
-    const form = fl < 2 ? formOf(cat, name) : upperForm(cat, name);
-    if (fl > 1 && !form) continue;
-    const [off, hw, lo, hi] = fitForm(form, fl > 1 ? W * .88 : W, yT - h0 / 2, name);
-    if (lo < f[2] + 2.25 || hi > f[5] - .4) continue;
-    it[1] = t + off; it[2] = hw; it[3] = hi - lo; it[4] = lo; it[5] = hi; it[12] = 0; it[13] = form;
-  }
-
-  // A convenience store is often wider than one window: it also takes the free window under the rest of its board.
-  if (open.size) for (const [f, t, hw, , , , fl, cat, name] of placed) {
-    if (fl !== 1 || !f[12] || !ALL_NIGHT.test(name)) continue;
-    const width = f[10] / Mrd(uv[f[18] * 2 + 2] - uv[f[18] * 2]);
-    for (const side of [-1, 1]) {
-      const next = (Mfl(t / width) + side + .5) * width;
-      if (!(Mabs(next - t) < hw + width * .1)) continue;
-      const taken = placed.some(o => o[0] === f && o[6] === 1 && Mabs(o[1] - next) < width / 2);
-      if (!taken) packed = putRoom(packed, posA.length, uv, f, next, cat, name, open);
+  // Read only the near wall's profile, after the final size and height
+  // are known. The shallowest raised letters sit 7 cm off the backing.
+  // Leave 2 cm clear of trim. Door positions and tenant floors stay put.
+  if (ctx.shopTrim) for (const it of plans) {
+    if (!(checked++ & 127)) yield;
+    const [f, t, w, , lo, hi] = it, trim = ctx.shopTrim[f[18]];
+    if (!trim || !onBand(it)) continue;
+    const [groundY, profile, wall] = trim;
+    let depth = 0;
+    for (const [u, offset, bottom, width, height, d] of ctx.fronts?.[profile]?.[wall] || []) {
+      if (groundY + bottom > hi || groundY + bottom + height < lo || Mabs(u * f[10] - t) > width / 2 + w) continue;
+      depth = Mmax(depth, offset + d / 2);
     }
+    if (depth > .05) it.trimMount = depth - .05;
   }
-  // Outside Seoul the free windows near a shop, on its own building, are the same shop's: round the corner, or a front of up to three windows
-  // (estimate). Clinics and schools are mostly upstairs and take none. They show its room, and shop-words.js puts its name there again instead of a trade word.
-  if (ctx.wide && uv) {
-    const hosts = new Map();
-    for (const [f, t, , , , , fl, cat, name] of placed) if (fl === 1 && f[12] && !f[11].glassLobby && ((cat !== 2 && cat !== 3) || pharmacy(cat, name))) putG(hosts, f[11], [f[0] + f[8] * t, f[1] + f[9] * t, cat, name, 0, f]);
-    let nb = 0;
-    for (const [b, mine] of hosts) {
-      if (!(++nb & 15)) yield;
-      const spare = [], used = new Set();
-      for (const f of shopByB.get(b)) for (let n = bays(f), w = f[10] / n, k = 0; k < n; k++) {
-        const t = (k + .5) * w, x = f[0] + f[8] * t, z = f[1] + f[9] * t;
-        if (f[13]?.some(o => o[0] < t + w * .3 && o[1] > t - w * .3)) continue;
-        for (const s of mine) { const d = Mhy(s[0] - x, s[1] - z) + (s[5] === f ? 0 : 3); if (d < 18) spare.push([d, f, t, x, z, s]); }
-      }
-      for (const [, f, t, x, z, s] of spare.sort((p, q) => p[0] - q[0])) {
-        const key = Mrd(x * 4) + ',' + Mrd(z * 4);
-        if (s[4] > 1 || used.has(key)) continue;
-        used.add(key); s[4]++;
-        packed = putRoom(packed, posA.length, uv, f, t, s[2], s[3], open);
-        ctx.wide.push(x, z, s[3]);
-      }
-    }
-  }
-  if (packed) ctx.rooms(packed, open);
-  const plans = yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, ctx.plain);
   // The two-storey glazed front on Gunam-ro carries one white wordmark.
   // Match the surveyed face only, leaving names on the map untouched.
   for (const it of plans) {
@@ -800,8 +851,74 @@ export function* planSignsGen(shops, ctx) {
     it[4] = f[2] + 6.16; it[5] = f[2] + 6.76;
     it[8] = 'OSULLOC'; it[10] = ['#282d32', '#ffffff'];
     it[12] = it[13] = 0;
-    return plans.filter(p => p[0] !== f || p[6] !== 5 || p[8] !== '오설록 해운대점');
+    plans = plans.filter(p => p[0] !== f || p[6] !== 5 || p[8] !== '오설록 해운대점');
+    break;
   }
+  // The market owns the ground under its stalls. Test the final board,
+  // then link only visible tenants to their windows, in placement order.
+  // byCell can now reorder the mesh without leaving holes in signInfo.
+  const market = ctx.marketFloor;
+  if (market) {
+    let count = 0;
+    for (let i = 0; i < plans.length; i++) {
+      if ((i & 31) === 31) yield;
+      const it = plans[i], f = it[0], x = f[0] + f[8] * it[1], z = f[1] + f[9] * it[1];
+      if (!market(x, z, it[4] - H(x, z), ctx.tileKey)) plans[count++] = it;
+    }
+    plans.length = count;
+  }
+  const fronts = market ? plans : placed;
+  if (occupants || uv) {
+    let index = 0;
+    for (let i = 0; i < fronts.length; i++) {
+      if ((i & 63) === 63) yield;
+      const it = fronts[i];
+      if (it[6] >= 5) continue;
+      if (occupants) it.infoIndex = index++;
+      if (it.roomAt != null) packed = putRoom(packed, posA.length, uv, it[0], it.roomAt, it[7], it[8], open, occupants, it.infoIndex);
+    }
+  }
+  // A convenience store is often wider than one window: it also takes the free window under the rest of its board.
+  if (open.size) for (const it of fronts) {
+    if (!(checked++ & 127)) yield;
+    const [f, t, hw, , , , fl, cat, name] = it;
+    if (fl !== 1 || !f[12] || !ALL_NIGHT.test(name)) continue;
+    const width = f[10] / Mrd(uv[f[18] * 2 + 2] - uv[f[18] * 2]);
+    for (const side of [-1, 1]) {
+      const next = (Mfl(t / width) + side + .5) * width;
+      if (!(Mabs(next - t) < hw + width * .1)) continue;
+      const taken = fronts.some(o => o[0] === f && o[6] === 1 && Mabs(o[1] - next) < width / 2);
+      if (!taken && !market?.(f[0] + f[8] * next, f[1] + f[9] * next, 0, ctx.tileKey)) packed = putRoom(packed, posA.length, uv, f, next, cat, name, open, occupants, it.infoIndex);
+    }
+  }
+  // Outside Seoul the free windows near a shop, on its own building, are the same shop's: round the corner, or a front of up to three windows
+  // (estimate). Clinics and schools are mostly upstairs and take none. They show its room, and shop-words.js puts its name there again instead of a trade word.
+  if (ctx.wide && uv) {
+    const hosts = new Map();
+    for (const it of fronts) {
+      const [f, t, , , , , fl, cat, name] = it;
+      if (fl === 1 && f[12] && !f[11].glassLobby && ((cat !== 2 && cat !== 3) || pharmacy(cat, name))) putG(hosts, f[11], [f[0] + f[8] * t, f[1] + f[9] * t, cat, name, 0, f, it.infoIndex]);
+    }
+    let nb = 0;
+    for (const [b, mine] of hosts) {
+      if (!(++nb & 15)) yield;
+      const spare = [], used = new Set();
+      for (const f of shopByB.get(b)) for (let n = bays(f, uv), w = f[10] / n, k = 0; k < n; k++) {
+        const t = (k + .5) * w, x = f[0] + f[8] * t, z = f[1] + f[9] * t;
+        // A building plaque (floor 7) takes wall space but never a room.
+        if (f[13]?.some(o => o[2] !== 7 && o[0] < t + w * .3 && o[1] > t - w * .3)) continue;
+        for (const s of mine) { const d = Mhy(s[0] - x, s[1] - z) + (s[5] === f ? 0 : 3); if (d < 18) spare.push([d, f, t, x, z, s]); }
+      }
+      for (const [, f, t, x, z, s] of spare.sort((p, q) => p[0] - q[0])) {
+        const key = Mrd(x * 4) + ',' + Mrd(z * 4);
+        if (s[4] > 1 || used.has(key) || market?.(x, z, 0, ctx.tileKey)) continue;
+        used.add(key); s[4]++;
+        packed = putRoom(packed, posA.length, uv, f, t, s[2], s[3], open, occupants, s[6]);
+        ctx.wide.push(x, z, s[3]);
+      }
+    }
+  }
+  if (packed) ctx.rooms(packed, open, occupants);
   return plans;
 }
 
@@ -814,6 +931,70 @@ function bladeBottom(f, y, h) {
 
 // Count code points without copying every shop name into a character array.
 const signLength = s => /[\ud800-\udbff]/.test(s) ? [...s].length : s.length;
+
+// Positions 8 through 11 belong to the street lighting renderer. Keep
+// the tenant pin off the lighting tuple, like the flags on signNames.
+export function shopFrontInfo(it, x, z) {
+  const f = it[0], pin = it.tenant;
+  const row = [x, z, it[4], it[8], it[7], f[6], f[7], it[6]];
+  if (pin) { row.pinX = pin[0]; row.pinZ = pin[1]; }
+  if (it.entryY != null) row.entryY = it.entryY;
+  if (it.floorY != null) row.floorY = it.floorY;
+  return row;
+}
+
+const bays = (f, uv) => Mmax(1, uv && Mrd(uv[f[18] * 2 + 2]) - Mrd(uv[f[18] * 2]) || Mrd(f[10] / 4.5));
+
+// A busy tile may have over a thousand names. Return to the frame budget
+// while fitting windows as well as while searching for walls. Only boards
+// left free after matching the windows need all three widening passes.
+function* fitBoards(placed, fixed, uv, ctx, putG, hitB) {
+  // The windows of a shop wall are equal parts of it. A board belongs over its own window: shops that share one stand side by side in it,
+  // and none runs across the pillar into the next shop. Modelled buildings and brands keep what was fitted to them.
+  const walls = new Map();
+  for (let i = fixed; i < placed.length; i++) {
+    if (!(i & 127)) yield;
+    const it = placed[i], f = it[0], fl = it[6], name = it[8];
+    if (fl === 1 && f[12] && !f[11].glassLobby && f[19] === undefined && f[20] === undefined && !BRAND_STYLE[name] && ctx.plain?.(f[11])) putG(walls, f, placed[i]);
+  }
+  let done = 0;
+  for (const [f, all] of walls) {
+    if (!(done++ & 31)) yield;
+    overWindows(f, all, bays(f, uv), hitB);
+  }
+
+  // Elsewhere a shop's board runs over most of its window (estimate), whatever the length of the name. Landmark walls and brands keep their size.
+  // First it grows around its own place, then it moves to the middle of the window. Three rounds, because a neighbour that moved leaves room.
+  // The blade above stays by the first place (home).
+  const loose = [];
+  for (let i = fixed; i < placed.length; i++) {
+    if (!(i & 127)) yield;
+    const it = placed[i], f = it[0];
+    it[11] ??= [it[1], it[2], it[2]];
+    if (!it[14] && it[6] === 1 && f[12] && !f[11].glassLobby && f[19] === undefined && f[20] === undefined && !BRAND_STYLE[it[8]]) loose.push(it);
+  }
+  for (let k = 0; k < 3; k++) for (let i = 0; i < loose.length; i++) {
+    if (!(i & 63)) yield;
+    const it = loose[i], f = it[0], t = it[1], hw = it[2], yB = it[4], name = it[8], home = it[11];
+    const bay = f[10] / Mmax(1, Mrd(f[10] / 4.5)), c = k ? (Mfl(t / bay) + .5) * bay : t, u = c % bay, s0 = t - hw, own = f[13].find(o => Mabs(o[0] - s0) < 1e-6);
+    let w = (Mmin(u, bay - u) - .3) * (k && calm(it) ? 1 : .8 + hashStr(name) % 5 * .05);
+    for (const o of f[13]) if (o !== own) w = Mmin(w, (o[0] > t ? o[0] - c : c - o[1]) - SIGN_GAP);
+    if (!own || w < home[2] + .1 || [-w, w].some(e => hitB(f[0] + f[8] * (c + e) + f[6] * .25, f[1] + f[9] * (c + e) + f[7] * .25, f[11], yB))) continue;
+    it[1] = c; it[2] = w; own[0] = c - w; own[1] = c + w;
+    if (!k) home[1] = w;
+  }
+  // Then each shop has the board it could pay for: a wide band, a slim strip, a shape, or letters without a board. Modelled fronts keep theirs.
+  for (let i = fixed; i < placed.length; i++) {
+    if (!(i & 63)) yield;
+    const it = placed[i], f = it[0], t = it[1], W = it[2], h0 = it[3], yT = it[5], fl = it[6], cat = it[7], name = it[8];
+    if (fl > 3 || f[11].glassLobby || f[19] !== undefined || f[20] !== undefined || BRAND_STYLE[name] || !faced || !ctx.plain?.(f[11]) || (fl < 2 ? !f[12] : h0 < .5)) continue;
+    const form = fl < 2 ? formOf(cat, name) : upperForm(cat, name);
+    if (fl > 1 && !form) continue;
+    const [off, hw, lo, hi] = fitForm(form, fl > 1 ? W * .88 : W, yT - h0 / 2, name);
+    if (lo < f[2] + 2.25 || hi > f[5] - .4) continue;
+    it[1] = t + off; it[2] = hw; it[3] = hi - lo; it[4] = lo; it[5] = hi; it[12] = 0; it[13] = form;
+  }
+}
 
 function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, plain) {
   // 3.5) 건물 명판(fl 7): 1층 출입구 위 높이(바닥 +2.3m)에 작게. 상가 없는 벽 우선, 같은 벽 1층 간판과 겹치지 않게
@@ -828,7 +1009,7 @@ function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed, officeGlass, pl
       for (const t of [clamp(tC, hw + .4, L - hw - .4), L * .5, hw + .5, L - hw - .5]) {
         if (occ.some(([a, b]) => t - hw < b + MIN_GAP && t + hw > a - MIN_GAP)) continue;
         if ([-hw, 0, hw].some(e => { const x = f[0] + f[8] * (t + e), z = f[1] + f[9] * (t + e); return !pip(x - f[6] * .18, z - f[7] * .18, own.pts) || hitB(x + f[6] * .25, z + f[7] * .25, own, yB); })) continue;
-        occ.push([t - hw, t + hw]); extra.push([f, t, hw, h, yB, yT, 7, 5, name, 1]); done = 1; break;
+        occ.push([t - hw, t + hw, 7]); extra.push([f, t, hw, h, yB, yT, 7, 5, name, 1]); done = 1; break;
       }
     }
   }
@@ -1009,7 +1190,7 @@ function layoutOf(it) {
   if (!faced || !name || fl !== 1 || !f[12] || it[10] || BRAND_STYLE[name] || pharmacy(cat, name) || calm(it)) return null;
   const h = hashStr(name), t = tradeOf(name), m = (h >>> 24) % 16, sheet = HOMELY.test(name) ? m < 6 ? 2 : m < 8 ? 1 : 0 : m < 4 ? 1 : 0;
   const v = h >>> 18, ink = !sheet && v % 5 < 3; // ink: printed film, no raised letters
-  const o = { sheet, ink, edge: ink && v % 9 < 1, icon: t ? '\x07' + t[1] : '', sub: t ? t[v & 32 ? 2 : 3] : '', split: v % 4, right: v & 64, from: headOf(name) };
+  const o = { sheet, ink, edge: ink && v % 9 < 1, icon: t ? '\x07' + t[1] : '', sub: t ? t[v & 32 ? 2 : 3] : '', split: v % 4, right: v & 64, from: headOf(it.lettering || name) };
   const r = v % 16;
   // Raised letters on sheet or planks stand alone or with one small line. A film can carry a tag, strips, rows of trade words and an emblem.
   o.k = sheet ? [0, 1, 7, 10][v % 4] : [0, 1, 0, 10, 3, 4, 9, 2, 0, 1, 3, 10, 6, 9, 7, 5][r];
@@ -1068,6 +1249,7 @@ function signStyle(it) {
 }
 
 export function signMount(it) {
+  if (it.trimMount) return it.trimMount;
   if (it[6] === 5 && it[0][24]) return it[0][24][0] / 100;
   return it[0][it[6] === 1 || it[6] === 7 ? 20 : 19] || 0;
 }
@@ -1088,14 +1270,17 @@ const lampCount = hw => hw > 1.3 ? 3 : hw > .9 ? 2 : 0;
 // Shapes count their own faces: a run without a buffer and without letters.
 const DRY = { dry: 1, v: 0, i: 0 }, BLANK = { glyph: () => 1, adv: () => .9, uv() {}, solidUv() {}, word: () => [1, 60, 40], wordUv() {} };
 
-export function countSignVerts(items) {
-  let quads = 0;
-  for (const it of items) {
+// tally and until: count for a while, answer null and go on from there at the next call.
+export function countSignVerts(items, tally = { at: 0, quads: 0 }, until = Infinity) {
+  let { at, quads } = tally;
+  for (; at < items.length; at++) {
+    if (until < Infinity && at > tally.at && !(at & 7) && performance.now() >= until) { tally.at = at; tally.quads = quads; return null; }
+    const it = items[at];
     let n = 0;
     if (it[12] === 3) { quads += 20; continue; }
     if (it[12] || it[13] > 3 || layoutOf(it)) { DRY.v = DRY.i = 0; bakeGlyphSign(DRY, it, BLANK); quads += DRY.v / 4; continue; }
     const S = it[6] === 5 ? null : signStyle(it), sp = S?.sp;
-    for (const ch of sp?.ch || it[8]) if (ch !== ' ') n++;
+    for (const ch of sp?.ch || it.lettering || it[8]) if (ch !== ' ') n++;
     if (!S) { quads += ARMS + (roundBlade(it) ? 22 : 6) + n * 2; continue; }
     const { style, flat, tray, plain } = S;
     if (style === 'win') { quads += n + (S.bare ? 0 : 1) + (backedLetters(it) ? 1 : 0); continue; }
@@ -1301,7 +1486,7 @@ function raised(B, cx, cz, nx, nz, xc, w, y, h, chars, atlas, layers, gap) {
 }
 
 function bakeForm(B, it, atlas) {
-  const [f, t, hw, h, yB, yT, , , name, , , , , form] = it, nx = f[6], nz = f[7], cx = f[0] + f[8] * t, cz = f[1] + f[9] * t, m = mix(name), y = (yB + yT) / 2, D = (f[20] || 0) + .02;
+  const [f, t, hw, h, yB, yT, , , name, , , , , form] = it, nx = f[6], nz = f[7], cx = f[0] + f[8] * t, cz = f[1] + f[9] * t, m = mix(name), y = (yB + yT) / 2, D = (it.trimMount || f[20] || 0) + .02;
   frameUv(atlas);
   const [bg, ink] = boardOf(m >>> 4), wood = HOMELY.test(name) && (form === 6 || form === 10) ? LOOK.planks[m % LOOK.planks.length] : null;
   const bgC = lin(wood ? wood[0] : bg), inkC = lin(wood ? wood[1] : ink), dark = lin('#26272a'), chars = letters(it), tr = tradeOf(name), icon = tr && '\x07' + tr[1], sub = tr && tr[m & 64 ? 2 : 3];
@@ -1387,7 +1572,7 @@ function bakeHung(B, it, atlas) {
 // holds every letter of the name. A letter of face n is the atlas key made of the control character n and the letter itself.
 const FACE_ROOM = 1200;
 function letters(it) {
-  const name = it[8], chars = [...name];
+  const name = it[8], chars = [...(it.lettering || name)];
   if (faced && LOOK.rules && !it[10] && !BRAND_STYLE[name] && it[6] < 6) {
     const p = LOOK.rules.find(r => r[0].test(name))[1], h = hashStr(name) >>> 11;
     for (let k = 0; k <= p.length; k++) {
@@ -1714,7 +1899,7 @@ function finishGeo(B, sphere) {
 
 export function createSignChunkTask(shops, heightAt, em = .08, ctx = null) {
   if (!ctx?.blds?.length || !ctx?.pip) return null;
-  let items = null, gen = null, n = 0, B = null, cursor = 0, mesh = null, disposed = false;
+  let items = null, gen = null, tally = null, n = 0, B = null, cursor = 0, mesh = null, disposed = false;
   const atlas = getSignAtlas();
   const signNames = [], signInfo = [], rects = [], spots = [], blades = [], runs = [];
   const bounds = new THREE.Box3(), sphere = new THREE.Sphere();
@@ -1725,7 +1910,7 @@ export function createSignChunkTask(shops, heightAt, em = .08, ctx = null) {
     step(deadlineMs, maxPerStep = 48, getEm = null) {
       if (disposed || mesh) return mesh;
       if (!items) {
-        gen ||= planSignsGen(shops, { ...ctx, heightAt });
+        gen ||= planSignsGen(shops, { ...ctx, heightAt, marketFloor: globalThis.__marketFloor });
         let r;
         do r = gen.next(); while (!r.done && performance.now() < deadlineMs);
         if (!r.done) return null;
@@ -1737,7 +1922,10 @@ export function createSignChunkTask(shops, heightAt, em = .08, ctx = null) {
       if (!B) {
         // Rasterise glyphs only while baking individual signs. A cold
         // district may introduce hundreds of letters in this one task.
-        const [nv, ni] = countSignVerts(items);
+        // Its first call for a shop also chooses the look of the board, so 1,500 signs of a new district are not counted in one go.
+        const size = countSignVerts(items, tally ||= { at: 0, quads: 0 }, deadlineMs);
+        if (!size) return null;
+        const [nv, ni] = size;
         B = makeBuf(nv, ni);
         if (nearby(ctx.blds[0].x0) || nearby(ctx.blds[0].z0)) B.pos = new Float64Array(nv * 3);
         if (performance.now() >= deadlineMs) return null;
@@ -1759,7 +1947,7 @@ export function createSignChunkTask(shops, heightAt, em = .08, ctx = null) {
         if (floor !== 5) {
           const x = f[0] + f[8]*t, z = f[1] + f[9]*t;
           rects.push(x, z, yB, yT, hw, f[6], f[7]);
-          if (floor < 5) signInfo.push([x, z, yB, name, cat, f[6], f[7], floor]);
+          if (floor < 5) signInfo[it.infoIndex ?? signInfo.length] = shopFrontInfo(it, x, z);
           if (floor <= 2) spots.push(x, z, hw);
         } else blades.push(f[0] + f[8]*t, f[1] + f[9]*t, yB, yT);
         cursor++; drawn++;
@@ -1866,7 +2054,7 @@ globalThis.__signBake = (word, x, z, nx, nz, d, width, y, seed, box, up) => {
     return B;
   } finally { bare = 0; }
 };
-globalThis.__signBake.material = getSignMaterial; // for a village without a real sign
+globalThis.__signBake.atlas = getSignAtlas; globalThis.__signBake.material = getSignMaterial; // for a village without a real sign
 // The body of an upright box with round corners between y0 and y1, for the same file. (cx, cz) is its middle, (tx, tz) looks along the wall.
 globalThis.__signRound = (cx, cz, tx, tz, half, w, y0, y1, col, edge, years) => {
   age = years;
@@ -1875,4 +2063,62 @@ globalThis.__signRound = (cx, cz, tx, tz, half, w, y0, y1, col, edge, years) => 
   DRY.v = DRY.i = 0; put(DRY);
   const B = makeBuf(DRY.v, DRY.i, 1); put(B);
   return B;
+};
+// Boards of the markets (public/markets/kit/signs.js), as the photos show them: printed boards with a coloured strip, single raised letters on
+// a fascia, boxes lit from inside, discs, small boxes and boards that hang over the lane. b: [x, z, nx, nz, y, w, h, text, sub, kind, bg, ink, strip, face, age].
+// (x, z) is the middle of the back, (nx, nz) where it looks, y the middle. One typeface for a board, with the bold gothic where a letter is missing.
+const typed = (text, f) => { const c = [...text]; for (const k of faced ? [f, 9] : []) { const set = LOOK.faces?.sets[k - 1]; if (set && c.every(q => q === ' ' || set.includes(q))) return c.map(q => q === ' ' ? q : String.fromCharCode(k) + q); } return c; };
+// A sign written down part by part, as it hangs in the real street (public/markets/kit/real-signs.js). Metres from the middle of the board: u to the right, v up, d from the wall.
+//   ['box', u, v, w, h, d, col, lit?, side?] | ['band', u, v, w, h, d, col, lit?] | ['disc', u, v, r, d, col, sides?] | ['print', text, u, v, w, h, d, ink, face?, gap?, lit?]
+//   ['raise', text, u, v, w, h, d0, d1, face ink, side ink, lit, face?, gap?]: letters as thick as d1 - d0, their sides seen from along the street
+function signParts(B, x, z, nx, nz, y, parts, atlas) {
+  const at = u => [x + nz * u, z - nx * u];
+  for (const [t, ...q] of parts) {
+    if (t === 'box') { const [u, v, w, h, d, col, lit = .3, side] = q; box(B, ...at(u), nx, nz, w / 2, y + v - h / 2, y + v + h / 2, d, lin(col), side ? lin(side) : lin(col, .6), lit); }
+    else if (t === 'band') { const [u, v, w, h, d, col, lit = .3] = q; quad(B, x, z, nx, nz, d, u - w / 2, u + w / 2, y + v - h / 2, y + v + h / 2, _su, lin(col), lit); }
+    else if (t === 'disc') { const [u, v, r, d, col, lit = .3] = q; slab(B, ...at(u), nx, nz, d, 0, outline(0, r, y + v - r, y + v + r, 0, 8), lin(col), lin(col), lit); }
+    else if (t === 'print') { const [text, u, v, w, h, d, ink, f = 9, gap = 0, lit = .5] = q; line(B, x, z, nx, nz, d, u, w, y + v, h, typed(text, f), atlas, lin(ink), lit, gap); }
+    else if (t === 'raise') { const [text, u, v, w, h, d0, d1, ink, side, lit, f = 9, gap = 0] = q, n = Mmax(2, Math.round((d1 - d0) / .0075)), sideC = lin(side);
+      raised(B, x, z, nx, nz, u, w, y + v, h, typed(text, f), atlas, [[d1, lin(ink), lit], ...[...Array(n)].map((_, i) => [d1 - .006 - (d1 - d0 - .006) * i / n, lin(side, 1 - .4 * i / n), lit > .5 ? .22 : 0])], gap); }
+  }
+}
+function marketBoard(B, [x, z, nx, nz, y, w, h, text, sub, kind, bg, ink, strip, f = 9, years = 20, parts], atlas) {
+  age = years; frameUv(atlas);
+  const hw = w / 2, a = y - h / 2, b = y + h / 2, inkC = lin(ink), bgC = bg && lin(bg), name = typed(text, f), fine = sub && typed(sub, 9), steel = lin('#5d6164');
+  if (parts) { // from both sides where it hangs over the lane
+    if (kind === 'octagon') { const r = w / 2 , col = [[-r, -r * .41, r * .41], [-r * .41, -r, r], [r * .41, -r, r], [r, -r * .41, r * .41]], ring = e => col.map(([a, b, c]) => [a * e, y + b * e, y + c * e]);
+      slab(B, x, z, nx, nz, .06, .12, ring(1), lin('#dfeeea'), lin('#23282a'), .7); slab(B, x, z, -nx, -nz, .06, 0, ring(1), lin('#dfeeea'), lin('#23282a'), .7);
+      for (const e of [1, -1]) { slab(B, x, z, nx * e, nz * e, .063, 0, ring(.93), bgC, bgC, 3); signParts(B, x, z, nx * e, nz * e, y, parts, atlas); } }
+    else signParts(B, x, z, nx, nz, y, parts, atlas);
+    return;
+  }
+  if (kind === 'letters') { // metal letters 5 cm deep, a plate behind them where bg is given
+    const d = bg ? .05 : .015; if (bg) box(B, x, z, nx, nz, hw, a, b, .045, bgC, lin(bg, .5), 0);
+    const w0 = fine ? w * .62 : w * .92, u = fine ? -w * .17 : 0; raised(B, x, z, nx, nz, u, w0, y, h * .74, name, atlas, [[d + .055, inkC, 1], ...[.041, .028, .014].map(q => [d + q, lin(ink, .34), 0])]);
+    if (fine) { if (strip) quad(B, x, z, nx, nz, d + .012, hw - w * .30, hw - .04, y - h * .3, y + h * .3, _su, lin(strip), .3); line(B, x, z, nx, nz, d + .02, hw - w * .15 - .02, w * .25, y, h * .32, fine, atlas, strip ? lin('#f4f2ec') : inkC, .8); }
+    return;
+  }
+  if (kind === 'round' || kind === 'arm' || kind === 'hang') { // read from both sides: (nx, nz) looks along the lane
+    const th = kind === 'hang' ? .05 : .09, round = kind === 'round', cols = round ? outline(0, h / 2, a, b, 0, 12) : [[-hw, a, b], [hw, a, b]], lit = kind === 'hang' ? .4 : .75;
+    slab(B, x, z, nx, nz, th, th * 2, cols, bgC, strip ? lin(strip) : steel, lit); slab(B, x, z, -nx, -nz, th, 0, cols, bgC, bgC, lit);
+    if (strip && round) for (const e of [1, -1]) { slab(B, x, z, nx * e, nz * e, th + .003, 0, cols, lin(strip), steel, lit); slab(B, x, z, nx * e, nz * e, th + .006, 0, outline(0, h / 2, a, b, h * .05, 12), bgC, steel, lit); }
+    const two = round || w < h * 1.5 ? rows(name) : [name], g = th + .012;
+    for (const e of [1, -1]) {
+      if (strip && !round) quad(B, x, z, nx * e, nz * e, th + .004, -hw, hw, a, a + h * .22, _su, lin(strip), lit);
+      two.forEach((q, i) => line(B, x, z, nx * e, nz * e, g, 0, w * (round ? .74 : .88), y + (fine ? h * .06 : 0) + (two.length > 1 ? h * (.16 - i * .32) : 0), h * (two.length > 1 ? .3 : fine ? .46 : .6), q, atlas, inkC, 1));
+      if (fine) line(B, x, z, nx * e, nz * e, g, 0, w * .8, a + h * (round ? .2 : .11), h * .13, fine, atlas, strip && !round ? lin('#f4f2ec') : inkC, 1);
+    }
+    if (kind === 'hang') for (const u of [-hw * .8, hw * .8]) for (const e of [1, -1]) quad(B, x, z, nx * e, nz * e, .006, u * e - .008, u * e + .008, b, b + .5, _su, steel, 0);
+    return;
+  }
+  const lit = kind === 'lit', d = lit ? .2 : .07, foot = strip ? h * .27 : 0, room = h - foot, ym = a + foot + room / 2, up = fine && !strip ? room * .1 : 0;
+  box(B, x, z, nx, nz, hw, a, b, d, bgC, lin('#8b9094', .7), lit ? .95 : .3, true);
+  if (strip) quad(B, x, z, nx, nz, d + .003, -hw + .015, hw - .015, a + .015, a + foot, _su, lin(strip), lit ? .9 : .3);
+  line(B, x, z, nx, nz, d + .008, 0, w * .86, ym + up, room * (fine && !strip ? .56 : .7), name, atlas, inkC, .8, w > h * 5 ? .35 : 0);
+  if (fine) line(B, x, z, nx, nz, d + .008, 0, w * .8, strip ? a + foot * .52 : a + room * .13, strip ? foot * .62 : room * .17, fine, atlas, strip ? lin('#f4f2ec') : inkC, .7);
+}
+globalThis.__signBoards = list => {
+  DRY.v = DRY.i = 0; for (const b of list) marketBoard(DRY, b, BLANK);
+  const B = makeBuf(DRY.v, DRY.i, 1), atlas = getSignAtlas(); for (const b of list) marketBoard(B, b, atlas);
+  atlas.flush(); return B;
 };

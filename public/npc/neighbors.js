@@ -23,11 +23,13 @@ const validId = s => typeof s === 'string' && s.length > 0 && s.length <= 128;
 const score = n => Number.isInteger(n) && n >= 0 && n <= 10;
 const newBond = () => ({ affinity: 0, fondness: 0, envy: 0, conflict: false, visits: 0 });
 
+const bondKey = (a,b) => JSON.stringify(a < b ? [a,b] : [b,a]);
+
 export function createNeighbors() {
   const bonds = new Map(), news = new Map();
   function meet(a, b, day, region, economy, preview = false) {
     if (!validId(a) || !validId(b) || a === b || !Number.isSafeInteger(day) || !region) return null;
-    const key = JSON.stringify(a < b ? [a, b] : [b, a]);
+    const key = bondKey(a,b);
     const previous = bonds.get(key);
     // Crossing the same pair repeatedly should not farm trust or quests.
     if (previous?.day === day) return null;
@@ -45,6 +47,7 @@ export function createNeighbors() {
     const update = headline(economy, bond.visits);
     const gap = day - bond.day;
     let lines, action = null, quest = null, topic = 'chat';
+    const reconciling = bond.conflict, recalledNews = bond.topic === "news";
     if (bond.conflict) {
       lines = ['지난번에 괜히 서운한 소리를 했네요. 미안해요.', '나도 연락 못 해서 미안했어요. 같이 좀 걸을까요?'];
       bond.conflict = false;
@@ -96,7 +99,7 @@ export function createNeighbors() {
     bond.visits++;
     bond.topic = action || topic;
     if (!preview) remember(bonds, key, bond, pairLimit);
-    return { lines, action, quest };
+    return { lines, action, quest, reconciling, recalledNews };
   }
   function save() {
     const rows = map => Array.from(map, ([key, item]) => [key, { ...item }]);
@@ -126,5 +129,9 @@ export function createNeighbors() {
       news.set(key, { text, day, source, region, hops });
     }
   }
-  return { meet, save, load };
+  function hasConflict(a,b,day) {
+    const row = bonds.get(bondKey(a,b));
+    return !!row?.conflict && row.day <= day;
+  }
+  return { meet, save, load, hasConflict };
 }

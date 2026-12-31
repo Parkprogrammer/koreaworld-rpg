@@ -60,3 +60,53 @@ test('regional lists preserve finite game coordinates without holding the source
     { name: '해남군', region: '' },
   ]);
 });
+
+test('nested lists keep destinations and fallback cities keep their provinces', () => {
+  const rows = countyList({ regions: [{ cities: [
+    { name: '충주시', entrance: { x: 0, z: -9 } },
+    { name: '안동시', pos: { x: 7, z: 4 } },
+  ] }] });
+  assert.deepEqual(rows.map(c => c.point), [{ x: 0, z: -9 }, { x: 7, z: 4 }]);
+  const defaults = countyList();
+  assert.equal(defaults.find(c => c.name === '춘천시').region, '강원특별자치도');
+  assert.equal(defaults.find(c => c.name === '여수시').region, '전라남도');
+  assert.equal(defaults.find(c => c.name === '서귀포시').region, '제주특별자치도');
+});
+
+test('county label updates once per visible change, including restore and cancellation', () => {
+  globalThis.localStorage = storage();
+  const labels = [], data = { cities: [{ name: '여수시' }] };
+  const open = () => createCountyLife({ g: {}, data, onLabel: text => labels.push(text) });
+  const life = open(), idle = life.label();
+  for (let i = 0; i < 300; i++) life.step(1 / 60);
+  assert.deepEqual(labels, [idle]);
+  life.start();
+  const active = life.label();
+  assert.notEqual(active, idle);
+  for (let i = 0; i < 300; i++) life.step(1 / 60);
+  life.interact();
+  life.end();
+  assert.deepEqual(labels, [idle, active]);
+  const next = open();
+  assert.ok(next.restore());
+  next.interact();
+  next.start();
+  next.stop();
+  assert.deepEqual(labels, [idle, active, active, idle, active, idle]);
+});
+
+test('a running local quest still detects a change of day', t => {
+  globalThis.localStorage = storage();
+  let now = Date.UTC(2026, 1, 28, 23, 59, 59);
+  t.mock.method(Date, 'now', () => now);
+  const life = createCountyLife({ g: {}, data: { counties: [{ name: '여수시' }] } });
+  life.start();
+  life.step(1);
+  life.interact();
+  assert.equal(life.current().stage, 'meal');
+  assert.equal(life.current().day, '2026-02-28');
+  now += 1000;
+  life.step(1);
+  assert.equal(life.current().day, '2026-03-01');
+  assert.equal(life.current().stage, 'meet');
+});

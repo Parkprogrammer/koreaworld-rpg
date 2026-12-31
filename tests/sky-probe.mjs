@@ -186,6 +186,7 @@ try {
     assert.ok(layer.includes(input), 'cloud lighting lost ' + input);
   }
   assert.match(layer, /for\(int i=0;i<4;i\+\+\)/);
+  assert.match(layer, /if\(i>=2\)\{\s*if\(uLowCloud\)break;/);
   assert.equal(layer.split('noise(').length, 2, 'one sample per octave');
   assert.doesNotMatch(layer, /fbm\(|texture|sampler/, 'no duplicate stock cloud path or added texture');
   for (const wet of [1, .15, .65]) {
@@ -228,6 +229,13 @@ try {
     assert.equal(built.quality,level);
     assert.equal(renderer.ratio,cap);
     assert.equal(renderer.shadowMap.enabled,level!=='low');
+  }
+  const mobileCloud = sky.material.uniforms.uLowCloud;
+  assert.equal(mobileCloud.value, false, 'desktop Low keeps four layers');
+  globalThis.document.body = { classList: { contains: name => name === 'mb-touch' } };
+  for (const level of ['low', 'med', 'high', 'low']) {
+    built.setQuality(level);
+    assert.equal(mobileCloud.value, level === 'low', 'only touch Low skips the two finest layers');
   }
   built.dispose();
 } finally {

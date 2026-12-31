@@ -1,7 +1,7 @@
-// Keep the source list injectable for both protected trees and heritage sites.
+// Accept a URL resolver for registers whose source list contains statistics instead of URLs.
 export function provinceLoader(signal, fetchData, sources) {
   let current;
-  return async (province, ready, failed) => {
+  const load = async (province, ready, failed) => {
     if (signal.aborted) return;
     current?.abort();
     const request = current = new AbortController();
@@ -9,9 +9,10 @@ export function provinceLoader(signal, fetchData, sources) {
     signal.addEventListener('abort', cancel, { once: true });
 
     async function read() {
-      const entry = sources.find(([key]) => key === province);
-      if (!entry) throw Error('Unknown region');
-      const response = await fetchData(entry[2], { signal: request.signal });
+      const url = typeof sources === 'function' ? sources(province) :
+        sources.find(([key]) => key === province)?.[2];
+      if (!url) throw Error('Unknown region');
+      const response = await fetchData(url, { signal: request.signal });
       if (request.signal.aborted) return;
       if (!response.ok) throw Error('Regional directory ' + response.status);
       return response.json();
@@ -46,4 +47,6 @@ export function provinceLoader(signal, fetchData, sources) {
       if (current === request) current = undefined;
     }
   };
+  load.cancel = () => current?.abort();
+  return load;
 }
