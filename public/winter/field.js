@@ -42,11 +42,13 @@ import { mats } from './mats.js';
 import { eaves } from './eaves.js';
 import { heated } from './heated.js';
 import { pipes } from './pipes.js';
+import { awning } from './awning.js';
 export function winterField(T,scene,g){
   const ctx={T,scene,g,time:0,cover:0,fall:0,burial:0,at};
   ctx.fx=grains(ctx);
-  ctx.controls=new Map();
+  ctx.controls=new Map();ctx.people=[];
   const effects = [
+    awning(ctx),
     pipes(ctx),
     heated(ctx),
     eaves(ctx),
@@ -114,6 +116,10 @@ export function winterField(T,scene,g){
     update(dt,p,cover,fall){
       ctx.time+=dt;ctx.p=p;ctx.cover=cover;ctx.fall=fall;ctx.burial+=dt*fall;
       ctx.fx.start();
+      ctx.people.length=0;
+      g.npc?.nearAv?.walkers?.((a,body,origin)=>{
+        if(ctx.people.length<24&&!a.ab&&!a.sit&&!a.inside&&Number.isFinite(a._gy)&&Math.abs(a._gy-p.y)<3&&(a.x-p.x)**2+(a.z-p.z)**2<196)ctx.people.push(a);
+      });
       for(const e of effects)e.update?.(dt);
       ctx.fx.finish();
     },
