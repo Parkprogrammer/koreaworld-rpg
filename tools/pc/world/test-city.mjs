@@ -27,6 +27,10 @@ if (all) {
   // The movement sweep still visits every original landmark.
   const urban={ulsan:'울산 남구 삼산',chungbuk:'충북 청주시 상당구',
     chungnam:'충남 아산시',jeonbuk:'전북 군산시'};
+  // At the Presidential Archives the only walker stays outside the
+  // 160 m observation radius. Keep that walk in the shared sweep and
+  // check the same city's live thoughts on the government complex street.
+  if (profile(quality).level) urban.sejong='세종 어진동 정부청사';
   const failed=[];
   assert.equal(new Set(places.map(p=>p.province)).size,17);
   for (const {key} of places) {
