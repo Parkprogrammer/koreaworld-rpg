@@ -8,6 +8,7 @@ export const MARKETS = [
   ['market-gyeongdong', 37.58056, 127.03994, 440, () => import('./gyeongdong.js')], // Gyeongdong, herb market, Cheongnyangni
   ['market-jungang', 37.56704, 127.01971, 310, () => import('./jungang.js')], // Seoul Jungang market in Sindang
   ['market-tongin', 37.58072, 126.96978, 240, () => import('./tongin.js')], // Tongin
+  ['market-jangnim', 35.08233146, 128.96599080, 125, () => import('./jangnim.js')],
   ['market-dongmyo', 37.57263, 127.02180, 520, () => import('./dongmyo.js')], // Dongmyo flea market and Seoul Folk Flea Market
   ['market-majang', 37.56956, 127.03999, 380, () => import('./majang.js')], // Majang meat market
   ['market-jungbu', 37.56668, 127.00038, 390, () => import('./jungbu.js')], // Jungbu dried fish and Bangsan markets
