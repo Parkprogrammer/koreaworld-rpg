@@ -522,6 +522,21 @@ def record(pts, a, colour):
     return (tx, tz), struct.pack('<HBB8H', header, code, 1, *q.ravel().tolist())
 
 
+def clear_kilju(extra):
+    """Leave the bend of stream w205783845 and the sloping bank open.
+
+    Only generated footprints. See docs/NORTH_PHOTOS.md#kilju.
+    """
+    channel = geom.box(206953, -379025, 206974, -379000)
+    for (tx, tz), item in extra:
+        if (tx, tz) == (413, -759) and item[3] == 1 and item[0] & 15 == 4:
+            corners = np.frombuffer(item, '<u2', 8, 4).reshape(4, 2)
+            points = corners / 64 + (tx * 500 - 250, tz * 500 - 250)
+            if channel.intersects(geom.Polygon(points)):
+                continue
+        yield (tx, tz), item
+
+
 def library(got):
     looks = [(k, v) for *_, mixes in got for k, v in mixes]
     return np.array([k for k, _ in looks]), [v for _, v in looks]
@@ -547,6 +562,66 @@ def check(got, jobs, scale, test=.2):
         result[name] = {k: round(float(v), 3) for k, v in result[name].items()}
         print(name, result[name], flush=True)
     return result
+
+
+def clear_eojeok(extra):
+    """The four blocks on both sides of the lane at Eojeok.
+
+    Leave mapped houses in place. See docs/NORTH_PHOTOS.md#eojeok.
+    """
+    lots = geom.Polygon([(-216146.16, -294520.80),
+                         (-216072.09, -294578.67),
+                         (-216036.38, -294532.97),
+                         (-216110.45, -294475.09)])
+    for (tx, tz), item in extra:
+        if tx == -433 and tz in (-589, -590) and item[3] == 1 and item[0] & 15 == 4:
+            corners = np.frombuffer(item, '<u2', 8, 4).reshape(4, 2)
+            points = corners / 64 + (tx * 500 - 250, tz * 500 - 250)
+            if lots.intersects(geom.Polygon(points)):
+                continue
+        yield (tx, tz), item
+
+
+def clear_hoeryong(extra):
+    """The row of eateries on the north side of w199577919.
+
+    Keep mapped buildings, including w132158491 at the eastern end.
+    See docs/NORTH_PHOTOS.md#hoeryong-food.
+    """
+    strip = geom.box(-132, -27, 118, -14)
+    heading = np.deg2rad(51.83634)
+    c, s = np.cos(heading), np.sin(heading)
+    axes = np.array([[c, -s], [s, c]])
+    for (tx, tz), item in extra:
+        if (tx, tz) == (491, -1080) and item[3] == 1 and item[0] & 15 == 4:
+            corners = np.frombuffer(item, '<u2', 8, 4).reshape(4, 2)
+            points = corners / 64 + (tx * 500 - 250, tz * 500 - 250)
+            local = (points - (245516.23, -539600.61)) @ axes
+            if strip.intersects(geom.Polygon(local)):
+                continue
+        yield (tx, tz), item
+
+
+def clear_chongjin_tram(extra):
+    """The two tracks run outside AH6. The road gap misses one or both.
+
+    Keep the mapped outlines. Only generated rectangles on the path
+    of the car and its mirrors are excluded. Allow for track rounding
+    and the difference between the axle line and a tight bend.
+    """
+    data = (NORTH / 'transit.bin').read_bytes()
+    routes = json.loads(zlib.decompress(data, -15))
+    route = next(t for t in routes if t['city'] == '청진시')
+    points = np.asarray(route['path']).reshape(-1, 2) / 10
+    corridor = geom.LineString(points).buffer(2.34)
+    geom.prepare(corridor)
+    for (tx, tz), record in extra:
+        if 480 <= tx <= 488 and -933 <= tz <= -922 and record[3] == 1 and record[0] & 15 == 4:
+            corners = np.frombuffer(record, '<u2', 8, 4).reshape(4, 2)
+            footprint = corners / 64 + (tx * 500 - 250, tz * 500 - 250)
+            if corridor.intersects(geom.Polygon(footprint)):
+                continue
+        yield (tx, tz), record
 
 
 def clear_tanchon_platform(extra):
@@ -585,8 +660,16 @@ def clear_musan_service_centre(extra):
 
 def merge(tile, extra):
     """Mapped records byte for byte, followed by the current estimates."""
+    if tile == (12, -24):
+        extra = clear_kilju(extra)
+    if tile == (15, -34):
+        extra = clear_hoeryong(extra)
+    if tile in ((15, -30), (15, -29)):
+        extra = clear_chongjin_tram(extra)
     if tile == (10, -21):
         extra = clear_tanchon_platform(extra)
+    if tile == (-14, -19):
+        extra = clear_eojeok(extra)
     raw = mapped.get(tile)
     slot = defaultdict(list)
     if raw:

@@ -27,7 +27,7 @@ export function englishLandmark(text, romanize) {
   const words = text.toLowerCase().split(/ +/);
   for (let size = Math.min(2, words.length - 1); size > 0; size--) {
     const ending = words.slice(-size).join(' ');
-    if (!Object.hasOwn(endings, ending)) continue;
+    if (!Object.prototype.hasOwnProperty.call(endings, ending)) continue;
     const stem = words.slice(0, -size).join('').replaceAll('-', '');
     return stem + romanize(endings[ending]);
   }
@@ -36,6 +36,22 @@ export function englishLandmark(text, romanize) {
 // The same ending appears in names of stops, schools and shops. Only
 // accept a translated facility when the indexed kind and full name agree.
 const facilities = {
+  pharmacy: ['pharmacy', '약국'],
+  clinic: ['clinic', '의원'],
+  'dental clinic': ['clinic', '치과의원'],
+  'korean medicine clinic': ['clinic', '한의원'],
+  bookstore: ['bookstore', '서점'],
+  'gas station': ['fuel', '주유소'],
+  'petrol station': ['fuel', '주유소'],
+  'rice cake mill': ['mill', '떡방앗간'],
+  'farm machinery rental': ['machinery', '농기계임대소'],
+  village: ['village', '마을'],
+  homestay: ['homestay', '민박'],
+  'grocery store': ['grocer', '슈퍼'],
+  'fishing spot': ['fishery', '낚시터'],
+  'public restroom': ['restroom', '공중화장실'],
+  'public toilet': ['restroom', '공중화장실'],
+  'auto repair shop': ['garage', '자동차공업사'],
   park: ['park', '공원'],
   'neighborhood park': ['park', '근린공원'],
   'childrens park': ['park', '어린이공원'],
@@ -62,24 +78,28 @@ const facilities = {
   'administrative welfare center': ['civic', '행정복지센터'],
   'cultural hall': ['civic', '문화회관'],
   'cultural center': ['civic', '문화센터'],
+  station: ['rail', '역'],
   'village hall': ['civic', '마을회관'],
   'welfare center': ['civic', '복지관']
 };
 
 export function englishFacility(text, romanize) {
   if (!romanize || text.length > 100) return;
-  const value = text.toLowerCase().replace(/ +/g, ' ').replace(/children['’]s park$/, 'childrens park')
+  const raw = text.toLowerCase().replace(/ +/g, ' ');
+  const value = raw.endsWith(' station') ? raw : raw.replace(/children['’]s park$/, 'childrens park')
     .replace(/neighbourhood park$/, 'neighborhood park').replace(/ centre$/, ' center')
     .replace(/\b(?:natural )?recreation forest$/, 'recreational forest')
     .replace(/\bcommunity service center$/, 'administrative welfare center');
-  if (!/^[a-z0-9][-a-z0-9 ]* [a-z]+$/.test(value) || Object.hasOwn(facilities, value)) return;
+  if (!/^[a-z0-9][-a-z0-9 ]* [a-z]+$/.test(value) || Object.prototype.hasOwnProperty.call(facilities, value)) return;
   const words = value.split(' ');
   for (let size = Math.min(3, words.length - 1); size > 0; size--) {
     const ending = words.slice(-size).join(' ');
-    if (!Object.hasOwn(facilities, ending)) continue;
+    if (!Object.prototype.hasOwnProperty.call(facilities, ending)) continue;
     const stem = words.slice(0, -size).join('').replaceAll('-', '');
     if (stem.length < 3 || !/[a-z]/.test(stem)) return;
     const [kind, suffix] = facilities[ending];
+    // Longer facility endings win first. Never reinterpret another service as a train stop.
+    if (kind === 'rail' && ' gas petrol fuel charging police fire bus subway metro train railway rail power station '.includes(' ' + words[words.length - 2] + ' ')) return;
     return { kind, suffix, name: stem + romanize(suffix) };
   }
 }
@@ -91,7 +111,7 @@ export function toRow([name, x, z, kind, id, walk], sources, areas) {
   // natural monuments in the same rendering layer have separate titles.
   const modeled = ['semas', 'busStops', 'kfs', 'townProps', 'villageGates'].includes(sources[kind]);
   const detail = [labels[kind]];
-  if (Number.isSafeInteger(id) && id >= 0 && areas != null && Object.hasOwn(areas, id)) {
+  if (Number.isSafeInteger(id) && id >= 0 && areas != null && Object.prototype.hasOwnProperty.call(areas, id)) {
     const area = areas[id];
     if (typeof area === 'string' && area.length <= 60 && !/[<>\p{Cc}\p{Cf}]/u.test(area) && area.trim()) {
       detail.push(area.trim());
