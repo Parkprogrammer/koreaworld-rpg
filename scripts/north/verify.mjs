@@ -5619,9 +5619,14 @@ for(const p of heritage) {
   const a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
   const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
   const name='KP Pegaebong ski centre';
+  const top='KP Pegaebong upper porches',people='KP Pegaebong downhill';
   const run=local.prime(x,z,collider);
   await local.prime(0,0,collider);await run;
-  assert.ok(!scene.getObjectByName(name));
+  for(const key of [name,top,people])assert.ok(!scene.getObjectByName(key));
+  const [xu,zu]=at(-797,0);
+  const upper=local.prime(xu,zu,collider);
+  await local.prime(0,0,collider);await upper;
+  for(const key of [name,top,people])assert.ok(!scene.getObjectByName(key));
   const saved=displayHour,env=game.env,weather=game.weather;
   try{
     for(const offset of [0,-802.47]){
@@ -5631,7 +5636,9 @@ for(const p of heritage) {
       game.env=undefined;game.weather={mode:'clear',snowLine:()=>946};
       await local.prime(px,pz,collider);
       const hall=scene.getObjectByName(name),chairs=scene.getObjectByName('KP Pegaebong double chairs');
-      assert.ok(hall&&chairs);
+      const slope=scene.getObjectByName(people);
+      assert.ok(hall&&chairs&&slope);
+      assert.equal(!!scene.getObjectByName(top),offset<0);
       assert.ok(Math.abs(local.railPlatform(...at(0,-4.48))-1398.261)<.01);
       assert.ok(Math.abs(local.railPlatform(...at(-797,4.48))-1602.306)<.01);
       assert.equal(local.railPlatform(...at(-400,-3)),undefined);
@@ -5640,6 +5647,8 @@ for(const p of heritage) {
       function update(k){
         local.update(p,new Map(),collider,()=>({k}));
         local.vehicles.frame(t+=223,p);
+        assert.equal(slope.visible,g.drawRange.count===g.index.count);
+        assert.equal(slope.count>0,slope.visible);
         return g.drawRange.count;
       }
       const empty=update('summer'),active=update('bare');
@@ -5658,6 +5667,7 @@ for(const p of heritage) {
       displayHour=12;game.weather.snowLine=()=>1724;
       assert.equal(update('bare'),empty);
       await local.prime(0,0,collider);
+      assert.ok(!slope.parent&&!scene.getObjectByName(top));
       assert.ok(!hall.parent&&!chairs.parent&&!scene.getObjectByName(name));
       assert.equal(local.railPlatform(...at(0,-4.48)),undefined);
       assert.equal(local.railPlatform(...at(-797,4.48)),undefined);

@@ -1305,6 +1305,12 @@ Search for **Pegaebong Ski Centre, Samjiyon** to start on the path between the s
 
 The double chairlift runs from 8 am until 5 pm on the game clock in snowy winter conditions. Rain and storms stop it. A fixed sky changes the lamps while the station clock and service keep simulation time. The schedule and uses of the buildings are estimates. [Maps and photographs](NORTH_PHOTOS.md#pegaebong-ski)
 
+#### 정상 산장과 활강 / Upper lodges and downhill skiing
+
+산 위 승강장에서 초록색 박공지붕을 찾으면 하얀 처마 아래 지붕창이 보인다. 반대편 능선의 작은 집들 사이로 돌아가면 두 번째 층계가 옆집 담을 피해 꺾인다. 겨울에는 삭도 옆의 두 길로 스키를 타고 내려오는 사람들을 볼 수 있다. 동작 줄이기를 켜면 그 자리에서 멈춘다. 플레이어의 이동 방식과 주민 통계에는 변화가 없다.
+
+From the upper station look for the roof light on the green gable. The steps across the saddle turn away from the neighbouring wall. Watch the downhill run beside the lift in winter. Reduced motion holds each skier in place. [사진과 추정 범위 / Photographs and estimates](NORTH_PHOTOS.md#pegaebong-upper)
+
 ### 라진 어촌길 / Rajin Fishing Village Lane
 
 **라진 어촌길**을 검색하면 바다에서 언덕으로 올라가는 길가에 선다. 양쪽으로 흰 벽에 푸른 창틀을 댄 단층집이 늘어서 있다. 처마 끝에는 암키와와 수키와가 번갈아 보이고, 큰 지붕 끝에 낮은 부엌채가 붙어 있다. 현관 계단은 땅의 기울기에 맞춰 두 단에서 여섯 단까지 이어진다.

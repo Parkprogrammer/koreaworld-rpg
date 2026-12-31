@@ -106,6 +106,7 @@ const songoWalls=new URL('./north-songo-block.js',import.meta.url).href;
 const jongjuWalls=new URL('./north-jongju-block.js',import.meta.url).href;
 const restaurantRowWalls=new URL('./north-changgwang-block.js',import.meta.url).href;
 const phungdokWalls=new URL('./north-phungdok-block.js',import.meta.url).href;
+const pegaeUpper=new URL('./north-pegae-summit.js',import.meta.url).href;
 const pegaeShop=new URL('./north-pegae-block.js',import.meta.url).href;
 const shoreHomes=new URL('./north-rajin-homes.js',import.meta.url).href;
 const samjiyonHomes=new URL('./north-samjiyon.js',import.meta.url).href;
@@ -1957,6 +1958,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const jongjuYard=streetDisplays([jongju],'north-jongju-yard.js',269,64);
   const restaurantRowYard=streetDisplays([restaurantRow],'north-changgwang-yard.js',328,52);
   const phungdokYard=streetDisplays([phungdok],'north-phungdok-yard.js',485,63);
+  const pegaeCrest=streetDisplays([{x:116451,z:-470125,base:pegae}],'north-pegae-crest.js',276,58);
+  const pegaeSlope=streetDisplays([pegaeHill],'north-pegae-descent.js',614,69);
   const pegaeLift=streetDisplays([pegaeHill],'north-pegae-yard.js',614,69);
   const rimhanYards=streetDisplays([rimhanLane],'north-rimhan-courts.js',226,36);
   const bookWalk=streetDisplays([taebong],'north-reading-walk.js',180,22);
@@ -2241,6 +2244,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     tongchonYard.current?.frame(now,pos,light);
     songoYard.current?.frame(now,pos,light);
     jongjuYard.current?.frame(now,pos,light);
+    pegaeSlope.current?.frame(now,pos);
     pegaeLift.current?.frame(now,pos,light);
     plaza?.frame?.(now,pos,light);
     gliders?.frame?.(now,pos);
@@ -2353,6 +2357,10 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(atRow)work.push(atRow);
     const newCourts=phungdokYard.refresh(x,z,collider);
     if(newCourts)work.push(newCourts);
+    const upper=pegaeCrest.refresh(x,z,collider);
+    if(upper)work.push(upper);
+    const downhill=pegaeSlope.refresh(x,z,collider);
+    if(downhill)work.push(downhill);
     const hill=pegaeLift.refresh(x,z,collider);
     if(hill)work.push(hill);
     const yards=rimhanYards.refresh(x,z,collider);
@@ -2607,6 +2615,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       jongjuYard.release();
       restaurantRowYard.release();
       phungdokYard.release();
+      pegaeCrest.release();
+      pegaeSlope.release();
       pegaeLift.release();
       rimhanYards.release();
       bookWalk.release();
@@ -2679,7 +2689,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
         ||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current
         ||portHomes.current||tileAlley.current||grazing.current||diners.current
         ||jade.current||chongjinYard.current||oxLane.current
-        ||pegaeLift.current||plaza?.frame||gliders?.frame||rollers?.frame
+        ||pegaeSlope.current||pegaeLift.current||plaza?.frame||gliders?.frame||rollers?.frame
         ||brook.current||pens.current||potatoField.current ? fleet : vehicles;
     },
     ...(!scene && {registerTread,releaseTreads}),
@@ -2722,6 +2732,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if(tx===-313&&tz===-471)return jongjuWalls;
       if(tx===-219&&tz===-321)return restaurantRowWalls;
       if(tx===-191&&tz===-400)return phungdokWalls;
+      if(tx===232&&tz===-941)return pegaeUpper;
       if(tx===234&&tz===-941)return pegaeShop;
       if(shopCells.has(tx*65536+tz))return shops;
       if(tx===-243 && tz===-452)return sinanjuHomes;
@@ -2829,6 +2840,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       jongjuYard.current?.watch(treeSeason,light,pos);
       restaurantRowYard.current?.watch(treeSeason,light,pos);
       phungdokYard.current?.watch(treeSeason,light,pos);
+      pegaeSlope.current?.watch(treeSeason,light);
       pegaeLift.current?.watch(treeSeason,light,pos);
       rimhanYards.current?.watch(treeSeason);
       bookWalk.current?.watch(treeSeason);

@@ -1689,8 +1689,48 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-pegae-tube.js']);
   } else if (f === 'public/app-ext/north-pegae-lift.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-lift-path.js', './north-pegae-chair.js', './north-pegae-coats.js', './north-pegae-route.js']);
+  } else if (f === 'public/app-ext/north-pegae-parcels.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-pegae-chalet.js') {
+    assert.deepEqual(imps, ['./north-pegae-roof.js']);
+  } else if (f === 'public/app-ext/north-pegae-lodge.js') {
+    assert.deepEqual(imps, ['./north-pegae-roof.js']);
+  } else if (f === 'public/app-ext/north-pegae-summit.js') {
+    assert.deepEqual(imps, ['./north-homes.js', './north-rajin-masonry.js', './north-pegae-parcels.js', './north-pegae-chalet.js', './north-pegae-lodge.js']);
+  } else if (f === 'public/app-ext/north-pegae-crest.js') {
+    assert.deepEqual(imps, ['./north-pegae-grove.js', './north-pegae-stone.js', './north-display-kit.js', './north-park-kit.js', './north-pegae-parcels.js', './north-pegae-chalet.js', './north-pegae-lodge.js', './north-pegae-porch.js']);
+  } else if (f === 'public/app-ext/north-pegae-porch.js') {
+    assert.deepEqual(imps, ['./north-pegae-turn.js', './north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-pegae-turn.js') {
+    assert.deepEqual(imps, ['./north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-pegae-stone.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-pegae-grove.js') {
+    assert.deepEqual(imps, ['./north-pegae-pines.js', './north-pegae-street.js', './north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-pegae-lattice.js') {
+    assert.deepEqual(imps, ['./north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-pegae-slalom.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-pegae-joints.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-pegae-binding.js') {
+    assert.deepEqual(imps, ['./north-pegae-board.js', './north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-pegae-panels.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-pegae-racer.js') {
+    assert.deepEqual(imps, ['./north-pegae-snow.js', './north-display-kit.js', './north-pegae-joints.js', './north-pegae-panels.js', './north-pegae-binding.js']);
+  } else if (f === 'public/app-ext/north-pegae-board.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-pegae-outfit.js') {
+    assert.deepEqual(imps, ['./north-pegae-snow.js', './north-pegae-racer.js']);
+  } else if (f === 'public/app-ext/north-pegae-field.js') {
+    assert.deepEqual(imps, ['./north-pegae-board.js', './north-pegae-outfit.js']);
+  } else if (f === 'public/app-ext/north-pegae-descent.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-pegae-route.js', './north-pegae-slalom.js', './north-pegae-field.js']);
+  } else if (f === 'public/app-ext/north-pegae-snow.js') {
+    assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-pegae-wire.js') {
-    assert.deepEqual(imps, ['./north-pegae-tube.js', './north-pegae-route.js']);
+    assert.deepEqual(imps, ['./north-pegae-lattice.js', './north-pegae-tube.js', './north-pegae-route.js']);
   } else if (f === 'public/app-ext/north-pegae-deck.js') {
     assert.deepEqual(imps, ['./north-pegae-steps.js', './north-pegae-route.js', './north-pegae-tube.js']);
   } else if (f === 'public/app-ext/north-pegae-roof.js') {

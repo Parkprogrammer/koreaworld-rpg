@@ -17,7 +17,7 @@ const trees=[
 
 // New plantings on the cleared strip. The trees outside the yard
 // are the regional forest, so only the path-side firs go in this mesh.
-function fir(k,H,id){
+export function fir(k,H,id){
   const dye=needles[id%3],r=.055+H*.012;
   shaft(k,[0,-.236,0],[0,H*.92,0],r,0x543d2d,6,.04);
   for(let row=0;row<7;row++){

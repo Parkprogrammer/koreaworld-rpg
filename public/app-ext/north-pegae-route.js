@@ -14,3 +14,10 @@ export const way={radius:1.916,speed:2.14,count:46,stops:[
 
 // Boarding floors are raised above the terrain at each wheel.
 export const decks=[[0,0,.255,1],[-802.47,0,204.3,-1]];
+
+export function operating(season,hour,lat,y){
+  const now=Date.now(),weather=globalThis.__game?.weather;
+  const bare=(typeof season==='function'?season(now,lat,y):season)?.k==='bare';
+  const snow=bare&&(weather?.snowLine?.(now,lat,128.307)??9999)+94<=1397;
+  return snow&&hour>=8&&hour<17&&weather?.mode!=='storm'&&weather?.mode!=='rain';
+}
