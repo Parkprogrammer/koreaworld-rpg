@@ -130,6 +130,26 @@ for (const g of ['phone', 'sleeve', 'breathe', 'watch', 'scratch', 'stretch', 'l
 // 4. an umbrella folds and opens, and someone knocked down lets go of everything
 { const c = umbrella(.2, { coverPhase: .9 }), r = live(c, .5), u = r.acts.needs().find(x => x.name === 'umbrella'); assert.ok(u.fold > .4 && u.fold < 1 && r.acts.playing('umbrella_fold')); c.coverPhase = -.1; r.run(1); assert.ok(r.acts.playing('umbrella') && !r.acts.needs()[0].fold); c.kdT = 4; assert.equal(r.run(1), ''); assert.ok(r.acts.playing('knocked_down')); }
 
+// Let the arm settle, but remove the thing the instant it leaves the
+// hand. The next frame may put it on the ground or give it back.
+{
+  const c = umbrella(.2), a = createActor(), h = createHabits(a);
+  const tick = () => { h.step(c, .05); a.step(.05); return a.needs().map(n => n.name); };
+  for (let i = 0; i < 8; i++) assert.deepEqual(tick(), ['umbrella']);
+  const pole = c.soloCanopy;
+  c.soloCanopy = null;
+  assert.deepEqual(tick(), [], 'the released canopy no longer belongs to the hand');
+  assert.ok(a.active().some(x => x.ending && x.name === 'umbrella'), 'the arm can finish lowering');
+  c.soloCanopy = pole;
+  assert.deepEqual(tick(), ['umbrella'], 'a second shower does not draw two canopies');
+  c.soloCanopy = null;
+  c.strl = true;
+  for (let i = 0; i < 8; i++) assert.deepEqual(tick(), ['stroller']);
+  Object.assign(c, seat);
+  assert.deepEqual(tick(), []);
+  assert.equal(h.parked.filter(([n]) => n === 'stroller').length, 1);
+}
+
 // 5. seated: things stand beside the seat, and a skirt keeps its knees together
 { const r = live(citizen({ ...seat, strl: true, sbg: 1, carry: office, xl: 1 }), 1, { skirt: true }); assert.deepEqual(r.h.parked.map(x => x[0]), ['stroller', 'handbag', 'grocery-bag']); assert.ok(!r.acts.playing('cross_leg')); assert.ok(live(citizen({ ...seat, xl: 1 })).acts.playing('cross_leg')); }
 for (let seed = 1; seed < 400; seed++) assert.notEqual(pickClip(0, citizen(seat), { seed: seed * 7919, slot: seed, skirt: true }), 'sitChin'); assert.equal(pickClip(0, citizen({ ...seat, sph: true }), { seed: 5, skirt: 'short' }), 'sit');
@@ -394,6 +414,9 @@ for (const bag of [0, 1]) {
   body.row = -1;
   c.carry = c.soloCanopy = null;
   body.distance = 8;
+  frame();
+  assert.ok(!held.includes('umbrella'), 'no canopy on a lowering arm in the far batch');
+  assert.equal(c._held & DRAWN.umbrella, 0);
   for (let i = 0; i < 20; i++) frame();
   assert.deepEqual(held, []);
   c._bt = 'hello';
