@@ -589,7 +589,7 @@ if(uSnowAge<0.){
   if(isWalk>.5 && uSweep[1].z+uSweep[3].z+uSweep[5].z>0.){
     for(int i=0;i<3;i++){
       vec4 path=uSweep[2*i], passData=uSweep[2*i+1];
-      vec2 delta=vR01W.xz-path.xy;
+      vec2 delta=vR01L.xz-(path.xy-uR01O.xz);
       float along=dot(delta,path.zw), across=abs(dot(delta,vec2(path.w,-path.z)));
       if(passData.z>0. && along>=0. && along<=passData.z && abs(vR01W.y-passData.w)<1.5){
         float edge=across+.09*(crumb-.5)+.06*(lump-.5);
