@@ -852,6 +852,10 @@ Some low houses have [tall flues and TV aerials](NORTH_PHOTOS.md#stovepipes). Lo
 
 A house about 7 m east and 26 m south of the Sariwon pin has [a white ridge with raised ends](NORTH_PHOTOS.md#pale-hips). Four pale seams run down to the corners.
 
+안주시 지도 핀에서 동쪽 10m, 남쪽 25m쯤에 있는 낮은 집 옆에 [높이가 다른 옹기 두 개](NORTH_PHOTOS.md#earthen-jars)가 보인다. 한쪽은 짚으로 덮었다.
+
+Look along the end wall of the low house about 10 m east and 25 m south of the Anju pin. One of the [two storage jars](NORTH_PHOTOS.md#earthen-jars) has a straw cover.
+
 북한 건물을 그리는 모듈은 해당 구역의 건물을 처음 그릴 때 불러온다. 한 지붕의 용마루와 처마 높이는 근경과 중경에서 같다. 마당이 파인 집은 실제 외곽선을 따라 지붕을 나눈다. 경사진 지붕은 충돌면도 경사를 적용한다. 지표 고도는 기본 40 m 격자에 맞췄고 주요 지역에는 더 조밀한 격자를 쓴다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 추정이다.
 
 The building module loads with the first KP building job. Ridge and eave heights match across near and middle distance. Roof planes follow re-entrant corners around courtyards. The collision surface follows the roof slope. Elevation uses a 40 m base grid and a finer grid in selected areas. Railings, eaves, stone steps, bridge members and lighting are estimates.
@@ -1320,6 +1324,16 @@ The double chairlift runs from 8 am until 5 pm on the game clock in snowy winter
 산 위 승강장에서 초록색 박공지붕을 찾으면 하얀 처마 아래 지붕창이 보인다. 반대편 능선의 작은 집들 사이로 돌아가면 두 번째 층계가 옆집 담을 피해 꺾인다. 겨울에는 삭도 옆의 두 길로 스키를 타고 내려오는 사람들을 볼 수 있다. 동작 줄이기를 켜면 그 자리에서 멈춘다. 플레이어의 이동 방식과 주민 통계에는 변화가 없다.
 
 From the upper station look for the roof light on the green gable. The steps across the saddle turn away from the neighbouring wall. Watch the downhill run beside the lift in winter. Reduced motion holds each skier in place. [사진과 추정 범위 / Photographs and estimates](NORTH_PHOTOS.md#pegaebong-upper)
+
+### 덕천 사슴골분교 (위치 추정) / Sasumgol Branch School, Tokchon (approximate location)
+
+**덕천 사슴골분교 (위치 추정)**를 검색하면 금성호 근처 개울가에 도착한다. 노란 난간 사이로 나무다리를 건너 돌계단을 오르면 운동장이다. 분교 현판 옆에는 줄을 당겨 울리는 종이 달려 있다. 철봉 반대편에는 벤치가 있고 그 뒤로 산길이 이어진다.
+
+비나 눈이 내리지 않는 봄부터 가을 사이에는 오전 8시부터 오후 4시 30분까지 학생 둘이 공을 주고받는다. 동작 줄이기를 켜면 한 명이 공을 든 자세로 멈춘다. 학교의 정확한 위치와 놀이 시간은 추정했다. [자료와 추정한 범위](NORTH_PHOTOS.md#sasumgol)
+
+Search for **Sasumgol Branch School, Tokchon (approximate location)**. Cross the timber bridge with yellow rails by Lake Kumsong and climb the six steps to the playground. Look for the bell beside the school sign, then take the footpath behind the bench opposite the climbing bars.
+
+Two pupils play catch from 8 am to 4.30 pm in dry weather from spring through autumn. With reduced motion, one stands holding the ball. The site and hours are estimates. [Sources and estimates](NORTH_PHOTOS.md#sasumgol)
 
 ### 라진 어촌길 / Rajin Fishing Village Lane
 

@@ -1,3 +1,4 @@
+import { busyRoad, sweptAt, ploughPaths } from './road-snow.js';
 import { firstAtlas } from './first-atlas.js';
 import { restCanvas } from '../public/lib/canvas-rest.js';
 import { tileFiles, retrySources, waitForMap, trimLandHints } from './tile-files.js';
@@ -949,7 +950,7 @@ windowRates.value = WINDOW_LIGHT_RATES.noon;
 const sea = globalThis.__koopSea ||= { tSea: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, uSea: { value: new Float32Array(24) } };
 // The year of the rice paddies outside Seoul, filled by public/countryside/paddy. All zero: farmland is drawn as before.
 const paddy = globalThis.__koopPaddy ||= { uPad: { value: new Float32Array(8) }, uPadMap: { value: new Uint32Array(72) }, uPadLook: { value: new Uint32Array(56) } };
-const _px = { ...street, ...sea, ...paddy, tLots: { value: lotGrid }, tWall: { value: wallMap }, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uSnowAge: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
+const _px = { ...street, ...sea, ...paddy, tLots: { value: lotGrid }, tWall: { value: wallMap }, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uSweep: { value: new Float32Array(24) }, uSnowAge: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
 // uR01O: 8192 m grid anchor near the camera. Fine world-space detail (wall, roof, road, terrain, ground, shop) reads world position minus this
 // (vR01L, v*L in wvV, vGdW) with an exact anchor phase (r03 in data/streamer-shaders.json), so float precision holds 300 km from the Seoul origin.
 const cl01 = v => (v > 0 ? (v < 1 ? v : 1) : 0);
@@ -1205,6 +1206,11 @@ const rbLend = n => { for (let i = rbFree.length - 1; i >= 0; i--) if (rbFree[i]
 const rbGrow = (T, used) => { const N = new Uint32Array(T.length * 2); N.set(T.subarray(0, used)); T.buffer.transfer?.(0); return N; };
 const rbBack = T => { if (!T.length) return; if (rbFree.length < 4) rbFree.push(T); else { let k = 0; for (let i = 1; i < 4; i++) if (rbFree[i].length < rbFree[k].length) k = i; if (rbFree[k].length < T.length) { rbFree[k].buffer.transfer?.(0); rbFree[k] = T; } else T.buffer.transfer?.(0); } };
 export class ChunkCollider {
+  clearedAt(pos) {
+    const profile = {};
+    return this.kindAt(pos.x, pos.z, true, pos.y, profile) === 1 && (profile.busy || sweptAt(pos));
+  }
+
   constructor() {
     this.quads = quadsOf; this.byChunk = new Map(); this._n = new Map();
     this._overhang = new Map(); this._cells = new Map();
@@ -1539,6 +1545,7 @@ export class ChunkCollider {
           // make the painted divider ambiguous at this sample.
           if (paint && d?.[s[i]/3] >= 10) {
             const code = d[s[i]/3];
+            if (busyRoad(code)) paint.busy = true;
             paint.code = !paint.code || paint.code === code ? code : -1;
           }
           k=1;
@@ -2096,6 +2103,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (vh === 'rd') s.vertexShader = pFrag(s.vertexShader, [['common', SH.misc.gl[4]], ['worldpos_vertex', SH.misc.gl[5]]]);
     s.fragmentShader = pFrag(s.fragmentShader, SH?.[fk]); if (t4) t45Uv(s);
     if (mk === 'road') {
+      s.uniforms.uPlough = ploughPaths;
       s.uniforms.uMetroOpening={value:metroOpening};
       s.fragmentShader=pFrag(s.fragmentShader,[['common','uniform vec4 uMetroOpening[2];'],
         ['color_fragment', `if(uMetroOpening[1].x>0.) {
@@ -3494,6 +3502,32 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const deckHeightAt = createDeckSampler(loaded, () => totCmt);
   const p95 = () => { const n = Mn(P[9], 1024); return n ? +Array.from(cMsRing.subarray(0, n)).sort((a, b) => a - b)[Mn(n - 1, Mf(.95 * n))].toFixed(2) : 0; };
 
+  let snowCrew, crewFactory, loadingCrew = false;
+  function updateSnowCrew(dt, pos, weather, lights) {
+    if (!(weather.lying >= .22)) {
+      snowCrew?.dispose();
+      snowCrew = null;
+      return;
+    }
+    // A late import only installs the factory. Check the weather again before attaching.
+    if (!crewFactory && !loadingCrew) {
+      loadingCrew = true;
+      Promise.all([
+        import('./snow-crew.js'),
+        import(/* @vite-ignore */ new URL('people/snow-worker.js', document.baseURI).href)
+      ]).then(([m, people]) => {
+        crewFactory = () => m.createCrew(scene, { collider, roadSegsAround, entrancesNear, blocksEntrance, snowPaths: _px.uSweep.value }, people.snowWorker);
+      }).catch(e => {
+        console.warn(e);
+        setTimeout(() => loadingCrew = false, 30000);
+      });
+    }
+    if (crewFactory) {
+      snowCrew ??= crewFactory();
+      snowCrew.update(dt, pos, weather, lights);
+    }
+  }
+
   return {
     // A replacement may own the ground too. Keep the same projected outlines
     // when the near model streams out, without clearing the whole load radius.
@@ -3607,6 +3641,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (p?.fogNear != null) u.uFogNear.value = p.fogNear;
       if (p?.fogFar != null) u.uFogFar.value = p.fogFar;
     },
+    snowPaths: _px.uSweep.value, updateSnowCrew,
     setWeatherPbr, ensurePbrTextures: () => Promise.race([Promise.all([pbrP, tGlbP]), new Promise(r => setTimeout(r, 25000))]).then(() => pbrTexs) /* late pictures and trees take their place by themselves */, getPbrTextures: () => pbrTexs,
     // Called when the start button is up. A fast line brings the full ground pictures at once, a slow one after the city around the player.
     sharpenGround(renderer) {
