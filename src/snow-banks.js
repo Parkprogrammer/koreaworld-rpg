@@ -36,7 +36,7 @@ export function snowBanks(scene) {
   snow.frustumCulled = false;
   snow.receiveShadow = true;
   snow.instanceMatrix.setUsage(T.DynamicDrawUsage);
-  const o = new T.Object3D(), tint = new T.Color();
+  const matrix = new T.Matrix4(), tint = new T.Color();
   let count = 0;
   scene.add(snow);
 
@@ -47,27 +47,47 @@ export function snowBanks(scene) {
     function mound(along, across, y, w, h, d, angle, light) {
       const j = Math.max(0, Math.min(9, Math.floor(along)));
       const floor = T.MathUtils.lerp(heights[j], heights[j + 1], along - j);
-      o.position.set(x + (along - 5) * u + across * v, floor + y, z + (along - 5) * v - across * u);
-      o.rotation.set(0, yaw + angle, 0);
-      o.scale.set(w, h, d);
-      o.updateMatrix();
-      snow.setMatrixAt(count, o.matrix);
+      // Only yaw changes. Compose the three scaled axes directly for this batch.
+      const c = Math.cos(yaw + angle), s = Math.sin(yaw + angle);
+      matrix.set(
+        w * c, 0, d * s, x + (along - 5) * u + across * v,
+        0, h, 0, floor + y,
+        -w * s, 0, d * c, z + (along - 5) * v - across * u,
+        0, 0, 0, 1
+      );
+      snow.setMatrixAt(count, matrix);
       snow.setColorAt(count++, tint.setRGB(.82 * light, .89 * light, .97 * light));
     }
 
-    for (const b of path.banks ??= deposits(path)) {
-      const along = path.reverse ? 10 - b.along : b.along;
-      const across = path.reverse ? -b.across : b.across;
-      const filled = T.MathUtils.smoothstep(front - along, -.03, .36);
-      const amount = path.repeat ? 1 : filled;
-      if (!amount) continue;
-      const h = depth * amount * (.033 + .116 * b.lump);
-      mound(along, across, -.01, .105 + .084 * b.lump, h, .155 + .16 * b.skew,
-        bankYaw + b.skew - .5, .71 + .29 * b.lump);
-      // The outer slope crumbles into smaller pieces on either side of the crest.
-      const radius = .022 + .065 * b.scatter;
-      mound(along + (path.reverse ? -.075 : .075) * b.skew, across + (b.scatter > .42 ? .15 : -.06) * Math.sign(across),
-        -.006, radius, radius * amount * depth * .78, radius * 1.2, bankYaw + b.skew * 4, .8 + .15 * b.skew);
+    // A finished bank stays fixed even as the worker turns. Copy its packed
+    // instances since the number of moving clumps before it can still change.
+    const start = count;
+    if (path.settled && Math.abs(path.settled.cover - cover) < .01) {
+      snow.instanceMatrix.array.set(path.settled.matrices, count * 16);
+      snow.instanceColor.array.set(path.settled.colours, count * 3);
+      count += path.settled.colours.length / 3;
+    } else {
+      for (const b of path.banks ??= deposits(path)) {
+        const along = path.reverse ? 10 - b.along : b.along;
+        const across = path.reverse ? -b.across : b.across;
+        const filled = T.MathUtils.smoothstep(front - along, -.03, .36);
+        const amount = path.repeat ? 1 : filled;
+        if (!amount) continue;
+        const h = depth * amount * (.033 + .116 * b.lump);
+        mound(along, across, -.01, .105 + .084 * b.lump, h, .155 + .16 * b.skew,
+          bankYaw + b.skew - .5, .71 + .29 * b.lump);
+        // The outer slope crumbles into smaller pieces on either side of the crest.
+        const radius = .022 + .065 * b.scatter;
+        mound(along + (path.reverse ? -.075 : .075) * b.skew, across + (b.scatter > .42 ? .15 : -.06) * Math.sign(across),
+          -.006, radius, radius * amount * depth * .78, radius * 1.2, bankYaw + b.skew * 4, .8 + .15 * b.skew);
+      }
+      if (path.repeat) {
+        path.settled = {
+          cover,
+          matrices: snow.instanceMatrix.array.slice(start * 16, count * 16),
+          colours: snow.instanceColor.array.slice(start * 3, count * 3)
+        };
+      }
     }
 
     // Loose snow rolls out from the centre, curls around each tip, then

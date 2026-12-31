@@ -88,31 +88,6 @@ const sky = new Sky(); sky.scale.setScalar(5e4); sky.rotation.y = .4; sky.render
 const su = sky.material.uniforms, sunDir = V3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(195));
 su.turbidity.value = 3.8; su.rayleigh.value = 1.35; su.mieCoefficient.value = .004; su.mieDirectionalG.value = .8; su.sunPosition.value.copy(sunDir);
 scene.fog = new THREE.Fog(0xb7c7d6, 950, 11500);
-let snowCrew, crewFactory, loadingCrew = false;
-function updateSnowCrew(dt) {
-  if (!(weather.lying >= .22)) {
-    snowCrew?.dispose();
-    snowCrew = null;
-    return;
-  }
-  // A late import only installs the factory. Check the weather again before attaching.
-  if (!crewFactory && !loadingCrew) {
-    loadingCrew = true;
-    Promise.all([
-      import('./snow-crew.js'),
-      import(/* @vite-ignore */ new URL('people/snow-worker.js', D.baseURI).href)
-    ]).then(([m, people]) => {
-      crewFactory = (scene, streamer) => m.createCrew(scene, streamer, people.snowWorker);
-    }).catch(e => {
-      console.warn(e);
-      setTimeout(() => loadingCrew = false, 30000);
-    });
-  }
-  if (crewFactory) {
-    snowCrew ??= crewFactory(scene, streamer);
-    snowCrew.update(dt, P, weather, R.streetlights);
-  }
-}
 let flashB = 0, flashI = -1; // 번개(weather.flash) 전 하늘빛 세기
 const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x5a5444, 1.3), sun = new THREE.DirectionalLight(0xfff3de, 3.2);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -1255,7 +1230,7 @@ function stepWorld(dt, fdt, live, brief) {
   part('streetlights', R.streetlights, dt, P, env.tod); part('busStops', R.busStops, dt, P, env.tod); part('rooftops', R.rooftops, dt, P, env.tod);
   part('mountainDecks', R.mountainDecks, dt, P, env.tod); part('tunnels', R.tunnels, dt, P, env.tod);
   part('subway', subway, dt, P, env.tod); part('weather', weather, dt, P, env.tod); part('interact', R.interact, dt, P, env.tod); part('carjack', R.cj, dt, P, env.tod); st.window?.();
-  piece('snow crew', updateSnowCrew, dt);
+  piece('snow crew', streamer.updateSnowCrew, dt, P, weather, R.streetlights);
   env.setOvercast(Mx(weather.wet || 0, (weather.snow || 0) * .95, weather.cloudO || 0), false, weather.dust || 0, weather.dustY, weather.air);
   { const f = weather.flash || 0; if (hemi.intensity !== flashI) flashB = hemi.intensity; flashI = hemi.intensity = flashB * (1 + 3 * f); } // 번개: 환경이 바꾼 값(flashB)에 곱해 다시 둠 // 비,눈: 흐린 하늘,부드러운 빛. 비 없이 구름만 낀 날도 실황 전운량만큼 (app-ext/weather.js cloudO)
   for (let i = 0; i < streetProps.length; i++) part(propNames[i] ||= 'props ' + i, streetProps[i], dt, P);
