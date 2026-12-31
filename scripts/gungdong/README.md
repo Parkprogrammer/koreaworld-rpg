@@ -1,6 +1,6 @@
 # 대전 궁동 로데오거리 / Gung-dong, Daejeon
 
-충남대 앞 상가 13동의 벽 14면에 점포 전면 34칸을 맞췄다. 카카오맵 로드뷰 2026년 9월 촬영분을 2026년 12월 31일에 확인했다. 각 벽의 `note`에 파노라마 번호, 방향과 관찰한 부분을 적었다. 가게가 바뀐 곳도 게임에 있던 상호와 출입구를 유지한다. 사진에 가려진 부분, 색상값, 층수와 창 간격은 추정이다.
+충남대 앞 상가 13동의 벽 14면에 점포 전면 34칸을 맞췄다. 카카오맵 로드뷰 2026년 9월 촬영분을 2026년 12월 31일에 확인했다. data/streets/cnugung/fronts.json 각 벽의 `note`에 파노라마 번호, 방향과 관찰한 부분을 적었다. 가게가 바뀐 곳도 게임에 있던 상호와 출입구를 유지한다. 사진에 가려진 부분, 색상값, 층수와 창 간격은 추정이다.
 
 The 14 walls use September 2026 Kakao Map Roadview, reviewed on 2026-12-31. Each wall records its panorama and heading. The two faces of the coffee shop share one building. Building footprints, heights, bays, signs and doors follow the game, including where tenants differ. Hidden parts, colour values, floor counts and window spacing are estimates. No street images are distributed.
 
@@ -23,9 +23,9 @@ The 14 walls use September 2026 Kakao Map Roadview, reviewed on 2026-12-31. Each
 ## 재현 / Reproduction
 
 ```sh
-node scripts/regional-streets/build.mjs gungdong
+node scripts/streets/build.mjs
 node scripts/snu-station/fronts.mjs
-node tests/regional-streets.mjs
+node tests/streets.mjs
 node tests/storefronts.mjs
 # With Vite on port 5199
 VIEWS=scripts/gungdong/views.json node scripts/snu-station/look.mjs /tmp/gungdong
