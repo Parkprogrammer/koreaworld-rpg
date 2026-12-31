@@ -128,7 +128,7 @@ export function createBridgeNames({ atlas, line, legendMesh, THREE }, scene) {
 // The planting and furniture timers share the same park footprints. Keep
 // them together, with room beyond the outermost trees for the distant view.
 export function watchSeoulParks(deps, scene) {
-  let visit, sp, ppl;
+  let visit, sp, ppl, campus;
   function leave() {
     visit?.abort();
     sp?.dispose(); ppl?.dispose();
@@ -136,8 +136,18 @@ export function watchSeoulParks(deps, scene) {
   }
   const detach = followNearby(scene, { period: 1, scan(p, below) {
     const distance = below ? Infinity : Math.max(Math.abs(p.x), Math.abs(p.z));
-    if (visit && distance > 30000) leave();
+    const gap = below ? Infinity : Math.max(33120 - p.x, p.x - 35200, 131500 - p.z, p.z - 133800);
+    if (visit && (campus ? gap > 550 : distance > 30000)) leave();
+    if (!visit && gap <= 260) {
+      campus = true;
+      visit = new AbortController();
+      const { signal } = visit;
+      Promise.all([import('./park-planting.js'), import('./kaist-verges.js')]).then(([parks, verges]) => {
+        if (!signal.aborted) ppl = parks.createParkPlanting(deps, scene, signal, verges);
+      }, () => { if (!signal.aborted) leave(); });
+    }
     if (!visit && distance <= 25000) {
+      campus = false;
       visit = new AbortController();
       const { signal } = visit;
       import('./small-parks-seoul.js').then(m => {
@@ -230,7 +240,10 @@ export function createTowerNames(deps, scene, heightAt) {
   let hs = null;
   import('./hero-signs.js').then(m => { if (!dead) hs = m.createHeroSigns(scene, deps.THREE); }, () => {});
   // lit tenant signs on upper floors (floor-signs.js)
-  let fls = null;
+  // The first walk needs the shop under each sign even while the larger
+  // wall-parts import is still fetching museums, caves and other local scenes.
+  let fls = null, shops = null;
+  import('./storefronts.js').then(m => { if (!dead) shops = m.createStorefronts(deps, scene); }, () => {});
   import('./floor-signs.js').then(m => { if (!dead) fls = m.createFloorSigns(deps, scene); }, () => {});
   // recessed windows, shop window bars and tower mullions near the camera (wall-parts.js)
   let fr = null;
@@ -340,7 +353,7 @@ export function createTowerNames(deps, scene, heightAt) {
     a.update(px, pz);
     q = [() => pw?.update(px, pz), () => bb?.update(px, pz), () => rw?.update(px, pz), () => ks?.update(px, pz), () => ex?.update(px, pz), () => rs?.update(px, pz), () => hb?.update(px, pz), () => ss?.update(px, pz), () => lg?.update(px, pz), () => pe?.update(px, pz), () => me?.update(px, pz)];
     if (!raf) raf = nextTurn(step);
-  }, dispose() { dropTurn(raf); q = []; dead = 1; nat?.dispose(); sgt?.dispose(); pzs?.dispose(); prk?.dispose(); cgl?.dispose(); cgs?.dispose(); sbs?.dispose(); rcy?.dispose(); stw?.dispose(); stc?.dispose(); bmp?.dispose(); sfl?.dispose(); a.dispose(); sh?.dispose(); sst?.dispose(); bus?.dispose(); bch?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); rpf?.dispose(); mp?.dispose(); hs?.dispose(); fls?.dispose(); nt?.dispose(); scl?.dispose(); ens?.dispose(); pst?.dispose(); flv?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); fr?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); egt?.dispose(); mal?.dispose(); leaveParks(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bdp?.dispose(); bnb?.dispose(); wst?.dispose(); tst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); stt?.dispose(); vdl?.dispose(); clearInterval(rfTick); rf?.dispose(); scene.userData.trainsApi = null; } };
+  }, dispose() { dropTurn(raf); q = []; dead = 1; nat?.dispose(); sgt?.dispose(); pzs?.dispose(); prk?.dispose(); cgl?.dispose(); cgs?.dispose(); sbs?.dispose(); rcy?.dispose(); stw?.dispose(); stc?.dispose(); bmp?.dispose(); sfl?.dispose(); a.dispose(); sh?.dispose(); sst?.dispose(); bus?.dispose(); bch?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); rpf?.dispose(); mp?.dispose(); hs?.dispose(); fls?.dispose(); shops?.dispose(); nt?.dispose(); scl?.dispose(); ens?.dispose(); pst?.dispose(); flv?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); fr?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); egt?.dispose(); mal?.dispose(); leaveParks(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bdp?.dispose(); bnb?.dispose(); wst?.dispose(); tst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); stt?.dispose(); vdl?.dispose(); clearInterval(rfTick); rf?.dispose(); scene.userData.trainsApi = null; } };
 }
 // is the wall behind a tower name solid at the letters' bottom edge (1.2 m in, at the middle and both ends of the line)?
 export const wallSolid = (coll, cx, cz, nx, nz, d, hw, yb) => [0, -.6, .6].every(f => !!coll.push({ x: cx + nx * (d - 1.2) - nz * hw * f, z: cz + nz * (d - 1.2) + nx * hw * f }, .05, yb));

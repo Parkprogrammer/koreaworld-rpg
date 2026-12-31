@@ -6,6 +6,7 @@ import { piers } from '../../public/journey/islands/piers.js';
 import { edges } from '../../public/journey/islands/network.js';
 
 const labels = {
+  yeoseok: '개도 여석 gaedo yeoseok', dsongdo: '돌산송도 songdo', wolho: '월호도 wolhodo',
   janggo: '장고도 janggodo', gaui: '가의도 gauido', sadong: '울릉도 사동항 ulleungdo sadong',
   jeo: '울릉도 저동항 ulleungdo jeodong', deok: '덕적도 deokjeokdo',
   jangbong: '장봉도 jangbongdo', somae: '소매물도 somaemuldo', dang: '매물도 당금항 maemuldo',
