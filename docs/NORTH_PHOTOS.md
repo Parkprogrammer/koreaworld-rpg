@@ -1217,6 +1217,18 @@ The [building footprint](https://www.openstreetmap.org/way/1024098227) measures 
 
 Copernicus Sentinel-2 L2A, 10 m, 2025-09-21 `S2C_51SYC_20250921_0_L2A` and 2026-09-16 `S2C_51SYC_20260916_0_L2A`.
 
+<a id="chongjin-shelters"></a>
+
+### 청진의 무궤도전차 정류장 / Chongjin trolleybus shelters
+
+[청진의 무궤도전차에서 찍은 사진](https://www.flickr.com/photos/toonsarah/49024720273/)에서 흰 밑동 위의 초록 기둥 세 개와 얇은 지붕, 풍경화 아래 놓인 짐을 살폈다. 왼쪽에는 분홍 꽃이 핀 산을, 오른쪽에는 나무 사이로 물이 흐르는 계곡을 직접 그렸다.
+
+게임에서는 청진에 지붕과 무궤도전차 표시가 있는 승강장 19곳에 이 모습을 적용했다. 사진 속 승강장의 정확한 위치, 다른 정류장의 생김새와 의자 유무는 확인하지 못했다. 보도에 맞춰 처마와 걸상 폭을 조절했다. 청진 다섯 곳, 신의주와 원산, 평양 각 한 곳은 건물과 보도 턱을 피해 게임 안에서 차양과 대기 위치를 0.6~6.2m 옮겼다. 지도 원본의 속성과 운행 정보는 그대로다.
+
+[A photograph through a trolleybus window in Chongjin](https://www.flickr.com/photos/toonsarah/49024720273/) shows three green columns on white feet, a shallow canopy and luggage under two suspended landscapes. The pink hillside and a stream in the woods are new illustrations.
+
+This is a regional interpretation for 19 mapped, covered trolleybus platforms in Chongjin. The precise stop in the photograph, the design of the others and whether each has a seat are unknown. The eaves and seat fit the existing pavement. Five stops in Chongjin and one each in Sinuiju, Wonsan and Pyongyang use small offsets of 0.6 to 6.2 m to clear walls and kerbs. No map tags or services have changed.
+
 <a id="haeju-stops"></a>
 
 ### 해주 정류장 / Haeju shelters
