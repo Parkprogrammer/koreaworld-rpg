@@ -657,7 +657,7 @@ rdPud=max(rdPud*(1.-.62*rdRun),rdRut*wetHere*(1.-rdSn));
 // the water to air boundary and absorbed (Lekner and Dorf 1988, Why some things are darker when wet, Applied Optics 27(7),
 // https://doi.org/10.1364/AO.27.001278). .64 under a film and .52 under standing water are estimates inside the range that
 // model gives for a dark rough surface; .78 left a rained-on lane looking nearly dry from close by.
-diffuseColor.rgb=mix(diffuseColor.rgb*mix(1.,mix(.64,.52,rdPud),rdWet*rdAsp*(1.-.35*uNight)),mix(WSN,mix(vec3(.385,.385,.38),vec3(.357,.305,.257),S(.13,.96,uSnowAge)*S(.19,.8,mac)*rdGrime)*mix(vec3(1.),vec3(.78,.78,.8),uNight),mix(.72,.5,uNight)*rdGrime)*(.94+.12*mac)*rdShade,rdSn);
+diffuseColor.rgb=mix(diffuseColor.rgb*mix(1.,mix(.64,.52,rdPud),rdWet*rdAsp*(1.-.35*uNight)),mix(WSN,mix(vec3(.385,.385,.38)*mix(vec3(1.),vec3(.78,.78,.8),uNight),vec3(.357,.305,.257)*(1.-.22*uNight),S(.13,.96,uSnowAge)*S(.19,.8,mac)*rdGrime*(1.-isWalk)),mix(.72,.5,uNight)*rdGrime)*(.94+.12*mac)*rdShade,rdSn);
 /* rain film */
 if(uTrace>1.5 && pathEdge<.5 && rdFw<.13){
   float grit=trN(r03(stPos,21.,1024.));
