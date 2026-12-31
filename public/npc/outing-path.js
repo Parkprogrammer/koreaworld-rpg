@@ -10,7 +10,7 @@ const vertex = (ch,i) => ({x:ch.p[i],z:ch.p[i+1],y:i===0?ch.y0:i===ch.p.length-2
 
 // Only enter the nearest chain. Never synthesize an edge between nearby
 // ends. The game registers an arrival within 38 m of the public pin.
-function* approach(nets,pos,pin,cs) {
+function* entrance(nets,pos,cs) {
   let best=2, start, limit=1000, segments=500, checked=0;
   search: for (const {tx,tz,chs} of nets) {
     if (Math.abs((tx+.5)*cs-pos.x)>cs/2+140 || Math.abs((tz+.5)*cs-pos.z)>cs/2+140) continue;
@@ -31,26 +31,38 @@ function* approach(nets,pos,pin,cs) {
       }
     }
   }
-  if (!start) return null;
+  return start;
+}
+
+// Search again from the same entrance when a physically blocked branch
+// was the first to reach the pin. A fresh seen set allows paths to rejoin.
+function* approach(nets,start,pin,blocked,budget) {
   const {q,ch,i}=start;
-  const queue=[{ch,i,step:2,path:[q]}, {ch,i:i-2,step:-2,path:[q]}];
+  if (budget.chains<2) return null;
+  budget.chains-=2;
+  const queue=[{ch,i,step:2,path:[]}, {ch,i:i-2,step:-2,path:[]}];
   const seen=[new Set([ch]),new Set([ch])];
   const live=c=>nets.some(n=>n.tx===c.tx && n.tz===c.tz && n.chs.includes(c));
-  let budget=140;
+
   for (const {ch,i,step,path} of queue) {
+    const side=step>0?0:1;
+    if (blocked[side].has(ch)) continue;
     for (let k=i; k>=0 && k<ch.p.length; k+=step) {
-      if (--budget<0) return null;
-      if (budget%32===0) yield;
-      const a=path.at(-1), b=vertex(ch,k), end=snap(pin,a,b);
-      if (dist(pin,end)<36) { path.push(end); return path; }
-      path.push(b);
+      if (--budget.vertices<0) return null;
+      if (budget.vertices%32===0) yield;
+      const a=path.at(-1)?.point ?? q, b=vertex(ch,k), end=snap(pin,a,b);
+      const reached=dist(pin,end)<36;
+      path.push({point:reached?end:b,ch,side});
+      if (reached) return path;
     }
     // Several parallel paths can share the same end. Prefer the one
     // directly ahead over cutting sideways across the seam.
     const links=step>0 ? ch.n1 : ch.n0;
-    const gap=([n,e])=>dist(path.at(-1),vertex(n,e?n.p.length-2:0));
+    const gap=([n,e])=>dist(path.at(-1).point,vertex(n,e?n.p.length-2:0));
     for (const [next,side,cross] of [...links].sort((a,b)=>gap(a)-gap(b))) {
-      if (cross || next.wy || seen[side].has(next) || !live(next) || queue.length>=24) continue;
+      if (!budget.chains) break;
+      if (cross || next.wy || blocked[side].has(next) || seen[side].has(next) || !live(next)) continue;
+      budget.chains--;
       seen[side].add(next);
       queue.push({ch:next,i:side?next.p.length-2:0,step:side?-2:2,path:path.slice()});
     }
@@ -78,26 +90,43 @@ export function outingGuide(sidewalks,coll,coverAt,cs) {
   // No hint until the whole approach checks out. At most eight new points
   // per update even when the player stays still during verification.
   function* verify(pin) {
-    const points=[];
-    let a=prev;
-    if (!clear(a,a.y)) return null;
+    const origin=prev;
+    if (!clear(origin,origin.y)) return null;
     yield;
-    const path=yield* approach(sidewalks.active(Math.floor(a.x/cs),Math.floor(a.z/cs)),a,pin,cs);
-    if (!path) return null;
-    yield;
-    let end=performance.now()+.5;
-    for (const b of path) {
-      for (const q of samples(a,b)) {
-        if (points.length>=300 || !clear(q,a.y)) return null;
-        points.push(q);
-        if (dist(pin,q)<36) return points;
-        a=q;
-        if (points.length%8===0 || points.length%4===0 && performance.now()>=end) {
-          yield;
-          end=performance.now()+.5;
+    const nets=sidewalks.active(Math.floor(origin.x/cs),Math.floor(origin.z/cs));
+    const start=yield* entrance(nets,origin,cs);
+    if (!start) return null;
+    const blocked=[new Set(),new Set()], budget={vertices:140,chains:24};
+    let probes=0;
+    // Share the original search and collision limits across all attempts.
+    // Exclude a failed chain only in the direction that was checked.
+    retry: for (let attempt=0;attempt<3;attempt++) {
+      const path=yield* approach(nets,start,pin,blocked,budget);
+      if (!path) return null;
+      yield;
+      let a=origin, end=performance.now()+.5;
+      const points=[];
+      for (const leg of [{point:start.q},...path]) {
+        const b={...leg.point};
+        for (const q of samples(a,b)) {
+          if (++probes>300) return null;
+          if (!clear(q,a.y)) {
+            if (!leg.ch) return null;
+            blocked[leg.side].add(leg.ch);
+            yield;
+            continue retry;
+          }
+          points.push(q);
+          if (dist(pin,q)<36) return points;
+          a=q;
+          if (points.length%8===0 || points.length%4===0 && performance.now()>=end) {
+            yield;
+            end=performance.now()+.5;
+          }
         }
+        b.end=true;
       }
-      b.end=true;
+      return null;
     }
     return null;
   }
