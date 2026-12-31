@@ -117,6 +117,10 @@ export const AREAS = {
   godeok: { box: [12800, 15900, 700, 2300], ko: '명일, 고덕, 암사', gu: '강동구' },
   macheon: { box: [14300, 15800, 7150, 8500], ko: '거여, 마천', gu: '송파구' },
   geumho: { box: [3350, 4500, 1650, 2900], ko: '금호, 옥수', gu: '성동구' },
+  hyochang: { box: [-2000, -905, 2100, 3005], ko: '효창공원, 숙명여대 뒤', gu: '용산구' },
+  yongmun: { box: [-2000, -955, 3005, 3750], ko: '용문시장, 효창공원앞역', gu: '용산구', old: 1 },
+  huam: { box: [-645, 345, 1250, 2100], ko: '후암동, 동자동', gu: '용산구' },
+  huamsouth: { box: [-100, 345, 2100, 2800], ko: '후암동 남쪽, 용산고', gu: '용산구' },
   // Busan uses the regional tile packs, keyed by centre rather than a Seoul chunk index.
   busanbiff: { box: [180800,181080,273670,273940], ko: '비프광장', gu: '부산광역시', regional: true },
   busangunam: { box: [192220,192780,266526,268000], ko: '해운대 구남로', gu: '부산광역시', regional: true },
