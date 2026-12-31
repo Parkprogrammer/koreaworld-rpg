@@ -93,7 +93,7 @@ export function create(K) {
     if (!paid) { if (valid()) K.say('돈이 모자라요. {n}원이 필요해요', { n: won(price) }); return; }
     K.kept.bag = { k: o.k, kg: o.kg, gift: gift ? 1 : 0, at: Date.now() }; K.kept.deals = (K.kept.deals || 0) + 1; K.save(); cue('card_pay', .45);
     const who = folk.seller(s); folk.busy(who, 'prep', 12); folk.say(who, M.FISH[o.k].steam ? '2층에 올라가면 바로 쪄 드려요!' : '바로 떠 드릴게요. 2층 식당으로 올라가세요!');
-    K.say('{name}을(를) 샀어요. 에스컬레이터로 2층에 올라가 식당에 앉으세요', { name: L(o.name) });
+    K.say('{s} 샀어요', { s: L(o.name) });
   }
 
   // ---- the auction: a guess of the price while a lot is called
