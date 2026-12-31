@@ -132,7 +132,7 @@ export async function createIsland({ THREE, scene, assetUrl, signal, data }) {
   function hear(dt) { const G = g(), c = G?.camera; if (!c) return; const e = c.matrixWorld.elements; ear.setFromMatrixPosition(c.matrixWorld); sound.update(dt, ear, [e[0], e[2]], ride?.inside); }
 
   // ---- the ticket ----
-  const { has, price, buy } = createPass({ g, say, hour, people, signal, fare, storage });
+  const { has, offer, buy } = createPass({ g, say, hour, people, signal, fare, storage });
 
   // ---- riding ----
   let ride = null, told = 0;
@@ -186,26 +186,31 @@ export async function createIsland({ THREE, scene, assetUrl, signal, data }) {
   function go(to, note) { const G = g(), st = G.st, x = X + to[0], z = Z + to[1], y = G.surfaceAt?.(x, z, to[2] ?? Y + 10, 1.5); st.pos.set(x, Number.isFinite(y) ? y : Y + 10, z); st.vy = 0; st.onGround = true; if (note) say(note); }
   function near(x, z, out) {
     const G = g(), st = G?.st; if (!mesh.visible || ride || st.mode !== 'walk' || st.seat) return; const a = x - X, b = z - Z, y = st.pos.y - Y;
-    const ticket = l => (has() ? tr(l) : tr(l) + ' (' + tr('종합이용권 {n}원', { n: price().toLocaleString() }) + ')');
+    const rideOffer = (kind, s, r, near) => {
+      const label = s.shut ? tr('{r} 권능으로 한 번 돌리기', { r }) : s.on ?
+        tr('{r} {n}초 뒤 탑승', { r, n: ceil(s.left / 5) * 5 }) : tr('{r} 타기', { r });
+      return offer(tr, label, valid => board(kind, () => valid() && mesh.visible && near()), s, () => now(kind));
+    };
     for (const [kind, R] of Object.entries(RIDES)) {
       const d = hypot(a - R.at[0], b - R.at[1]); if (d > R.r || y > LIFT[kind] + 1 || y < -1) continue; const s = now(kind);
-      out.push({ kind: 'ride', x: X + R.at[0], z: Z + R.at[1], d: d / 4, r: R.r, icon: '🎢', name: tr(R.name), label: s.shut ? ticket(tr('{r} 권능으로 한 번 돌리기', { r: tr(R.name) })) : s.on ? tr('{r} {n}초 뒤 탑승', { r: tr(R.name), n: ceil(s.left / 5) * 5 }) : ticket(tr('{r} 타기', { r: tr(R.name) })), run: () => board(kind, () => hypot(st.pos.x - X - R.at[0], st.pos.z - Z - R.at[1]) <= R.r && st.pos.y - Y <= LIFT[kind] + 1 && st.pos.y >= Y - 1) });
+      out.push({ kind: 'ride', x: X + R.at[0], z: Z + R.at[1], d: d / 4, r: R.r, icon: '🎢', name: tr(R.name),
+        ...rideOffer(kind, s, tr(R.name), () => hypot(st.pos.x - X - R.at[0], st.pos.z - Z - R.at[1]) <= R.r && st.pos.y - Y <= LIFT[kind] + 1 && st.pos.y >= Y - 1) });
     }
     for (const T of [FLUME, MONO]) {
       const d = hypot(a - T.at[0], b - T.at[1]); if (d > T.r || abs(y - T.at[2]) > 2) continue;
       // the boat or train that people are getting into, or the next one
       const [kind, s] = T.runs.map(k => [k, now(k)]).sort((p, q) => p[1].on - q[1].on || p[1].left - q[1].left)[0], r = tr(T.name);
-      out.push({ kind: 'ride', x: X + T.at[0], z: Z + T.at[1], d: d / 2, r: T.r, icon: T === MONO ? '🚝' : '🎢', name: r, label: s.shut ? ticket(tr('{r} 권능으로 한 번 돌리기', { r })) : s.on ? tr('{r} {n}초 뒤 탑승', { r, n: ceil(s.left / 5) * 5 }) : ticket(tr('{r} 타기', { r })), run: () => board(kind, () => hypot(st.pos.x - X - T.at[0], st.pos.z - Z - T.at[1]) <= T.r && abs(st.pos.y - Y - T.at[2]) <= 2) });
+      out.push({ kind: 'ride', x: X + T.at[0], z: Z + T.at[1], d: d / 2, r: T.r, icon: T === MONO ? '🚝' : '🎢', name: r,
+        ...rideOffer(kind, s, r, () => hypot(st.pos.x - X - T.at[0], st.pos.z - Z - T.at[1]) <= T.r && abs(st.pos.y - Y - T.at[2]) <= 2) });
     }
     const free = () => !signal?.aborted && !st.seat && st.mode === 'walk';
     for (const p of DOORS) {
       const d = hypot(a - p[0], b - p[1]);
-      if (d < 7 && y < 7) out.push({ kind: 'gate', rideGate: true, x: X + p[0], z: Z + p[1], d, r: 7, icon: '🎡', name: tr('롯데월드 어드벤처'), label: ticket('매직아일랜드로 들어가기'), run: async () => {
-        const from = st.tpFrom;
-        const here = () => free() && st.tpFrom === from && st.pos.y - Y < 7 && hypot(st.pos.x - X - p[0], st.pos.z - Z - p[1]) < 7;
+      if (d < 7 && y < 7) out.push({ kind: 'gate', rideGate: true, x: X + p[0], z: Z + p[1], d, r: 7, icon: '🎡', name: tr('롯데월드 어드벤처'), ...offer(tr, tr('매직아일랜드로 들어가기'), async valid => {
+        const here = () => valid() && mesh.visible && free() && st.pos.y - Y < 7 && hypot(st.pos.x - X - p[0], st.pos.z - Z - p[1]) < 7;
         if (!await buy(here) || !here()) return;
         go([...HEAD, Y + 9.6], '실내를 지나 매직아일랜드로 가는 다리에 나왔어요.'); st.yaw = .42; st.camYaw = .42 + PI;
-      } });
+      }) });
     }
     const d = hypot(a - HEAD[0], b - HEAD[1]);
     if (d < 4 && y > 7) out.push({ kind: 'gate', x: X + HEAD[0], z: Z + HEAD[1], d, r: 4, icon: '🚪', name: tr('롯데월드 어드벤처'), label: tr('거리로 나가기'), run: () => {

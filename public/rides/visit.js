@@ -1,5 +1,7 @@
 // Persistent admission is independent of the lifetime of a park mesh.
 // If browser storage is unavailable, keep today's ticket for this game.
+import { visitor } from '../lib/visitor.js';
+
 const passes = new WeakMap();
 const day = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
 
@@ -19,6 +21,7 @@ export function createPass({ g, say, hour, people, signal, storage, fare }) {
     const pass = day(), n = price(), q = await game.ensureQuests?.().catch(() => null);
     if (!valid() || pass !== day()) return false;
     if (has()) return true;
+    if (price() !== n) return false;
     // The no-money privilege requires a working wallet. A missing one
     // must not create a pass or claim that a charge went through.
     const balance = q?.stats?.()?.won;
@@ -32,7 +35,24 @@ export function createPass({ g, say, hour, people, signal, storage, fare }) {
     try { storage.write(pass); } catch {}
     return true;
   }
-  return { has, price, buy };
+  // Keep the displayed amount with the action, including the absence
+  // of a price. A countdown can explain the wait but can never buy a pass.
+  function offer(tr, label, board, state, now) {
+    const same = visitor({ G: g, signal }), trip = game.st.activityTrip, date = day();
+    const waiting = !!state?.on, closed = !!state?.shut;
+    const due = waiting || saved.get(storage) === date ? null : price();
+    const here = () => same() && game.st.activityTrip === trip && date === day();
+    const valid = () => here() && (saved.get(storage) === date || (due !== null && due === price())) &&
+      (!now || !!now().shut === closed);
+    if (due !== null) label += ' (' + tr('종합이용권 {n}원', { n: due.toLocaleString() }) + ')';
+    return { label, run() {
+      if (waiting) {
+        const s = here() && now();
+        if (s?.on) say('운행 중이에요. {n}초 뒤에 탈 수 있어요.', { n: Math.ceil(s.left) });
+      } else if (valid()) return board(valid);
+    } };
+  }
+  return { has, price, buy, offer };
 }
 
 // The walk loop invokes the seat before the next park distance check.
