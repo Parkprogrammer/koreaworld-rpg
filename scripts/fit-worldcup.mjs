@@ -53,7 +53,7 @@ const x = originX-5.6, z = originZ+2.2;
 // Use the outside edge of the generated terrace, preserving the trees outside it.
 const {meta: sites} = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/landmarks-meta.json')));
 const deck = sites.find(site => site.id === 'worldcup').coll.filter(p => p.h === 5);
-assert.equal(deck.length, 24);
+assert.equal(deck.length, 64);
 const outline = deck.map(p => p.pts[1]);
 const c = Math.cos(Math.PI/12), s = Math.sin(Math.PI/12);
 cover.forEach((type, i) => {

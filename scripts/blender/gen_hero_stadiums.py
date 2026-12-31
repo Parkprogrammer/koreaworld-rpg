@@ -85,6 +85,11 @@ def cup_paint(a):
         region.height[:] = .08*t
         region.light(.26+.74*t)
 
+    sign(a.region('north', 512, 388, 192, 60, (4.65, .94)).fill('#263442'), 'N   STAND', 27, 1)
+    sign(a.region('exit', 704, 388, 184, 60, (4.65, .94)).fill('#126250'), 'N   EXIT', 28, 1)
+    sign(a.region('sector', 888, 388, 60, 60, (1.58, 1.58)).fill('#9c2031'), 'N', 46, 0)
+    a.region('band', 948, 388, 38, 60, (6., .65)).fill('#aa2537', .52).light(.23, '#df5553')
+    a.region('safety', 986, 388, 38, 60, (1., 1.)).fill('#edb956', .73).light(.34, '#f6bd46')
     r = a.region('gate', 0, 344, 512, 48, (34, 2.7)).fill('#26333e', .36, .25)
     r.shade(.55+r.Y/3)
     sign(r, 'SEOUL WORLD CUP STADIUM', 28, 4)
@@ -566,14 +571,15 @@ def north_gate(m):
                 m.rod(pt(at(x, z), TERRACE), pt(at(x, z), TERRACE+1), .05, 'steel')
 
     # North entrance, deep shade below the projecting fascia.
-    for x in (-12, 0, 12):
-        m.wall(at(x+6, -115), at(x-6, -115), TERRACE, 9.65, 'glass', shade=.58)
-    for x in np.arange(-17.25, 18, 1.5):
-        m.box(at, x, -115.18, .083, TERRACE, 9.62, .14, 'steel', sides='new', top=False, shade=.55)
-    for y in (6.4, 8.34):
-        m.box(at, 0, -115.25, 36., y, y+.08, .13, 'steel', sides='n', shade=.55)
-    for x in range(-18, 19, 6):
-        m.box(at, x, -117.3, .65, TERRACE, 10.1, .72, 'rib')
+    for s in (-1, 1):
+        x = s*(18+PORTAL)/2
+        m.wall(at(x+6.3, -115), at(x-6.3, -115), TERRACE, 9.65, 'glass', shade=.58)
+        for u in np.linspace(PORTAL+.08, 17.92, 9):
+            m.box(at, s*u, -115.18, .083, TERRACE, 9.62, .14, 'steel', sides='new', top=False, shade=.55)
+        for y in (6.4, 8.34):
+            m.box(at, x, -115.25, 12.6, y, y+.08, .13, 'steel', sides='n', shade=.55)
+        for u in (6, 12, 18):
+            m.box(at, s*u, -117.3, .65, TERRACE, 10.1, .72, 'rib')
     m.box(at, 0, -117, 37, 9.65, 10.26, 7, 'steel', bottom=True, shade=.7)
     m.box(at, 0, -118.8, 35, 10.22, 13.04, .55, 'dark', sides='esw')
     m.wall(at(17.5, -119.075), at(-17.5, -119.075), 10.22, 13.04, 'gate')
@@ -581,20 +587,123 @@ def north_gate(m):
         m.box(at, x, -116.6, 4.9, 9.56, 9.66, .35, 'lamp', sides='', top=False, bottom=True)
 
 
+# Estimated visitor route. The front concourse runs all the way around the pitch.
+PORTAL, LINTEL, FRONT = 5.4, 9.65, 2.55
+NORTH = 46
+GAP = (NORTH, NORTH+1)
+AISLE, LOWER_ROWS = .99, 29
+LOWER_Z, CROSS_Z = -64.36, -70.8
+INNER_Z = CROSS_Z-15*RUN
+LOW_STEP, HIGH_STEP = (FRONT-FIELD)/7, (TERRACE-FRONT)/15
+CUT = (LINTEL-FRONT)/(12.4-FRONT)
+
+
+def split_north(loop):
+    """Insert door jambs in the two edges that meet on the north axis."""
+    p = loop[NORTH]
+    assert abs((p-CUP_C)@CUP_U) < .001
+
+    def jamb(i):
+        q = loop[NORTH+i]
+        return mix(p, q, PORTAL/abs((q-p)@CUP_U))
+    return np.vstack((loop[:NORTH], jamb(-1), p, jamb(1), loop[NORTH+1:]))
+
+
+def passage(m, cut):
+    # Backlit wayfinding, expansion joints, skirting and ceiling beams.
+    end = (split_north(cut)[NORTH]-CUP_C)@CUP_V
+    def slab(a, b, h, material, shade=1., up=True):
+        m.flat([at(-PORTAL, a), at(-PORTAL, b), at(PORTAL, b), at(PORTAL, a)],
+               h, material, shade=shade, up=up)
+    slab(-115, end, 9.42, 'soffit', .49, False)
+    m.wall(at(-PORTAL, end), at(PORTAL, end), 9.03, LINTEL+.04, 'dark')
+    m.wall(at(PORTAL, -115), at(-PORTAL, -115), 9.42, LINTEL, 'dark')
+    for i in range(5):
+        a, b = mix(-115, end, i/5), mix(-115, end, (i+1)/5)
+        z = (a+b)/2
+        k = [.85, .68, .64, .73, .88][i]
+        slab(a, b, TERRACE+.025, 'paving', (.6*k, .6*k, k, k))
+        m.box(at, 0, a+.14, 10.8, 9.04, 9.43, .28, 'rib', sides='ns', top=False, bottom=True, shade=.52)
+        for s in (-1, 1):
+            x = s*PORTAL
+            p, q = (at(x, a), at(x, b)) if s == 1 else (at(x, b), at(x, a))
+            m.wall(p, q, TERRACE, 9.46, 'wall', shade=(.28, .28, .78, .78))
+            x -= s*.07
+            m.box(at, x, z, .16, TERRACE, 5.52, b-a, 'dark', sides='we')
+            m.box(at, x, z, .15, 6.22, 6.87, b-a, 'band', sides='we', bottom=True)
+            m.box(at, x-.06*s, a+.18, .35, TERRACE, 9.18, .36, 'rib', top=False, shade=.66)
+            m.box(at, s*2.85, z, .53, 9.21, 9.45, 4.65, 'dark', top=False)
+            m.box(at, s*2.85, z, .34, 9.18, 9.22, 4.45, 'lamp', sides='', top=False, bottom=True)
+            m.box(at, s*4.74, z, .13, TERRACE+.03, TERRACE+.047, b-a, 'safety', sides='')
+            if i in (0, 2, 4):
+                m.wall(at(s*5.30, z-s*.79), at(s*5.30, z+s*.79), 6.98, 8.56, 'sector')
+    for z in (-113.5, end-.55):
+        m.box(at, 0, z, 4.65, 8.01, 8.95, .21, 'dark', sides='ew', bottom=True)
+        m.wall(at(-2.325, z+.105), at(2.325, z+.105), 8.01, 8.95, 'exit')
+        m.wall(at(2.325, z-.105), at(-2.325, z-.105), 8.01, 8.95, 'north')
+        for x in (-1.96, 1.96):
+            m.rod(pt(at(x, z), 8.94), pt(at(x, z), 9.43), .033, 'steel')
+    slab(end, INNER_Z, TERRACE+.025, 'paving', (.72, .96, .96, .72))
+    for s in (-1, 1):
+        x = s*PORTAL
+        # Close the cut face under the seats right up to the first full row.
+        side = [pt(at(x, end), FRONT), pt(at(x, CROSS_Z), FRONT), pt(at(x, end), LINTEL+.08)]
+        m.face(side[::s], 'wall', shade=.58)
+        # A continuous stringer under the railing, including the landing.
+        for a, b, h, y in [(end, INNER_Z, TERRACE, TERRACE), (INNER_Z, CROSS_Z, TERRACE, FRONT)]:
+            face = [pt(at(x, a), FRONT-.04), pt(at(x, b), FRONT-.04),
+                    pt(at(x, b), y+.25), pt(at(x, a), h+.25)]
+            m.face(face[::s], 'rib', shade=.78)
+            m.rod(pt(at(x, a), h+.25), pt(at(x, b), y+.25), .13, 'steel')
+    # Guard in front of the first row above the entrance.
+    for h in (.44, .91):
+        m.rod(pt(at(-PORTAL, end), LINTEL+h), pt(at(PORTAL, end), LINTEL+h), .047, 'steel')
+    for x in np.linspace(-PORTAL, PORTAL, 9):
+        m.rod(pt(at(x, end), LINTEL-.04), pt(at(x, end), LINTEL+.91), .042, 'steel')
+    # Two flights separated by the cross aisle. No barrier at either turn.
+    for start, y, rise, count in [(LOWER_Z, FIELD, LOW_STEP, 7), (CROSS_Z, FRONT, HIGH_STEP, 15)]:
+        for i in range(count):
+            z, h = start-i*RUN, y+i*rise
+            m.wall(at(-PORTAL, z), at(PORTAL, z), h, h+rise, 'wall', v=(.07, .11), shade=.56)
+            slab(z, z-.063, h+rise, 'safety')
+            slab(z-.063, z-RUN, h+rise, 'paving', (.95, .64, .64, .95))
+        for s in (-1, 1):
+            x = s*(PORTAL-.38)
+            def rail(i, offset):
+                return pt(at(x, start-i*RUN), y+i*rise+offset)
+            for offset in (.56, 1.):
+                m.rod(rail(0, offset), rail(count, offset), .048, 'steel', sides=8)
+                if count == 15:
+                    m.rod(rail(count, offset), pt(at(x, end), TERRACE+offset), .048, 'steel')
+            for j in np.linspace(0, count, 1+math.ceil(count/3)):
+                m.rod(rail(j, 0), rail(j, 1), .044, 'steel')
+            if count == 7:
+                m.face([pt(at(s*PORTAL, start), FIELD), pt(at(s*PORTAL, -68), FIELD),
+                        pt(at(s*PORTAL, -68), FRONT+.03)][::-s], 'wall')
+            else:
+                for z in np.linspace(INNER_Z, end, 4)[1:]:
+                    m.rod(pt(at(x, z), TERRACE), pt(at(x, z), TERRACE+1), .044, 'steel')
+
+
 def bowl(m, P, body):
     toe = P.ellipse(68, 44, 7)
     field_detail(m, P, toe)
+    walk = toe+2.8*P.dirs
     mid = mix(toe, body, .49)
     upper = mix(toe, body, .47)
     back = mix(toe, body, .965)
-    sweep(m, [(toe, FIELD-.05), (toe, 2.55)], 'dark', 'in', 32)
-    sweep(m, [(toe, 2.55), (mix(toe, mid, .54), 7.26), (mid, 12.4)],
-          'seats', 'up', 20, (0, .54, 1), shade=(.95, .86, .48))
+    cut = mix(walk, mid, CUT)
+    lip = split_north(toe)
+    sweep(m, [(lip, FIELD-.05), (lip, FRONT)], 'dark', 'in', 32, skip=GAP)
+    sweep(m, [(toe, FRONT), (walk, FRONT)], 'paving', 'up', 12, (0, .23), shade=(.94, .62))
+    sweep(m, [(split_north(walk), FRONT), (split_north(cut), LINTEL)],
+          'seats', 'up', 20, (0, CUT), shade=(.95, .74), skip=GAP)
+    sweep(m, [(cut, LINTEL), (mid, 12.4)], 'seats', 'up', 20, (CUT, 1), shade=(.74, .48))
+    passage(m, cut)
     sweep(m, [(mid, 12.4), (mid, 15.4)], 'glass', 'in', 12, shade=.66)
     sweep(m, [(mid, 15.4), (upper, 15.4)], 'dark', 'down', 34)
     sweep(m, [(upper, 15.4), (upper, 16.47)], 'rib', 'in', 20, (.44, .49))
-    sweep(m, [(upper, 16.47), (mix(upper, back, .5), 22.3), (back, 29.3)],
-          'seats', 'up', 20, (0, .5, 1), shade=(.9, .7, .39))
+    sweep(m, [(upper, 16.47), (back, 29.3)], 'seats', 'up', 20, shade=(.9, .39))
     sweep(m, [(back, 29.3), (back, 31.65)], 'dark', 'in', 32)
     # Freestanding video boards in the end stands, never a fictional match result.
     for s in (-1, 1):
@@ -691,7 +800,7 @@ def canopy(m, P, rim, edge, deck):
             tube(top[j][i]-[0, 2.24, 0], top[j+1][i], .14)
 
 
-def worldcup(m):
+def cup_plan():
     # One mast on each chamfer, four on each long edge and two on each end.
     half = [(109, 22), (109, 66), (89, 108), (35, 129),
             (-35, 129), (-89, 108), (-109, 66), (-109, 22)]
@@ -699,6 +808,11 @@ def worldcup(m):
     full = np.interp(np.arange(128)/8, np.arange(17), np.r_[ang, ang[0]+TAU])
     P = Plan(full-math.pi/2, CUP_C, math.radians(105))
     roof, opening, deck = P.polygon(ROOF), P.polygon(OPEN), P.polygon(DECK)
+    return P, roof, opening, deck
+
+
+def worldcup(m):
+    P, roof, opening, deck = cup_plan()
     canopy(m, P, opening, roof, deck)
     # The stands and the facade share a coarser ring below the membrane.
     P = Plan(P.t[::2], CUP_C, math.radians(105))
@@ -717,8 +831,12 @@ def worldcup(m):
         ledge = deck if face == 'out' else deck-.2*P.dirs
         sweep(m, [(ledge, TERRACE), (ledge, TERRACE+1.02)], 'glass', face, 14,
               (.08, .45), skip=skip)
-    sweep(m, [(low, TERRACE), (mix(CUP_C, body, .985), 15.6), (body, 21.2)],
-          'bay', 'out', 20, (0, .35, .54), shade=(.86, .68, .42))
+    window = mix(CUP_C, body, .985)
+    lintel = mix(low, window, (LINTEL-TERRACE)/(15.6-TERRACE))
+    sweep(m, [(split_north(low), TERRACE), (split_north(lintel), LINTEL)],
+          'bay', 'out', 20, (0, .15), shade=(.86, .78), skip=GAP)
+    sweep(m, [(lintel, LINTEL), (window, 15.6), (body, 21.2)],
+          'bay', 'out', 20, (.15, .35, .54), shade=(.78, .68, .42))
     # Raked concrete underside of the upper stand. Recessed clerestory below the eaves.
     cap = mix(CUP_C, body, 1.062)
     sweep(m, [(body, 21.2), (cap, 28.6)], 'wall', 'out', 11, shade=(.56, .92))
@@ -729,6 +847,8 @@ def worldcup(m):
     sweep(m, [(mix(CUP_C, body, .975), 15.18), (balcony, 15.18)], 'wall', 'down', 25, shade=.48)
     sweep(m, [(balcony, 15.18), (balcony, 15.93)], 'rib', 'out', 20, (.23, .26))
     for i, out in enumerate(P.dirs):
+        if i == NORTH:
+            continue
         frame(m, low[i]+out*.8, [(0, TERRACE, 1.2), (3, 20.7, 1.8), (10.8, 29.4, 1.4)],
               out, 1.28 if i % 4 == 0 else .77)
     north_gate(m)
@@ -739,7 +859,9 @@ def walls(key):
     cup = key == 'worldcup'
     P = Plan(np.arange(24)*TAU/24, (-5.6, 2.2) if cup else (.5, 2.5), math.radians(105 if cup else -6.5))
     if cup:
-        toe, foot, deck = P.ellipse(68, 44, 7), mix(P.c, P.polygon(ROOF), .885*.975), P.polygon(DECK)
+        full, roof, _, deck = cup_plan()
+        P = Plan(full.t[::2], CUP_C, math.radians(105))
+        toe, foot, deck = P.ellipse(68, 44, 7), mix(CUP_C, roof[::2], .885*.975), deck[::2]
     else:
         toe, foot = P.ellipse(60, 103, 2.3), P.ellipse(105, 122)
     def rounded(value):
@@ -749,32 +871,69 @@ def walls(key):
 
     def r(*points):
         return [[rounded(v) for v in q] for q in points]
-    n = [(i, (i+1) % 24) for i in range(24)]
-    # Jamsil allows low steps. Sangam has a pitch-side barrier right at the first row.
-    start = toe if cup else mix(toe, foot, .3)
-    out = {'coll': [{'pts': r(start[i], foot[i], foot[j], start[j]), 'h': 30} for i, j in n]}
-    if cup:
-        out['coll'] += [{'pts': r(foot[i], deck[i], deck[j], foot[j]), 'h': 5} for i, j in n]
-        out['plat'] = [{'pts': r(foot[i], deck[i], deck[j], foot[j]), 'h': TERRACE} for i, j in n]
+    def bands(a, b, h, gap=()):
+        return [{'pts': r(a[i], b[i], b[(i+1) % len(a)], a[(i+1) % len(a)]), 'h': h}
+                for i in range(len(a)) if i not in gap]
+    if not cup:
+        return {'coll': bands(mix(toe, foot, .3), foot, 30)}
 
-        def rect(z0, z1):
-            return r(at(-18, z0), at(18, z0), at(18, z1), at(-18, z1))
-        base = at(0, STAIR_Z)
-        dx, dz = CUP_V*RISE/RUN
-        out['plat'] += [
-            {'pts': r(*toe), 'h': FIELD},
-            {'pts': rect(STAIR_Z, LANDING),
-             'slope': [STAIR_Y+RISE, dz, -base[1], dx, -base[0], RISE]},
-            {'pts': rect(LANDING, -145), 'h': TERRACE},
-        ]
-        # A hollow span above the road, solid steps on its north side and glass at the gate.
-        out['coll'] += [
-            {'pts': rect(LANDING, -149), 'low': round(TERRACE-.65, 2), 'h': TERRACE},
-            {'pts': rect(-115, -111), 'h': 9.65},
-        ]
-        for i in range(5, STEPS, 5):
-            out['coll'].append({'pts': rect(STAIR_Z+i*RUN, STAIR_Z+(i+5)*RUN),
-                                'h': round(STAIR_Y+i*RISE, 3)})
+    walk = toe+2.8*P.dirs
+    out = {'coll': bands(split_north(walk), split_north(foot), 30, GAP)}
+    out['coll'] += bands(split_north(toe), split_north(toe+.10*P.dirs), FRONT+.72, GAP)
+    out['coll'] += bands(foot, deck, 5)
+    out['plat'] = bands(foot, deck, TERRACE)+bands(toe, walk, FRONT)
+
+    # Alternate stair and vomitory bays. Cut the seats out of the walkable
+    # width on both sides of each stair. The glass at the top closes each run.
+    mid = mix(toe, mix(CUP_C, roof[::2], .885), .49)
+    rise = (12.4-FRONT)/(2*LOWER_ROWS)
+    for i in range(0, P.n, 4):
+        def edges(loop):
+            def edge(j):
+                d = loop[j % P.n]-loop[i]
+                return loop[i]+AISLE*d/np.linalg.norm(d)
+            return edge(i-1), edge(i+1)
+        a, b = edges(walk)
+        c, d = edges(foot)
+        left, right = out['coll'][(i-1) % P.n]['pts'], out['coll'][i]['pts']
+        left[2:] = r(c, a)
+        right[:2] = r(b, d)
+        p, q = edges(mid)
+        out['coll'].append({'pts': r(p, c, d, q), 'h': 15.4})
+        # Height changes perpendicular to the nose, including the raked corners.
+        normal = np.array([a[1]-b[1], b[0]-a[0]])
+        dx, dz = normal*(12.4-FRONT)/np.dot(normal, mid[i]-walk[i])
+        out['plat'].append({'pts': r(a, b, q, p), 'slope': [
+            FRONT+.043+rise, dz, -walk[i, 1], dx, -walk[i, 0], rise]})
+
+    def rect(z0, z1, left=-18, right=18):
+        return r(at(left, z0), at(right, z0), at(right, z1), at(left, z1))
+
+    def flight(z, depth, y, rise):
+        base = at(0, z)
+        dx, dz = -CUP_V*rise/RUN
+        return {'pts': rect(z+.01, z-depth-.01, -PORTAL, PORTAL),
+                'slope': [y+rise, dz, -base[1], dx, -base[0], rise]}
+    base = at(0, STAIR_Z)
+    dx, dz = CUP_V*RISE/RUN
+    out['plat'] += [
+        {'pts': r(*toe), 'h': FIELD},
+        {'pts': rect(STAIR_Z, LANDING),
+         'slope': [STAIR_Y+RISE, dz, -base[1], dx, -base[0], RISE]},
+        {'pts': rect(LANDING, -145), 'h': TERRACE},
+        {'pts': rect(-115.5, INNER_Z+.01, -PORTAL, PORTAL), 'h': TERRACE},
+        flight(CROSS_Z, 15*RUN, FRONT, HIGH_STEP),
+        flight(LOWER_Z, 7*RUN, FIELD, LOW_STEP),
+    ]
+    out['coll'] += [
+        {'pts': rect(LANDING, -149), 'low': round(TERRACE-.65, 2), 'h': TERRACE},
+        {'pts': rect(-115, -109, -18, -PORTAL), 'h': LINTEL},
+        {'pts': rect(-115, -109, PORTAL, 18), 'h': LINTEL},
+        {'pts': rect(-115, -85, -PORTAL, PORTAL), 'low': 9.04, 'h': 12.4},
+    ]
+    for i in range(5, STEPS, 5):
+        out['coll'].append({'pts': rect(STAIR_Z+i*RUN, STAIR_Z+(i+5)*RUN),
+                            'h': round(STAIR_Y+i*RISE, 3)})
     return out
 
 
@@ -790,6 +949,15 @@ if __name__ == '__main__':
     export(model, out, key.replace('-', '_'))
     if '--site' in sys.argv and key == 'worldcup':
         import json
+        # Bind the runtime seats to exactly the same rings as the static fallback.
+        full, roof, _, _ = cup_plan()
+        P = Plan(full.t[::2], CUP_C, math.radians(105))
+        toe = P.ellipse(68, 44, 7)
+        body = mix(CUP_C, roof[::2], .885)
+        rings = [toe, toe+2.8*P.dirs, mix(toe, body, .49), mix(toe, body, .47), mix(toe, body, .965)]
+        plan = dict(rings=np.round(np.hstack(rings), 4).tolist(), portal=PORTAL, cut=CUT,
+                    north=NORTH, aisle=AISLE, lowerRows=LOWER_ROWS)
+        (ROOT/'src/landmarks/worldcup-layout.json').write_text(json.dumps(plan, separators=(',', ':'))+'\n')
         path = ROOT/'public/data/landmarks-meta.json'
         data = path.read_text()
         pos = data.index('{"id":"worldcup",')
