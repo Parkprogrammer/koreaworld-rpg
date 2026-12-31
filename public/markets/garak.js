@@ -22,6 +22,36 @@ const within = (h, [a, b]) => a <= b ? h >= a && h < b || b === 24 && a === 0 : 
 /** works a generator off a few milliseconds at a time, so that no frame waits for the market */
 async function slices(g, signal) { for (;;) { const t = performance.now(); let r; do { r = g.next(); if (r.done) return r.value; } while (performance.now() - t < 4); await new Promise(f => setTimeout(f, 8)); if (signal?.aborted) return null; } }
 
+const distance = (q, x, z) => {
+  const [s, t] = toLocal(x, z);
+  return hypot(max(0, abs(s - q.s) - q.w + .4), t - q.t);
+};
+
+// One seller changes the offer as soon as a purchase succeeds. A quick
+// second press should never pick up a different bag at a different price.
+export function counterSales(K, men, info, active) {
+  const { L } = K;
+  let busy = false;
+  return async (q, turn = q.turn) => {
+    const current = visitor(K);
+    const valid = () => {
+      if (!active() || !current()) return false;
+      const p = K.G().st.pos;
+      return q.turn === turn && K.onFoot() &&
+        within(K.hour(), info.get(q.id).hours) && distance(q, p.x, p.z) <= 1.7;
+    };
+    if (busy || performance.now() < (q.readyAt ?? 0) || !valid()) return;
+    const [name, price] = SALE[q.line][q.turn % SALE[q.line].length], who = men.by(q.id);
+    busy = true;
+    try {
+      if (!await K.pay(price, valid)) { if (valid()) K.say('돈이 모자라요. {n}원이 필요해요', { n: won(price) }); return; }
+      q.readyAt = performance.now() + 650;
+      cue('card_pay', .4); men.busy(who, 'serve'); setTimeout(() => men.busy(who, null), 4000); men.say(who, ['고맙습니다, 또 오세요!', '좋은 걸로 골라 담았어요!', '덤도 조금 넣었어요!'][q.turn % 3]);
+      const k = K.kept, first = !k.bag; k.bag ||= {}; k.bag[name] = (k.bag[name] || 0) + 1; K.save(); K.say('{s} 샀어요', { s: L(name) }); if (first) void K.reward(20); q.turn++;
+    } finally { busy = false; }
+  };
+}
+
 export async function create(K) {
   const { L } = K, G = K.G, H = heap(yard, toWorld, SOUTH), plan = await slices(laying(H), K.signal), art = plan && await slices(pictures(K.THREE), K.signal); if (!art) return null;
   const origin = [11903, 18, 8065], P = () => G().st.pos; let dead = false;
@@ -71,23 +101,8 @@ export async function create(K) {
     const caller = men.by('auctioneer'); if (lot.stage === 'call' && bell !== lot.n + .5) { bell = lot.n + .5; men.say(caller, ['자, {0} 나갑니다! 응찰하세요!', '{0}, 얼마 나옵니까!', '{0}, 자 올라갑니다!'].map(t => L(t, { 0: L(lot.name) }))[lot.n % 3], 4); }
     if (lot.stage === 'sold' && bell !== lot.n) { bell = lot.n; cue('kiosk_tap', .5, ax, az, { rate: 1.3 }); cue('kiosk_tap', .5, ax, az, { rate: 1, delay: .18 }); men.say(caller, L('{n}번, {w}원 낙찰!', { n: lot.dealer, w: won(lot.price) }), 3.5); }
   }
-  const distance = (q, x, z) => {
-    const [s, t] = toLocal(x, z);
-    return hypot(max(0, abs(s - q.s) - q.w + .4), t - q.t);
-  };
-  // ---- buying a bag from a merchant
-  const shops = plan.shops.map(q => { const [x, z] = toWorld(q.s, q.t); return { ...q, x, z, turn: 0 }; }); let busy = false;
-  async function buy(q, turn = q.turn) {
-    const current = visitor(K);
-    const valid = () => !dead && current() && q.turn === turn && K.onFoot() && within(K.hour(), info.get(q.id).hours) && distance(q, P().x, P().z) <= 1.7;
-    if (!valid()) return;
-    if (busy) return; const [name, price] = SALE[q.line][q.turn % SALE[q.line].length], who = men.by(q.id); busy = true;
-    try {
-      if (!await K.pay(price, valid)) { if (valid()) K.say('돈이 모자라요. {n}원이 필요해요', { n: won(price) }); return; }
-      cue('card_pay', .4); men.busy(who, 'serve'); setTimeout(() => men.busy(who, null), 4000); men.say(who, ['고맙습니다, 또 오세요!', '좋은 걸로 골라 담았어요!', '덤도 조금 넣었어요!'][q.turn % 3]);
-      const k = K.kept, first = !k.bag; k.bag ||= {}; k.bag[name] = (k.bag[name] || 0) + 1; K.save(); K.say('{s} 샀어요', { s: L(name) }); if (first) void K.reward(20); q.turn++;
-    } finally { busy = false; }
-  }
+  const shops = plan.shops.map(q => { const [x, z] = toWorld(q.s, q.t); return { ...q, x, z, turn: 0 }; });
+  const buy = counterSales(K, men, info, () => !dead);
   let slow = 0, look = 0, lx = 1e9, lz = 1e9, open = [];
   drive(0); goods.choose(P().x, P().z); fit.pick(P().x, P().z);
   return {

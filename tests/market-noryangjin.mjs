@@ -121,7 +121,9 @@ if (fs.existsSync(new URL('../public/markets/merchants.js', import.meta.url))) {
   near()[0].run();
   rows[0][2]();
   assert(st.seat, 'a free table is accessible from the landing');
+  assert(I.settling && I.reservesKey, 'do not call a car while approaching the chair');
   st.seat.end();
+  assert(!I.settling && !I.reservesKey);
   assert.equal(kept.bag, bag);
   // The guest list refreshes every half second. A party may be culled
   // downstairs, then take its seats while the price dialog is open.
@@ -157,7 +159,9 @@ if (fs.existsSync(new URL('../public/markets/merchants.js', import.meta.url))) {
 
   // Stand up while the kitchen is preparing the order.
   await order()(); tick(160, () => st.seat?.on);
-  assert(st.seat?.on); tick(23); st.seat.end();
+  assert(st.seat?.on); tick(23);
+  assert(I.reservesKey && I.settling, 'the order is still in the kitchen');
+  st.seat.end();
   assert.equal(kept.bag, bag); assert.equal(purse, bank);
   const retry = order(), fee = rows[0][1];
   await Promise.all([retry(), retry()]);
@@ -167,8 +171,21 @@ if (fs.existsSync(new URL('../public/markets/merchants.js', import.meta.url))) {
   assert(tray?.visible && I.meal.seat.came); assert.equal(kept.bag, undefined);
   assert.equal(purse, bank - fee);
   assert.deepEqual(paid, [price, fee]);
-  assert.equal(near()[0].label, '초장에 찍어 한 점');
+  assert(!I.settling && I.reservesKey, 'the hand becomes usable as the meal arrives');
+  soil = 11.65;
+  assert(!I.needsRefresh(), 'fine terrain must not dispose of a paid meal');
+  for (let i = 0; i < M.BITES; i++) {
+    assert.equal(near()[0].label, '초장에 찍어 한 점');
+    near()[0].run(); tick(5);
+    assert.equal(near().length, 0);
+    assert(I.reservesKey, 'a rapid second press belongs to the chopsticks');
+    tick(90, () => !I.meal.seat || I.meal.seat.done || near().length > 0);
+  }
+  assert(I.meal.seat.done && I.reservesKey);
   st.seat.end();
+  assert(!I.reservesKey);
+  assert(I.needsRefresh(), 'apply the delayed ground correction after standing up');
+  soil = 10;
   await retry(); assert(!st.seat); assert.equal(purse, bank - fee);
   hour = 3.4; stand(M.SITES.live, M.F1, 6); assert.equal(I.sale.id, 'live');
   // One real auction round, and the next one across a suspended tab.

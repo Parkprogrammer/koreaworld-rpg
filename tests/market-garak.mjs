@@ -58,7 +58,7 @@ for (const s of SALES) for (let n = 0; n < 60; n++) {
 // A single F or touch offer must expose all three prices and no payment.
 // Keep the real clock out of this test, including the closing bell.
 {
-  const { auctionGame } = await import('../public/markets/garak.js');
+  const { auctionGame, counterSales } = await import('../public/markets/garak.js');
   const { THINGS } = await import('../public/ui/things-to-do.js');
   const { xz } = await import('../public/visit/places.js');
   const pins = THINGS.flatMap(([, rows]) => rows.flatMap(row => row[2] ?? [])).filter(p => p[3] === 'market-garak');
@@ -74,6 +74,42 @@ for (const s of SALES) for (let n = 0; n < 60; n++) {
   let hour = 13, hint, buttons, seconds = 180002;
   const K = { G: () => g, L: (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]), kept, onFoot: () => true,
     reward: n => points.push(n), save() {}, say() {}, kst: () => new Date('2027-07-03'), hour: () => hour };
+  {
+    const source = plan.shops.find(q => Math.hypot(Math.max(0, Math.abs(s - q.s) - q.w + .4), t - q.t) <= 1.7);
+    const q = { ...source, turn: 0 }, alt = { ...q, id: 'next' }, items = SALE[q.line];
+    const stock = new Map([q, alt].map(o => [o.id, { hours: [0, 24] }]));
+    const paid = [], awarded = [];
+    let funds = 1, now = 0;
+    const shop = counterSales({ ...K, kept: {}, reward: n => awarded.push(n),
+      async pay(n, valid) {
+        await Promise.resolve();
+        if (!valid() || funds < n) return false;
+        funds -= n;
+        paid.push(n);
+        return true;
+      },
+    }, { by() {}, busy() {}, say() {} }, stock, () => true);
+    const clock = performance.now;
+    try {
+      performance.now = () => now;
+      [g.st.pos.x, g.st.pos.z] = point(pins[0]);
+      await shop(q);
+      assert.equal(q.turn, 0, 'a failed sale does not lock a retry');
+      funds = 100000;
+      await Promise.all([shop(q), shop(q)]);
+      for (now of [250, 500]) await shop(q);
+      assert.deepEqual(paid, [items[0][1]], 'the next offer is not a second receipt');
+      await shop(alt);
+      now = 700;
+      await shop(q, 0);
+      await shop(q);
+      assert.deepEqual(paid, [items[0][1], items[0][1], items[1][1]]);
+      assert.deepEqual(awarded, [20]);
+    } finally {
+      performance.now = clock;
+      g.st.pos = { x: ax, z: az };
+    }
+  }
   const board = auctionGame(K, x, z);
   const offer = () => { const out = []; board.near(out); assert.equal(out.length, 1); return out[0]; };
   const bell = () => board.update(lotAt(hour, seconds));

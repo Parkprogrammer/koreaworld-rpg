@@ -154,9 +154,13 @@ export function create(K) {
     for (const l of lanes) if (abs(p.z - l.z) < w / 2 && abs(p.y - M.risen(p.x)) < .5) { if (l.up > 0 ? p.x < M.ATRIUM.x1 : p.x > x0 - .8) { const P = G().st.pos, d = l.up * .5 * dt; P.x += cos(RY) * d; P.z -= sin(RY) * d; const y = base + M.risen(p.x + d); if (P.y < y) P.y = y; } return; }
   }
   const api = {
+    // Keep E and F with this table between bites. Before service there is
+    // no offer yet. The player can still stand up by moving at any time.
+    get settling() { return !!meal.seat && !meal.seat.came; },
+    get reservesKey() { return !!meal.seat; },
     // The coarse ground of the overview lies up to two metres off the fine ground that streams in later: stand up again on that, and take whoever is inside along
     needsRefresh() {
-      if (paying) return false; const y = G().heightAt(M.CENTRE.x, M.CENTRE.z) - base; if (!Number.isFinite(y) || abs(y) < .05 && abs(ground(72, 40) - edge) < .3) return false;
+      if (paying || meal.seat) return false; const y = G().heightAt(M.CENTRE.x, M.CENTRE.z) - base; if (!Number.isFinite(y) || abs(y) < .05 && abs(ground(72, 40) - edge) < .3) return false;
       if (place && y > 0) G().st.pos.y += y + .02; return true;
     },
     V, F, folk, meal, guess, look, talk, buy, get place() { return place; }, get deal() { return deal; }, get sale() { return sale; }, body, stairs,
