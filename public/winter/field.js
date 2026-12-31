@@ -58,12 +58,12 @@ export function winterField(T,scene,g){
   const q=new T.Vector3();
   function at(x,y,z){
     const clean=g.streamer.collider.clearedAt?.(q.set(x,y,z)) || swept(g.streamer.snowPaths,x,y,z);
-    const state={snow:clean?0:ctx.cover,wet:clean?1:0,ice:!clean && !!g.weather?.icy,clean:!!clean};
+    const state={snow:clean?0:ctx.cover,wet:clean?Math.max(ctx.cover,g.weather?.groundWet||0):0,ice:!clean && !!g.weather?.icy,clean:!!clean};
     for(const e of effects)e.sample?.(state,x,y,z);
     state.mu=state.ice?.2:state.snow>.35?.4:state.wet>.3?.91:1;
     return state;
   }
-  return {at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
+  return {get moist(){return !!ctx.moist;},at,stranded:a=>ctx.stranded(a),delay:(a,stop)=>ctx.delay(a,stop),waitTaxi:(...args)=>ctx.waitTaxi?.(...args),enter:(...args)=>ctx.enter?.(...args),glass:(...args)=>ctx.glass?.(...args),
     contact(x,y,z,dx,dz,side,len){
       for(const e of effects)e.contact?.(x,y,z,dx,dz,side,len);
     },

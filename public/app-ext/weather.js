@@ -648,7 +648,8 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   let tracks, makeTracks, loadingTracks, retryTracks=0;
   function footprints(dt,pos){
     const g=globalThis.__game,cover=Math.max(ground.lying,snowCover);
-    if(!pos || cover<.07 || !g?.streamer?.collider || !g.surfaceAt || g.st.mode==='fly'){
+    const wetCold=(liveData.tempC??20)<3 && Math.max(ground.wet,wetCover)>.05;
+    if(!pos || (cover<.07 && !wetCold && !tracks?.field.moist) || !g?.streamer?.collider || !g.surfaceAt || g.st.mode==='fly'){
       tracks?.dispose();tracks=null;return;
     }
     if(!makeTracks && !loadingTracks && (retryTracks-=dt)<=0){
