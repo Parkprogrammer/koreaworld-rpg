@@ -29,6 +29,18 @@ function validShelf(text, route) {
   return [...text].sort().join('') === route.orders.map(o => o.index).join('');
 }
 
+// A rehearsal can guide a live trip, but never becomes proof of delivery.
+// A different pickup or a damaged plan drops guidance only.
+function matchingPlan(route, state, plan) {
+  if (!plan || !Array.isArray(plan.log) || plan.log[0]?.[0] !== 0) return null;
+  const end = resumeRun(route, plan);
+  if (!end || !terminal(route,end) || end.log.length <= state.log.length) return null;
+  for (const [i, [at,take]] of state.log.entries()) {
+    if (end.log[i][0] !== at || end.log[i][1] !== take) return null;
+  }
+  return packRun(route,end);
+}
+
 function replay(entry) {
   if (!regions.has(entry?.region)) return null;
   const route = routeFromKey(entry.run?.key);
@@ -39,6 +51,7 @@ function replay(entry) {
   return {
     region,
     shelf: terminal(route, state) && validShelf(entry.shelf, route) ? entry.shelf : null,
+    plan: matchingPlan(route, state, entry.plan),
     run: packRun(route, state),
     home: pin(route.stops[0]),
     complete: terminal(route, state),
@@ -74,6 +87,7 @@ function extendsRun(previous, next) {
 function encode(entry) {
   if (!entry) return null;
   const row = { region: entry.region, run: entry.run };
+  if (entry.plan) row.plan = entry.plan;
   if (entry.shelf) row.shelf = entry.shelf;
   return row;
 }
@@ -140,6 +154,7 @@ export function createJournal(read, write) {
       if (!active) return false;
       return commit(null, archive(records, next), contribute(editions, region, route.mode));
     }
+    if (active?.plan) next.plan = matchingPlan(route,next.run,active.plan);
     return commit(next, records);
   }
 
@@ -150,6 +165,20 @@ export function createJournal(read, write) {
     publish(region, page) {
       const next = turnPage(editions,region,page);
       return !!next && commit(active,records,next);
+    },
+    plan(route) {
+      if (!active?.plan || active.run.key !== route?.key) return null;
+      return resumeRun(route,active.plan);
+    },
+    guide(region, route, start, plan) {
+      const entry = replay({ region, run:packRun(route,start), plan });
+      if (!entry?.plan || entry.complete) return false;
+      if (active ? (!extendsRun(active,entry) || active.run.log.length !== entry.run.log.length)
+        : entry.run.log.length !== 0) return false;
+      return commit(entry,records);
+    },
+    unguided() {
+      return !!active?.plan && commit({ ...active, plan:null },records);
     },
     active() {
       return active && { region: active.region, mode: active.result.mode, home: active.home };

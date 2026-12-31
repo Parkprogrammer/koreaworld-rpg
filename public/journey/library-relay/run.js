@@ -71,7 +71,13 @@ export function resumeRun(route, save) {
 // Every useful move increases the total number of pickups and deliveries.
 // The graph is acyclic, so memoization finds the exact remaining shortest
 // straight-line itinerary, including the return. It is not a road ETA.
-export function planner(route) {
+export function planner(route, priority = 'distance') {
+  const fewest = priority === 'visits';
+  function improves(length, steps, metres, visits) {
+    if (fewest && visits !== steps) return steps < visits;
+    return length < metres - 1e-6 ||
+      Math.abs(length - metres) <= 1e-6 && steps < visits;
+  }
   const memo = new Map();
   const n = route.orders.length;
   // Every path through the same stop uses the same pickup and delivery
@@ -104,8 +110,7 @@ export function planner(route) {
         if ((take || arrivals || back) && count(take) <= free) {
           const tail = best(at, carried | take, delivered | arrivals);
           const length = legs[at] + tail.metres;
-          if (length < metres - 1e-6 ||
-              Math.abs(length - metres) <= 1e-6 && 1 + tail.visits < visits) {
+          if (improves(length, 1 + tail.visits, metres, visits)) {
             metres = length;
             visits = 1 + tail.visits;
             move = { at, take };

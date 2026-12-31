@@ -51,6 +51,7 @@ function graph(route) {
 
 function verify(route) {
   const hint = planner(route);
+  const quick = planner(route,"visits");
   const nodes = graph(route);
   for (const node of nodes) {
     const state = resumeRun(route, { v: 1, key: route.key, log: node.example });
@@ -61,10 +62,16 @@ function verify(route) {
     assert.equal(state.delivered, expected(2));
     const plan = hint(state);
     if (node.done && node.at === 0) {
-      node.cost = node.visits = 0;
+      node.cost = node.visits = node.fast = node.fastDistance = 0;
       assert.deepEqual(plan, { metres: 0, visits: 0, move: null });
       continue;
     }
+    node.fast = 1 + Math.min(...node.edges.map(edge=>edge.target.fast));
+    const quickest = node.edges.filter(edge=>edge.target.fast+1 === node.fast);
+    node.fastDistance = Math.min(...quickest.map(edge=>edge.target.fastDistance+edge.length));
+    const speedy = quick(state);
+    assert.equal(speedy.visits,node.fast);
+    assert.ok(Math.abs(speedy.metres-node.fastDistance)<1e-6);
     node.cost = Math.min(...node.edges.map(edge => edge.length + edge.target.cost));
     const shortest = node.edges.filter(edge => edge.length + edge.target.cost <= node.cost + 1e-6);
     node.visits = 1 + Math.min(...shortest.map(edge => edge.target.visits));
