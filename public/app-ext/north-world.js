@@ -1976,6 +1976,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const pegaeSlope=streetDisplays([pegaeHill],'north-pegae-descent.js',614,69);
   const pegaeLift=streetDisplays([pegaeHill],'north-pegae-yard.js',614,69);
   const sasumYard=streetDisplays([sasum],'north-sasum-lane.js',234,43);
+  const fanDance=streetDisplays(sites.filter(p=>p.key==='ryanggangTheatre'),
+    'north-hyesan-fans-square.js',179,55);
   const rimhanYards=streetDisplays([rimhanLane],'north-rimhan-courts.js',226,36);
   const bookWalk=streetDisplays([taebong],'north-reading-walk.js',180,22);
   const pavilion=streetDisplays([taebong],'north-taebong.js',180,22);
@@ -2262,6 +2264,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     pegaeSlope.current?.frame(now,pos);
     pegaeLift.current?.frame(now,pos,light);
     sasumYard.current?.frame(now,pos,light);
+    fanDance.current?.frame(now,pos);
     plaza?.frame?.(now,pos,light);
     gliders?.frame?.(now,pos);
     brook.current?.frame(now,pos,light);
@@ -2383,6 +2386,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(hill)work.push(hill);
     const atSasum=sasumYard.refresh(x,z,collider);
     if(atSasum)work.push(atSasum);
+    const dancers=fanDance.refresh(x,z,collider);
+    if(dancers)work.push(dancers);
     const yards=rimhanYards.refresh(x,z,collider);
     if(yards)work.push(yards);
     const reading=bookWalk.refresh(x,z,collider);
@@ -2640,6 +2645,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       pegaeSlope.release();
       pegaeLift.release();
       sasumYard.release();
+      fanDance.release();
       rimhanYards.release();
       bookWalk.release();
       pavilion.release();
@@ -2704,7 +2710,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     tramGrade,
     tramTracks,
     get vehicles() {
-      return bus||cycles||sasumYard.current||jongjuYard.current||songoYard.current||tongchonYard.current
+      return bus||cycles||fanDance.current||sasumYard.current||jongjuYard.current||songoYard.current||tongchonYard.current
         ||munakYard.current||sabongStop.current||songgokYard.current||stock.current
         ||unhungYard.current||kowonCourt.current||kowonShops.current||chilboCourt.current
         ||chilboYards.current||terracedHomes.current||insamField.current||teaPlot.current
@@ -2868,6 +2874,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       pegaeSlope.current?.watch(treeSeason,light);
       pegaeLift.current?.watch(treeSeason,light,pos);
       sasumYard.current?.watch(treeSeason,light,pos);
+      fanDance.current?.watch(treeSeason,light,pos);
       rimhanYards.current?.watch(treeSeason);
       bookWalk.current?.watch(treeSeason);
       stationSquare.current?.watch(treeSeason,light,pos);

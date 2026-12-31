@@ -104,6 +104,8 @@ import { createScenery as descentView } from '../public/app-ext/north-pegae-desc
 import { createScenery as pegaeView } from '../public/app-ext/north-pegae-yard.js';
 import { sasum } from '../public/app-ext/north-world.js';
 import { createScenery as sasumView } from '../public/app-ext/north-sasum-lane.js';
+import { createScenery as fanSquare } from '../public/app-ext/north-hyesan-fans-square.js';
+import { angle as fanAngle } from '../public/app-ext/north-hyesan-fans-fold.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -298,6 +300,8 @@ try{
   points.push([phungdok.x,phungdok.z],[phungdok.x-98,phungdok.z-111],[phungdok.x+72,phungdok.z+92]);
   points.push([pegae.x,pegae.z],[pegae.x+62,pegae.z-29],[pegae.x-799,pegae.z-76]);
   points.push([sasum.x,sasum.z],[sasum.x-39,sasum.z-57],[sasum.x+63,sasum.z+59]);
+  const artsTheatre=world.north.sites.find(p=>p.key==='ryanggangTheatre');
+  points.push([artsTheatre.x,artsTheatre.z],[artsTheatre.x+46,artsTheatre.z-54]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -7264,6 +7268,96 @@ try{
     assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
     assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
     console.log('[PASS] Sasumgol bridge, terrace, ball and release',tris,'triangles',bytes,'bytes',count,'steps');
+  }
+  // Hyesan. Check the walking surface, fan fold, silk and footsteps
+  // on the same rendered rig that the north loader attaches.
+  {
+    const {x,z,y,angle}=artsTheatre,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const at=(u,v)=>({x:x+c*u-s*v,z:z+s*u+c*v});
+    const pos=at(-19.54,57),mid=at(-19.54,51.34);
+    const make=()=>fanSquare({T,scene,sites:[artsTheatre]});
+    const saved=globalThis.matchMedia,media={matches:false};
+    globalThis.matchMedia=()=>media;
+    const view=make();
+    try{
+      const tread=()=>view.surface.floor(mid.x,mid.z);
+      assert.equal(tread(),undefined);
+      await view.ready;
+      assert.ok(Math.abs(tread()-y-.109)<1e-5);
+      const passage=at(0,49);
+      assert.equal(view.surface.floor(passage.x,passage.z),undefined);
+      const paving=scene.getObjectByName('KP Hyesan theatre paving');
+      const group=scene.getObjectByName('KP Hyesan fan dance');
+      const still=measure(paving,false,false,true),live=measure(group,false,false,true);
+      const tris=still.tris+live.tris,bytes=still.bytes+live.bytes;
+      assert.ok(tris<22600&&bytes<980000);
+      const {skinIndex,skinWeight,color}=group.geometry.attributes;
+      for(let i=0;i<skinWeight.count;i++){
+        assert.equal(skinWeight.array[4*i]+skinWeight.array[4*i+1],255);
+      }
+      const bones=group.skeleton.bones;
+      const joint=Object.fromEntries(bones.map(b=>[b.name,b]));
+      const p=new T.Vector3(),q=p.clone(),base=p.clone();
+      let wide=0,narrow=1,contacts=0;
+      view.watch({k:'summer'},11);
+      for(let i=0;i<=288;i++){
+        view.frame(i*1000/15,pos);
+        assert.ok(group.visible);
+        let ground=Infinity;
+        for(const side of [-1,1]){
+          const arm=joint['2sleeve'+side],hand=joint['2hand'+side],shoe=joint['2shoe'+side];
+          p.set(0,-.273,0).applyMatrix4(arm.matrixWorld);
+          assert.ok(p.distanceTo(q.setFromMatrixPosition(hand.matrixWorld))<1e-6);
+          for(const h of [-.073,.171]){
+            ground=Math.min(ground,p.set(0,0,h).applyMatrix4(shoe.matrixWorld).y);
+          }
+        }
+        assert.ok(Math.abs(ground-.109)<.001);
+        for(let j=0;j<17;j++){
+          const r=fanAngle(j);
+          p.set(-.432*Math.sin(r),.432*Math.cos(r),0).applyMatrix4(joint['2rib'+j].matrixWorld);
+          if(!j)base.copy(p);
+          else if(j===16){
+            wide=Math.max(wide,p.distanceTo(base));narrow=Math.min(narrow,p.distanceTo(base));
+          }
+        }
+        for(let j=0;j<10;j++){
+          p.set(0,-.102*j,0).applyMatrix4(joint['2bow'+j].matrixWorld);
+          assert.ok(p.y>.13);
+          if(j)assert.ok(Math.abs(p.distanceTo(q)-.102)<1e-6);
+          q.copy(p);
+        }
+        const gap=joint['5hand1'].position.distanceTo(joint['5hand-1'].position);
+        assert.ok(gap>=.05099);
+        if(gap<.0515)contacts++;
+      }
+      assert.ok(wide>.8&&narrow<.5&&contacts>0);
+      media.matches=true;
+      view.frame(20500,pos);
+      const pose=()=>bones.map(b=>b.matrixWorld.elements.slice());
+      const frozen=pose();
+      view.frame(21700,pos);
+      assert.deepEqual(pose(),frozen);
+      for(let i=0;i<80;i++)view.frame(22000+i*40,at(-35+i*.399,51.34));
+      assert.ok(color.updateRanges.length<=7);
+      view.frame(25900,mid);
+      for(let i=0;i<skinIndex.count;i++){
+        const near=bones[skinIndex.getX(i)].name.startsWith('2');
+        assert.equal(color.array[4*i+3],near?0:65535);
+      }
+      view.frame(26100,at(-19.54,140));assert.ok(!group.visible);
+      view.dispose();view.dispose();
+      assert.equal(tread(),undefined);
+      assert.equal(still.getReleased(),2);assert.equal(live.getReleased(),2);
+      assert.ok(!paving.parent&&!group.parent);
+      const pending=make();
+      pending.dispose();await pending.ready;
+      assert.ok(!scene.getObjectByName('KP Hyesan fan dance'));
+      console.log('Hyesan theatre square',tris,'triangles,',bytes,'bytes');
+    }finally{
+      view.dispose();
+      if(saved===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=saved;
+    }
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.
