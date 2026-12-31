@@ -29,6 +29,9 @@ export function fits(n, p, sit = '') {
   if (p.h && age < 60 && /^(혼자|배우자와)/.test(n.family_type || '')) out.push('move');
   if (p.h && age >= 28) out.push('kimchi');
   if (p.l) { if (age < 63) out.push('run'); if (age >= 40) out.push('letter'); if (age >= 30 && age < 66) out.push('band'); out.push('cat'); if (age >= 25) out.push('sleep'); }
+  if (p.h) out.push('bookswap');
+  if (p.l && age >= 28) out.push('portrait');
+  if (p.w && job && n.occupation && !STUDENT.test(o)) out.push('supper');
   return out;
 }
 /** 이야기가 이어지는 동안 그 사람을 다시 찾지 않아도 되게 적어 두는 것: 이름, 친구, 집, 쉬는 곳, 일터 */
