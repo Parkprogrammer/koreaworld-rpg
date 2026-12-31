@@ -605,6 +605,14 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     if (fuelOn && !c.speed && !c.wrecked && c.fuel > 0) c.fuel = max(0, c.fuel - idleUse(dt, currentId));
     if (fuelOn && c.speed) { const f0 = c.fuel; c.fuel = max(0, f0 - fuelUse(c.speed * dt, globalThis.__game?.weather?.liveData?.tempC, currentId, c.speed)); if (f0 > c.tank * FUEL.warn && c.fuel <= c.tank * FUEL.warn) onToast?.((globalThis.__i18n?.tr?.(FUEL_MSG.low) ?? FUEL_MSG.low).replace('{km}', Math.round(c.fuel / fuelUse(1000, globalThis.__game?.weather?.liveData?.tempC, currentId, c.speed)))); if (f0 > 0 && c.fuel <= 0) onToast?.(FUEL_MSG.empty);
       if ((c._fs = (c._fs || 0) + dt) > 5) { c._fs = 0; fuelSaveBy(currentId, c.fuel); } }
+    if(evOn && !c.speed && c.batt>0){
+      const t=globalThis.__game?.weather?.liveData?.tempC;
+      if(Number.isFinite(t)&&t<5){
+        const kw=Math.min(3.6,(5-t)*.16);
+        c.batt=Math.max(0,c.batt-kw*dt/3600);
+        if((c._bs=(c._bs||0)+dt)>5){c._bs=0;battSaveBy(currentId,c.batt);}
+      }
+    }
     if (evOn && c.speed) { const b0 = c.batt, T = globalThis.__game?.weather?.liveData?.tempC; c.batt = max(0, b0 - battUse(c.speed * dt, T, c.speed, currentId)); const tr = m => globalThis.__i18n?.tr?.(m) ?? m;
       if (b0 > c.cap * FUEL.warn && c.batt <= c.cap * FUEL.warn) onToast?.(tr(BATT_MSG.low).replace('{km}', Math.round(c.batt / battUse(1000, T, c.speed, currentId)))); if (b0 > 0 && c.batt <= 0) { c.batt = BATT_SOS / kmkOf(currentId); onToast?.(tr(BATT_MSG.empty).replace('{km}', BATT_SOS)); }
       if ((c._bs = (c._bs || 0) + dt) > 5) { c._bs = 0; battSaveBy(currentId, c.batt); } }
