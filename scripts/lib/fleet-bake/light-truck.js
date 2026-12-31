@@ -53,7 +53,7 @@ export function lightTruck(g, finish, seatList, spec, { part, far }) {
   both(S => { mudflap(s, S, .72, .40, zb - .44, .28, .30); });
   // 뒤 하부: 받침대, 등, 번호판
   const zt = -L + .03; box(s, pack ? raw(60) : raw(130), 0, .50, zt + .06, 1.36, .09, .06, .012); if (!pack) both(S => { box(s, C.black, S * .64, .66, zt + .03, .34, .13, .05, .012); box(s, C.red, S * .735, .66, zt, .12, .10, .02, .008); box(s, C.amber, S * .62, .66, zt, .09, .10, .02, .008); box(s, raw(226), S * .53, .66, zt, .07, .10, .02, .008); bar(s, C.frame, [S * .40, .58, zt + .2], [S * .52, .62, zt + .06], .04); }); box(s, C.black, 0, .66, zt + .02, .42, .12, .02, .004); box(s, 0xdfb038, 0, .66, zt + .004, .36, .085, .012, 0);
-  (open ? flatbed : pack ? compactor : cargoBox)(s, W, L, zb, R, duty, far);
+  (open ? flatbed : pack ? compactor : cargoBox)(s, W, L, zb, R, far);
   // 교통용은 유리가 불투명하다: 앞유리와 조수석 문으로만 보이는 실내를 뺀다
   if (open || (pack && !duty)) s.cull([s, ws, leaves[1][0]]);
   const wsm = part(g, 'windscreen', ws); part(g, 'body', s); return [slots, wsm];
@@ -109,7 +109,7 @@ function flatbed(s, W0, L) {
   crate(s, 0xd98a14, -.46, y0, -1.86, .50, .30, .36); crate(s, 0xd98a14, -.44, y0, -2.24, .50, .30, .36);
 }
 // 압축 수거차: 골이 진 적재함, 뒤가 깊게 파인 투입구, 유압 실린더와 호스, 빗금 띠, 발판, 손잡이, 작업등
-function compactor(s, W0, L, zb, R, duty, far) {
+function compactor(s, W0, L, zb, R, far) {
   const W = .87, f = .50, mt = raw(120), P = C.paint, G1 = 0xbcbcbc, G2 = 0x8c8c8c, e = -1.70;
   // Rolled shoulders and a shallow crown, with a continuous lip at each end.
   const section = (z, k) => {
@@ -155,8 +155,7 @@ function compactor(s, W0, L, zb, R, duty, far) {
   // 안쪽: 때가 탄 통 바닥과 압축판. 위로 갈수록 어둡다
   strip([[lip + .10, 1.08], [lip + .16, .90], [lip + .36, .84], [lip + .56, .96], [e - .10, 1.30], [e - .12, 2.18]], [raw(70), raw(58), raw(50), raw(40), raw(26)]); both(S => { s.next(10); const x = S * (W - .078), v = [[x, 1.09, lip - .005], [x, .84, lip + .30], [x, .96, e - .10], [x, 2.2, e - .10], [x, 2.05, zE + .24], [x, 1.90, zE + .15]]; for (let i = 2; i < 6; i++) S > 0 ? s.tri(raw(52), v[0], v[i - 1], v[i]) : s.tri(raw(52), v[0], v[i], v[i - 1]); });
   bar(s, raw(96), [0, 2.02, zE + .34], [0, 1.52, zE + .46], 1.52, .05, [0, 0, 1], 0); bar(s, raw(112), [0, 1.53, zE + .45], [0, 1.24, zE + .27], 1.52, .06, [0, 0, 1], 0); for (const x of [-.5, 0, .5]) bar(s, raw(78), [x, 2.0, zE + .30], [x, 1.52, zE + .41], .06, .05, [0, 0, 1], 0); both(S => cyl(s, raw(120), [S * .27, 2.06, zE + .30], [S * .27, 1.56, zE + .38], .024, 8));
-  // 종량제 봉투 몇 개
-  if (!duty) for (const [x, y, z, r, c] of [[-.36, .87, lip + .26, .19, 0xd8dad8], [.10, .86, lip + .28, .21, raw(216)], [.48, .87, lip + .24, .17, raw(34)]]) lathe(s, c === 0xd8dad8 ? raw(206) : c, [x, y, z], [.12, 1, -.1], [[0, r * .7], [r * .5, r], [r * 1.0, r * .72], [r * 1.25, r * .16], [r * 1.5, r * .22], [r * 1.5, 0]], 7, 60);
+  // The collection loader supplies the actual cargo, including an empty hopper.
   const rear = surface((x, y) => [x, y, zE + (y < .9 ? (.9 - y) * .5 : 0) + .010], [0, 0, -1]); hazard(s, rear, -.60, .60, .925, 1.03, 8, .7);
   both(S => {
     // 옆 유압 실린더와 호스

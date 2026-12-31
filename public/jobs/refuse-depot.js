@@ -1,14 +1,14 @@
 // A fictional district waste transfer station. Follow the directed roads from
 // the collection stop instead of picking a point across a river or railway.
-const street = e => e && !e.dead && !e.ys && !e.cf && !e.tun && !e.bridge && !e.ring && e.c >= 1 && e.c <= 5;
+export const street = e => e && !e.dead && !e.ys && !e.cf && !e.tun && !e.bridge && !e.ring && e.c >= 1 && e.c <= 5;
 const gap = (p, x, z) => Math.hypot(x - p.x, z - p.z);
 
 // Place the intake beside the street, with a clear approach from the curb.
 // Reject intersections, buildings and slopes before assigning the destination.
-function yard(g, road) {
+export function yard(g, road, sides = [-1, 1]) {
   const coll = g.streamer?.collider;
   if (!coll || !Number.isFinite(road.w)) return;
-  for (const side of [-1, 1]) {
+  for (const side of sides) {
     const dx = side * road.dz, dz = -side * road.dx, reach = road.w / 2 + 8;
     const x = road.x + dx * reach, z = road.z + dz * reach;
     const y = g.heightAt(x, z);

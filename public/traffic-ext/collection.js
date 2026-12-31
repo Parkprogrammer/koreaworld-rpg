@@ -1,3 +1,5 @@
+import { planTrip, transfer } from './refuse-trip.js';
+
 // Last metres of the district collection run. Traffic owns the chassis, routing,
 // lights and queues. Distances and handling times are animation estimates.
 const mix = (a, b, t) => a + (b - a) * t;
@@ -141,8 +143,8 @@ export function approach(graph, p, curb, unseen, agents) {
 }
 
 export function createCollection(T, scene, curb, recruit = hire, unseen) {
-  let truck, kit, job, spawn, day, dispatch = 0, check = 0;
-  const load = [];
+  let truck, kit, job, spawn, day, trip, retry = 0, dispatch = 0, check = 0;
+  const load = [], searching = new Map();
   function finish() {
     if (!job) return;
     if (job.held) curb.release(job.target.b, false);
@@ -152,6 +154,8 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
     job = null;
   }
   function dispose() {
+    trip?.dispose(); trip = null; retry = 0;
+    if (truck?.way === searching) truck.way = null;
     finish(); kit?.dispose(); kit = truck = null; load.length = 0;
   }
   function phase(name, action) {
@@ -234,7 +238,7 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
       }
       case 'leave':
         if (walk(-1.34, 0, -3.36)) {
-          const more = load.length < 3 && nextBag(curb, m, b);
+          const more = load.length < TRUCK_CAPACITY && nextBag(curb, m, b);
           if (more) { j.target = more; phase('walk'); }
           else phase('cab');
         }
@@ -256,16 +260,33 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
   }
   return {
     dispose,
-    get state() { return job?.state; },
+    get state() { return job?.state ?? trip?.state; },
     get loaded() { return load.length; },
     update(tr, p, dt) {
       check -= dt; dispatch -= dt;
-      const near = ag => ag.active && ag.edge && !ag.off && !ag.c0 && ag !== tr.riding?.agent &&
-        Math.hypot(ag.motion[4] - p.x, ag.motion[6] - p.z) < 72;
+      const near = (ag, range = 72) => ag.active && ag.edge && !ag.off && !ag.c0 && ag !== tr.riding?.agent &&
+        Math.hypot(ag.motion[4] - p.x, ag.motion[6] - p.z) < range;
       if (truck) {
-        if (!near(truck) || spawn !== truck.spawnN || day !== curb.day) return dispose();
+        if (!near(truck, trip || load.length === TRUCK_CAPACITY ? 470 : 72) || spawn !== truck.spawnN || day !== curb.day) return dispose();
         kit.place(truck.motion);
         if (job) return work(dt, p);
+        if (trip) {
+          if (trip.step(p, dt)) { trip.dispose(); trip = null; retry = 1; }
+          return;
+        }
+        if (load.length === TRUCK_CAPACITY) {
+          if ((retry -= dt) <= 0 && !truck.cv) {
+            const g = globalThis.__game;
+            const plan = planTrip(g, tr.graph, truck.edge, truck.motion[0], p);
+            if (plan) trip = transfer(T, scene, truck, kit, load, plan, g);
+            else {
+              // Keep driving with cargo, but suspend off-camera reassignment.
+              truck.way = searching;
+              retry = 4;
+            }
+          }
+          return;
+        }
       }
       if (check > 0 || !curb.available.size) return;
       check = .3;
@@ -289,10 +310,7 @@ export function createCollection(T, scene, curb, recruit = hire, unseen) {
         const m = ag.motion;
         if (m[0] < 8 || ag.edge.L - m[0] < 8 || m[1] > 4 || m[2] > 0) continue;
         const target = nextBag(curb, m);
-        if (target) {
-          if (load.length === 3) load.length = 0; // compact the previous batch
-          start(ag, target); break;
-        }
+        if (target) { start(ag, target); break; }
       }
     }
   };
