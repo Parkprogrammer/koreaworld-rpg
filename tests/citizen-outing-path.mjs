@@ -203,6 +203,41 @@ for (const [why,edit] of Object.entries({
   assert.ok(s.count.samples<=301);
   assert.equal(s.count.search,1);
 }
+// A long common pavement must not consume the probe budget twice.
+{
+  const s=fork();
+  for (const ch of s.net.chs) {
+    for (let i=1;i<ch.p.length;i+=2) ch.p[i]+=69;
+    ch.z+=69;
+  }
+  s.stem.p[1]=s.stem.z=0;
+  s.stem.l=75;
+  let midpoint=0;
+  s.coll.sidewalkAt=(x,z)=>{
+    s.count.samples++;
+    if (z>35 && z<35.5) midpoint++;
+    return 0;
+  };
+  assert.ok(poll(s,start,{x:0,z:149}),'reuse the verified 75 m approach');
+  assert.equal(midpoint,1);
+  assert.ok(s.count.samples<=301);
+}
+
+// A gap between one arm and the shared exit does not close the exit
+// for an arm which meets it flush. Neither arm crosses the carriageway.
+{
+  const s=fork();
+  s.coll.push=()=>false;
+  s.left.p[4]=-1;
+  s.coll.sidewalkAt=(x,z)=>{
+    s.count.samples++;
+    return z===30 && x<0 && x>-1 ? -Infinity : 0;
+  };
+  assert.ok(poll(s,start,north),'approach the same exit over the other seam');
+  s.right.p[4]=-1;
+  assert.equal(poll(s,start,north,true),null,'recheck both seams after reload');
+}
+
 // Optional replay with two real worker meshes, no scene or NPC startup.
 // The six vertices are the public Hongdae station pavement from walkNets.
 if (process.argv.includes('--hongdae')) {

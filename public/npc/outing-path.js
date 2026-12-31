@@ -44,27 +44,28 @@ function* approach(nets,start,pin,blocked,budget) {
   const seen=[new Set([ch]),new Set([ch])];
   const live=c=>nets.some(n=>n.tx===c.tx && n.tz===c.tz && n.chs.includes(c));
 
-  for (const {ch,i,step,path} of queue) {
+  for (const {ch,i,step,path,link} of queue) {
     const side=step>0?0:1;
-    if (blocked[side].has(ch)) continue;
+    if (blocked.sides[side].has(ch)) continue;
     for (let k=i; k>=0 && k<ch.p.length; k+=step) {
       if (--budget.vertices<0) return null;
       if (budget.vertices%32===0) yield;
       const a=path.at(-1)?.point ?? q, b=vertex(ch,k), end=snap(pin,a,b);
       const reached=dist(pin,end)<36;
-      path.push({point:reached?end:b,ch,side});
+      path.push({point:reached?end:b,ch,side,link:k===i?link:null});
       if (reached) return path;
     }
     // Several parallel paths can share the same end. Prefer the one
     // directly ahead over cutting sideways across the seam.
     const links=step>0 ? ch.n1 : ch.n0;
     const gap=([n,e])=>dist(path.at(-1).point,vertex(n,e?n.p.length-2:0));
-    for (const [next,side,cross] of [...links].sort((a,b)=>gap(a)-gap(b))) {
+    for (const edge of [...links].sort((a,b)=>gap(a)-gap(b))) {
+      const [next,side,cross]=edge;
       if (!budget.chains) break;
-      if (cross || next.wy || blocked[side].has(next) || seen[side].has(next) || !live(next)) continue;
+      if (cross || next.wy || blocked.seams.has(edge) || blocked.sides[side].has(next) || seen[side].has(next) || !live(next)) continue;
       budget.chains--;
       seen[side].add(next);
-      queue.push({ch:next,i:side?next.p.length-2:0,step:side?-2:2,path:path.slice()});
+      queue.push({link:edge,ch:next,i:side?next.p.length-2:0,step:side?-2:2,path:path.slice()});
     }
   }
   return null;
@@ -96,23 +97,39 @@ export function outingGuide(sidewalks,coll,coverAt,cs) {
     const nets=sidewalks.active(Math.floor(origin.x/cs),Math.floor(origin.z/cs));
     const start=yield* entrance(nets,origin,cs);
     if (!start) return null;
-    const blocked=[new Set(),new Set()], budget={vertices:140,chains:24};
-    let probes=0;
+    const blocked={sides:[new Set(),new Set()],seams:new Set()};
+    const budget={vertices:140,chains:24};
+    const points=[];
+    let probes=0, previous=[];
     // Share the original search and collision limits across all attempts.
-    // Exclude a failed chain only in the direction that was checked.
+    // Keep the verified prefix only for this one search and network version.
     retry: for (let attempt=0;attempt<3;attempt++) {
       const path=yield* approach(nets,start,pin,blocked,budget);
       if (!path) return null;
       yield;
-      let a=origin, end=performance.now()+.5;
-      const points=[];
-      for (const leg of [{point:start.q},...path]) {
+      const legs=[{point:start.q},...path];
+      let i=0;
+      while (i<previous.length && i<legs.length) {
+        const a=previous[i], b=legs[i];
+        if (a.ch!==b.ch || a.side!==b.side || a.link!==b.link ||
+            a.point.x!==b.point.x || a.point.z!==b.point.z || a.point.y!==b.point.y) break;
+        b.until=a.until;
+        i++;
+      }
+      points.length=i?legs[i-1].until:0;
+      let a=points.at(-1) ?? origin, end=performance.now()+.5;
+      for (;i<legs.length;i++) {
+        const leg=legs[i];
         const b={...leg.point};
         for (const q of samples(a,b)) {
           if (++probes>300) return null;
           if (!clear(q,a.y)) {
             if (!leg.ch) return null;
-            blocked[leg.side].add(leg.ch);
+            // A broken seam rules out that link, not other entrances
+            // to the same pavement. Never reuse a partial failed leg.
+            if (leg.link) blocked.seams.add(leg.link);
+            else blocked.sides[leg.side].add(leg.ch);
+            previous=legs.slice(0,i);
             yield;
             continue retry;
           }
@@ -124,6 +141,7 @@ export function outingGuide(sidewalks,coll,coverAt,cs) {
             end=performance.now()+.5;
           }
         }
+        leg.until=points.length;
         b.end=true;
       }
       return null;
