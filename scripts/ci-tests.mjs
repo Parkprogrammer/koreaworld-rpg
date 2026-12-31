@@ -598,6 +598,8 @@ const owners = [
   // Railway tunnels outside Seoul join the ends of these tracks. Trees keep off both.
   [/^(?:public\/(?:data\/rail-tunnels\.bin|structs\/(?:rail-bores\/.+|tunnels)\.js|props-ext\/(?:railways|trains)\.js|korea\/rw_-?\d+_-?\d+\.json)|scripts\/(?:build-rail-tunnels|lib\/(?:bore-axis|rail-tunnels\/.+))\.mjs|data\/ngii\/tunnels-n3a-a0110020\.geojson\.gz|data\/transit\/korea-rail-tracks\.json)$/, ['rail-tunnels', 'rail-bores', 'rail-bore-long', 'rail-bore-trains', 'trackside']],
   [/^public\/structs\/trackside\/.+\.js$/, ['trackside']],
+  [/^(?:public\/(?:props-ext\/(?:galwol|railways|rail-viaduct|station-house)\.js|props\/street-poles\.js|structs\/rail-bank\/layer\.js|chunks\/c_-2_[45]\.bin|rail\/s_-1_0\.json)|scripts\/fit-galwol\.mjs)$/, ['galwol']],
+  [/^(?:public\/(?:rail\/s_-[12]_(?:-1|[0-3])\.json|korea\/rw_-1_(?:-1|0)\.json|data\/railways\.json)|scripts\/(?:build-(?:korea-)?railways|lib\/rail-proposal|omit-planned-rail)\.mjs)$/, ['rail-proposal']],
   // Banks under these tracks stay down where a road meets them.
   [/^(?:public\/(?:data\/rail-crossings\.bin|structs\/(?:rail-bank|rail-bores)\/.+\.js|props-ext\/railways\.js)|scripts\/(?:build-rail-crossings|lib\/rail-bank\/.+)\.mjs)$/, ['rail-bank', 'regional-trains', 'regional-track-bed']],
   // Surveyed roundabouts and safety zones outside Seoul follow them too.
