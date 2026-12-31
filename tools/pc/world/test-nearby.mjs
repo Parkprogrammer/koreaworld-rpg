@@ -167,7 +167,7 @@ try {
       assert.throws(()=>gestureBlock({...f,gestures:[[0,code,side,1.1,1,0,0]]}),/Invalid gesture/);
       continue;
     }
-    if (['pick_up','bow','bow_deep','lean_knees'].includes(name)) {
+    if (['pick_up','bow','bow_deep','lean_knees','reassure'].includes(name)) {
       assert.ok(bytes.includes('GST3'));
       assert.equal(bytes.length,acting.length+26*24+48+(name==='pick_up'?56:0));
       assert.equal(gestureBlock(f),undefined,'requires a client with stance support');
@@ -424,6 +424,9 @@ try {
   save('SmallBow.kxl',bend('bow'));
   save('DeepBow.kxl',bend('bow_deep'));
   save('RestKnees.kxl',bend('lean_knees'));
+  save('ChildLower.kxl',bend('reassure',1,.25,.5));
+  save('ChildKneel.kxl',bend('reassure',1,1.2));
+  save('ChildRise.kxl',bend('reassure',-1,3,.5));
   assert.deepEqual(link.write(stationary,3,channel.motion),atRest,'leave the original idle untouched');
   const chase=structuredClone(stationary);
   chase.actors[0][2]=first.arch+'_33';
@@ -444,6 +447,28 @@ try {
   assert.throws(()=>gestureBlock({...both,gestures:[[...signal.slice(0,8),2]]}),/Invalid gesture/);
   assert.throws(()=>gestureBlock({...both,gestures:[[0,cues.thumb_up[0],1,.2,1,0,0,-1,1]]}),/Invalid gesture/);
   assert.deepEqual(show(lower),idle,'return to a relaxed grip');
+  // Lower the screen while pointing. The free arm must move without
+  // shifting the phone in either the crowd or the fitted hand.
+  for (const side of [-1,1]) {
+    const route=t=>show([0,cues.map_point[0],side,t,1,0,0]);
+    const read=route(.4),point=route(1.55),lowered=route(2.6);
+    assert.equal(read.length,photo.length);
+    assert.deepEqual(point.subarray(-56),lowered.subarray(-56));
+    assert.ok(!point.equals(lowered));
+    assert.deepEqual(read,route(4.7));
+    assert.ok(!read.subarray(-56).equals(lowered.subarray(-56)));
+    // Pass the local screen normal through the packet axes. Two
+    // eye points at 1.63 m must see its front, including the fitted rig.
+    for (const n of [56,28]) {
+      const [depth,x,y,qz,u,v,w]=Array.from({length:7},(_,i)=>read.readFloatLE(read.length-n+4*i));
+      const nx=-2*(u*qz+v*w),ny=2*(u*w-v*qz),nz=1-2*(u*u+v*v);
+      assert.ok(-side*x>10 && -side*x<41 && depth<-22);
+      for (const d of [0,72]) {
+        const dx=-side*d*Math.cos(.08)-x,dy=163-y,dz=d*Math.sin(.08)+depth;
+        assert.ok(nx*dx+ny*dy+nz*dz>.5*Math.hypot(dx,dy,dz),'both friends see the map');
+      }
+    }
+  }
   // Read the screen normal in the same local coordinates as the two
   // faces, in centimetres. Test both hands and both wardrobe rigs.
   for (const side of [-1,1]) {

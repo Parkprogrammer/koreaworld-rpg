@@ -144,6 +144,32 @@ for(const [label,taken,expected] of [
 // snapshot also covers a full class, a late rival and the transfer to the ride.
 const from=airports.find(a=>a.code==='RSU'), terminal=from.terminals[0];
 const run={at:1800000000,slot:1,number:'KO101',dest:airports.find(a=>a.code==='CJU')};
+// A room snapshot may run after the departure deadline but before the
+// movement frame transfers the seat plan. Do not lose an explicit choice
+// to the older kiosk preference just because the socket ran first.
+for(const offset of [-1,0,1]){
+  let now=run.at*1000-5000;
+  const st={},time={now:()=>now},plan=seatPlan(st,flightRoom(from,terminal,run),run,time);
+  const window=seat('18A'), mirror=seat('18F');
+  let placed;
+  plan.dock({place(chosen){placed=chosen;},dispose(){}});
+  assert.ok(plan.choose(window));
+  st.airCrew={id:'local',passengers(room,visit){
+    visit({id:'earlier'},seats.indexOf(window)+1,-7);
+  }};
+  now=run.at*1000+offset;
+  plan.refresh();
+  if(offset<0){
+    assert.equal(plan.mine,null,'a waiting passenger can still stand and choose again');
+    assert.equal(placed,null);
+  }else{
+    plan.depart(window,plan.mine?null:'8A');
+    assert.equal(plan.mine,mirror);
+    assert.equal(plan.lastSeat,mirror);
+    assert.equal(plan.net.x,seats.indexOf(mirror)+1);
+  }
+  plan.close();
+}
 for(const [ticket,taken,choice,expected,placed] of [
   ['8A',[],null,'8A','8A'],
   ['8A',['8A'],null,'8F','8F'],
