@@ -40,3 +40,19 @@ After the same move, visit J, switch to evening, rotate, look down and visit A. 
 | night landscape | [before](buffers/night/landscape-before.png) | [after](buffers/night/landscape-after.png) | [diff](buffers/night/landscape-diff.png) | 3.39% |
 | tour small | [before](buffers/tour/small-before.png) | [after](buffers/tour/small-after.png) | [diff](buffers/tour/small-diff.png) | 3.65% |
 | night small | [before](buffers/night/small-before.png) | [after](buffers/night/small-after.png) | [diff](buffers/night/small-diff.png) | 3.62% |
+
+## 이웃 이름 / Neighbour name
+
+Before `3dcdb34c98bfb45044994f15cce36271486f11d3`  
+After `b49048444573359e5bb0c51c416efdd4ea5e6462`
+
+도시 놀이에서 이삿날의 여덟 번째 이웃을 선택했습니다. 재료 이름과 구별하기 위해 이름표를 유리 씨로 바꿨습니다. 영어 표기는 Yuri로 유지됩니다. 같은 시나리오에서 이름표만 한국어 두 화면에서 달라졌습니다.
+
+Select the eighth neighbour from the same directory. The Korean heading adds an honorific to distinguish the name from glass in the shared dictionary. The English heading remains Yuri.
+
+| View | Before | After | Diff | Changed |
+| --- | --- | --- | --- | --- |
+| mobile | [before](yuri/mobile-before.png) | [after](yuri/mobile-after.png) | [diff](yuri/mobile-diff.png) | 0.03% |
+| pc | [before](yuri/pc-before.png) | [after](yuri/pc-after.png) | [diff](yuri/pc-diff.png) | 0.00% |
+| landscape | [before](yuri/landscape-before.png) | [after](yuri/landscape-after.png) | [diff](yuri/landscape-diff.png) | 0.03% |
+| small | [before](yuri/small-before.png) | [after](yuri/small-after.png) | [diff](yuri/small-diff.png) | 0.00% |
