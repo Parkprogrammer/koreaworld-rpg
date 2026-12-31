@@ -49,6 +49,16 @@ for (const [id, field, width, eave] of [['jamsil-stadium', .36, 240, 36], ['worl
     }
     const torch = at(58.5, 0);
     assert(down(...torch) > 22 && row.coll.some(w => inside(torch, w.pts)), 'cauldron at east stand');
+    for (const end of [-1, 1]) {
+      const net = down(...at(0, end * 53.1)), gap = down(...at(.09, end * 53.18));
+      assert(Math.abs(net - field - 2.44) < .02, 'cord behind the crossbar');
+      assert(Math.abs(gap - field) < .02, 'open mesh between net cords');
+      for (const side of [-1, 1]) {
+        const [x, z] = at(side * 34, end * 52.5);
+        const pole = new Raycaster(new Vector3(x, field + 1.45, z - .5), new Vector3(0, 0, 1), 0, 1);
+        assert(pole.intersectObject(scene, true).length > 0, 'flag at pitch corner');
+      }
+    }
     for (const u of [-53.85, 53.85]) {
       const [x, z] = at(u, 19.5);
       const hits = new Raycaster(new Vector3(x, 1, z), new Vector3(0, -1, 0)).intersectObject(scene, true);

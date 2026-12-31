@@ -74,11 +74,15 @@ def paint():
     r.shade(.88+.12*np.minimum(1, r.Y/3))
     r.light(.18+.75*np.exp(-r.Y/16), '#ffebce')
 
-    # 110 x 75 m turf, 105 x 68 m paint. Feather line edges in texture space.
-    r = a.region('pitch', 480, 0, 544, 384, (110, 75)).fill('#467732', .96)
-    x, y = np.abs(r.X-55), np.abs(r.Y-37.5)
-    r.shade(.96+.063*np.sign(np.sin((r.X-55)*np.pi/5.25))
-            + .025*np.sin(r.Y*1.8)+.14*(noise(rng, r.h, r.w, 46)-.5)+.032*rng.standard_normal(x.shape))
+    # One quadrant of the 110 x 75 m turf. Bands follow the mower passes.
+    # Dry, worn leaf tips are more common in front of goal and on the spot.
+    r = a.region('pitch', 480, 0, 544, 384, (55, 37.5)).fill('#487935', .94)
+    x, y = r.X, r.Y
+    grass = noise(rng, r.h, r.w, 27, stretch=(.7, 2.5))
+    wear = np.exp(-((x-51)/3.5)**2-(y/4.2)**2)+.7*np.exp(-((x-41.5)**2+y*y)/1.2)
+    r.color += (rgb('#b09a59')-r.color)*(wear*np.maximum(0, grass-.26))[..., None]
+    r.shade(.97+.055*np.tanh(16*np.cos(x*np.pi/5.1))
+            +.018*np.sin(y*3.5)+.24*(grass-.5)+.063*rng.standard_normal(x.shape))
     d = np.minimum(np.abs(np.hypot(x, y)-9.15), np.maximum(x, y-34))
     for w, h in [(52.5, 34), (16.5, 20.16), (5.5, 9.16)]:
         t = 52.5-x if w < 52 else x
@@ -86,8 +90,9 @@ def paint():
     d = np.minimum(d, np.maximum(x-36, np.abs(np.hypot(x-41.5, y)-9.15)))
     d = np.minimum(d, np.minimum(np.hypot(x-41.5, y), np.hypot(x, y))-.13)
     d = np.minimum(d, np.where((x < 52.5) & (y < 34), np.abs(np.hypot(x-52.5, y-34)-1), 10))
-    r.color += (rgb('#f2f3df')-r.color)*np.clip((.22-d)/.16, 0, 1)[..., None]
-    r.light(.76, '#eef6ff')
+    r.color += (rgb('#f2f3df')-r.color)*np.clip((.137-d)/.09, 0, 1)[..., None]
+    r.height[:] = .003*rng.standard_normal(x.shape)
+    r.light(.87+.17*np.cos(y/12)*np.cos(x/19), '#eef6ff')
 
     r = a.region('track', 480, 384, 544, 256, (24, 8*1.22)).fill('#a54130', .92)
     x, y = r.X, r.Y
@@ -99,25 +104,50 @@ def paint():
     r.color[(x > 12) & (x < 12.1) & (d < .22)] = rgb('#edeee5')
     r.light(.64, '#e8f5ff')
 
-    # Keep the same sector colours at night. The emissive texture does
-    # not inherit vertex colour. One cross aisle per pair of bays.
-    for i, (name, tone) in enumerate([('blue', '#3681bc'), ('red', '#cd3730'),
-                                      ('gold', '#e9ac3d'), ('ivory', '#dfddd2')]):
-        r = a.region(name, i % 2*144, 640+i//2*192, 144, 192, (16, 24)).fill('#65615a')
+    # One short panel at the finish line. Keep the lane stripes continuous.
+    r = a.region('finish', 720, 872, 152, 48, (8*1.22, 4.88)).fill('#a54130', .92)
+    r.shade(1+.046*rng.standard_normal(r.X.shape))
+    white = '#faefdb'
+    for i in range(9):
+        r.paint(i*1.22-.044, 0, i*1.22+.044, 4.88, white)
+    r.paint(0, 3.68, 9.76, 3.82, white)
+    digits = ['2622227', '691248f', 'e11611e', '1359f11', 'f88e11e', '688e996', 'f112244', '6996996']
+    for i, rows in enumerate(digits):
+        for y, row in enumerate(rows):
+            for x in range(4):
+                if int(row, 16) & (8 >> x):
+                    x0, y0 = i*1.22+.34+x*.135, 3.04-y*.24
+                    r.paint(x0, y0, x0+.143, y0+.25, white)
+    r.light(.64, '#e8f5ff')
+
+    # A half-section on either side of a stair. Chair pans, the curve of
+    # the backrest and the shaded gap beneath it have separate relief.
+    for i, (name, tone) in enumerate([('blue', '#3982bb'), ('red', '#c44239'),
+                                      ('gold', '#dda640'), ('ivory', '#dfddd2')]):
+        r = a.region(name, i % 2*144, 640+i//2*192, 144, 192, (8, 12)).fill('#585551')
         x, y = r.X, r.Y
         u, v = np.abs(x % .5-.25), y % .8
-        seat = (u < .224) & (v > .075) & (v < .77)
-        r.color[seat] = rgb(tone)
-        r.height[seat] = .022+.11*v[seat]
-        r.shade(.46+.59*np.clip((v-.1)*2.4, 0, 1))
-        r.color[seat & (v > .62)] *= 1.23
-        r.shade(rng.uniform(.8, 1.14, (30, 32))[(y/.8).astype(int), (x/.5).astype(int)])
-        aisle = np.abs(x-8) < .83
-        r.color[aisle] = rgb('#dad4c6')
-        r.color[aisle & (v % .4 < .105)] *= .54
-        r.color[(np.abs(x-8) > .83) & (np.abs(x-8) < 1)] *= .43
-        r.height[aisle] = (v[aisle] % .4)*.18
-        r.light(.63*(1-.53*y/24), '#dfe9ff')
+        step = v % .4
+        seat = (x < 7) & ((u/.235)**4+((v-.43)/.333)**4 < 1)
+        back = seat & (v > .35)
+        r.color[~seat] *= .53
+        r.color[seat] = rgb(tone)*.85
+        r.color[back] = rgb(tone)*1.12
+        r.color[seat & (v > .28) & (v < .39)] *= .48
+        r.color[back & (v > .65)] *= 1.21
+        r.color[back & (u < .08) & (v > .54) & (v < .62)] *= .48
+        r.shade(1.04-1.8*u*u)
+        r.height[seat] = .036
+        r.height[back] = (.084+.135*(v-.35)-u*u*.52)[back]
+        r.rough[seat] = .78
+        r.shade(rng.uniform(.80, 1.13, (15, 16))[(y/.8).astype(int), (x/.5).astype(int)])
+        aisle = x > 7.16
+        r.color[aisle] = rgb('#c3bfb3')
+        r.color[aisle & (step < .115)] *= .44
+        r.color[(x > 7.16) & (x < 7.28)] = rgb('#e3b462')
+        r.color[(x > 7.89) & (y % 2 < .19)] *= .55
+        r.height[aisle] = step[aisle]*.23
+        r.light(.62, '#dfe9ff')
 
     # Standing seams run across the roof from the visible inner lip.
     r = a.region('roof', 288, 640, 240, 384, (10, 32)).fill('#c7c8c4', .58, .16)
@@ -144,11 +174,34 @@ def paint():
     r.color[(y % 2.5 > 2.22) | (x % 3 > 2.85)] *= .51
     r.shade(.55+.45*np.minimum(1, np.minimum(x, 9-x)/1.3))
     r.light(.38*np.exp(-y/17), '#f5eadb')
-    r = concrete('wall', 720, 640, 144, 120, (9, 5), tone='#c1bbad')
+    r = concrete('wall', 720, 640, 112, 92, (9, 5), tone='#c1bbad')
     r.light(.3, '#eee8d9')
-    r = concrete('paving', 864, 640, 160, 120, (9, 9), tone='#a9a49a')
+    r = concrete('paving', 832, 640, 72, 92, (9, 9), tone='#a9a49a')
     r.color[(r.X < .21) | (r.Y < .21)] *= .67
     r.light(.12, '#ffedd4')
+    # Recessed entry in the middle of each seating section. Perspective
+    # returns and the lit lintel fit into the same material as the seats.
+    r = concrete('entry', 904, 640, 120, 92, (4, 2.4), tone='#ccc7bb')
+    x, y = np.abs(r.X-2), r.Y
+    opening = (x < 1.77) & (y < 2.08)
+    r.color[opening] = rgb('#26262a')
+    r.color[opening & (x > 1.2)] = rgb('#53565a')
+    r.color[opening & (y < .48) & (y % .16 < .063)] = rgb('#828278')
+    r.color[opening & (y > 1.05) & (y < 1.12)] = rgb('#947954')
+    r.height[opening] = -.075
+    r.shade(.52+.48*np.minimum(1, x*.68))
+    r.paint(1.5, 1.9, 2.5, 2.04, '#c7d5ca', glow='#ffedd2')
+    r.paint(1.66, 1.81, 2.34, 2.04, '#187356', glow='#22805b')
+    r.paint(1.86, 1.88, 2.14, 1.98, '#f4fff4', glow='#dcffe5')
+    r = a.region('fascia', 720, 732, 148, 28, (9, .83)).fill('#c9c2b2')
+    r.color[r.Y < .14] *= .46
+    r.color[(r.Y > .54) & (r.Y < .65)] = rgb('#435962')
+    r.color[r.X % 1.5 < .064] *= .67
+    r.light(.47, '#fffae4')
+    r = a.region('guard', 868, 732, 156, 28, (9, .7)).fill('#354954', .4)
+    r.color[(r.Y % .28 < .05) | (r.X % .75 < .071)] = rgb('#c2c9c8')
+    r.paint(0, .6, 9, .7, '#dfded5', .025, .37, .47)
+    r.light(.39, '#e4f5ff')
     r = a.region('gallery', 720, 760, 304, 64, (18, 3)).fill('#242a2e', .29, .27)
     for i in range(12):
         r.paint(i*1.5+.08, .28, (i+1)*1.5-.04, 2.28, '#41505a', -.04, .16, .28,
@@ -161,7 +214,7 @@ def paint():
     r.color[bars] = rgb('#b8b9b0')
     r.height[bars] = .042
     r.light(.38, '#edf3ff')
-    r = a.region('flood', 720, 872, 304, 48, (9, 1.2)).fill('#393b3c', .45, .35)
+    r = a.region('flood', 872, 872, 152, 48, (9, 1.2)).fill('#393b3c', .45, .35)
     lens = (np.hypot(r.X % .45-.225, r.Y % .4-.2) < .156) & (np.abs(r.X-4.5) < 4.05)
     r.height[lens] = -.042
     r.color[lens] = rgb('#d1d4ce')
@@ -196,8 +249,9 @@ def paint():
     for i, (name, colour, rough, metal, brightness) in enumerate([
         ('steel', '#c0c2c1', .42, .46, .34), ('black', '#393939', .55, .27, .08),
         ('white', '#f7f6e9', .64, .06, .63), ('bronze', '#a08769', .42, .62, .16),
-        ('apron', '#964339', .91, 0, .47), ('green', '#457264', .95, 0, .54), ('sand', '#c4a578', .97, 0, .37)]):
-        r = a.region(name, 720+43*i, 984, 43, 40, (1, 1)).fill(colour, rough, metal)
+        ('apron', '#964339', .91, 0, .47), ('green', '#457264', .95, 0, .54), ('sand', '#c4a578', .97, 0, .37),
+        ('flag', '#ffa12d', .79, 0, .88)]):
+        r = a.region(name, 720+38*i, 984, 38, 40, (1, 1)).fill(colour, rough, metal)
         r.shade(.97+.06*rng.random(r.X.shape))
         r.light(brightness, '#e9f3ff')
     return a

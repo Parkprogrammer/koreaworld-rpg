@@ -13,7 +13,8 @@ FIELD = .36
 CAULDRON = 58.5
 
 
-def band(m, a, b, material, *, flip=False, v=(0, 1), panels=1, shade=(1., 1.), tint=None):
+def band(m, a, b, material, *, flip=False, v=(0, 1), panels=1, shade=(1., 1.), tint=None,
+         mirror=False, inserts=None):
     """Connect profile rings with one UV repeat per group of contiguous bays.
     By default the normal faces the infield on walls, upwards on terraces.
     """
@@ -28,13 +29,18 @@ def band(m, a, b, material, *, flip=False, v=(0, 1), panels=1, shade=(1., 1.), t
     for i in range(n):
         j = (i+1) % n
         u0, u1 = (i % panels)/panels, (i % panels+1)/panels
+        if mirror and i % 2:
+            u0, u1 = u1, u0
         uv = [(u0, v[0]), (u1, v[0]), (u1, v[1]), (u0, v[1])]
         points = [lo[i], lo[j], hi[j], hi[i]]
         nn = [normals[i], normals[j], normals[j], normals[i]]
         colour = tint[i] if tint is not None else 1.
         ss = [colour*k for k in (shade[0], shade[0], shade[1], shade[1])]
         order = slice(None, None, -1 if flip else 1)
-        m.face(points[order], material if isinstance(material, str) else material[i], uv[order], nn[order], ss[order])
+        mat = material if isinstance(material, str) else material[i]
+        if inserts and i in inserts:
+            mat, uv = inserts[i]
+        m.face(points[order], mat, uv[order], nn[order], ss[order])
 
 
 def athletics(m, plan, toe):
@@ -62,16 +68,20 @@ def athletics(m, plan, toe):
     inset = oval(radius-.28)
     turf = inset/np.maximum(1, np.abs(inset/[37.5, 55]).max(1, keepdims=True))
     edge = world(turf)
-    uv = .5+turf/[75, 110]
+    # Four exact quadrants, double the linear texel density for the lines.
+    # Both axes are edges of the fan, so no triangle crosses a UV fold.
+    uv = np.abs(turf)/[37.5, 55]
     for i in range(len(edge)):
         j = (i+1) % len(edge)
         m.flat([plan.c, edge[i], edge[j]], FIELD, 'pitch',
-               [(.5, .5), uv[i, ::-1], uv[j, ::-1]])
+               [(0., 0.), uv[i, ::-1], uv[j, ::-1]])
     curb, finish, border = [world(oval(r)) for r in (radius, radius+8*1.22, radius+8*1.22+2)]
     def apron(a, b, mat, **kwargs):
         band(m, (a, FIELD), (b, FIELD), mat, **kwargs)
     apron(edge, curb, 'green')
-    apron(curb, finish, 'track', panels=4)
+    # The west straight runs south. Read lane one on the runner's left.
+    apron(curb, finish, 'track', panels=4, inserts={
+        57: ('finish', [(0, 1), (0, 0), (1, 0), (1, 1)])})
     apron(finish, border, 'apron')
     # Subdivide the chords of the 80-section front wall at the turns.
     k = np.where(t < 8, t, np.where(t < 56, 8+(t-8)/2, t-24))
@@ -99,12 +109,11 @@ def athletics(m, plan, toe):
             m.flat([border[j], border[j+1], rail[j+1], rail[j]], FIELD, 'green',
                    shade=[.97, .97, .64, .64])
 
-    # Painted finish line, stagger marks and two regulation goal frames.
+    # Stagger marks and two regulation goal frames.
     def point(u, v):
         return plan.c+u*across+v*along
     def mark(u, v, w, d, mat='white', height=.018):
         m.flat([point(u, v), point(u+w, v), point(u+w, v+d), point(u, v+d)], FIELD+height, mat)
-    mark(-radius-9.76, half-6, 9.76, .14)
     for i in range(8):
         mark(-radius-(i+1)*1.22, half-12-i*2.9, 1.22, .12)
     # Sand pits, parallel jump runways, take-off boards and finish ticks.
@@ -125,13 +134,46 @@ def athletics(m, plan, toe):
 
         def post(u, y, depth=0):
             px, pz = point(u, end*(52.5+depth))
-            return px, y+FIELD, pz
-        m.rod(post(-3.66, 2.44), post(3.66, 2.44), .097, 'white')
-        for u in (-3.66, 3.66):
-            m.rod(post(u, 0), post(u, 2.51), .097, 'white')
-            m.rod(post(u, 2.43), post(u, 0, 1.85), .045, 'steel')
-            m.rod(post(u, .045), post(u, .045, 1.85), .05, 'white')
-        m.rod(post(-3.66, .045, 1.85), post(3.66, .045, 1.85), .05, 'white')
+            return np.array([px, y+FIELD, pz])
+        goal(m, post)
+        for u in (-34, 34):
+            m.rod(post(u, 0), post(u, 1.57), .028, 'white')
+            pennant = [post(u, 1.56), post(u+.52, 1.44, .12), post(u, 1.2)]
+            for face in (pennant, pennant[::-1]):
+                m.face(face, 'flag')
+
+
+def goal(m, at):
+    # Thin, two-sided ribbons leave real holes in the net without adding
+    # a transparent material. Slightly coarser than a match net for distance.
+    def cord(a, b, span):
+        side = span*.012
+        quad = [a-side, b-side, b+side, a+side]
+        for face in (quad, quad[::-1]):
+            m.face(face, 'white', shade=.76)
+
+    w, h, base, top = 3.66, 2.44, 2.04, .96
+    lateral = at(1, 0)-at(0, 0)
+    vertical = np.array([0., 1., 0.])
+    m.rod(at(-w, h), at(w, h), .081, 'white')
+    for x in (-w, w):
+        m.rod(at(x, 0), at(x, h+.055), .081, 'white')
+        m.rod(at(x, h), at(x, h, top), .045, 'steel')
+        m.rod(at(x, h, top), at(x, 0, base), .04, 'steel')
+        m.rod(at(x, .035), at(x, .035, base), .05, 'white')
+        for t in np.arange(1, 7)/7:
+            cord(at(x, h, t*top), at(x, .03, t*base), at(0, 0, 1)-at(0, 0))
+    m.rod(at(-w, .035, base), at(w, .035, base), .045, 'white')
+    for x in np.linspace(-w, w, 41)[1:-1]:
+        cord(at(x, h), at(x, h, top), lateral)
+        cord(at(x, h, top), at(x, .03, base), lateral)
+    for t in np.arange(1, 14)/13:
+        d, y = base+(top-base)*t, h*t
+        cord(at(-w, y, d), at(w, y, d), vertical)
+        for x in (-w, w):
+            cord(at(x, y), at(x, y, d), vertical)
+    for d in np.arange(1, 5)*top/5:
+        cord(at(-w, h, d), at(w, h, d), at(0, 0, 1)-at(0, 0))
 
 
 def stands(m, p, toe, lift):
@@ -153,25 +195,35 @@ def stands(m, p, toe, lift):
         h = y0*.55+y1*.45
         after = aisle+p.dirs*1.05
         seats = colours[palette]
-        band(m, (a, y0), (aisle, h), seats, panels=2, v=(0, .45),
-             tint=shades, shade=(1., .86) if not k else (.73, .46))
+        # Two mirrored half-blocks meet at a stair. Reset the seat UV
+        # above the walkway so each chair gets both a back and a pan.
+        band(m, (a, y0), (aisle, h), seats, mirror=True,
+             tint=shades, shade=(1., .86) if not k else (.81, .54))
         band(m, (aisle, h), (after, h), 'paving', v=(0, .12), shade=(.85, .6))
-        band(m, (after, h), (b, y1), seats, panels=2, v=(.45, 1),
-             tint=shades, shade=(.86, .36) if not k else (.46, .13))
+        band(m, (after, h), (b, y1), seats, mirror=True,
+             tint=shades, shade=(.88, .28) if not k else (.55, .12))
         for i in range(1, p.n, 2):
             center, side = aisle[i], p.dirs[i]
             tang = np.array([-side[1], side[0]])
             y = float(np.broadcast_to(h, p.n)[i])
             def local(x, z):
                 return center-x*tang+z*side
-            # Portal returns die into the rising rows behind the lintel.
-            m.wall(local(1.54, .03), local(-1.54, .03), y, y+2.18, 'tunnel')
-            m.box(local, 0, 1.58, 3.65, y+2.15, y+2.43, 3.3, 'wall', sides='new', shade=.73)
-            for sg in (-1, 1):
-                m.box(local, sg*1.64, 1.58, .28, y, y+2.18, 3.25, 'wall', top=False, sides='new', shade=.71)
+            # Single hood. Its back is buried in the rake. Avoid overlapping
+            # boxes and hidden triangles inside the entry.
+            left, right = local(-1.97, -.04), local(1.97, -.04)
+            rear_l, rear_r = local(-1.97, 5.72), local(1.97, 5.72)
+            jamb_l, jamb_r = local(-1.68, .88), local(1.68, .88)
+            m.wall(jamb_r, jamb_l, y-.04, y+2.36, 'entry', shade=.72)
+            m.wall(right, jamb_r, y-.04, y+2.36, 'wall', shade=.47)
+            m.wall(jamb_l, left, y-.04, y+2.36, 'wall', shade=.47)
+            m.wall(right, left, y+2.19, y+2.36, 'wall', v=(0, .1))
+            m.wall(left, rear_l, y-.04, y+2.36, 'wall', shade=.72)
+            m.wall(rear_r, right, y-.04, y+2.36, 'wall', shade=.72)
+            m.flat([left, right, rear_r, rear_l], y+2.36, 'paving', shade=.72)
     band(m, (mid, 13.1), (mid, 15.65), 'gallery', panels=2)
     band(m, (balcony, 15.42), (mid, 15.65), 'soffit', flip=True, v=(.1, .25))
-    band(m, (balcony, 15.42), (balcony, 16.25), 'wall', v=(0, .18))
+    band(m, (balcony, 15.42), (balcony, 16.25), 'fascia')
+    band(m, (balcony, 16.25), (balcony, 16.95), 'guard')
     band(m, (back, 32.3+lift), (back, 34.5+lift), 'gallery', panels=2, shade=(.57, .43))
     # Covered track access at the four corners. The player boundary
     # stays at the closed gate, level with the front rail.
@@ -252,7 +304,8 @@ def shell(m, p, lift, back):
             tip = foot+depth*radial
             rib.append((vertex(tip, h[i], width), vertex(tip, h[i], -width),
                         vertex(foot, h[i], width), vertex(foot, h[i], -width), t))
-        frame_strip(m, rib, 'rib')
+        # Below the first gallery the frame is straight to the footing.
+        frame_strip(m, [rib[0], *rib[2:]], 'rib')
         # Raised caps bridge the ventilation slot. Soffit beams grow deeper
         # towards the outer support and sit between the floodlight banks.
         cap, beam = [], []
