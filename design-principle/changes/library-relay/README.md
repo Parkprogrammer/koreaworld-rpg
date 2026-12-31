@@ -2,20 +2,20 @@
 
 | 비교 / Comparison | 코드 / Code |
 | --- | --- |
-| 변경 전 / Before | `8f9da2cdf203afc672b21522135fa4d16124b3cc` |
-| 변경 후 / After | `21825bbf39c9119656d8bbcac06a9e918a6f8643` |
+| 변경 전 / Before | `5c79411b99666c5307f92703b9020f921b792191` |
+| 변경 후 / After | `baaebed3106707fd55d5608bd163c99308e46ec3` |
 
 ## 한국어
 
-대전의 게임 좌표 (30157, 140168)에서 빈 도시 기록으로 시작합니다. 읽기 목록이 사용하는 파일 12개의 Git 객체를 변경 전 기준과 대조했습니다. 같은 Chromium에서 한국어와 영어, PC 1280 × 720과 터치 390 × 844를 비교했습니다. 화면 배율은 1이고 동작 줄이기를 켰습니다. 지도 이동은 목적지 좌표를 테스트 위치에 대입합니다. 실제 도로 이동이나 3D 배경은 이 비교의 대상에서 제외됩니다.
+대전의 게임 좌표 (30157, 140168)에서 빈 도시 기록으로 시작합니다. 읽기 목록이 사용하는 파일 13개의 Git 객체를 변경 전 기준과 대조했습니다. 같은 Chromium에서 한국어와 영어, PC 1280 × 720과 터치 390 × 844를 비교했습니다. 화면 배율은 1이고 동작 줄이기를 켰습니다. 지도 이동은 목적지 좌표를 테스트 위치에 대입합니다. 실제 도로 이동이나 3D 배경은 이 비교의 대상에서 제외됩니다.
 
-기존 도서관 목록에는 책 배달 진입 버튼이 생겨 아래 검색 항목이 이동합니다. 이후 화면은 모두 새 기능입니다. 변경 전에는 해당 기능이 없어 같은 위치의 목록을 보여 줍니다. 파일 내용이 일치하는 변경 전 화면은 한 번만 저장했습니다. 최초 목록은 `catalog-ko`, 나머지는 `dispatch-ko`의 변경 전 이미지를 공유합니다. 차이 이미지에서 바뀐 픽셀은 주황색입니다.
+기존 도서관 목록에는 책 배달 진입 버튼이 생겨 아래 검색 항목이 이동합니다. 이후 화면은 모두 새 기능입니다. 변경 전에는 해당 기능이 없어 같은 위치의 목록을 보여 줍니다. 파일 내용이 일치하는 변경 전 화면은 한 번만 저장했습니다. 최초 목록은 `catalog-ko`, 부산에서 열어 본 기록은 `archive-ko`, 그 외 화면은 `dispatch-ko`의 변경 전 이미지를 사용합니다. 차이 이미지에서 바뀐 픽셀은 주황색입니다.
 
 ## English
 
-The fixture starts with an empty city record in Daejeon at game coordinates (30157, 140168). All 12 inputs for the original directory were checked against Git object IDs on the baseline. The same Chromium ran in Korean and English at 1280 × 720 with a mouse and 390 × 844 with touch, scale 1 and reduced motion. The fixture moves to the requested coordinates directly. Street travel and the 3D background are outside this comparison.
+The fixture starts with an empty city record in Daejeon at game coordinates (30157, 140168). All 13 inputs for the original directory were checked against Git object IDs on the baseline. The same Chromium ran in Korean and English at 1280 × 720 with a mouse and 390 × 844 with touch, scale 1 and reduced motion. The fixture moves to the requested coordinates directly. Street travel and the 3D background are outside this comparison.
 
-The delivery button moves the directory filters down. The following views are new, so the original directory at the same location supplies their baseline. Exact duplicate baseline images are stored once. The initial catalogue uses the Before in `catalog-en` and all subsequent screens use the Before in `dispatch-en`. Orange marks changed pixels.
+The delivery button moves the directory filters down. The following views are new, so the original directory at the same location supplies their baseline. Exact duplicate baseline images are stored once. The initial catalogue uses the Before in `catalog-en` and the archive uses the Busan directory in `archive-en`. Other views share the Before in `dispatch-en`. Orange marks changed pixels.
 
 ## 화면 순서 / Screen order
 
@@ -46,6 +46,7 @@ Append `-ko` or `-en` to each directory name. File names start with `pc` or `mob
 | mailroom | 기념품과 지역 사건 | Keepsakes and regional cases |
 | clues | 첫 사건에서 얻은 단서 | Evidence in the first case |
 | register | 발신자 한 명을 적은 기록 | Register with one sender entered |
+| archive | 부산 목록에서 불러온 대전 운송 기록 | Daejeon routes opened from the Busan directory |
 
 ## 재현 / Reproduction
 
