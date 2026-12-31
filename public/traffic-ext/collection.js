@@ -3,6 +3,7 @@
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = t => t * t * (3 - 2 * t);
 const slots = [.41, 0, -.41];
+export const TRUCK_CAPACITY = slots.length;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 async function hire(id, needed) {
@@ -52,7 +53,7 @@ export function loader(T, scene, source) {
   }
   return {
     place(m) { root.position.set(m[4], m[5], m[6]); root.rotation.y = Math.atan2(m[7], m[8]); },
-    draw(load, lift, carried) {
+    draw(load, lift, carried, dump) {
       hardware.count = bags.count = 0;
       const y = .97 + lift * .23, z = -2.63 + lift * .14;
       box(0, y, z, 1.46, .07, .4, 0x627078, -.42 * lift);
@@ -68,7 +69,16 @@ export function loader(T, scene, source) {
         box(x, .77 + lift * .115, z, .07, .5 + lift * .23, .09, 0x344449);
         box(side * .6, 2.1, -2.29, .27, .075, .095, 0xffde8a);
       }
-      load.forEach((b, i) => sack(b, slots[i], 1.09, -2.36, .85, i * 2));
+      // The street model has fixed props in its hopper. Cover them with
+      // a steel bed on the player truck so an empty truck really looks empty.
+      if (dump != null) box(0, 1.08, -2.17, 1.55, .24, .69, 0x41494a);
+      load.forEach((b, i) => {
+        if (dump == null) return sack(b, slots[i], 1.09, -2.36, .85, i * 2);
+        // Stagger the sacks as they tip off the sill and fall into the grate.
+        const t = Math.min(1, Math.max(0, dump * 2 - i * .5));
+        if (t < 1) sack(b, slots[i], 1.2 + t * .5 - t * t * 2.18,
+          -2.36 - smooth(t) * 1.05, .85, i * 2 + t * 1.4);
+      });
       if (carried) sack(...carried);
       for (const mesh of [hardware, bags]) {
         mesh.instanceMatrix.needsUpdate = true;

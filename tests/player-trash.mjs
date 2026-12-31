@@ -87,7 +87,7 @@ st.car = { pos: new THREE.Vector3(8, 0, 31), yaw: 0, speed: 0 };
 let mission, paid = 0;
 const duty = createSanitation({ THREE, scene, st, agents: [] }, {
   me: () => st.mode === 'drive' ? st.car.pos : pos,
-  show(m) { mission = m; }, move() {},
+  show(m) { mission = m; }, move() {}, say() {},
   done({ base }) { assert.ok(base > 0); paid++; }
 });
 const advance = () => { duty.step(.5); duty.frame(.05); return mission.acts[0]?.[2]; };
@@ -120,15 +120,67 @@ assert.equal(loose.load, null);
 assert.ok(curb.collected.has(first.id));
 tick();
 assert.ok(!curb.available.has(first.id));
-pos.set(5, .1, 33);
+// A disconnected depot candidate and a bridge are closer to the ideal
+// distance, but neither can be used as a transfer station.
+const road = (x, u, v) => ({ ...edge, u, v, pts: [x, 0, x, 80] });
+g.heightAt = () => 0;
+collider.extra = [];
+collider.kindAt = x => x < 350 ? 1 : 0;
+edge.u = 0; edge.v = 1;
+graph.edges.push(road(350, 1, 2), road(409, 4, 5), { ...road(408, 1, 3), bridge: true });
+graph.nodes = [null, [0, 0, 0, [1, 3]]];
+curb.setHomes([32, 33, 34, 35, 36].map(z => [0, 1, 5, .1, z, 0, 1]));
+tick();
+for (const z of [33, 34]) {
+  pos.set(5, .1, z);
+  await advance()();
+  pos.set(8, 0, 34.6);
+  await advance()();
+}
+assert.equal(paid, 3);
+pos.set(5, .1, 35);
+assert.equal(advance(), undefined, 'cannot take a fourth bag');
+await grab();
+assert.equal(loose.load, null);
+st.mode = 'drive';
+assert.equal(advance(), undefined);
+assert.equal(mission.x, 361.5, 'clear lot across the road from the blocked site');
+const bay = new THREE.Vector3(mission.x, 0, mission.z);
+st.car.pos.copy(bay);
+st.car.speed = 3;
+assert.equal(advance(), undefined, 'must park');
+st.car.speed = 0;
+const empty = advance();
+assert.ok(scene.getObjectByName('district-waste-intake'));
+assert.equal(collider.extra.length, 2);
+st.mode = 'walk';
+empty(); advance();
+st.mode = 'drive';
+empty(); advance();
+assert.equal(advance(), undefined, 'no second unload while busy');
+st.car.speed = 2; advance(); st.car.speed = 0;
+assert.equal(advance(), empty, 'moving cancels the unload without losing the cargo');
+empty();
+for (let i = 0; i < 5; i++) advance();
+assert.equal(paid, 3, 'emptying does not pay twice');
+assert.ok(mission.name.endsWith('0/3'));
+st.car.pos.set(8, 0, 31);
+st.mode = 'walk';
+await advance()();
+assert.ok(!scene.getObjectByName('district-waste-intake'));
+assert.equal(collider.extra.length, 0);
+pos.set(8, 0, 34.6);
+await advance()();
+assert.equal(paid, 4, 'can collect and load again on the same shift');
+pos.set(5, .1, 36);
 await advance()();
 assert.ok(loose.load);
 duty.stop(); tick();
-assert.equal(paid, 1);
+assert.equal(paid, 4);
 assert.equal(curb.held.size, 0);
 assert.equal(loose.load, null);
 assert.equal(g.fleet.root.children.length, 0);
-assert.ok([...curb.available.values()].some(x => x.z === 33), 'shift ended before loading');
+assert.ok([...curb.available.values()].some(x => x.z === 36), 'shift ended before loading');
 night.dispose();
 assert.equal(scene.children.length, 0);
-console.log('[PASS] player bag from front door to curb, retrieval, crew interruption and loading');
+console.log('[PASS] player bag from front door to curb, retrieval, crew interruption, unloading a full truck and resuming the shift');
