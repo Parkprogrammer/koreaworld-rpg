@@ -27,6 +27,8 @@ import { kilju } from '../public/app-ext/north-world.js';
 import { createScenery as streamBridge } from '../public/app-ext/north-kilju.js';
 import { paddyLane } from '../public/app-ext/north-world.js';
 import { createScenery as oxCart } from '../public/app-ext/north-gaepung-lane.js';
+import { fishSoup } from '../public/app-ext/north-world.js';
+import { createScenery as loadBroth } from '../public/app-ext/north-hamhung-turn.js';
 import { jadeRow } from '../public/app-ext/north-world.js';
 import { createScenery as rajinShops } from '../public/app-ext/north-rajin-front.js';
 import { foodStreet } from '../public/app-ext/north-world.js';
@@ -268,6 +270,8 @@ try{
   points.push([sindo.x,sindo.z],[sindo.x-28,sindo.z-71]);
   points.push([kilju.x,kilju.z],[kilju.x-64,kilju.z+66]);
   points.push([paddyLane.x,paddyLane.z]);
+  points.push([fishSoup.x,fishSoup.z],[fishSoup.x-51,fishSoup.z-52],
+    [fishSoup.x+58,fishSoup.z+60]);
   points.push([jadeRow.x,jadeRow.z]);
   points.push([foodStreet.x,foodStreet.z],[foodStreet.x-89,foodStreet.z+165]);
   points.push([pasture.x,pasture.z],[pasture.x-92,pasture.z-159]);
@@ -4463,6 +4467,131 @@ try{
     }
   }
 
+  // Follow both sides of the broad path by the divided road.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='함흥 생선국집과 배추 수레 (위치 추정)');
+    assert.equal(place?.en,'Hamhung Fish Soup Shop and Cabbage Cart (approximate location)');
+    const {x,z,angle}=fishSoup,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const [px,pz,heading]=n.view(place.name,place.x,place.z);
+    const [A,B]=at(.261,11.815);
+    assert.ok(Math.hypot(A-px,B-pz)<.025&&Math.cos(heading+132.5973*Math.PI/180)>.99999);
+    const near={x:px,z:pz},pref={matches:false},weather={mode:'clear'};
+    const previous=globalThis.__game,media=globalThis.matchMedia;
+    const make=()=>loadBroth({T,scene,sites:[fishSoup],terrain:n.terrain,collider});
+    try{
+      globalThis.__game={weather,clockH:()=>12};
+      globalThis.matchMedia=()=>pref;
+      const gone=make();
+      gone.dispose();await gone.ready;
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      const view=make();
+      await view.ready;
+      const main=scene.getObjectByName('KP Hamhung kitchen'),g=main.geometry;
+      const pair=scene.getObjectByName('KP Hamhung porters');
+      assert.equal(scene.children.length,2);
+      const fixed=collider.extra.length;
+      assert.ok(fixed===base+23&&!pair.visible);
+      const wall=measure(main,true,false,true),people=measure(pair,false,false,true);
+      const tris=wall.tris+people.tris;
+      const bones=pair.skeleton.bones.length;
+      const bytes=wall.bytes+people.bytes+Math.ceil(Math.sqrt(bones*4)/4)**2*256;
+      assert.ok(tris<=41500&&bytes<=2000000);
+      assert.ok(g.attributes.position.count<65535&&g.index.array instanceof Uint16Array);
+      const cut=k=>{view.watch(()=>({k}));return g.drawRange.count;};
+      const summer=cut('summer'),leaf=g.index.array[cut('bare')];
+      assert.ok(leaf>0&&g.drawRange.count<summer);
+      const pigment=()=>g.attributes.color.getX(leaf);
+      cut('spring');const green=pigment();
+      cut('autumn');assert.ok(pigment()>green);
+      assert.equal(cut('summer'),g.index.count);
+      view.frame(1000,near);
+      assert.ok(pair.visible);
+      let count=0;
+      const walk=(u,v,r,t)=>{
+        const n=Math.ceil(Math.hypot(r-u,t-v)*11);
+        let last;
+        for(let j=0;j<=n;j++){
+          const a=u+(r-u)*j/n,b=v+(t-v)*j/n;
+          const [x,z]=at(a,b);
+          const street=surfaceAt(x,z),paving=view.surface.floor(x,z);
+          assert.ok(Number.isFinite(paving)&&Math.abs(paving-street)<.224);
+          const y=Math.max(street,paving);
+          assert.ok(Number.isFinite(y)&&coverAt(x,z)!==3);
+          assert.ok(!collider.push({x,z},.391,y+.448));
+          assert.ok(!j||Math.abs(y-last)<.24);
+          last=y;count++;
+        }
+      };
+
+      for(const d of [-.33,0,.33]){
+        for(const i of [-5.87,.27,5.71])walk(i+d,10.71,i+d,2.954);
+        for(const v of [3.51,4.24,6.18,9.065,10.34])walk(-27.13,v+d,26.69,v+d);
+        walk(.261+d,12.19,.261+d,2.567);
+      }
+      for(const [u,v]of [[-.688,1.713],[.21,.81],[13.27,1.364],[7.15,11.83],[3.84,1.137]]){
+        const [x,z]=at(u,v);
+        assert.ok(collider.push({x,z},.39,surfaceAt(x,z)+.411));
+      }
+      assert.equal(view.surface.floor(...at(34.5,4)),undefined);
+      assert.equal(view.surface.floor(...at(0,13.47)),undefined);
+      // The footpath and the nearer carriageway are slightly skew.
+      // Sample both the tree strip and the clear centre crossing.
+      for(const u of [-31.42,-15.93,-.316,.741,15.191,32.92]){
+        let prior;
+        for(let j=0;j<=60;j++){
+          const [a,b]=at(u,12.316+j*.031);
+          const h=Math.max(surfaceAt(a,b),view.surface.floor(a,b)??-Infinity);
+          assert.ok(Number.isFinite(h)&&(!j||Math.abs(h-prior)<.116));
+          prior=h;
+        }
+      }
+      const light=pair.geometry.drawRange.count;
+      cut('autumn');view.frame(1203,near);
+      assert.ok(pair.geometry.drawRange.start>0&&pair.geometry.drawRange.count>light);
+      cut('summer');view.frame(1502,near);
+      assert.equal(pair.geometry.drawRange.start,0);
+      assert.equal(pair.geometry.drawRange.count,light);
+      const joint=id=>pair.skeleton.bones.find(b=>b.name===id);
+      const axle=joint('bed'),q=new T.Vector3(),p=new T.Vector3();
+      for(let j=0;j<353;j++){
+        view.frame(2101+359*j,near,12);
+        for(const i of [0,1]){
+          for(const s of [-1,1]){
+            const hand=joint(i+'hand'+s),elbow=joint(i+'elbow'+s);
+            assert.ok(Math.abs(elbow.position.distanceTo(hand.position)-.293)<.0001);
+            q.set(i?-.388:.944,i?.775:.55,-s*(i?.194:.262));
+            assert.ok(axle.localToWorld(q).distanceTo(hand.getWorldPosition(p))<.00001);
+          }
+        }
+      }
+      const wheel=joint('wheel1');
+      pref.matches=true;view.frame(49001,near);
+      const frozen=wheel.quaternion.clone();
+      view.frame(50010,near);assert.ok(frozen.equals(wheel.quaternion));
+      pref.matches=false;view.frame(51003,near);assert.ok(!frozen.equals(wheel.quaternion));
+      const [bx,bz]=at(axle.position.x,axle.position.z);
+      view.frame(51003,{x:bx,z:bz});assert.ok(!pair.visible);
+      view.frame(51416,near);assert.ok(pair.visible);
+      for(const [mode,hour]of [['storm',12],['clear',6.99],['clear',17.5]]){
+        weather.mode=mode;
+        view.frame(52101,near,hour);
+        assert.ok(!pair.visible&&collider.extra.length===fixed);
+        weather.mode='clear';
+        view.frame(52510,near,7);assert.ok(pair.visible);
+      }
+      view.frame(54117,{x:x-115,z:z+187},11);
+      assert.ok(!pair.visible&&collider.extra.length===fixed);
+      view.dispose();view.dispose();
+      assert.equal(view.surface.floor(px,pz),undefined);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(wall.getReleased(),3);assert.equal(people.getReleased(),2);
+      console.log('[PASS] Hamhung kitchen, hands, steps and release',tris,bytes,count);
+    }finally{
+      if(previous===undefined)delete globalThis.__game;else globalThis.__game=previous;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+  }
   // The shop and salon entrances share one roof but have different open
   // approaches. The cycle is outdoors and the haircut continues in rain.
   {

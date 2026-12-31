@@ -185,6 +185,7 @@ def main():
                  ['광량만염전', 'Kwangnyang Bay Salt Pans', 38.814936233, 125.214779029, 'l'],
                  ['희천려관', 'Huichon Hotel', 40.192203596, 126.243351735, 'l'],
                  ['청산리 청산상점', 'Chongsan Store, Chongsan-ri', 38.928184038, 125.504230028, 'l'],
+                 ['함흥 생선국집과 배추 수레 (위치 추정)', 'Hamhung Fish Soup Shop and Cabbage Cart (approximate location)', 39.909248467, 127.538968476, 'l'],
                  ['온성 남양농장', 'Namyang Farm, Onsong', 42.946002163, 129.853610123, 'l'],
                  ['송학리 농촌마을', 'Songhak-ri Farm Village', 42.388503286, 129.509922254, 'l'],
                  ['중평 농장마을', 'Jungphyong Farm Village', 41.564075654, 129.615878443, 'l'],
