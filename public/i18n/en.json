@@ -5603,8 +5603,6 @@
   "서울약령시와 경동시장. 약재상에서 쌍화탕 약재 여섯 가지를 모아 탕제원에 맡기면 달여 줘요. 경동시장 골목에서는 과일과 채소를 바구니로 사요. 약령시는 일요일에 쉬어요.": "Seoul Yangnyeongsi and Gyeongdong Market. Gather six herbs at the herb shops and a brewing house makes ssanghwa tea of them. In the lanes of Gyeongdong Market buy fruit and vegetables by the basket. The herb street is closed on Sundays.",
   "경동시장": "Gyeongdong Market",
   "서울약령시": "Seoul Yangnyeongsi",
-  "시장 먹거리": "Market food",
-  "광장시장, 통인시장": "Gwangjang Market, Tongin Market",
   "골목 구경": "Strolling the lanes",
   "북촌, 인사동, 익선동, 서촌, 남산골 한옥마을": "Bukchon, Insadong, Ikseon-dong, Seochon, Namsangol Hanok Village",
   "성곽 돌기, 이엉 잇기, 그네": "Walking the wall, thatching a roof, the swing",
@@ -36074,5 +36072,18 @@
   "{name} 한 켤레를 샀어요": "Bought a pair: {name}",
   "시장 구경": "Markets to explore",
   "동대문종합시장, 문구완구거리": "Dongdaemun Market, toy and stationery street",
-  "문구완구거리": "Toy and stationery street"
+  "문구완구거리": "Toy and stationery street",
+  "경매 구경, 장보기": "Watching auctions, shopping",
+  "송파 가락시장. 저녁 7시부터 새벽까지 채소와 과일 경매를 보며 낙찰가를 맞히고, 낮에는 노점과 가락몰에서 채소, 고기, 생선을 사요.": "Garak Market in Songpa. From 7 pm into the early morning, watch vegetable and fruit auctions and guess the price. By day, buy vegetables, meat and fish at the stands and in Garak Mall.",
+  "활어 고르기, 흥정, 새벽 경매": "Choose a live fish, haggle, watch the dawn auction",
+  "노량진수산시장. 1층은 하루 내내 열어요. 고른 생선은 2층 식당(9시부터 23시)에서 먹고, 자정부터 5시까지는 경매의 낙찰가를 맞혀요.": "Noryangjin Fish Market. The first floor is open around the clock. Eat your fish in a restaurant upstairs (9 am to 11 pm), and guess the winning bids at the auctions from midnight to 5 am.",
+  "서울중앙시장과 지하 공방": "Seoul Jungang Market and the studios below",
+  "신당역 옆 서울중앙시장. 8시부터 21시까지 옥수수와 떡을 사고 곱창과 칼국수를 앉아서 먹어요. 18시부터 23시까지는 길에 야장이 열려요. 계단 아래 창작아케이드에서는 회를 먹고, 10시부터 19시까지 물레로 머그컵을 빚어요.": "Seoul Jungang Market beside Sindang Station. From 8:00 to 21:00 buy corn and rice cakes, or sit down to tripe and knife-cut noodles. From 18:00 to 23:00 tables stand in the street. In the creative arcade down the stairs you can eat raw fish and, from 10:00 to 19:00, shape a mug on the potter's wheel.",
+  "원단 심부름, 장난감 고르기": "Fabric errands and toy shopping",
+  "동대문종합시장에서 천을 마로 끊고 견본과 같은 천을 찾아요. 문구완구거리에서는 캡슐을 뽑아요.": "Buy fabric by the yard and match swatches at Dongdaemun Market. Try the capsule machines on the toy street.",
+  "동대문 문구완구거리": "Toy and stationery street",
+  "신흥시장 골목과 오락실": "Sinheung Market lane and arcade",
+  "해방촌 신흥시장. 11시 30분부터 23시까지 투명한 지붕 아래 골목에서 유자차, 버터 토스트, 닭구이를 사서 앉아 먹고, 오락실, 편직 공방, 옷장 속 보드게임 방에 들어가요.": "Sinheung Market in Haebangchon. From 11:30 to 23:00, buy citron tea, butter toast or grilled chicken under the clear roof and sit down to eat. You can also go into the arcade, the knitting workshop and the board game den.",
+  "시장 먹거리와 구경": "Market food and browsing",
+  "광장시장(빈대떡, 육회, 꽈배기, 비단 가게), 통인시장": "Gwangjang Market (mung bean pancakes, raw beef, twisted doughnuts, silk shops) and Tongin Market"
 }
