@@ -6,7 +6,8 @@ import { citizen, hasRoom, relationship, validHour } from './shared-ties.mjs';
 import { REVIEW_HOURS, comparingJobs, seeksAdvice } from './shared-work.mjs';
 
 const CELL_M = 20; // minds_bridge.to_profile
-const MAX_AGE = 10 / 60; // normal observation interval is 6 min 40 s
+// Subtracting absolute game hours can round a ten-minute interval up.
+export const MAX_AGE = 10 / 60 + 1e-10; // tolerance under one microsecond
 const BUCKET = 5; // 100 m
 const NEIGHBORS = 8; // per bucket, plus bounded lookups of remembered companions
 const WEEK = 7 * 24;

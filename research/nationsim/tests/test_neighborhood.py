@@ -1,7 +1,9 @@
 """Only current observations of an unoccupied visitor can occasion a shared encounter."""
 import json
+from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from nationsim import archetypes as arch, meeting_places, minds_bridge as mb, population, regions, talk
 from nationsim.backend import Backend
@@ -151,6 +153,99 @@ def test_idle_panel_observes_a_third_person_without_spending_another_budget(monk
         b._visits.clear()
         assert not b._idle_profiles(), "one free-time sample per day is enough"
         assert "_observed" not in b._state()
+    finally:
+        b.net.shutdown()
+
+
+@pytest.mark.parametrize("delay", [299, 300, 360, 600, 601])
+def test_earlier_break_needs_a_later_sighting_in_the_same_square(monkeypatch, delay):
+    r = regions.synthetic(2, 2)
+    pop = population.build(r, 96, seed=3)
+    pop.lunch = meeting_places._index([2], [3], [1])
+    monkeypatch.setattr(mb, "_regulars", lambda *args: np.arange(1, 7))
+    t = 3 * DAY + 19 * 3600
+    e = Engine(pop, Backend("numpy"), t_start=t - delay)
+    b = mb.MindsBridge(mb.MindsTileHub(e, e.clock, regions=r), None, state_path="", shared=True, l1_max=3)
+    try:
+        # C stops before A and B. A private break is all we
+        # can see at first. Presence has to be checked again, not inferred.
+        e.s["act"][:] = mb.TRANSIT
+        assert not b._idle_profiles()
+        for k in ("fx", "tx", "fz", "tz"):
+            e.s[k][:] = 2
+        e.s["fx"][3] = e.s["tx"][3] = -2  # across a grid boundary
+        e.s["day"][:] = 3
+        e.s["t0"][:] = 19 * 3600 - 420
+        e.s["t0"][3] -= delay
+        e.s["t1"][:] = 19 * 3600 + 1500
+        e.s["act"][3] = mb.LEISURE
+        b._observed[3] = (2, 2, 2)
+        early = b._idle_profiles()
+        assert list(early) == [3]
+        b._acknowledge(3, early[3])
+        e.now = t
+        assert not b._idle_profiles()
+        e.s["act"][1:3] = mb.SHOP
+
+        def only_pair():
+            assert set(b._idle_profiles()) == {1, 2}
+
+        if delay < 300 or delay > 600:
+            only_pair()
+            return
+        if delay != 360:
+            assert set(b._idle_profiles()) == {1, 2, 3}
+            return
+        b.l1_max = 2
+        only_pair()
+        b.l1_max = 3
+        b.view.overrides[3] = {}
+        only_pair()
+        b.view.overrides.clear()
+        for key, new in (("t0", 18 * 3600), ("t1", 20 * 3600), ("act", mb.SHOP), ("tx", 1)):
+            old = e.s[key][3]
+            e.s[key][3] = new
+            only_pair()
+            e.s[key][3] = old
+        for offset in (-42, 7):  # outside the square, or a different stop within it
+            e.s["fx"][3] = e.s["tx"][3] = offset
+            only_pair()
+        e.s["fx"][3] = e.s["tx"][3] = -2
+        e.s["t1"][2] = 19 * 3600 + 299
+        only_pair()
+        e.s["t1"][2] += 1
+        # New arrivals and an unobserved quiet break elsewhere keep priority.
+        e.s["act"][4] = mb.LEISURE
+        assert set(b._idle_profiles()) == {1, 2, 4}
+        e.s["fx"][4] = e.s["tx"][4] = 250
+        b._observed[4] = (2, 3, -1)
+        assert set(b._idle_profiles()) == {1, 2, 4}
+        e.s["act"][4] = mb.TRANSIT
+        assert list(b._idle_profiles())[-1] == 3
+        retry = b._idle_profiles()
+        assert set(retry) == {1, 2, 3} and retry[3]["seenAt"] == t / 3600
+        assert retry[3]["stopStart"] == early[3]["stopStart"]
+        # With a fourth slot we can do both. Neither a solo visitor
+        # nor a returning guest creates a second candidate pair.
+        e.s["act"][4] = mb.LEISURE
+        b.l1_max = 4
+        assert list(b._idle_profiles())[-2:] == [4, 3]
+        b.client = SimpleNamespace(tick=lambda t, ids, profiles: {i: {} for i in ids})
+        b.l1_step([], 50)
+        b._l1.result(timeout=5)
+        b.l1_step([], 51)
+        assert b.stats["idle_observed"] == 4 and b.stats["idle_candidate_pairs"] == 1
+        assert b._observed[3] == (2, 2, 3)
+        # Even another pair six minutes later cannot reuse C's visit.
+        e.now += 360
+        e.s["act"][1:3] = mb.TRANSIT
+        e.s["act"][5:7] = mb.SHOP
+        e.s["fx"][5:7] = e.s["tx"][5:7] = -22
+        assert set(b._idle_profiles()) == {5, 6}
+        assert "_visits" not in b._state() and "_recent" not in b._state()
+        assert b._recent
+        b.l1_step(["0/0"], 52)
+        assert not b._recent
     finally:
         b.net.shutdown()
 

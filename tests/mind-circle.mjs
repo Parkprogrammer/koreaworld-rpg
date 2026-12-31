@@ -360,6 +360,40 @@ for (const patch of [{ activity: 'home' }, { stopX: -200 }, { stopStart: at(3) -
   await visit(ms, 3, abc, { 3: patch });
   assert.equal(choose(ms, 3).gatherings, undefined);
 }
+// At 19:00 the difference from 18:50 can round up a fraction of
+// a microsecond. The invitation expires after ten full minutes.
+for (const delay of [599, 600, 601]) {
+  const m = { id: id(3), bondsAt: 0 };
+  const p = { activity: 'out', nsim: citizen(3), stopStart: 90, stopEnd: 92, stopX: 0, stopZ: 0 };
+  for (const t of [91 - delay / 3600, 91]) {
+    observeVisit(m, { ...p, seenAt: t }, t);
+    if (t < 91) m.visit.invitation = {};
+  }
+  assert.equal(!!m.visit.invitation, delay <= 600, String(delay));
+}
+
+// A, B and C had a break together yesterday. C arrives six minutes
+// earlier today. Only a live sighting while the others are also at rest
+// can extend the time all three were together.
+for (const refreshed of [false, true]) {
+  const ms = await init();
+  await visit(ms, 3);
+  assert.equal(choose(ms, 3).gatherings, 1);
+  const stops = Object.fromEntries(abc.map(i => [i, {
+    stopKind: 'leisure', stopStart: at(4) - (i === 3 ? 13 : 7) / 60,
+  }]));
+  await visit(ms, 4, [3], stops, -6);
+  assert.equal(ms.socialTick(at(4) - 6 / 60).pairs, 0);
+  await visit(ms, 4, refreshed ? abc : [1, 2], stops);
+  const before = keys.map(k => saveBonds(ms.hot.get(k)));
+  const r = choose(ms, 4);
+  assert.equal(r.pairs, 1);
+  assert.equal(r.reunions || 0, +refreshed);
+  assert.equal(keys.filter((k, i) => JSON.stringify(before[i]) !== JSON.stringify(saveBonds(ms.hot.get(k)))).length, 2);
+  for (const k of keys) assert.equal(ms.snapshot(keys)[k].circleEvent === 'reunion', refreshed);
+  assert.equal(choose(ms, 4).pairs, 0);
+}
+
 for (const order of [abc, [...abc].reverse()]) {
   const ms = await init();
   await visit(ms, 3, order);

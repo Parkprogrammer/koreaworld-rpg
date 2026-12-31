@@ -59,6 +59,8 @@ WX = {"rain": "비", "snow": "눈", "heat": "폭염"}
 VISIBLE = (SHOP, LEISURE, TRANSIT)
 ACT_ID = {n: k for k, n in enumerate(ACT_NAMES)}
 IDLE_INTERVAL = 300  # game seconds
+SIGHTING_TTL = 600  # same freshness window as shared-plans.mjs
+HOUR_EPS = 1e-10  # sub-microsecond rounding at an exact minute
 IDLE_PROBE = 4096
 CELL_M = 20  # shared with shared-plans.mjs
 
@@ -506,7 +508,8 @@ class MindsBridge:
         self.shared = shared
         self._panel_period, self._panel = None, None
         self._observed = {}  # panel ID -> (latest lunch day, distinct days, last leisure day)
-        self._visits = {}  # only until this stop ends, no place, relationship or identity on disk
+        self._visits = {}  # until the end of the stop, never on disk
+        self._recent = {}  # coarse cells for a single recheck while the server is idle
         if shared:
             self._idle_at = float(self.view.now)
             self.stats.update(idle_samples=0, idle_observed=0, idle_candidate_pairs=0)
@@ -558,7 +561,13 @@ class MindsBridge:
         """Only a successful observation uses up a stop. A timeout can be retried."""
         if self._panel is None:
             return
+        # A second sighting consumes the chance to recheck this stop. Do
+        # not count another lunch, carry a location on disk or copy a profile.
+        if i in self._visits:
+            self._recent.pop(i, None)
+            return
         self._visits[i] = row["stopEnd"] * 3600
+        self._recent[i] = (row["seenAt"], row["stopStart"], row["stopKind"], row["stopX"], row["stopZ"])
         today, hour = divmod(row["seenAt"], 24)
         if int(today) // 28 != self._panel_period or i not in self._panel:
             return
@@ -605,10 +614,15 @@ class MindsBridge:
         ready = (((act == SHOP) | (act == LEISURE)) & (x == tx) & (z == tz)
                  & (t0 + 360 <= local) & (local < t1 - 30) & (t1 - t0 <= DAY))
         hits = np.flatnonzero(ready)
+        held = ()
         if local_panel and self._visits:
+            now = float(v.now) / 3600
             self._visits = {i: end for i, end in self._visits.items() if end > v.now}
+            self._recent = {i: first for i, first in self._recent.items() if i in self._visits
+                            and 0 <= now - first[0] <= SIGHTING_TTL / 3600 + HOUR_EPS}
             if self._visits:
-                hits = hits[~np.isin(ids[hits], np.fromiter(self._visits, dtype=np.int64))]
+                known = np.isin(ids[hits], np.fromiter(self._visits, dtype=np.int64))
+                held, hits = hits[known], hits[~known]
         if not len(hits) or (len(hits) < 2 and not self._observed):
             return {}
         # Shift a 40 m grid so a street on a cell edge is not excluded.
@@ -656,7 +670,7 @@ class MindsBridge:
             if len(chosen) + bool(guest) + 2 > budget:
                 break
         if guest:
-            chosen[guest[0]] = guest[1]  # an odd trailing row is never counted as a candidate pair
+            chosen[guest[0]] = guest[1]  # keep the guest after the complete candidate pairs
         elif self._observed and len(chosen) < budget:
             # A private decision on a later break need not wait for a second
             # person to be nearby. Use one otherwise idle slot for a returning
@@ -675,6 +689,31 @@ class MindsBridge:
                     best, follow = priority, (i, k)
             if follow is not None:
                 chosen[follow[0]] = follow[1]
+        # A third visitor may already have been here when the other two
+        # arrived. Only recheck the same stop in a spare trailing slot.
+        # The mind service decides whether anyone actually wants to join.
+        if len(held) and 2 <= len(chosen) < budget:
+            pairs = list(chosen.values())
+            for k in held:
+                i = int(ids[k])
+                first = self._recent.get(i)
+                if not first or i in v.overrides or t1[k] - local[k] < 300:
+                    continue
+                point = _stop(x[k], z[k], day[k], t0[k], t1[k])
+                if (now - first[0] < IDLE_INTERVAL / 3600 - HOUR_EPS or
+                        self._visits[i] != point["stopEnd"] * 3600 or
+                        first[1:] != (point["stopStart"], ACT_NAMES[int(act[k])], point["stopX"], point["stopZ"])):
+                    continue
+                for a, b in zip(pairs[::2], pairs[1::2]):
+                    if min(t1[a] - local[a], t1[b] - local[b]) < 300:
+                        continue
+                    # Some shift of our 40 m grid must cover all three.
+                    if all(math.floor(float(max(axis[k], axis[a], axis[b])) / CELL_M) -
+                           math.floor(float(min(axis[k], axis[a], axis[b])) / CELL_M) <= 1 for axis in (x, z)):
+                        chosen[i] = k
+                        break
+                if i in chosen:
+                    break
         # Reuse the gathered rows. A regular agent_info would reconstruct
         # eight full day plans and read individual fields back from the GPU.
         pop, regions, profiles = v.pop_host, self.hub.regions, {}
@@ -753,17 +792,22 @@ class MindsBridge:
                 # Even if a player has since connected, an idle reply is
                 # observational. An acknowledged pair need not have met.
                 seen = [isinstance(res.get(mind_id(i)), dict) for i in infos]
+                # A private break followed by a repeat sighting may fill
+                # two trailing slots. Neither row forms a candidate pair.
+                fresh = [ok and i not in self._visits for i, ok in zip(infos, seen)]
                 for (i, row), ok in zip(infos.items(), seen):
                     if ok:
                         self._acknowledge(i, row)
                 self.stats["idle_observed"] += sum(seen)
-                self.stats["idle_candidate_pairs"] += sum(a and b for a, b in zip(seen[::2], seen[1::2]))
+                self.stats["idle_candidate_pairs"] += sum(a and b for a, b in zip(fresh[::2], fresh[1::2]))
             else:
                 self.apply(infos, res)
         if self._grace_until is None:
             self._grace_until = now_real + self.restore_grace_s
         self.demote(keys, now_real)
         idle = self.shared and not keys
+        if not idle and self._recent:
+            self._recent.clear()
         if (self._l1 is None and now_real - self._l1_t >= self.every_s
                 and (not idle or self.view.now - self._idle_at >= IDLE_INTERVAL)):
             self._l1_t = now_real

@@ -2,7 +2,7 @@
 // introduce two people, but only their own decisions can close the triangle.
 // No membership register or saved venue. Keep just the last shared break.
 import { citizen, relationship, validHour } from './shared-ties.mjs';
-import { atStop, separation, sharedMinutes, stillHere } from './shared-plans.mjs';
+import { MAX_AGE, atStop, separation, sharedMinutes, stillHere } from './shared-plans.mjs';
 
 const KEEP = 14 * 24;
 const BREAK = 5 / 60;
@@ -155,7 +155,7 @@ function gather(a, b, c, t) {
 function present(m, at, t) {
   const v = m?.visit;
   return !!v && m.circle?.at === at && t < v.end && m.observedAt <= t &&
-    t - m.observedAt <= 10 / 60 && remembersCircle(m, t);
+    t - m.observedAt <= MAX_AGE && remembersCircle(m, t);
 }
 
 // A saved memory keeps the group familiar, never physically present. All
