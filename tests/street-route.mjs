@@ -185,6 +185,45 @@ const near = (a, b, d) => assert.ok(Math.abs(a - b) <= d, `${a} is not within ${
   }
 }
 
+// Use the full requested pin radius, including the partial last search ring.
+{
+  const g = streetGraph([{ roads: [[4, 6, -100, 0, 100, 0]] }]);
+  for (const far of [0, 35, 199, 200, 201, 650, 700, 701, 2450, 2499, 2500]) {
+    for (const mode of ['drive', 'walk']) {
+      const p = [-80, -far], q = [60, far];
+      const w = findWay(g, p, q, { mode, far });
+      assert.ok(w, mode + ' at ' + far);
+      near(w.len, 140, .01);
+      near(w.end, far, .01);
+      assert.equal(findWay(g, p, [60, far + .01], { mode, far }), null);
+      assert.equal(findWay(g, [-80, -far - .01], q, { mode, far }), null);
+    }
+  }
+}
+// A vehicle facing east has a matching lane just outside the first search ring.
+{
+  const roads = [[4, 6, -100, 199, 100, 199], [4, 6, -100, 206, 100, 206]];
+  const g = streetGraph([{ roads, ow: '21', reach: 0 }]);
+  const w = findWay(g, [-50, 0], [50, 206], { yaw: -Math.PI / 2 });
+  assert.deepEqual(w.pts, [[-50, 206], [50, 206]]);
+}
+// Progress after a position update skips several vertices. The continuity
+// preference determines which leg wins, but is not part of the GPS offset.
+{
+  const pts = Array.from({ length: 31 }, (_, i) => [i * 20, 0]);
+  const way = { pts };
+  assert.deepEqual(along(way, 510, 3, 1), { i: 26, off: 3, left: 90 });
+  assert.deepEqual(along(way, 600, 0), { i: 30, off: 0, left: 0 });
+  assert.deepEqual(along({ pts: [[4, 7]] }, 1, 3), { i: 0, off: 5, left: 0 });
+  pts.push([600, 8], [0, 8]);
+  assert.deepEqual(along(way, 10, 7, 1), { i: 1, off: 7, left: 1198 });
+  const back = along(way, 10, 7, 32);
+  assert.equal(back.i, 32);
+  near(back.off, 1, .001);
+  near(back.left, 10, .001);
+  assert.deepEqual(along({ pts: [[0, 0], [0, 0], [3, 4]] }, 0, 0), { i: 2, off: 0, left: 5 });
+}
+
 const m = read('chunks/manifest.json'), l = read('data/road-links.json'), s = read('data/side-roads.json'), t = read('data/tunnel-roads.json'), a = read('data/korea-atlas.json');
 const G = streetGraph([{ roads: m.mapRoads, ow: m.mapOW }, { roads: t }, l.roads && { roads: l.roads, ow: l.ow }, { roads: s.roads, ow: s.ow }, { roads: a.roads, reach: 600 }].filter(Boolean));
 const at = (lat, lon) => [(lon - m.origin.lon) * m.origin.kx, -(lat - m.origin.lat) * m.origin.kz];

@@ -253,14 +253,14 @@ function streetEdges(X, Z, segs, links) {
 const COST = { drive: [.75, .75, .88, 1, 1.25, 1.4], walk: [0, 1, 1, 1, 1, 1, .95, .95] };
 
 // After exhausting the graph, stop on a reachable surface segment. Never draw the gap to the pin.
-function approach(G, g, cost, to, B, limit, close) {
+function approach(G, g, via, cost, to, B, limit, close) {
   const { X, Z, lines, segs, surface } = G, [x, z] = to;
   let best = hypot(X[close] - x, Z[close] - z), result = null;
   if (!surface || best < 5) return null;
   // A shorter final gap should not send the player on a long detour.
   const budget = g[close] + min(350, best) * 1.4;
   function piece(a, b, rate) {
-    if (a === b || !Number.isFinite(g[a]) || !Number.isFinite(g[b])) return;
+    if (a === b || !via[a] || !via[b]) return;
     const dx = X[b] - X[a], dz = Z[b] - Z[a], L = hypot(dx, dz);
     const t = max(0, min(1, ((x - X[a]) * dx + (z - Z[a]) * dz) / (L * L)));
     const u = X[a] + dx * t, v = Z[a] + dz * t, d = hypot(u - x, v - z);
@@ -285,7 +285,9 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
   const { X, Z, out, segs, lines, project } = G, cost = COST[mode] || COST.drive;
   const nearest = ([x, z], heading) => {
     let best = null, bd = Infinity;
-    for (let r = 200; r <= far && !best; r *= 3.5) lines.near(x, z, r, i => {
+    if (!(far >= 0) || !Number.isFinite(far)) return null;
+    let r = min(200, far);
+    function consider(i) {
       const s = segs[i];
       if (!cost[s.c]) return;
       let [t, u, v] = project(s, x, z);
@@ -304,8 +306,14 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
         d += 12 * (1 - s.way * ((X[s.b] - X[s.a]) * -Math.sin(heading) + (Z[s.b] - Z[s.a]) * -Math.cos(heading)) / L);
       }
       if (d < bd) { bd = d; best = { s, t, x: u, z: v, d: hypot(u - x, v - z) }; }
-    });
-    return best;
+    }
+    for (;;) {
+      lines.near(x, z, r, consider);
+      // The heading penalty can make a slightly farther lane preferable.
+      // No lane beyond the winning score can beat it.
+      if (r >= far || bd <= r) return best;
+      r = min(far, bd, r * 3.5);
+    }
   };
   const A = nearest(from, yaw), B = nearest(to), walk = mode === 'walk';
   if (!A || !B) return null;
@@ -317,7 +325,9 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
   };
   const [a0, a1] = ends(A), [b0, b1] = ends(B), same = a0 === b0 && a1 === b1;
   if (same && (walk || !A.s.way || (B.t - A.t) * A.s.way >= 0)) return finish([[A.x, A.z], [B.x, B.z]]);
-  const g = new Float64Array(X.length).fill(Infinity), via = new Int32Array(X.length).fill(-1);
+  // Zero means unseen, -1 a start, positive values encode parent + 1.
+  // Local trips need not touch every page of the national graph.
+  const g = new Float64Array(X.length), via = new Int32Array(X.length);
   const h = n => hypot(X[n] - B.x, Z[n] - B.z) * .75;
   // Adjacent score and node slots. Move parents into the hole, preserving ties.
   const heap = [];
@@ -330,7 +340,7 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
     }
     heap[i] = f; heap[i + 1] = n;
   }
-  const start = (n, open) => { if (open) { g[n] = hypot(X[n] - A.x, Z[n] - A.z) * cost[A.s.c]; push(g[n] + h(n), n); } };
+  const start = (n, open) => { if (open) { via[n] = -1; g[n] = hypot(X[n] - A.x, Z[n] - A.z) * cost[A.s.c]; push(g[n] + h(n), n); } };
   start(a1, walk || A.s.way >= 0); start(a0, walk || A.s.way <= 0);
   let found = -1, total = Infinity, close = -1, cd = Infinity;
   while (heap.length && heap[0] < total) {
@@ -356,7 +366,7 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
       const flags = out.flags[i], k = cost[flags & CLASS];
       if (!k || !walk && !(flags & DRIVE)) continue;
       const v = out.targets[i], c = g[n] + out.lengths[i] * k + (walk ? 0 : 1);
-      if (c < g[v]) { g[v] = c; via[v] = n; push(c + h(v), v); }
+      if (!via[v] || c < g[v]) { g[v] = c; via[v] = n + 1; push(c + h(v), v); }
     }
   }
   const whole = found >= 0;
@@ -364,11 +374,11 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
   if (!whole) {
     if (close < 0) return null;
     const limit = .4 * hypot(A.x - B.x, A.z - B.z);
-    const end = approach(G, g, cost, to, B, limit, close);
+    const end = approach(G, g, via, cost, to, B, limit, close);
     if (end) { close = end.node; pts.push(end.point); }
     else if (cd > limit) return null;
   }
-  for (let n = whole ? found : close; n >= 0; n = via[n]) pts.push([X[n], Z[n]]);
+  for (let n = whole ? found : close; n >= 0; n = via[n] - 1) pts.push([X[n], Z[n]]);
   pts.push([A.x, A.z]);
   return finish(pts.reverse());
   function finish(list) {
@@ -387,14 +397,27 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
 /** Where on the line the player is: { i: the next point, off: metres beside the line, left: metres still to go }. */
 export function along(way, x, z, from = 0) {
   const P = way.pts;
-  let best = 0, off = Infinity, left = 0, rest = 0;
+  if (P.length === 1) return { i: 0, off: hypot(P[0][0] - x, P[0][1] - z), left: 0 };
+  let best = 0, score = Infinity, off = Infinity, left = 0, rest = 0;
   for (let i = P.length - 1; i > 0; i--) {
-    const [ax, az] = P[i - 1], dx = P[i][0] - ax, dz = P[i][1] - az, L2 = dx * dx + dz * dz || 1, L = sqrt(L2);
-    const t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / L2)), d = hypot(ax + t * dx - x, az + t * dz - z);
-    // Where the line meets itself again, stay on the part that was being followed.
-    const w = d + (abs(i - from) > 12 ? 15 : 0);
-    if (w < off) { off = w; best = i; left = rest + L * (1 - t); }
+    const ax = P[i - 1][0], az = P[i - 1][1], dx = P[i][0] - ax, dz = P[i][1] - az;
+    const L2 = dx * dx + dz * dz, L = sqrt(L2);
+    const penalty = abs(i - from) > 12 ? 15 : 0;
+    const radius = score - penalty;
+    // Reject distant segments by their bounds before projecting onto them.
+    if (radius > 0 && x >= min(ax, P[i][0]) - radius && x <= max(ax, P[i][0]) + radius &&
+        z >= min(az, P[i][1]) - radius && z <= max(az, P[i][1]) + radius) {
+      const t = L2 ? max(0, min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0;
+      const u = ax + t * dx - x, v = az + t * dz - z;
+      const d = sqrt(u * u + v * v);
+      if (d + penalty < score) {
+        score = d + penalty;
+        off = d;
+        best = i;
+        left = rest + L * (1 - t);
+      }
+    }
     rest += L;
   }
-  return { i: best, off: P.length > 1 ? off : hypot(P[0][0] - x, P[0][1] - z), left };
+  return { i: best, off, left };
 }
