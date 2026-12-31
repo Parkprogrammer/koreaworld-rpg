@@ -9,6 +9,10 @@ Plan: OpenStreetMap, ODbL. Jamsil: ways 1490290949, 1490290950 (outside), 149029
 Published (Wikipedia): Jamsil has a concave concrete profile on 80 frames after a white porcelain
 vase. The World Cup Stadium has 16 masts and a membrane roof after a shield kite and a soban table.
 Every height, the rake of the stands, seat colours, mast length and night light are estimates.
+No sponsor boards or emblems. Jamsil uses illustrative gate numbers and an idle board.
+After rebuilding Jamsil, check the field with node scripts/fit-jamsil-stadium.mjs
+and register the output with node scripts/watermark-assets.mjs --register public/models/heroes/jamsil-stadium.glb.
+
 Sangam dimensions: https://www.sisul.or.kr/open_content/worldcup/guidance/mainst.jsp
 Roof, interior: https://www.sisul.or.kr/open_content/worldcup/introduce/history.jsp
 Plan comparison: https://data.si.re.kr/photo/06m06002ac62100 (April 2019).
@@ -116,69 +120,27 @@ def cup_paint(a):
     a.region('apron', 960, 896, 64, 64, (1, 1)).fill('#355a38').light(.73, '#e4f6ff')
 
 
-def jamsil_paint(a):
-    # Seats: rows .8 m deep, seats .5 m wide, an aisle every 10 m, blocks in a few colours.
-    r = a.region('seats', 0, 0, 512, 448, (30., 26.)).fill('#8d8a83', .8)
-    colours = ['#3c5f8e', '#b4704a', '#4c7a62', '#b7a15e', '#8f4a46']
-    row = (r.Y//.8).astype(int)
-    seat = (r.X//.5).astype(int)
-    block = (np.arange(12)[:, None]//4+np.arange(3)[None]) % 5
-    shade = 1+rng.normal(0, .07, (40, 70))
-    tone = np.array([rgb(c) for c in colours])
-    pick = block[np.clip(row//3, 0, 11), np.clip((r.X//10).astype(int), 0, 2)]
-    y, x = r.Y % .8, r.X % .5
-    chair = (y > .28) & (y < .72) & (x > .05) & (x < .45)
-    aisle = np.minimum(r.X % 10, 10-r.X % 10) < .6
-    r.color[:] = np.where((chair & ~aisle)[..., None], tone[pick]*shade[np.clip(row, 0, 39), np.clip(seat, 0, 69)][..., None], r.color)
-    r.color[(y < .12) & ~aisle] *= .55
-    r.color[aisle & (y % .4 < .1)] *= .7
-    r.height[:] = np.where(chair & ~aisle, .10*(y-.28)/.44, -.10*(y < .12))
-    r.shade(1+.18*(noise(rng, *r.X.shape, 70)-.5))
-    r.light(np.full(r.X.shape, .42), '#eef3ff')
-    # Pitch with mown bands and white lines, long side along x.
-    L, W = 116., 76.
-    r = a.region('pitch', 512, 0, 512, 336, (L, W)).fill('#4d7a35', .95)
-    r.shade((1+.10*np.sign(np.sin((r.X-L/2)*math.pi/5.25)))*(1+.16*(noise(rng, *r.X.shape, 60)-.5)+.03*rng.normal(0, 1, r.X.shape)))
-    X, Y = np.abs(r.X-L/2), np.abs(r.Y-W/2)
-    t = .16
-    ink = np.zeros(X.shape, bool)
-    for hx, hy, off in [(52.5, 34, 0), (16.5, 20.16, 1), (5.5, 9.16, 1)]:
-        if off:
-            u = 52.5-X
-            ink |= ((np.abs(u-hx) < t) & (Y < hy)) | ((np.abs(Y-hy) < t) & (u > 0) & (u < hx))
-        else:
-            ink |= ((np.abs(X-hx) < t) & (Y < hy)) | ((np.abs(Y-hy) < t) & (X < hx))
-    ink |= (X < t) & (Y < 34)
-    ink |= np.abs(np.hypot(X, Y)-9.15) < t
-    ink |= (np.abs(np.hypot(X-41.5, Y)-9.15) < t) & (X < 36)
-    r.color[ink] = rgb('#e6eadf')
-    r.light(np.full(X.shape, .62), '#f2f6ff')
-
-
 def paint(cup):
+    if not cup:
+        from jamsil_paint import paint as stadium_paint
+        return stadium_paint()
     a = Atlas(1024, 1024, 4)
-    (cup_paint if cup else jamsil_paint)(a)
+    cup_paint(a)
     # The same strip holds lighting steelwork for Sangam and the track lanes for Jamsil.
     r = a.region('track', 512, 336, 512, 52, (60., 11.))
-    if cup:
-        r.fill('#202934', .48)
-        # Paired chords and a repeated open-web frame along the lighting catwalk.
-        for y in (.3, 1.8, 8.9, 10.3):
-            r.paint(0, y, 60, y+.65, '#cad2d6', .09)
-        for j in (1, -1):
-            cut = abs((r.X/12+j*r.Y/15) % 1 - .5) < .035
-            r.color[cut] = rgb('#b0bac2')
-            r.height[cut] = .06
-    else:
-        r.fill('#a4513a', .9)
-        r.shade(1+.12*(noise(rng, *r.X.shape, 30)-.5))
-        for k in range(9):
-            r.paint(0, .6+k*1.22, 60, .6+k*1.22+.14, '#e9e2da')
+    r.fill('#202934', .48)
+    # Paired chords and a repeated open-web frame along the lighting catwalk.
+    for y in (.3, 1.8, 8.9, 10.3):
+        r.paint(0, y, 60, y+.65, '#cad2d6', .09)
+    for j in (1, -1):
+        cut = abs((r.X/12+j*r.Y/15) % 1 - .5) < .035
+        r.color[cut] = rgb('#b0bac2')
+        r.height[cut] = .06
     r.light(np.full(r.X.shape, .55), '#f2f6ff')
     # Outside bay, two bays wide: open decks behind the frames, with rails, doors and strip lights.
     H = 30.
-    r = concrete(a.region('bay', 0, 448, 384, 576, (20., H)), '#c9c4b8' if cup else '#cfcabd')
-    decks = [(0, 5.2), (6.2, 11.2), (12.2, 17.2), (18.2, 23.2)] if not cup else [(0, 4.6), (5.6, 10.2), (11.2, 15.8)]
+    r = concrete(a.region('bay', 0, 448, 384, 576, (20., H)), '#c9c4b8')
+    decks = [(0, 4.6), (5.6, 10.2), (11.2, 15.8)]
     for y0, y1 in decks:
         cut = r.rect(0, y0, 20, y1)
         t = (r.Y[cut]-y0)/(y1-y0)
@@ -193,7 +155,7 @@ def paint(cup):
                         ('#ffe9c4', '#4a4030', '#c9a873')[kind])
                 r.paint(x0+w/2-.04, y0, x0+w/2+.04, y0+2.3, '#50575a', -.28, .5, .2, '#1b1712')
         if y0:
-            r.paint(0, y0, 20, y0+1.05, '#b9b4a8' if not cup else '#8fa0a6', -.02, .75, 0, '#4c4538')
+            r.paint(0, y0, 20, y0+1.05, '#8fa0a6', -.02, .75, 0, '#4c4538')
             r.color[r.rect(0, y0, 20, y0+.08)] *= .6
             r.color[r.rect(0, y0+.97, 20, y0+1.05)] *= 1.15
         r.color[r.rect(0, y1-.35, 20, y1)] *= .5
@@ -201,17 +163,17 @@ def paint(cup):
     solid = r.glow.sum(-1) == 0
     r.glow[solid] = (np.clip(r.color, 0, 1)*rgb('#ffeccf')*.34)[solid]
     # Precast frame, light from below.
-    r = concrete(a.region('rib', 384, 448, 96, 576, (1.6, H)), '#e2ded3' if not cup else '#dcdad3', .012, .12, 9)
+    r = concrete(a.region('rib', 384, 448, 96, 576, (1.6, H)), '#dcdad3', .012, .12, 9)
     lines(r, 'y', 3., .8, .03)
-    r.light(.30+.62*np.exp(-r.Y/10), '#fff1d8' if not cup else '#e9f0ff')
+    r.light(.30+.62*np.exp(-r.Y/10), '#e9f0ff')
     # Roof skin: folded sheet or coated fabric with radial seams.
-    r = concrete(a.region('roof', 480, 448, 288, 288, (20., 24.)), '#e9e9e6' if cup else '#dad9d3', .008, .10, 3)
+    r = concrete(a.region('roof', 480, 448, 288, 288, (20., 24.)), '#e9e9e6', .008, .10, 3)
     r.rough[:] = .55
-    lines(r, 'x', 2.5 if cup else 1.25, .86, .05, .03)
+    lines(r, 'x', 2.5, .86, .05, .03)
     lines(r, 'y', 6., .90, .05, .01)
-    r.light(np.full(r.X.shape, .50) if cup else np.full(r.X.shape, .05), '#eaf2ff')
+    r.light(np.full(r.X.shape, .50), '#eaf2ff')
     # Underside with purlins and floodlit ribs.
-    r = concrete(a.region('soffit', 768, 448, 252, 288, (20., 24.)), '#cfcfca' if cup else '#b9b6ac', .008, .08, 2)
+    r = concrete(a.region('soffit', 768, 448, 252, 288, (20., 24.)), '#cfcfca', .008, .08, 2)
     q = r.Y % 3.
     r.color[q < .28] = rgb('#8e9294')
     r.height[q < .28] = .2
@@ -368,56 +330,8 @@ def frame(m, foot, line, out_dir, width, region='rib', vs=(0, 1)):
 
 
 def jamsil(m):
-    # Frame: z axis along the long side of the oval, 83.5 degrees from east towards south.
-    turn = math.radians(83.5-90)
-    P = Plan(np.arange(80)*TAU/80, (.5, 2.5), turn)
-    track_in, track_out = P.ellipse(38, 85, 2.6), P.ellipse(50, 97, 2.6)
-    toe = P.ellipse(60, 103, 2.3)
-    # The rim dips towards the two ends, highest over the straights.
-    lift = 3.2*np.abs(np.cos(P.t))**1.5
-    fan(m, track_in, .28, 'dark', shade=1.)
-    apron = P.ellipse(38, 85, 2.6)
-    sweep(m, [(P.c+(apron-P.c)*.02, .30), (apron, .30)], 'track', 'up', 60, (.02, .02), shade=(.8, .8))
-    grass(m, (-5.4, 7.1), math.radians(83.5), (55.4, 37.), .36)
-    sweep(m, [(track_in, .33), (track_out, .33)], 'track', 'up', 60, (0, 1))
-    sweep(m, [(track_out, .33), (toe, .33)], 'paving', 'up', 12, (0, .8))
-    # Two tiers with a concourse wall between them.
-    mid_in, mid_out = P.ellipse(82, 114), P.ellipse(83.5, 115.5)
-    top = P.ellipse(110, 128)
-    sweep(m, [(toe, .33), (toe, 2.4)], 'wall', 'in', 16, (0, .26))
-    sweep(m, [(toe, 2.4), (mid_in, 12.5)], 'seats', 'up', 30, (0, .92), shade=(1, .8))
-    sweep(m, [(mid_in, 12.5), (mid_in, 15.4)], 'glass', 'in', 12, shade=(.7, .6))
-    sweep(m, [(mid_in, 15.4), (mid_in, 16.4)], 'wall', 'in', 16, (0, .125))
-    sweep(m, [(mid_in, 16.4), (mid_out, 16.4)], 'paving', 'up', 12, (0, .12))
-    sweep(m, [(mid_out, 16.4), (top, 31+lift)], 'seats', 'up', 30, (0, 1), shade=(.85, .5))
-    sweep(m, [(top, 31+lift), (top, 35+lift)], 'wall', 'in', 16, (0, .5), shade=.45)
-    # Cantilever roof, thicker at the back.
-    inner, outer = P.ellipse(89.3, 113.5), P.ellipse(121.5, 135.8)
-    crest = P.ellipse(117, 132.5)
-    sweep(m, [(inner, 37.2+lift), (crest, 38.4+lift), (outer, 36.2+lift)], 'roof', 'up', 20, (0, .9, 1), shade=(1, 1, .96))
-    sweep(m, [(inner, 36.4+lift), (inner, 37.2+lift)], 'steel', 'in', 8)
-    sweep(m, [(inner, 36.4+lift), (top, 34.6+lift)], 'soffit', 'down', 20, (0, 1), shade=(.95, .6))
-    sweep(m, [(outer, 34.8+lift), (outer, 36.2+lift)], 'roof', 'out', 20, (.1, .16))
-    face = [(P.ellipse(103, 120), -4, 0), (P.ellipse(103.5, 120.4), 4, .1), (P.ellipse(105.5, 122.2), 12, .2),
-            (P.ellipse(109.5, 125.4), 21, .3), (P.ellipse(114.5, 129.6), 30, .2)]
-    sweep(m, [(p, y+lift*k*3*(y > 20)) for p, y, k in face]+[(P.ellipse(118, 132.6), 34.8+lift)], 'bay', 'out', 20,
-          [max(0, y/H) for y, H in [(0, 30), (4, 30), (12, 30), (21, 30), (28, 30), (30, 30)]], shade=(.8, 1, 1, .95, .8, .6))
-    sweep(m, [(P.ellipse(118, 132.6), 34.8+lift), (outer, 34.8+lift)], 'soffit', 'down', 20, (0, .12), shade=.7)
-    # Lamps under the lip of the roof.
-    lip = P.ellipse(91.5, 115.5)
-    sweep(m, [(P.ellipse(91, 115), 36.25+lift), (lip, 36.2+lift)], 'lamp', 'down', 6)
-    for i in range(80):
-        out = P.dirs[i]
-        g = P.ellipse(103, 120)[i]
-        reach = lambda a, b: float(np.dot(P.ellipse(a, b)[i]-g, out))
-        k = lift[i]
-        line = [(reach(103, 120)+1.7, -4, 1.9), (reach(103.5, 120.4)+1.6, 4, 1.8), (reach(105.5, 122.2)+1.6, 12, 1.8),
-                (reach(109.5, 125.4)+1.9, 21+k*.6, 2.1), (reach(114.5, 129.6)+2.3, 29.5+k*.8, 2.6), (reach(121.5, 135.8)-.3, 34.9+k, 3.6)]
-        frame(m, g, line, out, 1.25)
-    # Cauldron tower on the south side, plain, unlit. No games emblem.
-    x, z = P.c+np.array([math.cos(math.radians(83.5)), math.sin(math.radians(83.5))])*150
-    m.lathe(x, z, [(2.6, -3), (1.7, 6), (1.5, 24), (2.6, 30), (4.4, 32.5), (4.6, 33.4), (3.9, 33.4)], 20, 'steel', repeat=3)
-    fan(m, np.array([[x+3.9*math.sin(t), z+3.9*math.cos(t)] for t in np.arange(20)*TAU/20]), 33.2, 'dark')
+    from jamsil import build
+    build(m, Plan(np.arange(80)*TAU/80, (.5, 2.5), math.radians(-6.5)))
 
 
 ROOF = [(-88, -110), (-133, 53), (-104, 109), (27, 143), (77, 114), (122, -54), (92, -104), (-42, -140)]
@@ -875,7 +789,10 @@ def walls(key):
         return [{'pts': r(a[i], b[i], b[(i+1) % len(a)], a[(i+1) % len(a)]), 'h': h}
                 for i in range(len(a)) if i not in gap]
     if not cup:
-        return {'coll': bands(mix(toe, foot, .3), foot, 30)}
+        from jamsil import FIELD, CAULDRON
+        centre = P.c+CAULDRON*P.dirs[0]
+        return {'coll': bands(toe, foot, 30)+[{'pts': r(*(centre+2*P.dirs[::3])), 'h': 19.4}],
+                'plat': [{'pts': r(*toe), 'h': FIELD}]}
 
     walk = toe+2.8*P.dirs
     out = {'coll': bands(split_north(walk), split_north(foot), 30, GAP)}
