@@ -22,6 +22,12 @@ tn.xy*=s;\
 return normalize((viewMatrix*vec4(normalize(T*tn.x+B*tn.y+N*tn.z),0.)).xyz);\
 }
 varying vec2 vRdUv;
+uniform vec4 uFrostGrid[17];
+vec3 frostCell(ivec2 v){
+  int i=v.y*8+v.x;
+  float k=uFrostGrid[1+i/4][i%4];
+  return vec3(mod(k,32.),mod(floor(k/32.),32.),floor(k/1024.))/vec3(31.,31.,1.);
+}
 uniform float uSnowAge;uniform float uNight,uWet,uSnow;\
 uniform vec4 uSZ[24];\
 float rdSZ(vec2 w){\
