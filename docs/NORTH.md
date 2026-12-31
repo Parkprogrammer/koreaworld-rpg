@@ -1419,6 +1419,10 @@ The [street and opening photographs](NORTH_PHOTOS.md#chongbong) informed the ext
 
 Look near the eaves of low houses in the North for small, silver-edged electricity panels. The hot water units sit higher up. Their dark tubes run down from a horizontal tank with red end caps. [Photographs](NORTH_PHOTOS.md#roof-collectors) guide the shapes. The individual roofs are examples, with a preference for sun-facing slopes. The model does not measure ownership or change household electricity use.
 
+낮은 집 현관 위에 작은 [맞배지붕](NORTH_PHOTOS.md#porch-roof)이 돌출된 곳이 있다. 길가에서 보면 남색이나 청록색 테두리 안에 삼각형의 밝은 벽이 들어간다. 문 위쪽 유리 두 장은 빛깔이 조금 다르다.
+
+Look above the doors of some one-storey homes for a small [gable](NORTH_PHOTOS.md#porch-roof). A blue or green border frames a pale triangle. The two panes in the upper part of the door catch different shades of light.
+
 낮은 살림집을 옆으로 돌아가면 일부 집 처마 밑에 쌓은 [땔나무](NORTH_PHOTOS.md#firewood)가 보인다. 문이 없는 쪽의 두 말뚝 사이로 잘린 나무의 밝은 단면이 드러난다. 윗줄에는 아랫단과 방향이 다른 긴 장작도 있다.
 
 Walk round the gable ends of low houses. Some have [firewood](NORTH_PHOTOS.md#firewood) under the eaves. The pale ends of the short logs face out between two stakes. Longer pieces lie across the top.
