@@ -38,6 +38,7 @@ export const DISTRICTS = [
   { files: ['seomyeon-youth', 'seomyeon-first', 'seomyeon-jeonpo', 'seomyeon-north'], box: [183270, 184300, 266900, 268100], tiles: [366, 368, 533, 536] }, // Seomyeon, Busan: scripts/seomyeon/README.md
   { place: 'yongin', files: ['yongin-bojeong'], box: [11530, 11820, 27070, 27340], tiles: [23, 23, 54, 54] }, // 보정동카페거리
   { files: ['dongseongno-north', 'dongseongno-middle', 'dongseongno-south'], box: [142540, 143115, 187690, 188705], tiles: [285, 286, 375, 377] }, // Dongseongno, Daegu: scripts/dongseongno/README.md
+  { place: 'paldal', files: ['paldal-tongdak'], box: [3400, 3660, 31700, 31960], tiles: [6, 7, 63, 63] }, // 수원팔달문통닭거리
   { files: ['ingye-nahye'], box: [4770, 5140, 33435, 33750], tiles: [9, 10, 66, 67] }, // 나혜석거리
   { place: 'eunhaeng', files: ['eunhaeng-skyroad'], box: [39520, 39890, 137180, 137575], tiles: [79, 79, 274, 275] }, // eunhaeng, Daejeon
   { place: 'dunsan', files: ['dunsan-timeworld'], box: [35000, 35390, 134535, 134930], tiles: [70, 70, 269, 269] }, // dunsan, Daejeon
