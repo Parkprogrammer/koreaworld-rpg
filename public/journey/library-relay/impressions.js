@@ -21,7 +21,10 @@ export function restoreCards(data,regions) {
     const pair = data?.[region];
     if (!Array.isArray(pair)) continue;
     const boards = thresholds.map((_,i)=>validImpression(i,pair[i]) ? pair[i] : null);
-    if (boards.some(Boolean)) result[region] = boards;
+    // A later album may contain additional plates. Keep them even when
+    // both known sides are blank, so a first stamp cannot erase them.
+    if (boards.some(Boolean) || pair.length > boards.length)
+      result[region] = boards.concat(pair.slice(boards.length));
   }
   return result;
 }

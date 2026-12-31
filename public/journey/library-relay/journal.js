@@ -189,9 +189,14 @@ export function createJournal(read, write) {
       // This detects stale snapshots, not simultaneous cross-tab writes.
       const current = read();
       if (JSON.stringify(current) !== expected) return false;
+      // Only known chapters participate in play. Keep unrecognized regions
+      // and per-book notes when serializing a reader's new progress.
+      const books = { ...fields(current?.editions) };
+      for (const [region, progress] of Object.entries(nextEditions))
+        books[region] = { ...fields(books[region]), ...progress };
       const data = {
         ...current, v: 1, revision: revision + 1,
-        stages: { ...fields(current?.stages), ...nextStages }, editions: nextEditions,
+        stages: { ...fields(current?.stages), ...nextStages }, editions: books,
         active: encode(trip), records: nextRecords.map(encode)
       };
       if (Object.keys(nextBindings).length) data.bindings = { ...current?.bindings, v:1, books:nextBindings };

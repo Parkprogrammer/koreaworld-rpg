@@ -82,6 +82,15 @@ slot.records = [];
 assert.deepEqual(open().edition('대전'),{found:15,edited:4});
 assert.deepEqual(restoreEditions({대전:{found:1,edited:4},제주:{found:-1},unknown:{found:15}},[]),
   {대전:{found:1,edited:0}});
+// Preserve other readers' notes without exposing them as playable chapters.
+slot.editions['대전'] = {found:15,edited:1,notes:['bookmark']};
+slot.editions.future = {found:15,edited:4};
+const reader = open();
+assert.deepEqual(reader.edition('대전'),{found:15,edited:1});
+assert.deepEqual(reader.edition('future'),{found:0,edited:0});
+assert.ok(reader.publish('대전',1));
+assert.deepEqual(slot.editions['대전'],{found:15,edited:2,notes:['bookmark']});
+assert.deepEqual(slot.editions.future,{found:15,edited:4});
 assert.equal(turnPage({},'constructor',0),null);
 assert.deepEqual(contribute({},'강원','unknown'),{});
 assert.equal(localReader('__proto__','festival'),null);
