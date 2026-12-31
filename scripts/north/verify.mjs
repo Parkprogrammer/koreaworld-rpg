@@ -45,6 +45,7 @@ import { jongju } from '../../public/app-ext/north-world.js';
 import { restaurantRow } from '../../public/app-ext/north-world.js';
 import { phungdok } from '../../public/app-ext/north-world.js';
 import { pegae } from '../../public/app-ext/north-world.js';
+import { taechon } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { kioskSites, taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1550,6 +1551,7 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...restaurantRow,key:'restaurantRow'},
   {...phungdok,key:'phungdok'},
   {...pegae,key:'pegae'},
+  {...taechon,key:'taechon'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -5665,6 +5667,55 @@ for(const p of heritage) {
   }finally{
     if(env===undefined)delete game.env;else game.env=env;
     if(weather===undefined)delete game.weather;else game.weather=weather;
+    displayHour=saved;
+  }
+}
+
+// Taechon. Leaving during the first request must also remove the
+// indexed stair. Light follows the sky and leaves follow the season.
+{
+  const {x,z,angle}=taechon,pos={x:-130782.00631,z:-260790.7428};
+  const r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+  const a=-177.13*Math.PI/180,offset=-2*39.99/7;
+  const u=-17.68+offset*Math.cos(a)-.28*Math.sin(a);
+  const v=15.30+offset*Math.sin(a)+.28*Math.cos(a);
+  const floor=()=>local.railPlatform(x+c*u-s*v,z+s*u+c*v);
+  const name='KP Taechon avenue',game=globalThis.__game;
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  assert.equal(floor(),undefined);
+  const saved=displayHour,env=game.env;
+  try{
+    for(const start of [8,21]){
+      displayHour=start;
+      game.env=undefined;
+      await local.prime(x,z,collider);
+      const mesh=scene.getObjectByName(name);
+      assert.ok(mesh&&Math.abs(floor()-40.562)<.002);
+      const g=mesh.geometry;
+      const shader={uniforms:{},fragmentShader:'#include <emissivemap_fragment>'};
+      mesh.material.onBeforeCompile(shader);
+      function season(k){
+        local.update(pos,new Map(),collider,()=>({k}));
+        return g.drawRange.count;
+      }
+      const bare=season('bare'),spring=season('spring');
+      const power=shader.uniforms.kpTownLight;
+      assert.equal(power.value,start>=18?1:0);
+      game.env={pinnedTod:'night'};
+      assert.equal(season('summer'),g.index.count);
+      assert.ok(power.value===1&&bare>0&&bare<spring&&spring<g.index.count);
+      game.env={pinnedTod:'noon'};
+      assert.equal(season('bare'),bare);
+      assert.equal(power.value,0);
+      await local.prime(0,0,collider);
+      assert.ok(!mesh.parent&&!scene.getObjectByName(name));
+      assert.equal(floor(),undefined);
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
     displayHour=saved;
   }
 }

@@ -233,6 +233,28 @@ for (const f of walk('public/app-ext')) {
     // Shore levels and sand must both follow the same course.
     assert.deepEqual(imps, ['./north-display-kit.js', './north-chongjin-lakebed.js']);
     assert.equal(typeof (await import('../public/app-ext/north-chongjin-lakebed.js')).circuit, 'function');
+  } else if (f === 'public/app-ext/north-taechon-row.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-taechon-block.js') {
+    assert.deepEqual(imps, ['./north-homes.js', './north-rajin-masonry.js', './north-taechon-row.js', './north-taechon-gallery.js']);
+  } else if (f === 'public/app-ext/north-taechon-gallery.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-taechon-street.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-park-kit.js', './north-kowon-leaves.js', './north-taechon-row.js', './north-taechon-doors.js', './north-taechon-beds.js', './north-taechon-trees.js', './north-taechon-paint.js']);
+  } else if (f === 'public/app-ext/north-taechon-doors.js') {
+    assert.deepEqual(imps, ['./north-taechon-cases.js', './north-taechon-row.js', './north-taechon-paint.js']);
+  } else if (f === 'public/app-ext/north-taechon-beds.js') {
+    assert.deepEqual(imps, ['./north-taechon-paint.js', './north-taechon-lamps.js']);
+  } else if (f === 'public/app-ext/north-taechon-trees.js') {
+    assert.deepEqual(imps, ['./north-pegae-tube.js', './north-taechon-paint.js']);
+  } else if (f === 'public/app-ext/north-taechon-lamps.js') {
+    assert.deepEqual(imps, ['./north-pegae-tube.js', './north-taechon-paint.js']);
+  } else if (f === 'public/app-ext/north-taechon-paint.js') {
+    assert.deepEqual(imps, ['./north-kowon-leaves.js']);
+  } else if (f === 'public/app-ext/north-taechon-cases.js') {
+    assert.deepEqual(imps, ['./north-taechon-dresses.js', './north-taechon-paint.js']);
+  } else if (f === 'public/app-ext/north-taechon-dresses.js') {
+    assert.deepEqual(imps, ['./north-taechon-paint.js']);
   } else if (f === 'public/app-ext/north-taechong-paint.js') {
     assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-taechong-house.js') {

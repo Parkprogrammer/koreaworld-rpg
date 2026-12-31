@@ -107,6 +107,7 @@ const jongjuWalls=new URL('./north-jongju-block.js',import.meta.url).href;
 const restaurantRowWalls=new URL('./north-changgwang-block.js',import.meta.url).href;
 const phungdokWalls=new URL('./north-phungdok-block.js',import.meta.url).href;
 const pegaeShop=new URL('./north-pegae-block.js',import.meta.url).href;
+const taechonBlock=new URL('./north-taechon-block.js',import.meta.url).href;
 const shoreHomes=new URL('./north-rajin-homes.js',import.meta.url).href;
 const samjiyonHomes=new URL('./north-samjiyon.js',import.meta.url).href;
 const musanRoofs=new URL('./north-musan-market.js',import.meta.url).href;
@@ -360,6 +361,9 @@ export const pegae={x:117245.51,y:1398,z:-470057.25,lat:41.804,angle:5.33,
     [-39,-64,105,126],[44,-25,80,84],[0,14,33,57],
     [-782,-10,74,44]]};
 const pegaeHill={x:116886.84,z:-470109.795,base:pegae};
+
+// Taechon county seat. The pin opens on the footpath beside way 223509159.
+export const taechon={x:-130777.672,z:-260817.257,angle:71.46,y:40,lat:39.9172};
 
 export const shoreYards={x:294359,z:-514192,angle:21.95,lat:42.201,y:5,clear:[
   [-.47,-11.9,122,14.4],[-.47,10.2,122,11.3],[105,-12.89,58,16.71],[105,10.94,58,12.84]
@@ -1571,6 +1575,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     restaurantRow: [39.010826849, 125.737485988, 236.9891, -0.083],
     phungdok: [39.365481752, 125.900579095, 287.9545, -0.052],
     pegae: [41.80333643, 128.307090613, 258.245, -0.03],
+    taechon: [39.917024946, 125.495838978, -15.100758, -0.047],
     rimhanLane: [37.805698019, 126.637876091, -4.627, -0.102],
     manpoVillage: [41.110280446, 126.194694294, 150.2, -0.113],
     tanchonStation: [40.454127845, 128.905305779, 47.4892629, -0.211],
@@ -1666,6 +1671,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '창광음식점거리' ? 'restaurantRow'
       : name === '순천 풍덕리 살림집 (위치 추정)' ? 'phungdok'
       : name === '삼지연 베개봉스키장' ? 'pegae'
+      : name === '태천읍 중심거리' ? 'taechon'
       : name === '개성 림한리 살림집' ? 'rimhanLane'
       : name === '만포 강변마을' ? 'manpoVillage'
       : name === '해주려관' ? 'haejuHotel'
@@ -1941,6 +1947,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const chilboCourt=streetDisplays([chilbo],'north-chilbo-play.js',324,68);
   const chilboYards=streetDisplays([chilbo],'north-chilbo-village.js',934,102);
   const kowonCourt=streetDisplays([kowon],'north-kowon-activity.js',284,88);
+  const countyWalk=streetDisplays([taechon],'north-taechon-street.js',313,57);
   const kowonShops=streetDisplays([kowon],'north-kowon-fronts.js',432,93);
   const pots={x:-99422.53552,z:-198319.24846,base:unhung};
   const stock=streetDisplays([pots],'north-unhung-stock.js',184,53);
@@ -2325,6 +2332,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(atChilbo)work.push(atChilbo);
     const atCart=kowonCourt.refresh(x,z,collider);
     if(atCart)work.push(atCart);
+    const atTaechon=countyWalk.refresh(x,z,collider);
+    if(atTaechon)work.push(atTaechon);
     const atKowon=kowonShops.refresh(x,z,collider);
     if(atKowon)work.push(atKowon);
     const atStock=stock.refresh(x,z,collider);
@@ -2593,6 +2602,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       chilboCourt.release();
       chilboYards.release();
       kowonCourt.release();
+      countyWalk.release();
       kowonShops.release();
       stock.release();
       unhungYard.release();
@@ -2723,6 +2733,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if(tx===-219&&tz===-321)return restaurantRowWalls;
       if(tx===-191&&tz===-400)return phungdokWalls;
       if(tx===234&&tz===-941)return pegaeShop;
+      if(tx===-262&&tz===-522)return taechonBlock;
       if(shopCells.has(tx*65536+tz))return shops;
       if(tx===-243 && tz===-452)return sinanjuHomes;
       if(tx===97 && (tz===-496 || tz===-497))return ryonphoHomes;
@@ -2815,6 +2826,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       chilboCourt.current?.watch(treeSeason,light,pos);
       chilboYards.current?.watch(treeSeason,light,pos);
       kowonCourt.current?.watch(treeSeason,light,pos);
+      countyWalk.current?.watch(treeSeason,light);
       kowonShops.current?.watch(treeSeason,light,pos);
       stock.current?.watch(treeSeason,light,pos);
       unhungYard.current?.watch(treeSeason,light,pos);
