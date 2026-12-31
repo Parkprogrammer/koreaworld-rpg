@@ -1,7 +1,7 @@
 import { methods, methodOf, cargoName, readyDay, crateKg } from './packing.js';
 import { daily, dailyRange, marketHours, iso } from './daily.js';
 import { goods } from './products.js';
-import { regions, route } from './places.js';
+import { regions, route, routeEnd } from './places.js';
 import { crew, hours } from './crew.js';
 import { loadLimit } from './ledger.js';
 import { preview } from './planner.js';
@@ -17,7 +17,7 @@ export function weekPlan(state, env, choice, slot) {
   if (!Number.isInteger(slot) || slot < 0 || slot >= 96) return [];
   const { region, crop, centre, channel } = choice;
   const stops = route(region, channel);
-  const buyer = stops.at(-1);
+  const buyer = stops[stops.length - 1];
   if (!buyer) return [];
   const rows = [];
   const batches = dailyRange(region, crop, env.day, 7);
@@ -101,7 +101,7 @@ export function planView(ui, parent, t, state, env, choice, action) {
 export function reminder(ui, parent, t, plan, env, action, review) {
   const title = plan.day === env.day ? '오늘 출하 예정' : '저장한 출하 계획';
   const pane = ui.box(parent, t(title) + ' / ' + iso(plan.day) + ' ' + time(plan.slot));
-  const buyer = route(plan.region, plan.channel).at(-1);
+  const buyer = routeEnd(plan.region, plan.channel);
   const item = daily(plan.region, plan.crop, plan.day);
   if (plan.pack) ui.line(pane, t(methods[plan.pack].label));
   ui.line(pane, t(regions[plan.region].name) + ' / ' + t(cargoName(plan, item.fresh)) + ' → ' + t(buyer.name));

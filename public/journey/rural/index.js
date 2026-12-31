@@ -1,7 +1,7 @@
 import { methodOf, methods, cargoName, permitted, crateKg } from './packing.js';
 import { packingPanel, shippingTerms } from './pack-view.js';
 import { apcs } from './jeju.js';
-import { regions, distance, nearest, source, route, isFair, islandRuns } from './places.js';
+import { regions, distance, nearest, source, route, routeEnd, isFair, islandRuns } from './places.js';
 import { goods } from './products.js';
 import { crew, hours } from './crew.js';
 import { clock, daily, dailyRange, iso, marketHours } from './daily.js';
@@ -45,12 +45,12 @@ export function mount(root, ctx) {
   const validPlan = plan && plan.actor === ctx.active() && plan.day === clock(ctx.now()).day &&
     distance(position, source(plan.region, plan.centre)) <= radius;
   const selected = validPlan && !requested ? plan : null;
-  let region = Object.hasOwn(regions, requested) ? requested : selected?.region ?? nearest(position);
+  let region = Object.prototype.hasOwnProperty.call(regions, requested) ? requested : selected?.region ?? nearest(position);
   let crop = selected?.crop ?? regions[region].crops[0];
   let centre = selected?.centre || (region === 'jeju' ? nearestCentre(position) : 21);
   let channel = selected?.channel ?? 'wholesale', quantity = selected?.quantity ?? 1, busy = false, alive = true;
   const ports = ctx.intent?.ports;
-  if (requested === region && ctx.intent?.channel === 'island' && Object.hasOwn(islandRuns, region) &&
+  if (requested === region && ctx.intent?.channel === 'island' && Object.prototype.hasOwnProperty.call(islandRuns, region) &&
       (ports === undefined || Array.isArray(ports) && ports.length === 2 &&
        islandRuns[region].every((stop, i) => stop === piers[ports[i]]))) channel = 'island';
   let pack = selected?.pack ?? 'plain';
@@ -137,7 +137,7 @@ export function mount(root, ctx) {
         }
       }
       const near = location(pane, handoffPoint(stop, env, radius), env);
-      market(pane, stops.at(-1), env);
+      market(pane, stops[stops.length - 1], env);
       if (!final) line(pane, t('항구마다 도착을 확인하세요. 선박 탑승은 별도예요.'));
       if (final && !bill.open && env.day >= bill.ready) line(pane, t(messages.closed));
       button(row(pane), t(final ? '납품하고 정산' : '항구 도착 확인'), () => action('handoff'), true, !near || env.day < bill.ready || (final && !bill.open));
@@ -191,21 +191,21 @@ export function mount(root, ctx) {
     line(producer, t(duty.loading ? '직원 상차' : '간이 인수대') + ' / ' + t('상차 한도') + ' ' + duty.limit);
     const panel = box(parent, t('운송 의뢰'));
     if (!route(region, channel).length) channel = 'wholesale';
-    const fair = route(region, 'fair').at(-1);
-    const destination = route(region, 'wholesale').at(-1);
+    const fair = routeEnd(region, 'fair');
+    const destination = routeEnd(region, 'wholesale');
     const buyers = [
       ['wholesale', t(destination.name) + ' / ' + t('도매 거래')],
       ['fair', t(fair.name) + ' / ' + t('오일장')],
     ];
     if (isFair(channel) && channel !== 'fair') {
-      buyers.push([channel, t(route(region, channel).at(-1).name) + ' / ' + t('오일장')]);
+      buyers.push([channel, t(routeEnd(region, channel).name) + ' / ' + t('오일장')]);
     }
     const island = islandRuns[region];
     if (island) buyers.push(['island', t(island[1].name) + ' / ' + t('섬 배송')]);
     select(panel, '판매처', buyers, channel, id => { channel = id; refresh(); });
     const choice = { region, crop, channel, centre: region === 'jeju' ? centre : 0, pack };
     planView(ui, panel, t, state, env, choice, action);
-    if (isFair(channel)) market(panel, route(region, channel).at(-1), env);
+    if (isFair(channel)) market(panel, routeEnd(region, channel), env);
     quantity = Math.max(1, Math.min(max, quantity));
     if (max) {
       select(panel, '화물 수량', Array.from({ length: max }, (_, i) =>
