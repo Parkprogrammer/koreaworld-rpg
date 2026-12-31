@@ -35,6 +35,31 @@ const init = async (legs = [[1, 2], [1, 3], [2, 3]]) => {
   return ms;
 };
 
+// The two people who start talking may have shared another meal since
+// this group last met. Let the only remaining witness take any seat.
+{
+  const group = [2, 1, 3], choices = new Set();
+  for (const aside of [0, ...group]) {
+    const ms = make();
+    for (const [d, diners] of [[2, 1], [2, 3], [1, 3], [2, 4], [1, 4], group, [2, 1, 4], group].entries()) {
+      await visit(ms, d, diners, Object.fromEntries(diners.map(i => [i, {
+        age: 32, stopKind: 'shop', stopX: d === 7 && i === aside ? 3 : 0, stopZ: 0,
+      }])));
+      const t = at(d);
+      if (d === 7) assert.deepEqual(diners.filter(i => ms.hot.get(id(i)).circle?.at === at(5)), [3]);
+      const result = ms.socialTick(t, { maxPairs: 2, seed: 42 });
+      if (d < 5) continue;
+      assert.equal(result.gatherings, 1);
+      assert.equal(result.reunions || 0, Number(d === 7), 'last seat ' + aside + ', day ' + d);
+      if (d === 7) {
+        choices.add(diners.find(i => ms.hot.get(id(i)).encounter?.at !== t));
+        for (const k of keys) assert.equal(ms.hot.get(k).circle.reunion, true);
+      }
+    }
+  }
+  assert.equal(choices.size, 3);
+}
+
 // Three former lunch companions can all pick someone different. Hold the
 // visits fixed. A job question changes the choice, never the work itself.
 {
@@ -397,6 +422,129 @@ for (const [dx, dz] of [[0, 0], [1, 1], [3, 0]]) for (const introduce of [false,
   assert.ok(keys.every(k => !ms.snapshot([k])[k].circle));
 }
 
+// The last chat can fade before the last shared break. A new voluntary
+// exchange may bring the same three back together without reviving any
+// expired friendship. The third person has their own time and choice.
+for (const variant of ['hot', 'restored', 'late', 'elsewhere', 'tired', 'stranger', 'opposed', 'quiet', 'expired']) {
+  const ms = make();
+  for (const [day, pair] of [[1, [2, 3]], [3, [1, 3]], [10, [1, 2]]]) {
+    await visit(ms, day, pair);
+    assert.equal(choose(ms, day).pairs, 1);
+  }
+  await visit(ms, 14);
+  assert.equal(choose(ms, 14).gatherings, 1);
+  if (variant !== 'hot') for (const k of keys) ms.demote(k);
+  const day = variant === 'expired' ? 28 : 27;
+  const patch = variant === 'elsewhere' ? { stopX: -160 } : variant === 'late' ? { stopEnd: at(day) + 4 / 60 } : {};
+  await visit(ms, day, abc, { 3: patch });
+  const [a, b, c] = keys.map(k => ms.hot.get(k));
+  assert(!c.bonds?.length);
+  assert.equal(circleScore(ms.hot, a, c, at(day)), 0);
+  if (variant === 'tired') c.mood = -.6;
+  if (variant === 'stranger') c.circle.one = id(4);
+  if (variant === 'opposed') {
+    c.mood = -.7;
+    const exchange = rememberExchange(c, a.id, at(day), 5);
+    assert(exchange.tension > .35);
+    c.mood = 0;
+  }
+  if (variant === 'quiet') c.psyche.traits = { ...c.psyche.traits, openness: 0, agreeableness: 0 };
+  const prior = saveBonds(c);
+  const result = choose(ms, day);
+  const met = variant === 'hot' || variant === 'restored';
+  assert.equal(result.reunions ?? 0, Number(met), variant);
+  assert.equal(result.gatherings ?? 0, Number(met), variant);
+  if (met) {
+    assert.equal(result.pairs, 1);
+    assert.equal(a.encounter.peer, b.id);
+    assert.deepEqual(saveBonds(c), prior);
+    for (const row of Object.values(ms.snapshot(keys))) {
+      assert.equal(row.circle, 'together');
+      assert.equal(row.circleEvent, 'reunion');
+    }
+    assert.equal(ms.snapshot(keys)[c.id].companion, undefined);
+    assert(!a.ties[c.id] && !b.ties[c.id]);
+    if (variant === 'restored') {
+      for (const i of abc) {
+        ms.demote(id(i));
+        await visit(ms, day, [i], {}, i);
+      }
+      for (const row of Object.values(ms.snapshot(keys))) {
+        assert.equal(row.circle, 'together', 'the witnessed conversation still supports the break');
+        assert.equal(row.circleEvent, undefined, 'the live reunion cue is deliberately not stored');
+      }
+    }
+    await visit(ms, day, abc, { 1: { activity: 'transit' } }, 4);
+    assert.equal(ms.snapshot(keys)[c.id].circleEvent, undefined);
+  }
+}
+
+async function neighboursAfterThirteenDays() {
+  const ms = make();
+  for (const [day, pair] of [[1, [2, 3]], [3, [1, 3]], [10, [1, 2]], [14, abc]]) {
+    await visit(ms, day, pair);
+    const first = choose(ms, day);
+    if (day === 14) assert.equal(first.gatherings, 1);
+  }
+  return ms;
+}
+
+// Frequent observations can keep the same visits current after a specific
+// invitation has lapsed. A reunion must still be visible to all three.
+for (const arrival of [16, 17]) {
+  const ms = await neighboursAfterThirteenDays();
+  const day = 27, t = at(day);
+  const stops = Object.fromEntries(abc.map(i => [i, {
+    stopStart: t + (i === 3 ? 5.5 : 0) / 60, stopEnd: t + .5,
+  }]));
+  for (const minute of [6, 9, arrival]) {
+    await visit(ms, day, abc, stops, minute);
+    const r = ms.socialTick(t + minute / 60, { maxPairs: 2, seed: 9, eps: 2 });
+    const joined = minute === 16;
+    assert.equal(r.reunions || 0, Number(joined), 'minute ' + minute);
+    assert.equal(!!ms.hot.get(id(3)).visit.invitation, minute < arrival);
+    for (const row of Object.values(ms.snapshot(keys))) {
+      assert.equal(row.circle, joined ? 'together' : 'known');
+    }
+  }
+}
+
+// A conversation can finish while the guest is still settling in.
+// Observing the street more often must not make that break impossible.
+for (const variant of ['one sample', 'frequent', 'refused', 'left', 'conflict', 'different break']) {
+  const ms = await neighboursAfterThirteenDays();
+  for (const k of keys) ms.demote(k);
+  const day = 27, t = at(day);
+  const stops = Object.fromEntries(abc.map(i => [i, { stopStart: t, stopEnd: t + .5 }]));
+  let talks = 0, returns = 0, invited = false;
+  for (let s = variant === 'one sample' ? 360 : 20; s <= 360; s += 20) {
+    if (invited && variant === 'left') stops[3].activity = 'transit';
+    await visit(ms, day, abc, stops, s / 60);
+    const guest = ms.hot.get(keys[2]);
+    if (invited && variant === 'different break') guest.circle.at = at(15);
+    if (invited && variant === 'refused') guest.mood = -.7;
+    if (guest.visit?.invitation && variant === 'conflict' && !guest.bonds?.length) {
+      guest.mood = -.7;
+      assert(rememberExchange(guest, id(1), t + s / 3600, 5).tension > .35);
+      guest.mood = 0;
+    }
+    const r = ms.socialTick(t + s / 3600, { maxPairs: 2, seed: 9, eps: 2 });
+    invited ||= !!guest.visit?.invitation;
+    talks += r.tieUpdates;
+    returns += r.reunions || 0;
+  }
+  assert.equal(talks, 1, variant);
+  assert.equal(invited, variant !== 'one sample', variant);
+  const met = variant === 'one sample' || variant === 'frequent';
+  assert.equal(returns, Number(met), variant);
+  if (!met) continue;
+  assert(!ms.hot.get(keys[2]).bonds?.length);
+  for (const row of Object.values(ms.snapshot(keys))) assert.equal(row.circle, 'together', variant);
+  for (const k of keys) ms.demote(k);
+  await visit(ms, day, abc, stops, 7);
+  for (const row of Object.values(ms.snapshot(keys))) assert.equal(row.circle, 'together', variant);
+}
+
 // Restoring just one member cannot hold a live break open. All three
 // observations must still support the meeting. Any departure ends it.
 {
@@ -494,6 +642,13 @@ for (const order of [abc, [...abc].reverse()]) {
   }
   assert.match((await ms.chat(keys[0], at(4), '친한 이웃이 있어요?')).reply, /두 분을 또 만났어요/);
   assert.match((await ms.chat(keys[1], at(4), 'Are you here together?')).reply, /same two neighbors again/);
+  // A participant may leave the hot cache while their chair is still
+  // occupied. A live witness can confirm this exact break, not a past one.
+  ms.demote(keys[0]);
+  assert.equal(ms.snapshot(keys)[keys[1]].circleEvent, undefined);
+  await visit(ms, 4, order, {}, 1);
+  assert.equal(ms.snapshot(keys)[keys[0]].circleEvent, 'reunion');
+  assert.match((await ms.chat(keys[0], at(4) + 1 / 60, '친한 이웃이 있어요?')).reply, /두 분을 또 만났어요/);
   await visit(ms, 4, order, {}, 4.9);
   assert.equal(ms.snapshot(keys)[keys[2]].circleEvent, 'reunion');
   await visit(ms, 4, order, {}, 5);

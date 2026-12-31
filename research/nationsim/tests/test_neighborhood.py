@@ -157,6 +157,63 @@ def test_idle_panel_observes_a_third_person_without_spending_another_budget(monk
         b.net.shutdown()
 
 
+def test_a_pair_can_wait_one_probe_for_a_third_diner_without_holding_up_another_block(monkeypatch):
+    r = regions.synthetic(2, 2)
+    pop = population.build(r, 96, seed=3)
+    pop.lunch = meeting_places._index([2], [3], [1])
+    monkeypatch.setattr(mb, "_regulars", lambda *args: np.arange(1, 7))
+    now = 12 * 3600
+    e = Engine(pop, Backend("numpy"), t_start=3 * DAY + now)
+    b = mb.MindsBridge(mb.MindsTileHub(e, e.clock, regions=r), None, state_path="", shared=True, l1_max=5)
+    try:
+        e.s["act"][:] = mb.TRANSIT
+        assert not b._idle_profiles()
+        e.s["act"][1:6] = mb.SHOP
+        for k in ("fx", "fz", "tx", "tz"):
+            e.s[k][1:4] = 2
+            e.s[k][4:6] = 1442
+        e.s["fx"][3] = e.s["tx"][3] = -2
+        e.s["day"][:] = 3
+        e.s["t0"][:] = now - 420
+        e.s["t0"][3] = now - 240
+        e.s["t1"][:] = now + 1200
+        # An imminent departure, a move, a private override or only two
+        # available places rules out waiting. Do not lose the original pair.
+        for key, i, value in [("t1", 1, now + 240), ("t1", 3, now + 400),
+                              ("tx", 3, -5), ("t0", 3, now - 30), ("act", 3, mb.LEISURE)]:
+            before = e.s[key][i]
+            e.s[key][i] = value
+            assert set(b._idle_profiles()) == {1, 2, 4, 5}
+            e.s[key][i] = before
+        b.view.overrides[3] = {}
+        assert set(b._idle_profiles()) == {1, 2, 4, 5}
+        b.view.overrides.clear()
+        b.l1_max = 2
+        assert len(b._idle_profiles()) == 2
+        b.l1_max = 5
+        # Ten real seconds span twelve game minutes on a fast server. The
+        # diners will have left before the next probe. Keep this chance.
+        b.hub.clock = SimpleNamespace(real_seconds_per_game_hour=50)
+        b.client = SimpleNamespace(tick=lambda *args: {})
+        b._idle_at -= 720
+        e.s["t1"][1:4] = now + 680
+        b.l1_step([], 50)
+        assert set(b._l1.result()[0]) == {1, 2, 4, 5}
+        e.s["t1"][1:4] = now + 1200
+        first = b._idle_profiles()
+        assert set(first) == {4, 5}
+        for i, row in first.items():
+            b._acknowledge(i, row)
+        assert not b._idle_profiles()
+        e.now += mb.IDLE_INTERVAL
+        assert set(b._idle_profiles()) == {1, 2, 3}
+        # Even if someone else is still arriving, the pair cannot be delayed again.
+        e.s["t0"][3] = now + mb.IDLE_INTERVAL - 240
+        assert set(b._idle_profiles()) == {1, 2}
+    finally:
+        b.net.shutdown()
+
+
 @pytest.mark.parametrize("delay", [299, 300, 360, 600, 601])
 def test_earlier_break_needs_a_later_sighting_in_the_same_square(monkeypatch, delay):
     r = regions.synthetic(2, 2)

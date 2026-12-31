@@ -444,6 +444,12 @@ def _strata(n, count, salt, *, offset=0, stride=1):
     return lo + hmix(np.int64(salt), bins) % (((bins + 1) * n // count) - lo)
 
 
+def _same_square(x, z, a, b, k):
+    """Some alignment of the four sampling grids covers all three stops."""
+    return all(math.floor(float(max(axis[k], axis[a], axis[b])) / CELL_M) -
+               math.floor(float(min(axis[k], axis[a], axis[b])) / CELL_M) <= 1 for axis in (x, z))
+
+
 def _regulars(pop, count, period):
     """A longitudinal sample for neighbourhood life, not a population estimate.
 
@@ -577,7 +583,7 @@ class MindsBridge:
         elif row["stopKind"] == "leisure" and n:
             self._observed[i] = (last, n, int(today))
 
-    def _idle_profiles(self) -> dict[int, dict]:
+    def _idle_profiles(self, *, can_wait: bool = True) -> dict[int, dict]:
         """Probe a rotating sample of existing stops, without constructing a tile index or a full mask."""
         v = self.view
         count = min(IDLE_PROBE, v.n // 2)
@@ -669,6 +675,26 @@ class MindsBridge:
                     break
             if len(chosen) + bool(guest) + 2 > budget:
                 break
+        if local_panel and not guest and 2 <= len(chosen) < min(budget, len(hits)):
+            # A pair claimed in the first grid is skipped in every later
+            # one. Let a third regular across the seam use an empty seat.
+            # Compare the same half-cells, only for up to three chosen pairs.
+            pairs = list(chosen.values())
+            for a, b in zip(pairs[::2], pairs[1::2]):
+                if max(a, b) >= len(self._panel) or act[a] != SHOP or act[b] != SHOP:
+                    continue
+                ax, bx = np.floor(x[[a, b]] / CELL_M)
+                az, bz = np.floor(z[[a, b]] / CELL_M)
+                close = ((hits < len(self._panel)) & (act[hits] == SHOP) &
+                         (abs(cx - ax) <= 1) & (abs(cx - bx) <= 1) &
+                         (abs(cz - az) <= 1) & (abs(cz - bz) <= 1))
+                for k in hits[close]:
+                    i = int(ids[k])
+                    if i not in chosen and i not in v.overrides:
+                        guest = i, k
+                        break
+                if guest:
+                    break
         if guest:
             chosen[guest[0]] = guest[1]  # keep the guest after the complete candidate pairs
         elif self._observed and len(chosen) < budget:
@@ -708,11 +734,40 @@ class MindsBridge:
                     if min(t1[a] - local[a], t1[b] - local[b]) < 300:
                         continue
                     # Some shift of our 40 m grid must cover all three.
-                    if all(math.floor(float(max(axis[k], axis[a], axis[b])) / CELL_M) -
-                           math.floor(float(min(axis[k], axis[a], axis[b])) / CELL_M) <= 1 for axis in (x, z)):
+                    if _same_square(x, z, a, b, k):
                         chosen[i] = k
                         break
                 if i in chosen:
+                    break
+        # The two earliest arrivals can use their only conversation before
+        # a third neighbour in the same square has been there for six minutes.
+        # Shift at most one new pair by one probe. Use the current rows only,
+        # never reserve the next slot or make an appointment on their behalf.
+        if (can_wait and local_panel and budget >= 3 and len(chosen) >= 2 and not guest
+                and not any(i in self._visits for i in chosen)):
+            n = len(self._panel)
+            room = 360 + IDLE_INTERVAL
+            diners = list(chosen.items())
+            early = None
+            for (i, a), (j, b) in zip(diners[::2], diners[1::2]):
+                if (max(a, b) >= n or act[a] != SHOP or act[b] != SHOP or
+                        min(local[a] - t0[a], local[b] - t0[b]) >= room or
+                        min(t1[a] - local[a], t1[b] - local[b]) < room):
+                    continue
+                if early is None:
+                    elapsed = local[:n] - t0[:n]
+                    early = np.flatnonzero(
+                        (act[:n] == SHOP) & (elapsed >= 360 - IDLE_INTERVAL) & (elapsed < 360)
+                        & (t1[:n] - local[:n] >= room) & (t1[:n] - t0[:n] <= DAY)
+                        & (x[:n] == tx[:n]) & (z[:n] == tz[:n]))
+                for k in early:
+                    c = int(ids[k])
+                    if c in self._visits or c in v.overrides:
+                        continue
+                    if _same_square(x, z, a, b, k):
+                        del chosen[i], chosen[j]
+                        break
+                if i not in chosen:
                     break
         # Reuse the gathered rows. A regular agent_info would reconstruct
         # eight full day plans and read individual fields back from the GPU.
@@ -814,7 +869,11 @@ class MindsBridge:
             if idle:
                 self._idle_at = float(self.view.now)
                 self.stats["idle_samples"] += 1
-                infos = self._idle_profiles()
+                # An accelerated clock can put the next server tick more
+                # than six game minutes away. Do not pass up this pair if
+                # that would leave less than five minutes to talk.
+                can_wait = self.every_s * 3600 <= self.hub.clock.real_seconds_per_game_hour * 360
+                infos = self._idle_profiles(can_wait=can_wait)
             else:
                 infos = {i: self.info(i) for i in self.candidates(keys)}
             if infos:
