@@ -1,4 +1,6 @@
 // Validate the outdoor actions independently of WebGL and OS touch synthesis.
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createSeat } from '../public/rides/everland/seat.js';
@@ -215,5 +217,66 @@ assert.deepEqual(read().map(a => a.id), ['npc']);
   g.visit.settling = false;
   clear(); hud.update(.16);
   assert.equal(hud.use(), false, 'ordinary F is restored ashore');
+  // Route F through the actual shortcut, not just hud.use(): a vehicle
+  // beside the door can otherwise intercept the displayed action.
+  {
+    const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+    const handlers = main.slice(main.indexOf('const kH = ['), main.indexOf('const keyActions ='));
+    const toggle = main.slice(main.indexOf('function toggleCar('), main.indexOf('const syncP ='));
+    const keyMap = JSON.parse(readFileSync(new URL('../data/shaders/streamer-shaders/index.json', import.meta.url), 'utf8')).ui.kMap;
+    const log = [], coll = {}, car = { motion: [0,0,0,0,2.5,0,0] };
+    const take = () => { log.push(st.mode === 'drive' ? 'exit' : 'car'); return true; };
+    const R = { fleet: {}, cj: { nearCar: car, nearest: () => car, f: take } };
+    g.cj = R.cj;
+    g.streamer = { collider: coll };
+    const press = runInNewContext(toggle + handlers + '\nkH[' + keyMap.indexOf('KeyF') + ']', {
+      R, coll, st, exploration: { useNearby: hud.use }, triggerActionG() {}, phoneT() {},
+      setMode() {}, streamer: {}, fleet: { board() { log.push('summon'); } },
+    });
+    nodes['cj-prompt'] = { style: { display: 'block' }, childNodes: [{ textContent: 'F  Car' }], click: take };
+    sign.style.display = 'block';
+    sign.childNodes = [{ textContent: 'Home' }];
+    sign.click = () => log.push('door');
+    g.interact.current = { kind: 'home', label: 'Home', d: 1 };
+    hud.update(.2);
+    assert.equal(button.title, 'Home');
+    press();
+    button.onpointerdown({ button: 0 }); button.onpointerup(); button.onclick({ detail: 1 });
+    assert.deepEqual(log, ['door', 'door'], 'F and tap both enter the home, even beside a parked bike');
+    g.interact.current.d = 9;
+    hud.update(.2);
+    assert.equal(button.title, 'Car');
+    press();
+    assert.equal(log.pop(), 'car');
+    R.cj.nearest = () => ({ ...car });
+    press(); // the vehicle changed before the next prompt scan
+    R.cj.nearest = () => car;
+    for (const veil of ['.ui-modal', '.ui-quiet', '.photo-mode']) {
+      document.body.matches = selector => selector.includes(veil);
+      press();
+    }
+    document.body.matches = () => false;
+    assert.equal(log.length, 2, 'a stale or covered offer cannot board a different car');
+    coll.airport = { inside: true, cabin: () => station };
+    g.toggleCar = () => log.push('airport');
+    press();
+    assert.equal(log.pop(), 'airport');
+    coll.airport = null;
+    hud.update(.2);
+    st.seat = { reservesKey: true };
+    press();
+    st.seat = null;
+    assert.equal(log.length, 2, 'a newly reserved seat takes precedence over a stale vehicle offer');
+    st.mode = 'drive';
+    press();
+    assert.equal(log.pop(), 'exit');
+    st.mode = 'walk';
+    clear();
+    R.cj.nearCar = null;
+    R.cj.f = () => false;
+    hud.update(.2);
+    press();
+    assert.equal(log.pop(), 'summon', 'the ordinary vehicle shortcut remains available on an empty street');
+  }
 }
 console.log('[PASS] Nearby actions, station options, priority and delayed activation');
