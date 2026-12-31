@@ -1900,6 +1900,19 @@ The square has [a steel sign rack](https://www.flickr.com/photos/kernbeisser/335
 
 The station, square and canopy follow the OpenStreetMap ways linked above. Copernicus Sentinel-2 L2A scenes of 21 and 26 September 2025 and 14 May 2026 (tile 51SYD) helped check the colour and direction of the long roof. The photographs predate the satellite views. The connection between the old footbridge and the current canopy is unclear, so the bridge is omitted. Heights, platform edges, roof pitch, steel frames, the walk through the building, ticket windows, lighting and luggage positions are estimates.
 
+<a id="haean-play"></a>
+
+### 라진 해안공원의 두 빈터 / Two clearings in Haean Park, Rajin
+
+- [공원 사진](https://koryogroup.com/travel-guide/hae-an-park-rason-north-korea-travel-guide)에서 둥근 콘크리트 몸체 네 개와 두 개, 높은 이음부와 낮은 흰 턱을 보았다. [2013년 그네 사진](https://josephferrispics.wordpress.com/2013/10/27/where-in-the-world/)에는 녹색 쇠기둥과 구부러진 좌판, 고정쇠, 노란 바퀴가 보인다. 나무 의자는 [라진의 롤러스케이트 사진](https://www.flickr.com/photos/zaruka/9245564327/)을 참고했다.
+- [동쪽](https://www.openstreetmap.org/node/4924848879)과 [서쪽](https://www.openstreetmap.org/node/4924848956) 두 지점에는 시설 이름이 없다. [가로로 난 산책로](https://www.openstreetmap.org/way/1147635449)와 [두 갈래 길](https://www.openstreetmap.org/way/1159666878)은 비워 두었다. 동쪽 시설은 지도 지점에서 약 1 m 옮겼다. 영상으로는 작은 시설을 식별할 수 없다. 어느 쪽에 무엇이 있었는지, 치수와 뒷면, 벤치 자리는 추정했다.
+
+The Koryo Group photographs show a set of four and a pair of concrete forms, a tall arch and a low kerb. Joseph A. Ferris III photographed the green frame, flexible seats, fasteners and yellow wheels in 2013. A photograph of a skater in Rajin informed the slatted bench.
+
+Neither mapped attraction has a name. Both arms of the walk and the connecting path stay open. The east plot is about one metre from its map point. Sentinel imagery shows the wider setting but cannot resolve these objects. Assignment to each clearing, dimensions, hidden surfaces and bench positions are estimates.
+
+Copernicus Sentinel-2 L2A, 10 m, `S2B_52TFM_20261008_0_L2A`, `S2B_52TFM_20261028_0_L2A`.
+
 <a id="haean-gate"></a>
 
 ### 라진 해안공원 입구 / Haean Park entrance, Rajin

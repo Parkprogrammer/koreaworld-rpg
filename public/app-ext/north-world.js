@@ -194,6 +194,8 @@ export const musanMarket={x:198152,z:-517259,y:465.5,angle:35.10167,
 // Crossroads of the orchard access lanes southeast of the reservoir.
 export const chongbongWalk={x:118470.530,z:-469667.173,angle:9.2,y:1355,lat:41.7996,
   clear:[[0,-9.4,187,5.8],[0,9.4,187,5.8]]};
+// Centre of the two clearings beyond the gate, between the mapped paths.
+export const haeanPlay={x:293323.867,z:-518637.864,angle:-6.649};
 // Three roof sections above footway w1159666819. The park continues
 // through the opening, from the car parks towards the bay.
 export const haeanGate={x:293284,z:-518945.316,angle:-6.649,y:2.532,
@@ -2116,6 +2118,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const bookWalk=streetDisplays([taebong],'north-reading-walk.js',180,22);
   const pavilion=streetDisplays([taebong],'north-taebong.js',180,22);
   const stationSquare=streetDisplays([sinanju],'north-sinanju-square.js',331);
+  const clearings=streetDisplays([haeanPlay],'north-haean-play.js',139,39);
   const parkGate=streetDisplays([haeanGate],'north-haean.js',420);
   const shoreFences=streetDisplays([shoreYards],'north-rajin-yards.js',334);
   const foreshore=streetDisplays([majon],'north-majon-beach.js',224);
@@ -2542,6 +2545,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(memorial)work.push(memorial);
     const platform=stationSquare.refresh(x,z,collider);
     if(platform)work.push(platform);
+    const play=clearings.refresh(x,z,collider);
+    if(play)work.push(play);
     const tiledGate=parkGate.refresh(x,z,collider);
     if(tiledGate)work.push(tiledGate);
     const washing=shoreFences.refresh(x,z,collider);
@@ -2807,6 +2812,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       bookWalk.release();
       pavilion.release();
       stationSquare.release();
+      clearings.release();
       parkGate.release();
       shoreFences.release();
       foreshore.release();
