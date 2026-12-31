@@ -1649,7 +1649,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
   // 19차 비평: 영어 화면의 질문 단추는 영어 글을 보내 한국어 의도(하루, 요즘, 사는 얘기)를 못 찾고 빈말로 답했다. 단추 원문(한국어)으로 의도를 찾는다
   const koOf = s => ui.st?.find(k => k === s || globalThis.__i18n?.tr?.(k) === s) || enAsk(s) || s; // 31차: 영어로 쓴 말도 칩과 같은 뜻으로 (en-intent.js)
   async function sendUtterance(text, met, invite, choice, remote) {
-    const n = remote || S.sel, speaker = life;
+    const n = remote || S.sel, playerAtStart = life;
     if (!n || S.disposed || localSelf(n.uuid)) return;
     if (!remote && text !== ui.gr) session = null;
     const { journal, book } = memoriesFor(n), now = Date.now(), district = remote ? '' : S.curGu;
@@ -1873,7 +1873,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
     }
     // Opening the drawer sends a greeting automatically. Only a real turn by
     // this player counts as starting a conversation for a personal memory.
-    const playerSpoke = speaker === life && !remote && !initiated && text !== ui.gr && !res.injectionDetected;
+    const playerSpoke = playerAtStart === life && !remote && !initiated && text !== ui.gr && !res.injectionDetected;
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'talk', u: n.uuid, n: n.displayName, w: si || text === ui.gr ? 1 : .4, spoken:playerSpoke } }));
   }
 
