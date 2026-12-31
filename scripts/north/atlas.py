@@ -187,6 +187,8 @@ def main():
                  ['광량만염전', 'Kwangnyang Bay Salt Pans', 38.814936233, 125.214779029, 'l'],
                  ['희천려관', 'Huichon Hotel', 40.192203596, 126.243351735, 'l'],
                  ['청산리 청산상점', 'Chongsan Store, Chongsan-ri', 38.928184038, 125.504230028, 'l'],
+                 ['원산 연유판매소 (외관 추정)', 'Wonsan Fuel Station (estimated exterior)', 39.139393168, 127.382172495, 'l'],
+                 ['사리원 문명 연유판매소', 'Sariwon Munmyong Fuel Station', 38.531009145, 125.739045751, 'l'],
                  ['온성 남양농장', 'Namyang Farm, Onsong', 42.946002163, 129.853610123, 'l'],
                  ['송학리 농촌마을', 'Songhak-ri Farm Village', 42.388503286, 129.509922254, 'l'],
                  ['중평 농장마을', 'Jungphyong Farm Village', 41.564075654, 129.615878443, 'l'],

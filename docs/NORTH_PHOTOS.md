@@ -729,6 +729,18 @@ The two 2019 views by Jan Engelhardt (CC BY-SA 4.0) show the projecting west roo
 
 The 105 m by 68 m layout, eight lanes, seating tiers, stair counts, scoreboard location, heights, grades, planting and lighting are estimates. The game depicts an empty pitch before kick-off. The ball, corner flags and tied score are scenery. All geometry and materials are original.
 
+<a id="fuel-courts"></a>
+
+### 원산과 사리원 연유판매소 / Fuel stops in Wonsan and Sariwon
+
+[원산에서 찍은 사진](https://www.ohmynews.com/NWS_Web/View/at_pg.aspx?CNTN_CD=A0002211826)을 보고 지붕 한가운데 솟은 푸른 아치, 드러난 철골, 녹색 마름모 띠와 앞쪽 나무를 만들었다. [함흥 사진](https://www.rfa.org/korean/in_focus/spotlightnews/fe-jk-11012018151121.html)에서 기둥의 흰 타일과 세로로 쓴 휘발유 글자, 고무호스, 드럼통, 손잡이가 달린 기름통을 살폈다. [청진의 마당과 처마](https://www.dailynk.com/english/gasoline-prices-gradually-fall-aft/), [평지붕과 기둥](https://www.rfa.org/korean/in_focus/ne-hm-09142020070133.html), [연유 명칭](https://www.rfa.org/korean/in_focus/food_international_org/oillack-04042022104654.html)도 참고했다.
+
+[원산 남서쪽 부지](https://www.openstreetmap.org/way/1097919057), [북동쪽 부지](https://www.openstreetmap.org/way/1097919054)와 [사리원 부지](https://www.openstreetmap.org/way/722969671)는 지도에 표시된 곳이다. [사리원 상점](https://www.openstreetmap.org/way/722969670)의 두 층을 유지했다. 원산 북동쪽 부지 안의 높이 정보가 없는 건물 한 채는 기존의 주택 추정을 낮은 매장 추정으로 바꿨다. 사진 속 가게가 지도상의 어느 부지인지는 확인하지 못했다. 배치와 치수, 바닥 높이, 표기와 색은 추정했다.
+
+The Wonsan photograph shows a blue arch on an open steel frame, a diamond frieze and small trees. The photograph from Hamhung shows tiled piers, vertical lettering and the arrangement of hoses, fuel drums and cans. The other two canopy references show the fascia and the way the apron lies between the road and the office. The letters are drawn stroke by stroke. No photo or satellite tile is distributed.
+
+The OpenStreetMap plots and approach lanes above anchor the models. The Wonsan photograph does not identify which plot it shows. The Sariwon store keeps its two mapped floors. A low office replaces one estimated residential height on the northeastern Wonsan plot. Four Sentinel-2 L2A views of each area from the [Earth Search catalogue](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a) were used to compare the roadside clearings. They include Wonsan tile 52SCJ on 7 November 2024 and Sariwon tile 51SYC on 16 October 2024. At 10 m they cannot resolve the pumps. The architecture, dimensions, grading and individual fittings are estimates. Contains modified Copernicus Sentinel data from 2024 to 2026.
+
 <a id="hamhung-quarter"></a>
 ### 함흥의 살림집 세 곳 / Three Hamhung street scenes
 
