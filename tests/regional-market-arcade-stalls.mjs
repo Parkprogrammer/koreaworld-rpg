@@ -66,9 +66,13 @@ for (const st of SITES.slice(1)) {
   const total = { cells: 0, lamps: 0, stalls: 0, goods: 0 };
   for (const c of st.built) {
     const ctx = { tx: c.tx, tz: c.tz, roads, bAt, rd, H, mk, arcadeStalls: ua };
-    const out = MS.place(ctx), counts = MS.placeSteps.last.under;
+    // Chungmu shares a tile with existing stalls around Jagalchi.
+    const base = MS.place({ ...ctx, arcadeStalls: [] });
+    const placed = MS.place(ctx), counts = MS.placeSteps.last.under;
+    assert.deepEqual(placed.slice(0, base.length), base);
+    const out = placed.slice(base.length);
     if (!counts) continue;
-    assert.deepEqual(MS.place(ctx), out);
+    assert.deepEqual(MS.place(ctx), placed);
     for (const key in total) total[key] += counts[key];
     for (const item of out) assert.ok([item.x, item.y, item.z, ...item.s].every(Number.isFinite));
     const counters = out.filter(i => i.s[0] === 2.6);
