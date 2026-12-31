@@ -112,7 +112,14 @@ export function createSite(K, site) {
     expose: o => Object.defineProperties(S, Object.getOwnPropertyDescriptors(o)),
     wait: s => new Promise(r => setTimeout(r, s * 1000)),
     /** once a day for each thing: true and the reward the first time */
-    once(what, xp) { const k = K.kept, d = K.kst().toISOString().slice(0, 10); k.n = { ...k.n, [what]: (k.n?.[what] || 0) + 1 }; const first = k.day?.[what] !== d; if (first) { k.day = { ...k.day, [what]: d }; K.reward(xp); } K.save(); return first; },
+    once(what, xp) {
+      const k = K.kept, d = K.kst().toISOString().slice(0, 10);
+      k.n = { ...k.n, [what]: (k.n?.[what] || 0) + 1 };
+      const first = k.day?.[what] !== d;
+      if (first) { k.day = { ...k.day, [what]: d }; K.reward(xp); }
+      K.save(); K.fun?.();
+      return first;
+    },
   };
   const loaded = () => {
     const st = G().streamer, f = Math.floor, r = site.r; if (!st?.collider?.extra || !st.roadsOfChunk) return false;
