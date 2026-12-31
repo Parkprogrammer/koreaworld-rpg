@@ -10,6 +10,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { ChunkCollider } from '../src/streamer.js';
+import { createWalking } from '../src/walking.js';
+import { buildShelterGeometry } from '../src/props/bus-stops.js';
 import { TOP, BODY, BOLLARD, CANOPY, DOCKS, DOCK_TOP } from '../public/carjack/street-posts.js';
 import { createRoadImpacts, resistance, GAP } from '../public/traffic-ext/road-impacts.js';
 import { drivingBody } from '../public/traffic-ext/street-contact.js';
@@ -106,6 +109,93 @@ const slide = (x0, z0, x1, z1, y) => { const q = new THREE.Vector3(x0, y, z0), t
   const m = world(DOCKS[0][0] * .5 + DOCKS[0][2] * .5, DOCKS[0][1] * .5 + DOCKS[0][3] * .5);
   assert.ok(slide(m.x, m.z - 2, m.x, m.z + 2, .6).hit && !slide(m.x, m.z - 2, m.x, m.z + 2, DOCK_TOP + .05).hit, 'and the bicycles below their handlebars'); }
 assert.ok(TOP.streetlights === 10 && BODY === .4, 'the posts of the street are as they were');
+
+// The walking ground and the post grid agree. The seat and header are
+// narrower than the shelter and a roofless entrance stays open to the sky.
+{
+  const shellGeo = buildShelterGeometry(JSON.parse(read('public/data/traffic-meta.json')));
+  const stop = new THREE.InstancedMesh(shellGeo, new THREE.MeshBasicMaterial(), 1);
+  stop.name = 'bus-stops';
+  const yaw = .62, frame = at(12, 12, yaw);
+  stop.setMatrixAt(0, frame); scene.add(stop);
+  const point = (x,z) => new THREE.Vector3(x,0,z).applyMatrix4(frame);
+  const metro = new THREE.Group(); metro.name = 'seoul-metro-network'; scene.add(metro);
+  const shell = new THREE.BoxGeometry(4, 3, 6);
+  shell.setAttribute('aRoof', new THREE.InstancedBufferAttribute(new Float32Array([1,0,20]), 1));
+  const entrances = new THREE.InstancedMesh(shell, new THREE.MeshBasicMaterial(), 3);
+  for (let i = 0; i < 3; i++) entrances.setMatrixAt(i, at(12 + 8*i, -10).scale(new THREE.Vector3(.8,1,1)));
+  // The batch draws the canopy while the original mesh keeps its matrices.
+  const shop = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 1);
+  shop.name = 'building-glass-canopy'; shop.visible = false; shop.streetBatch = { visible:true };
+  const transform = at(-5,16,-.83).scale(new THREE.Vector3(.68,1.2,1.3)).setPosition(-5,2,16);
+  const underShop = (u,v) => new THREE.Vector3(u,0,v).applyMatrix4(transform);
+  shop.setMatrixAt(0,transform); scene.add(shop);
+  metro.add(entrances); st.pos.set(20,0,0); cj.update(.5);
+  const c = new ChunkCollider(); c.streetDecks = coll.streetDecks;
+  const foot = (p, y = 8) => c.footingAt(p, 0, y);
+  assert.equal(foot({x:6,z:0}), BOLLARD.top);
+  assert.equal(foot({x:6.12,z:0}), -Infinity, 'missed the cap');
+  assert.equal(foot({x:6,z:3}), -Infinity, 'fallen post');
+  assert.equal(foot(world(DOCKS[0][0], DOCKS[0][1])), DOCK_TOP);
+  assert.equal(foot(world(.45,.4)), -Infinity, 'open dock');
+  st.pos.set(6,0,.45);
+  assert.ok(cj.ledgeAt(0,-1,.8,0)?.rise === BOLLARD.top, 'the cap is in reach');
+  const glass = underShop(1.7,1.4);
+  assert.ok(Math.abs(foot(glass) - (2+3.72*1.2)) < .001, 'scale and turn with the shop');
+  assert.equal(foot(underShop(3.25,1.4)), -Infinity, 'off the short end');
+  assert.equal(cj.pushProps(glass,.36,2), null, 'open below');
+  assert.ok(cj.pushProps(underShop(-2.86,2.3),.36,2), 'solid support post');
+  const seat = point(.3,.37), front = point(0,-.6);
+  assert.equal(foot(seat,1), .493); assert.equal(foot(front,1), -Infinity);
+  // Cast through the actual model, away from ribs or trim. Both sides
+  // of the sloping sheet and the end of its rotated footprint must agree.
+  const roof = new THREE.Mesh(shellGeo, new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+  const ray = new THREE.Raycaster(new THREE.Vector3(0,5,0), new THREE.Vector3(0,-1,0));
+  const hits = v => { ray.ray.origin.z = v; return ray.intersectObject(roof).map(r => r.point.y); };
+  for (const v of [-.6,.1,.7]) {
+    const q=point(0,v), [top,under] = hits(v);
+    assert.ok(Math.abs(foot(q)-top)<.001, 'sheet top at '+v);
+    assert.ok(Math.abs(c.roadCeilAt(q.x,q.z,0,2.8)-under)<.001, 'sheet underside at '+v);
+  }
+  assert.equal(foot(point(4,-.6)), -Infinity);
+  assert.equal(foot(point(0,.95)), -Infinity);
+  const [top,under] = hits(-.6);
+  const approach = point(0, -1.6), inward = point(0, -.6).sub(approach);
+  st.pos.copy(approach);
+  assert.equal(cj.ledgeAt(inward.x, inward.z, .85, 0), null, 'too high from the road');
+  st.pos.y = 1.1;
+  const mount = cj.ledgeAt(inward.x, inward.z, .85, 1.1);
+  assert.ok(mount && mount.rise > 1.5 && mount.rise < 1.95, 'climb from a neighbouring solid');
+  assert.equal(foot(mount.now()), mount.now().y, 'feet on the same sheet as the hands');
+  st.pos.copy(front); st.pos.y = 1.1;
+  assert.equal(cj.ledgeAt(inward.x, inward.z, .85, 1.1), null, 'cannot climb through a roof');
+  assert.equal(foot({x:12,z:-10}), 2.8615+.374, 'crown');
+  assert.equal(foot({x:13.6,z:-10}), -Infinity, 'outside the narrow instance');
+  assert.equal(foot({x:20,z:-10}), -Infinity, 'open stair');
+  assert.equal(foot({x:20,z:-12.88}), 3.1835, 'portal over the stair');
+  assert.ok(foot({x:28,z:-9}) > foot({x:28,z:-11})+.9, 'uphill flight');
+
+  const p = new THREE.Vector3(), person = new THREE.Group(), keys = new Set();
+  for (const part of ['la','ra','ll','rl']) person.userData[part] = new THREE.Group();
+  const walker = {pos:p, mode:'walk', walkPhase:0, yaw:0, camYaw:0, onWalk:()=>cj.pushProps(p,.36,p.y)};
+  const {updateWalk} = createWalking([c,walker,{},{},keys,new THREE.Vector3()],
+    [()=>0,()=>0,()=>{},()=>person],{t:[],lsK:[]});
+  for (const [where,y] of [[{x:6,z:0},BOLLARD.top],[world(DOCKS[0][0],DOCKS[0][1]),DOCK_TOP],[front,top],[seat,.493]]) {
+    p.set(where.x,y+.2,where.z); walker.onGround=false; walker.vy=-28;
+    for (let i=0;i<8;i++) updateWalk(.05);
+    assert.ok(walker.onGround && Math.abs(p.y-y)<.001, 'landed and stayed on '+y);
+  }
+  p.copy(front); keys.add('Space'); updateWalk(.05); keys.clear();
+  for(let i=0;i<18;i++) {
+    updateWalk(.05);
+    assert.ok(p.y+1.7<=under+.001, 'head stays below shelter');
+  }
+  assert.equal(p.y,0);
+  shop.streetBatch.visible=false; scene.remove(stop,metro); st.pos.set(28,0,0); cj.update(.5);
+  assert.equal(foot(glass), -Infinity, 'no invisible support when the batch is hidden');
+  assert.equal(foot(front), -Infinity, 'removed shelter');
+  assert.equal(foot({x:12,z:-10}), -Infinity, 'removed entrance');
+}
 
 // ---- on wheels: road-impacts.js ----
 const sedan = { mass: 1.31, length: 4.7, width: 1.85 }, scooter = { mass: .134, length: 1.935, width: .74 }, bus = { mass: 11.2, length: 11, width: 2.5 };

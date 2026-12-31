@@ -134,6 +134,11 @@ assert.equal(P.y,plinth.top,'local solid without a roof tag');
 coll.removeExtra([plinth]);
 for(let i=0;i<14;i++) updateWalk(.05);
 assert.equal(P.y,0,'unloaded solid leaves no floor');
+const longRail = prop(1.05, 12, .06);
+assert.ok((longRail.x1-longRail.x0)*(longRail.z1-longRail.z0)>100);
+coll.addExtra([longRail]);
+assert.equal(coll.footingAt(P,0,2),longRail.top,'a long, thin diagonal rail');
+coll.removeExtra([longRail]);
 for (const b of [prop(15), prop(1,20,20), {...plinth,walkableRoof:false}, {...plinth,in:true}]) {
   coll.addExtra([b]); assert.equal(coll.footingAt(P,0,20),-Infinity,'no invisible roof'); coll.removeExtra([b]);
 }

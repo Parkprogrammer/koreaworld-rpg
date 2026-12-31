@@ -7,6 +7,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { THINGS, topsOf, boxTop, createStreetTops, footing } from '../public/carjack/street-tops.js';
 import { createStanding, ledge, spot } from '../public/carjack/car-climb.js';
+import { streetCovers } from '../public/carjack/street-decks.js';
 import { createVault } from '../public/interact/vault.js';
 
 const near = (a, b, e, why) => assert.ok(Math.abs(a - b) < e, `${why}: ${a} instead of ${b}`);
@@ -20,11 +21,29 @@ function box(kind, x = 0, y = 0, z = 0, yaw = 0, sx = 1, sy = 1, sz = 1) {
 { // the table against the models: boxes, and the surface at a few points of every top
   await MeshoptDecoder.ready; const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
   const read = p => fs.readFileSync(new URL('../public/' + p, import.meta.url)), meta = JSON.parse(read('data/rooftop-props-meta.json'));
-  for (const [kind, t] of Object.entries(THINGS)) {
-    const i = meta.files.indexOf(kind); assert.ok(i >= 0, `${kind} is still placed`); assert.deepEqual(meta.obstacles[i][0], t.box, kind);
+  async function modelTop(kind) {
     const doc = await io.readBinary(new Uint8Array(read(`models/${kind}.glb`))), tri = [], e = [];
     for (const n of doc.getRoot().listNodes()) { const m = n.getMesh(), M = n.getWorldMatrix(); if (m) for (const p of m.listPrimitives()) { const a = p.getAttribute('POSITION'), ix = p.getIndices(), at = k => { a.getElement(ix ? ix.getScalar(k) : k, e); return [0, 1, 2].map(r => M[r] * e[0] + M[4 + r] * e[1] + M[8 + r] * e[2] + M[12 + r]); }; for (let k = 0, c = ix ? ix.getCount() : a.getCount(); k < c; k += 3) tri.push([at(k), at(k + 1), at(k + 2)]); } }
     const high = (x, z) => { let y = 0; for (const [a, b, c] of tri) { const D = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(D) < 1e-12) continue; const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / D, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / D; if (u >= 0 && v >= 0 && u + v <= 1) y = Math.max(y, u * a[1] + v * b[1] + (1 - u - v) * c[1]); } return y; };
+    return high;
+  }
+  for (const [kind, profile] of streetCovers) {
+    const high = await modelTop(kind);
+    // Sample the sheet clear of the shop's sign lamps and pavilion ridges.
+    const x = kind === 'commercial-awning' ? .61 : kind.startsWith('park-pavilion') ? 1.72 : 0;
+    let checked = 0;
+    for (const z of [-4, -1.22, -.5, .33, .62, .92, 1.17, 1.85, 2.3, 4]) {
+      const y = profile(x, z, false);
+      if (y == null) continue;
+      near(high(x, z), y, .04, kind + ' at ' + z);
+      assert.ok(profile(x, z, true) < y, 'underside of ' + kind);
+      checked++;
+    }
+    assert.ok(checked >= 2, 'sample the surface of ' + kind);
+  }
+  for (const [kind, t] of Object.entries(THINGS)) {
+    const i = meta.files.indexOf(kind); assert.ok(i >= 0, `${kind} is still placed`); assert.deepEqual(meta.obstacles[i][0], t.box, kind);
+    const high = await modelTop(kind);
     for (const f of topsOf(box(kind))) {
       const seen = []; for (const a of [-.8, -.45, -.1, .1, .45, .8]) for (const s of [-.6, -.2, .2, .6]) { const q = spot(f, a * f.hl, s * f.hw); seen.push(high(q.x, q.z)); } seen.sort((a, b) => a - b);
       near(seen[Math.floor(seen.length / 2)], f.h, .03, `${kind} at ${f.x.toFixed(2)}, ${f.z.toFixed(2)}`);
@@ -53,6 +72,10 @@ function world(...boxes) {
   near(w.things.look()[0].h, .82, 1e-6, 'a secondary box');
   w.all[0] = { ...prop, top: 2.5 }; w.all._v++;
   assert.deepEqual(w.things.look(), [], 'out of reach');
+  assert.deepEqual(w.things.look(.54), [], 'just out of reach from a low step');
+  const [next] = w.things.look(.56);
+  near(ledge(next, V(dx, .56, dz), -dx, -dz, 1.2).rise, 1.94, 1e-6, 'climb from the next step');
+  assert.deepEqual(w.things.look(0), [], 'back on the pavement');
   const rim = box('plaza-fountain-round');
   assert.equal(footing(rim, 0, 0, 1), -Infinity, 'no standing on the water');
   near(footing(rim, 0, 2.85, 1), .5, 1e-6, 'rim extends beyond the side box');

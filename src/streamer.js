@@ -1574,7 +1574,7 @@ export class ChunkCollider {
   onCgcLane(x, z, pad) { return onCgcLane(x, z, pad); } // for the street furniture outside the bundle
   surfaceAt(x, z, refY = Infinity, step = 1.6) { return Mx(pickY(cgcUnder(x, z, refY) ?? heightAt(x, z), this.roadAt(x, z, refY + step, refY), refY), this.solids?.top(x, z, refY + step) ?? -Infinity); }
   roadCeilAt(x, z, y0, y1) {
-    let best = Mn(bridgeCeilAt(x, z, y0, y1, true), this.solids?.ceil(x, z, y0, y1) ?? Infinity), gh = NaN;
+    let best = Mn(bridgeCeilAt(x, z, y0, y1, true), this.solids?.ceil(x, z, y0, y1) ?? Infinity, this.streetDecks?.ceil(x, z, y0, y1) ?? Infinity), gh = NaN;
     this._sc(x, z, y => { const bot = y - 1.38; if (y0 < y - .35 && y1 > bot && bot < best) { if (gh !== gh) gh = heightAt(x, z); if (y > gh + 1.8) best = bot; } }); return best;
   }
   addExtra(list) { this.extra.push(...list); }
@@ -1766,13 +1766,17 @@ export class ChunkCollider {
     const h = b.top - (b.low ?? ground);
     // A low landmark outline is often the skirt around several separate
     // treads. Leave that half metre to the authored stairs and ramps.
-    return !b.name && !b.in && !b.ledge && !b.ridge && h > (b._landmark ? .5 : 0) && h <= 3.5
-      && (b.x1 - b.x0) * (b.z1 - b.z0) <= 100;
+    if (b.name || b.in || b.ledge || b.ridge || !(h > (b._landmark ? .5 : 0) && h <= 3.5)) return false;
+    if ((b.x1 - b.x0) * (b.z1 - b.z0) <= 100) return true;
+    // A long, narrow rail rotated across the grid has a large bounding
+    // box. Use the two diagonals to measure its actual area.
+    const p = b.pts;
+    return p.length === 8 && Ma((p[4] - p[0]) * (p[7] - p[3]) - (p[5] - p[1]) * (p[6] - p[2])) <= 200;
   }
   footingAt(p, ground, limit) {
     const { x, z } = p;
     if (this.onTunnelFloor?.(x, z, limit)) return -Infinity;
-    let best = -Infinity;
+    let best = Mx(this.streetDecks?.top(x, z, limit) ?? -Infinity, this.parcelTop?.(x, z, limit) ?? -Infinity);
     for (let i = 0; i < 2; i++) {
       const list = i ? this.nearbyProps(p) : this._bc(this.extra, p, 0);
       for (const b of list) {
