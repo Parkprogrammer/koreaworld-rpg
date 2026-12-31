@@ -66,8 +66,20 @@ export function rescue(c){
     const {a,id}=slip,m=a.motion,x=m[4],y=m[5],z=m[6];
     slip=null;
     if(!unploughed(c.at(x,y,z)))return;
+    // stopsNear scores kerbs in the tow truck's direction. In a single
+    // narrow lane an oncoming truck would have to leave through the car.
+    // Prefer a stop behind it; allow a separate lane with room to pass.
+    const u=m[7],v=m[8],narrow=a.edge.ly || a.edge.w<6.5;
+    const ok=(edge,_s,px,pz,tx,tz)=>{
+      const dx=x-px,dz=z-pz,d2=dx*dx+dz*dz;
+      if(d2<49 || d2>625)return false;
+      const dot=u*tx+v*tz;
+      if(dot>.6)return dx*u+dz*v>=7;
+      if(dot<-.6)return !narrow && !edge.ly && edge.w>=6.5 && Math.abs(dx*v-dz*u)>=3.2;
+      return Math.abs(dx*tz-dz*tx)>=4;
+    };
     const ticket={a,id,start:c.time};
-    const run=g.traffic.dispatch.call({kind:'tow',x,y,z,along:10,min:7,reach:25,wide:30,
+    const run=g.traffic.dispatch.call({kind:'tow',x,y,z,along:10,min:7,reach:25,wide:30,ok,
       onStop(){if(job===ticket)ticket.arrived=c.time;}});
     if(!run){next=c.time+15;return;}
     job=ticket;job.run=run;counts.sent++;

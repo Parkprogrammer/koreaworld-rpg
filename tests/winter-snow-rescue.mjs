@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {rescue} from '../public/winter/snow-rescue.js';
+import {stopsNear} from '../public/traffic-ext/dispatch.js';
 import {pedal} from '../public/traffic-ext/driving.js';
 
 function scene(){
@@ -20,7 +21,7 @@ function scene(){
       m[6]+=dt*m[1]; c.time+=dt; e.update();
     }
   }
-  return {a,c,e,tick,run,arrive(){run.state='there';call.onStop(run);}};
+  return {a,c,e,tick,run,get request(){return call;},arrive(){run.state='there';call.onStop(run);}};
 }
 
 // Waiting for traffic, even through a long red light, isn't wheelspin.
@@ -60,6 +61,22 @@ for(const cancel of [({a})=>{a.spawnN++;},({run})=>{run.state='end';},({c})=>{c.
   cancel(s);s.e.update();s.arrive();s.tick(4,75);
   assert.ok(!s.c.stranded(s.a));assert.ok(s.a.motion[1]>1);
   assert.equal(s.c.rescueStats().serviced,0);
+}
+// Use dispatch's actual kerb sampler. Both directions in an alley can
+// share the same centre line. Only a following truck can depart safely.
+for(const width of [3.2,9]){
+  const s=scene(),road={L:80,w:width,c:4},opposite={...road,reverse:true};
+  s.a.edge=road; s.tick(4,50);
+  const sample=(edge,p,out)=>{
+    const t=edge.reverse?-1:1,z=(p[0]-40)*t;
+    out[0]=20+(width/2-1.4);out[1]=z;out[2]=0;out[3]=t;
+  };
+  const stops=stopsNear(s.request,[opposite,road],sample,s.request);
+  const behind=stops.find(([edge])=>edge===road);
+  assert.ok(behind && behind[1]<=33);
+  assert.equal(stops.some(([edge])=>edge===opposite),width===9);
+  assert.ok(!s.request.ok(road,0,20,10,0,1),'no stop in front of the stranded car');
+  assert.ok(!s.request.ok(road,0,20,-40,0,1),'no remote service');
 }
 for(const dt of [.02,.05,.1]){
   const {a,c,e,tick,arrive,run}=scene();
