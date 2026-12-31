@@ -418,6 +418,7 @@ const owners = [
   // Ordinary buildings round Pangyo Station: the building tile, their walls and the lots without stalls.
   [/^(?:data\/pangyo-lots\.json|scripts\/pangyo-lots\.mjs|scripts\/patch-korea-buildings-overture\.mjs|public\/korea\/m_0_1\.bin|public\/data\/building-colors\.json|public\/props\/(?:pangyo-lots-data|block-yards)\.js)$/, ['pangyo-lots']],
   [/^(?:(?:data|scripts)\/streets\/|public\/data\/(?:street-walls|storefronts)\/|public\/props-ext\/(?:street-areas(?:-list)?|storefronts)\.js$|src\/worker-init-data\.js$)/, ['streets', 'storefronts', 'storefront-hours', 'data-contracts']],
+  [/^(?:(?:data|scripts)\/moran\/|public\/data\/storefronts\/moran-food\.json$)/, ['moran-fronts', 'regional-streets', 'storefronts']],
   [/^(?:data\/dongseongno\/|scripts\/(?:dongseongno|regional-streets)\/|scripts\/patch-korea-buildings-overture\.mjs|public\/korea\/m_8_11\.bin)/, ['dongseongno-heights', 'regional-streets', 'storefronts']],
   [/^scripts\/(?:merge-main|generated-files|lib\/json-merge)\.mjs$/, ['json-merge', 'merge-train', 'project-atlas', 'phone-ai-oracle']],
   // The outside terrain cuts lakes with islands with a copy of three's own file.
@@ -429,6 +430,7 @@ const owners = [
   [/^(?:scripts\/shaders\.mjs|public\/data\/(?:streamer-shaders|traffic-meta)\.json)$/, ['shader-sources']],
   [/^(?:src\/road-snow\.js|public\/traffic-ext\/(?:snow-truck|night-services)\.js|data\/shaders\/streamer-shaders\/road\.[01]\.1\.glsl)$/, ['snow-plough', 'snow-view', 'road-grip', 'seoul-road-services']],
   [/^data\/shaders\/streamer-shaders\/road\.[\d.]+\.glsl$/, ['kerb-line', 'wet-day-road']],
+  [/^(?:src\/snow-(?:crew|banks)\.js|public\/people\/snow-worker\.js|data\/shaders\/streamer-shaders\/road\.[01]\.1\.glsl)$/, ['snow-crew']],
   [/^data\/shaders\/streamer-shaders\/(?:terrain\.[01]|road\.[01]\.1)\.glsl$/, ['trodden-snow']],
   [/^(?:public\/data\/(?:seoul-community-props|rooftop-props-meta)\.json|scripts\/(?:(?:gen|place)-small-fittings|bake-props|lib\/(?:small-fittings|fittings-mesh|near-world))\.mjs)$/, ['small-fittings']],
   [/^public\/(?:online\/(?:univ-online|seated|aircrew)|airports\/(?:seats|service|flight-view))\.js$/, ['online-avatar']],
@@ -499,6 +501,7 @@ const owners = [
   [/^(?:src\/(?!webgpu\/|.*(?:audio|sound|i18n))|public\/(?:app-ext|props|props-ext|traffic-ext|nature|lib)\/.*\.js$|scripts\/vite-three-lean\.mjs$)/, ['flight-waste']],
   [/^(?:public\/traffic-ext\/autopilot|src\/traffic\/road-names)\.js$/, ['flat-index']],
   [/^public\/npc\/(?:npc|npc-places|instance-uploads|ambient-crowd)\.js$/, ['npc-seoul-crossing', 'crowd-idle', 'crowd-grip', 'ambient-crowd']],
+  [/^public\/interact\/(?:street-cleaners|loose|city-interact)\.js$/, ['street-cleaners']],
   [/^public\/interact\/bins\.js$/, ['loose-things', 'street-scenes', 'street-bins']],
   [/^(?:public\/data\/seoul-street-bins\.json|scripts\/build-seoul-street-bins\.py)$/, ['street-bins']],
   [/^public\/npc\/purchase\.js$/, ['purchase', 'street-scenes']],
