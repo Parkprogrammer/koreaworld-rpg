@@ -1,5 +1,5 @@
 import { make, button, row, div, note, paint, item, heading } from '../paper.js';
-import { camera, raster, FLOOR } from './raster.js';
+import { camera, raster, FLOOR, MAX_WIDTH, STRIP } from './raster.js';
 import { house, route, direction } from './house.js';
 import { neighbours } from '../room.js';
 
@@ -12,7 +12,7 @@ export function tour(parent, ui, state, returnToPlan) {
   const right = div(panes, 'mv-right');
   const canvas = make(left, 'canvas', '', 'mv-model');
   const ctx = canvas.getContext('2d');
-  const width = Math.min(1024, Math.max(480, Math.round((left.clientWidth || panes.clientWidth * .54) * Math.min(2, devicePixelRatio))));
+  const width = Math.min(MAX_WIDTH, Math.max(320, Math.round((left.clientWidth || panes.clientWidth * .54) * Math.min(2, devicePixelRatio))));
   const height = Math.round(width * .87);
   canvas.width = width;
   canvas.height = height;
@@ -29,12 +29,15 @@ export function tour(parent, ui, state, returnToPlan) {
   const buttons = [];
 
 
+  let strip;
   function draw() {
     const view = camera(width, height, options.quarter, options.overhead);
     const scene = house(state, person, ui.level, view, options);
-    const pixels = surface.draw(scene, view, options.dusk);
+    surface.draw(scene, view, options.dusk, (pixels, top, rows) => {
+      strip ??= new ImageData(pixels, width, STRIP);
+      ctx.putImageData(strip, 0, top, 0, 0, width, rows);
+    });
     canvas.classList.toggle('mv-dusk', options.dusk);
-    ctx.putImageData(new ImageData(pixels, width, height), 0, 0);
   }
 
   function visit(target) {
