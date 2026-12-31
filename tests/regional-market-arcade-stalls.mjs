@@ -4,6 +4,14 @@
 //  2. 옵션: 결정적, 쏜 자리 40 m 안 좌판 6+, 등 4+, 좌판마다 가운데,네 모서리가 건물 밖이고 지붕 칸 안(가로 반폭 안, 골목 1.6 m 안), 좌판 위 물건 2 ~ 3, 물건 바닥 = 좌판 윗면
 //     등 = 지붕 칸 가운데 처마 − 0.45 m, 등 수 = 칸 수 절반(올림), 좌판 수 ≤ 칸 × 2, 칸 폭 < 4.4 m엔 좌판 없음
 //  3. 런타임(create): 낮(uGlow 0)엔 메시 2개 그대로, 밤(streetlight-pools uGlow 1)엔 market-arcade-lamps(등 수, 발광 = 1.2)와 웅덩이(같은 재질), 좌판,물건은 상자 메시(t: 2는 안 그림), dispose 뒤 장면 빔
+import { MARKETS as VISITS } from '../public/markets/list.js';
+import { table, MENU } from '../public/markets/mangwon-eat.js';
+import { isOpen } from '../public/markets/mangwon-plan.js';
+import { makeKit } from '../public/visit/kit.js';
+import { counter } from '../public/markets/busan.js';
+import { SHEETS, dress, stand } from '../public/markets/mangwon-shops.js';
+import { maker } from '../public/markets/kit/build.js';
+import { loadTable } from '../public/markets/kit/sheets.js';
 import { MARKETS } from '../public/props/market-arcades.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -63,6 +71,10 @@ for (const st of SITES.slice(1)) {
   const inB = (x, z) => bAt(x, z).some(o => sp.isBldg(o) && sp.pip(x, z, o.pts));
   const ua = mk.filter(m => m.id === st.id);
 
+  const { site } = await VISITS.find(v => v[0] === 'market-' + st.id)[4]();
+  await Promise.all(SHEETS.map(loadTable));
+  const anchors = [], trades = new Set();
+  let triangles = 0;
   const total = { cells: 0, lamps: 0, stalls: 0, goods: 0 };
   for (const c of st.built) {
     const ctx = { tx: c.tx, tz: c.tz, roads, bAt, rd, H, mk, arcadeStalls: ua };
@@ -77,6 +89,23 @@ for (const st of SITES.slice(1)) {
     for (const item of out) assert.ok([item.x, item.y, item.z, ...item.s].every(Number.isFinite));
     const counters = out.filter(i => i.s[0] === 2.6);
     assert.equal(counters.length, counts.stalls);
+    const shops = out.filter(i => i.shop).map(i => i.shop);
+    assert.equal(shops.length, counts.stalls);
+    for (const anchor of shops) {
+      anchors.push(anchor);
+      assert.equal(anchor.type, site.type);
+      const { q, P } = counter(site, anchor), seller = stand(q, P);
+      trades.add(q.trade);
+      for (const e of [-1.26, 0, 1.26]) assert.ok(!rd(...P.at(e, 1.4), 0, 5), q.id + ' road');
+      assert.ok(!inB(seller.x, seller.z), q.id + ' seller');
+      assert.ok(!inB(...P.at(0, 1.9)), q.id + ' customer');
+      for (const open of [true, false]) {
+        const m = maker(anchor, SHEETS);
+        dress(m, q, P, { open });
+        assert.ok(m.triangles > 0);
+        if (open) triangles += m.triangles;
+      }
+    }
     assert.equal(out.filter(i => i.s[0] === 2.88).length, 2 * counts.stalls);
     for (const i of counters) {
       assert.ok(!inB(i.x, i.z));
@@ -92,7 +121,38 @@ for (const st of SITES.slice(1)) {
   }
   assert.ok(total.cells >= 15 && total.stalls >= 4 && total.lamps >= 8, st.id);
   assert.ok(total.goods >= 2 * total.stalls);
-  console.log(st.id, total);
+  assert.equal(new Set(anchors.map(a => a.id)).size, total.stalls);
+  assert.ok(trades.size >= 4);
+  // Pay once on foot. A stale order must not debit a player after closing.
+  const prev = globalThis.__game, save = globalThis.__god, paid = [];
+  const a = counter(site, anchors[0]), [x, z] = a.P.at(0, 1.9);
+  const player = { mode: 'walk', pos: { x, z } };
+  let hour = 13;
+  globalThis.__god = { s: {}, sv() {} };
+  globalThis.__game = { st: player, clockH: () => hour, heightAt: () => 0, surfaceAt: () => 0,
+    ensureQuests: async () => ({ stats: () => ({ won: 20000 }), addWon: n => paid.push(n) }) };
+  const kit = makeKit({ THREE, scene: new THREE.Scene(), place: { id: 'market-' + st.id } });
+  const orders = table(kit, [a], () => null);
+  try {
+    const out = [];
+    orders.near(x, z, out, q => isOpen(q, hour, 3));
+    assert.equal(out[0].s, a.q.id);
+    const pending = out[0].run();
+    hour = 3;
+    await pending;
+    assert.deepEqual(paid, []);
+    hour = 13;
+    await out[0].run();
+    assert.deepEqual(paid, [-a.q.price]);
+    if (MENU[a.q.trade]) assert.ok(player.seat);
+    else assert.equal(kit.kept.bag[a.q.trade], 1);
+  } finally {
+    orders.dispose();
+    kit.clear();
+    globalThis.__game = prev;
+    globalThis.__god = save;
+  }
+  console.log(st.id, total, trades.size, 'trades', triangles, 'close triangles');
 }
 
 const H = (x, z) => 0.002 * (x - st.x) + 0.001 * (z - st.z);

@@ -19,7 +19,9 @@ const manifest = JSON.parse(fs.readFileSync('public/chunks/manifest.json', 'utf8
 const O = manifest.origin, toXZ = (lat, lon) => [(lon - O.lon) * O.kx, -(lat - O.lat) * O.kz];
 const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 const { MARKETS, make } = await import('../public/props/market-arcades.js');
-const STEM = { 'daegu-seomun': '서문시장|큰시장', 'jeonju-nambu': '남부시장|납부시장', 'busan-bupyeong': '부평', 'cheongju-yukgeori': '육거리', 'pohang-jukdo': '죽도시장', 'suwon-paldalmun': '팔달문|못골' };
+const STEM = {
+  'busan-paldo': '팔도', 'busan-yongho': '용호골목|용호야채', 'busan-chungmu': '충무튀김|충무고갈비',
+  'daegu-seomun': '서문시장|큰시장', 'jeonju-nambu': '남부시장|납부시장', 'busan-bupyeong': '부평', 'cheongju-yukgeori': '육거리', 'pohang-jukdo': '죽도시장', 'suwon-paldalmun': '팔달문|못골' };
 const origFetch = globalThis.fetch;
 globalThis.fetch = async url => {
   const s = String(url);
@@ -35,9 +37,9 @@ try {
   const kr = createKoreaStreamer({ scene: null, manifest, assetUrl: p => p, seoulOv: null, seoulTilesByNum: new Map() });
   await kr.readyP;
   // 1
-  for (const [id, la, lo, r, profile] of MARKETS) {
-    const [mx, mz] = toXZ(la, lo), tx = Math.floor(mx / CHUNK_SIZE), tz = Math.floor(mz / CHUNK_SIZE), re = new RegExp(profile?.stem || STEM[id]);
-    assert.ok(profile?.stem || STEM[id], `stem for ${id}`);
+  for (const [id, la, lo, r] of MARKETS) {
+    const [mx, mz] = toXZ(la, lo), tx = Math.floor(mx / CHUNK_SIZE), tz = Math.floor(mz / CHUNK_SIZE), re = new RegExp(STEM[id]);
+    assert.ok(STEM[id], `stem for ${id}`);
     assert.ok(!manifest.chunks[`${tx},${tz}`], `${id} is regional`);
     let n = 0;
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const s of (await kr.buildChunk(tx + dx, tz + dz)).signs || []) if (Math.hypot(s[0] - mx, s[1] - mz) <= r && re.test(String(s[4] || '').replace(/\s+/g, ''))) n++;

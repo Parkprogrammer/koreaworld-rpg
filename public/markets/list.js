@@ -1,4 +1,4 @@
-// The famous markets of Seoul: [id, lat, lon, metres from there at which it wakes, module], as the rows of ../visit/places.js, which loads them.
+// The famous markets: [id, lat, lon, metres from there at which it wakes, module], as the rows of ../visit/places.js, which loads them.
 // One module per market in this folder, each with its own files. Middles are read off the map (OpenStreetMap contributors, ODbL).
 export const MARKETS = [
   ['market-gwangjang', 37.57020, 126.99982, 340, () => import('./gwangjang.js')], // Gwangjang
@@ -6,6 +6,7 @@ export const MARKETS = [
   ['market-mangwon', 37.55704, 126.90581, 350, () => import('./mangwon.js')], // Mangwon and World Cup markets
   ['market-noryangjin', 37.51481, 126.93782, 300, () => import('./noryangjin.js')], // Noryangjin fish market
   ['market-gyeongdong', 37.58056, 127.03994, 440, () => import('./gyeongdong.js')], // Gyeongdong, herb market, Cheongnyangni
+  ['market-busan-chungmu', 35.0947289, 129.0232556, 265, () => import('./busan-chungmu.js')],
   ['market-jungang', 37.56704, 127.01971, 310, () => import('./jungang.js')], // Seoul Jungang market in Sindang
   ['market-tongin', 37.58072, 126.96978, 240, () => import('./tongin.js')], // Tongin
   ['market-dongmyo', 37.57263, 127.02180, 520, () => import('./dongmyo.js')], // Dongmyo flea market and Seoul Folk Flea Market

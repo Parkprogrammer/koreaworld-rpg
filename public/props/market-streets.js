@@ -209,7 +209,7 @@ export function make(L) {
           if ([[-1.3, -0.45], [-1.3, 0.45], [1.3, -0.45], [1.3, 0.45], [0, 0]].some(([e, o]) => inB(cx + lx * e + ax * o, cz + lz * e + az * o).length)) continue;
           if (display && [-1.3, 0, 1.3].some(e =>
             rd(cx + lx * e - ax * sd * 0.45, cz + lz * e - az * sd * 0.45, 0, 5))) continue;
-          const g = H(cx, cz);
+          const first = out.length, g = H(cx, cz);
           if (display) {
             // Keep the canopy above heads and the counter outside the central passage.
             const y = g + 2.75;
@@ -226,6 +226,12 @@ export function make(L) {
             if (display) tray(out, r.stall.display, cx + lx * e, g + 0.75, cz + lz * e, ly, w, t, col);
             else out.push({ t: 0, x: cx + lx * e, y: g + 0.75 + t / 2, z: cz + lz * e, yaw: ly, s: [w, t, 0.6], col });
             U.goods++;
+          }
+          // The visit layer replaces this whole group at once, including its awning.
+          if (display) {
+            const id = r.stall.display + '/' + cx.toFixed(2) + '/' + cz.toFixed(2);
+            out[first].shop = { id, type: r.stall.display, x: cx, y: g, z: cz, yaw: ly + (sd < 0 ? PI : 0) };
+            for (let i = first; i < out.length; i++) out[i].counter = id;
           }
         }
       });
@@ -249,26 +255,37 @@ export function make(L) {
     txt.count = 0; txt.visible = false; txt.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.scene.add(txt); warm(txt);
     const mk = A.circlesOf(o), ua = mk.filter(m => ARCADE_STALLS.includes(m.id));
     let all = null, lit = [], dirty = false;
+    let placedNow = [], hidden = new Set();
+    const counters = {
+      shops: [],
+      replace(ids) { hidden = ids; draw(); },
+    };
+    function draw() {
+      const n = [0, 0];
+      for (const it of placedNow) {
+        if (it.t === 2 || (it.counter && hidden.has(it.counter)) || n[it.t] >= MAX[it.t]) continue;
+        const m = all[it.t], i = n[it.t]++;
+        Q.setFromAxisAngle(UP, it.yaw);
+        if (it.pt) Q.multiply(QR.setFromAxisAngle(RX, -it.pt));
+        if (it.rl) Q.multiply(QR.setFromAxisAngle(FZ, it.rl));
+        m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q, S.set(...it.s)));
+        if (!it.t) m.setColorAt(i, C.setRGB(...it.col));
+      }
+      all.forEach((m, t) => { m.count = n[t]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (n[t]) m.computeBoundingSphere(); if (t) m.visible = n[t] > 0; });
+    }
     const api = createStreetProps({
       ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: MAX[0], radius: [520, 320], move: 60, target: 'coll', withShop: true, col: true,
       compute: function* (ctx) { return isKr(o, ctx.tx, ctx.tz) ? yield* placeSteps({ ...ctx, mk, arcadeStalls: ua }) : []; }, write: () => {},
       onRebuild: placed => {
-        const n = [0, 0];
+        placedNow = placed;
         lit = placed.filter(it => it.t === 2); dirty = true;
-        for (const it of placed) {
-          if (it.t === 2 || n[it.t] >= MAX[it.t]) continue;
-          const m = all[it.t], i = n[it.t]++;
-          Q.setFromAxisAngle(UP, it.yaw);
-          if (it.pt) Q.multiply(QR.setFromAxisAngle(RX, -it.pt));
-          if (it.rl) Q.multiply(QR.setFromAxisAngle(FZ, it.rl));
-          m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q, S.set(...it.s)));
-          if (!it.t) m.setColorAt(i, C.setRGB(...it.col));
-        }
-        all.forEach((m, t) => { m.count = n[t]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (n[t]) m.computeBoundingSphere(); if (t) m.visible = n[t] > 0; });
+        counters.shops = placed.filter(it => it.shop).map(it => it.shop);
+        draw();
       },
       onDispose: () => { o.scene.remove(txt); txt.dispose(); txt.geometry.dispose(); txt.material.map.dispose(); txt.material.dispose(); if (heads) { o.scene.remove(heads); heads.dispose(); hg.dispose(); hm.dispose(); } if (pools) { o.scene.remove(pools); pools.dispose(); pg.dispose(); } heads = pools = null; },
     });
     api.meshes = all = [api.mesh, txt];
+    api.mesh.userData.counters = counters;
     // 메시 이름(gpu-a 촬영,__game 장면 검색용): market-streets = 차양,좌판,문 상자, market-streets-text = 문 이름 판
     api.mesh.name = 'market-streets'; txt.name = 'market-streets-text';
     const tm = txt.material, up = api.update;

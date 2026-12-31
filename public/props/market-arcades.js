@@ -20,14 +20,14 @@ import { SEONGNAM as SEONGNAM_DATA } from './ulsan-sites-data.js';
 // 제주 동문시장,칠성로(다섯째,여섯째 자리, 지붕 그림, 감귤,생선 좌판)
 import { DONGMUN, CHILSEONG } from './sokcho-market.js';
 import { DONGMUN as DONGMUN_DATA, CHILSEONG as CHILSEONG_DATA } from './jeju-market-data.js';
-// Optional stall profile: local sign pattern, canopy and merchandise colours, lamp length (m).
+// Optional stall profile: canopy and merchandise colours, lamp length (m).
 export const MARKETS = [
   ['daegu-seomun', 35.86943, 128.57991, 170],
   ['jeonju-nambu', 35.8124, 127.1468, 140],
   ['busan-bupyeong', 35.10137, 129.02456, 180],
   ['cheongju-yukgeori', 36.62826, 127.49053, 150],
   ['pohang-jukdo', 36.03523, 129.36826, 200],
-  ['busan-chungmu', 35.0947289, 129.0232556, 133, { display: 'fish', stem: '충무튀김|충무고갈비', cloth: 0x235e95, goods: [0xadcbd3, 0xe7ece9, 0x829998, 0xbd7950], lamp: 0.65 }],
+  ['busan-chungmu', 35.0947289, 129.0232556, 133, { display: 'fish', cloth: 0x235e95, goods: [0xadcbd3, 0xe7ece9, 0x829998, 0xbd7950], lamp: 0.65 }],
   ['suwon-paldalmun', 37.27658, 127.01885, 180],
 ];
 // 큰 지방 시장 더(추정): [id, 위도, 경도, 반경 m, 근거 이름 줄기]. 근거 = 저장소 OSM via Overture 가게 표지(public/korea m_)나 버스 정류장 이름(bs_)에 시장 이름,
