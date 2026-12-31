@@ -1818,7 +1818,7 @@ try {
       await page.addStyleTag({ path });
     }
     await page.addStyleTag({ content: fallback ? routeCSS.replaceAll('anchor(', 'unsupported-anchor(') : routeCSS });
-    for (const [width, height, inset = 0] of [[873, 393, 46], [568, 320], [402, 874], [390, 844], [320, 568]]) {
+    for (const [width, height, inset = 0] of [[873, 393, 46], [844, 390], [667, 375], [667, 375, 22], [568, 320], [402, 874], [390, 844], [320, 568]]) {
       await page.setViewportSize({ width, height });
       const metrics = await page.evaluate(inset => {
         const $ = s => document.querySelector(s), box = s => $(s).getBoundingClientRect();
@@ -1852,14 +1852,17 @@ try {
           // Older Chromium returns unscaled coordinates inside a zoomed element.
           const scale = box('#explore-plan').height / box('#hud').height;
           trips.push([hit('#npc-life-btn'), btn.left - km.right * scale, innerWidth - inset - btn.right,
-            Math.min(btn.bottom, km.bottom * scale) - Math.max(btn.top, km.top * scale), btn.height]);
+            Math.min(btn.bottom, km.bottom * scale) - Math.max(btn.top, km.top * scale), btn.height,
+            btn.right - box('#explore-plan').right]);
         }
         $('.time')?.remove();
         return { actions, trips };
       }, inset);
       const detail = JSON.stringify({ width, fallback, metrics });
       assert.ok(metrics.actions.every(Boolean), detail);
-      for (const [tap, distance, right, row, height] of metrics.trips) {
+      for (const [tap, distance, right, row, height, overflow] of metrics.trips) {
+        // Keep the full button inside the card bounds used to place the bus line after rotation.
+        assert.ok(overflow <= 1, detail);
         assert.ok(tap && distance >= 4 && right >= 0 && row > 4 && height < 55, detail);
       }
     }
