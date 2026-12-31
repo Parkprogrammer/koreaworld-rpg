@@ -32,7 +32,7 @@ export function atLandmark(g, label, from, toXZ) {
   if (distance({ x, z }, st.pos) <= 145) return arrive(g, p[0], label, st.pos);
 }
 
-export function arrive(g, id, name, at, shop) {
+export function arrive(g, id, name, at, shop, board = false) {
   const { st } = g, origin = st.pos;
   if (!valid(origin) || !valid(at) || distance(origin, at) > 81) return;
   const context = { G: () => g }, same = samePlayer(context);
@@ -106,15 +106,15 @@ export function arrive(g, id, name, at, shop) {
         // Only the selected park's actual boarding point or marked entrance.
         // Ignore unrelated gates and never activate anything at a distance.
         if (left) return clear();
-        const door = out.find(o => o.d <= o.r && (id === 'rides'
-          ? o.rideGate || o.kind === 'ride' : o.kind === 'visit'));
+        const door = out.find(o => o.d <= o.r && (board ? o.board?.name === name :
+          id === 'rides' ? o.rideGate || o.kind === 'ride' : o.kind === 'visit'));
         if (!door) return waiting();
         until = 0;
         if (id || !door.run) return door;
         // Caves and museums have no visit ID. Their offer vanishes
         // between accepting admission and the room taking over input.
         return { ...door, async run(action) {
-          if (entering || !trip.close()) return;
+          if (entering || !trip.close() || board && distance(st.pos, door) > door.r) return;
           entering = true;
           try { return await door.run(action); }
           finally { entering = false; }

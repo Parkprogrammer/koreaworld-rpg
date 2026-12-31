@@ -43,6 +43,16 @@ export function nearbyActions(game, doc = document) {
       ? c.kind : [c.kind, c.x, c.z, c.label].join('|'));
     out.push({ id: 'city', target, d: c.activity ? 0 : c.d ?? 0,
       icon: symbols[c.kind] || 'hand', text: caption(city), run: () => city.click() });
+    // The primary action stays on the door. Its free board is a second
+    // choice whether we walked here or used the activity list.
+    if (c.board?.run && distance(p, c) <= c.r) {
+      const trip = game.st.activityTrip, same = visitor({ G: () => game });
+      const here = () => same() && game.st.activityTrip === trip && !trip?.pending?.() &&
+        game.st.mode === 'walk' && !game.st.seat && distance(game.st.pos, c) <= c.r &&
+        game.interact?.current?.board?.name === c.board.name;
+      out.push({ id: 'board', d: c.activity ? 0 : c.d, icon: 'book', target: trip || target,
+        text: c.board.label, run: () => { if (here()) return c.board.run(here); } });
+    }
   }
   if (active(npc) && person) {
     out.push({ id: 'npc', target: person, d: distance(p, person), icon: 'talk',

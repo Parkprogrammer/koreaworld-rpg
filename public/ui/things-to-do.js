@@ -140,7 +140,10 @@ export async function goThing(g, what, [label, a, b, id], { toast, leave } = {})
     const result = await search.visit([name, name === what ? '' : what, 'p', x, z]);
     if (!latest() || result === false || result?.ok === false) return false;
     landed = false;
-    arrive(g, place, name, { x, z });
+    // Both lists use coordinates. While their entrance loads, the nearest
+    // visit can be a different gate, a sculpture or a trailhead.
+    const board = what === '동굴 탐험' || what === '국립박물관 관람';
+    arrive(g, place, name, { x, z }, undefined, board);
   } catch {
     if (latest()) toast?.('순간이동에 실패했어요. 다시 시도해 주세요.');
     return false;

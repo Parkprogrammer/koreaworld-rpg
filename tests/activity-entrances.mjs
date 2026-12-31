@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from '../src/three-ns.js';
 import { THINGS, goThing } from '../public/ui/things-to-do.js';
+import { nearbyActions } from '../public/ui/nearby.js';
 import { createSite as cave } from '../public/caves/site.js';
 import { createSite as museum } from '../public/museums/site.js';
 import { PLACES } from '../public/museums/places.js';
@@ -42,8 +43,46 @@ try {
     const place = list.find(p => p.ko === name), it = site({ THREE, scene }, place), out = [];
     it.near(x, z, out);
     assert.ok(out.some(a => a.icon === icon && a.label.includes(name) && a.run), name);
-    const trip = st.activityTrip, a = trip.select(out);
+    const trip = st.activityTrip;
+    const other = { kind: 'visit', d: 0, r: 2, label: 'Other counter', run: assert.fail };
+    const wait = trip.select([other]);
+    assert.equal(wait?.icon, '⌛', 'never fall through to the other counter during streaming');
+    wait.run();
+    assert.ok(trip.preparing());
+    const a = trip.select([other, ...out]);
     assert.equal(a.icon, icon, 'the activity offers the open door, not the notice board');
+    const prompt = { style: { display: 'block' }, childNodes: [{ textContent: a.label }] };
+    const doc = { querySelector: () => prompt, getElementById: k => k === 'cj-prompt' ? prompt : null };
+    const hud = { st, interact: { current: { ...a, activity: true } }, cj: { nearCar: { motion: [0, 0, 0, 0, x, 0, z] } } };
+    const actions = () => nearbyActions(hud, doc);
+    const hand = actions();
+    assert.deepEqual(hand.map(b => b.id), ['city', 'board', 'vehicle']);
+    assert.ok(hand[1].text.includes(name));
+    let note;
+    game.toast = text => { note = text; };
+    pos.x += 10;
+    hand[1].run();
+    assert.equal(note, undefined, 'a delayed tap outside the gate cannot read its board');
+    pos.x = x;
+    hand[1].run();
+    assert.ok(note?.includes(name), name);
+    assert.equal(trip.pending(), false);
+    assert.equal(actions()[0].text, a.label);
+    // The free board also belongs to a visit reached on foot without the app.
+    st.activityTrip = null;
+    const walk = [];
+    it.near(x, z, walk);
+    hud.interact.current = walk.find(a => a.icon === icon);
+    const board = actions().find(b => b.id === 'board');
+    assert.ok(board?.text.includes(name), 'the walk-up entrance also offers its board');
+    note = undefined;
+    hand[1].run();
+    assert.equal(note, undefined, 'the old activity must not take over');
+    board.run();
+    assert.ok(note?.includes(name));
+    st.activityTrip = trip;
+    hud.interact.current = { ...a, activity: true };
+    delete game.toast;
     if (site === cave) {
       assert.ok(a.label.includes('바로 입장') && a.label.includes(place.fee.toLocaleString('en-US')), name + ': ' + a.label);
     }
@@ -57,6 +96,7 @@ try {
     // resolves, just as the streamer can unload a cancelled visit.
     const entering = a.run();
     assert.ok(trip.pending(), name + ' keeps control during admission');
+    assert.deepEqual(actions(), [], name + ' hides the board and car during admission');
     it.dispose();
     await entering;
     assert.equal(trip.pending(), false, name + ' releases control on cancellation');

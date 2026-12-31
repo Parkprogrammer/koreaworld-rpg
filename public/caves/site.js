@@ -20,7 +20,7 @@ export function createSite({ THREE, scene }, cave) {
   const K = makeKit({ THREE, scene, place: { id: 'cave-' + cave.id } }), { gate } = cave, clock = createDay();
   const at = { x: gate.x + sin(gate.yaw) * (gate.mouth ? 2.2 : 0), z: gate.z + cos(gate.yaw) * (gate.mouth ? 2.2 : 0) };
   const portal = gate.mouth && createPortal(K, cave);
-  let day = clock.step(K.hour(), Date.now()), state = 'open', left = 0, room = null, entering = false, reading = false, warned = false, dead = false;
+  let day = clock.step(K.hour(), Date.now()), state = 'open', left = 0, room = null, entering = false, reading = null, warned = false, dead = false;
 
   const live = () => K.G().weather?.liveData;
   function look() {
@@ -30,10 +30,13 @@ export function createSite({ THREE, scene }, cave) {
   look();
   const row = () => hoursOn(cave, day), paid = () => hasDay(K.kept, 'ticket', day.n);
 
-  async function read(lines) {
-    if (reading) return;
-    reading = true;
-    try { for (const [text, slots] of lines) { if (K.signal.aborted) return; K.say(text, slots); await pause(K.signal, READ); } } finally { reading = false; }
+  async function read(lines, valid) {
+    const mine = reading = {};
+    for (const [text, slots] of lines) {
+      if (K.signal.aborted || reading !== mine || valid && !valid()) return;
+      K.say(text, slots);
+      await pause(K.signal, READ);
+    }
   }
   function atGate() {
     const date = day.n, trip = K.G().st.activityTrip;
@@ -56,6 +59,7 @@ export function createSite({ THREE, scene }, cave) {
   }
   async function enter(ready) {
     if (entering || !ready()) return;
+    reading = null;
     entering = true;
     try {
       const { enterCave } = await import('./room.js');
@@ -108,20 +112,21 @@ export function createSite({ THREE, scene }, cave) {
       if (room || entering || !K.onFoot()) return;
       const d = hypot(at.x - x, at.z - z), r = REACH;
       if (d > r) return;
-      const add = (k, icon, label, run, slots) => out.push({ kind: 'visit', x: at.x, z: at.z, d: d + k, r: r + k, low: -4, icon, label: K.L(label, slots), run });
       const name = { name: K.L(cave.ko) };
-      if (state !== 'open') add(0, '🚧', '{name}: 닫힌 까닭 보기', () => K.say(...closedText(state, row())), name);
+      const board = { name: cave.ko, label: K.L('{name} 안내판 보기', name),
+        run: valid => read(boardLines(cave, row(), K.L), valid) };
+      const add = (icon, label, run, slots) => out.push({ kind: 'visit', x: at.x, z: at.z, d, r, low: -4, icon, label: K.L(label, slots), run, board });
+      if (state !== 'open') add('🚧', '{name}: 닫힌 까닭 보기', () => K.say(...closedText(state, row())), name);
       else if (!paid()) {
         const trip = K.G().st.activityTrip, buy = ticket(), slots = { ...name, won: cave.fee.toLocaleString('en-US') };
         if (!trip?.id && trip?.name === cave.ko && trip.close?.()) {
           const go = entry();
-          add(0, '🎫', '{name} 바로 입장 ({won}원)', async () => {
+          add('🎫', '{name} 바로 입장 ({won}원)', async () => {
             if (trip.close() && await buy() && trip.close()) await go();
           }, slots);
-        } else add(0, '🎫', '{name} 입장권 {won}원', buy, slots);
-      } else if (gate.ride) add(0, RIDE[gate.ride][0], RIDE[gate.ride][1], entry());
-      else add(0, '🕯️', '{name}에 들어가기', entry(), name);
-      add(.1, '🪧', '{name} 안내판 보기', () => read(boardLines(cave, row(), K.L)), name);
+        } else add('🎫', '{name} 입장권 {won}원', buy, slots);
+      } else if (gate.ride) add(RIDE[gate.ride][0], RIDE[gate.ride][1], entry());
+      else add('🕯️', '{name}에 들어가기', entry(), name);
     },
     dispose() { dead = true; room?.leave(true); portal?.dispose(); K.clear(); },
   };
