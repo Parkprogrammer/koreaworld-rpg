@@ -38,6 +38,7 @@ try {
     if (refuse) return false;
     if (wait) await new Promise(r => { land = r; });
     if (options?.signal?.aborted) return false;
+    if (options?.beforeMove?.() === false) return false;
     moves.push(active);
     options?.onMove?.(); // first position sync, before onTeleport and the wait for buildings
     if (building) return new Promise(r => { settle = r; });
@@ -121,6 +122,32 @@ try {
     chargedOnce();
   }
   assert.deepEqual(cancelled, ['e', 'e'], 'a trip already made is not a cancellation');
+  // A bike stays active until a fallback actually leaves. A full device
+  // cannot save a pause, so the same player can retry without two fares.
+  building = false;
+  const n = fares.length, m = moves.length;
+  // A late dispatch failure must not eject someone from a different ride.
+  await call(); await connect();
+  const seat = st.seat = () => true;
+  for (let i = 0; i < 300 && taxi.busy; i++) taxi.frame(.1);
+  assert.deepEqual([!!phone.trip, st.seat, moves.length, fares.length], [false, seat, m, n]);
+  st.seat = null;
+  wait = true; await noRoad(); fade(); await tick();
+  st.seat = seat; land(); await tick();
+  assert.deepEqual([!!phone.trip, st.seat, moves.length, fares.length], [false, seat, m, n]);
+  st.seat = null; wait = false;
+  let parks = 0;
+  st.bike = true;
+  st.parkBike = () => { parks++; return false; };
+  refuse = true; await noRoad(); fade(); await tick();
+  assert.equal(parks, 0, 'a refused destination leaves the bike running');
+  refuse = false; await noRoad();
+  assert.equal(parks, 0, 'calling a taxi does not stop the bike');
+  fade(); await tick();
+  assert.deepEqual([parks, moves.length, fares.length, !!phone.trip], [1, m, n, false]);
+  st.parkBike = () => { parks++; st.bike = false; st.parkBike = null; return true; };
+  await noRoad(); fade(); await tick();
+  assert.deepEqual([parks, moves.length, fares.length, st.bike], [2, m + 1, n + 1, false]);
   taxi.dispose();
 
   // On an online fallback, not even switching vehicles should happen after a change during loading.
@@ -134,6 +161,25 @@ try {
   assert.equal(await pending, null);
   assert.equal(boarded, 0);
   ready = true;
+  const seatPending = board(); st.seat = seat;
+  assert.equal(await seatPending, null);
+  assert.equal(boarded, 0);
+  st.seat = null;
+  st.parkBike = () => false;
+  assert.equal(await board(), false);
+  assert.ok(!traffic.autopiloting && !fleet.phoneTaxi && st.mode === 'walk');
+  delete st.parkBike;
+  let retries = 0;
+  const launch = traffic.autopilot;
+  traffic.autopilot = () => false;
+  const failRide = () => boardPhoneTaxi(G, { x: 750, z: 8 }, () => G.setMode('drive'), () => true, () => retries++);
+  assert.equal(await failRide(), null);
+  assert.equal(retries, 0, 'a manually parked pass stays parked');
+  st.parkBike = () => true;
+  assert.equal(await failRide(), null);
+  assert.equal(retries, 1, 'only an automatic pause can be restored on a failed trip');
+  delete st.parkBike;
+  traffic.autopilot = launch;
   const live = await board();
   assert.equal(live(), 'riding');
   assert.equal(live(true), 'exit');

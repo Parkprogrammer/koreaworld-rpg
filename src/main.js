@@ -615,6 +615,8 @@ async function teleport(x, z, prepared = false, options) {
       if (tripEnded(id, options)) return false;
     }
   }
+  // The caller can still refuse after terrain loads, before the travel marker or fare changes.
+  if (options?.beforeMove?.() === false) return false;
   // A walking surface may stream in after snapY. Keep the exact requested
   // point on this trip so a late deck can tell an arrival from a swimmer.
   st.tpFrom = [P.x, P.z, performance.now(), options?.search ? 'search' : options?.spawn ? 'spawn' : 'travel', x, z];
@@ -686,7 +688,7 @@ async function land(x, z, label, options, onP) {
     if (!inCore(tx, tz) && !(transition && streamer.korea?.north && tx === x && tz === z))
       await streamer.ensureInitial(tx, tz, onP);
     if (tripEnded(id, options)) return false;
-    await teleport(tx, tz, true, options);
+    if (await teleport(tx, tz, true, options) === false) return false;
     if (tripEnded(id, options)) return false;
   } finally {
     if (id === travelId) changingWorld = false;

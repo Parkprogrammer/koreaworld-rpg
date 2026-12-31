@@ -533,10 +533,11 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   // Cancelling only the wait lets a late terrain tile move the next citizen.
   const arrive = async (tp, onMove) => {
     const { p } = tp, move = tp.move = new AbortController();
+    const beforeMove = () => trip === tp && !st.seat && st.parkBike?.() !== false;
     const cancelled = new Promise(r => move.signal.addEventListener('abort', () => r(false), { once: true }));
     const timer = setTimeout(() => move.abort(), 20000);
     try {
-      return await Promise.race([safeTeleport(p.x, p.z, p.name, undefined, undefined, { signal: move.signal, onMove }), cancelled]);
+      return await Promise.race([safeTeleport(p.x, p.z, p.name, undefined, undefined, { signal: move.signal, beforeMove, onMove }), cancelled]);
     } finally { clearTimeout(timer); tp.move = null; }
   };
   const finishTaxi = async (tp, result, share) => {
@@ -560,7 +561,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (hop || (result === 'arrived' && left > 150)) {
         const ok = await arrive(tp, settleFare);
         if (ok === false && paid === undefined) {
-          if (trip === tp) toast(T.taxiCancelled);
+          if (trip === tp) {
+            if (tp.retryBike && tp.retryBike === sv.bikeParked) setPass(sv.bike, 0);
+            toast(T.taxiCancelled);
+          }
           return;
         }
       }
@@ -587,11 +591,18 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
   const p2 = p => ({ x: p.x, z: p.z });
   const oldRide = async tp => {
-    tp.job = null; close();
+    tp.job = null;
+    if (st.seat) { trip = null; toast(T.taxiCancelled); refresh(); return; }
+    close();
     if (G.online?.hour != null) {
       const taxi = await import(/* @vite-ignore */ U('phone/taxi.js')).catch(() => null);
       if (trip !== tp) return;
-      tp.live = await taxi?.boardPhoneTaxi(G, tp.p, toggleCar, () => trip === tp);
+      // An unavailable driver can still fall back to a jump. Undo only
+      // this automatic pause if neither way of leaving succeeds.
+      const boarded = await taxi?.boardPhoneTaxi(G, tp.p, toggleCar, () => trip === tp,
+        () => { tp.retryBike = sv.bikeParked; });
+      if (boarded === false) { if (trip === tp) trip = null; return; } // refused, not a reason to teleport
+      tp.live = boarded;
       if (trip !== tp) { tp.live?.(true); return; }
     }
     if (!tp.live) await finishTaxi(tp, 'hop');
