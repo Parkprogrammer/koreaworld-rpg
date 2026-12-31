@@ -12,7 +12,7 @@ import { localWorker } from './local-worker.mjs';
 // tile caches. A headless session holds a separate cache of decoded cells.
 export async function openGround() {
   const previous = { self:globalThis.self, postMessage:globalThis.postMessage };
-  const map = await openMap(), collider = new ChunkCollider(), chunks = new Map(), tiles = new Map();
+  const map = await openMap(), chunks = new Map(), tiles = new Map();
   let closed = false, locked = false, revision = 0;
   const deckHeightAt=createDeckSampler(chunks,()=>revision);
   let contacts;
@@ -97,6 +97,7 @@ export async function openGround() {
     // walking avatar. Off-screen terrain queries may use the regional DEM.
     // Player motion above always requires the detailed cell.
     const observerHeight=(x,z)=>tileAt(x,z)?heightAt(x,z):map.korea.macroHeightAt(x,z);
+    const collider=new ChunkCollider(observerHeight);
     function coverAt(x,z) {
       if (map.korea.north?.deck?.(x,z)!=null) return 0;
       const t=tileAt(x,z);

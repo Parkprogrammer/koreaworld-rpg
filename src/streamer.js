@@ -1211,7 +1211,10 @@ export class ChunkCollider {
     return this.kindAt(pos.x, pos.z, true, pos.y, profile) === 1 && (profile.busy || sweptAt(pos));
   }
 
-  constructor() {
+  constructor(terrainAt = heightAt) {
+    // Native sessions own their detailed tile cache. Use it for the
+    // road classification, walking surface and overhead clearance alike.
+    this._terrainAt = terrainAt;
     this.quads = quadsOf; this.byChunk = new Map(); this._n = new Map();
     this._overhang = new Map(); this._cells = new Map();
     this._p = new Map(); this._g = new Map(); this._pg = new Map(); this._wq = []; this._c = []; this._lastRoad = {}; this._rh = {};
@@ -1321,7 +1324,7 @@ export class ChunkCollider {
       let y0 = 0, y1 = 0, d0 = 0, d1 = 0, d2 = 0, surf = ny > .45;
       if (det < 0) {
         y0 = Mn(P[a + 1], P[b + 1], P[c + 1]); y1 = Mx(P[a + 1], P[b + 1], P[c + 1]); d0 = h2(a, b); d1 = h2(b, c); d2 = h2(c, a);
-        surf &&= Mn(d0, d1, d2) > .15 && y1 < heightAt((P[a] + P[b] + P[c]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3) + .95;
+        surf &&= Mn(d0, d1, d2) > .15 && y1 < this._terrainAt((P[a] + P[b] + P[c]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3) + .95;
       }
       const wall = !surf && det < 0 && Ma(ny) <= .45 && (vE(a, b) || vE(b, c) || vE(c, a));
       if (!surf && !wall) continue;
@@ -1579,10 +1582,10 @@ export class ChunkCollider {
   }
   // solids: boats and other moving things (public/traffic-ext/moving-solids.js), set once they are loaded
   onCgcLane(x, z, pad) { return onCgcLane(x, z, pad); } // for the street furniture outside the bundle
-  surfaceAt(x, z, refY = Infinity, step = 1.6) { return Mx(pickY(cgcUnder(x, z, refY) ?? heightAt(x, z), this.roadAt(x, z, refY + step, refY), refY), this.solids?.top(x, z, refY + step) ?? -Infinity); }
+  surfaceAt(x, z, refY = Infinity, step = 1.6) { return Mx(pickY(cgcUnder(x, z, refY) ?? this._terrainAt(x, z), this.roadAt(x, z, refY + step, refY), refY), this.solids?.top(x, z, refY + step) ?? -Infinity); }
   roadCeilAt(x, z, y0, y1) {
     let best = Mn(bridgeCeilAt(x, z, y0, y1, true), this.solids?.ceil(x, z, y0, y1) ?? Infinity), gh = NaN;
-    this._sc(x, z, y => { const bot = y - 1.38; if (y0 < y - .35 && y1 > bot && bot < best) { if (gh !== gh) gh = heightAt(x, z); if (y > gh + 1.8) best = bot; } }); return best;
+    this._sc(x, z, y => { const bot = y - 1.38; if (y0 < y - .35 && y1 > bot && bot < best) { if (gh !== gh) gh = this._terrainAt(x, z); if (y > gh + 1.8) best = bot; } }); return best;
   }
   addExtra(list) { this.extra.push(...list); }
   removeExtra(list) {
