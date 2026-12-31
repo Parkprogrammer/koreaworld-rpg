@@ -57,7 +57,7 @@ export function createSite(K, site) {
     },
     /** a block nobody walks through: outline in world metres, top height */
     solid(pts, top) {
-      const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]), w = { pts: new Float32Array(pts.flat()), x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), top, visit: 1 };
+      const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]), w = { pts: new Float32Array(pts.flat()), x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), top, walkableRoof: true, visit: 1 };
       solids.push(w); G().streamer.collider.extra.push(w); return w;
     },
     block(x, z, hw, hd, yaw, top) { const c = Math.cos(yaw), s = Math.sin(yaw); return S.solid([[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([a, b]) => [x + a * c + b * s, z - a * s + b * c]), top); },
