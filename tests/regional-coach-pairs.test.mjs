@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { noDirectReturn, coachOptions, visitLinks, pairs, insertRide, transfers } from '../public/app-ext/regional/access/link-pairs.js';
 import { linkGuide } from '../public/app-ext/regional/access/link-guide.js';
-import { changeDetails, checkRoutes, directory } from '../public/app-ext/regional/access/coach-data.js';
+import { changeDetails, transferPins, checkRoutes, directory } from '../public/app-ext/regional/access/coach-data.js';
 
 const read = key => readFileSync('public/korea/coach-links/' + key + '.json', 'utf8').replaceAll('\r\n', '\n');
 const data = directory(JSON.parse(read('index')));
@@ -362,4 +362,57 @@ test('Hamyang to Baengmudong shows a game-only return warning with no additional
   assert.match(details.head, /게임에서 이 두 정류장을 반대로 잇는 직행버스는 없습니다/);
   assert.equal((await linkGuide('linklist', '', details.access, context)).head, list.head);
   assert.equal(calls.length, 3);
+});
+
+test('Gaeyang to Cheongju Airport via Incheon keeps both pinned endpoints on a tie', async t => {
+  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync(url)));
+  const context = { signal: new AbortController().signal };
+  const id = name => data.places.findIndex(p => p[0] === name);
+  const route = { from: id('개양'), via: id('인천'), to: id('청주국제공항') };
+  const stops = [
+    ['개양', '고속버스, 추정 위치', 'p', 99519, 266985],
+    ['청주국제공항', '공항버스, 추정 위치', 'p', 45700, 93512]
+  ];
+  const normal = await changeDetails(data, route, context);
+  const match = await changeDetails(data, route, context, stops, 0);
+  assert.equal(match.gap, normal.gap);
+  assert.equal(match.hops, normal.hops);
+  assert.equal(match.estimates, normal.estimates);
+  const pins = transferPins(data, route, match, stops, 0);
+  assert.equal(pins.middle.length, 2);
+  assert.deepEqual(pins.all, pins.middle);
+  stops[0][3]++;
+  assert.deepEqual(await changeDetails(data, route, context, stops, 0), normal);
+});
+
+test('Gongju keeps the pinned intercity service when express coaches share its kerb', async t => {
+  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync(url)));
+  const context = { signal: new AbortController().signal };
+  const id = name => data.places.findIndex(p => p[0] === name);
+  const route = { from: id('공주'), via: id('논산'), to: id('인천공항1터미널') };
+  const stops = [
+    ['공주', '시외버스, 추정 위치', 'p', 13732, 121776],
+    ['인천공항1터미널', '공항버스, 추정 위치', 'p', -46413, 13036]
+  ];
+  const normal = await changeDetails(data, route, context);
+  const match = await changeDetails(data, route, context, stops, 0);
+  assert.equal(match.gap, normal.gap);
+  assert.equal(match.hops, normal.hops);
+  assert.equal(match.estimates, normal.estimates);
+  assert.equal(transferPins(data, route, match, stops, 0).all.length, 2);
+});
+
+test('Suwon to Gimpo Airport via Ansan does not lose a usable kerb on a partial match', async t => {
+  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync(url)));
+  const context = { signal: new AbortController().signal };
+  const id = name => data.places.findIndex(p => p[0] === name);
+  const route = { from: id('수원'), via: id('안산'), to: id('김포공항') };
+  const stops = [
+    ['수원', '시외버스, 추정 위치', 'p', 3626, 34992],
+    ['김포공항', '공항버스, 추정 위치', 'p', -15046, 734]
+  ];
+  const original = await changeDetails(data, route, context);
+  const match = await changeDetails(data, route, context, stops, 0);
+  assert.deepEqual(match, original);
+  assert.equal(transferPins(data, route, match, stops, 0).all.length, 2);
 });

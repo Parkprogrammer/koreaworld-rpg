@@ -4,7 +4,7 @@ import { findStops } from '../public/phone/transit/directory.js';
 
 // No DOM, game or optional phone app is needed to check the text matcher.
 globalThis.document = { baseURI: 'https://offline.invalid/' };
-const { match } = await import('../public/phone/phone.js');
+const { match, nearestRows } = await import('../public/phone/phone.js');
 delete globalThis.document;
 
 test('every precomposed Hangul syllable keeps its initial in mixed queries', () => {
@@ -115,4 +115,30 @@ test('terminal alias keeps boarding and alighting platforms separate', () => {
   const search = role => findStops(pack, stops[0], '분평APT단지종점', String, match, '', role).map(([s]) => s.id);
   assert.deepEqual(search('board'), ['s0']);
   assert.deepEqual(search('exit'), ['s1']);
+});
+
+test('nearby phone rows match a stable full sort at each list size', () => {
+  const pos = { x: -51, z: 60 };
+  const points = Array.from({ length: 1800 }, (_, i) => ({
+    x: pos.x + (i * 71 % 151) - 75, z: pos.z + (i * 37 % 151) - 75, i,
+  }));
+  const accept = p => p.i % 5 !== 0;
+  for (const count of [0, 1, 5, 6, 12, 16, 30, 40, 400]) {
+    for (const radius of [0, 5, 55, Infinity]) {
+      const want = points.filter(accept).map(p => [Math.hypot(p.x-pos.x, p.z-pos.z), p])
+        .filter(([d]) => d < radius).sort((a,b) => a[0]-b[0]).slice(0, count);
+      const got = nearestRows(points, pos, count, radius, accept);
+      assert.deepEqual(got, want);
+      for (let i = 0; i < got.length; i++) assert.equal(got[i][1], want[i][1]);
+    }
+  }
+});
+
+test('the phone checks hours only for shops that can still enter the list', () => {
+  const pos = { x:0, z:0 }, checked = [];
+  const rows = [5, 4, -4, 3, 1, -1, 2, 6].map(x => ({ x, z:0 }));
+  const got = nearestRows(rows, pos, 2, 5, p => { checked.push(p.x); return p.x !== 3; });
+  assert.deepEqual(checked, [4, -4, 3, 1, -1]);
+  assert.deepEqual(got, [[1, rows[4]], [1, rows[5]]]);
+  assert.equal(nearestRows(rows, pos, 1)[0][1], rows[4]);
 });

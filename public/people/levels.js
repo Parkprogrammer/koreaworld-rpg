@@ -216,7 +216,7 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
           // Somebody who is stepped now and then (calm) keeps the joints written last, until the next step or until they are asked for from elsewhere
           const at = p.row * LIVE_BONES * 12, kept = p.calm?.() && p.keptRow === p.row && p.keptBody === p.body && p.keptLevel === l && p.keptX === q.x && p.keptY === q.y && p.keptZ === q.z && p.keptYaw === p.yaw && p.keptEast === origin.x && p.keptUp === origin.y && p.keptSouth === origin.z && p.fade >= 1;
           if (kept) p.waited += dt;
-          else { stance(m, l, dt + (p.waited || 0)); m.body.write(jointData, at); if (p.of) p.turn(jointData, at, origin); sway(p, l, dt); p.waited = 0; if (p.calm) { p.keptEast = origin.x; p.keptUp = origin.y; p.keptSouth = origin.z; p.keptRow = p.row; p.keptBody = p.body; p.keptLevel = l; p.keptX = q.x; p.keptY = q.y; p.keptZ = q.z; p.keptYaw = p.yaw; } }
+          else { stance(m, l, dt + (p.waited || 0)); m.body.write(jointData, at); if (p.of) p.turn(jointData, at, origin); sway(p, l, dt); B.poses?.mark(p.row); p.waited = 0; if (p.calm) { p.keptEast = origin.x; p.keptUp = origin.y; p.keptSouth = origin.z; p.keptRow = p.row; p.keptBody = p.body; p.keptLevel = l; p.keptX = q.x; p.keptY = q.y; p.keptZ = q.z; p.keptYaw = p.yaw; } }
         } else {
           p.onFar?.();
           if (!p.lent && (p.foldClip !== p.clip || p.wasOwn)) { p.foldClip = p.clip; p.pose = walks.fold(p.info, p.clip); }
@@ -228,7 +228,8 @@ export async function createLevels({ THREE, renderer, camera, base, motion, bank
       }
       const farMany = [], shadowMany = [], underMany = []; if (flocks.size) { const c = { clock, dt, eye: eye2, focal, tiny: levels.tiny, frustum: view2, out, origin: out ? { x: origin.x, y: origin.y, z: origin.z + away } : origin, shadowRange, ground: GROUND, square: B.square, farMany, shadowMany, underMany, count }; for (const f of flocks) f.draw(c); }
       NEAR.forEach((k, i) => B.stores[k].show(lists[i])); const h = lists[4], soft = []; for (let i = near1 - 2; i >= 0; i -= 2) { soft.push(h[i].soft || h[i], h[i + 1]); if (!h[i].soft) count.triangles += h[i].ni / 3; } B.stores.soft.show(soft);
-      B.stores.ground.show(under, undefined, underMany); B.lists.far = farList; B.lists.shadow = shadow; B.lists.farMany = farMany; B.lists.shadowMany = shadowMany; B.joints.needsUpdate = B.place.needsUpdate = true;
+      B.stores.ground.show(under, undefined, underMany); B.lists.far = farList; B.lists.shadow = shadow; B.lists.farMany = farMany; B.lists.shadowMany = shadowMany; B.place.needsUpdate = true;
+      if (!B.poses) B.joints.needsUpdate = true;
     },
     dispose() { helper.dispose(); art.dispose(); walks.texture.dispose(); B.dispose(); all.clear(); },
   };

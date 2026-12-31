@@ -69,6 +69,33 @@ await test('scene and stepped warmup submit live materials only and release thei
   zh.dispose();
 });
 
+await test('a static survey behind the camera can still cast a shadow and appear in another view', () => {
+  const { renderer, camera, scene, log, zh } = rig({gl:{}});
+  const geo = new THREE.BoxGeometry(80, 3, 2), obj = new THREE.Mesh(geo), mat = {name:'gallery'};
+  geo.computeBoundingBox();
+  obj.userData.surveyBox = geo.boundingBox;
+  obj.position.z = 8;
+  obj.updateMatrixWorld();
+  const draw = (cam, world) => {
+    cam.updateMatrixWorld();
+    renderer.renderBufferDirect(cam, world, geo, mat, obj, null);
+  };
+  draw(camera, scene);
+  assert.equal(log.drawn.length, 0);
+  draw(camera, null);
+  draw(camera.clone(), scene);
+  assert.equal(log.drawn.length, 2);
+  camera.rotation.y = Math.PI;
+  draw(camera, scene);
+  assert.equal(log.drawn.length, 3);
+  camera.rotation.y = 0;
+  obj.position.z = .5;
+  obj.updateMatrixWorld();
+  draw(camera, scene);
+  assert.equal(log.drawn.length, 4, 'a crossing edge is kept');
+  zh.dispose();
+});
+
 await test('ordinary, shadow and proven vehicle draws preserve the renderer and all six arguments', () => {
   const scene = new THREE.Scene(), camera = new THREE.Camera(), geo = {}, group = {}, obj = { visible: true };
   const surface = {}, car = { plain: {} }, program = {}, draws = [];

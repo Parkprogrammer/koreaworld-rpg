@@ -6,7 +6,7 @@
 // 개수, 굵기, 불투명도는 사진처럼 보이게 맞춘 추정값이다. 진짜 1/60초 사진의 빗줄기는 이보다 훨씬 옅고 훨씬 많다.
 export const PERIOD = 144, WRAP = 2304; /* WRAP: 떨어진 거리를 되감는 주기. 방울마다 다른 빠르기 k(1/16 단위)를 곱해도 모든 상자로 나누어떨어짐 */
 export const BOXES = [[8, 8], [24, 12], [72, 36], [144, 72]]; /* [가로, 세로] m */
-export const COUNT = { rain: 12000, snow: 16000, splash: 640 }, PHONE = .5;
+export const COUNT = { rain: 12000, snow: 16000, splash: 640 }, PHONE = .5, LOW_PHONE = .3;
 export const RAIN_FALL = 7.2, SNOW_FALL = 1.2, EXPOSURE = 1 / 60, SNOW_EXP = 1 / 220; /* m/s 가운데 값: 방울은 k배(.75~1.25)라 비 5.4~9, 눈 0.9~1.5. 셔터 비 1/60초, 눈 1/220초(송이가 점으로 보이는 빠르기) */
 const SPLASH_BOX = 16, SPLASH_T = .36, LAMPS = 8, MAX_SMEAR = 2.2;
 export const wrap = (v, m) => ((v % m) + m) % m;
@@ -340,16 +340,34 @@ export function createPrecip({ THREE, scene, root }) {
   // 튀는 물 자리의 땅 높이를 프레임마다 몇 개씩 잰다. 지붕, 다리 밑이면 건너뜀(칸을 틀린 값으로 둠)
   function ground(p, budget) {
     const g = G(), at = g?.surfaceAt, c = g?.streamer?.collider, S = sets.splash; if (!at) return;
-    const geo = S.mesh.geometry, cell = geo.attributes.aCell, sd = geo.attributes.aSeed.array, b = SPLASH_BOX; let changed = 0;
+    const geo = S.mesh.geometry, cell = geo.attributes.aCell, sd = geo.attributes.aSeed.array, b = SPLASH_BOX;
+    let first = cell.array.length, end = 0;
     for (let tried = 0; tried < 160 && budget > 0; tried++) {
       const i = cursor = (cursor + 1) % Math.max(1, S.n), sx = sd[i * 16], sz = sd[i * 16 + 1], ix = Math.round(p.x / b - sx), iz = Math.round(p.z / b - sz), o = i * 12;
       if (cell.array[o + 1] === ix && cell.array[o + 2] === iz && tried > 2) continue; // 그대로인 칸은 프레임마다 셋만 다시 잰다(늦게 받은 길)
       const x = (ix + sx) * b, z = (iz + sz) * b; budget--;
       const y = at(x, z, p.y - .3), dry = !(y < p.y) || g.streamer?.terrainHeightAt?.(x, z) > y + 2.5 /* 터널 안 */ || c?.roofAt?.(x, z, Infinity) > y + .4 || c?.roadCeilAt?.(x, z, y + .2, y + 60) < Infinity;
-      for (let j = 0; j < 4; j++) { cell.array[o + j * 3] = dry ? -1e6 : y; cell.array[o + j * 3 + 1] = ix; cell.array[o + j * 3 + 2] = iz; }
-      changed = 1;
+      // Keep sampling late roads and roofs. All four vertices share one Float32 cell.
+      const height = dry ? -1e6 : Math.fround(y);
+      if (cell.array[o] === height && cell.array[o + 1] === ix && cell.array[o + 2] === iz) continue;
+      for (let j = o; j < o + 12; j += 3) {
+        cell.array[j] = height;
+        cell.array[j + 1] = ix;
+        cell.array[j + 2] = iz;
+      }
+      first = Math.min(first, o);
+      end = Math.max(end, o + 12);
     }
-    if (changed) cell.needsUpdate = true;
+    if (end) {
+      // Indoor frames can advance without a draw. Keep one span until three consumes it.
+      const pending = cell.updateRanges[0];
+      if (pending) {
+        end = Math.max(end, pending.start + pending.count);
+        pending.start = Math.min(first, pending.start);
+        pending.count = end - pending.start;
+      } else cell.addUpdateRange(first, end - first);
+      cell.needsUpdate = true;
+    }
   }
   function light(p) {
     const s = G()?.streetlights, glow = shared.uGlow.value = Math.min(1, s?.glow || 0);
@@ -368,7 +386,10 @@ export function createPrecip({ THREE, scene, root }) {
     for (const key of ['rain', 'snow']) { if (on[key]) ensure(key); else if (sets[key]) sets[key].mesh.visible = false; }
     if (!on.rain && sets.splash) sets.splash.mesh.visible = false;
     if (!on.rain && !on.snow) { seen = false; return; }
-    const g = G(), p = g?.camera?.position || focus, few = /low/.test(g?.env?.quality) || globalThis.matchMedia?.('(pointer: coarse)')?.matches ? PHONE : 1;
+    const g = G(), p = g?.camera?.position || focus, low = g?.env?.quality === 'low';
+    // Keep the same interleaved layers and drift when the preset changes mid-storm.
+    const coarse = globalThis.matchMedia?.('(pointer: coarse)')?.matches;
+    const few = low && (g?.mobile?.enabled ?? coarse) ? LOW_PHONE : low || coarse ? PHONE : 1;
     // 보는 이의 속도: 순간이동이나 시점 바꿈(400 m/s 넘게 튐)은 0
     if (seen && dt > 1e-4) { cur.copy(p).sub(last).multiplyScalar(1 / dt); if (cur.length() > 400) cur.set(0, 0, 0); eye.lerp(cur, Math.min(1, dt * 12)); } else if (!seen) eye.set(0, 0, 0);
     last.copy(p); seen = true; shared.uEye.value.copy(eye);

@@ -29,9 +29,129 @@ function lowerDoor(u){
   return [13.22-u*r,-10.53-u*r,r,-r,-.768];
 }
 
+// Saemangeum's second hall and one end of the covered passage
+// turn with the exhibition wing. Work normal to each pair of doors.
+const gunsanLength=Math.hypot(1.085,90.741);
+function exhibitDoor(s,t=.713,h=.831){
+  const c=1.085/gunsanLength,n=90.741/gunsanLength;
+  return [56.497+c*s-n*t,102.663-n*s-c*t,-n,-c,h];
+}
+
+// The three vestibules face different parts of the curved apron.
+// Each door uses the outward normal of the wall behind its lintel.
+const osongFrames=[
+  [-27.851,60.6487265,-4.826,60.446724],
+  [16.834,59.9140684,39.945,58.9794455],
+  [61.531,57.764945,84.673,56.0964749],
+];
+function osongDoor(i,offset){
+  const [a,v,b,w]=osongFrames[i],r=Math.hypot(b-a,w-v);
+  const u=(b-a)/r,t=(w-v)/r;
+  return [(a+b)/2+offset*u-2.809*t,(v+w)/2+offset*t+2.809*u,-t,u,1.137];
+}
+
 // The two Busan sites are close enough for a single terrain update.
 // In Suwon the opening between the glazed side bays is a through route.
 await checkCameras({
+  'gunsan-saemangeum-convention-center': {
+    doors:[-1,0,1].flatMap(i=>[-1.924,-.641,.641,1.924]
+      .map(d=>[-7.416+i*21.884/3+d,35.888,0,1,.584])),
+    distance:4.382,open:{sky:[.55,.8]},
+    otherEntrances:[{
+      doors:[44.163,49.263].flatMap(s=>[-1.863,-.621,.621,1.863]
+        .map(d=>exhibitDoor(s+d))),
+      distance:2.786,open:{sky:[.55],roof:[.8]},
+    },{
+      doors:[-1.173,-.391,.391,1.173].map(d=>[-44.94,13.717+d,-1,0,.584]),
+      distance:3.501,
+    },{
+      // The outer leaves are under 75 cm from the row of posts.
+      // Keep a longer camera arm on the centreline of the crossing.
+      doors:[-.405,.405].map(d=>[38.856,14.614+d,1,0,.584]),
+      distance:4.273,open:{roof:[.55,.8]},
+    },{
+      doors:[-.393,.393].map(d=>exhibitDoor(gunsanLength-2.732+d,-2.387,.584)),
+      distance:4.537,open:{roof:[.55,.8]},
+    },{
+      doors:[-1.214,1.214].map(d=>[38.856,14.614+d,1,0,.584]),
+      distance:4.273,open:{min:3.5,roof:[.55,.8]},
+    },{
+      doors:[-1.18,1.18].map(d=>exhibitDoor(gunsanLength-2.732+d,-2.387,.584)),
+      distance:4.537,open:{min:3.5,roof:[.55,.8]},
+    }],
+  },
+  'gumi-convention-center': {
+    doors:[-13.112,-6.746].flatMap(u=>[-2.16,-.72,.72,2.16]
+      .map(d=>[u+d,37.157,0,1,.835])),
+    // When the arm retracts it also tilts up towards the transom.
+    closeViews:[
+      [[-8.906,37.157,0,1,.835],.85,1.25],
+      [[-4.586,37.157,0,1,.835],.85,2],
+      [[-12.392,37.157,0,1,.835],.72,2.5],
+      [[-43.104,10.0935,-1,0,7.875],.85,1.75],
+      [[43.97,10.0935,1,0,7.875],.85,1.75],
+      [[25.66,13.8345,1,0,13.859],.45,1.25],
+      [[25.66,34.2455,1,0,13.859],.8,3],
+    ],
+    distance:4.764,open:{sky:[.55],roof:[.8]},
+    otherEntrances:[{
+      doors:[-2.1795,-.7265,.7265,2.1795].map(d=>[-43.104,7.914+d,-1,0,7.875]),
+      distance:3.984,open:{sky:[.55],roof:[.8]},
+    },{
+      doors:[-2.1795,-.7265,.7265,2.1795].map(d=>[43.97,7.914+d,1,0,7.875]),
+      distance:3.984,open:{sky:[.55],roof:[.8]},
+    },{
+      doors:[14.366,33.714].flatMap(v=>[-.5315,.5315]
+        .map(d=>[25.66,v+d,1,0,13.859])),
+      distance:3.382,open:{sky:[.55,.8]},
+    }],
+  },
+  'cheongju-osco': {
+    doors:[0,1,2].flatMap(i=>[-6.279,0,6.279].flatMap(c=>
+      [-2.1435,-.7145,.7145,2.1435].map(d=>osongDoor(i,c+d)))),
+    // Just under the overhang, a rising camera can reach the outer
+    // lip without ever crossing the wall behind the doors.
+    closeViews:[
+      [osongDoor(0,-8.4225),.668,1.506],
+      [osongDoor(1,.7145),.716,1.398],
+      [osongDoor(2,8.4225),.86,1.83],
+      [[-69.787875,11.93,0,1,7.817],.572,1.506],
+      [[-48.383895,25.469,0,1,1.137],.86,3.126],
+      [[33.703,-46.126,0,-1,.30109],.878,3.126],
+    ],
+    distance:2.416,open:{sky:[.55,.8]},
+    otherEntrances:[{
+      doors:[-6.135,0,6.135].flatMap(c=>[-2.044125,-.681375,.681375,2.044125]
+        .map(d=>[-71.832+c+d,11.93,0,1,7.817])),
+      distance:3.751,
+    },{
+      doors:[-2.072625,-.690875,.690875,2.072625]
+        .map(d=>[-47.69302+d,25.469,0,1,1.137]),
+      distance:4.397,open:{sky:[.55,.8]},
+    },{
+      // In the shutter recess the loading drive falls 33 mm per metre.
+      doors:[0,1,2].flatMap(i=>[-2.411,0,2.411].map(d=>
+        [-33.447+134.3*(i+.5)/3+d,-46.126,0,-1,.354748])),
+      open:{sky:[.55,.8]},
+    }],
+  },
+  'suwon-messe': {
+    doors:[-18.045,18.045].flatMap(u=>[-2.377,2.377].flatMap(c=>
+      [-1.61175,-.53725,.53725,1.61175].map(d=>[u+c+d,48.627,0,1,.682]))),
+    // The first two rays go up under the lintel. The last
+    // grazes the strip light on the outside of the side canopy.
+    closeViews:[
+      [[17.27975,48.627,0,1,.682],.524,1.506],
+      [[61.224,43.205,1,0,.682],.836,1.074],
+      [[-61.404,45.073,-1,0,.682],.812,2.694],
+    ],
+    distance:2.363,open:{sky:[.55,.8]},
+    otherEntrances:[{
+      doors:[[-61.404,-1],[61.224,1]].flatMap(([u,n])=>
+        [-1.401,-.467,.467,1.401].map(v=>[u,43.672+v,n,0,.682])),
+      distance:2.392,open:{sky:[.55,.8]},
+    }],
+  },
   'bupyeong-arts-center': {
     closeViews:[
       [[20.184,3.867,1,0,1.324],.55,2.686],

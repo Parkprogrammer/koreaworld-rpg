@@ -25,6 +25,27 @@ for (const [c, want, drawn] of [
   [citizen({ smk: 1 }), 'cigarette.L', 0], [citizen({ snack: 3 }), 'skewer.R', 0], [citizen({ activity: 'dog_walk', gaitMode: 1 }), 'leash.L', 0], [citizen({ ...seat, sph: true }), 'phone.R', 0], [citizen({ ...seat, spoon: { lift: 0 } }), 'spoon.R', 0],
 ]) { const r = live(c); assert.equal(r.first, want); assert.equal(r.h.drawn, drawn, want); for (const n of ['strl', 'trl', 'sbg', 'smk', 'snack', 'sph', 'spoon', 'carry', 'soloCanopy', 'ws', 'activity']) c[n] = null; assert.equal(r.run(1.2), '', `${want} is not put away`); }
 
+// The map hand stays on the screen while the free hand points. The
+// simulation can be halfway through the exchange at the first draw.
+for (const side of ['L', 'R']) {
+  const other = side === 'L' ? 'R' : 'L', arg = {age:0};
+  const c = citizen({ st: { scene:'way' }, act:{ name:'map_point', hold:true, two:true, side, arg } });
+  const r = live(c);
+  for (const age of [1, 3, 5, 8.5]) {
+    arg.age = age;
+    assert.equal(r.run(.3), 'phone.' + side);
+    const hands = new Map();
+    let look;
+    GESTURES.map_point.run({side,other,arg,hand:(s,o)=>hands.set(s,o),head:(x,y)=>{look=y;}}, .2);
+    if (age===1 || age===8.5) assert.ok((side==='L'?look:-look)>.32);
+    else assert.equal(Math.abs(look),0);
+    assert.equal(hands.get(side).hand,'phone');
+    assert.equal(hands.get(other).k,age===3 ? 1 : 0);
+  }
+  c.act = null;
+  assert.equal(r.run(.7),'');
+}
+
 // Use the same phone when a pair lowers it to see their selfie. The
 // preview needs a second hand even if the left one holds the device.
 for (const side of ['L', 'R']) {
@@ -91,6 +112,26 @@ const names2 = Object.keys(HELD); for (let f = 0; f < names2.length; f++) { held
 const m = new THREE.Matrix4(), p = new THREE.Vector3(); held.begin(.1); owners[0].show([{ name: 'cup', side: 'R' }], [], spot, .4, 1); held.end(); m.fromArray(held.meshes[0]._matricesTexture.image.data); p.setFromMatrixPosition(m).add(group.position); assert.ok(p.distanceTo(spot) < 1.1 && p.y > 1.4, `the cup is ${p.toArray().map(x => x.toFixed(2))}`);
 for (const mesh of held.meshes) assert.equal(mesh.geometry.index.usage, THREE.DynamicDrawUsage, 'adding a new prop needs the existing indices');
 assert.ok(group.children.length <= 2 && held.meshes.every(x => x.isBatchedMesh)); owners.forEach(o => o.dispose()); held.begin(30); held.end(); assert.equal(held.count, 0);
+// The hand-off queue is packed again from slot zero even if the
+// previous frame was not uploaded. Exercise a partial last row.
+{
+  const queued = createHeld({ THREE: lent, props, group, renderer: { isWebGLRenderer: true } });
+  const box = new THREE.BoxGeometry(), matrix = new THREE.Matrix4();
+  for (const n of [1, 17, 65, 0, 32, 3]) {
+    queued.begin(.1);
+    for (let i = 0; i < n; i++) queued.later(box, matrix.makeTranslation(n + i, 3, -2).elements);
+    queued.end();
+    const mesh = queued.meshes[0], tex = mesh._matricesTexture;
+    assert.equal(mesh.visible, !!n);
+    assert.equal(mesh._multiDrawCount, n);
+    if (!n) continue;
+    const ranges = [];
+    if (n <= 64) for (let i = 0; i < n; i += 16) ranges.push({ start: i * 16, count: Math.min(16, n - i) * 16 });
+    assert.deepEqual(tex.updateRanges, ranges);
+    for (let i = 0; i < n; i++) assert.equal(tex.image.data[i * 16 + 12], n + i - group.position.x);
+  }
+  queued.dispose(); box.dispose();
+}
 // 7. one umbrella over two people, or on its way from hand to hand: drawn by us, leaning, in the hand on that side
 for (const x of [.33, -.33]) { const c = citizen({}); c.passGrip = { ...at(c, x, .2), y: 4.1, weight: 1, mix: 1, lean: [.1, .99, 0] }; const r = live(c), u = r.acts.needs().filter(n => n.name === 'umbrella'); assert.equal(u.length, 1); assert.equal(u[0].side, x > 0 ? 'L' : 'R'); assert.ok(u[0].wide > 1.1); assert.equal(r.h.drawn, DRAWN.umbrella); const g = r.acts.active()[0].arg; assert.ok(Math.abs(g.point[0] - x) < 1e-6 && Math.abs(g.point[1] - (2.1 - .77)) < 1e-6); }
 
