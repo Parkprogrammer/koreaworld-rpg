@@ -36,6 +36,11 @@ import { kowon } from '../../public/app-ext/north-world.js';
 import { unhung } from '../../public/app-ext/north-world.js';
 import { myongsasimni } from '../../public/app-ext/north-world.js';
 import { songgok } from '../../public/app-ext/north-world.js';
+import { sabong } from '../../public/app-ext/north-world.js';
+import { munak } from '../../public/app-ext/north-world.js';
+import { tongchon } from '../../public/app-ext/north-world.js';
+import { raksan } from '../../public/app-ext/north-world.js';
+import { songo } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -1533,6 +1538,10 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...unhung,key:'unhung'},
   {...myongsasimni,key:'myongsasimni'},
   {...songgok,key:'songgok'},
+  {...munak,key:'munak'},
+  {...tongchon,key:'tongchon'},
+  {...raksan,key:'raksan'},
+  {...songo,key:'songo'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -1892,6 +1901,30 @@ for(const p of heritage) {
   }
   nearby.addExtra(boxes);
   assert(!nearby.push({x,z},.35,y+.5),'blocked view '+[p.key,x,z,y]);
+  if(p.key==='amrokpark'){
+    assert(Math.abs(yaw+134.862*Math.PI/180)<.001);
+    const [far,near]=counts.get(p.key);
+    assert(far<=3200*3&&near>43000*3&&near<46200*3);
+    assert.ok(crowns.has(p.key)&&grassRanges.has(p.key));
+    const sweep=(...pts)=>crossSite(p,nearby,pts);
+    // The landing faces the wheel. Go round either side of the small ride.
+    await sweep([12.521,30.9,.13],[12.521,22.68,.116],[-39.932,22.68,.122],
+      [-39.932,-22,.122],[-39.932,.634,.14],[28.04,.634,.14]);
+    for(const u of [-13.225,1.925,21.693])
+      await sweep([u,22.68,.122],[u,u>10?-4.36:-22,.122]);
+    await sweep([-13.225,.634,.14],[-7.92,.634,.14],[-7.92,-2.724,.149],
+      [-7.92,.634,.14],[1.925,.634,.14],[1.925,-4.663,.153],[21.615,-4.663,.153]);
+    // Four steps up to the safety rail, with a narrow margin on both sides.
+    const a=5.45*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    for(const u of [-1.37,0,1.37]){
+      const step=(v,h)=>[14.3525+c*u-s*v,-13.9514+s*u+c*v,h];
+      await sweep(step(9.661,.153),step(5.257,.832));
+    }
+    for(const [u,v] of [[14.352,-13.951],[-26.008,-12.597],[-24.338,12.273],[12.716,11.878],[-6.72,-6.162]]){
+      const [x,z]=world(p,u,v);
+      assert(nearby.push({x,z},.35,p.y+1.38),'Fairground barrier '+[u,v]);
+    }
+  }
   if(p.key==='samjiyonHotel'){
     assert.equal(scene.getObjectByName('KP Chongbong lamps')?.count,12);
     assert.equal(scene.getObjectByName('KP Chongbong birches')?.count,20);
@@ -4809,6 +4842,45 @@ for(const p of heritage) {
   displayHour=saved;
 }
 
+// Loading the quay alone never creates ice. A cold day adds a floor
+// under the skaters. Thawing and evicting the tile both remove it.
+{
+  const game=globalThis.__game,saved=displayHour,weather=game.weather;
+  const name='KP Jangja winter',current=()=>scene.getObjectByName(name);
+  const [x,z]=world(jangja,-24.9,64.11),pos={x,z};
+  const step=()=>local.deck(...world(jangja,-51,105));
+  try{
+    game.weather={lakeIce:1,mode:'clear'};
+    displayHour=15;
+    for(let i=0;i<2;i++){
+      await local.prime(x,z,collider);
+      local.update(pos,new Map(),collider,()=>({k:'summer'}));
+      local.vehicles.frame(50,pos);
+      assert.ok(!current()&&step()==null);
+      local.update(pos,new Map(),collider,()=>({k:'bare'}));
+      local.vehicles.frame(170,pos);
+      // The scene, including its floor, arrives after the winter import.
+      const end=performance.now()+8000;
+      while(!current()&&performance.now()<end)await new Promise(r=>setTimeout(r,16));
+      local.vehicles.frame(405,pos);
+      const ice=current();
+      assert.ok(ice&&Math.abs(step()-276.047)<.0001);
+      assert.equal(ice.geometry.drawRange.count,ice.geometry.index.count);
+      if(i===0){
+        game.weather.lakeIce=.76;
+        local.vehicles.frame(1671,pos);
+        assert.ok(!ice.parent&&!current()&&step()==null);
+        game.weather.lakeIce=1;
+      }
+      await local.prime(0,0,collider);
+      assert.ok(!ice.parent&&!current()&&step()==null);
+    }
+  }finally{
+    if(weather===undefined)delete game.weather;else game.weather=weather;
+    displayHour=saved;
+  }
+}
+
 // Reload the landing, including its treads and hours.
 {
   const {x,z,angle}=jangja,r=angle*Math.PI/180;
@@ -5182,6 +5254,227 @@ for(const p of heritage) {
     displayHour=saved;
   }
 }
+// Sabong. Cross the range boundary while the module is in flight,
+// then load both facades twice and check the seasonal cut.
+{
+  const {x,z}=sabong,pos={x:x+4,z:z+2};
+  const name='KP Sabong',game=globalThis.__game;
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour,env=game.env,weather=game.weather;
+  try{
+    for(const start of [9,15]){
+      displayHour=start;
+      game.env=undefined;game.weather={mode:'clear'};
+      await local.prime(x,z,collider);
+      function update(k){
+        local.update(pos,new Map(),collider,()=>({k}));
+        local.vehicles.frame(280,pos);
+      }
+      update('autumn');
+      const row=scene.getObjectByName(name),bike=scene.getObjectByName('KP Sabong cyclist');
+      assert.ok(row&&bike.visible);
+      const g=row.geometry,uv=g.attributes.uv;
+      const fall=uv.array.slice(),v=uv.version;
+      assert.equal(g.drawRange.count,g.index.count);
+      game.weather={mode:'rain'};update('autumn');
+      assert.ok(!bike.visible&&g.drawRange.count===g.index.count);
+      game.weather={mode:'snow'};update('autumn');
+      assert.ok(!bike.visible&&g.drawRange.count<g.index.count);
+      game.weather={mode:'clear'};update('spring');
+      assert.ok(bike.visible&&g.drawRange.count===g.index.count);
+      assert.equal(uv.version,v+1);
+      update('bare');update('autumn');
+      assert.deepEqual(uv.array,fall);
+      await local.prime(0,0,collider);
+      assert.ok(!row.parent&&!bike.parent&&!scene.getObjectByName(name));
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
+    if(weather===undefined)delete game.weather;else game.weather=weather;
+    displayHour=saved;
+  }
+}
+// Munak. Schedule the moving joints only near the pasture.
+// In rain the crop stays in the field and the roof mats disappear.
+{
+  const {x,z}=munak,pos={x:-58745.17852,z:-404328.3336};
+  const name='KP Munak lane',game=globalThis.__game;
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour,env=game.env,weather=game.weather;
+  try{
+    for(const start of [9,15]){
+      displayHour=start;
+      game.env=undefined;game.weather={mode:'clear'};
+      await local.prime(x,z,collider);
+      function update(k){
+        local.update(pos,new Map(),collider,()=>({k}));
+        local.vehicles.frame(280,pos);
+      }
+      update('autumn');
+      const row=scene.getObjectByName(name),crew=scene.getObjectByName('KP Munak pasture');
+      assert.ok(row&&crew.visible);
+      const g=row.geometry,uv=g.attributes.uv;
+      const fall=uv.array.slice(),v=uv.version;
+      assert.equal(g.drawRange.count,g.index.count);
+      game.weather={mode:'rain'};update('autumn');
+      assert.ok(!crew.visible&&g.drawRange.count<g.index.count);
+      const standing=g.drawRange.count;
+      game.weather={mode:'clear'};update('spring');
+      assert.ok(crew.visible&&g.drawRange.count<standing);
+      assert.ok(crew.geometry.drawRange.count<crew.geometry.index.count);
+      assert.equal(uv.version,v+1);
+      update('bare');assert.ok(!crew.visible);
+      update('autumn');
+      assert.ok(crew.visible);
+      assert.deepEqual(uv.array,fall);
+      await local.prime(0,0,collider);
+      assert.ok(!row.parent&&!crew.parent&&!scene.getObjectByName(name));
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
+    if(weather===undefined)delete game.weather;else game.weather=weather;
+    displayHour=saved;
+  }
+}
+// Cancellation, separation of weather and season, two visits.
+{
+  const {x,z}=tongchon,pos={x:80552.41371,z:-153949.08438};
+  const name='KP Tongchon lane',game=globalThis.__game;
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour,env=game.env,weather=game.weather;
+  try{
+    for(const start of [9,15]){
+      displayHour=start;
+      game.env=undefined;game.weather={mode:'clear'};
+      await local.prime(x,z,collider);
+      function update(k){
+        local.update(pos,new Map(),collider,()=>({k}));
+        local.vehicles.frame(280,pos);
+      }
+      update('autumn');
+      const row=scene.getObjectByName(name),crew=scene.getObjectByName('KP Tongchon shoppers');
+      assert.ok(row&&crew.visible);
+      const g=row.geometry,color=g.attributes.color;
+      const autumn=color.array.slice(),stamp=color.version;
+      assert.equal(g.drawRange.count,g.index.count);
+      game.weather={mode:'rain'};update('autumn');
+      assert.ok(!crew.visible&&g.drawRange.count===g.index.count);
+      game.weather={mode:'snow'};update('autumn');
+      assert.ok(!crew.visible&&g.drawRange.count<g.index.count);
+      const bare=g.drawRange.count;
+      game.weather={mode:'clear'};update('spring');
+      assert.ok(crew.visible&&g.drawRange.count===g.index.count);
+      assert.notDeepEqual(color.array,autumn);
+      assert.ok(color.version>stamp);
+      update('bare');
+      assert.ok(!crew.visible&&g.drawRange.count===bare);
+      update('autumn');
+      assert.ok(crew.visible);
+      assert.deepEqual(color.array,autumn);
+      await local.prime(0,0,collider);
+      assert.ok(!row.parent&&!crew.parent&&!scene.getObjectByName(name));
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
+    if(weather===undefined)delete game.weather;else game.weather=weather;
+    displayHour=saved;
+  }
+}
+// Raksan. Cancel in flight, revisit and pack away the braids in wet weather.
+{
+  const {x,z}=raksan,pos={x:283160.25,z:-505647.7};
+  const name='KP Raksan lane',game=globalThis.__game;
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const weather=game.weather;
+  try{
+    for(let i=0;i<2;i++){
+      await local.prime(x,z,collider);
+      function update(k,mode='clear'){
+        game.weather={mode};
+        local.update(pos,new Map(),collider,()=>({k}));
+      }
+      update('autumn');
+      const row=scene.getObjectByName(name),sea=scene.getObjectByName('KP Raksan shore');
+      assert.ok(row&&sea);
+      const g=row.geometry,h=sea.geometry,c=g.attributes.color;
+      const fall=c.array.slice(),v=c.version;
+      assert.equal(g.drawRange.count,g.index.count);
+      update('autumn','rain');
+      const wet=g.drawRange.count;
+      assert.ok(wet<g.index.count&&h.drawRange.count===h.index.count);
+      update('autumn','storm');
+      assert.equal(g.drawRange.count,wet);
+      update('autumn','snow');
+      assert.ok(g.drawRange.count<wet&&h.drawRange.count<h.index.count);
+      assert.equal(c.version,v);
+      update('spring');
+      assert.equal(g.drawRange.count,wet);
+      assert.equal(c.version,v+1);
+      update('autumn');
+      assert.equal(g.drawRange.count,g.index.count);
+      assert.deepEqual(c.array,fall);
+      await local.prime(0,0,collider);
+      assert.ok(!row.parent&&!sea.parent&&!scene.getObjectByName(name));
+    }
+  }finally{
+    if(weather===undefined)delete game.weather;else game.weather=weather;
+  }
+}
+// Songo-ri. Clear the mats in rain and remove all workers at night.
+{
+  const {x,z}=songo,pos={x:-128061.33604,z:-87973.812};
+  const name='KP Songo yard',game=globalThis.__game;
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour,env=game.env,weather=game.weather;
+  try{
+    for(const start of [9,15]){
+      displayHour=start;
+      game.env=undefined;game.weather={mode:'clear'};
+      await local.prime(x,z,collider);
+      function update(k){
+        local.update(pos,new Map(),collider,()=>({k}));
+        local.vehicles.frame(280,pos);
+      }
+      update('autumn');
+      const row=scene.getObjectByName(name),crew=scene.getObjectByName('KP Songo harvest');
+      assert.ok(row&&crew.visible);
+      const g=row.geometry,uv=g.attributes.color;
+      const fall=uv.array.slice(),v=uv.version;
+      assert.equal(g.drawRange.count,g.index.count);
+      game.weather={mode:'rain'};update('autumn');
+      assert.ok(!crew.visible&&g.drawRange.count<g.index.count);
+      const standing=g.drawRange.count;
+      game.weather={mode:'clear'};update('spring');
+      assert.ok(!crew.visible&&g.drawRange.count===standing);
+      assert.equal(uv.version,v+1);
+      update('bare');assert.ok(!crew.visible&&g.drawRange.count<standing);
+      update('autumn');
+      assert.ok(crew.visible);
+      assert.deepEqual(uv.array,fall);
+      await local.prime(0,0,collider);
+      assert.ok(!row.parent&&!crew.parent&&!scene.getObjectByName(name));
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
+    if(weather===undefined)delete game.weather;else game.weather=weather;
+    displayHour=saved;
+  }
+}
 // Tanchon station. Unload while the apron module is in flight, then
 // come back twice. The hall, plank crossing and stairs share one datum.
 {
@@ -5373,7 +5666,7 @@ const run=service(lines[0]), station={x:-109435.53,z:-159653.7};
   const cars=unpackCars(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
   const { decoder }=await import('../../public/app-ext/pyongyang.js');
   const { directory }=decoder(runtimeThree,cars);
-  const sets=[['nose','middle','rear'],['swiftNose','swiftLink','swiftRear'],['cream']];
+  const sets=[['nose','middle','rear'],['swiftNose','swiftLink','swiftRear'],['cream'],['green']];
   for(const [line,keys] of sets.entries()){
     const yard=new THREE.Scene(),r=service(lines[line]);
     const set=streetcars({T:runtimeThree,scene:yard,lines:[lines[line]],cars,decode:decoder});
@@ -5388,7 +5681,7 @@ const run=service(lines[0]), station={x:-109435.53,z:-159653.7};
         elapsed=Math.min(end,elapsed+.15);
         set.frame(elapsed*1000,pos,12);
       }
-      const list=yard.getObjectByName('KP streetcars').children.filter(m=>m.visible&&m.name.startsWith('평양시'));
+      const list=yard.getObjectByName('KP streetcars').children.filter(m=>m.visible&&m.name.startsWith(lines[line].city));
       assert.equal(list.length,keys.length);
       return list.map(m=>m.geometry);
     }
@@ -5398,7 +5691,7 @@ const run=service(lines[0]), station={x:-109435.53,z:-159653.7};
     for(const [i,key] of keys.entries()){
       const entry=directory.get(key),arr=entry.motion,p=closed[i].attributes.position;
       const q=open[i].attributes.position;
-      const leaves=line===2?[4,4,4]:line===1?i===1?[2]:[2,2]:i===1?[4]:[4,3];
+      const leaves=line>=2?[4,4,4]:line===1?i===1?[2]:[2,2]:i===1?[4]:[4,3];
       assert.deepEqual(arr.map((v,k)=>((arr[k+1]?.start??p.count)-v.start)/6),leaves);
       assert.deepEqual(p.array.subarray(0,arr[0].start*3),q.array.subarray(0,arr[0].start*3));
       assert.equal(held[i],open[i]);assert(versions[i]>0);
@@ -5431,6 +5724,12 @@ const run=service(lines[0]), station={x:-109435.53,z:-159653.7};
     motion.matches=false;
     sample(-4).forEach((g,i)=>assert.equal(g,open[i],'reuse moving leaves'));
     sample(-.2).forEach((g,i)=>assert.equal(g,closed[i],'original on departure'));
+    if(line===3){
+      let disposed=0;
+      open[0].addEventListener('dispose',()=>disposed++);
+      set.rebuild([],0,0);
+      assert.equal(disposed,1);
+    }
     set.dispose();assert.equal(yard.children.length,0);
   }
   // Near the terminal curve, the front bogie and each of the two shared
@@ -5487,6 +5786,33 @@ const run=service(lines[0]), station={x:-109435.53,z:-159653.7};
   local.tramGrade(field,0,0,220);
   assert.equal(field[0][8],1);
   assert.equal(field[0][2],8.69);
+}
+// Both ground links meet the elevated line at the same height,
+// even when the track writer happens to reverse a way.
+{
+  const west=[242345.5,-462720.3],east=[242482.3,-462662.8];
+  const dx=east[0]-west[0],dz=east[1]-west[1],len=Math.hypot(dx,dz);
+  function grade(start,end,deck,reverse){
+    const path=Array.from({length:73},(_,j)=>{
+      const arc=Math.abs(end-start)*j/72,t=(reverse?end-arc:start+arc)/len;
+      return [west[0]+t*dx,west[1]+t*dz,deck?13.21:6.68,deck?1:0,arc];
+    });
+    local.tramGrade(path,...west,420);
+    for(let i=1;i<path.length;i++){
+      const a=path[i-1],b=path[i];
+      assert(Math.abs(a[2]-b[2])<.056*(b[4]-a[4]));
+    }
+    return reverse?path.reverse():path;
+  }
+  for(const back of [false,true]){
+    const before=grade(-140,0,false,back);
+    const span=grade(0,len,true,!back),after=grade(len,len+140,false,back);
+    assert.ok(Math.abs(before.at(-1)[2]-span[0][2])<1e-6);
+    assert.ok(Math.abs(after[0][2]-span.at(-1)[2])<1e-6);
+    assert.equal(before[0][2],6.68);
+    assert.equal(after.at(-1)[2],6.68);
+    assert(Math.max(...span.map(s=>s[2]))>13);
+  }
 }
 // Three independent articulated sections stay on the rail when the terrain
 // changes. An obsolete async response must not bring back a hidden fleet.
