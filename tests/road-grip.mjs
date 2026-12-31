@@ -24,12 +24,12 @@ assert.ok(rate(.2) < rate(.4) && rate(.4) < rate(.91) && rate(.91) < rate(1));
 // 차 갱신에 쓰임(자동 주행도 같다)
 const src = fs.readFileSync(new URL('../public/app-ext/fleet.js', import.meta.url), 'utf8');
 assert.match(src, /gk = roadGrip\(\)/);
-assert.match(src, /mu: grip \* land\.mu/);
+assert.match(src, /mu: gk \* land\.mu/);
 console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
 // 눈길, 언 길 알림(한 번)
 { const { GRIP_MSG } = await import('../public/app-ext/fleet.js'); const en = JSON.parse(fs.readFileSync('public/i18n/en.json'));
   for (const k of ['snow', 'ice']) assert.ok(en[GRIP_MSG[k]], 'en ' + k);
-  assert.match(src, /if \(grip < \.5 && c\._gw !== grip && abs\(c\.speed\) > 3\) \{ c\._gw = grip; onToast\?\.\(GRIP_MSG\[grip <= GRIP\.ice \? 'ice' : 'snow'\]\); \}/);
+  assert.match(src, /if \(gk < \.5 && c\._gw !== gk && abs\(c\.speed\) > 3\) \{ c\._gw = gk; onToast\?\.\(GRIP_MSG\[gk <= GRIP\.ice \? 'ice' : 'snow'\]\); \}/);
   console.log('road-grip toast OK'); }
 // 연료: 50 L, 12 km/L(추정), 10 % 아래 경고, 떨어지면 가속 없음, 주유소에서 산 리터만큼 참
 { const { FUEL, FUEL_MSG, fuelUse, coldK, NO_FUEL, KML } = await import('../public/app-ext/fleet.js'); const en = JSON.parse(fs.readFileSync('public/i18n/en.json'));
