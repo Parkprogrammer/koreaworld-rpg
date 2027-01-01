@@ -66,6 +66,10 @@ export function upstreamRoute(route, e) {
   return tree;
 }
 
+export function coachRetryActive(clock, retry, stop) {
+  return !!retry && retry.stop === stop && clock < retry.until;
+}
+
 export function createBusBoarding(c) {
   const { st } = c, fleet = () => c.fleet(), P = st.pos, G = () => globalThis.__game, now = c.now;
   // 막대 글자는 채운 한국어로 두면 i18n이 화면에서 바꾼다. 번호 없는 버스(노선 추정)는 앞의 문구를 쓴다
@@ -77,6 +81,9 @@ export function createBusBoarding(c) {
   const say = (k, a, m) => { const no = c.no(a); if (isCoach(a)) return k === 'bus' ? label(no, c.name(a)) : tr(T[k + 'C']).replace('{no}', label(no, c.name(a))).replace('{m}', m); return tr(T[k][no ? 1 : 0]).replace('{no}', globalThis.__i18n?.name?.(String(no)) ?? no).replace('{m}', m); };
   const open = a => doorOpen(a, now());
   let stop = null, call = null, step = null, armed = false, scan = 0, stay = 0, gap = 0, none = false, idle = 0, gone = 0, served = 0;
+  // A stalled coach must not be selected again immediately at the same stop.
+  // The next search remains free to choose another vehicle or retry after 90s.
+  let retry = null;
 
   // ---- 정류장과 버스 부르기 ----
   function nearEdges(x, z, r) { const L = []; c.eachNear(x, z, e => { if (e.b && !e.dead) L.push(e); }, r); return L; }
@@ -155,7 +162,7 @@ export function createBusBoarding(c) {
     const T3 = trees(e, active);
     let best = null, bd = LOOK + 4 * RED;
     for (const [k, tree] of T3) for (const a of buses) {
-      if (k >= 0 && a.krt !== k || !usable(a) || guided(a) || !fits(a) || a.edge === e && a.servedStop) continue;
+      if (k >= 0 && a.krt !== k || !usable(a) || guided(a) || !fits(a) || a.edge === e && a.servedStop || coachRetryActive(now(), retry, e)) continue;
       const d = left(a, tree, e) + (tree.get(a.edge)?.q || 0) * RED;
       if (d >= 0 && d < bd && !(call?.bad === a)) { bd = d; best = [a, tree, k]; }
     }
@@ -227,7 +234,7 @@ export function createBusBoarding(c) {
     const d = left(bus, tree, e);
     if (Number.isNaN(d)) return;
     call.d = d;
-    if (abs(d - call.d0) > 3) { call.d0 = d; call.still = 0; } else if (!call.came && (call.still += dt) > 90) { const bad = bus; release(); call = null; gap = 1; bad.way = null; }
+    if (abs(d - call.d0) > 3) { call.d0 = d; call.still = 0; } else if (!call.came && (call.still += dt) > 90) { const bad = bus; bad.way = null; retry = { bus: bad, stop: e, until: now() + 90 }; release(); gap = 1; }
   }
   /** 시간표로 이 정류장에 올 다음 버스들 */
   let soon = [];
