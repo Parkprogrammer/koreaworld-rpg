@@ -928,6 +928,47 @@ try {
   await tapBond('apology');
   assert.ok(await lift.isVisible(),'after making up, a new ride can be offered');
   await tapBond('listen');
+  const enBonds = JSON.parse(readFileSync('public/i18n/en.json','utf8'));
+  const checkReplies = async () => {
+    const bar = page.locator('#ni-st');
+    const original = await bar.locator('button').allTextContents();
+    assert.equal(original.length,4);
+    const translations = original.map(label => enBonds[label]);
+    assert.ok(translations.every(Boolean),'translated choices');
+    // A Playwright tap would automatically scroll the last option into view.
+    const result = await bar.evaluate((row,english) => {
+      const keys = [...row.querySelectorAll('button')], ko = keys.map(k=>k.textContent);
+      return [ko,english,ko].map(labels=>{
+        keys.forEach((key,i)=>{key.textContent=labels[i]});
+        const bounds = row.getBoundingClientRect(), lines = new Set();
+        const clear = keys.every(key=>{
+          const box = key.getBoundingClientRect();
+          lines.add(Math.round(box.top));
+          return box.width >= 44 && box.height >= 44 &&
+            box.left >= bounds.left-1 && box.right <= bounds.right+1 &&
+            key.scrollWidth <= key.clientWidth+1 && key.scrollHeight <= key.clientHeight+1 &&
+            [.1,.5,.9].every(t=>key.contains(document.elementFromPoint(box.x+t*box.width,box.y+box.height/2)));
+        });
+        return {clear,rows:lines.size,overflow:row.scrollWidth-row.clientWidth};
+      });
+    },translations);
+    assert.ok(result.every(v=>v.clear && v.rows<=2 && v.overflow<=1),JSON.stringify(result));
+    await touchRow('#ni-in,#ni-form button');
+  };
+  for (const [width,height] of [[320,724],[390,667],[390,844]]) {
+    await mobileSize(width,height);
+    await checkReplies();
+  }
+  await page.evaluate(()=>document.body.classList.add('kb-open'));
+  const rowsNow = () => page.locator('#ni-st button').evaluateAll(bs=>new Set(bs.map(b=>Math.round(b.getBoundingClientRect().top))).size);
+  assert.equal(await rowsNow(),1,'keyboard leaves a single line');
+  await page.evaluate(()=>document.body.classList.remove('kb-open'));
+  await mobileSize(844,390);
+  assert.equal(await rowsNow(),1,'short landscape leaves a single line');
+  await checkReplies();
+  assert.ok((await page.locator('#ni-chat').boundingBox()).height>=100);
+  await touchRow('#ni-in,#ni-form button');
+  await mobileSize(390,844);
   await tapBond('quiet',null,/할 수 있다고/);
   const clarification = await replies.last().innerText();
   assert.match(clarification,/할 수 있다고/);
@@ -963,6 +1004,7 @@ try {
   assert.equal(await page.locator('#ni-arch').innerText(),'서로 아끼는 친구');
   const helped = await page.evaluate(() => window.helped);
   await tapBond('support');
+  await checkReplies();
   await tapBond('askCheer');
   assert.match(await replies.last().innerText(),/제가 응원/);
   assert.equal(await page.evaluate(() => window.helped),helped+1);
