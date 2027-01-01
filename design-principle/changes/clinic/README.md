@@ -1,16 +1,20 @@
 # 내 진료비만 내기 / Paying for one patient
 
-- Before `aea23dc6d969ff1af085955d8bb533923340eec8`
-- After `38e0d1ce1332d07c1b3d94dc4ad26ce650e854d0`
-- Chromium 1280 x 720 keyboard, 390 x 844 touch, Korean and English. See `payment-ko` and `payment-en` for the before, after and diff images.
+- Before `439de23bd358a15c9b2a6b0cbf865dc1dde18849`
+- After `097e900c82dc4e40d2b6f242cfedf3f80a6c782f`
+- Chromium 1280 x 720 keyboard, 390 x 844 touch, Korean and English. See `payment-ko`, `payment-en`, `payment-later-ko` and `payment-later-en` for the before, after and diff images.
 
 ## 한국어
 
 시민 A에게 미납액 10만 원이 있다. 시민 B로 바꾼 뒤 체력 40인 상태에서 2등급 응급실에 걸어 들어가 진료를 받고 다시 수납 창구로 간다. 이전에는 창구에 20만 원이 보였다. 지금은 B의 진료비 10만 원이 보인다. PC에서 E, 터치 화면에서 버튼을 눌러 결제하고 걸어 나온다. A로 돌아가도 미납 10만 원이 남는다. 기존 공동 저장값에서는 원래 환자를 알 수 없어 처음 활성화한 시민에게 한 번만 귀속한다.
 
+같은 순서에서 B의 지갑을 5만 원으로 설정하고, 남은 빚을 저장하는 쓰기를 거부했다. 이전에는 먼저 5만 원이 빠져나가고 출구에 다시 결제할 방법이 없었다. 지금은 잔액을 유지하고, 출구에서 E로 재시도하거나 Q 또는 ‘나중에 내기’로 나갈 수 있다. 이때 수배되지 않는다. 저장이 돌아오면 해당 시민에게 한 번만 기록한다. 저장이 계속 실패하면 탭을 닫을 때 새 미납 내역이 사라질 수 있다.
+
 ## English
 
 A owes 100,000 won. Switch to B, walk into a grade 2 emergency department at 40 HP, accept treatment and walk back to the desk. In both languages the same receipt changes from 200,000 won to B's own 100,000 won. Press E or tap the button, walk to the door and leave. Returning to A restores the original balance. A legacy shared balance has no patient ID, so it goes to the active citizen once.
+
+Repeat with 50,000 won in B's wallet and reject writes of the remaining debt. The old desk took 50,000 won and the door offered only an exit. Now the wallet stays intact. Retry with E or leave with Q or Pay later. There is no wanted penalty for a failed transaction. The fee is posted once for the same patient after storage recovers. Closing the tab while writes are still blocked can lose the unposted amount.
 
 ## 검증 범위 / Scope
 
