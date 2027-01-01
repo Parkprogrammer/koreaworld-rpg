@@ -25,7 +25,7 @@ function visit(id) {
     toXZ: (a,b) => [(b - 126.978) * 88237.38, (37.5665 - a) * 110950],
     has: key => stamps.has(key), done(key) { const first = !stamps.has(key); stamps.add(key); return first; },
     away: p => Math.hypot(P.x - p.x, P.z - p.z), place: (x,z) => ({ x, y: 0, z }),
-    props: { add() {} }, say(s) { messages.push(s); }, cue() {},
+    props: { add() {} }, say(s) { messages.push(s); }, cue() {}, fun() {},
   };
   const enter = () => createTour(kit, SITES.find(s => s.do.tour === id), id);
   async function press(tour, stop, during, distance = .62) {
@@ -121,6 +121,7 @@ test('cancelling before contact or leaving the district cannot stamp or give a r
   cardStub(t);
   const { enter, press, map, hands, kit } = visit('gamcheon');
   const tour = enter(), spot = tour.stops[0];
+  const fun = t.mock.method(kit, 'fun');
   const done = t.mock.method(kit, 'done'), cue = t.mock.method(kit, 'cue');
   await press(tour, spot, () => hands.stop());
   assert.equal(tour.info().n, 0);
@@ -131,9 +132,12 @@ test('cancelling before contact or leaving the district cannot stamp or give a r
   assert.equal(done.mock.callCount(), 0);
   assert.equal(cue.mock.callCount(), 0);
 
+  assert.equal(fun.mock.callCount(), 0);
   const fresh = enter(), first = fresh.stops[0];
   await press(fresh, first);
   assert.equal(fresh.info().n, 1);
+  await press(fresh, first);
+  assert.equal(fun.mock.callCount(), 1, 'asking again for directions is not a new stamp');
   assert.equal(done.mock.callCount(), 1);
   fresh.dispose();
 });
@@ -143,6 +147,7 @@ test('a client without hands can still finish, and the last stop releases its pi
   const { enter, map, kit, P } = visit('hwaseong');
   const phone = map.dest = map.phoneGoal = { x: 3, z: 4 };
   delete kit.G.hands;
+  const fun = t.mock.method(kit, 'fun');
   const tour = enter();
   for (const stop of tour.stops) {
     Object.assign(P, { x: stop.x, z: stop.z + .62 });
@@ -154,6 +159,7 @@ test('a client without hands can still finish, and the last stop releases its pi
     await Promise.resolve();
   }
   assert.ok(tour.info().done);
+  assert.equal(fun.mock.callCount(), tour.stops.length, 'the final stamp and the route bonus are one action');
   assert.equal(map.dest, phone);
   tour.dispose();
 });

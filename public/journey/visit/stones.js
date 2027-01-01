@@ -17,17 +17,23 @@ export function createStones(kit, site, ll) {
   const level = n => { let y = TOP; for (let i = 0; i < n; i++) y += h(i) * 1.86; return y + h(n) * .93; };
   function put(i, p, tilt = 0) { const r = STACK.r[i]; Q.setFromAxisAngle(UP, i * 2.4 + at.yaw); if (tilt) Q.multiply(new THREE.Quaternion().setFromAxisAngle(V.set(1, 0, .4).normalize(), tilt)); S.set(r, h(i), r * .86); M.compose(V.set(p.x, p.y, p.z), Q, S); mesh.setMatrixAt(i, M); }
   function begin() {
-    if (on || at.y == null || G.interact?.open) return; left?.(); left = null; const run = on = { xs: [], t: 0, lives: STACK.lives, best: 0, drop: null, fall: null, over: 0 };
+    if (on || at.y == null || G.interact?.open || st.seat || st.airView || !kit.afoot() || kit.away(at) >= 9) return;
+    left?.();
+    const run = on = { here: kit.here(), xs: [], t: 0, lives: STACK.lives, best: 0, drop: null, fall: null, over: 0 };
     mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 16, 9), new THREE.MeshStandardMaterial({ roughness: .9 }), STACK.r.length); mesh.name = 'visit-stones'; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; for (let i = 0; i < STACK.r.length; i++) mesh.setColorAt(i, new THREE.Color(TONES[i % 4])); G.scene.add(mesh);
     const s = world(0, 0, -.55), y = G.surfaceAt(s.x, s.z, at.y + 1, 2); P.x = s.x; P.z = s.z; if (Number.isFinite(y)) P.y = y; st.yaw = at.yaw; run.doing = { do: 'stack', still: true, arg: { r: STACK.r[0] }, at: { point: world(0, level(0)) }, fresh: true };
     run.free = kit.hold(dt => { if (kit.moving() && run.age > .8) { end(); return false; } kit.turn(at.yaw, dt); return on === run; }); st.seat.doing = run.doing; run.age = 0;
     // from the front and a little above, so that the hands and the tower are both seen
     run.view = kit.view((cam, tgt) => { const tall = cam.aspect < 1, c = world(.34, .82, tall ? 1.75 : 1.35), g = world(0, tall ? .42 : .46, -.12); cam.position.set(c.x, c.y, c.z); tgt.set(g.x, g.y, g.z); if (Math.abs(cam.fov - 46) > .05) { cam.fov = 46; cam.updateProjectionMatrix(); } });
+    const { seat, airView } = st;
+    run.current = () => run.here() && kit.afoot() && st.seat === seat && st.airView === airView && kit.away(at) < 3;
     kit.say(byHand('🪨 돌이 가운데 왔을 때 F로 놓아요. 다섯 개를 쌓으면 소원을 빌어요', '🪨 돌이 가운데 왔을 때 단추로 놓아요. 다섯 개를 쌓으면 소원을 빌어요')); kit.loop(frame);
   }
-  function press() { const r = on; if (!r || r.drop || r.fall || r.over || r.t < .35 || r.xs.length >= STACK.r.length) return; r.drop = { x: swayAt(r.xs.length, r.t), t: 0 }; }
+  function press() { const r = on; if (!r || !r.current() || r.drop || r.fall || r.over || r.t < .35 || r.xs.length >= STACK.r.length) return; r.drop = { x: swayAt(r.xs.length, r.t), t: 0 }; }
   function frame(dt) {
-    const r = on; if (!r) return false; r.age += dt; r.t += dt; const n = r.xs.length, lift = .10; mesh.count = STACK.r.length; for (let i = n + 1; i < mesh.count; i++) put(i, world(0, -3));
+    const r = on; if (!r) return false;
+    if (!r.current()) { end(); return false; }
+    r.age += dt; r.t += dt; const n = r.xs.length, lift = .10; mesh.count = STACK.r.length; for (let i = n + 1; i < mesh.count; i++) put(i, world(0, -3));
     r.xs.forEach((x, i) => put(i, world(x, level(i))));
     if (r.fall) {          // what slid off comes to rest beside the rock
       r.fall.t += dt; const k = min(1, r.fall.t / .55); r.fall.list.forEach(({ i, x, dir }) => put(i, world(x + dir * k * (.24 + .05 * i), level(i) + (h(i) * .9 - level(i)) * k * k, .10 * k), k * 2.2 * dir)); if (r.fall.t > 1.3) { r.fall = null; r.t = 0; if (r.lives <= 0) end(); } return on === r;
@@ -41,11 +47,34 @@ export function createStones(kit, site, ll) {
     mesh.instanceMatrix.needsUpdate = true; if (r.over && (r.over -= dt) <= 0) end(); return on === r;
   }
   function end() {
-    const r = on; if (!r) return; on = null; r.free?.(); r.view?.(); const m = mesh, n = r.best; mesh = null; const gone = () => { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose(); };
+    const r = on; if (!r) return;
+    const n = r.current() ? r.best : 0;
+    on = null; r.free?.(); r.view?.();
+    const m = mesh; mesh = null; const gone = () => { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose(); };
     // the tower stays while one is near it, without the stone in the hand
-    if (r.xs.length) { m.count = r.xs.length; m.instanceMatrix.needsUpdate = true; let t = 0; const same = () => on || kit.away(at) > 25 || (t += .016) > 120; kit.loop(() => { if (!same()) return; gone(); left = null; return false; }); left?.(); left = gone; } else gone();
-    if (!n) return; const [xp, won] = stackReward(n), first = kit.done('stones:' + (n >= 7 ? 7 : n >= STACK.wish ? 5 : 3), xp, won), rec = kit.best('stones', n), wish = n >= STACK.wish, tail = first ? `. +${xp} XP${won ? `, ${won.toLocaleString()}원` : ''}` : rec ? '. 새 기록!' : ''; kit.say(wish ? `🪨 돌 ${n}개를 쌓고 소원을 빌었어요${tail}` : `🪨 돌 ${n}개를 쌓았어요${tail}`);
-    if (wish) { kit.cue('temple_bell', .12); setTimeout(() => G.hands?.react?.('wish', { seconds: 2.6 }), 500); }
+    if (n && r.xs.length) {
+      m.count = r.xs.length; m.instanceMatrix.needsUpdate = true;
+      let t = 0;
+      const clear = left = () => { left = null; gone(); };
+      kit.loop(dt => {
+        if (left !== clear) return false;
+        if (kit.away(at) <= 25 && (t += dt) <= 120) return;
+        clear(); return false;
+      });
+    } else gone();
+    if (!n) return;
+    kit.fun();
+    // Previously even a one-stone tower used the three-stone key. Only
+    // move that timestamp when the recorded best proves it was too low.
+    const old = kit.bestOf('stones');
+    if (old > 0 && old < 3 && kit.has('stones:3')) {
+      const { done } = kit.saved.visit;
+      done['stones:1'] ??= done['stones:3'];
+      delete done['stones:3'];
+    }
+    const tier = n >= 7 ? 7 : n >= STACK.wish ? 5 : n >= 3 ? 3 : 1;
+    const [xp, won] = stackReward(n), first = kit.done('stones:' + tier, xp, won), rec = kit.best('stones', n), wish = n >= STACK.wish, tail = first ? `. +${xp} XP${won ? `, ${won.toLocaleString()}원` : ''}` : rec ? '. 새 기록!' : ''; kit.say(wish ? `🪨 돌 ${n}개를 쌓고 소원을 빌었어요${tail}` : `🪨 돌 ${n}개를 쌓았어요${tail}`);
+    if (wish) { kit.cue('temple_bell', .12); setTimeout(() => r.here() && !on && !st.seat && G.hands?.react?.('wish', { seconds: 2.6 }), 500); }
   }
   let left = null;
   return {

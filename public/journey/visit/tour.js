@@ -64,6 +64,7 @@ export function createTour(kit, site, id) {
         else say(`🔖 ${s.name} 도장은 이미 찍었어요 (${st.n}/${st.of})`);
         return;
       }
+      kit.fun();
       if (st.done) clear();
       if (st.done && kit.done(id + ':all', ...TOUR.all)) {
         kit.cue('race_fanfare', .4);
