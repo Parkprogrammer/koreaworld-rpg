@@ -71,7 +71,7 @@ const seconds = {
   'fuel-stations': 11, 'korea-rush-queues': 11, 'webgpu-parity': 190, 'webgpu-cull': 140, 'webgpu-pipeline': 300, 'webgpu-guard': 11, 'webgpu-hooks': 130, 'webgpu-lamps': 64, 'webgpu-pictures': 1, 'webgpu-shader-room': 1, 'webgpu-varying-functions': 1, 'webgpu-vertex-forms': 3, 'webgpu-shelf': 1, 'webgpu-webkit': 1, 'webgpu-memory': 55, 'webgpu-pace': 1, 'webgpu-air': 1, 'korea-crowd-time': 11,
   'regional-gwangju-chungjang': 10, 'regional-props-rail': 9, 'seoul-bus-dwell': 9, 'metro-interchange': 9,
   'korea-nightlife': 9, 'seoul-cyclists': 9, 'webgpu-street-glass': 1, 'korea-arterial-rush': 8, 'night-flash': 8, 'regional-ped-streets': 8,
-  'webgpu-weather': 98, 'real-shops': 30, 'station-facades': 26, 'scene-cost': 60, 'memory-growth': 240, 'grounds-barriers-yards': 50, 'grounds-barriers-data': 27, 'grounds-golf': 35, 'grounds-golf-ground': 25, 'grounds-orchards-ground': 55, 'grounds-orchards-bake': 20, 'grounds-pitches-ground': 27, 'grounds-motion-world': 32, 'countryside-grounds-people': 25, 'grounds-dams-data': 24, 'grounds-rides-data': 10, 'grounds-shore-bake': 26, 'grounds-points-data': 26, 'grounds-construction-bake': 75, 'grounds-construction-data': 16, 'grounds-construction-ground': 20, 'grounds-standing-data': 31, 'grounds-masts': 16, 'grounds-pits-bake': 30, 'grounds-training-bake': 49, 'grounds-plots-bake': 30, 'grounds-plots-data': 12, 'grounds-playgrounds': 17, 'grounds-playgrounds-bake': 36, 'flight-waste': 110, 'grounds-farms-bake': 45, 'grounds-factories-data': 22, 'grounds-factories-bake': 40, 'grounds-factories': 8, 'grounds-campuses-data': 40, 'grounds-campuses-bake': 25,
+  'baked-ground': 40, 'glued-fronts': 15, 'webgpu-weather': 98, 'real-shops': 30, 'station-facades': 26, 'scene-cost': 60, 'memory-growth': 240, 'grounds-barriers-yards': 50, 'grounds-barriers-data': 27, 'grounds-golf': 35, 'grounds-golf-ground': 25, 'grounds-orchards-ground': 55, 'grounds-orchards-bake': 20, 'grounds-pitches-ground': 27, 'grounds-motion-world': 32, 'countryside-grounds-people': 25, 'grounds-dams-data': 24, 'grounds-rides-data': 10, 'grounds-shore-bake': 26, 'grounds-points-data': 26, 'grounds-construction-bake': 75, 'grounds-construction-data': 16, 'grounds-construction-ground': 20, 'grounds-standing-data': 31, 'grounds-masts': 16, 'grounds-pits-bake': 30, 'grounds-training-bake': 49, 'grounds-plots-bake': 30, 'grounds-plots-data': 12, 'grounds-playgrounds': 17, 'grounds-playgrounds-bake': 36, 'flight-waste': 110, 'grounds-farms-bake': 45, 'grounds-factories-data': 22, 'grounds-factories-bake': 40, 'grounds-factories': 8, 'grounds-campuses-data': 40, 'grounds-campuses-bake': 25,
 };
 // The pipeline test runs once for each backend and part, about 95 s each on a runner. Each run is a unit of its own,
 // named by the file and its options, so that the runs are shared between the runners like any other test.
@@ -277,6 +277,9 @@ const shared = new Map(Object.entries({
   'public/i18n/keep-ko.json': ['who-deck'], // place names in public/who come from the romaniser (build-who-deck.mjs)
   'public/i18n/i18n.js': ['i18n-names-en', 'i18n-place-names', 'who-deck'],
   'public/journey/city-discovery.js': ['city-discovery', 'journey-visit', 'city-tour', 'regional-pass', 'metro-collector', 'metro-services-ui'],
+  'public/journey/regional-pass/relay/rounds.js': ['relay-rounds', 'relay-transfer'],
+  'public/journey/regional-pass/relay/round-pairs.js': ['relay-rounds', 'relay-transfer'],
+  'scripts/regional-relay/rounds.mjs': ['relay-rounds'],
   'public/journey/regional-pass/relay/sheet.js': ['relay-runtime', 'relay-areas', 'relay-transfer'],
   'public/journey/regional-pass/relay/packs.js': ['relay-runtime', 'relay-data', 'relay-transfer'],
   'public/journey/regional-pass/relay/directory.js': ['relay-data', 'relay-data-rules', 'relay-runtime'],
@@ -531,6 +534,8 @@ const owners = [
   [/^(?:src\/webgpu\/(?:effects\/weather|light\/motion|pipeline|renderer|three)\.js|public\/app-ext\/precip\.js|tests\/webgpu\/pipeline\.html)$/, ['webgpu-weather']],
   [/^(?:src\/webgpu\/(?:light\/|pipeline\.js|renderer\.js|three\.js)|tests\/webgpu\/lamps\.html$|scripts\/vite-webgpu\.mjs$)/, ['webgpu-lamps']],
   [/^(?:src\/webgpu\/(?:light\/(?:cloud-shade|city-lights)|pipeline)|public\/app-ext\/(?:cloud-shade|far-shadow))\.js$/, ['webgpu-cloud-shade', 'cloud-shade']],
+  [/^public\/app-ext\/(?:deck-shade|far-shadow|still-shadow|street-glow)\.js$/, ['far-shadow', 'street-glow', 'still-shadow']],
+  [/^public\/app-ext\/(?:street-glow|far-shadow|still-shadow)\.js$/, ['street-glow', 'far-shadow', 'still-shadow']],
   // The hills of Seoul are raised once. A lot that is lowered or moved on their slopes must leave the step done.
   [/^(?:scripts\/restore-hills\.mjs|data\/hills\/[\w-]+\.json|public\/chunks\/(?:(?:height|c)_-?\d+_-?\d+|terrain_overview)\.bin)$/, ['restore-hills']],
   // Any terrain tile can lift a stream bank above a road. The table is made again before the tests (lib/bank-heights-fresh.mjs).
@@ -582,6 +587,9 @@ const owners = [
   [twinTables, ['twin']],
   [/^research\/kit\/baselines\/rule\/results\.json$/, ['twin']],
   [/^(?:scripts\/patch-landmark-podiums\.mjs|public\/(?:chunks\/(?:hlod\.bin|manifest\.json)|data\/(?:tower-names|quests-catalog|arch-map\/index)\.json))$/, ['landmark-podiums']],
+  // Terrain, road and building steps move the ground under props that were baked before them.
+  [/^(?:public\/(?:chunks\/(?:(?:height|c)_-?\d+_-?\d+\.bin|terrain_overview\.bin|bake(?:_-?\d+_-?\d+)?\.json)|props\/seoul-churches\.js)|scripts\/(?:resnap-baked-ground|lib\/(?:baked-feet|bay-fittings|prop-surface))\.mjs)$/, ['baked-ground']],
+  [/^(?:public\/chunks\/(?:c_-?\d+_-?\d+\.bin|bake(?:_-?\d+_-?\d+)?\.json)|scripts\/(?:trim-glued-fronts|lib\/front-fit)\.mjs)$/, ['glued-fronts']],
   // Promoted props read roads, buildings and ground under each footprint via the manifest.
   [/^(?:public\/(?:traffic-ext|props|props-ext|interact|sites|sights)\/.+\.js|src\/three-ns\.js)$/, ['lazy-three-ns-symbols']],
   [/^public\/chunks\/c_-?\d+_-?\d+\.bin$/, ['regress-playgrounds', 'twin', 'promote-local-assets', 'tower-driveways', 'alley-parking', 'guide-masts']],
@@ -829,6 +837,7 @@ const owners = [
   [/^public\/(?:nature\/ulsan-ground\.js|data\/nature\/(?:ulsan-ground|ulsanbawi-rock)\.json)$/, ['regional-ulsanbawi', 'nature-details']],
   [/^(?:public\/people\/|scripts\/people\/cast\.py$|tests\/fixtures\/people-rigs\.json$)/, ['people-faces', 'people-mirror', 'people-feet', 'people-levels', 'people-pictures-grow', 'people-worker-memory', 'people-wardrobe', 'people-winter-extras', 'people-street-fit', 'people-gestures', 'people-street', 'people-lap', 'people-places', 'people-swing', 'people-switch', 'people-roles', 'people-fallback', 'people-loading', 'people-winter-legs']],
   [/^(?:public\/people\/(?:campus|street|walkers|wardrobe)\.js|scripts\/people\/campus-jackets\.mjs|public\/people-packs\/.*)$/, ['campus-students']],
+  [/^public\/places\/(?:bexco(?:-2|-inside)?|forum-[\w-]+)\.js$/, ['bexco-halls']],
   [/^public\/traffic-ext\/(?:scooter-people|cycle-rider)\.js$/, ['people-places']],
   [/^(?:public\/places\/[\w-]+\.js|public\/models\/heroes\/bongeunsa\.glb|scripts\/move-bongeunsa-maitreya\.mjs)$/, ['places']],
   [/^public\/places\/gocheok(?:-\w+)?\.js$/, ['gocheok-interior']],
@@ -997,6 +1006,7 @@ const owners = [
   // Front doors set the on-foot journey targets. The travel bake keeps track distances separate.
   [/^public\/journey\/rail-data\.js$/, ['city-discovery']],
   [/^(?:public\/journey\/rail-(?:ledger|data\.|core\.|transfer-picker\.)|scripts\/journey\/rail(?:-ledger|_(?:history|ledger|sources)\.py))/, ['rail-ledger']],
+  [/^public\/journey\/rail-(?:expedition|ledger|data\.|core\.|transfer-core\.)/, ['rail-expedition-play', 'rail-expedition-quiz', 'rail-expedition-routes', 'rail-expedition-state']],
   [/^(?:public\/journey\/(?:metro-services\/|metro-(?:core|data)\.js)|scripts\/metro-services\/|data\/amenities\/metro-services\.json)/, ['metro-services', 'metro-services-ui', 'metro-collector']],
   [/^(?:public\/journey\/rail-(?:data|points)\.js|scripts\/(?:bake-rail-travel|regional-trains\/(?:bake-|pack-)?forecourts)\.mjs|data\/transit\/rail-fronts\.json)$/, ['rail-atlas', 'rail-travel', 'rail-journey-exits', 'rail-forecourts']],
   [/^public\/(?:data\/small-stations\.json|props-ext\/small-stations\/(?:data|mesh)\.js)$/, ['rail-forecourts']],
@@ -1022,6 +1032,7 @@ const owners = [
   [/^(?:public\/palaces\/delivery|src\/palace-guide|public\/lib\/picture-release)\.js$/, ['palace-delivery', 'picture-release']],
   [/^public\/(?:lib\/(?:tex-pack|picture-stream)|palaces\/(?:delivery|frontages))\.js$|^src\/palace-guide\.js$/, ['picture-stream', 'palace-delivery', 'webgpu-memory']],
   [/^(?:src\/builder-rest\.js|public\/props-ext\/street-tree-work\.js|public\/lib\/tex-pack\.js|scripts\/vite-three-lean\.mjs)$/, ['phone-memory', 'geometry-rest', 'tex-fixed-storage']],
+  [/^public\/lib\/tex-pack\.js$/, ['packer-direct3d']],
   [/^(?:public\/sfx\/(?:reacts\/|street-reacts\.js|street\.js|manifest\.json)|scripts\/sfx\/build_reaction_sounds\.py)/, ['street-reacts-sound', 'street-sound', 'sfx']],
   [/^public\/npc\/(?:npc-places|motion-pick|walk-style)\.js$/, ['people-street', 'people-winter-extras']],
   [/^(?:scripts\/motion\/|public\/(?:avatar\/motion-clips\.js|npc\/motion-pick\.js|avatar-assets\/motion\.bin)$|tests\/fixtures\/motion-rigs\.json$)/, ['motion-pipeline', 'motion-clips']],
@@ -1292,6 +1303,9 @@ const owners = [
   [/^(?:scripts\/bake-farm-vehicles|public\/(?:traffic-ext\/farm-vehicles|data\/farm\/))/, ['farm-vehicles']],
   [/^(?:scripts\/bake-mall-exits|public\/props-ext\/mall-exits)/, ['regional-daejeon-eunhaeng']],
   [/^(?:src\/(?:chunk-worker|worker-tables)|public\/structs\/|scripts\/(?:build-deck|lib\/deck-))/, ['elevated-roads']],
+  // The ramp test runs these tools by basename. Leave general chunk edits to the nightly audit.
+  [/^scripts\/(?:build-deck-ends|fix-deck-joints|fix-tunnel-cover|join-seoul-edge-roads)\.mjs$/, ['road-ramps']],
+  [/^(?:data\/roads\/deck-joints-osm|public\/data\/deck-ends)\.json$/, ['road-ramps']],
   [/^(?:src\/(?:model-module|glb-lite|gltf-lazy|landmarks\/index|fleet\/models)|public\/lib\/(?:meshopt_decoder|gltf-loader|fmb2))\.js$/, ['model-module']],
   [/^(?:src\/gltf-three\.js|scripts\/build-gltf-ext\.mjs|public\/lib\/(?:gltf-loader|picture-release|picture-stream)\.js)$/, ['gltf-release']],
   [/^(?:src|public)\/landmarks\//, ['landmark-anchors', 'landmark-merge']],
@@ -1662,9 +1676,15 @@ export function executionPlan(names, hosted = false) {
 
 // Flight uses a fixed 20 s sample. In the same build as scene-cost it got
 // just 10 tiles on one runner. Keep the real tile count and the same retry policy.
-export function flightGroups(entries, workers) {
+// On a CPU renderer the scene and memory probes can each time out when
+// launched together. Local opt-in keeps the same tests, deadlines and retries.
+export function flightGroups(entries, workers, serialWebGL = false) {
   const alone = [], rest = [];
-  for (const e of entries) (workers > 1 && e.name === 'flight-waste.mjs' ? alone : rest).push(e);
+  for (const e of entries) {
+    const separate = e.name === 'flight-waste.mjs' ||
+      (serialWebGL && (e.name === 'scene-cost.mjs' || e.name === 'memory-growth.mjs'));
+    (workers > 1 && separate ? alone : rest).push(e);
+  }
   return [alone, rest];
 }
 
@@ -1717,7 +1737,8 @@ export async function run(entries, { retry = false, workers = 1, spare = false, 
       failures.push([file, ...args].join(' '));
     }
   }
-  const [alone, rest] = flightGroups(entries, workers);
+  const localWebGL = !process.env.GITHUB_ACTIONS && process.env.KOOP_SERIAL_WEBGL === '1';
+  const [alone, rest] = flightGroups(entries, workers, localWebGL);
   let first = 0, next = 0, other = 0;
   await worker(() => alone[first++]);
   const [regular, extra] = extraQueue(rest, spare ? availableParallelism() : 0);
