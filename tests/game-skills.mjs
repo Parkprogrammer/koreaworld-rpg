@@ -68,6 +68,30 @@ for (const unrelated of ['give me the phone number for this place', 'what time i
   'is this a good place to buy a ticket', '게임 만들 때 쓰는 자료 추천'])
   assert.deepEqual(findExamples(unrelated), [], unrelated);
 
+// Copy a file location or one Node frame straight from a failed check.
+for (const report of [
+  'tests/street-tops.mjs:70', './tests/street-tops.mjs:70:43',
+  'at file:///tmp/build/tests/street-tops.mjs:70:43 {',
+  'at async probe (file:///C:/my%20game/tests/street-tops.mjs:4:2)',
+  '2027-01-01T21:42:11.2960582Z     at file:///home/runner/work/koreaworld-rpg/koreaworld-rpg/tests/street-tops.mjs:70:43 {',
+  '    at check (C:\\work\\game\\tests\\street-tops.mjs:70:43)',
+]) {
+  const hits = findExamples(report);
+  assert.ok(hits[0]?.example && hits[0].text.includes('node tests/street-tops.mjs'), report);
+  assert.ok(hits.length <= 3 && hits.every(step => step.file === firstRail.file));
+}
+assert.ok(findExamples('tests/visit-namsangol.mjs:60:2').some(hit =>
+  hit.text.includes('node scripts/ci-tests.mjs only') && hit.text.includes('visit-namsangol.mjs')));
+assert.ok(findExamples('public/caves/walk.js:11:8').some(hit => hit.text.includes('node tests/caves-build.mjs')));
+const actions = findExamples('tests/nearby-actions.mjs:7:3');
+for (const name of ['koop-playtest', 'koop-visit-state'])
+  assert.ok(actions.some(hit => hit.file === '.claude/skills/' + name + '/SKILL.md' && hit.example));
+for (const other of [
+  'tests/street-tops.mjs:0:2', 'tests/street-tops.mjs:4:*', 'tests/street-tops.mjs:4:2 && echo x',
+  'file:///tmp/../tests/street-tops.mjs:7:1', 'https://example.org/tests/street-tops.mjs:7:1',
+  'at file:///tmp/node_modules/other/tests/street-tops.mjs:2:1', 'tests/unknown-street-tops.mjs:4:3',
+]) assert.deepEqual(findExamples(other), [], other);
+
 // A nightly failure names the end of a segment, not the frame that failed.
 for (const report of ['보도', 'lost paving before', 'lost paving before -21.192310004124103,101.7884868437907',
   'obstructed route to 24.16,6.0375', 'discontinuity approaching -2, 4',
