@@ -10,7 +10,7 @@ const read = file => readFileSync(root + file, 'utf8').replaceAll('\r\n', '\n');
 const index = 'docs/GAME-SKILLS.md';
 const catalog = '.agents/skills/koop';
 const skills = [
-  ['koop-playtest', /^(?:public\/(?:ui|phone|interact|visit|life|people)\/|src\/(?:main|walking|input)|tests\/(?:activity|save-activities|loose-things))/],
+  ['koop-playtest', /^(?:public\/(?:ui|phone|interact|visit|journey\/visit|life|people)\/|src\/(?:main|walking|input)|tests\/(?:activity|save-activities|loose-things))/],
   ['koop-visit-state', /^public\/lib\/visitor\.js$/],
   ['koop-collision', /^(?:src\/(?:walking|streamer|props\/)|public\/(?:carjack\/|app-ext\/rooftops|data\/rooftop-props|interact\/(?:loose|vault)|people\/treads|props-ext\/)|scripts\/lib\/(?:park-props|roof-props|facility-props|prop-kit)\/|tests\/(?:street-tops|walking|landmark-slopes|bollards|regress-push|loose-things|promote-local-assets|shade-trees))/],
   ['koop-webgl-performance', /^(?:src\/(?:streamer|chunk|render|props\/|traffic\/)|public\/(?:people|props-ext|app-ext)\/|scripts\/(?:vite|bench-stream-commits|render-benchmark|mobile-benchmark|perf-ab|perf-duel)|vite\.config|tests\/(?:perf|scene-cost|memory-growth|flight-waste|webgpu))/],

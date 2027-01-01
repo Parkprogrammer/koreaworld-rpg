@@ -1,5 +1,5 @@
 // Use the actual movement boundary. The phone charges at onMove, after the last
-// ground load but before the rest of the scenery. An aborted taxi must not move.
+// ground and landmark loads but before the rest of the scenery. An aborted taxi must not move.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mock } from 'node:test';
@@ -15,7 +15,8 @@ async function arrive(wait, action) {
   let paid = 0, stops = 0, checks = 0, valid;
   function hold(live) { valid = live; entered.resolve(); return gate.promise; }
   const ctx = {
-    st, P, performance, console, R: {}, camera: {}, coll: {}, inCore: () => false,
+    st, P, performance, console, R: { landmarks: { prepareFar: () => wait === 'skyline' ? hold() : undefined } },
+    camera: {}, coll: {}, inCore: () => false,
     border: { needed: () => wait === 'border', travel: () => hold() },
     streamer: { groundReady: () => wait !== 'ground', ensureArrivalGround: () => hold(), update: noop },
     scene: { userData: { prepareCoast: (x,z,live) => wait === 'coast' ? hold(live) : null } },
@@ -32,6 +33,7 @@ async function arrive(wait, action) {
   });
   if (wait) {
     await entered.promise;
+    if (wait === 'skyline') assert.deepEqual([checks, paid, P.x, P.z], [0, 0, 3, 8], 'no travel while loading landmarks');
     if (action === 'replace') next();
     else if (action === 'cancel') ac.abort();
     gate.resolve(true);
@@ -47,9 +49,10 @@ async function arrive(wait, action) {
 
 await arrive(null, 'already');
 await arrive('ground', 'refuse');
-for (const wait of ['coast', 'ground', 'border', 'zones'])
+await arrive('skyline', 'refuse');
+for (const wait of ['coast', 'ground', 'border', 'skyline', 'zones'])
   for (const action of ['cancel', 'replace', null]) await arrive(wait, action);
-console.log('Taxi cancellation and supersession around ground, coast and movement commit OK');
+console.log('Taxi cancellation and supersession around ground, coast, landmarks and movement commit OK');
 
 // The city scans every 150 ms. Revisit a loaded site between scans, while
 // E could still talk to the previous citizen and F could summon a vehicle.
