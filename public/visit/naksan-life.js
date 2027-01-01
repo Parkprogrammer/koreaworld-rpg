@@ -69,7 +69,7 @@ export function life(K, { seats, desks }) {
     if (sips === 4) { cup = 0; j.do = 'hands_lap'; K.reward(15); K.fun(); K.say('낙산 바람을 맞으며 커피를 다 마셨어요'); }
   }
   // ---- places to look out from
-  const VIEWS = [{ id: 'namsan', x: 2551.5, z: -1524, head: 207, label: '성곽 언덕에서 남산 바라보기', say: '대학로 지붕들 너머로 남산과 서울타워가 보여요' }, (() => { const [x, z] = beside(250, row(250).way + 4.4); return { id: 'changsin', x, z, head: 100, label: '성곽 아래 창신동 바라보기', say: '창신동 비탈에 집들이 층층이 이어져요' }; })()];
+  const VIEWS = [{ id: 'namsan', x: 2551.5, z: -1524, head: 207, via: '남산이 보이는 곳으로', label: '성곽 언덕에서 남산 바라보기', say: '대학로 지붕들 너머로 남산과 서울타워가 보여요' }, (() => { const [x, z] = beside(250, row(250).way + 4.4); return { id: 'changsin', x, z, head: 100, via: '창신동이 보이는 곳으로', label: '성곽 아래 창신동 바라보기', say: '창신동 비탈에 집들이 층층이 이어져요' }; })()];
   async function look(v) { if (busy) return; busy = true; const here = visitor(K), st = G().st; st.camYaw = -v.head * R1; st.camPitch = .02; st.yaw = PI - v.head * R1; st.lastMouse = performance.now(); G().hands?.react?.('look', { seconds: 3 }); try { if (!await wait(1.6) || !here()) return; K.say(v.say); const k = (K.kept.views ||= []); if (!k.includes(v.id)) { k.push(v.id); K.save(); K.reward(10); K.fun(); } } finally { busy = false; } }
 
   const keys = new Map(), key = id => { let k = keys.get(id); if (!k) keys.set(id, k = {}); return k; };
@@ -91,7 +91,7 @@ export function life(K, { seats, desks }) {
         const viewed = K.kept.views;
         const view = VIEWS.find(v => !viewed?.includes(v.id)) || VIEWS.reduce((a, b) =>
           hypot(a.x - p.x, a.z - p.z) < hypot(b.x - p.x, b.z - p.z) ? a : b);
-        return { x: view.x, z: view.z, r: 1.8, suggestion: true, label: L(view.label) };
+        return { x: view.x, z: view.z, r: 1.8, suggestion: true, via: view.via, label: L(view.label) };
       }
       const s = seen(), left = PICTURES.filter(q => !s.includes(q.id)).sort((a, b) => hypot(a.x - p.x, a.z - p.z) - hypot(b.x - p.x, b.z - p.z))[0];
       if (!left) return { ...VIEWS[0], r: 1.8, label: L(VIEWS[0].label) };

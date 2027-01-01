@@ -476,6 +476,7 @@ for (const reason of ['travel', 'citizen']) {
   const [hill, wall] = site.VIEWS;
   assert.ok(await choose('낙산공원'));
   assert.equal(action().x, hill.x);
+  assert.equal(action().label, '남산이 보이는 곳으로');
   Object.assign(pos,{x:hill.x,z:hill.z});
   assert.equal(action().label, hill.label);
   await look();
@@ -484,6 +485,7 @@ for (const reason of ['travel', 'citizen']) {
   kept = JSON.parse(JSON.stringify(kept));
   site = openPark();
   assert.ok(await choose('낙산공원'));
+  assert.equal(action().label, '창신동이 보이는 곳으로');
   await action().run();
   assert.equal(action().label, wall.label);
   await look(); await look();
