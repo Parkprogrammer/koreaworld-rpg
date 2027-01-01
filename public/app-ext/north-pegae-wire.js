@@ -1,11 +1,13 @@
+import {lattice} from './north-pegae-lattice.js';
 import {shaft} from './north-pegae-tube.js';
 import {way} from './north-pegae-route.js';
 
 const steel=0x939fa5,edge=0xc3c5c2,bolt=0x4b5360;
-function support(k,h){
+function support(k,h,open){
   k.box(0,.04,0,1.134,.927,.986,0x97928b);
   k.box(0,.534,0,.776,.116,.741,bolt);
-  shaft(k,[0,.57,0],[0,h-.931,0],.364,steel,8,.198);
+  if(open)lattice(k,h);
+  else shaft(k,[0,.57,0],[0,h-.931,0],.364,steel,8,.198);
   k.box(0,h-1.067,0,4.385,.161,.246,bolt);
   k.box(0,h-.923,0,4.412,.154,.276,edge);
   for(const j of [-1,1]){
@@ -31,7 +33,7 @@ export function* line(k,path,ground,block){
     const [x,z,,top]=way.stops[i],h=ground(x,z);
     const a=-headings[i]*180/Math.PI;
     k.place(x,h,z,a);
-    support(k,top-h);
+    support(k,top-h,i>=way.stops.length-7);
     block(x,h-.49,z,1.137,.988,top-h+.49,a);
     yield;
   }

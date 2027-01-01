@@ -12,7 +12,7 @@ import { worldFrame } from './frame.mjs';
 import { encodeFrame } from './protocol.mjs';
 import { capabilities,gaitBlock,withLayers,frameWriter,nearBlock } from './layers.mjs';
 import { faceBlock } from './faces.mjs';
-import { cues } from './conversations.mjs';
+import { cues,installConversations } from './conversations.mjs';
 import { holdsPhone } from './handset.mjs';
 import { gestureBlock } from './social-motion.mjs';
 import { attachDetail,profile } from './detail.mjs';
@@ -43,6 +43,46 @@ try {
   try { await enableCloseups(); } finally { delete globalThis.window;delete globalThis.document; }
   const read=token=>game.residentBody.street.read(token);
   const get=()=>worldFrame(game);
+  {
+    // Only a selected bag may enter the regular fitting budget. The
+    // stance bit remains independent, and old clients still skip bags.
+    const old=game.residentBody.street;
+    const setup=async bags=>{
+      globalThis.window={__game:game};
+      globalThis.document={baseURI:new URL('../../../public/',import.meta.url).href};
+      try { await enableCloseups({bags,stance:false}); }
+      finally { delete globalThis.window;delete globalThis.document; }
+    };
+    try {
+      installConversations({budget:{level:2},cues});
+      first.carry=lookFor({sex:'여자',age:31},first.arch,1,1.71).carry;
+      assert.ok(first.carry?.w);
+      await setup(false);
+      assert.deepEqual(get().bags,[[0,2]]);
+      assert.deepEqual(get().candidates.map(c=>c[0]),[1]);
+      await setup(true);
+      const f=get();
+      assert.deepEqual(f.bags,[[0,2]]);
+      const row=f.candidates.find(c=>c[0]===0);
+      assert.ok(row,'a selected handbag lost its wardrobe');
+      const token=row[1];
+      assert.deepEqual(read(token).base,first.avatar);
+      first.sbg=1;
+      assert.equal(get().candidates.length,1);
+      assert.equal(read(token),undefined);
+      delete first.sbg;
+      assert.equal(get().candidates.find(c=>c[0]===0)[1],token);
+      first.kdT=2;
+      assert.equal(get().candidates.length,1);
+      first.kdT=0;
+      first.carry={h:.95};
+      assert.deepEqual(get().candidates.map(c=>c[0]),[1]);
+    } finally {
+      delete first.sbg;first.kdT=0;first.carry=null;
+      delete globalThis.__koopConversations;
+      game.residentBody.street=old;
+    }
+  }
   const initial=get();
   assert.equal(initial.candidates.length,2);
   assert.ok(!JSON.stringify(initial).includes('private-'));
@@ -134,7 +174,7 @@ try {
   await link.prepare();
   const ack=Buffer.alloc(12);
   ack.write('KXA1');ack.writeUInt32LE(session,4);
-  ack.writeUInt32LE(25|capabilities.social|capabilities.handsets|capabilities.stance|capabilities.flyers|capabilities.skewers|capabilities.umbrellas,8);
+  ack.writeUInt32LE(25|capabilities.social|capabilities.handsets|capabilities.stance|capabilities.flyers|capabilities.skewers|capabilities.umbrellas|capabilities.cups|capabilities.bags|capabilities.screen,8);
   save('Features.kxl',ack);
   assert.equal(link.canFit,false);
   assert.ok(!link.write(get(),1).includes('NAR1'));
@@ -193,7 +233,7 @@ try {
   // Starting another action must not accumulate elbow or finger rotation.
   for (const [name,[code,seconds]] of Object.entries(cues)) for (const side of [-1,1]) {
     const f={...both,gestures:[[0,code,side,seconds*.48,.97,.18,.12]]};
-    if (name==='umbrella') {
+    if (name==='umbrella' || name==='cup') {
       assert.throws(()=>gestureBlock(f),/Invalid gesture/);
       continue;
     }
@@ -378,8 +418,214 @@ try {
   save('Picture.kxl',photo);
   const GST2=photo.subarray(photo.indexOf('GST2')+8);
   assert.equal(GST2.length,1320+56);
+  const drink=(kind,u,talk=false)=>({...both,gestures:[[0,cues.cup[0],-1,u,1,.3,.22,kind,
+    talk?cues.talk_hand[0]:0,talk?.64:0,talk?.91:0]]});
+  // A tiny first step can fall below the arm solver's weight threshold.
+  // It must not discard all the gestures for this frame.
+  const tiny=drink(4,.001);
+  assert.ok(link.write(tiny,3,channel.motion).includes('GST7'));
+  const idleDrink=drink(5,0);
+  idleDrink.gestures[0][5]=idleDrink.gestures[0][6]=0;
+  assert.equal(gestureBlock(idleDrink),undefined,'no empty grip on older clients');
+  const order=link.write(drink(4,0,true),3,channel.motion);
+  assert.ok(order.includes('GST7'),'keep the iced cup while answering');
+  const GST7=order.subarray(order.indexOf('GST7')+8);
+  assert.equal(GST7.length,1320+56);
+  assert.equal(GST7.readUInt32LE(12),257);
+  const hot=link.write(drink(5,1),3,channel.motion);
+  const cold=link.write(drink(4,1),3,channel.motion);
+  assert.equal(hot.readUInt32LE(hot.indexOf('GST7')+20),129);
+  assert.ok(!hot.subarray(-56).equals(cold.subarray(-56)));
+  save('Order.kxl',order);
+  // The receiver moves from the ear to the display on one wrist.
+  // The other hand need not drop its cup or start a second gesture.
+  const twin=(name,mix=1,change=false,kind=4)=>{
+    const f=drink(kind,0);
+    f.gestures[0].splice(8,3,cues[name][0],.7,mix);
+    if (change) f.gestures[0].push(-1,.7,1);
+    return f;
+  };
+  const dial=(name,mix=1,change=false,side=1)=>({...both,
+    gestures:[[0,cues[name][0],side,.7,mix,.3,.22,...(change?[-1,.7,1]:[])]]});
+  const encodeDevice=f=>link.write(f,3,channel.motion);
+  const withBoth=encodeDevice(twin('call'));
+  const twoGrips=withBoth.subarray(withBoth.indexOf('GST7')+8);
+  assert.equal(twoGrips.length,1320+112);
+  assert.equal(twoGrips.readUInt32LE(12),259);
+  assert.equal(gestureBlock(twin('call')),undefined,'no device on a client without hand props');
+  const cupOnly=encodeDevice(drink(4,0)),dialOnly=encodeDevice(dial('call'));
+  assert.ok(dialOnly.includes('GST2'));
+  assert.deepEqual(twoGrips.subarray(-112,-84),cupOnly.subarray(-56,-28));
+  assert.deepEqual(twoGrips.subarray(-56,-28),cupOnly.subarray(-28));
+  assert.deepEqual(twoGrips.subarray(-84,-56),dialOnly.subarray(-56,-28));
+  assert.deepEqual(twoGrips.subarray(-28),dialOnly.subarray(-28));
+  // The earpiece sits 6 cm above the grip and 4.5 mm out from
+  // the screen. Reconstruct its depth and the screen normal from
+  // the packet, in the same coordinates as the turning face.
+  for (const side of [-1,1]) {
+    const earAt=(angle,posture=0)=>{
+      const f=dial('call',1,false,side);
+      f.faces=f.faces.map((r,i)=>i?r:[r[0],angle,posture,...r.slice(3)]);
+      const record=encodeDevice(f);
+      return [56,28].map(n=>{
+        const [depth,,,z,nx,ny,w]=Array.from({length:7},(_,i)=>record.readFloatLE(record.length-n+4*i));
+        const front=1-2*(nx*nx+ny*ny);
+        return {tip:-depth-12*(ny*z+w*nx)+.45*front,front};
+      });
+    };
+    const near=earAt(side*.53),far=earAt(-side*.53),level=earAt(0),nodding=earAt(0,.82);
+    for (let j=0;j<2;j++) {
+      const travel=near[j].tip-far[j].tip;
+      assert.ok(travel>7 && travel<11.5,'keep the earpiece beside the turning ear');
+      assert.ok(far[j].front-near[j].front>.86,'face the cheek throughout the turn');
+    }
+    // The instanced crowd leans around the waist. The close outfit
+    // nods around its neck. Only the former moves the ear far ahead.
+    assert.ok(nodding[0].tip-level[0].tip>2);
+    assert.ok(Math.abs(nodding[1].tip-level[1].tip)<1.5);
+  }
+  save('DrinkCall.kxl',withBoth);
+  save('DrinkRead.kxl',link.write(twin('phone',1,false,5),3));
+  for (const [a,b] of [['phone','call'],['call','phone']]) {
+    for (const issue of [twin,dial]) {
+      const previous=encodeDevice(issue(a)),current=encodeDevice(issue(b));
+      assert.deepEqual(encodeDevice(issue(b,0,true)),previous);
+      assert.deepEqual(encodeDevice(issue(b,1,true)),current);
+      let last=previous;
+      for (let i=1;i<=12;i++) {
+        const next=encodeDevice(issue(b,i/12,true));
+        assert.equal(next.length,previous.length);
+        for (const at of issue===twin?[-84,-28]:[-56,-28]) {
+          const delta=Array.from({length:3},(_,j)=>next.readFloatLE(next.length+at+j*4)-last.readFloatLE(last.length+at+j*4));
+          assert.ok(Math.hypot(...delta)<8,'continuous handset path');
+        }
+        if (issue===twin) {
+          assert.deepEqual(next.subarray(-112,-84),cupOnly.subarray(-56,-28));
+          assert.deepEqual(next.subarray(-56,-28),cupOnly.subarray(-28));
+        }
+        last=next;
+      }
+    }
+  }
+  for (const [field,value] of [[3,.5],[8,cues.give[0]],[11,2],[12,4],[13,.25]]) {
+    const f=twin('phone',.5,true);
+    f.gestures[0][field]=value;
+    assert.throws(()=>gestureBlock(f),/Invalid gesture/);
+  }
+  assert.deepEqual(encodeDevice(twin('call')),withBoth);
+  const smallDrink=link.write(drink(4,0),3);
+  assert.equal(smallDrink.length,fallback.length+28);
+  save('IcedBase.kxl',smallDrink);
+  for (const [p,v] of [[2,1],[3,1.1],[4,.6],[7,3],[8,cues.photo[0]],[9,-1],[10,NaN]]) {
+    const f=drink(5,0,true);
+    f.gestures[0][p]=v;
+    assert.throws(()=>gestureBlock(f),/Invalid gesture/);
+  }
+  save('Sip.kxl',hot);
+  save('Straw.kxl',cold);
+  assert.deepEqual(link.write(social,3,channel.motion),acting);
   const cover=(phase=0,mix=-1,side=1)=>({...both,
     gestures:[[0,cues.umbrella[0],side,phase,1,0,0,-side*.22,1.24,.34,.06,.08,mix,0,0xff8040]]});
+  // One slot per owner. The fitted outfit carries its own pair of
+  // matrices after the crowd pair. No extra space on a legacy link.
+  const caseOf=(frame,kind=1)=>({...frame,bags:[[0,kind]]});
+  const alone=caseOf({...both,gestures:[[0,0,1,0,0,0,0]]});
+  assert.equal(gestureBlock(alone),undefined);
+  const bagsOnly=f=>gestureBlock(f,new Map(),new Map(),null,null,null,null,null,null,null,{});
+  assert.equal(bagsOnly(caseOf(dial('call',.31,true,-1))).length,24,'keep the face without the rig');
+  assert.equal(bagsOnly(caseOf(cover(0,-1,-1))),undefined);
+  for (const badGrip of [caseOf(cover()),caseOf(dial('phone')),caseOf(drink(5,0,true)),
+    caseOf(twin('call')),caseOf(alone,5),caseOf(alone,0),caseOf(alone,1.5),
+    {...alone,bags:[[0,1],[0,2]]},{...alone,bags:[[1,3]]}])
+    assert.throws(()=>bagsOnly(badGrip),/bag/i);
+  const packedBag=(f,flag,n,file)=>{
+    const packet=link.write(f,3,channel.motion),at=packet.indexOf('GST8');
+    assert.ok(at>0);
+    const bag=packet.subarray(at+8);
+    assert.equal(bag.length,n);
+    assert.equal(bag.readUInt32LE(12),flag);
+    save(file+'.kxl',packet);
+    return bag;
+  };
+  // A planned pause alone does not make a standing handset legal.
+  // Exercise the actual four rows, both directions of the gait blend,
+  // a fitted revision and a second grip on the other arm.
+  const screenPose=(row,from,weight)=>{
+    const f=structuredClone(dial('phone',.65,false,-1));
+    f.actors[0][2]=f.actors[0][2].replace(/_\d+$/,'_'+row);
+    f.gait[0]=[0,.375,from,.3125,weight];
+    return f;
+  };
+  const screenFrame=screenPose(22,1,.25);
+  const screenPacket=(name,f,mask=4099)=>{
+    const packet=encodeDevice(f),at=packet.indexOf('GST9');
+    assert.ok(at>0,name);
+    const b=packet.subarray(at+8);
+    assert.equal(b.readUInt32LE(12),mask);
+    assert.equal(b.length,1320+(mask===4099?56:112));
+    save(name+'.kxl',packet);
+    return b;
+  };
+  assert.ok(link.screen);
+  const GST9=screenPacket('PhoneUp',screenFrame);
+  screenPacket('PhoneHeld',caseOf(screenPose(21,0,0)),4611);
+  screenPacket('PhoneDown',screenPose(7,-1,.65));
+  // The same breathing pose on either side of the standing loop must
+  // not make the bag swing as if this person were mid-stride.
+  for (const kind of [1,3]) {
+    const first=caseOf(screenPose(20,0,0),kind),last=caseOf(screenPose(23,0,0),kind);
+    last.gait[0][1]=1-first.gait[0][1];
+    const a=encodeDevice(first),b=encodeDevice(last);
+    assert.ok(a.includes('GST9') && b.includes('GST9'));
+    for (const offset of [84,28]) for (let i=0;i<28;i+=4)
+      assert.ok(Math.abs(a.readFloatLE(a.length-offset+i)-b.readFloatLE(b.length-offset+i))<1e-5,
+        'standing bag holds the same position and orientation');
+  }
+  for (const row of [20,21,22,23]) {
+    const f=screenPose(row,0,0);
+    assert.ok(encodeDevice(f).includes('GST9'));
+    // No standing arm block for old handset readers.
+    assert.equal(gestureBlock(f,new Map(),new Map(),null,{}),undefined);
+  }
+  for (const [row,from,w] of [[24,0,0],[28,-1,.4],[32,-1,.4],[21,2,.2],[20,-2,.4]])
+    assert.ok(!encodeDevice(screenPose(row,from,w)).includes('GST9'));
+  const GST8=packedBag(alone,513,1320+56,'Briefcase');
+  for (const cue of ['wave','wave_small','talk_hand','point','thumb_up']) {
+    const talk={...both,gestures:[[0,cues[cue][0],-1,.57,.92,0,0]]};
+    const base=link.write(talk,3,channel.motion),at=base.indexOf('GST1');
+    assert.ok(at>0);
+    const frame=caseOf(talk);
+    const next=link.write(frame,3,channel.motion),to=next.indexOf('GST8');
+    assert.ok(to>0);
+    const g=next.subarray(to+8);
+    assert.equal(g.readUInt32LE(12),513,'no phone in a free hand');
+    assert.equal(g.length,GST8.length);
+    assert.deepEqual(g.subarray(24,120),base.subarray(at+32,at+128),'unchanged left arm');
+    assert.deepEqual(g.subarray(120,216),GST8.subarray(120,216),'fixed grip');
+    assert.deepEqual(g.subarray(-28),GST8.subarray(-28),'fitted right bag');
+    frame.gestures[0][2]=1;
+    assert.throws(()=>bagsOnly(frame),/bag/i);
+  }
+  packedBag(caseOf({...alone,near:undefined},2),1025,216+28,'BagBase');
+  packedBag(caseOf(drink(4,.52),3),1536+257,1320+112,'ToteSip');
+  packedBag(caseOf(drink(5,0),2),1024+129,1320+112,'BagCup');
+  packedBag(caseOf(cover(0,-1,-1),4),2048+33,1320+112+8,'BagRain');
+  // The bag must not jump or blink when the envelope crosses the last
+  // visible frame of cloth. The idle right wrist is always the same.
+  for (const [phase,w] of [[.73,1],[1.24,1],[1.25,1],[1.36,.48],[1.83,.25]]) {
+    const f=caseOf(cover(phase,-1,-1));
+    f.gestures[0][4]=w;
+    const packet=link.write(f,3,channel.motion),at=packet.indexOf('GST8');
+    assert.ok(at>0);
+    const block=packet.subarray(at+8),shown=phase<.15+1.1*.995;
+    assert.equal(block.readUInt32LE(12),shown?545:513);
+    assert.equal(block.length,GST8.length+(shown?64:0));
+    assert.deepEqual(block.subarray(120,216),GST8.subarray(120,216),'right arm');
+    const end=block.length-(shown?8:0);
+    assert.deepEqual(block.subarray(end-28,end),GST8.subarray(-28),'right bag');
+  }
+  const bagCall=packedBag(caseOf(dial('call',.7,true,-1)),515,1320+112,'BagCall');
+  assert.deepEqual(link.write(social,3,channel.motion),acting);
   // The elbow used to flip when a bent shoulder came close to the
   // shaft. Two adjacent 30 Hz samples of the game's walk and fold.
   function senior(scale,width,side,pose) {
@@ -572,6 +818,12 @@ try {
   const mixed=link.write(desk,3,channel.motion);
   assert.ok(mixed.includes('GST4'));
   save('Mixed.kxl',mixed);
+  const drinks=structuredClone(desk);
+  drinks.gestures=[drink(5,0).gestures[0],cover().gestures[0]];
+  drinks.gestures[1][0]=1;
+  const takeaway=link.write(drinks,3,channel.motion);
+  assert.ok(takeaway.includes('GST7') && !takeaway.includes('GST6'));
+  save('Takeaway.kxl',takeaway);
   const street=structuredClone(desk);
   street.gestures[1]=[1,cues.snack[0],1,1.4,1,0,.2];
   save('Street.kxl',link.write(street,3,channel.motion));
@@ -842,6 +1094,32 @@ try {
     badSnack({GST5:b});
   }
   assert.equal(n,61);
+  bad({GAI1,FAC1,NAR1,GST7:twoGrips.subarray(0,-28)});
+  for (const at of [56,84,112]) {
+    const b=Buffer.from(twoGrips);
+    b.writeFloatLE(NaN,b.length-at);
+    bad({GAI1,FAC1,NAR1,GST7:b});
+  }
+  {
+    const b=Buffer.from(twoGrips);
+    b.writeFloatLE(0,b.length-4);
+    b.writeFloatLE(0,b.length-8);
+    b.writeFloatLE(0,b.length-12);
+    b.writeFloatLE(0,b.length-16);
+    bad({GAI1,FAC1,NAR1,GST7:b});
+  }
+  bad({GAI1,FAC1,NAR1,GST6:GST7});
+  bad({GAI1,FAC1,NAR1,GST7:GST6});
+  bad({GAI1,FAC1,NAR1,GST7:GST7.subarray(0,-1)});
+  bad({GAI1,FAC1,NAR1,GST7,GST6});
+  for (const flag of [128,256,131,133,161,385,513]) {
+    const b=Buffer.from(GST7);b.writeUInt32LE(flag,12);
+    bad({GAI1,FAC1,NAR1,GST7:b});
+  }
+  for (const k of [28,56]) {
+    const b=Buffer.from(GST7);b.writeFloatLE(NaN,b.length-k);
+    bad({GAI1,FAC1,NAR1,GST7:b});
+  }
   bad({GAI1,FAC1,NAR1,GST5:GST6});
   bad({GAI1,FAC1,NAR1,GST6:GST4});
   bad({GAI1,FAC1,NAR1,GST6:GST6.subarray(0,-1)});
@@ -856,7 +1134,32 @@ try {
   }
   const reserved=Buffer.from(GST6);reserved[reserved.length-1]=255;
   bad({GAI1,FAC1,NAR1,GST6:reserved});
-  assert.equal(n,74);
+  bad({GAI1,FAC1,NAR1,GST7:GST8});
+  bad({GAI1,FAC1,NAR1,GST8:GST7});
+  bad({GAI1,FAC1,NAR1,GST7,GST8});
+  bad({GAI1,FAC1,NAR1,GST8:bagCall.subarray(0,-28)});
+  for (const flag of [512,513+4,513+8,513+16,513+64,513+130,513+258,2561]) {
+    const b=Buffer.from(GST8);b.writeUInt32LE(flag,12);
+    bad({GAI1,FAC1,NAR1,GST8:b});
+  }
+  for (const bytes of [28,84]) {
+    const b=Buffer.from(bagCall);b.writeFloatLE(NaN,b.length-bytes);
+    bad({GAI1,FAC1,NAR1,GST8:b});
+  }
+  // A marker must match a standing phone in this pose or in the
+  // previous pose of an active fade. Other props cannot borrow it.
+  bad({GAI1,FAC1,NAR1,GST9});
+  bad({GAI1,FAC1,NAR1,GST8:GST9});
+  bad({GAI1,FAC1,NAR1,GST9:GST8});
+  bad({GAI1,FAC1,NAR1,GST9,GST8});
+  const fromScreen=gaitBlock(screenPose(7,-1,.65));
+  for (const flag of [3,4097,4101,4105,4113,4129,4225,8195,0x80001003]) {
+    const b=Buffer.from(GST9);
+    b.writeUInt32LE(flag,12);
+    bad({GAI1:fromScreen,FAC1,NAR1,GST9:b});
+  }
+  bad({GAI1:fromScreen,FAC1,NAR1,GST9:GST9.subarray(0,-1)});
+  assert.equal(n,120);
   assert.throws(()=>nearBlock({...both,near:[both.near[0],both.near[0]]}));
   assert.throws(()=>nearBlock({...both,near:[[0,0,1,99]]}));
   assert.throws(()=>nearBlock({...both,player:{...both.player,inside:true}}));

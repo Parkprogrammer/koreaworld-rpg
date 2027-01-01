@@ -16,7 +16,7 @@ export function resolveSites({meta,skyline},world,origin) {
     names.add(id);
     const tile = [Math.floor(x/size), Math.floor(z/size)];
     const row = { id, asset:glb.slice(0,-4), tile, x,y,z, ry,yOff,scale, height:site.h, radius:site.r,
-      fixed:!!site.water || hasFixedGround(id), light:schedule(site,skyline),
+      fixed:!!site.water || !!site.seaLevel || hasFixedGround(id), light:schedule(site,skyline),
       approxPosition:!!site.approxPosition, approxDims:!!site.approxDims, approxFacade:!!site.approxFacade };
     if (site.groundOffset!==undefined) {
       const p=site.groundOffset;

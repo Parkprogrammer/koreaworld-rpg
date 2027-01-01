@@ -11,7 +11,7 @@ import {joinery} from './north-pegae-carpentry.js';
 import {traceCable} from './north-lift-path.js';
 import {workshop,plotHeight,footprint} from './north-display-kit.js';
 import {parkMesh} from './north-park-kit.js';
-import {way} from './north-pegae-route.js';
+import {way,operating} from './north-pegae-route.js';
 import {line} from './north-pegae-wire.js';
 import {stations} from './north-pegae-deck.js';
 import {seats} from './north-pegae-lift.js';
@@ -83,10 +83,7 @@ export function createScenery({T,scene,terrain,collider,sites:[{base}]}){
   function watch(season,light){
     const hour=globalThis.__game?.clockH?.()??light??12;
     hourNow=hour;sky=light??hour;lights?.(sky,hour);
-    const now=Date.now(),weather=globalThis.__game?.weather;
-    const bare=(typeof season==='function'?season(now,lat,y):season)?.k==='bare';
-    const snow=bare&&(weather?.snowLine?.(now,lat,128.307)??9999)+94<=1397;
-    open=snow&&hour>=8&&hour<17&&weather?.mode!=='storm'&&weather?.mode!=='rain';
+    open=operating(season,hour,lat,y);
   }
   function frame(ms){
     if(readyState)car.ride(ms,open);

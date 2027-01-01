@@ -5,7 +5,7 @@ import './contact-moves.js';
 import { GESTURES, umbrellaGrip } from './gestures.js';
 
 export const DRAWN = { umbrella: 1, stroller: 2, trolley: 4, bag: 8, dog: 16 };          // things we draw ourselves, so npc-places.js leaves them out
-const HANDS = { phone: 2, sleeve: 2, rub: 2, warm: 2, hips: 2, stretch: 2, bounce: 2, shrug: 2, breathe: 0, look: 0 };          // hands a small habit takes, one when not listed
+const HANDS = { cold_step: 2, phone: 2, sleeve: 2, rub: 2, warm: 2, hips: 2, stretch: 2, bounce: 2, shrug: 2, breathe: 0, look: 0 };          // hands a small habit takes, one when not listed
 const STROLLERS = ['#1e3a5f', '#52525b', '#d6c7a1', '#27272a', '#6b7a5a', '#9f1239'], TROLLEYS = ['#1f2a44', '#5b2333', '#2f4f3a', '#4b4b52', '#1c1c1e', '#7a4b6b'], SACKS = ['#2f4f3a', '#8a7b5c', '#1f2a44', '#7a2e2e', '#5b6770'];
 const STRAIGHT = [0, 1, 0];
 const hex = n => '#' + (n >>> 0).toString(16).padStart(6, '0'), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -22,13 +22,16 @@ export const carriesCane = c => !!c?.carry && !c.carry.w;
 export function createHabits(acts, { seed = 0, skirt = false } = {}) {
   const kept = new Map(), now = new Set(), free = { L: true, R: true }; let cue = 'none', asked = null, waving = false, wave = null, laughed = false, nodded = false, sip = 9 + seed % 17;
   const pick = (want = 'R') => (free[want] ? want : free[want === 'R' ? 'L' : 'R'] ? (want === 'R' ? 'L' : 'R') : null);
+  // Keep easing the arm down after a release, but stop drawing
+  // its prop before another hand or the ground takes over.
+  const release = a => { a.released = a.ending = true; };
   const habits = {
     masked: false, parked: [], drawn: 0, free, get(key) { const a = kept.get(key); return a && !a.ending ? a : null; },
     step(c, dt, clip = null, line = '') {
       now.clear(); const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), sitting = !!c.sit, moving = c.gaitMode > 0; free.L = free.R = true; habits.parked.length = 0; habits.drawn = 0;
       // keeps a gesture up for as long as it is asked for, in the hand it began with
       const keep = (key, name, side, options = {}) => {
-        let a = kept.get(key); if (a && (a.g.name !== name || a.ending)) { a.ending = true; a = null; }
+        let a = kept.get(key); if (a && (a.g.name !== name || a.ending)) { release(a); a = null; }
         if (!a) { const s = side === 'both' || !side ? 'R' : pick(side); if (!s) return null; a = acts.start(name, { key, side: s, ...options }); kept.set(key, a); } else Object.assign(a, options);
         now.add(key); if (side === 'both') free.L = free.R = false; else if (side) free[a.side] = false; return a;
       };
@@ -121,7 +124,7 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
           // Keep one prop between bites, including the last few frames
           // of each loop. A mask leaves it down by the waist.
           const a = keep('snack', 'snack', 'R');
-          if (a) { a.seconds = Infinity; a.t = habits.masked ? 0 : c.snack % a.g.seconds; }
+          if (a) { a.seconds = Infinity; a.t = habits.masked ? 0 : (c.st?.sharedMeal?.foodTime ?? c.snack) % a.g.seconds; }
         }
         // A gesture somebody else asks for by name (npc/street-scenes.js): a.act = { name, hold, two, side, need, arg }. A new object
         // is a new request; `hold` keeps it up until a.act changes, `two` says that it takes both hands.
@@ -192,7 +195,7 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
         if (line && !moving && !wave && !greet && !laugh && (speech ? free[speech.side] : free.L || free.R)) keep('say', 'talk_hand', 'R');
         const g = c.gesture || 'none'; if (g !== cue && g !== 'none' && !moving && !sitting) once(g, HANDS[g] ?? 1); cue = g;
       }
-      for (const [key, a] of kept) if (!now.has(key)) { a.ending = true; kept.delete(key); }
+      for (const [key, a] of kept) if (!now.has(key)) { release(a); kept.delete(key); }
       return habits;
     },
   };

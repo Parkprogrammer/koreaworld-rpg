@@ -51,6 +51,18 @@ Two people may have reasons to return to the same place. Neither owes the other 
 
 ## Replay
 
+**잠깐 들른 이웃이 먼저 떠나면**
+
+혼자 플레이할 때 두 사람이 답을 주고받은 뒤, 뒤늦게 합류한 이웃이 전화를 보러 자리를 뜰 수 있다. 두 사람은 그 대화를 기억한다. 인사만 건넨 이웃과의 약속은 생기지 않는다. 그 뒤 출근길에 세 번 마주쳐도 최근 기록 세 칸 중 한 칸에는 함께 보낸 휴식이 남는다. 다른 날 다시 쉬면서 대화를 끝내면 서로를 친구로 알아볼 수 있다.
+
+다툰 두 사람이 새 직장에서 만나면 일 이야기는 해도 나란히 걷지는 않는다. 같은 집에 살게 돼도 마찬가지다. 사과를 주고받은 뒤에는 함께 걸을 수 있다. 아래 검사는 같은 두 사람이 다시 만날 조건을 만들어 선택을 확인한다. 실제 거리에서 만나는 빈도는 측정하지 않았다.
+
+**When a visitor leaves early**
+
+In solo play, two neighbours remember a conversation they finished even if a newcomer walks away to check a phone. An unanswered greeting makes no promise. After three more chats on the way to work, one of the three existing records can still recall a shared break. A second conversation on a break another day can turn recognition into friendship.
+
+After a quarrel, the two can discuss work without leaving together. A new job or a shared home cannot settle the dispute. Once both people finish making up, they can walk together again. The tests arrange opportunities to meet and check what happens next. They do not estimate how often those opportunities occur.
+
 **하루가 바뀌면**
 
 같은 두 시민을 일주일간 매일 정오에 만나게 한다. 그날의 소식이 없어도 공유 서버의 시간으로 일별 감정을 계산한다. 같은 날에는 같은 조건으로 저장본을 불러와도 감정의 일별 변동분이 달라지지 않는다. 지난 폭우를 새 예보로 간주하지 않으며, 어제 시작한 대화의 답장이 늦게 도착해도 위로가 하루 늘지 않는다. 다음 날 이 시민을 먼저 조회하든 그대로 두든 외로움 집계와 다음 목표는 같다. 기상 소식이 끊기면 어제의 폭우를 이유로 오늘도 우산을 챙기지 않는다.
@@ -70,6 +82,7 @@ In `tests/mind-long-ties.mjs`, two people meet at noon over seven days. Their da
 ```sh
 node tests/shared-history.mjs
 node tests/street-meetings.mjs
+node tests/npc-meal-integration.mjs
 node tests/citizen-drawer.mjs
 node tests/mind-shared-plans.mjs
 node tests/mind-long-ties.mjs
