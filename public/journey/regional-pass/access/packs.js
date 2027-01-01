@@ -62,9 +62,16 @@ function filterRows(data,district,stops) {
   return filtered ?? rows;
 }
 
-// Mail routes use the original single-district request. Other routes may
-// cross boundaries, so match each stop to its own administrative district.
+// Mail uses the districts already checked by the province loader.
+// Only request facilities when opening the stop selector.
 export async function journeyRows(route, signal, load = read) {
+  if (route.round && route.secondDistrict && route.secondDistrict!==route.district) {
+    const region = REGIONS.find(r=>r.districts.some(d=>d.id===route.district));
+    const leg = (id,i)=>districtRows(region,id,{signal,load,stops:route.stops.slice(i,i+3)});
+    const [a,b] = await Promise.all([leg(route.district,0),leg(route.secondDistrict,3)]);
+    signal?.throwIfAborted();
+    return [a,a,a,b,b,b,a];
+  }
   if (route.district) {
     const rows = await routeRows(route, signal);
     return route.stops.map(() => rows);
@@ -72,7 +79,8 @@ export async function journeyRows(route, signal, load = read) {
   signal?.throwIfAborted();
   const index = await load(new URL('./journeys/index.json', import.meta.url), signal);
   signal?.throwIfAborted();
-  const ids = index?.routes?.[route.id];
+  // Expedition stops reuse districts from the source journeys and peak records.
+  const ids = route.summitDistricts ?? index?.routes?.[route.id];
   if (index?.version !== 1 || !index.parts || !Array.isArray(ids) ||
       ids.length !== route.stops.length) throw Error('Unknown journey facilities');
   const pending = new Map(), areas = new Map();
@@ -88,7 +96,14 @@ export async function journeyRows(route, signal, load = read) {
   const results = new Map();
   await Promise.all([...areas].map(async ([id, {region, part, stops}]) => {
     if (part !== undefined && !pending.has(part)) {
-      pending.set(part, load(new URL('./journeys/' + part + '.json', import.meta.url), signal));
+      const url = new URL('./journeys/' + part + '.json', import.meta.url);
+      // Older indexes had no keys. Never reuse unversioned supplements with a keyed index.
+      if (index.keys !== undefined) {
+        const key = typeof index.keys === 'string' && index.keys.slice(part * 6, part * 6 + 6);
+        if (!key || !/^[\w-]{6}$/.test(key)) throw Error('Unknown facility supplement key');
+        url.search = key;
+      }
+      pending.set(part, load(url, signal));
     }
     const [base, extra] = await Promise.all([
       districtRows(region, id, {load, signal, stops}), pending.get(part)

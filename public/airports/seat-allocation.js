@@ -1,5 +1,26 @@
 import {seats} from './cabin.js';
 
+// The three classes have different row widths. Find a row without
+// keeping another index alongside the cabin geometry.
+export function rowStart(row) {
+  let lo=0,hi=seats.length;
+  while(lo<hi){
+    const mid=(lo+hi)>>>1;
+    if(seats[mid].row<row)lo=mid+1;
+    else hi=mid;
+  }
+  return lo;
+}
+
+// Compare the full string so malformed tickets cannot select another seat.
+export function seatByLabel(label) {
+  if(typeof label!=='string'||label.length<2||label.length>3)return;
+  const row=parseInt(label,10)-1;
+  for(let i=rowStart(row);i<seats.length&&seats[i].row===row;i++){
+    if(seats[i].label===label)return seats[i];
+  }
+}
+
 // The kiosk prints a preference. Spread a group boarding the same departure
 // over both sides and 14 rows without locking seats or sending a new packet.
 // Someone offline retains the original layout. Reprinting stays deterministic.
@@ -39,9 +60,5 @@ export function replacementSeat(plan,requested) {
 // Only for a standing passenger at departure. An explicit seat choice wins.
 export function settleTicket(plan,label) {
   if(!plan||plan.mine||!label)return;
-  const requested=seats.find(seat=>seat.label===label);
-  if(!requested)return;
-  plan.refresh();
-  const best=plan.busy(requested)?replacementSeat(plan,requested):requested;
-  if(best&&plan.choose(best))return best;
+  return plan.assignTicket(seatByLabel(label));
 }

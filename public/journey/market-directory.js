@@ -1,4 +1,4 @@
-import { PARKING, RESTROOM, PRODUCE, SEAFOOD, FOOD, STALLS, marketCalendar, projectMarkets, findMarkets } from './market-directory-core.js';
+import { PARKING, RESTROOM, PRODUCE, SEAFOOD, FOOD, STALLS, marketCalendar, projectMarkets, findMarkets, prepareMarketSearch } from './market-directory-core.js';
 
 import { element, button, select, checkbox, openDirectory, navigation, tr } from './directory-controls.js';
 import { calendarGame } from './market-calendar-game.js';
@@ -9,12 +9,16 @@ function showList(dialog, payload, { toXZ, position, mark, travel }, signal, cd)
   const tr = s => lang?.tr(s) || s;
   const en = s => lang?.en?.(s) || s;
   const display = s => lang?.on ? en(s) : s;
-  const rows = projectMarkets(payload, toXZ, position.x, position.z, en);
+  const rows = projectMarkets(payload, toXZ, position.x, position.z, lang?.en ? en : undefined);
   let calendar = marketCalendar();
   const filters = element('form', dialog, null, 'md-filters');
   filters.onsubmit = e => e.preventDefault();
   const query = element('input', filters, null, 'md-search');
   query.type = 'search';
+  query.onfocus = () => {
+    query.onfocus = null;
+    if (lang?.en) prepareMarketSearch(rows, signal);
+  };
   query.placeholder = tr('시장명 또는 읍면');
   query.setAttribute('aria-label', query.placeholder);
   const provinces = [...new Set(rows.map(r => r.province))].sort();
@@ -66,6 +70,23 @@ function showList(dialog, payload, { toXZ, position, mark, travel }, signal, cd)
       // Several towns have identically named markets. Include the district in the accessible name.
       const title = name + ' ' + (lang?.on ? row.enPlace : row.place);
       game?.action(item, row, title, calendar);
+      if (row.flags & PRODUCE) {
+        const orchard = button(item, tr('과수원 출하 연습'), async () => {
+          const active = () => dialog.open && !signal.aborted && list.contains(orchard);
+          if (!active() || orchard.disabled) return;
+          orchard.disabled = true;
+          try {
+            const { openOrchard } = await import('./orchard/index.js');
+            if (active()) openOrchard({ row, title, signal, parent:dialog });
+          } catch {
+            if (active()) orchard.textContent = tr('과수원 다시 열기');
+          } finally {
+            orchard.disabled = false;
+          }
+        });
+        orchard.className = 'md-switch';
+        orchard.setAttribute('aria-label', tr('과수원 출하 연습') + ' / ' + title);
+      }
       navigation(dialog, item, row, title, { mark, travel });
     }
   }

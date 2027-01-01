@@ -2,7 +2,7 @@
 // 교량 야간 경관 라인 조명(1 call, 주간 숨김) + 수면 교량 조명 반사 띠,노을 윤슬 강화(셰이더, 0 call)
 // [SENTINEL-10] public/data/han-river.json 지형 접합 프로파일 스윕, [Push8] 27개 교량 고유 공학 구조(주탑,아치,트러스,복층,분수,차선)
 import * as THREE from './three-ns.js';
-import { bridgeSurfaceAt, setHanBridgePacked, HAN_RIVER_URL } from './han-geo.js';
+import { setHanBridgePacked, HAN_RIVER_URL } from './han-geo.js';
 
 // 스파인,교량 27개 원천 좌표,지형 접합 packed 프로파일은 public/data/han-river.json (scripts/build-han-bridges.mjs 생성,
 // 원천은 노드 전용 src/han-bridges-src.js), main.js가 매니페스트와 병렬로 받아 setHanRiverData()로 주입
@@ -26,7 +26,24 @@ export function setHanRiverData(d) {
 // How far (m) the river mesh runs on under the land at one spine station, left (0) or right (1) bank. The shader fades the last 15 m of 80.
 // Behind the National Assembly (left bank, stations 17 and 18) dry ground lies lower than the river's one flat level and would flood.
 export const shoreReach = (i, side) => !side && (i === 17 || i === 18) ? 0 : 80;
-export const H = { shoreReach, get HAN_BRIDGES() { return HAN_BRIDGES; }, get HAN_RIVER_SPINE() { return HAN_RIVER_SPINE; },
+// Extra south bank between sections 29 and 30. The terrain sets the
+// visible shore. Keep the river fade inland even at low graphics settings.
+const SEORAE_REACH = [[765, 6683], [1020, 6688], [1170, 6604], [1365, 6404]];
+
+// The extra reach belongs to the sheltered side channel. The swim
+// system checks depth against the terrain and ignores walkers on decks.
+export function inSeorae(x, z) {
+  if (x < 742 || x > 1360 || z < 6310 || z > 6652 || z <= 6870 - .49 * x) return false;
+  // The west end of the box lies fully inside the original mesh or
+  // north of the first two points. Follow the tapered southeast shore.
+  for (let i = 2; i < SEORAE_REACH.length; i++) {
+    const [a, b] = SEORAE_REACH[i - 1], [c, d] = SEORAE_REACH[i];
+    if (x <= c) return z <= b + (d - b) * (x - a) / (c - a);
+  }
+  return false;
+}
+
+export const H = { shoreReach, SEORAE_REACH, inSeorae, get HAN_BRIDGES() { return HAN_BRIDGES; }, get HAN_RIVER_SPINE() { return HAN_RIVER_SPINE; },
   get railSpans() { return railSpans; }, get hangang() { return hangang; }, get _hanWater() { return _hanWater; } };
 
 // 반포 달빛무지개분수 가동: 3월 15일 ~ 10월 31일, 12:00, 19:30, 20:00, 20:30, 21:00부터 20분씩 (6 ~ 9월은 21:30 추가), 비나 눈이 오면 쉰다
@@ -40,10 +57,7 @@ export function fountainOn(now, hour, wet) {
   return 0;
 }
 
-export function deckHeightAt(x, z, curY = Infinity, maxStep = 2.8) {
-  return bridgeSurfaceAt(x,z,1,curY+maxStep) ?? -Infinity;
-
-}
+export { deckHeightAt } from './han-geo.js';
 
 // [JS-DIET 호환] main.js가 world-static.json의 교량 이름을 넘기지만, Push8 구현은 HAN_BRIDGES 이름을 직접 사용하므로 무시한다.
 export function setHanBridgeNames() {}

@@ -19,7 +19,7 @@ const element = () => ({
     return this.children.filter(row => 'aria-pressed' in row);
   },
 });
-const D = globalThis.document = { baseURI: new URL('../public/', import.meta.url).href, defaultView: globalThis, createElement: element, body: element(), head: element(), getElementById: () => null, addEventListener() {}, removeEventListener() {} };
+const D = globalThis.document = { baseURI: new URL('../public/', import.meta.url).href, defaultView: globalThis, createElement: element, body: element(), head: element(), getElementById: () => null, querySelector: () => null, addEventListener() {}, removeEventListener() {} };
 Object.assign(globalThis, { window: globalThis, innerWidth: 360, innerHeight: 480, location: { search: '' }, addEventListener() {}, dispatchEvent() {}, fetch: async url => new Response(fs.readFileSync(url)), requestAnimationFrame() {}, cancelAnimationFrame() {} });
 globalThis.__game = { hour: 14, weekday: 3 };
 const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url)));
@@ -28,7 +28,7 @@ const toasts = [], wallet = { stats: () => ({ won: 1e5 }), addWon() {} };
 let gu = '마포구';
 let worker = null;
 let wxNow = { mode: 'clear' };
-const openPanel = (sido = null, keys = new Set(), scene = new THREE.Scene(), {root, coll} = {}) => createCityInteract({ THREE, st, keys, coll, camera: new THREE.PerspectiveCamera(), scene, velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [], regional: !!sido }), streamer: { root, nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
+const openPanel = (sido = null, keys = new Set(), scene = new THREE.Scene(), {root, coll, camera = new THREE.PerspectiveCamera()} = {}) => createCityInteract({ THREE, st, keys, coll, camera, scene, toXZ: () => [1e5, 1e5], velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [], regional: !!sido }), streamer: { root, nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
 const keys = new Set(), scene0 = new THREE.Scene(), ci = await openPanel(null, keys, scene0);
 const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
 // A paid row selects an item. Only the footer button commits the purchase.
@@ -326,7 +326,9 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   globalThis.localStorage = { getItem: k => store.get(k), setItem: (k,v) => store.set(k,v) };
   globalThis.ResizeObserver = class { observe() {} };
   globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
-  globalThis.setTimeout = f => queueMicrotask(f);
+  // With no rendered frames the doorway timer passes true to complete the walk.
+  const fastTimer = (f, ms, ...args) => queueMicrotask(() => f(...args));
+  globalThis.setTimeout = fastTimer;
   Date.now = () => Date.UTC(2026,11,16,5);
   const c = { kind: 'shop', sk: 'food', name: '와플샵', x: 0, z: 0, cat: 0, icon: '🍚' };
   // Entering waits for modules and a fade. A later possession or warp takes precedence.
@@ -339,7 +341,75 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     assert.ok(!ci.inside && st.pos.x === (swap ? 0 : 45), swap ? 'stale shop after possession' : 'stale shop after warp');
     st.pos.x = 0; worker = priorWorker;
   }
+  // A sudden step cancels the approach even within the shop's seven-metre entry range.
+  const interrupted = ci.run(c);
+  st.pos.x = 3; st.seat(1 / 60);
+  await interrupted;
+  assert.ok(!ci.inside && st.pos.x === 3, 'stale shop after interrupted approach');
+  st.pos.x = 0;
+  // Same entrance on the pavement, two different views through the glass.
+  {
+    const camera = new THREE.PerspectiveCamera(), scene = new THREE.Scene();
+    const shop = await openPanel(null, new Set(), scene, { camera });
+    const G = globalThis.__game;
+    G.renderer = { isWebGLRenderer: true, clearDepth() {}, render() {} };
+    for (const floorY of [4.2, undefined]) {
+      const level = floorY ?? 0;
+      await shop.run({ ...c, floorY });
+      assert.ok(shop.inside);
+      st.seat(1 / 60);
+      assert.equal(st.pos.y, level);
+      camera.position.copy(st.pos); camera.position.y += 1.6;
+      const here = camera.position.clone();
+      st.window(true);
+      assert.equal(camera.position.y, level + 1.6);
+      scene.userData.outlook.toRoom();
+      assert.ok(camera.position.equals(here));
+      shop.exitRoom();
+      assert.equal(st.pos.y, 0);
+      assert.equal(scene.userData.outlook, null);
+    }
+    delete G.renderer;
+  }
   const { recentSpend } = await import('../public/lib/spend-log.js');
+  // Approach a real chair with A still down (the phone stick sets the
+  // same key). A second E before the next offer must not stand us up.
+  {
+    await ci.run(c);
+    const tick = () => { st.seat(1 / 30); ci.update(1 / 30); };
+    for (let i = 0; i < 30; ++i) tick();
+    keys.add('KeyA');
+    for (let i = 0; i < 75 && ci.current?.kind !== 'seat'; ++i) tick();
+    const chair = ci.current;
+    assert.equal(chair?.kind, 'seat');
+    ci.use();
+    st.seat(1 / 30);
+    assert.equal(st.seat.netPose()?.sit, chair.seatHeight, 'carried movement keeps the chair');
+    ci.use();
+    assert.ok(st.seat.netPose(), 'retry before the first seated scan');
+    for (let i = 0; i < 7; ++i) tick();
+    assert.equal(ci.current?.label, J.t.seatOrder);
+    ci.use();
+    assert.ok(ci.open, 'the next offer opens the menu');
+    ci.close(); ci.update(.2);
+    keys.clear(); st.seat(1 / 30);
+    assert.ok(st.seat.netPose(), 'releasing the stick keeps the chair');
+    keys.add('KeyA'); st.seat(1 / 30);
+    assert.equal(st.seat.netPose(), null, 'pressing the same direction again stands up');
+    assert.equal(ci.current, null, 'no stale ordering prompt after standing');
+    ci.run(chair); st.seat(1 / 30);
+    assert.ok(st.seat.netPose());
+    keys.add('ArrowUp'); st.seat(1 / 30);
+    assert.equal(st.seat.netPose(), null, 'another direction works while A is still held');
+    keys.clear();
+    ci.run(chair); tick();
+    const original = worker;
+    worker = { life: { n: { uuid: 'next-visitor', age: 30 } } };
+    ci.use();
+    assert.ok(!ci.open && !st.seat.netPose(), 'a different visitor cannot open the prior order');
+    worker = original;
+    ci.exitRoom();
+  }
   for (const counter of [false, true]) {
     await ci.run(c);
     assert.ok(ci.inside);
@@ -371,15 +441,38 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   const [sx, sz, yaw, seatHeight] = room.seats.filter(([x]) => x < room.door[0] - .5).sort((a,b) => b[1]-a[1])[0];
   room.dispose();
   const G = globalThis.__game;
+  const signals = [];
+  G.nationsim = { observe: (...args) => signals.push(args) };
   let savedSeat, serve;
   G.life = { state: {}, save() { savedSeat = JSON.stringify(this.state); } };
   worker = { life: { n: { uuid: 'visitor', age: 28 } }, ready: true, pool: () => [{ uuid: 'counter', age: 28 }] };
+  // A visit can still be cancelled while the renderer prepares the room.
+  {
+    const walk = worker.life.lastWalk = { id: 'peer' };
+    const peer = { uuid: walk.id, age: 33, displayName: '동행' };
+    worker.takeCompanion = (shop, preview, admission) => {
+      if (walk.entered || shop !== c) return;
+      if (!preview && admission?.walk === walk) walk.entered = true;
+      return peer;
+    };
+    let compiles = 0;
+    G.renderer = { isWebGLRenderer: true, compile() { if (++compiles === 1) ci.beforeBody(); } };
+    await ci.run(c);
+    assert.ok(compiles && !ci.inside && !worker.guestOnly);
+    assert.ok(!walk.entered, 'a cancelled visit must leave the walk available');
+    delete G.renderer;
+    await ci.run(c);
+    assert.ok(ci.inside && walk.entered && ci.people().list.some(r => r[3] === 'company'));
+    ci.exitRoom();
+    delete worker.takeCompanion;
+    delete worker.life.lastWalk;
+  }
   for (const receive of [false, true]) {
     await ci.run(cafe);
     const [ox, y, oz] = ci.people().o;
     ci.run({ kind: 'seat', x: ox + sx, z: oz + sz, yaw, y, seatHeight });
     await ci.run({ ...cafe, inRoom: true });
-    globalThis.setTimeout = (f, ms) => ms === 1500 ? (serve = f) : queueMicrotask(f);
+    globalThis.setTimeout = (f, ms, ...args) => ms === 1500 ? (serve = () => f(...args)) : fastTimer(f, ms, ...args);
     await pay(all('ci-row')[0]);
     assert.deepEqual(paid.splice(0), [-3500]); assert.equal(savedSeat, undefined);
     if (!receive) { keys.add('KeyW'); st.seat(1 / 60); keys.clear(); }
@@ -399,7 +492,7 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   assert.equal(toasts.at(-1), J.t.oldSeatLeft);
   ci.exitRoom();
   // 후불 식당에서 받았으면 나갈 때 기억한다. 다시 들어가 먼저 스친 옆자리 문구에 묶이지 않아야 한다.
-  globalThis.setTimeout = f => queueMicrotask(f);
+  globalThis.setTimeout = fastTimer;
   await ci.run(c);
   const [ox, y, oz] = ci.people().o;
   ci.run({ kind: 'seat', x: ox - 3.25, z: oz + 4.1, yaw: Math.PI, y, seatHeight: .47 });
@@ -416,11 +509,13 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   wallet.stats = () => ({ won: 500 });
   assert.equal(await ci.beforeBody(), false); wallet.stats = priorStats;
   assert.deepEqual([paid, receipts, recentSpend()], [[], [], oldSpends]);
+  assert.deepEqual(signals, [], 'a coffee, an unpaid tab and a failed debit are not paid meals');
   assert.equal(JSON.parse(savedSeat).dining.length, 1);
   const a = ci.beforeBody(), b = ci.beforeBody();
   ci.exitRoom(); assert.deepEqual(await Promise.all([a, b, ci.beforeBody()]), [true, true, true]);
   assert.deepEqual(receipts.splice(0), [['food', ['생크림 와플'], c.name]]);
   assert.equal(recentSpend().length, oldSpends.length + 1);
+  assert.deepEqual(signals.splice(0), [['meal']], 'counter, exit and body switch share one receipt');
   assert.equal(ci.current, null, 'cannot re-open an indoor order just after stepping outside');
   assert.deepEqual(paid.splice(0), [-3800]);
   G.life.state = JSON.parse(savedSeat);
@@ -479,6 +574,7 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   await new Promise(r => setImmediate(r));
   assert.equal(toasts.at(-1),J.t.tabSkipped);
   assert.deepEqual([paid,receipts],[[],[]], 'no meal receipt for an unserved order');
+  assert.deepEqual(signals, []);
 
   await ci.run(c);
   ci.run({kind:'seat',x:ox-3.25,z:oz+4.1,yaw:Math.PI,y,seatHeight:.47});
@@ -490,6 +586,7 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   await ci.beforeBody();
   assert.deepEqual(paid.splice(0),[-3200]);
   assert.deepEqual(receipts.splice(0),[['food',['사과잼 와플'],c.name]]);
+  assert.deepEqual(signals.splice(0), [['meal']]);
   assert.equal(JSON.parse(savedSeat).dining[0][4],'사과잼 와플');
   G.life.state.dining[0][4] = '동지 팥죽';
   await ci.run(c);
@@ -521,8 +618,10 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     await ci.beforeBody();
     assert.deepEqual(paid.splice(0),back ? [] : [-23000]);
     assert.deepEqual(receipts.splice(0),back ? [] : [['food',['양념게장 정식'],restaurant.name]]);
+    assert.deepEqual(signals.splice(0), back ? [] : [['meal']]);
     assert.equal(JSON.parse(savedSeat).dining[0][4],'양념게장 정식');
   }
+  delete G.nationsim;
   delete G.life;
   assert.deepEqual(view(), before, 'exit restores the street camera, heading and coordinates');
   Date.now = saved.now; globalThis.setTimeout = saved.timer; D.createElement = saved.create;
@@ -764,6 +863,78 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   assert.ok(!(await rowsAt('OO편의점', y)).includes('일회용 우산'), '맑은 날');
   wxNow = { mode: 'rain' }; assert.ok((await rowsAt('OO편의점', y)).includes('일회용 우산'), '비');
   wxNow = { mode: 'snow' }; assert.ok((await rowsAt('OO편의점', y)).includes('일회용 우산'), '눈');
+  const { manifest, life } = __game, previous = wallet.addWon, npc = worker, paid = [];
+  try {
+    st.seat?.(.02); // finish returning to the street from the previous room
+    assert.equal(st.seat,null);
+    __game.manifest = {worldId:'rain-walk'};
+    __game.life = { state:{}, save(){} };
+    const row = () => all('ci-row').find(r => r.children[0].textContent === '일회용 우산');
+    wallet.addWon = () => false;
+    await pay(row());
+    ci.update(.02);
+    assert.equal(st.rainHands,null,'declined card');
+    await rowsAt('OO편의점', y);
+    wallet.addWon = n => paid.push(n);
+    __game.manifest.worldId = 'other';
+    await pay(row());
+    assert.deepEqual([paid,__game.life.state],[[],{}],'order was opened in a different world');
+    __game.manifest.worldId = 'rain-walk';
+    await rowsAt('OO편의점', y);
+    const crossing = pay(row());
+    __game.manifest.worldId = 'other';
+    await crossing;
+    assert.deepEqual([paid,__game.life.state],[[],{}],'world changed while paying');
+    __game.manifest.worldId = 'rain-walk';
+    await rowsAt('OO편의점', y);
+    const pending = pay(row());
+    __game.life.state = { xp:7 };
+    await pending;
+    assert.deepEqual([paid,__game.life.state],[[],{xp:7}],'active save replaced while paying');
+    __game.life.state = {};
+    worker = {life:{n:{uuid:'buyer'}}};
+    await rowsAt('OO편의점', y);
+    const switched = pay(row());
+    worker.life.n = {uuid:'someone-else'};
+    await switched;
+    assert.deepEqual([paid,__game.life.state],[[],{}],'body changed while paying');
+    worker = npc;
+    wxNow = { mode:'rain' };
+    const {createLife} = await import('../public/life/life.js');
+    const interval = globalThis.setInterval, companion = {underSharedUmbrella:true};
+    let step;
+    try {
+      globalThis.setInterval = (fn, ms) => { if (ms === 1000) step = fn; };
+      __game.life = await createLife({G:{st, npc:companion, ensureWeather:async () => wxNow}});
+    } finally { globalThis.setInterval = interval; }
+    step();
+    const {ml} = __game.life.state;
+    assert.equal(ml.rain,undefined, 'stays dry with a companion before buying anything');
+    companion.underSharedUmbrella = false;
+    step();
+    assert.ok(ml.rain > Date.now(), 'caught out in the rain');
+    const until = ml.rain = Date.now() + 15000;
+    await rowsAt('OO편의점', y);
+    await pay(row());
+    ci.update(.02);
+    assert.deepEqual(paid,[-5000]);
+    assert.equal(st.rainHands?.[0].do,'umbrella');
+    const again = await openPanel();
+    again.update(.02);
+    assert.equal(st.rainHands?.length,1);
+    assert.equal(st.rainHands[0].need,'umbrella');
+    step();
+    assert.equal(ml.rain, until, 'the umbrella stops new rain without drying wet clothes immediately');
+    delete ml.rain;
+    step();
+    assert.equal(ml.rain, undefined, 'stays dry while walking under the umbrella');
+    wxNow = { mode:'clear' };
+    again.update(.02);
+    assert.equal(st.rainHands,null);
+    assert.deepEqual(paid,[-5000]);
+  } finally {
+    __game.manifest=manifest; __game.life=life; wallet.addWon=previous; worker=npc; ci.close();
+  }
   wxNow = { mode: 'clear' };
 }
 // 체감 33도 이상이면 행정복지센터에 무더위쉼터 줄, -12도 이하면 한파쉼터 줄, 보통 날은 없음

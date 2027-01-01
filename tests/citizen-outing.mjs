@@ -1,6 +1,7 @@
 import { checkWaterway } from './helpers/citizen-waterway.mjs';
 import { syncDay } from '../public/npc/daily-life.js';
 import { autoContacts } from '../public/npc/npc-ui.js';
+import { SocialEngine } from '../public/npc/core.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { canWelcome, citizenMemory, MAX_PEOPLE } from '../public/npc/citizen-memory.js';
@@ -102,6 +103,58 @@ for (const n of locals) {
   journal = citizenMemory(JSON.parse(JSON.stringify(journal.snapshot())));
   assert.equal(journal.apply(seen),null);
   assert.equal(canWelcome(current(),96100),false);
+}
+// Use a server visitor with just a home anchor. Visiting Seoul Station
+// Square should unlock Namdaemun in the drawer but never in another world.
+{
+  const npc = {uuid:'nsim:44:1',sim:{nsim:true},anchors:{home:{lat:37.55,lon:126.98}}};
+  const r = destinations(npc,pins), stop = r.first, id = npc.uuid;
+  assert.equal(stop.label,'서울역 광장');
+  const trip = {type:'outing',action:'arrive',kind:'first',origin:stop.key,pin:stop.key,place:stop.label,id,at:100};
+  let writes = 0;
+  const home = citizenMemory(null,()=>writes++), journal = home.forCitizen(npc);
+  assert.equal(home.forCitizen(guides[0]),home);
+  assert.equal(journal.apply(trip).first,true);
+  assert.equal(writes,1);
+  const social = new SocialEngine({journal:home});
+  assert.ok(social.injectTopic(npc,'동네 산책',{now:101}));
+  assert.ok(journal.heard(id,102));
+  assert.equal(social.knownTopic(id,102),'동네 산책');
+  assert.equal(social.topicAt(102),'동네 산책');
+  const local = guides[0].uuid, other = guides[1].uuid;
+  assert.equal(journal.apply({type:'share',id,to:local,name:'Kim',text:'동네 산책',at:102}), null);
+  for (const [a,b] of [[id,local],[other,id],[other,local]]) {
+    const key = [a,b].sort().join('|');
+    social.edges.set(key,{a,b});
+    social._cd.set(key,100);
+    social.feed.push({speakerUuid:a,listenerUuid:b});
+  }
+  assert.equal(home.active(102),null);
+  const history = () => home.forCitizen({...npc}).recall(id)?.outing;
+  const greeting = outingTurn(ui.gr,true,r,history(),ui.rd.sAsk);
+  assert.match(greeting.line,/남대문시장/);
+  assert.equal(journal.apply({...trip,...greeting}).next,'first');
+  assert.equal(journal.apply({...trip,action:'street'}).next,'street');
+  assert.equal(selectedStop(r,history()),r.street);
+  assert.equal(writes,1);
+  const saved = home.snapshot();
+  assert.deepEqual(saved,{version:1,people:[],arrivals:[stop.key]});
+  social.leaveCommunity();
+  assert.equal(social.knownTopic(id,102),undefined);
+  assert.equal(social.topicAt(102),null);
+  assert.deepEqual([...social.edges.values()],[{a:other,b:local}]);
+  assert.equal(social._cd.size,1);
+  assert.deepEqual(social.feed,[{speakerUuid:other,listenerUuid:local}]);
+  assert.equal(history(),undefined);
+  assert.equal(selectedStop(r,history()),stop);
+  assert.equal(home.forCitizen(npc).apply(trip).first,false);
+  assert.equal(journal.apply({...trip,origin:r.street.key}).first,false,'stale visit cannot claim a new pin');
+  const loaded = citizenMemory({...saved,people:journal.snapshot().people});
+  assert.equal(loaded.recall(id),undefined,'ignore unscoped rows left in an old save');
+  assert.equal(loaded.forCitizen(npc).apply(trip).first,false);
+  assert.equal(loaded.apply({...trip,id:guides[0].uuid}).first,false);
+  assert.equal(loaded.recall(guides[0].uuid).outing.visited,stop.label);
+  assert.equal(citizenMemory().forCitizen(npc).apply(trip).first,true,'a different body has its own stamps');
 }
 const id = guides[0].uuid, origin = route.first.key, place = route.first.label;
 const arrival = {type:'outing',id,at:100,action:'arrive',kind:'first',origin,place};
@@ -319,6 +372,62 @@ for (const here of [true,false]) {
   j.apply({...base,...finish});
   assert.ok(reverseWalk(route,history(),false));
   assert.deepEqual(j.snapshot().arrivals,[origin]);
+}
+
+// A second friend may know the same stop. A finished introduction must
+// leave the reverse walk and the next day's favorite available.
+for (const name of ['황희건','최순덕']) {
+  const n = [...named.values()].find(a=>a.displayName===name), r = destinations(n);
+  const j = citizenMemory(), event = {type:'outing',id:n.uuid,origin:r.first.key,at:200,
+    kind:'street',pin:r.street.key,place:r.street.label};
+  assert.ok(j.apply({...event,action:'arrive'}));
+  assert.ok(j.apply({...event,action:'prefer'}));
+  const first = friendWalk(n,j,get,true), id = first.friend.uuid;
+  const visit = {...event,...askFriend(first.request,first)};
+  assert.ok(j.apply({...visit,id}));
+  const peer = [...named.values()].find(a=>a.uuid !== id &&
+    n.rel.some(([u,k])=>u===a.uuid && k==='f') && a.rel?.some(([u,k])=>u===n.uuid && k==='f') &&
+    destinations(a).first?.key===r.first.key);
+  // The second friend knows the same place. Preserve the first referral
+  // both on the way and after arrival, until the player has answered.
+  const second = { ...visit, id:peer.uuid };
+  const pending = visitJournal => {
+    assert.equal(friendWalk(n,visitJournal,get,true),undefined);
+    assert.equal(friendWalk(peer,visitJournal,get),undefined);
+    const before = JSON.stringify(visitJournal.snapshot());
+    assert.equal(visitJournal.apply(second),null);
+    assert.equal(JSON.stringify(visitJournal.snapshot()),before);
+  };
+  pending(j); pending(reload(j));
+  const lost = structuredClone(j.snapshot());
+  lost.people = lost.people.filter(p=>p.id!==id);
+  const next = citizenMemory(lost);
+  assert.equal(friendWalk(peer,next,get).sender.uuid,n.uuid);
+  assert.ok(next.apply(second),'an evicted contact cannot block another introduction');
+  assert.ok(j.apply({...event,id,action:'arrive',kind:'detour',place:first.end.label,pin:first.end.key}));
+  pending(j); pending(reload(j));
+  const story = walkStory(first.friend,j,get);
+  assert.equal(walkStory(n,reload(j),get).ref,story.ref);
+  assert.ok(j.apply({...event,...askFriend(story.request,story)}));
+
+  const saved = reload(j), o = saved.recall(n.uuid).outing;
+
+  assert.equal(friendWalk(n,saved,get,true),undefined);
+  assert.equal(friendWalk(peer,saved,get),undefined);
+  assert.equal(saved.apply({...visit,id:peer.uuid}),null,'ignore the earlier button');
+  assert.equal(saved.recall(n.uuid).outing.sent,undefined);
+  const again = {...event,action:'retrace',at:event.at+86400000,ref:o.at};
+  assert.ok(saved.apply(again));
+
+  // Older saves can have a pending introduction for an already shared pin.
+  const legacy = structuredClone(j.snapshot());
+  const past = legacy.people.find(p=>p.id===id).outing;
+  legacy.people.find(p=>p.id===n.uuid).outing.sent = past.detour.ref;
+  const repaired = citizenMemory(legacy), route = repaired.recall(n.uuid).outing;
+  assert.equal(route.sent,undefined);
+  assert.ok(reverseStart(r,route));
+  assert.ok(repaired.apply(again));
+  assert.deepEqual(repaired.snapshot().arrivals,legacy.arrivals);
 }
 
 // Two DDP guides know the same neighbor. Only the introducer hears back.

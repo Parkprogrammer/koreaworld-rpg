@@ -196,8 +196,8 @@ export async function createRegional({ THREE, scene, signal, assetUrl }, rides, 
       const { x: a, z: b, r: reach } = r.gate, name = tr(r.name), s = now(r.kind);
       let label = s.shut ? tr('{r} 권능으로 한 번 돌리기', { r: name }) :
         s.on ? tr('{r} {n}초 뒤 탑승', { r: name, n: ceil(s.left / 5) * 5 }) : tr('{r} 타기', { r: name });
-      if (!s.shut && !s.on && !ticket.has()) label += ' (' + tr('종합이용권 {n}원', { n: ticket.price().toLocaleString() }) + ')';
-      out.push({ kind: 'ride', x: a, z: b, d: hypot(x-a, z-b) / 4, r: reach, icon: r.icon || '🎢', name, label, run: () => board(r) });
+      if (!s.on && !ticket.has()) label += ' (' + tr('종합이용권 {n}원', { n: ticket.price().toLocaleString() }) + ')';
+      out.push({ kind: 'ride', x: a, z: b, d: hypot(x-a, z-b) / 4, r: reach, icon: r.icon || '🎢', name, label, run: ticket.offer(() => board(r)) });
     }
   }
   // The camera may be outside the park. Do not import the mixer or fetch audio until audible.
@@ -225,7 +225,7 @@ export async function createRegional({ THREE, scene, signal, assetUrl }, rides, 
   }
   scene.add(mesh);
   return {
-    mesh, gates, player, now, pose, seat, near,
+    mesh, gates, player, now, pose, seat, near, ticket, sites,
     update(dt, pos, tod, close) {
       if (disposed || signal?.aborted || !close) { if (active) stop(); return; }
       if (!active || (survey -= dt) <= 0) { refresh(); survey = .55; }

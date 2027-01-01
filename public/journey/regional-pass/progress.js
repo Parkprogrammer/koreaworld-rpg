@@ -1,11 +1,17 @@
 import { releasePin, setPin } from '../map-pins.js';
 
 export const reach = 120;
-export function createPass({ saved, save, map, toXZ, toast, english }) {
-  // Large catalogues have independent stamp budgets. Preserve legacy route IDs.
+// Ferry spawn radius, in metres.
+export function atLanding(p,x,z) {
+  return !!p && (x-p[0])**2 + (z-p[1])**2 <= 20*20;
+}
+
+export function createPass({ saved, save, map, toXZ, toast, english }, onComplete) {
+  // Keep the last 500 stamps per catalogue.
   const read = ids => Array.isArray(ids)
     ? ids.filter(id => typeof id === 'string').slice(-500) : [];
-  const done = new Set([...read(saved.passStamps),...read(saved.passOutings)]);
+  const done = new Set(saved.passStamps || saved.passOutings
+    ? [...read(saved.passStamps),...read(saved.passOutings)] : undefined);
   function stamp(category,id) {
     if (done.has(id)) return;
     const key = category==='outings' ? 'passOutings' : 'passStamps';
@@ -19,8 +25,7 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
   const label = stop => stop[english() ? 1 : 0];
   function release() {
     if (savedPin) {
-      // A shallow copy can still display our old marker, but never
-      // transfer a previous destination that belonged to the old map.
+      // Copied maps inherit only the marker.
       const m = map();
       if (m && m !== savedPin.map && m.dest === savedPin.marker) m.dest = null;
       releasePin(savedPin);
@@ -30,13 +35,11 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
   function syncPin(m,force = false) {
     if (!m) return;
     if (!force) {
-      // A stable map needs no allocation, reprojection or label lookup.
-      // Respect a manual dismissal of a marker we already displayed.
+      // Respect manual dismissal on the same map.
       if (savedPin?.map === m && savedPin.marker === marker) return;
       if (!savedPin && m.dest) return;
     }
     savedPin = setPin(m,savedPin,marker,force);
-    // A covered marker can have been updated in place by setPin.
     if (savedPin) marker = savedPin.marker;
   }
   function point(force = false) {
@@ -48,7 +51,8 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
   function target(category, route, index) {
     const stop = route.stops[index];
     const [x,z] = toXZ(stop[2],stop[3]);
-    active = { category, route, index, stop, x, z };
+    const p = category === 'ferry' && route.landings?.[index];
+    active = { category, route, index, stop, x, z, landing: p ? toXZ(p[0],p[1]) : undefined };
     saved.passTrip = { category, id:route.id, index };
   }
   let disposed = false;
@@ -73,11 +77,17 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
   function step(x,z) {
     if (!active) return false;
     const dx = x-active.x, dz = z-active.z;
-    if (!(dx*dx + dz*dz <= reach*reach)) {
+    if (!(dx*dx + dz*dz <= reach*reach || atLanding(active.landing,x,z))) {
       syncPin(map());
       return false;
     }
     const {category,route,index,stop:here} = active;
+    // Save the stage with the next pin, even on an early exit.
+    if ((category === 'bus' || category === 'trails') && route.awards?.has(index)) {
+      const stage = route.awards.get(index);
+      stamp(category,stage);
+      onComplete?.(category,stage);
+    }
     const en = english(), cargo = category === 'delivery' || category === 'relay';
     if (index+1 === route.stops.length) {
       if (category==='relay') {
@@ -86,6 +96,7 @@ export function createPass({ saved, save, map, toXZ, toast, english }) {
       } else {
         stamp(category,route.id);
       }
+      onComplete?.(category,route.id);
       stop();
       const end = cargo ? (en?'Delivered':'배송 완료') : (en?'Completed':'완주');
       toast?.(end + '  ' + (en?route.en:route.name));

@@ -4,13 +4,61 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { setCheonggyeData, buildCgcMeshes, cgcFloorAt, cgcUnder, dryTrees } from '../src/cheonggyecheon.js';
 import { TILED } from '../scripts/lib/cheonggye-places.mjs';
-import { solids, plants, piers, barriers, ART, REACH, PIERS, at, PIECE, CAP, RANGE, NEAR, riffleAt, outOfSight, trackMesh } from '../public/props-ext/cheonggye-stream.js';
+import { solids, plants, plantView, piers, barriers, ART, REACH, PIERS, at, PIECE, CAP, RANGE, NEAR, riffleAt, outOfSight, trackMesh, layTrack } from '../public/props-ext/cheonggye-stream.js';
 
 const D = JSON.parse(fs.readFileSync(new URL('../public/data/cheonggyecheon.json', import.meta.url)));
 setCheonggyeData(D);
 const root = new THREE.Group(); await buildCgcMeshes(root, new THREE.MeshBasicMaterial());
 const C = root.children[0].userData.cgc; C.street = JSON.parse(fs.readFileSync(new URL('../public/data/cheonggye-track.json', import.meta.url)));
 const end = (D.s.length - 2) * D.step, last = Math.floor(end / PIECE);
+
+// Sweep the banks in portrait. Even at full sway every omitted clump must miss the view.
+{
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 390 / 664, .1, 500);
+  const gl = { isWebGLRenderer: true }, frustum = new THREE.Frustum(), vp = new THREE.Matrix4();
+  const s = 59 * PIECE, candidates = [];
+  for (let k = Math.floor((s - RANGE) / PIECE); k <= Math.floor((s + RANGE) / PIECE); k++) {
+    const d = Math.abs((k + .5) * PIECE - s);
+    for (const p of plants(C, k)) if (d < RANGE / 2 || p[8] < .6) candidates.push([p[8] * (.35 + d / RANGE), p]);
+  }
+  const rows = candidates.sort((a, b) => a[0] - b[0]).slice(0, CAP).map(pair => pair[1]);
+  const mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial(), rows.length);
+  const obj = new THREE.Object3D(), box = new THREE.Box3(), current = new THREE.Matrix4();
+  rows.forEach(([x, y, z, t, w, h, card, shade], i) => {
+    obj.position.set(x, y, z); obj.rotation.y = t; obj.scale.set(w, h, w); obj.updateMatrix();
+    mesh.setMatrixAt(i, obj.matrix); mesh.setColorAt(i, new THREE.Color(card / 8, shade, 0));
+  });
+  scene.add(mesh);
+  const view = plantView(scene, mesh), saved = globalThis.__game, P = at(C, s);
+  globalThis.__game = { camera };
+  camera.position.set(P.x, P.y + 1.7, P.z);
+  const A = mesh.instanceMatrix, colors = mesh.instanceColor;
+  let drawn = 0;
+  for (let i = 0; i < 24; i++) {
+    camera.rotation.y = i * Math.PI / 12; camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    scene.onBeforeRender(gl, scene, camera);
+    for (const attr of Object.values(mesh.geometry.attributes)) if (attr.isInstancedBufferAttribute) attr.onUploadCallback();
+    mesh.onBeforeRender(gl, scene, camera);
+    let j = 0;
+    rows.forEach(([x, y, z, , w, h], k) => {
+      if (j < mesh.count && current.fromArray(mesh.instanceMatrix.array, j * 16).equals(obj.matrix.fromArray(A.array, k * 16))) {
+        assert.deepEqual(mesh.instanceColor.array.subarray(j * 3, j * 3 + 3), colors.array.subarray(k * 3, k * 3 + 3));
+        j++;
+      } else {
+        const r = .596 * w;
+        box.min.set(x - r, y, z - r); box.max.set(x + r, y + h, z + r);
+        assert.ok(!frustum.intersectsBox(box));
+      }
+    });
+    assert.equal(j, mesh.count); drawn += j;
+    mesh.onAfterRender(); assert.equal(mesh.count, rows.length);
+    assert.equal(mesh.instanceMatrix, A); assert.equal(mesh.instanceColor, colors);
+  }
+  assert.ok(drawn > 0 && drawn < rows.length * 24);
+  console.log('Stream plants', drawn, 'of', rows.length * 24);
+  view.dispose(); globalThis.__game = saved;
+}
 
 // triangles face the way their normals say, and nothing is NaN
 let flipped = 0, all = 0; const tri = [], leaf = [];
@@ -82,6 +130,14 @@ assert.equal(wall, n, 'the wall lets a body through');
   for (let k = 0; k < 60; k++) assert.ok(cut.slice(k, k + 11).reduce((p, q) => p + q, 0) < 6000, `cycle track triangles from ${k * 100} m`);
   const t = trackMesh(C, 0, 6000); assert.ok(t.pos.every(Number.isFinite) && t.idx.length / 3 < 19000);
   let down = 0; for (let i = 0; i < t.idx.length; i += 3) { const [A, B, D] = [0, 1, 2].map(j => t.idx[i + j] * 3), v = (p, k) => t.pos[p + k] - t.pos[A + k]; if (v(B, 2) * v(D, 0) - v(B, 0) * v(D, 2) <= 0) down++; } assert.equal(down, 0, 'track faces the ground');
+  // laid a slice at a time while the player walks: the same corners, normals and sphere as three gives for the whole track, in short steps
+  const whole = new THREE.BufferGeometry(), want = { pos: [], col: [], idx: [] }, from = [0];
+  for (let k = 0; k < 60; k++) { const u = trackMesh(C, k * 100, k * 100 + 100), o = want.pos.length / 3; want.pos.push(...u.pos); want.col.push(...u.col); for (const v of u.idx) want.idx.push(o + v); from.push(want.idx.length); }
+  whole.setAttribute('position', new THREE.Float32BufferAttribute(want.pos, 3)); whole.setAttribute('color', new THREE.Float32BufferAttribute(want.col, 3)); whole.setIndex(want.idx); whole.computeVertexNormals(); whole.computeBoundingSphere();
+  const it = layTrack(THREE, C); let r, steps = 0; do { r = it.next(); steps++; } while (!r.done);
+  const { geometry, starts } = r.value; assert.ok(steps > 60, `${steps} steps`); assert.deepEqual(starts, from);
+  for (const k of ['position', 'color', 'normal']) assert.ok(Buffer.from(geometry.attributes[k].array.buffer).equals(Buffer.from(whole.attributes[k].array.buffer)), `the ${k} of the track changed`);
+  assert.deepEqual([...geometry.index.array], want.idx); assert.ok(geometry.boundingSphere.equals(whole.boundingSphere), 'sphere of the track');
 }
 // from .45: beside a bend the foot of the normal lies up to .4 m along from the start of the landing
 for (const t of C.stairs) for (let s = t.s + .45; s < t.e; s += .2) { const q = t.sg > 0 ? 0 : 1, P = at(C, s), o = t.sg * (P.hw[q] - C.STW / 2), y = cgcFloorAt(P.x + P.nx * o, P.z + P.nz * o); assert.ok(!hits(s, o, y), `the stair at ${t.s.toFixed(0)} is blocked`); if (s > t.s + .45 && s < t.s + 1.1) assert.ok(!hits(s, t.sg * (P.hw[q] + .2), t.top + .08), `no way in at the head of the stair at ${t.s.toFixed(0)}`); }

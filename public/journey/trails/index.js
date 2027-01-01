@@ -6,6 +6,7 @@ import { button, credits, element, label, metres, muted, summary, title } from '
 
 const groups = {
   all: '모든 코스', open: '걷던 구간', done: '완주한 구간', new: '새로운 구간',
+  transit: '버스 정류장이 있는 구간',
   short: '2 km 이하', lookout: '전망대가 있는 길', linked: '연결 구간 시작점',
   hill: '산과 숲길', coast: '해안과 마을길', olle: '제주 올레',
   jiri: '지리산둘레길', peace: '평화누리길', island: '금오도 비렁길', cycle: '강변 자전거길', endpoints: '자전거도로 두 지점 찾기'
@@ -16,15 +17,20 @@ const field = 'font:inherit;min-height:44px;min-width:0;box-sizing:border-box;ba
 export function mount(root, ctx) {
   const { t } = ctx;
   let rows, request, release, disposed = false, page = 0, scroll = 0;
-  let planning = false;
+  let planning = false, served;
   const filters = { group: 'all', order: 'near', query: '' };
   function clear() {
     request?.abort();
     release?.();
     release = null;
   }
+  const cycleStops = event => directory(event, cycleStops, () => import('../cycle-atlas/view.js').then(m => m.openStops));
   const sports = event => directory(event, sports, () => import('./sports/view.js').then(m => m.openSports));
+  const storage = event => directory(event, storage, () => import('./storage/view.js').then(m => m.openStorage));
   const camps = event => directory(event, camps, () => import('./camps/view.js').then(m => m.openCamps));
+  const expedition = (event, region) => directory(event, expedition, () => import('./expedition/view.js')
+    .then(m => (panel, context, exit) => m.openExpedition(panel, context, exit, rows,
+      (row, id) => show(row, null, id), region)));
   async function directory(event, retry, load) {
     if (disposed || !root.contains(event.currentTarget)) return;
     clear();
@@ -71,7 +77,7 @@ export function mount(root, ctx) {
         button(t('다시 시도'), () => plan(row)), button(t('코스 목록'), list));
     }
   }
-  async function show(row, goal = null) {
+  async function show(row, goal = null, region = null) {
     if (disposed) return;
     clear();
     request = new AbortController();
@@ -93,9 +99,10 @@ export function mount(root, ctx) {
       ]);
       if (signal.aborted) return;
       release = detail(root, ctx, line, list, itinerary(rows, row), show, plan, goal);
+      if (region) root.prepend(button(t('세 길 답사기'), event => expedition(event, region)));
     } catch (err) {
       if (signal.aborted) return;
-      root.replaceChildren(muted(t('경로를 불러올 수 없어요.')), button(t('다시 시도'), () => show(row, goal)));
+      root.replaceChildren(muted(t('경로를 불러올 수 없어요.')), button(t('다시 시도'), () => show(row, goal, region)));
       if (rows) root.append(button(t('코스 목록'), list));
     }
   }
@@ -136,6 +143,15 @@ export function mount(root, ctx) {
     search.oncompositionend = changed;
     const controls = element('div', '', 'display:flex;gap:6px;margin:6px 0');
     controls.append(select('group', groups, '코스 분류'), select('order', orders, '정렬 방식'));
+    // Returning from a directory builds a fresh course index. Avoid retaining
+    // the previous one through select elements cached by the browser.
+    release = () => {
+      search.oninput = search.oncompositionend = null;
+      for (const control of controls.children) {
+        control.onchange = null;
+        control.replaceChildren();
+      }
+    };
     const counter = muted(''), cards = element('div');
     counter.setAttribute('aria-live', 'polite');
     root.replaceChildren(title(t('여행 코스')), muted(t('구간 완주') + ' ' + index.filter(i => i.done).length + ' / ' + rows.length + ', ' + metres(distance)));
@@ -153,11 +169,34 @@ export function mount(root, ctx) {
     toggle.setAttribute('aria-pressed', String(planning));
     const actions = element('div', '', 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px');
     actions.append(toggle, button(t('운동장 세 곳 돌기'), sports));
-    root.append(actions, button(t('사계절 캠핑 도장'), camps));
+    root.append(actions, button(t('사계절 캠핑 도장'), camps), button(t('자전거 보관소 찾기'), storage));
+    root.append(button(t('세 길 답사기'), expedition));
     if (planning) root.append(muted(t('시작할 구간을 고르면 걸을 시간과 오르막에 맞춰 일정을 나눠요.')));
+    root.append(button(t('국토종주 자전거길 편의시설'), cycleStops));
     root.append(search, controls, counter, cards, credits(t));
+    let pending = false;
     function draw() {
-      const items = results(index, filters);
+      if (filters.group === 'transit' && !served) {
+        if (pending) return;
+        pending = true;
+        counter.textContent = t('불러오는 중');
+        cards.replaceChildren();
+        import('../trail-transit/packs.js').then(({ servedKeys }) => {
+          pending = false;
+          if (disposed || !ctx.current() || !root.contains(cards)) return;
+          served = servedKeys;
+          if (filters.group === 'transit') draw();
+        }, () => {
+          pending = false;
+          if (disposed || !ctx.current() || !root.contains(cards) || filters.group !== 'transit') return;
+          counter.textContent = t('여행 정보를 불러오지 못했어요.');
+          cards.replaceChildren(button(t('다시 시도'), draw));
+        });
+        return;
+      }
+      const items = filters.group === 'transit'
+        ? results(index.filter(item => served.has(item.row.key)), { ...filters, group:'all' })
+        : results(index, filters);
       const pages = Math.max(1, Math.ceil(items.length / pageSize));
       page = Math.min(page, pages - 1);
       cards.replaceChildren();

@@ -1,5 +1,6 @@
 // three.js 직렬화(toJSON) 제거: 게임은 장면,재질,형상을 JSON으로 내보내지 않는다(src에서 호출 0건, ObjectLoader 미사용).
 // three/src 클래스의 toJSON(meta) 본문을 uuid,type만 돌려주는 한 줄로 바꿔 번들에서 뺀다. 렌더 동작은 같다.
+import { plainRows } from './three-plain-rows.mjs';
 const STUB = '\ttoJSON() {\n\n\t\treturn { uuid: this.uuid, type: this.type };\n\n\t}';
 // 간판과 도로 안내판은 처음 보는 글자만 R8 아틀라스에 복사한다(src/sign-glyphs.js).
 // copyTextureToTexture를 비우면 이미 바인딩한 뒤에 도착한 글자가 다음 리사이즈까지 사라진다.
@@ -33,16 +34,41 @@ function skipEmptyDraws(code) {
 // A mesh inside the view can still stand behind the buildings. renderer.occluded(object, camera), when set, answers that
 // (src/horizon.js). Asked here it saves the sorting and the whole draw, and the shadow map, which has its own walk, is not touched.
 const VIEW_AT = 'else if ( object.isMesh || object.isLine || object.isPoints ) {\n\n\t\t\t\t\tconst frustum = camera.isArrayCamera ? _frustumArray : _frustum;\n\n\t\t\t\t\tif ( ! object.frustumCulled || object.intersectsFrustum( frustum ) ) {\n';
-const VIEW_NEW = VIEW_AT.replace('object.intersectsFrustum( frustum )', 'object.intersectsFrustum( frustum ) && ! ( _this.occluded && _this.occluded( object, camera ) )');
+// An instanced mesh with no instances draws nothing (a kind of car that nobody drives just now, the boats of a harbour far away:
+// 104 of the 224 instanced meshes at Gangnam), and renderBufferDirect leaves at once (above). It was still put on the render list
+// in every frame, sorted there, and given its model view and normal matrix. It is left out here once objects.update has seen its
+// geometry, which is what creates the vertex buffers, and only while it has no render hook of its own: a hook may be what fills it.
+// The first frame with instances takes the usual way again, and its children are walked as before.
+export const EMPTY_MESH = 'object.count === 0 && object.isInstancedMesh === true';
+const EMPTY_SEEN = `${EMPTY_MESH} && object._emptyOf === object.geometry.id && ! Object.hasOwn( object, 'onBeforeRender' ) && ! Object.hasOwn( object, 'onAfterRender' )`;
+const SEEN_AT = '\t\t\t\t\t\tconst geometry = objects.update( object );\n\t\t\t\t\t\tconst material = object.material;\n\n\t\t\t\t\t\tif ( sortObjects ) {\n\n\t\t\t\t\t\t\tif ( object.boundingSphere !== undefined ) {\n';
+const SEEN_NEW = SEEN_AT.replace('\n', `\n\t\t\t\t\t\tif ( ${EMPTY_MESH} ) object._emptyOf = geometry.id;\n`);
+const VIEW_NEW = VIEW_AT.replace('if ( ! object.frustumCulled || object.intersectsFrustum( frustum ) )',
+  `if ( ! ( ${EMPTY_SEEN} ) && ( ! object.frustumCulled || object.intersectsFrustum( frustum ) && ! ( _this.occluded && _this.occluded( object, camera ) ) ) )`);
 // Point sizes follow the canvas. The world can be drawn into smaller targets (renderer.viewScale, public/app-ext/street-ao.js), points shrink with it.
 const DOT_AT = 'materials.refreshMaterialUniforms( m_uniforms, material, _pixelRatio, ';
 function scaleDots(code) {
   if (code.split(DOT_AT).length !== 2) throw new Error('vite-three-lean: refreshMaterialUniforms call changed, recheck the point sizes');
   return code.replace(DOT_AT, DOT_AT.replace('_pixelRatio, ', '_pixelRatio * ( _currentRenderTarget !== null && _this.viewScale || 1 ), '));
 }
-function skipHidden(code) {
-  if (code.split(VIEW_AT).length !== 2) throw new Error('vite-three-lean: projectObject changed, recheck the hidden mesh skip');
-  return code.replace(VIEW_AT, VIEW_NEW);
+// One buffer with the camera, fog and lights for all lit shaders (src/frame-block.js). Three marks a new picture where it turns the lights
+// into the view of the camera, and its own setValue calls do nothing for a name that is no longer a uniform of the shader.
+const TEXT_AT = '\tconst vertexGlsl = versionString + prefixVertex + vertexShader;\n\tconst fragmentGlsl = versionString + prefixFragment + fragmentShader;\n';
+export const shareFrameText = code => once(code, TEXT_AT, TEXT_AT.replaceAll('\tconst ', '\tlet ') +
+  '\tconst inFrame = parameters.isRawShaderMaterial !== true && parameters.shaderID && renderer.frameBlock?.share( vertexGlsl, fragmentGlsl, parameters ) || undefined;\n' +
+  '\tif ( inFrame !== undefined ) { vertexGlsl = inFrame.vertex; fragmentGlsl = inFrame.fragment; }\n\tthis.frameLayout = inFrame?.layout;\n', 'WebGLProgram text');
+// The card also lists what lies in a buffer, and gl_DrawID, as uniforms. They have no place of their own, and three would compare and send them for nothing.
+const LISTED_AT = '\t\t\tparseUniform( info, addr, this );\n';
+export const listOwn = code => once(code, LISTED_AT, LISTED_AT.replace('parse', 'if ( addr !== null ) parse'), 'WebGLUniforms list');
+const EYES_AT = '\t\t\tcurrentRenderState.setupLightsView( camera );\n', DATA_AT = '\t\t\t// Pre-allocate texture units for shadow samplers before setting data textures\n';
+export function shareFrame(code) {
+  if (code.split(EYES_AT).length !== 3) throw new Error('vite-three-lean: setupLightsView calls changed, recheck the frame block');
+  return once(code.replaceAll(EYES_AT, EYES_AT + '\t\t\t_this.frameBlock?.next();\n'), DATA_AT,
+    '\t\t\tif ( program.frameLayout !== undefined ) _this.frameBlock.use( program.frameLayout, camera, lights.state, _this.toneMappingExposure, fog, materials );\n\n' + DATA_AT, 'setProgram');
+}
+export function skipHidden(code) {
+  if (code.split(VIEW_AT).length !== 2 || code.split(SEEN_AT).length !== 2) throw new Error('vite-three-lean: projectObject changed, recheck the hidden mesh skip');
+  return code.replace(VIEW_AT, VIEW_NEW).replace(SEEN_AT, SEEN_NEW);
 }
 // Most objects stand still (39 of 1,049 moved per frame in Gangnam), yet updateMatrixWorld recomposed every local matrix and so
 // recomputed every world matrix below it each frame (0.5 ms on an M5 Pro). Recompose only when position, quaternion or scale changed,
@@ -457,19 +483,21 @@ export function threeLeanPlugin() {
       let rooms = false;
       const obj3d = /three[\\/]src[\\/]core[\\/]Object3D\.js$/.test(id);
       if (obj3d) code = skipStillMatrices(code);
-      if (/three[\\/]src[\\/]renderers[\\/]WebGLRenderer\.js$/.test(id)) return { code: scaleDots(skipHidden(skipEmptyDraws(stubRenderer(code)))), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]WebGLRenderer\.js$/.test(id)) return { code: shareFrame(scaleDots(skipHidden(skipEmptyDraws(stubRenderer(code))))), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLAttributes\.js$/.test(id)) return { code: tightAttributes(instanceAttributes(noteShapes(code))), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLGeometries\.js$/.test(id)) return { code: tightGeometries(code), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLBindingStates\.js$/.test(id)) return { code: tightBindings(code), map: null };
-      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLUniforms\.js$/.test(id)) return { code: uniformRows(code), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLUniforms\.js$/.test(id)) return { code: uniformRows(listOwn(code)), map: null };
       const holder = /three[\\/]src[\\/]core[\\/](BufferAttribute|InterleavedBuffer)\.js$/.exec(id);
       if (holder) code = restingArray(code, holder[1]);
+      const plain = /three[\\/]src[\\/](?:core|math)[\\/](Box3|BufferAttribute|BufferGeometry)\.js$/.exec(id);
+      if (plain) code = plainRows(code, plain[1]);
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLShadowMap\.js$/.test(id)) return { code: slimShadow(code), map: null };
-      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLProgram\.js$/.test(id)) return { code: askShelf(dropShaderText(code)), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLProgram\.js$/.test(id)) return { code: askShelf(dropShaderText(shareFrameText(code))), map: null };
       if (/three[\\/]src[\\/]objects[\\/]InstancedMesh\.js$/.test(id)) { code = lazyRooms(code); rooms = true; }
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLObjects\.js$/.test(id)) return { code: instanceObjects(code), map: null };
       if (/three[\\/]src[\\/]renderers[\\/]webgl[\\/]WebGLTextures\.js$/.test(id)) return { code: noteUploads(code), map: null };
-      if (!/three[\\/]src[\\/]/.test(id) || /[\\/]nodes[\\/]/.test(id) || !code.includes('\ttoJSON(')) return obj3d || rooms || holder ? { code, map: null } : undefined;
+      if (!/three[\\/]src[\\/]/.test(id) || /[\\/]nodes[\\/]/.test(id) || !code.includes('\ttoJSON(')) return obj3d || rooms || holder || plain ? { code, map: null } : undefined;
       let out = '', i = 0, n = 0;
       for (;;) {
         const k = code.indexOf('\n\ttoJSON(', i);
@@ -479,7 +507,7 @@ export function threeLeanPlugin() {
         for (; j < code.length; j++) { const c = code[j]; if (c === '{') depth++; else if (c === '}' && !--depth) break; }
         out += code.slice(i, k + 1) + STUB; i = j + 1; n++;
       }
-      if (!n) return obj3d || rooms || holder ? { code, map: null } : undefined;
+      if (!n) return obj3d || rooms || holder || plain ? { code, map: null } : undefined;
       return { code: out + code.slice(i), map: null };
     },
   };

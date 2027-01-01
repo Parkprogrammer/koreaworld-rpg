@@ -2,7 +2,7 @@ const extras = new Map([
   ['ferry',['port-extra-',()=>import('./port-extra.js')]],
   ['bus',['transit-extra-',()=>import('./transit-extra.js')]],
   ['tourism',['heritage-tourism-',()=>import('./heritage-extra.js')]],
-  ['trails',['heritage-trails-',()=>import('./heritage-extra.js')]],
+  ['trails',['heritage-trails-',()=>import('./summits.js')]],
   ['delivery',['cargo-extra-',()=>import('./market-extra.js')]]
 ]);
 
@@ -16,37 +16,66 @@ export async function extend(key,signal,id) {
   signal?.throwIfAborted();
   const mod = await loader[1]();
   signal?.throwIfAborted();
-  return mod.extraRoutes(key,{id,signal});
+  if (key !== 'bus' || (id && !id.startsWith('transit-extra-rail-'))) {
+    return mod.extraRoutes(key,{id,signal});
+  }
+  const [pack, {relayRoutes}] = await Promise.all([
+    mod.busPack(signal),
+    import('./rail-relay.js')
+  ]);
+  signal?.throwIfAborted();
+  return relayRoutes(pack,id);
 }
 
-export async function restore(pass,trip,sections,load=extend,{signal,valid}={}) {
+// Time out only the child.
+export async function checkpoint(parent,read) {
+  if (parent?.aborted) return false;
+  const child = new AbortController();
+  let cancel, timer;
+  try {
+    return await new Promise(resolve => {
+      cancel = () => {
+        child.abort();
+        resolve(false);
+      };
+      timer = setTimeout(cancel,15000);
+      parent?.addEventListener('abort',cancel,{once:true});
+      Promise.resolve(read(child.signal)).then(resolve,()=>resolve(false));
+    });
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+    parent?.removeEventListener('abort',cancel);
+  }
+}
+
+export async function restore(pass,trip,sections,load=extend,{signal:parent,valid}={}) {
   if (!trip) return true;
-  const stale = () => signal?.aborted || (valid && !valid());
-  if (stale()) return false;
+  if (parent?.aborted || (valid && !valid())) return false;
   const {category,id,index} = trip;
   if ((!sections.has(category) && category!=='relay') || typeof id !== 'string' || !Number.isSafeInteger(index) || index<0) {
     pass.stop();
     return true;
   }
-  try {
+  return checkpoint(parent,async signal=>{
+    const stale = () => signal.aborted || (valid && !valid());
+    let route;
     if (category==='relay') {
       const {savedRoute} = await import('./relay/packs.js');
       if (stale()) return false;
-      const route = await savedRoute(id,{signal});
+      route = await savedRoute(id,{signal});
       if (stale()) return false;
-      if (!pass.start(category,route,index,true)) pass.stop();
-      return true;
+    } else {
+      const routes = extras.has(category) && id.startsWith(extras.get(category)[0])
+        ? await load(category,signal,id)
+        : (await sections.get(category)[2]()).routes;
+      if (stale()) return false;
+      route = routes.find(item=>item.id===id);
     }
-    const routes = extras.has(category) && id.startsWith(extras.get(category)[0])
-      ? await load(category,signal,id)
-      : (await sections.get(category)[2]()).routes;
-    if (stale()) return false;
-    const route = routes.find(item=>item.id===id);
     if (!pass.start(category,route,index,true)) pass.stop();
     return true;
-  } catch {
-    return false;
-  }
+  });
 }
 
 export function requests() {

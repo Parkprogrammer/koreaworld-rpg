@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {assemble,build,sourceRoutes} from '../scripts/regional-pass/atlas-build.mjs';
+import {assemble,build,packAtlas,sourceRoutes} from '../scripts/regional-pass/atlas-build.mjs';
 import {
   areaProgress,categoryFor,decodeAtlas,loadAtlas,makeDirectory,nearestStarts
 } from '../public/journey/regional-pass/atlas-index.js';
+import {CITY_DATA} from '../public/journey/city-data.js';
 import {toWorld} from '../scripts/heritage-kr/ground.mjs';
 
 const stats = build(true);
@@ -12,12 +13,17 @@ const routes = sourceRoutes();
 const areas = decodeAtlas(pack);
 assert.equal(stats.routes,routes.length);
 assert.equal(stats.areas,areas.length);
-assert.ok(stats.areas>=125);
-assert.ok(stats.routes>=312);
+assert.ok(stats.areas>=131);
+assert.ok(stats.routes>=320);
 assert.ok(stats.gzip<=9000);
 
 const byId = new Map(routes.map(route=>[route.id,route]));
 const byArea = new Map(areas.map(a=>[a.area,a]));
+// Province-level municipalities outside Gyeonggi now all have a departure.
+for (const {id} of CITY_DATA.cities) {
+  if (/^(강원|경남|경북|전남|전북|제주|충남|충북) /.test(id))
+    assert.ok(byArea.has(id), 'missing regional stamps: '+id);
+}
 const references = areas.flatMap(area=>area.routes);
 assert.equal(references.length,routes.length);
 assert.equal(byId.size,routes.length);
@@ -151,7 +157,12 @@ const all = makeDirectory(areas,{done:new Set(byId.keys()),favorites});
 assert.equal(all.started,areas.length);
 assert.equal(all.finished,areas.length);
 
-const valid = pack.areas[0];
+// A tab with a cached v1 directory must see the same IDs, coordinates,
+// bilingual names, order and optional checkpoint labels as a fresh tab.
+const originalPack = assemble(routes);
+assert.deepEqual(areas,decodeAtlas(originalPack));
+assert.deepEqual(pack,packAtlas(originalPack));
+const valid = originalPack.areas[0];
 const row = valid[2][0];
 const withRef = ref=>({v:1,areas:[[valid[0],valid[1],[ref]]]});
 for (const broken of [
@@ -165,6 +176,19 @@ for (const broken of [
   withRef([row[0],35,127,'<tag>','stop'])
 ]) assert.throws(()=>decodeAtlas(broken),/Invalid regional/);
 assert.throws(()=>assemble([{id:'tourism-unmapped',stops:[]}]),/No district/);
+
+const packedArea = point=>({v:2,groups:[['강원','Gangwon',[['강릉시','Gangneung',[point]]]]]});
+for (const code of [null,-1,1.5,'100',NaN,Infinity,61e12,8000001]) {
+  assert.throws(()=>decodeAtlas(packedArea([row[0],code])),/Invalid regional/);
+}
+for (const code of [0,60000008000000]) {
+  const ref = decodeAtlas(packedArea([row[0],code]))[0].routes[0];
+  assert.deepEqual([ref.lat,ref.lon],code ? [39,132] : [33,124]);
+}
+for (const invalid of [null,[],['강원',null,[]],['강원','Gangwon',[[null,'City',[row]]]]]) {
+  assert.throws(()=>decodeAtlas({v:2,groups:[invalid]}),/Invalid regional/);
+}
+assert.throws(()=>packAtlas({areas:[[valid[0],valid[1],[[row[0],35.1234567,127]]]]}),/precision/);
 
 const original = globalThis.fetch;
 try {
@@ -212,6 +236,20 @@ try {
   assert.equal(lookup(rows,'BUsOsANseong')[0].index,3);
   const ordered = lookup(rows,'',{x:0,z:0},(x,z)=>[x,z]);
   assert.ok(ordered.every((r,i)=>!i || ordered[i-1].km<=r.km));
+  // A district can have an unexpanded theme. Keep the other complete
+  // themes usable even when every subsequent request fails.
+  const ready = new Map(rows.map(row=>[row.category,row.routes]));
+  const base = (await sections.get('bus')[2]()).routes;
+  ready.set('bus',base);
+  const requested = [];
+  const offline = await checkpointIndex(areas,sections,signal,async key=>{
+    requested.push(key);
+    throw Error('offline');
+  },ready);
+  assert.deepEqual(requested,['bus']);
+  assert.deepEqual(offline.missing,new Set(['bus']));
+  assert.equal(offline.rows.length,rows.length-rows.filter(r=>r.category==='bus').length+base.length);
+  assert.ok(offline.rows.every(r=>r.category==='bus' ? !r.routes : r.routes===ready.get(r.category)));
   const partial = await checkpointIndex(areas,sections,signal,async()=>{throw Error('offline');});
   assert.deepEqual(partial.missing,categories);
   assert.ok(partial.rows.every(row=>row.routes===undefined));

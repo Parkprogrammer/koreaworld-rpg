@@ -1,8 +1,8 @@
 // Sun shadows in several boxes around the player, each about four times wider than the last. All boxes share one
 // depth texture, two in a row, because CSMShadowNode binds one texture per box and the wall and ground
 // materials already use most of the 16 a shader may read. Far boxes are redrawn less often.
-import { AlwaysDepth, DepthTexture, LessEqualCompare, LinearFilter, Matrix4, NodeMaterial, OrthographicCamera, PhongLightingModel, PhysicalLightingModel, QuadMesh, RenderTarget, RendererUtils, ShadowNode, Vector3, Vector4, WebGLCoordinateSystem } from 'three/webgpu';
-import { Break, Fn, If, Loop, float, int, ivec2, lightTargetDirection, max, mix, normalView, normalWorld, renderGroup, screenCoordinate, shadowPositionWorld, texture, uniform, uniformArray, vec2, vec4 } from 'three/tsl';
+import { AlwaysDepth, DepthTexture, LessEqualCompare, LinearFilter, Matrix4, MeshDepthMaterial, NodeMaterial, OrthographicCamera, PCFShadowMap, PhongLightingModel, PhysicalLightingModel, QuadMesh, RenderTarget, RendererUtils, ShadowNode, Vector3, Vector4, WebGLCoordinateSystem } from 'three/webgpu';
+import { Break, Fn, If, Loop, float, int, ivec2, lightTargetDirection, max, mix, normalView, normalWorld, reference, renderGroup, screenCoordinate, shadowPositionWorld, texture, uniform, uniformArray, vec2, vec4 } from 'three/tsl';
 import { MAX_CASCADES } from './tiers.js';
 import { onlyCasters, projectCasters } from '../cull/casters.js';
 import { StillCasters } from '../cull/still-casters.js';
@@ -13,6 +13,17 @@ const KEEP = 2, STAY = 1 / 12, WAIT = 9; // pictures before a change among the s
 // Whether the light formula of a material gives nothing where its surface faces away from the sun. Skin, hair, plates and a
 // lacquer with waves of its own (their patches replace direct(), see ports/facade-patch.js) also use the sun behind it.
 const endsAtEdge = ({ lightingModel: m }) => !!m && !m.clearcoat && (m.direct === PhysicalLightingModel.prototype.direct || m.direct === PhongLightingModel.prototype.direct);
+// The hooks for shadows are told what WebGLRenderer tells them: the view, the camera of this box and a depth material. Three passes
+// its own camera of the light, which stays at the origin of the map here, so landmarks far from it left out all of their shadow
+// (public/app-ext/lm-shadow.js), and its own node material, by which the shrubs of parks took it that they cast none.
+const DEPTH = new MeshDepthMaterial();
+const shade = renderer => (o, scene, camera, geometry, material, group, ...rest) => {
+  if (o.castShadow !== true) return;
+  const told = [renderer, o, camera.viewer || camera, camera, geometry, DEPTH, group];
+  o.onBeforeShadow(...told);
+  renderer.renderObject(o, scene, camera, geometry, material, group, ...rest);
+  o.onAfterShadow(...told);
+};
 const GRID = 2, UP = new Vector3(0, 1, 0), EDGE = 4;
 export class SunCascades extends ShadowNode {
   static get type() { return 'SunCascades'; }
@@ -81,6 +92,21 @@ export class SunCascades extends ShadowNode {
     })().toVar();
     this.outside = pick.w;
     return pick.xyz;
+  }
+  // Match the sun on WebGL. The default pattern turns with the screen
+  // pixel. Keep the same four bilinear comparisons in shadow texels.
+  getShadowFilterFn(type) {
+    if (type !== PCFShadowMap) return super.getShadowFilterFn(type);
+    if (this.steady) return this.steady;
+    const radius = reference('radius', 'float', this.shadow).setGroup(renderGroup);
+    const size = reference('mapSize', 'vec2', this.shadow).setGroup(renderGroup);
+    return this.steady = Fn(({ depthTexture, shadowCoord }) => {
+      const span = vec2(radius).div(size).toVar();
+      const a = span.mul(vec2(.60, .25)).toVar(), b = span.mul(vec2(-.25, .60)).toVar();
+      const read = uv => texture(depthTexture, uv).compare(shadowCoord.z);
+      return read(shadowCoord.xy.add(a)).add(read(shadowCoord.xy.sub(a)))
+        .add(read(shadowCoord.xy.add(b))).add(read(shadowCoord.xy.sub(b))).mul(.25);
+    });
   }
   setupShadowFilter(builder, inputs) {
     return mix(super.setupShadowFilter(builder, inputs), float(1), this.outside);
@@ -176,7 +202,7 @@ export class SunCascades extends ShadowNode {
     box.half = half; box.seen.copy(this.light.userData.shadowAnchor ?? view.position);
   }
   renderShadow({ renderer, scene }) {
-    const { shadow, shadowMap: map, tier, light, view } = this, m = tier.shadowMap, draw = renderer.getRenderObjectFunction();
+    const { shadow, shadowMap: map, tier, light, view } = this, m = tier.shadowMap, draw = this.each ||= shade(renderer);
     const { x: across, y: down } = shadow.mapSize;
     if (map.width !== across || map.height !== down) {
       // Three takes the size of a target without colour from its depth picture.
