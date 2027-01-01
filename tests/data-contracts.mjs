@@ -327,7 +327,7 @@ for (const [, source] of sources) {
 // A loader may first resolve a URL to key its in-flight request cache.
 const observed = new Map();
 for (const [path, source] of sources) {
-  const calls = /\b(?:fetch|ask|getJ|assetUrl|fetchWorkerJson|new\s+URL)\s*\(\s*(?:(?:new\s+URL|assetUrl)\(\s*)?(?:['"`](?:\.\.\/)*data\/([^'"`]+\.json)['"`]|(\w+)\b)/g;
+  const calls = /\b(?:fetch|ask|getJ|assetUrl|fetchWorkerJson|readTable|new\s+URL)\s*\(\s*(?:(?:new\s+URL|assetUrl)\(\s*)?(?:['"`](?:\.\.\/)*data\/([^'"`]+\.json)['"`]|(\w+)\b)/g;
   for (const [, direct, symbol] of source.matchAll(calls)) {
     const file = direct || urls.get(symbol);
     if (!file) continue;
@@ -407,6 +407,7 @@ const sightJson = files('public/data', /\.json$/).map(path => path.slice('public
 for (const name of sightJson) assert.ok(readFileSync(`public/${name.replace(/json$/, 'js')}`, 'utf8').includes(name), `${name} is read by its module`);
 // public/countryside reads data/country: the index of the village tiles in villages.js, the list of a theme in its own index.js
 const COUNTRY = { 'country/index.json': 'villages.js', 'country/harbours.json': 'harbour/index.js', 'country/birds.json': 'birds/index.js', 'country/towns.json': 'town/index.js', 'country/ranches.json': 'animals/index.js',
+  'country/temples.json': '../temples/theme.js',
   'country/cemeteries.json': 'cemetery/index.js', 'country/springs.json': 'springs/index.js', 'country/gardens.json': '../gardens/theme.js', 'country/works.json': 'works/index.js', 'country/irrigation.json': 'irrigation/index.js', 'country/ponds.json': 'ponds/index.js', 'country/houses.json': 'houses/index.js', 'country/substations.json': 'substation/index.js', 'country/fivedays.json': '../fivedays/theme.js', 'country/fivedays-pitches.json': '../fivedays/theme.js', 'country/retreats.json': '../retreats/theme.js', 'country/beaches.json': '../beaches/places.js' };
 for (const [id,url] of Object.entries(parkBuses)) {
   assert.match(id,/^[1-9]\d*$/);
@@ -690,6 +691,17 @@ for (const [area,id,url] of schoolDistricts) {
 for (const id of ['index', ...json('road-signs/index.json').tiles]) buildConsumers[`road-signs/${id}.json`] = ['public/props-ext/road-signs/tiles.js']; // tests/road-signs-bake.mjs
 for (const id of ['index', ...json('guide-boards/index.json').tiles]) buildConsumers[`guide-boards/${id}.json`] = ['public/props-ext/road-signs/index.js']; // tests/guide-boards-bake.mjs
 buildConsumers['skywatch/sites.json'] = ['public/skywatch/site.js']; // tests/skywatch-hours.mjs
+// The door list and per-house pages are generated together. Only count
+// referenced pages, so an orphaned or misplaced exhibit fails this inventory.
+const { PLACES: literatureDoors } = await import('../public/lithouses/places.js');
+for (const [id, x, z] of literatureDoors) {
+  const name = 'lithouses/' + id + '.json';
+  assert.ok(!Object.hasOwn(buildConsumers, name), name);
+  const house = json(name);
+  assert.equal(house.id, id, name);
+  assert.deepEqual([Math.round(house.gate.x), Math.round(house.gate.z)], [x, z], name);
+  buildConsumers[name] = ['public/lithouses/places.js'];
+}
 for (const path of files('public/data/museums', /\.json$/)) buildConsumers[path.slice('public/data/'.length)] = ['public/museums/index.js']; // tests/museums.mjs
 for (const f of ['index', 'towers', ...json('building-names/index.json').tiles.map(id => 't_' + id)]) buildConsumers[`building-names/${f}.json`] = ['public/props-ext/building-names/' + (f === 'towers' ? 'towers.js' : 'numbers.js')]; // tests/building-names-bake.mjs
 for (const path of files('public/data/raceways', /\.json$/)) buildConsumers[path.slice('public/data/'.length)] = ['public/raceways/read.js']; // tests/raceways-data.mjs

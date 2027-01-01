@@ -9,7 +9,7 @@ description: Measure and reduce KO-OP WebGL frame cost, streaming stalls, upload
 
 ## 한국어
 
-최적화 전에 화면이 버벅이는 지점을 정한다. 버전, 좌표, 카메라 방향, 이동 경로, 품질, 화면 크기, 기기와 렌더러를 고정한다. 처음 로드한 구간과 다시 지나는 구간은 따로 비교한다.
+비행 중 FPS가 낮으면 `npm run perf -- --flight-only`로 프레임 시간과 GPU 업로드를 측정한다. 버전, 좌표, 카메라 방향, 이동 경로, 품질, 화면 크기, 기기와 렌더러를 고정한다. 처음 로드한 구간과 다시 지나는 구간은 따로 비교한다.
 
 휴대폰 메모리 문제는 `node tests/phone-memory.mjs`로 버퍼 크기와 텍스처 압축을 확인한다. 압축 목록에서 `wide`만 빠지면 `public/lib/tex-pack.js`의 작업이 30초 뒤에도 남았는지 `stats.waiting()`으로 확인한다. 같은 브라우저에서 이 검사만 다시 실행하고, 생략된 항목과 시간 초과를 구분해 기록한다.
 
@@ -29,9 +29,11 @@ description: Measure and reduce KO-OP WebGL frame cost, streaming stalls, upload
 
 `scripts/boot-smoke.mjs`에서 제한 시간을 넘기면 게임 시작, W키 누르기, 키 떼기, 휴대폰 저장 위치 복귀 중 어디서 멈췄는지 기록한다. 로딩 비율과 `__game.worldFrames`가 함께 움직이는지 본다. 진단 중 나중에 성공했어도 원래 시간 초과를 기록하고, 같은 커밋의 원격 검사와 구분한다.
 
+평양 모바일 로딩 85%에서 멈추거나 W 키를 떼도 진행이 없으면 같은 빌드에서 `BOOT_TRACE=1 npm run smoke`를 실행한다. `phone`과 `desktop`을 나눠 마지막 두 `[load]` 줄을 비교한다. `world`가 늘고 `draw`가 그대로라면 로딩 화면 뒤에서 그림을 건너뛸 수 있다. `inFlight`와 `queued`가 0이어도 `work`가 남거나 `cars`, `npc`가 아직 준비되지 않을 수 있다. `public/ui/arrive.js`의 종료 조건을 확인한다. `[walk]`는 W 키 상태를 다음 월드 프레임에서 확인했을 때 찍힌다.
+
 ## English
 
-Find a reproducible stutter before optimizing. Pin the build, coordinates, camera, route, quality, viewport, device and renderer. Compare first visits and warm returns separately.
+For low FPS while flying, use `npm run perf -- --flight-only` to measure frame times and GPU uploads. Pin the build, coordinates, camera, route, quality, viewport, device and renderer. Compare first visits and warm returns separately.
 
 For mobile memory issues, run `node tests/phone-memory.mjs` to check buffer sizes and texture compression. If only `wide` is missing from the list, inspect `stats.waiting()` after 30 seconds for pending work in `public/lib/tex-pack.js`. Rerun in isolation on the same browser and record skips separately from timeouts.
 
@@ -51,9 +53,19 @@ For startup changes run `npm run perf:quick` on both revisions with the same Nod
 
 For a timeout in `scripts/boot-smoke.mjs` identify the stage that stopped progressing. Check startup, W press, W release and mobile location recovery separately. Compare the loading percentage with `__game.worldFrames`. Keep the original timeout in the report even if a diagnostic run eventually finishes. Give the remote result for the same commit separately.
 
+If Pyongyang mobile loading stalls at 85% or walking stalls on W release, run `BOOT_TRACE=1 npm run smoke` on the same build. Compare the last two `[load]` lines for `phone` and `desktop` separately. When `world` advances without `draw`, the cover can be skipping pictures. Even with `inFlight` and `queued` at zero, `work` can remain and `cars` or `npc` may still be loading. Check the exit conditions in `public/ui/arrive.js`. A `[walk]` line confirms the W key state in a later world frame.
+
 ## 검사 선택 / Choose checks
 
+PR의 `Cost:`에는 변경으로 늘거나 줄어든 양을 부호와 단위로 쓴다. 예를 들어 유지 메모리가 17.5MB에서 17.6MB가 됐다면 `Cost: +0.1 MB`다. 총량, 측정 조건, 한 번만 드는 준비 시간은 본문에 따로 쓴다. 부호가 없는 수치는 증가로 계산된다.
+
+휴대폰에서 오래 날 때 화면 끊김이 생기면 `node tests/flight-waste.mjs`에서 강남과 평양을 따로 본다. 각 지역의 20초 비행에서 타일이 최소 20개인지, 타일당 미회수 버퍼가 지역별 한도 안에 드는지 모두 확인한다. 표본이 부족하면 같은 빌드에서 다른 브라우저 검사를 멈추고 단독 실행한다.
+
 비행 메모리 검사는 `dist`를 읽는다. `flight-waste.mjs`가 선택되면 브랜치를 바꾼 뒤 먼저 빌드한다. 이전 빌드로 검사했다면 새 빌드에서 해당 검사만 다시 실행한다.
+
+Report signed differences with units on the PR's `Cost:` line. A retained heap change from 17.5 MB to 17.6 MB is `Cost: +0.1 MB`. Keep totals, conditions and one-time setup measurements in the body. Unsigned amounts count as increases.
+
+For stutter during a long flight on a phone, read both results from `node tests/flight-waste.mjs` for Gangnam and Pyongyang separately. Each 20 second flight needs at least 20 tiles and must stay within its own buffer limit per tile. If the sample is too small, rerun the same build without competing browser checks.
 
 The flight memory test reads `dist`. When `flight-waste.mjs` is selected, build after switching branches. If a test read the previous build, rerun just that test on the current build.
 

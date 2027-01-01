@@ -19,9 +19,17 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 4. 옆으로 접근해 멈추기, 앞으로 걸으며 점프하기, 위에서 빠르게 내려오기, 가장자리로 걸어 나가기를 검사한다. `Shift`를 누른 채 뛰어넘는 동작도 따로 본다. 고정된 한 프레임 외에 10, 20, 60fps 중 문제에 맞는 간격을 비교한다.
 5. 한 번 치우거나 접고 같은 위치를 다시 검사한다. 예를 들어 겨울 덮개가 있는 그늘막에서는 장식 위에 서고, 치운 뒤에는 원래 그늘막 높이가 남아야 한다. 통로는 열리고 각 기둥은 막혀야 한다. 거리 소품에서 건물 옥상 보상을 받으면 안 된다.
 
+출렁다리 난간에서 미끄러지면 `node tests/skywalks-build.mjs`로 여주 남한강과 대둔산의 난간에 수직으로 광선을 쏜다. `public/skywalks/deck.js`의 두 기둥 사이에서 윗면의 양쪽 가장자리에서 각각 7 mm 안쪽을 짚어 발 높이와 비교한다. `public/skywalks/solids.js`는 흔들리는 두 끝점 사이를 보간한다. 이음새에서 한 구간만 발을 옮겨야 한다. 계단은 `public/skywalks/works.js`의 1.07 m 난간을 따로 확인한다. 모든 다리 양쪽을 걸을 때만 `node tests/skywalks-build.mjs --rails`를 쓴다.
+
 발판 아래에 보이지 않는 벽이 있으면 `node tests/places.mjs`로 높이를 확인한다. `public/places/places.js`의 `K.solid`는 아랫면 `bottom`을 충돌에 쓰는 `low`로 옮긴다. 둘 다 월드 좌표다. 아랫면 3.5m, 윗면 4.2m인 발판 아래를 걸어서 통과하고 옆면에 닿아 멈추며, 위에서 내려오면 4.2m에 선다. 치운 뒤에는 같은 자리의 두 판정이 모두 사라진다.
 
+경암동 철길 옆 벤치는 걸어서 다가가면 멈추고 점프하면 좌판에 내려서야 한다. `public/visit/west/gyeongam/build.js`에서 철길과 탁자의 회전, 옆으로 떨어진 거리, 윗면 높이를 그릴 때와 같은 좌표계로 계산한다. `node tests/visit-west-gyeongam.mjs`로 양쪽 레일을 가로지른 뒤 달고나를 만들 자리가 의자와 겹치지 않는지 확인한다.
+
+그네 아래가 막히면 `public/visit/west/kit/stage.js`의 `stage.wall`에 가로대 아랫면 `low`가 있는지 본다. `node tests/visit-west-gwanghallu.mjs`로 아래 통과, 위 착지, 양옆 낙하를 나눠 확인한다. 장면을 나간 뒤에도 벽이 남으면 `public/visit/market-table.js`의 `solids`가 등록할 때의 충돌 관리자에서 한 번만 제거하는지 `node tests/visit-west-actions.mjs`로 확인한다.
+
 난간을 뚫고 지나가면 손으로 짚어 오르는 동작과 일반 점프를 따로 본다. `node tests/walking-bike-rail.mjs`에서 폭 8cm인 비스듬한 경계로 달려가며 점프한다. 일반 점프의 초기 속도 7m/s와 중력 20m/s²에서 발의 최고점은 1.225m다. 1.12m는 넘고 1.35m는 막혀야 한다. 떨어지는 중에는 땅에서 쓰는 26cm 턱 허용치를 더하지 않는다. 이동과 함께 검사해야 한 프레임에 반대편으로 넘어가는 오류를 잡을 수 있다.
+
+자동차 지붕이나 보닛을 뚫고 떨어지면 `node tests/carjack-parked.mjs`로 주차된 차에 착지한다. `src/walking.js`에서 중력 적용 전 발 높이와 땅에 닿기 직전의 속도를 `public/carjack/carjack.js`까지 따라간다. 한 프레임 안에 지붕과 도로를 모두 지나는 경우에도 지붕에서 한 번만 착지해야 한다. `node tests/car-climb.mjs`로 옆에서 부딪힐 때 차 위로 끌려가지 않는지, 차가 180도 경계를 지날 때 발과 시점이 함께 도는지 확인한다.
 
 서강대교 진입로 경사는 차가 달리는 면에서 잰다. `node tests/yeouido-slopes.mjs`가 쓰는 `public/structs/seogang-walk.js`에서 다리 위 차도와 아래 지하차도를 구분한다. 다리 아래 지면을 따라가면 겹쳐 보이는 두 도로 사이의 높이 차까지 오르막에 잡힌다. 양 끝의 접속부와 옆길도 살핀 뒤 `node tests/seogang-deck.mjs`로 버스가 지나는 높이와 보행로 연결을 확인한다.
 
@@ -32,6 +40,8 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 동굴에서는 `public/caves/room.js`의 조작이 `public/caves/walk.js`로 이어진다. `node tests/caves-build.mjs`로 난간의 위치를 확인한다. 환선굴에서 양쪽 난간으로 점프한 뒤 안쪽으로 0.1초만 눌렀다 놓고, 다음에는 길게 눌러 내려온다. 굽은 계단에서는 `public/caves/trail.js`가 그린 두 기둥 사이의 직선과 발의 세 좌표를 비교한다. 천곡동굴 입구처럼 천장이 낮으면 `public/caves/rock.js`에서 난간 바로 위의 머리 공간까지 확인한다.
 
 담장을 짚을 수 없다면 `node tests/street-tops.mjs`에서 캐릭터를 멈추고 담장 불러오기, 같은 개수로 교체, 울타리 설치와 해제, 구역 이탈을 비교한다. `public/carjack/street-tops.js`가 쓰는 주변 구역 배열은 재사용된다. 배열 길이가 같아도 안쪽 목록은 달라질 수 있다. 물체 48개부터는 구역 경계 밖에서 두세 걸음 다가갈 때도 확인한다.
+
+보도에서 발이 뜨거나 `lost paving before`가 나오면 `node tests/bexco-exhibition-center-2.mjs`로 벡스코 제2전시장 계단을 왕복한다. `tests/helpers/civic-landmark.mjs`가 출력한 좌표는 구간 끝점이다. `discontinuity approaching`이면 접지와 한 프레임의 높이 차를, `obstructed route to`이면 마지막 수평 오차를 본다. 실패한 프레임에서 실제 발 위치와 `platformAt`의 높이를 비교한다. `src/landmarks/palace-grounds.js`가 `underDeck`으로 표시한 받침은 보도보다 20 cm 미만 높으면 `src/walking.js`의 지붕 판정과 `src/streamer.js`의 발판 판정 양쪽에서 제외한다. 경사로는 `node tests/gwangju-science.mjs`, 전주 국민연금공단 입구는 `node tests/jeonju-nps.mjs`로 확인한다.
 
 매표소에서 밀려나면 `src/arrival.js`의 `settleArrival` 전후에 도착 좌표와 발 높이를 잰다. `src/landmarks/palace-grounds.js`는 모형 좌표의 충돌 외곽을 회전한다. `plat`의 꼭짓점은 이미 월드 축에 맞춘 상대 좌표이므로 두 번 돌리지 않는다. 화암동굴처럼 마당이 높으면 `scripts/regional-landmarks/gangwon/r3-caves.json`의 원본과 `public/data/landmarks-meta.json`을 대조한다. 지형이 갱신된 뒤 입구, 인접 마당과 바깥 땅을 다시 확인한다.
 
@@ -55,9 +65,17 @@ If you cannot jump onto street furniture, use `node tests/street-tops.mjs`. Chec
 4. Walk into a side, jump towards it, descend fast, stand still, then walk off. Test a running vault separately. Compare time steps relevant to the bug, including 10, 20 or 60 fps.
 5. Remove or fold the item, then revisit. A decorated shade carries a walker at the decoration height. Removing it leaves only the shade. Pass through a shelter between its solid posts. Check that a prop grants no building roof reward.
 
+For slipping on a suspension bridge rail, use `node tests/skywalks-build.mjs` to cast down onto the Yeoju and Daedun rails. Between the posts in `public/skywalks/deck.js`, compare the foot height with a point 7 mm inside each edge of the bar. `public/skywalks/solids.js` interpolates between the two moving ends. At a joint only one piece should carry the walker. Check the 1.07 m stair rail in `public/skywalks/works.js` separately. For a manual walk along both sides of every bridge use `node tests/skywalks-build.mjs --rails`.
+
 For an invisible wall under a platform, run `node tests/places.mjs`. In `public/places/places.js`, `K.solid` passes the underside (`bottom`) to the collider as `low`. Both are world heights. A slab from 3.5 to 4.2 m allows walking underneath, blocks a side approach and supports a landing at 4.2 m. Remove the slab and check that the side and top are both gone.
 
+On the Gyeongam rails, walk up to a bench and jump onto the seat. In `public/visit/west/gyeongam/build.js` use the same rotation, lateral offset and top height as the rendered track and tables. Run `node tests/visit-west-gyeongam.mjs` to cross both rails and check that the dalgona hand position clears the stools.
+
+If a swing blocks the path below it, check the underside `low` on `stage.wall` in `public/visit/west/kit/stage.js`. Run `node tests/visit-west-gwanghallu.mjs` for clearance, a landing from above and a fall beside the beam. If a wall survives a scene change, use `node tests/visit-west-actions.mjs` to check that `solids` in `public/visit/market-table.js` removes its boxes once from the original collider.
+
 If someone passes through a railing, separate the handhold from an ordinary jump. In `node tests/walking-bike-rail.mjs`, sprint at an angled barrier 8 cm thick. A launch at 7 m/s with 20 m/s² gravity peaks at 1.225 m. Clear 1.12 m and stop at 1.35 m. Descending feet have no 26 cm ground step allowance. Check horizontal travel too, since the runner may cross the whole barrier in one frame.
+
+For a fall through a car roof or bonnet, land on a parked sedan in `node tests/carjack-parked.mjs`. Trace the initial foot height and the speed just before ground contact from `src/walking.js` into `public/carjack/carjack.js`. A frame that would pass through both the roof and the street must land once on the roof. Use `node tests/car-climb.mjs` to check that a side impact keeps the player out and that feet and camera follow a turn across 180 degrees.
 
 Measure the Seogang Bridge approach grade on the driving surface. Follow `node tests/yeouido-slopes.mjs` into `public/structs/seogang-walk.js` and separate the raised road from the underpass. Sampling the ground below the deck can count the gap between the two roads as a climb. Inspect both ends and the side roads. Use `node tests/seogang-deck.mjs` for bus clearance and footpath connections.
 
@@ -65,9 +83,11 @@ For a terrain merge conflict, start with `node scripts/merge-main.mjs` on a clea
 
 To reproduce in Yeouido, append `?lat=37.526013&lon=126.922064&touch=0&server=off` to the local game URL. After placement, walk parallel to the bench. Turn towards it and jump while walking forward. The seat is about 46 cm above the model origin. For a ceiling check, stand in the aisle and face along it or away from the seat. Facing the seat can trigger a climb even from rest. Compare the horizontal position before and after the jump as well as the peak head height and underside. Check for upward travel on the frame that ends at zero velocity.
 
-In caves trace the controls in `public/caves/room.js` to `public/caves/walk.js`. Check the rail positions with `node tests/caves-build.mjs`. At Hwanseongul jump onto each rail. Tap inward for 0.1 s and release, then hold inward to step down. On a bend compare all three foot coordinates with the straight line between posts drawn in `public/caves/trail.js`. Under low arches like the Cheongok entrance, check the headroom above the pipe itself in `public/caves/rock.js`.
+In caves trace the controls in `public/caves/room.js` to `public/caves/walk.js`. Check the rail positions with `node tests/caves-build.mjs`. Inside Hwanseon Cave (Hwanseongul), jump onto each railing and check that both feet stay on top. Tap inward for 0.1 s and release, then hold inward to step down. On a bend compare all three foot coordinates with the straight line between posts drawn in `public/caves/trail.js`. Under low arches like the Cheongok entrance, check the headroom above the pipe itself in `public/caves/rock.js`.
 
 For a missing wall grip, use `node tests/street-tops.mjs` to load a wall, replace it at equal count, add and remove pickets, then unload it with the walker still. The collider reuses its outer array in `public/carjack/street-tops.js`. Compare the lists inside it. At 48 boxes also approach from just beyond the tile bounds without leaving the cache radius.
+
+If feet float over paving or a test says `lost paving before`, walk both ways on the stairs at BEXCO Exhibition Center 2 with `node tests/bexco-exhibition-center-2.mjs`. The coordinates from `tests/helpers/civic-landmark.mjs` mark the end of the segment. For `discontinuity approaching`, check ground contact and the rise in one frame. For `obstructed route to`, check the final horizontal miss. Compare the actual feet with `platformAt` on the failing frame. For a support tagged `underDeck` by `src/landmarks/palace-grounds.js` that rises less than 20 cm above the paving, check both exclusions in `src/walking.js` (roof) and `src/streamer.js` (footing). For the ramp try `node tests/gwangju-science.mjs`. For the NPS entrance in Jeonju try `node tests/jeonju-nps.mjs`.
 
 If a visitor gets pushed away from a ticket booth, measure position and foot height before and after `settleArrival` in `src/arrival.js`. The collision outlines in model coordinates are rotated by `src/landmarks/palace-grounds.js`. Vertices in `plat` are already offsets along world axes. Apply the rotation only once. For raised yards like Hwaam compare the source in `scripts/regional-landmarks/gangwon/r3-caves.json` with `public/data/landmarks-meta.json`. Recheck the entrance, neighbouring yard and outside ground after terrain updates.
 

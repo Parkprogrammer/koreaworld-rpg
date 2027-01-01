@@ -17,7 +17,7 @@ const docs = /^(?:docs\/|design-principle\/changes\/|\.github\/(?:ISSUE_TEMPLATE
 // Run each affected probe once on the shared build. The flight starts in
 // Seoul and cannot validate a regional bus stop or distant map data.
 // A changed workflow runs every job once. ci-tests.mjs has its own test.
-const engine = /^(?:\.github\/(?:actions\/verify\/|workflows\/ci\.yml)|src\/(?:main|startup|seoul-boot|lazy-entry|world|three-ns)\.js|tests\/perf-budget\.mjs|package(?:-lock)?\.json|vite\.config\.[^/]+)$/;
+const engine = /^(?:\.github\/(?:actions\/verify\/action\.yml|workflows\/ci\.yml)|src\/(?:main|startup|seoul-boot|lazy-entry|world|three-ns)\.js|tests\/perf-budget\.mjs|package(?:-lock)?\.json|vite\.config\.[^/]+)$/;
 const rendering = /^src\/(?:render|camera|shad|environment|pbr-|sky-|night-window|surface-highlights|street-surfaces|tree-wind|tree-distance|tree-species|tree-shadows|weather|arch-instancing|glb-|gltf-|fleet\/models)/;
 const streaming = /^(?:src\/(?:streamer|streaming|zero-hitch|gpu-upload|chunk-|worker-|korea-stream|tile-presentation|shell-pool|horizon|clusters|tree-species|tree-shadows|facade-grid|autofly|dem-patches)|public\/(?:chunks\/|lib\/(?:clusters|facade-grid|tile-ready)|data\/worker-tables|app-ext\/korea-stream\.js)|scripts\/(?:pack-chunks|build-chunks))/;
 
@@ -144,10 +144,21 @@ export function splitChecks({ render, flight, ui, selected }) {
   return jobs;
 }
 
-// Which selected tests one job runs. Without test runners, build takes all.
+// Reuse a build that already exists. Run the timed flight alone after
+// rendering or the short home route. A full UI check needs all 15 minutes.
 export function testsFor(job, checks) {
   const names = [...checks.selected.keys()];
-  if (job === 'build') return splitChecks(checks).some(j => j.startsWith('tests-')) ? names.filter(n => needsBuild.has(n)) : names;
+  const heavy = checks.selected.has('scene-cost.mjs') && checks.selected.has('memory-growth.mjs');
+  const onRender = name => heavy && checks.render && (name === 'flight-waste.mjs' || name === 'people-fallback.mjs');
+  // In run 53204673474 the build hit 15 min. The home job took 7.5 min.
+  const onHome = name => heavy && !checks.render && checks.ui && checks.areas === 'home' &&
+    checks.selected.has('people-fallback.mjs') && name === 'flight-waste.mjs';
+  if (job === 'render') return names.filter(onRender);
+  if (job === 'ui') return names.filter(onHome);
+  if (job === 'build') {
+    const sharded = splitChecks(checks).some(j => j.startsWith('tests-'));
+    return names.filter(n => !onRender(n) && !onHome(n) && (!sharded || needsBuild.has(n)));
+  }
   const group = shards(names)[Number(/^tests-([1-9]\d*)$/.exec(job)?.[1]) - 1];
   if (!group) throw new Error('Unknown test job ' + job);
   return group;
@@ -669,7 +680,7 @@ const owners = [
   [/^scripts\/patches\/(?:han-banks|rain-rings)\.mjs$/, ['han-reflections']],
   [/^(?:scripts\/(?:patches\/han-towers\.mjs|blender\/station_jamsil\.py)|public\/models\/heroes\/lotte-tower\.glb)$/, ['landmark-skyline', 'station-jamsil']],
   [/^(?:scripts\/project-atlas\/(?:bodies|podiums)\.mjs|scripts\/fit-gangnam-crossing\.mjs|public\/project\/(?:model-parts\.js|geometry\/buildings\.bin)|public\/models\/heroes\/gangnam-(?:crossing|pagoda)\.glb)$/, ['project-atlas-buildings']],
-  [/^(?:scripts\/project-atlas\/|public\/project\/(?:img\/landmarks(?:-full)?\.webp|(?:index|tour)\.html)$)/, ['project-atlas']],
+  [/^(?:scripts\/project-atlas\/|public\/project\/(?:img\/landmarks(?:-(?:full|\d+))?\.webp|(?:index|tour)\.html)$)/, ['project-atlas']],
   [/^(?:scripts\/(?:lib\/fleet-bake\/|bake-fleet-models\.mjs$)|public\/models\/traffic-pack\.fmb$)/, ['regional-night-lights', 'tow-beacon-bar', 'share-stripe-sides', 'regional-share-cars']],
   [/^(?:tools\/pc\/(?:life(?:-state)?\.mjs|runtime-files\.json)|public\/(?:god\/body|npc\/life-pay|lib\/spend-log|share\/share)\.js)$/, ['pc-life']],
   // 시작 화면의 시민 묶음은 인구 자료와 이름 있는 시민에서 만든다
@@ -791,6 +802,7 @@ const owners = [
   [/^(?:public\/app-ext\/shore-edits\.js|data\/osm-beaches\.json|scripts\/lib\/bathing-beaches\.mjs)$/, ['beach-ground', 'port-boats', 'countryside-harbour']],
   [/^public\/(?:props-ext\/town-signs|app-ext\/region-shops|props\/(?:town-fronts|corner-stores))\.js$/, ['town-signs', 'regional-town-fronts', 'regional-strip-fronts']],          // shop fronts and boards outside Seoul
   [/^(?:src\/signs|public\/props-ext\/(?:glass-words|floor-signs|window-words|facade-relief|myeongdong-s(?:igns|treet)))\.js$/, ['glass-words', 'window-words', 'floor-signs', 'regional-sign-letters']],
+  [/^public\/interact\/(?:market-stock|rooms\/market)\.js$/, ['shop-till', 'cafe-counter', 'rooms-ahead']],
   [/^public\/interact\/(?:rooms\/.+|rooms?-\w+|interiors)\.js$/, ['rooms-ahead']],          // made in small pieces, and the same room as in one go
   [/^public\/interact\/(?:rooms\/.+|room-kit|room-goods|interiors|till|shop-(?:crew|floor|people)|doorway|street-(?:view|live)|city-interact)\.js$/, ['shop-people', 'shop-till', 'shop-doorway', 'shop-outlook', 'indoor-seats', 'indoor-furnishings', 'room-goods']],
   [/^public\/(?:interact\/(?:rooms\/.+|room-kit|interiors|salon|shop-people)\.js|people\/mirror\.js|data\/city-interact\.json)$/, ['shop-mirrors']],       // mirrors and the hairdresser's chair
@@ -970,6 +982,7 @@ const owners = [
   [/^(?:public\/workshops-kr\/|public\/data\/country\/crafts\.json|data\/workshops\/|scripts\/(?:bake-workshops-kr\.mjs|lib\/(?:workshops-kr|retreats)\/)|public\/countryside\/people\/(?:body|dress|figures|motion|poses|skeleton)\.js|public\/retreats\/)/, ['workshops-kr-rules', 'workshops-kr-places']],
   [/^(?:public\/gardens\/|public\/retreats\/(?:places|calendar|stand|wood|forest\/gate)\.js|public\/data\/(?:country\/gardens|landmark-tree-clear)\.json|data\/gardens\/|scripts\/(?:(?:bake-gardens|fetch-garden-maps)\.mjs|lib\/(?:gardens|retreats)\/)|public\/countryside\/(?:animals|people)\/|public\/lib\/tree-season\.js)/, ['gardens-places', 'gardens-bloom', 'gardens-shapes', 'gardens-zoo', 'countryside-animals', 'countryside-people']],
   [/^src\/(?:streamer|chunk-decode|meter-mesh|survey-surface)\.js$/, ['terrain-steps']],
+  [/^(?:public\/temples\/|public\/data\/country\/temples\.json|data\/temples\/|scripts\/(?:bake-temples\.mjs|lib\/temples\/)|public\/journey\/bell-core\.js|public\/lib\/kr-holidays\.js)/, ['temples-day', 'temples-places', 'temples-shapes', 'temples-live', 'temples-cost']],
   [/^(?:public\/retreats\/|public\/data\/country\/retreats\.json|data\/retreats\/|scripts\/(?:bake-retreats\.mjs|lib\/retreats\/)|public\/countryside\/stream\/(?:calendar|parts)\.js|public\/industry\/air\.js)/, ['retreats-calendar', 'retreats-places', 'retreats-shapes']],
   [/^(?:public\/countryside\/(?:works|field)\/|public\/countryside\/town\/(?:forms|goods|truck)\.js|public\/props\/block-yards\.js|public\/data\/(?:country\/works\.json|works-veh\/)|scripts\/(?:bake-rural-works\.mjs|rural-works\/|small-stations\/(?:tiles|pick-building)\.mjs|lib\/country\/(?:town-)?ground\.mjs))/, ['countryside-works']],
   [/^scripts\/lib\/country-stops\/clear\.mjs$/, ['countryside-termini', 'countryside-relics']],
@@ -993,8 +1006,9 @@ const owners = [
   // Footbridges: the tests read the baked table and the land cover, and build on the kit and the walked strips of the nature system.
   // Folk performances: the yards share crowd, rig and calendar of the eastern sights.
   [/^public\/(?:stages\/|visit\/(?:rig|places|east\/(?:site|crowd|when|sound|people))\.js|lib\/kr-holidays\.js$|data\/world-static\.json$)/, ['stages']],
-  [/^(?:public\/(?:museums|data\/museums)\/|data\/museums\/|scripts\/bake-museums\.mjs|public\/nature\/kit\.js$|public\/lib\/kr-holidays\.js$|public\/traffic-ext\/moving-solids\.js$|public\/interact\/indoor-ui\.js$|public\/visit\/(?:kit|east\/when)\.js$)/, ['museums', 'museums-build']],
-  [/^(?:public\/(?:caves|data\/caves)\/|data\/caves\/|scripts\/bake-caves\.mjs|public\/nature\/kit\.js$|public\/lib\/kr-holidays\.js$|public\/waterworks\/sound\.js$|public\/interact\/indoor-ui\.js$|public\/visit\/(?:kit|east\/when)\.js$)/, ['caves', 'caves-build']],
+  [/^(?:public\/(?:walkin|lithouses|data\/lithouses)\/|data\/lithouses\/|scripts\/bake-lithouses\.mjs$)/, ['literature-house']],
+  [/^(?:public\/(?:walkin|museums|data\/museums)\/|data\/museums\/|scripts\/bake-museums\.mjs|public\/nature\/kit\.js$|public\/lib\/kr-holidays\.js$|public\/traffic-ext\/moving-solids\.js$|public\/interact\/indoor-ui\.js$|public\/visit\/(?:kit|east\/when)\.js$)/, ['museums', 'museums-build']],
+  [/^(?:public\/(?:walkin|caves|data\/caves)\/|data\/caves\/|scripts\/bake-caves\.mjs|public\/nature\/kit\.js$|public\/lib\/kr-holidays\.js$|public\/waterworks\/sound\.js$|public\/interact\/indoor-ui\.js$|public\/visit\/(?:kit|east\/when)\.js$)/, ['caves', 'caves-build']],
   [/^(?:public\/(?:skywalks|data\/skywalks)\/|data\/skywalks\/|scripts\/bake-footbridges\.mjs|public\/nature\/kit\.js$|public\/traffic-ext\/moving-solids\.js$|public\/visit\/(?:rig|kit|east\/(?:when|glow))\.js$)/, ['skywalks', 'skywalks-build']],
   // Local facilities for independent district circuits and unlocked walks.
   [/^(?:public\/journey\/(?:district-(?:tour|walk|sites)|city-data\.js|regional-pass\/access\/ranking\.js)|public\/data\/(?:walk-local|parking-std)\/|scripts\/regional-access\/(?:district-sites|district-tours|sources|points|designated)\.mjs$)/,
@@ -1258,6 +1272,7 @@ const owners = [
   [/^scripts\/journey\/(?:program-(?:pages|rides)|connection-matches|rural-links)\.mjs$/, ['program-rides']],
   [/^scripts\/regional-services\/(?:village-pages\.mjs|areas\.mjs|(?:village-programs|import-portal|portal_source)\.py)$/, ['village-programs', 'village-guide']],
   [/^(?:public|scripts)\/journey\/culture-spaces\//, ['culture-spaces']],
+  [/^public\/journey\/(?:troupe\/|culture-calendar\.js$)|^design-principle\/shadow-troupe\.mjs$/, ['troupe-rig','troupe-season','troupe-circuit','troupe-director','troupe-commissions','troupe-lighting','troupe-gala','troupe-balance','troupe-letters','troupe-beads','troupe-paper','troupe-exhibition','troupe-ensemble','troupe-baton','troupe-residency','troupe-floors','troupe-cloth','troupe-loom','troupe-parade','troupe-film','troupe-preservation','troupe-screenings','troupe-ui']],
   [/^public\/journey\/culture-(?:calendar(?:-core)?\.js|months\.json)$/, ['culture-spaces']],
   [/^public\/journey\/(?:culture-calendar(?:-core)?\.js|culture-calendar\.css|culture-months\.json|city-data\.js)$/, ['culture-calendar']],
   [/^data\/places\/(?:culture-dates\.json|regional-areas\.json\.gz)$/, ['culture-calendar']],
@@ -1829,7 +1844,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
         console.log('No matching feature tests. Review the mapping. The workflow still runs the common checks.');
       }
     }
-    const checks = { render, flight, ui, selected };
+    const checks = { render, flight, ui, areas, selected };
     const event = process.env.GITHUB_EVENT_PATH ? JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')) : {};
     if (rides(event)) for (const name of leftToTrain(files, checks)) {
       if (!selected.delete(name)) checks[name] = false;

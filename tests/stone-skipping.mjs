@@ -86,6 +86,27 @@ cd.checkSkip(px, pz);
 G.weather.mode = 'rain'; T += 5000; key(); T += 600; key(); assert.ok(box.innerHTML.includes('🪨 9번 튀었어요!'), box.innerHTML); G.weather.mode = 'clear';
 assert.deepEqual(fun, ['fun', 'fun'], 'a shorter throw still skipped');
 assert.equal(paid.length, 1);
+// A one-metre strip of water admits the initial landing but cannot
+// support a full hop. It must not award a record or entertainment.
+const wide = G.coverAt;
+G.coverAt = (x, z) => z > pz + 5 && z < pz + 6.5 ? 3 : 1;
+T += 5000;
+assert.ok(cd.skipNow(px, pz, T).wind);
+T += 600;
+const shallow = cd.skipNow(px, pz, T);
+assert.equal(shallow.contacts.length, 1);
+assert.equal(shallow.n, 0);
+assert.equal(shallow.best, 10);
+assert.equal(fun.length, 2);
+assert.equal(paid.length, 1);
+G.coverAt = wide;
+T += 5000;
+assert.ok(cd.skipNow(px, pz, T).wind);
+const pendingCount = cd.skip.throws;
+T += 600;
+assert.equal(cd.skipNow(px + 12, pz, T), null);
+assert.equal(cd.skip.throws, pendingCount);
+assert.equal(cd.skip.windStart, null);
 Math.random = R0;
 // 운전 중, 물 위, 먼 곳: 칸 없음, 키 놓음
 G.st.mode = 'drive'; assert.equal(cd.checkSkip(px, pz), false); assert.equal(keyL.size, before); assert.ok(!box.classList.contains('on'));
@@ -141,9 +162,18 @@ assert.equal(card.title, '🏆 물수제비 (최고 10번)'); assert.equal(card.
   const stone = scene.getObjectByName('journey-skip-stone'), load = step(600);
   assert.ok(target.z > pz && load.shift < 0 && load.turn < 0 && load.R.off[2] < 0 && load.L.off[2] > 0);
   assert.ok(stone.position.distanceTo(pinch()) < 1e-7);
+  const button = { disabled: false };
+  box.querySelector = sel => sel === '[data-skip]' ? button : null;
   Math.random = () => 0; const result = cd.skipNow(); Math.random = R0;
   assert.equal(result.n, 10); assert.equal(paid.length, 1, 'score and reward are independent of the visual');
+  const shot = G.st.doing;
   index.position.z = .22; step(200);
+  // An extra touch during release used to pay out but replace the hand
+  // and its projectile before even the first ripple.
+  box.on.click({ target: { closest: () => true } });
+  assert.equal(G.st.doing, shot, 'do not take a second pebble during the swing');
+  assert.equal(cd.skip.windStart, null);
+  assert.equal(button.disabled, true, 'wait for first contact');
   assert.equal(waterQueries, 0); assert.ok(stone.position.distanceTo(pinch()) < 1e-7);
   index.position.z = .31; thumb.position.z = .32;
   const release = step(20), origin = pinch();
@@ -160,7 +190,13 @@ assert.equal(card.title, '🏆 물수제비 (최고 10번)'); assert.equal(card.
   }
   const follow = step(160);
   assert.ok(follow.R.off[0] < 0 && follow.open > .95 && stone.position.z > origin.z);
-  step(215); assert.equal(rings.count, 1); assert.equal(G.st.doing, null, 'locomotion resumes during skips');
+  assert.equal(key(), true);
+  assert.equal(cd.skipNow(), null, 'do not interrupt the flight');
+  assert.equal(scene.getObjectByName('journey-skip-stone'), stone);
+  assert.equal(cd.skip.windStart, null);
+  assert.equal(paid.length, 1);
+  step(215); assert.equal(button.disabled, false);
+  assert.equal(rings.count, 1); assert.equal(G.st.doing, null, 'locomotion resumes during skips');
   let disposed = 0;
   for (const item of [stone.geometry, stone.material, rings.geometry, rings.material]) item.addEventListener('dispose', () => disposed++);
   G.velVec.x = 1;
@@ -169,7 +205,17 @@ assert.equal(card.title, '🏆 물수제비 (최고 10번)'); assert.equal(card.
   G.velVec.x = 0;
   step(4200); clean(); assert.equal(disposed, 4); assert.equal(waterQueries, 1);
 
-  cd.skipNow(); const other = G.st.doing = { do: 'reach' }; step(20); clean();
+  // A retry after the first impact need not wait for the final skip.
+  assert.ok(cd.skipNow().wind); step(600);
+  Math.random = () => 0; cd.skipNow(); Math.random = R0;
+  step(220); step(380);
+  assert.ok(scene.getObjectByName('journey-skip-ripples').count > 0);
+  assert.ok(cd.skipNow().wind, 'next throw available at first contact');
+  assert.equal(scene.getObjectByName('journey-skip-ripples'), undefined);
+  step(100); cd.skipNow();
+  assert.equal(button.disabled, true);
+  const other = G.st.doing = { do: 'reach' }; step(20); clean();
+  assert.equal(button.disabled, false, 'an interrupted swing frees the button');
   assert.equal(G.st.doing, other, 'do not clear a replacement action');
   T += 6100; cd.skipNow(); assert.equal(G.st.doing, other); clean();
   G.st.doing = null; T += 6100; cd.skipNow(); G.velVec.x = 2; step(25); clean();

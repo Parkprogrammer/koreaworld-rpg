@@ -41,7 +41,7 @@ export function createSite({ THREE, scene }, museum) {
       const { enterMuseum } = await import('./room.js');
       if (!here()) return;
       const g = K.G(), low = !!g.mobile?.lowSpecActive || g.env?.quality === 'low';
-      room = await enterMuseum({ K, museum, at, low, ready: here, onStep, near: inside, onLeave });
+      room = await enterMuseum({ K, museum, at, low, canEnter: here, onStep, near: inside, onLeave });
       if (dead) room?.leave(true);
       if (!room || room.over) { room = null; return; }
       warned = false;

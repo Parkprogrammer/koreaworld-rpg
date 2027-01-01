@@ -24,8 +24,15 @@ description: Follow a KO-OP visit through payment, interrupted input, seat relea
 5. 장소 활동은 `node tests/places.mjs`로 확인한다. `public/places/starfield-library.js`의 공연을 두 번 끝내면 `public/places/places.js`의 `K.reward`가 생활 효과를 두 번, 경험치는 한 번 보낸다. 재미가 안 오르면 `public/data/life.json`의 `acts`에 효과 이름이 있는지 본다. 시민, 거리, 영업 상태를 하나씩 바꿔 이전 안내가 작동하지 않고 새 안내만 작동하는지 확인한다. `public/places/haebangchon-roof.js`에서 유자차를 두 번 주문하고 지갑 응답을 풀면 6,000원만 빠져야 한다.
 6. 돗자리 보증금 문제는 `node tests/places.mjs`로 재현한다. `public/places/forest-park.js`에서 손동작 취소, 지갑 지연, 반납, 시민 교체를 시험한다. 20,000원에서 대여료와 보증금으로 8,000원이 빠지면 12,000원이다. `koop:body-save` 때 원래 지갑으로 5,000원을 돌려주고, 이전 반납 버튼을 다시 눌러도 두 지갑의 잔액이 그대로여야 한다.
 7. 실내에서 나갔는데도 사진이 찍히거나 오락기 요금이 빠진다면 `node tests/places-hall.mjs`를 실행한다. `public/places/hall.js`에서 입장 중 시민을 바꾸고 이전 안내를 다시 누른다. 별마당도서관은 화면을 그리기 전에 촬영을 취소하면 사진과 보상이 모두 0건이다. 해방촌 오락기(`public/places/haebangchon-market.js`)에서는 거절된 결제를 다시 시도할 수 있어야 한다. 500원 결제 중 일어나면 요금과 새 판 모두 0건이다.
+8. 출렁다리 건너기는 `node tests/visit-day-sales.mjs`로 확인한다. `public/skywalks/guide.js`에서 다리 한쪽에 선 시민을 바꾸거나 반대편으로 순간이동한다. 이전 안내가 끼어들거나 완주 기록이 남으면 안 된다. 같은 시민이 걸어서 왕복하면 재미는 두 번, 하루 경험치는 한 번 오른다.
 
 고속터미널 의자가 바뀌면 `node tests/places-hall.mjs`에서 `public/places/express-terminal-hall.js`의 이웃한 두 좌석을 고른다. 앞서 본 좌석이 바뀌거나 찼으면 이전 버튼은 무시한다. 새 안내로 앉은 좌표와 일어난 뒤의 위치도 확인한다.
+
+환선굴에서 입장권이 사라지거나 돈을 두 번 내면 `node tests/visit-day-sales.mjs`로 확인한다. 같은 날 두 번 눌러도 결제와 저장은 한 번이다. 지갑이 열리기 전에 시민을 바꾸면 새 지갑에서 돈이 빠지지 않아야 한다. 다음 날 표를 산 뒤 날짜를 되돌려도 두 날짜의 표가 남아야 한다.
+
+택시를 취소했는데 요금이 빠지면 `node tests/arrival-cancel.mjs`로 위치가 바뀌기 전과 후를 나눈다. 이동 전에 취소하면 청구가 없고 도착 후 구역 로딩 중에 취소하면 이미 한 번 청구된 상태다. 호출을 취소하고 다시 부르는 동작은 `node tests/called-taxi.mjs`로 확인한다.
+
+광장시장에서 마지막 한 입을 먹는 도중 시민이 바뀌면 `node tests/visit-gwangjang-order.mjs`로 확인한다. 음식이 입에 닿기 전엔 재미가 오르지 않는다. 같은 음식을 두 번 주문해 끝까지 먹으면 각각 한 번씩 오른다.
 
 자리를 바꾸면 이전 주문 중 받지 않은 음식만 취소한다. `node tests/shop-advice-run.mjs`에서 직원이 오는 도중 일어났다가 같은 의자와 다른 탁자에 앉아 본다. 이미 대기 중인 타이머가 나중에 울려도 식사와 영수증은 실제로 받은 음식과 일치해야 한다.
 
@@ -50,10 +57,17 @@ If F calls a car during payment, run `node tests/nearby-actions.mjs` before the 
 5. Run `node tests/places.mjs` for place activities. Finish the performance in `public/places/starfield-library.js` twice in quick succession. In `public/places/places.js`, `K.reward` should send two need effects and one XP award. If fun stays flat, check the effect name against `acts` in `public/data/life.json`. Change the player, distance and opening status separately. Only a fresh prompt should still work. Order tea twice in `public/places/haebangchon-roof.js` before the wallet responds. Expect a single 6,000 won charge.
 6. Check the mat deposit with `node tests/places.mjs`. In `public/places/forest-park.js`, interrupt the handoff, delay the wallet, return the mat and switch bodies. Starting with 20,000 won, paying 8,000 leaves 12,000. On `koop:body-save` the outgoing wallet gets 5,000 back. Press the old return button again and check both balances stay unchanged.
 7. For late indoor actions run `node tests/places-hall.mjs`. Switch bodies during entry in `public/places/hall.js` and replay the old prompt. Cancel a Starfield Library photo before the next frame. Expect no print and no reward. Retry a declined payment at the arcade in `public/places/haebangchon-market.js`. Stand up while the 500 won charge is pending and check for zero charges and zero new rounds.
+8. For a suspension bridge crossing run `node tests/visit-day-sales.mjs`. In `public/skywalks/guide.js`, change players at one end or teleport to the other. Check for stale board messages and unearned crossings. Walking there and back as the same player earns fun twice and daily XP once.
 
 For a changed terminal seat, use `node tests/places-hall.mjs` with two adjacent seats from `public/places/express-terminal-hall.js`. Ignore a stale prompt if the seat changed or is occupied. Verify the coordinates after sitting with a fresh prompt and after standing up.
 
 On a ride, switch to the outside view and teleport. Restore the original distance only for the same walker with the ride's zoom still in effect. Preserve the view for another person, a replacement camera or the metro. Run `node tests/ride-streaming.mjs` at Lotte World and Everland, including one late camera input. See `public/rides/visit.js`.
+
+If a Hwanseon ticket disappears or payment repeats, run `node tests/visit-day-sales.mjs`. Two taps on the same day must charge and save once. When switching players with a ticket payment pending, check the new wallet stays untouched. Buy tomorrow's pass and return to today. Both passes must survive.
+
+If the wallet was charged for a cancelled taxi ride, use `node tests/arrival-cancel.mjs` to separate cancellation before a move from interruption after it. Expect zero charges before the move and one after it. Check cancelling and calling again with `node tests/called-taxi.mjs`.
+
+If players switch while eating the last bite at Gwangjang Market, run `node tests/visit-gwangjang-order.mjs`. Expect no fun before food reaches the mouth and one gain for each of two finished meals.
 
 When a diner changes seats, cancel only the undelivered part of the order. In `node tests/shop-advice-run.mjs`, stand up while the server is on the way, return to the same chair and then change tables. Even if an old timer fires, the meals and receipt must match the dishes actually served.
 

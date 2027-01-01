@@ -85,7 +85,7 @@ export function createSite({ THREE, scene }, cave) {
       const { enterCave } = await import('./room.js');
       if (!ready()) return;
       const g = K.G(), low = !!g.mobile?.lowSpecActive || g.env?.quality === 'low';
-      room = await enterCave({ K, cave, low, ready, asleep: asleep(cave, day), onStep, near: inside, onLeave });
+      room = await enterCave({ K, cave, low, canEnter: ready, asleep: asleep(cave, day), onStep, near: inside, onLeave });
       if (dead) room?.leave(true);
       if (!room || room.over) { room = null; return; }
       warned = false;

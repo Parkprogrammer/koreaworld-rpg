@@ -35,10 +35,27 @@ const unported={
   localplay:['seoulworld-rpg.kiln.v1.','seoulworld-rpg.kiln.v1.album',
     'moonware.auction.v1','moonware.auction.shared.v1','moonware.comebacks.v1','moonware.sponsors.v1',
     'moonware.depot.v1','moonware.rally.v1','moonware.excavation.v1','moonware.rim.v1',
-    'seoulworld-rpg.district-fair.v1',
+    // Workshop pages are keyed by section and place, prints and surveys by province.
+    'seoulworld-rpg.kiln.v1.practice.','seoulworld-rpg.kiln.v1.prints.','seoulworld-rpg.kiln.v1.survey.',
+    'seoulworld-rpg.reuse.v1','seoulworld-rpg.district-fair.v1',
     // Shared books and the last selected expedition, independent of the avatar.
     'koop.thirty-seconds.v1','kw.railExpedition.v1.current','seoulworld-rpg.rural-tickets.v1',
     'koop.sites','seoulworld-rpg.places.v1','seoulworld-rpg.haebangchon.v1','seoulworld-rpg.ci.bowl',
+    // Theatre creations belong to this device across tours and avatars.
+    'koop.shadow.programme.v1',
+    'koop.shadow.circuit.v1',
+    'koop.shadow.reels.v1',
+    'koop.shadow.gala.v1',
+    'koop.shadow.rigging.v1',
+    'koop.shadow.beads.v1',
+    'koop.shadow.stencils.v1',
+    'koop.shadow.galleries.v1',
+    'koop.shadow.souvenirs.v1',
+    'koop.shadow.floorbook.v1',
+    'koop.shadow.textiles.v1',
+    'koop.shadow.looms.v1',
+    'koop.shadow.parades.v1',
+    'koop.shadow.festival-cuts.v1',
     // Street relationships, households and county visits belong to
     // the shared local world across changes of the active body.
     'koop.neighbor-stories.v1','koreaworld.county-life.v1',
