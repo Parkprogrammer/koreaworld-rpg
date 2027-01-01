@@ -36,6 +36,20 @@ assert.equal(cave[0].text, readFileSync(new URL('../' + cave[0].file, import.met
 assert.ok(findExamples('I cannot jump onto the cave rails')[0]?.file.includes('koop-collision'));
 assert.equal(firstRail.matched, undefined, 'an exact match takes precedence');
 assert.deepEqual(findExamples('난간 난간을'), [], 'repeated clues count once');
+// A nightly failure names the end of a segment, not the frame that failed.
+for (const report of ['보도', 'lost paving before', 'lost paving before -21.192310004124103,101.7884868437907',
+  'obstructed route to 24.16,6.0375', 'discontinuity approaching -2, 4',
+  'AssertionError [ERR_ASSERTION]: lost paving before 22.366,50.971']) {
+  const [step] = findExamples(report);
+  assert.ok(step?.file === firstRail.file && step.text.includes('node tests/bexco-exhibition-center-2.mjs'), report);
+}
+assert.deepEqual(findExamples('lost paving before 22.*,-1'), []);
+for (const file of ['tests/helpers/civic-landmark.mjs', 'tests/bexco-exhibition-center-2.mjs',
+  'tests/gwangju-science.mjs', 'tests/jeonju-nps.mjs', 'tests/bupyeong-arts-center.mjs'])
+  assert.deepEqual(suggest([file]), ['koop-collision'], file);
+assert.deepEqual(suggest(['tests/market-jungbu.mjs', 'tests/bupyeong-arts-center.mjs']),
+  ['koop-visit-state', 'koop-collision']);
+assert.deepEqual(suggest(['tests/helpers/landmark-meshes.mjs', 'tests/unknown-civic-landmark.mjs']), []);
 for (const [ko, en, test] of [
   ['제기차기', 'jegi kicking', 'jegi-kicking.mjs'],
   ['물수제비', 'stone skipping', 'stone-skipping.mjs'],
