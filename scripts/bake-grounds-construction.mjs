@@ -166,7 +166,7 @@ function smaller(sites, site) {
   return sites.filter(o => o.box[0] < x1 && o.box[1] > x0 && o.box[2] < z1 && o.box[3] > z0 && (o.size < site.size || (o.size === site.size && o.id < site.id))).map(o => o.ring);
 }
 
-/** city: sites of Seoul (scripts/bake-seoul-sites.mjs) are fenced all round, high, and worked on everywhere */
+/** city: sites of Seoul (scripts/bake-seoul-sites.mjs) are fenced all round, high, and worked on everywhere, also where houses stand close on every side */
 export function plan({ sites, count, meta } = readSites()) {
   const [around, twins, others] = [createAround(), createTwins(), createOthers()];
   const [rows, kept, left, blocks] = [[], [], [], []]; // blocks: the flats of all sites, for their light
@@ -178,7 +178,7 @@ export function plan({ sites, count, meta } = readSites()) {
     const parked = [...others.parked(x0, z0, x1, z1)];
     const room = createRoom(ring, { buildings: [...buildings, ...smaller(sites, site)], lines, spots: parked }, size);
     const { under, close } = room.covered(FINISHED.near);
-    if (kind !== 'road' && (under > FINISHED.under || close > FINISHED.close) || others.course(ring, site.box)) {
+    if (kind !== 'road' && (under > FINISHED.under || (!site.city && close > FINISHED.close)) || others.course(ring, site.box)) {
       count.finished++;
       left.push(site.id);
       continue;
