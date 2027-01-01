@@ -382,6 +382,14 @@ The heights, roof junctions, rear walls, exact window spacing, entrance, sloping
 
 OpenStreetMap locates the [inn](https://www.openstreetmap.org/node/2249846066) and [a bridge](https://www.openstreetmap.org/way/1110058840). The [illustrated guide](https://www.north-korea-travel.com/kaesong-folk-hotel.html) shows vertical lettering, a key and a black car by the water. Photographs of the [paved walk](https://commons.wikimedia.org/wiki/File:Kaesong_Folk_Hotel_%286075554572%29.jpg), [tiled roofs](https://commons.wikimedia.org/wiki/File:1557_-_Nordkorea_2015_-_K%C3%A4song_-_Traditionshotel_%2822361554733%29.jpg) and [bridge railing](https://commons.wikimedia.org/wiki/File:1580_-_Nordkorea_2015_-_K%C3%A4song_-_Traditionshotel_%2822794224550%29.jpg) informed a new drawing of the Ochon. The illustration depicts the inn in older photographs. Building shapes and spacing in the picture, tiles on the sign and timber joints are approximate.
 
+<a id="kaesong-exit"></a>
+
+### 개성 나들목 / Kaesong interchange
+
+[평화경제연구소 사진, 뉴시스 2020년 5월 16일](https://www.newsis.com/view/NISI20200512_0016320063)에 나온 흰 기둥과 가새, 차로별 속도 표시, 고리 모양 화살표와 왕건왕릉 표지를 참고했다. [개성 방면 길](https://www.openstreetmap.org/way/209139258)에서 [개성과 왕건왕릉 방면 진출로](https://www.openstreetmap.org/way/209139255)가 갈라진다. 사진에 좌표가 없어 갈림길 약 740 m 전 오르막을 골랐다. 기둥 사이 폭과 뒤쪽 고정쇠, 가운데 관목의 범위는 추정했다. 당시 서울과 개성까지의 거리 표기가 지금도 남아 있는지는 확인하지 못했다.
+
+The May 2020 photo shows the white frame, lane arrows and speed discs, the loop to Kaesong and the brown sign for the royal tomb. The mapped exit names both destinations. The photo gives no coordinates. The model sits on the rise about 740 m before the fork. The span, rear fittings and length of the trimmed hedge are estimates. Present lettering and distances are unconfirmed.
+
 <a id="koryo-map"></a>
 ### 고려박물관 입구 안내도 / Koryo Museum entrance map
 
@@ -1726,6 +1734,16 @@ The other photographs above show aerials near Rajin, crops and walls on the east
 작은 기구의 형태, 계단과 좌석, 매표소 앞면의 글자, 식재, 지붕과 창문 세부는 추정했다. [2007년 조망 기록](https://www.kookje.co.kr/news2011/asp/newsbody.asp?code=2500&key=20071109.22031194711)과 촬영 당시의 정지한 모습을 참고했다. 현재의 가동 여부는 알 수 없다.
 
 The 2008, 2011 and 2018 views above show a braced rim, open half-round cabins and a suspended chair ride. Of 12 to 16 evenly spaced cabins projected into two oblique views, 14 best fit the visible centres. OpenStreetMap contributors (ODbL) supply four ride centres and two building footprints. Matching a ride to each outline is an estimate. The smaller ride, seats, stairs, ticket office lettering, planting, roof and window details are interpretations. A separate ride gives a reference for the cream walls and dark window bands. Copernicus Sentinel-2 scenes help place the wooded riverbank. The 10 m pixels cannot resolve individual rides. The stationary display refers to historical views and says nothing about operation today. No photo pixels are included.
+
+<a id="grain-yards"></a>
+
+### 농장 일마당 / Farm work beside the lane
+
+[청산리](https://www.flickr.com/photos/zaruka/6178994192/)의 건물 앞을 보면 [옥수수 알갱이를 편 자리](https://www.flickr.com/photos/zaruka/6178995962/) 사이로 바닥이 드러난다. [흰 담장 안쪽 길](https://www.flickr.com/photos/zaruka/6178996964/)과 [대문 앞 작은 마당](https://www.flickr.com/photos/zaruka/6178476291/)을 보고 길과 작업 자리 사이에 여백을 뒀다. [비로 모은 낟알](https://www.flickr.com/photos/zaruka/3952712567/)은 가운데가 두툼하다. [이삭을 널어 말리는 사진](https://www.rfa.org/korean/in_focus/food_international_org/cornharvest-09182023092923.html)에서 천의 접힌 끝, 줄지어 놓인 옥수수와 자전거의 짐끈을, [가을걷이](https://www.rfa.org/korean/in_focus/food_international_org/harvest-11012022154407.html)에서 곡식 단의 묶인 허리와 갈라지는 끝을 참고했다. [포대의 봉제선](https://www.news1.kr/photos/8122502)과 [덮개 아래 겹쳐 놓은 포대](https://www.news1.kr/photos/8189705)도 함께 봤다.
+
+OpenStreetMap에 농장 마당으로 그려진 구역 안에 한 곳씩, 평양 중심에서 약 24 km 밖 919곳을 골랐다. [지도 자료 출처](NORTH.md)는 마당의 외곽과 주변 길을 정하는 데 썼다. 어느 농장에 무슨 도구가 있고 언제 무슨 곡식을 말리는지는 사진을 바탕으로 구성했다. 개별 농장의 작황이나 수량을 나타내지 않는다.
+
+The Chongsan-ri photos show bare strips around the maize and between the lane and the gate. The roadside harvest views show swept mounds, rows of ears on a cloth, a loaded bicycle and sheaves tied at the waist. The sack seams and folds follow the collection yard photos. The 919 sites are inside mapped OpenStreetMap farmyards outside a roughly 24 km radius of central Pyongyang, at most one site per farm. Only the yard boundary and nearby roads come from the map. The tools, crops and time of use are illustrative. They give no measure of any farm's output.
 
 <a id="songo"></a>
 ### 신천군 송오리 탈곡마당 / Songo-ri threshing yard, Sinchon
