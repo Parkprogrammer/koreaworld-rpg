@@ -67,6 +67,14 @@ for (const [skill, test, ko, en] of [
     assert.ok(first.example && first.text.includes(test), report + ' -> ' + first.text);
   }
 }
+// Separate a blocked pickup from contact during a paid ride.
+for (const [step, ...reports] of [
+  ['pickup blocked', '택시가 안 와요', '택시가 막힘', 'The taxi is stuck in traffic'],
+  ['longest contact', '택시가 겹쳐요', '택시 타면 차가 겹쳐', '택시를 타고 가면 다른 차가 겹쳐', 'Our taxi overlaps other cars'],
+]) for (const report of reports) {
+  const hit = findExamples(report)[0];
+  assert.ok(hit?.text.includes('node tests/bullet-taxi.mjs') && hit.text.includes(step), report);
+}
 for (const unrelated of ['give me the phone number for this place', 'what time is the next train', 'What time is the taxi due',
   'is this a good place to buy a ticket', '게임 만들 때 쓰는 자료 추천'])
   assert.deepEqual(findExamples(unrelated), [], unrelated);
