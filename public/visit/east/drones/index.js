@@ -47,10 +47,14 @@ export function create(K) {
     K.say(n.row.id === 'count' ? '🛸 다음 드론쇼는 12월 31일 23:50 새해 카운트다운, 드론 3,000대입니다' : n.in ? '🛸 다음 드론쇼는 {m}월 {d}일 {w}요일 {t}입니다. 무료이고 비바람이 치면 쉽니다' : '🛸 오늘 {t}에 드론쇼가 있습니다. 무료이고 비바람이 치면 쉽니다', { m: n.date.m, d: n.date.d, w: K.L(DOW[n.date.dow]), t: clock(n.row.from) });
   }
   function photo() {
-    S.act(async () => {
-      G().hands?.react?.('photo', { seconds: 1.4 }); await S.wait(.7); if (!list) return; const r = R.snap(list, show.t), name = flight?.name || ''; globalThis.__koopSfx?.cue?.('shutter', .5);
+    const pictures = list;
+    return S.act(async live => {
+      if (!G().hands?.react?.('photo', { seconds: 1.4 })) return;
+      await S.wait(.7);
+      if (!live()) return;
+      const r = R.snap(list, show.t), name = flight?.name || ''; globalThis.__koopSfx?.cue?.('shutter', .5);
       if (r === 'blur') K.say('드론이 아직 움직이고 있어 흐리게 나왔습니다. 그림이 멈추면 찍으세요'); else if (r === 'ok') { const k = K.kept; k.album = [...new Set([...(k.album || []), name])]; const first = S.once('photo', 25); K.say(first ? '📸 {w} 그림을 또렷하게 담았습니다' : '📸 {w}, 모은 그림 {n}장', { w: K.L(NAME[name] || name.slice(1)), n: k.album.length }); }
-    });
+    }, () => show.row && list && list === pictures && S.far < 260);
   }
   return S.expose({ programme: show, get flight() { return flight; }, get pictures() { return list; } });
 }

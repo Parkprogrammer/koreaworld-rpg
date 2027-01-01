@@ -89,6 +89,37 @@ for (const [id, ...at] of RUN) {
   const [, lat, lon, , load] = EAST.find(e => e[0] === id), w = await visit(id, load, lat, lon); w.set(...at); if (id === 'hahoe') w.go(...(at[1] === 12 ? [Hahoe.YARD.x, Hahoe.YARD.z] : Hahoe.RIVER.beach)); w.run(6, 1 / 90);
   assert.ok(w.mesh(), id + ' is built'); assert.ok(w.triangles() <= 20000, `${id} ${w.triangles()} triangles`); assert.ok([...w.shown].filter(o => o.visible).length <= 2, id + ' draws'); assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), id + ' bones'); w.run(30, 1 / 90, .1);
   if (id === 'hourglass') { assert.ok(w.said.some(s => s.includes('반 바퀴')), 'it turns at midnight on the clock'); assert.ok(w.P.programme.row); }
+  for (const site of id === 'hahoe' ? [w.P.play, w.P.fire] : [w.P])
+    assert.equal(typeof site.act, 'function', id + ' exposes the action handler');
+  if (id === 'hourglass' || id === 'drones' || (id === 'ganjeolgot' && at[0] === 2027)) {
+    // Reuse the loaded site. Pause just before the shutter, hand contact or last spoonful.
+    const { P, K, G } = w;
+    let finish, fun = 0;
+    K.fun = () => fun++;
+    G.npc = { life: { n: { uuid: 'A' } } };
+    P.wait = G.hands.do = () => new Promise(resolve => { finish = resolve; });
+    if (id === 'hourglass') {
+      const c = Math.cos(-.42), s = Math.sin(-.42);
+      w.go(...O(Glass, { x: -12.5 * c + 7.5 * s, z: 12.5 * s + 7.5 * c }));
+    } else if (id === 'ganjeolgot') {
+      w.set(2027, 1, 1, 8).run(.6);
+      w.go(...O(Ganj, { x: Ganj.DESK.x, z: Ganj.DESK.z + 3 }));
+    } else {
+      P.programme.t = Drone.STEP.fly + 1;
+      w.run(.05);
+      assert.equal(Drone.snap(P.pictures, P.programme.t), 'ok');
+    }
+    const [icon, key] = id === 'hourglass' ? ['🎀', 'wish'] : id === 'drones' ? ['📷', 'photo'] : ['🥣', 'soup'];
+    const press = () => w.offers().find(o => o.icon === icon).run();
+    const stale = press();
+    G.npc.life.n.uuid = 'B';
+    finish(true); await stale;
+    assert.deepEqual([fun, K.kept.n?.[key], K.kept.album], [0, undefined, undefined], id);
+    const own = press();
+    finish(true); await own;
+    assert.deepEqual([fun, K.kept.n[key]], [1, 1], id);
+    if (id === 'drones') assert.equal(K.kept.album.length, 1);
+  }
   w.go(w.pos.x + 3000, w.pos.z).run(1); assert.equal(w.shown.size, 0, id + ' is put away'); assert.equal(w.G.streamer.collider.extra.length, 0); w.P.dispose();
 }
 // ---- the letter box: a card is written, posted and arrives three days later
