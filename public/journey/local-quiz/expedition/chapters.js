@@ -1,3 +1,5 @@
+import {decision} from './decision.js';
+import {cases} from './decision-cases.js';
 import {catchment, irrigation, metering} from './workshop-water.js';
 import {solar, battery, cinema} from './workshop-powerLab.js';
 import {cups, pulp, cloth} from './workshop-reuse.js';
@@ -72,4 +74,5 @@ export const chapters = {
   fixtures,
   relayClock,
   podium,
+  ...Object.fromEntries(Object.entries(cases).map(([kind, model]) => [kind, decision(model)])),
 };

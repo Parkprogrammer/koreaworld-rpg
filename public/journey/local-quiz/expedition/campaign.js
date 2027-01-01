@@ -88,6 +88,48 @@ export const missions = [
     story: ['대진을 짜고 계주 기록을 합산한 뒤 시상식을 준비하세요.', 'Draw fixtures, time the relay and prepare the podium.'],
     kinds: ['fixtures', 'relayClock', 'podium'],
   },
+  {
+    id: 'gardenOps',
+    title: ['정원 운영 회의', 'Garden operations'],
+    story: ['물과 일손이 부족한 날에 공급과 작업 순서를 조정하세요.', 'Balance supplies and labour on a busy day in the garden.'],
+    kinds: ['harvestTank', 'seedKits', 'gardenCrew'],
+  },
+  {
+    id: 'cinemaOps',
+    title: ['이동 상영단', 'Travelling cinema'],
+    story: ['전력을 모으고 배터리를 조달해 상영팀의 이동을 계획하세요.', 'Store power, rent batteries and move the screening crew.'],
+    kinds: ['powerStore', 'screenPacks', 'filmBus'],
+  },
+  {
+    id: 'reuseOps',
+    title: ['순환 공방의 주문서', 'Circular workshop orders'],
+    story: ['물품을 돌려 쓰는 공방에서 세척과 재단, 포장 작업을 배치하세요.', 'Schedule washing, cutting and packing for a reuse workshop.'],
+    kinds: ['washLine', 'clothRoll', 'wrapLine'],
+  },
+  {
+    id: 'stageOps',
+    title: ['공연장의 뒷문', 'Backstage'],
+    story: ['분장 순서와 의상 대여, 소품 반입을 조정하세요.', 'Coordinate make-up, costume hire and prop deliveries.'],
+    kinds: ['makeup', 'costumes', 'propLift'],
+  },
+  {
+    id: 'paperOps',
+    title: ['호외 발행', 'Extra edition'],
+    story: ['마감에 맞춰 지면을 인쇄하고 발송 경로를 선택하세요.', 'Print, bind and dispatch an extra edition before the deadline.'],
+    kinds: ['pressTime', 'binding', 'paperVan'],
+  },
+  {
+    id: 'archiveOps',
+    title: ['사진 기록실', 'Photo archive shift'],
+    story: ['저장 공간을 계약하고 사진을 출력해 전시 세트를 만드세요.', 'Rent space, print photographs and assemble exhibition sets.'],
+    kinds: ['storagePlan', 'photoPrint', 'frameKits'],
+  },
+  {
+    id: 'sportOps',
+    title: ['대회 운영본부', 'Tournament office'],
+    story: ['장비 점검부터 코스 준비와 기념품 구매까지 맡으세요.', 'Check equipment, prepare the course and buy souvenirs.'],
+    kinds: ['gearCheck', 'trackCrew', 'ribbons'],
+  },
 ];
 
 // The threshold is the same for activities of three to five questions.
