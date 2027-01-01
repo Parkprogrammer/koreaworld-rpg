@@ -1112,7 +1112,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
-.kc-label-office input { min-width: 0; max-width: 7em; }
+.kc-label-office input { min-width: 0; max-width: 7em; min-height: 44px; font: inherit; padding-inline: 8px; }
 .kc-night-shift ol { padding-inline-start: 25px; margin: 4px 0; }
 .kc-night-shift li { padding: 4px 0; line-height: 1.45; }
 .kc-label-slots button[aria-pressed=true] { background: #5d4421; outline-offset: -2px; }
