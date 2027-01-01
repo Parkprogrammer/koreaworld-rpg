@@ -19,11 +19,12 @@ export function stepper(job, ms = 12) {
 export function hallView(T, P, made, { labels, sound, crew, s, name, materials = hallMaterials }) {
   return ({ scene, root, zero, place }) => {
     const c = createWalker(), M = materials(T), solid = hallMesh(T, made.solid, M.solid, name + '-halls'), glass = hallMesh(T, made.glass, M.glass, name + '-glass');
+    if (made.solid.index) solid.geometry.setIndex(new T.BufferAttribute(made.solid.index, 1));
     const sky = new T.HemisphereLight(0xfff2e0, 0x6a5f54, 1.5), lamp = new T.DirectionalLight(0xffecd0, 1.5);
     if (P.entry) c.z = P.entry.z;
     glass.renderOrder = 3;
     scene.background = new T.Color(0x060606);
-    root.position.set(zero.x, zero.y, zero.z); root.add(solid, glass, labels.mesh); scene.add(sky, lamp, lamp.target); root.updateMatrixWorld(true);
+    root.position.set(zero.x, zero.y, zero.z); root.add(solid, glass); if (labels.mesh) root.add(labels.mesh); scene.add(sky, lamp, lamp.target); root.updateMatrixWorld(true);
     return {
       c, plan: { O: zero, act: null, built: { ext: P.ext, walls: P.walls, solid: P.solids, spots: [{ id: 'door', x: 0, z: -.4 }] } },
       room: { plan: P, triangles: made.triangles, to(x, z, yaw = c.yaw) { c.x = x; c.z = z; c.yaw = yaw; place(); s.camYaw = yaw + PI; } },

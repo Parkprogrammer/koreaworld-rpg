@@ -64,8 +64,8 @@ function study(F, things, half, deep) {
   if (has('flowers')) F.on({ x: half - .5, z: -1.2 }, () => { I.stool(F); F.on({ y: .465 }, () => I.vase(F)); });
 }
 function shop(F, G, half, deep) {
-  for (const [x, seed] of [[-2.55, 3], [-1.4, 21], [1.4, 40], [2.55, 62]]) F.on({ x, z: -deep + .16 }, () => I.bookcase(F, { seed, h: 2.2, n: 6 }));
-  for (const e of [-1, 1]) F.on({ x: e * (half - .16), z: -1.75, ry: -e * PI / 2 }, () => I.bookcase(F, { seed: 80 + e, h: 2.2, n: 6, w: 1.5 }));
+  for (const [x, seed] of [[-2.55, 3], [-1.4, 21], [1.4, 40], [2.55, 62]]) F.on({ x, z: -deep + .16 }, () => I.bookcase(F, { seed, h: 2.2, n: 4 }));
+  for (const e of [-1, 1]) F.on({ x: e * (half - .16), z: -1.75, ry: -e * PI / 2 }, () => I.bookcase(F, { seed: 80 + e, h: 2.2, n: 4, w: 1.5 }));
   F.on({ y: .95, z: -deep + .1 }, () => lattice(F, 1.2, 1.25, 4));
   F.on({ z: -1.45 }, () => {
     F.as('wood').box(0, .08, 0, 2.1, .66, .8, TIMBER, { top: 1.04 }).box(0, .74, 0, 2.25, .035, .9, TIMBER.map(v => v * 1.35));

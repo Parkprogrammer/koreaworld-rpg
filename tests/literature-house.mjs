@@ -1,3 +1,4 @@
+import { compact, SIDE } from "../public/lithouses/compact.js";
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PLACES } from '../public/lithouses/places.js';
@@ -27,6 +28,14 @@ for (const [id, x, z] of PLACES) {
   do result = job.next(); while (!result.done);
   assert.ok(result.value.triangles > 0);
   peak = Math.max(peak, result.value.triangles);
+  // Reserve up to 32 signs (four vertices and six indices each).
+  const signs = { attributes: { position: { count: 0, array: [] } }, index: { count: 0 } };
+  const packing = compact(result.value.solid, signs);
+  let packed;
+  do packed = packing.next(); while (!packed.done);
+  assert.equal(packed.value.index.length, result.value.triangles * 3);
+  const bytes = [packed.value, result.value.glass].flatMap(o => Object.values(o)).reduce((sum, a) => sum + a.byteLength, 0);
+  assert.ok(bytes + 2 * SIDE * SIDE + 32 * (4 * 24 + 6 * 2) <= 2000000, id + " static buffers");
   const week = Array.from({length: 7}, (_, i) => ({...dateOf(dayNumber(2027, 6, 14) + i), h: 12}));
   assert.ok(week.some(day => stateOf(h, day) === 'open'));
   assert.ok(week.every(day => stateOf(h, {...day, h: 23}) !== 'open'));
