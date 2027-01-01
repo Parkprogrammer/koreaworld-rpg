@@ -7,3 +7,5 @@ What hangs on the shop walls of Seongsu, one file a street. Format: `data/street
 - `est: 1`: wording or place is partly guessed. Boards flat on the wall were read twice, the second time enlarged. Side signs were read from pictures along the street.
 - A sign that ran past the end of the game's wall was narrowed to it, and ten signs hang lower because the roof is lower in the game.
 - Left out: plain awnings, large picture adverts without lettering, emblems.
+- Single letters on a wall got a plate in the colour of the wall behind them (sampled from the same pictures, five read by eye), because the game's own band there has another colour.
+- Compared in the game with the road view on some 60 walls. Checked on 2027-01-01 only in a desktop browser, a phone-sized window and at night, not on a real phone.
