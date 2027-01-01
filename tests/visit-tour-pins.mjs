@@ -442,6 +442,27 @@ test('a solid desk lets hands stamp and pins arrive, but still respects other ob
   await press(tour, desk);
   assert.equal(fun.mock.callCount(), 1);
   assert.equal(map.dest.label, '화성행궁');
+  // At Paldalmun a passing cleaner used to hide return directions even
+  // with a hand on the desk. A carried item or an ongoing action still wins.
+  const priority = () => {
+    const out = [];
+    tour.near(out);
+    assert.equal(out.length, 1);
+    return out[0].low;
+  };
+  const { st } = kit.G;
+  assert.ok(priority() < 0 && priority() > -1);
+  st.yaw = 0;
+  assert.equal(priority(), 1.2, 'turn away to talk to the passer-by');
+  st.yaw = Math.PI;
+  P.z = desk.z + 1.5;
+  assert.equal(priority(), 1.2, 'outside hand reach');
+  P.z = desk.z - .7;
+  st.yaw = 0;
+  assert.equal(priority(), 1.2, 'behind the desk');
+  st.yaw = Math.PI;
+  await press(tour, desk);
+  assert.equal(fun.mock.callCount(), 1);
   const next = tour.stops.find(s => s.name === map.dest.label);
   Object.assign(P, { x: next.x, z: next.z + 25 });
   tour.step();

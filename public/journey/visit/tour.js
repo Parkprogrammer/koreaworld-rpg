@@ -104,7 +104,13 @@ export function createTour(kit, site, id) {
         if (!(d < 3)) continue;
         // The last displayed prompt can outlive a character or a trip.
         const current = visitor({ G: () => G });
-        out.push({ kind: 'visit', x: s.x, z: s.z, d, r: 3, low: kit.has(`${id}:${s.id}`) ? 1.2 : 0,
+        // Facing the pad within reach beats nearby conversation, including
+        // when asking for directions again. Held items keep their priority.
+        const x = P.x - s.x, z = P.z - s.z, yaw = G.st.yaw;
+        const atPad = d <= 1.27 && x * Math.sin(s.yaw) + z * Math.cos(s.yaw) > .5 * d &&
+          x * Math.sin(yaw) + z * Math.cos(yaw) < -.65 * d;
+        const low = atPad ? -.5 : kit.has(`${id}:${s.id}`) ? 1.2 : 0;
+        out.push({ kind: 'visit', x: s.x, z: s.z, d, r: 3, low,
           icon: '🔖', label: '도장 찍기', run: () => current() && press(s, true) });
       }
     },

@@ -34,7 +34,7 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 
 - 파도 넘기, 해돋이, 돌탑, 계단, 불국사 복돼지와 탑돌이는 `node tests/journey-visit.mjs`로 확인한다. 파도는 첫 성공부터 한 번, 돌탑은 한 판을 마칠 때 한 번이다. 도중에 시민을 바꾸거나 다른 자리에 앉혀 본다.
 - 한복 대여와 기념사진은 `node scripts/ci-tests.mjs only journey-visit-hanbok.mjs journey-visit-photo.mjs`로 확인한다. 옷을 갈아입고 한 장 찍으면 두 번이다. 한복 보너스는 그 사진에 포함한다.
-- 여행 도장은 `node tests/visit-tour-pins.mjs`로 확인한다. 새 도장을 찍을 때 한 번, 같은 곳에서 길을 다시 묻거나 마지막 도장으로 완주 보너스를 받을 때는 추가 지급이 없다.
+- 여행 도장은 `node tests/visit-tour-pins.mjs`로 확인한다. 새 도장을 찍을 때 한 번, 같은 곳에서 길을 다시 묻거나 마지막 도장으로 완주 보너스를 받을 때는 추가 지급이 없다. 팔달문 도장대 앞에서 F와 터치로 다시 길을 묻는다. 도장대를 바라보면 대화보다 안내가 먼저 뜨고, 돌아서면 주변 인물과 대화할 수 있어야 한다.
 
 연속 입력과 촬영은 중간 상태까지 본다.
 
@@ -77,7 +77,7 @@ For a regional activity, call `kit.fun()` from `public/journey/visit/kit.js` onc
 
 - Use `node tests/journey-visit.mjs` for jumping waves, sunrise, stone towers, stairs, the Bulguksa pig and pagoda walks. Count the first jump of each streak and each finished tower once. Switch citizen or take another seat mid-play.
 - Check a hanbok rental and a souvenir photo with `node scripts/ci-tests.mjs only journey-visit-hanbok.mjs journey-visit-photo.mjs`. Changing clothes and finishing one print are two actions, including the outfit bonus.
-- Run `node tests/visit-tour-pins.mjs` for route stamps. A new stamp counts once. Asking for directions again and the last stop's completion bonus give no additional fun.
+- Run `node tests/visit-tour-pins.mjs` for route stamps. A new stamp counts once. Asking for directions again and the last stop's completion bonus give no additional fun. At Paldalmun, ask again with F and touch. Facing the pad within reach should give directions priority over a conversation. Turn away to talk to a passer-by.
 
 Check the time between inputs and between the shutter and the captured frame.
 
