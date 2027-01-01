@@ -129,7 +129,7 @@ export function panel(match,actions){
     add(dialog,'div','kb-arm',tr('남은 판독')+'   '+left(book.roster[current],s.half));
     for(const c of book.changes.filter(c=>sideOf(c.role)===current)){
       const n=c.outgoing||(globalThis.__i18n?.on?team.english:team.names)[orderOf(c.role)].replaceAll('_',' ');
-      add(dialog,'p','',(1+(c.half>>1))+'  '+tr(words[c.reason])+'   '+n+' → '+c.incoming+'   ·   '+(orderOf(c.role)?c.stats.h+' / '+c.stats.ab+'  ·  '+c.stats.rbi+' RBI':c.stats.p+' P  ·  '+c.stats.k+' K'));
+      add(dialog,'p','',(1+(c.half>>1))+'  '+tr(words[c.reason])+'   '+n+' → '+c.incoming+'   /   '+(orderOf(c.role)?c.stats.h+' / '+c.stats.ab+'  /  '+c.stats.rbi+' RBI':c.stats.p+' P  /  '+c.stats.k+' K'));
     }
     add(dialog,'div','kb-arm',tr('최근 투구'));
     for(const p of book.history){
@@ -197,7 +197,7 @@ export function panel(match,actions){
       });
       sub.disabled=!el.options.length||!!match.pitch;
       form.hidden=!el.options.length;
-      if(!form.hidden)add(dialog,'small','',tr('투구 전 교체 · 재출전 불가 · RP 구원투수 / UT 야수'));
+      if(!form.hidden)add(dialog,'small','',tr('투구 전 교체, 재출전 불가 (RP 구원투수 / UT 야수)'));
     }
     add(dialog,'p','',tr('한 자리를 맡아 투타와 주루, 수비를 직접 합니다. 조작하지 않으면 이동을 돕습니다.'));
     const details=add(dialog,'details','');
@@ -353,9 +353,9 @@ export function panel(match,actions){
       const replay=match.replay;
       const race=result?.race;
       const disputed=race&&t>=result.call?(race.bag===4?tr('홈'):race.bag+'B')+' '+tr(race.call?'아웃':'세이프'):'';
-      const message=replay?replay.done?tr(words[result.review])+' · '+desc:
+      const message=replay?replay.done?tr(words[result.review])+' / '+desc:
         tr('비디오 판독')+'  '+(result.race.bag===4?tr('홈'):result.race.bag+'B')+'   ×0.25':
-        match.holding?tr('포구 성공'):disputed&&!shown.over?disputed+' · '+desc:currentCall;
+        match.holding?tr('포구 성공'):disputed&&!shown.over?disputed+' / '+desc:currentCall;
       write(call,performance.now()<until?notice:message);
       const hint=mode==='pitch'?'코스와 구종을 고르고 투구':mode==='bat'?'공이 흰 선에 닿을 때 스윙':run?'투구 전 도루를 선택하세요':defend?'공을 잡으면 던질 곳을 고르세요':role?'내 차례 외에는 자동 진행':'화면을 끌어 둘러보세요';
       const keys=doc.body.classList.contains('mb-touch')?'':mode==='pitch'?'   WASD / 1~5 / Space':mode==='bat'?'   WASD / 1~3 / Space':run?'   R':defend?'   0~4':role?'   K / B / Esc':'   K / B / V / Esc';

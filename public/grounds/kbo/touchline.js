@@ -88,7 +88,7 @@ export function touchline(m,screen,{add,btn,write,hide,tr,actions,events}){
       else if(!m.running)sprint=false;
       hide(dive,!m.diving);
       hide(challenge,!m.canChallenge);
-      if(m.canChallenge)write(challenge,tr('비디오 판독')+'  '+left(m.book.roster[sideOf(role)],s.half)+'   ·   '+Math.max(0,p.duration-t).toFixed(1)+'s');
+      if(m.canChallenge)write(challenge,tr('비디오 판독')+'  '+left(m.book.roster[sideOf(role)],s.half)+'   /   '+Math.max(0,p.duration-t).toFixed(1)+'s');
       if(m.canMove){
         if(held)m.catchBall();
         const loc=defense(m.index,p,t),ball=p.ball(t);
@@ -98,7 +98,7 @@ export function touchline(m,screen,{add,btn,write,hide,tr,actions,events}){
         const arrow=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(ang*4/Math.PI)+8)%8];
         hide(toss,!m.holding);
         hide(grab,m.holding||done);
-        write(aim,m.holding?tr('송구'):done?tr('송구 완료'):arrow+'  '+range.toFixed(1)+' m · ↥ '+ball[2].toFixed(1)+' m');
+        write(aim,m.holding?tr('송구'):done?tr('송구 완료'):arrow+'  '+range.toFixed(1)+' m / ↥ '+ball[2].toFixed(1)+' m');
         grab.setAttribute('aria-pressed',String(m.holdUntil>=t||range<1.35&&ball[2]<2.45));
       }else if(pressed.size||held||finger!=null)clear();
     },
@@ -107,9 +107,9 @@ export function touchline(m,screen,{add,btn,write,hide,tr,actions,events}){
       if(m.diving)return tr('견제구가 오기 전에 귀루')+(touch?'':'   S');
       if(m.running)return tr('진루 또는 귀루')+(touch?'':'   W / S');
       if(m.canMove&&m.actions.gloves[m.index]?.throwAt)return tr('송구 완료');
-      if(m.canMove)return m.holding?tr('송구할 베이스 선택')+(touch?'':'   1–4'):
+      if(m.canMove)return m.holding?tr('송구할 베이스 선택')+(touch?'':'   1-4'):
         tr('이동 후 포구를 길게 누르세요')+(touch?'':'   WASD / Space');
-      if(!pick.hidden&&!touch)return tr('투구')+'  Space   /   '+tr('견제')+'  Shift+1–3';
+      if(!pick.hidden&&!touch)return tr('투구')+'  Space   /   '+tr('견제')+'  Shift+1-3';
       if(!manual.hidden)return tr(m.manual?'직접 수비':'자동 수비')+(touch?'':'   F');
       return '';
     },
