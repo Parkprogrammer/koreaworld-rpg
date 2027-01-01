@@ -9,7 +9,7 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 
 ## 한국어
 
-먼저 평지에서 같은 물체의 옆면과 윗면을 따로 확인한다. 지붕이 있으면 아랫면도 확인한다.
+먼저 평지에서 같은 물체의 옆면과 윗면을 따로 확인한다. 지붕이 있으면 아랫면도 확인한다. 통과가 성공해도 이동 경로를 모형과 대조한다. 예를 들어 `scripts/lib/park-props/furniture.mjs`의 비가림막에서는 앞쪽 통로를 따라 걷고, 뒤쪽 긴 의자에 걸어가면 멈추며, 뛰면 좌판 위에 올라서야 한다.
 
 1. 실제 배치가 끝난 뒤 물체 이름, 인스턴스 행렬, 발 좌표, 수직 속도, 지면 접촉 상태를 기록한다. 멈춘 채로 몇 프레임 더 본다. 처음에만 밀리면 주변 물체와 몸 반경이 겹치는지, 나중에 떨어지면 소품의 위치나 표시 상태가 바뀌었는지 본다.
 2. `src/walking.js`에서 입력과 수직 이동을 따라간다. `src/streamer.js`에서 옆으로 미는 `push`, 바닥 후보, 머리 위의 `roadCeilAt`을 따로 살핀다. 기존 경기장, 실내, 도로, 터널, 경사로 진입 경로를 보존한다.
@@ -21,7 +21,7 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 
 ## English
 
-Probe the side and top on level ground first. Test the underside separately on a roof.
+Probe the side and top on level ground first. Test the underside separately on a roof. Compare a successful route with the model. In the shelter from `scripts/lib/park-props/furniture.mjs`, walk along the front aisle, turn towards the back bench and stop against it, then jump onto the seat.
 
 1. Let placement settle. Record the instance transform, feet, vertical speed and grounded state, then watch several idle frames. An immediate horizontal correction can be a neighbouring collider. A delayed fall can be a replacement instance or visibility change.
 2. Trace input and vertical movement in `src/walking.js`. Separate lateral pushes, support selection and `roadCeilAt` in `src/streamer.js`. Preserve the stadium, interior, road, tunnel and bank routes.
@@ -36,6 +36,7 @@ Start with the closest row. When changing geometry, compare the predicted height
 | Tunnelling, falling, stairs / 통과, 낙하, 계단 | `node tests/walking-bike-rail.mjs` |
 | Grip, seat, model height / 손잡이, 좌판, 모델 높이 | `node tests/street-tops.mjs` |
 | Posts and roofs / 기둥과 지붕 | `node tests/bollards-docks-solid.mjs` |
+| Park fixtures and aisles / 공원 시설과 통로 | `node tests/promote-local-assets.mjs` |
 | Streamed and seasonal props / 재배치와 계절 | `node scripts/ci-tests.mjs only regress-push-props.mjs shade-trees.mjs` |
 | Moved parcels / 옮긴 상자 | `node tests/loose-things.mjs` |
 | Landmark slopes / 명소 경사로 | `node tests/landmark-slopes.mjs` |

@@ -1,6 +1,6 @@
 // Local guide to the existing skills. Reads paths and Markdown, never executes
 // a command from a skill. Run from the repository root.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +10,7 @@ const read = file => readFileSync(root + file, 'utf8');
 const index = 'docs/GAME-SKILLS.md';
 const skills = [
   ['koop-playtest', /^(?:public\/(?:ui|phone|interact|visit|life|people)\/|src\/(?:main|walking|input)|tests\/(?:activity|save-activities|loose-things))/],
-  ['koop-collision', /^(?:src\/(?:walking|streamer|props\/)|public\/(?:carjack\/|app-ext\/rooftops|data\/rooftop-props|interact\/(?:loose|vault)|people\/treads|props-ext\/)|tests\/(?:street-tops|walking|landmark-slopes|bollards|regress-push|loose-things))/],
+  ['koop-collision', /^(?:src\/(?:walking|streamer|props\/)|public\/(?:carjack\/|app-ext\/rooftops|data\/rooftop-props|interact\/(?:loose|vault)|people\/treads|props-ext\/)|scripts\/lib\/(?:park-props|roof-props|facility-props|prop-kit)\/|tests\/(?:street-tops|walking|landmark-slopes|bollards|regress-push|loose-things|promote-local-assets|shade-trees))/],
   ['koop-webgl-performance', /^(?:src\/(?:streamer|chunk|render|props\/|traffic\/)|public\/(?:people|props-ext|app-ext)\/|scripts\/vite|vite\.config|tests\/(?:perf|scene-cost|memory-growth|flight-waste|webgpu))/],
   ['real-world-reconstruction', /^(?:src\/landmarks\/|data\/ngii\/|public\/landmarks\/)/],
   ['add-city-rpg', /^(?:public\/data\/.*directory\.json$|src\/districts\.js$|data\/cities\/)/],
@@ -27,11 +27,18 @@ function git(...args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 32 << 20 }).split('\0').filter(Boolean);
 }
 function changed() {
-  return [
-    ...git('diff', '--name-only', '-z', 'origin/main...HEAD', '--'),
-    ...git('diff', '--name-only', '-z', 'HEAD', '--'),
+  // A shallow checkout can have a main ref without a common ancestor.
+  const files = [
+    ...git('diff', '--name-only', '-z', '--cached', '--'),
+    ...git('diff', '--name-only', '-z', '--'),
     ...git('ls-files', '--others', '--exclude-standard', '-z'),
   ];
+  for (const ref of ['refs/remotes/origin/main', 'refs/heads/main']) {
+    const base = spawnSync('git', ['merge-base', 'HEAD', ref], { cwd: root, encoding: 'utf8' });
+    if (base.status === 0) return files.concat(git('diff', '--name-only', '-z', base.stdout.trim(), 'HEAD', '--'));
+  }
+  console.warn('No shared main history. Showing working changes only. / main과 공통 이력이 없어 작업 중인 파일만 확인합니다.');
+  return files;
 }
 
 // In a sparse checkout a tracked path can be absent on disk.
