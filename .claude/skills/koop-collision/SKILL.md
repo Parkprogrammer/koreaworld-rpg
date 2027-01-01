@@ -17,6 +17,8 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 4. 옆으로 접근해 멈추기, 앞으로 걸으며 점프하기, 위에서 빠르게 내려오기, 가장자리로 걸어 나가기를 검사한다. `Shift`를 누른 채 뛰어넘는 동작도 따로 본다. 고정된 한 프레임 외에 10, 20, 60fps 중 문제에 맞는 간격을 비교한다.
 5. 한 번 치우거나 접고 같은 위치를 다시 검사한다. 예를 들어 겨울 덮개가 있는 그늘막에서는 장식 위에 서고, 치운 뒤에는 원래 그늘막 높이가 남아야 한다. 통로는 열리고 각 기둥은 막혀야 한다. 거리 소품에서 건물 옥상 보상을 받으면 안 된다.
 
+여의도에서 재현하려면 로컬 게임 주소 끝에 `?lat=37.526013&lon=126.922064&touch=0&server=off`를 붙인다. 소품이 다 나타나면 긴 의자와 평행하게 걸어 보고, 의자로 돌아서서 앞으로 걸으며 점프한다. 좌판은 모형 원점에서 약 46cm 높이다. 천장을 확인할 때는 빈 통로에 서서 의자를 등지거나 통로를 바라본다. 의자를 보면 제자리 점프도 올라서기로 이어질 수 있다. 점프 전후의 수평 위치, 정점의 머리 높이와 지붕 아랫면을 함께 비교한다. 속도가 0으로 바뀐 프레임에도 머리가 올라갔는지 확인한다.
+
 아래에서 해당하는 한 줄부터 실행한다. 모형을 바꿨다면 모형 표면을 수직으로 쏜 광선과 발 높이도 비교한다.
 
 ## English
@@ -29,6 +31,8 @@ Probe the side and top on level ground first. Test the underside separately on a
 4. Walk into a side, jump towards it, descend fast, stand still, then walk off. Test a running vault separately. Compare time steps relevant to the bug, including 10, 20 or 60 fps.
 5. Remove or fold the item, then revisit. A decorated shade carries a walker at the decoration height. Removing it leaves only the shade. Pass through a shelter between its solid posts. Check that a prop grants no building roof reward.
 
+To reproduce in Yeouido, append `?lat=37.526013&lon=126.922064&touch=0&server=off` to the local game URL. After placement, walk parallel to the bench. Turn towards it and jump while walking forward. The seat is about 46 cm above the model origin. For a ceiling check, stand in the aisle and face along it or away from the seat. Facing the seat can trigger a climb even from rest. Compare the horizontal position before and after the jump as well as the peak head height and underside. Check for upward travel on the frame that ends at zero velocity.
+
 Start with the closest row. When changing geometry, compare the predicted height with vertical ray hits on the actual model.
 
 | Symptom / 증상 | Focused check / 검사 |
@@ -37,6 +41,7 @@ Start with the closest row. When changing geometry, compare the predicted height
 | Grip, seat, model height / 손잡이, 좌판, 모델 높이 | `node tests/street-tops.mjs` |
 | Posts and roofs / 기둥과 지붕 | `node tests/bollards-docks-solid.mjs` |
 | Park fixtures and aisles / 공원 시설과 통로 | `node tests/promote-local-assets.mjs` |
+| Nearby roof queries / 근처 지붕 조회 | `node scripts/bench-street-decks.mjs` |
 | Streamed and seasonal props / 재배치와 계절 | `node scripts/ci-tests.mjs only regress-push-props.mjs shade-trees.mjs` |
 | Moved parcels / 옮긴 상자 | `node tests/loose-things.mjs` |
 | Landmark slopes / 명소 경사로 | `node tests/landmark-slopes.mjs` |

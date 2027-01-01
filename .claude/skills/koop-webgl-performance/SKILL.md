@@ -32,9 +32,14 @@ Pin the build, coordinates, camera, route, quality, viewport, device and rendere
 | Scope / 영향 범위 | `npm run ci:plan -- origin/main` |
 | Build and compressed size / 빌드와 압축 크기 | `npm run perf:quick` |
 | Startup and controls / 시작과 조작 | `npm run smoke` |
+| Walking contact cost / 보행 충돌 비용 | `node scripts/bench-street-decks.mjs` |
 | Render budgets / 렌더링 예산 | `npm run perf -- --render-only` |
 | Flight and uploads / 비행과 업로드 | `npm run perf -- --flight-only` |
 | Repeated travel / 반복 이동 | `node tests/memory-growth.mjs` |
+
+보행 측정 명령 끝에 비교할 로컬 작업 폴더를 붙이면 양쪽에서 같은 경로를 걷는다. 신뢰하는 코드만 사용한다. 발, 머리, 손잡이 결과를 대조한 뒤 지붕 수별로 중앙값을 본다. 소품이 드문 곳과 잦은 재배치도 확인한다.
+
+Append a trusted local checkout path to the walking benchmark to replay the same path on both versions. Compare foot, head and grip results before reading median times by roof count. Include sparse scenes and frequent rebuilds.
 
 Read [local lifetimes / 지역별 로드와 해제](../../../docs/LOCAL-FEATURES.md) before adding an update loop. Run timing-sensitive browser checks one at a time. 새 갱신 루프를 넣기 전에 지역별 로드와 해제 규칙을 읽고, 시간에 민감한 브라우저 검사는 하나씩 실행한다.
 
