@@ -78,8 +78,13 @@ The flight memory test reads `dist`. When `flight-waste.mjs` is selected, build 
 | Buffers left by flight / 비행 뒤 남는 버퍼 | `node scripts/ci-tests.mjs only flight-waste.mjs` |
 | Render budgets / 렌더링 예산 | `npm run perf -- --render-only` |
 | Flight and uploads / 비행과 업로드 | `npm run perf -- --flight-only` |
+| Signal clearance and setup / 신호등과 차량 준비 | `npm run shaders`, `node tests/road-graph-size.mjs`, `node scripts/bench-traffic-setup.mjs` |
 | Prop contact cost / 소품 발판 비용 | `node scripts/bench-street-tops.mjs` |
 | Repeated travel / 반복 이동 | `node tests/memory-growth.mjs` |
+
+`src/traffic/road-graph.js`에서 차량 준비가 느리거나 신호등이 차도에 서면 먼저 좁은 구역의 조각 수와 긴 도로의 좌표 위치가 16비트를 넘는 경우를 검사한다. 비교할 때는 신뢰하는 두 작업 폴더에서 `npm run shaders`를 실행하고 `node scripts/bench-traffic-setup.mjs` 뒤에 기존 폴더 경로를 붙인다. 현재 지도에서 신호등과 정류장, 차도 중앙과 여유 폭 양쪽의 판정을 대조한다. 전체 생성 시간과 가장 긴 작업 구간은 CPU 시간이다. 실제 시작 시간은 같은 기기에서 따로 잰다.
+
+For slow traffic setup or signals in the road, check `src/traffic/road-graph.js` for counts in a dense cell and coordinate offsets on a long road that exceed 16 bits. In two trusted checkouts run `npm run shaders`, then append the baseline path to `node scripts/bench-traffic-setup.mjs`. It uses the current checkout's map to compare signals, stops and clearance at road centres and on both sides of the margin. Total build time and the longest step measure CPU work. Measure actual startup on the same device separately.
 
 보행 측정 명령 끝에 비교할 로컬 작업 폴더를 붙이면 양쪽에서 같은 경로를 걷는다. 신뢰하는 코드만 사용한다. 발, 머리, 손잡이 결과를 대조한 뒤 지붕 수별로 중앙값을 본다. 소품이 드문 곳과 잦은 재배치도 확인한다.
 
