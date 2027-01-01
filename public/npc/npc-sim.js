@@ -1087,6 +1087,10 @@ export function create(capBuf, o = {}) {
     startWalk(a,b);
     s.first = a.activity; s.second = b.activity;
     a._wt.onWalk = m.story?.walked;
+    // The normal story owns its stamp. Friends can also set off directly
+    // or after talking about their break instead of a district story.
+    if (!m.story && (m.moving || m.k === 'nb' && m.personal) && !nsOn && channel === null && o.cam && o.toLL)
+      a._wt.onWalk = localStories().watchWalk(a,b,kstDay(localTime()));
     a._wt.step = s; a._wt.ask = m.first; a._wt.topic = m.topic;
     a._wt.learned = m.learned;
     return true;
