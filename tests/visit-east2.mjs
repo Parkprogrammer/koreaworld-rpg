@@ -291,6 +291,7 @@ for (const edge of ['closing', 'weather', 'day', 'opening', 'paid']) {
       assert.equal(w.offers().length, 0);
       w.pos.x = x;
     }
+    assert.equal(w.P.ride.act.gear.down, 0, 'a bite alone is not a catch');
     const pull = w.offers()[0];
     pull.run();
     if (i === Ice.PULL - 1) pull.run(); // A queued tug is not consent to cast again.
@@ -300,6 +301,7 @@ for (const edge of ['closing', 'weather', 'day', 'opening', 'paid']) {
   assert.equal(w.K.kept.fish || 0, edge === 'paid' ? 1 : 0, edge);
   assert.equal(w.xp || 0, edge === 'paid' ? 45 : 0, edge);
   if (edge === 'paid') {
+    assert.equal(w.P.ride.act.gear.down, 1 / 15, 'send the first catch on the final pull');
     const tipY = () => new Vector3(0, -1, 0).applyMatrix4(new Matrix4().fromArray(w.mesh().skeleton.boneMatrices, 32)).y;
     let previous = tipY();
     for (let i = 0; i < 12; i++) {
@@ -315,7 +317,9 @@ for (const edge of ['closing', 'weather', 'day', 'opening', 'paid']) {
       previous = next;
     }
     const repeat = w.offers()[0];
-    repeat.run(); w.sit(2.7);
+    repeat.run();
+    assert.equal(w.P.ride.act.gear.down, 0);
+    w.sit(2.7);
     for (let i = 0; i < 12 && w.P.hole.state === 'wait'; i++) { tap(); w.sit(.95); }
     assert.equal(w.P.hole.state, 'bite');
     repeat.run();
@@ -323,6 +327,7 @@ for (const edge of ['closing', 'weather', 'day', 'opening', 'paid']) {
     tap(); w.P.hole.size = 35;
     for (let i = 0; i < Ice.PULL; ++i) { w.sit(.2); tap(); }
     w.sit(.2); checkLine(w);
+    assert.equal(w.P.ride.act.gear.down, 1);
     assert.equal(w.K.kept.best, 35);
     assert.equal(w.K.kept.fish, 2);
     assert.match(w.said.at(-1), /35cm.*15cm/);

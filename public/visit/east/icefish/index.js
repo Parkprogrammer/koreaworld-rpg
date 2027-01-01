@@ -8,12 +8,11 @@ import { dateOf } from '../when.js';
 import { visitor } from '../../../lib/visitor.js';
 import { sound, heard } from '../sound.js';
 import { solidsOf } from '../../../traffic-ext/moving-solids.js';
-import { STOOL, SEAT_BACK, grip, holdRod, stool, rod, line } from './tackle.js';
+import { STOOL, SEAT_BACK, grip, holdRod, stool, rod, line, trout, onHook, LANDING, hookHeight, catchLevel } from './tackle.js';
 
 const FIELD = 0, ROD = 1, LINE = 2, FISH = 3, BUOY = 4, CHAIR = 5, CROWD = 6, { sin, cos, PI, hypot } = Math;
 
 export function create(K) {
-  const LANDING = .42;
   const paidToday = () => hasDay(K.kept, 'ticket', S.day.n);
   const { G } = K, F = { ...R.FIELD }, at = [F.x, F.z], g = { x: 0, z: 0 }, X = u => F.x + u, Z = v => F.z + v, feel = { cheer: 0, hop: 0, clap: 0, film: 0 };
   let y0 = 0, ice = null, hole = null, seat = null, flop = 0, season = false, near = 0;
@@ -61,25 +60,7 @@ export function create(K) {
       }
       // The stool travels with the angler in the same skinned mesh.
       stool(T, CHAIR); rod(T, ROD); line(T, LINE);
-      // Sancheoneo. The mouth touches the line and the tail ends 34 cm away.
-      // Mark both flanks so the markings follow the fish as it turns.
-      T.skin(FISH, [[0, 0, .17, .003, .004, 0x263e40], [0, 0, .134, .017, .023, 0x638083],
-        [0, 0, .096, .024, .034, 0xdeab91], [0, 0, .08, .026, .037, 0xc3d3cc],
-        [0, 0, .02, .029, .041, 0xa6bcb5], [0, 0, -.05, .022, .033, 0xb9ceca],
-        [0, 0, -.107, .01, .014, 0x657e77]], 8, false);
-      const fin = 0x455e56;
-      T.skin(FISH, [[0, .036, .01, .004, .023, fin], [0, .062, -.025, .001, .011]], 4);
-      for (const s of [-1, 1]) {
-        T.skin(FISH, [[0, 0, -.103, .009, .013, fin], [0, s * .015, -.147, .004, .021, 0x778d75],
-          [0, s * .034, -.17, .001, .008, fin]], 4, false);
-        T.skin(FISH, [[s * .02, -.012, .08, .004, .019, 0xab7050], [s * .039, -.035, .048, .001, .007]], 4);
-        T.skin(FISH, [[s * .016, .001, .134, .001, .001, 0x12252b], [s * .016, .008, .134, .004, .007],
-          [s * .016, .015, .134, .001, .001]], 6);
-        for (const [z, x] of [[.069, .026], [.035, .028], [0, .027], [-.034, .023], [-.069, .017]]) {
-          T.skin(FISH, [[s * x * .8, -.014, z, .001, .003, 0x344f5d], [s * x, .002, z, .003, .008],
-            [s * x * .77, .021, z, .001, .003]], 4);
-        }
-      }
+      trout(T, FISH);
       T.skin(BUOY, [[0, 0, 0, .001, .001, 0xe03a2a], [0, .02, 0, .02, .02, 0xe03a2a], [0, .05, 0, .015, .015, 0xffffff], [0, .06, 0, .001]], 6); yield;
       // anglers sit at every other hole, looking into it
       const L = !season ? [] : R.HOLES.filter((_, i) => i % 7 !== 3 && (i * 37) % 10 < 5).map(([x, z], i) => { const a = i * 2.1; return { x: X(x + sin(a) * .62), z: Z(z + cos(a) * .62), y: y0 + F.top, yaw: a + PI + .2 * sin(i * 3), k: (i * .618) % 1, sit: i % 5 !== 2 }; });
@@ -111,8 +92,7 @@ export function create(K) {
       let hook = y - Math.min(.05, hole.lure);
       if (caught) {
         flop += dt;
-        const u = Math.min(1, flop / LANDING);
-        hook = y - .05 + .55 * u * u * (3 - 2 * u);
+        hook = seat.top + hookHeight(flop);
       }
       const drop = ty - hook;
       S.R.put(LINE, hx + sin(a) * reach, ty, hz + cos(a) * reach, a, Math.atan2(reach, drop), 0, hypot(reach, drop));
@@ -120,11 +100,7 @@ export function create(K) {
         S.R.put(BUOY, hx, y - .03 - Math.abs(dive) + .06 * hole.lift, hz);
       } else S.R.hide(BUOY);
       if (caught || hole.state === 'pull' && hole.up >= R.PULL - 1) {
-        const scale = hole.size / 34, yaw = a + 1.2;
-        const kick = caught ? .05 + .46 * Math.exp(-1.7 * flop) : .12;
-        const pitch = -PI / 2 + kick * sin(hole.t * 17);
-        const half = .17 * scale, swing = half * cos(pitch);
-        S.R.put(FISH, hx - sin(yaw) * swing, hook + half * sin(pitch), hz - cos(yaw) * swing, yaw, pitch, 0, scale);
+        onHook(S.R, FISH, hx, hook, hz, a, hole.size, hole.t, caught ? flop : null);
       } else S.R.hide(FISH);
     },
     offers(S, offer) {
@@ -178,7 +154,7 @@ export function create(K) {
   function press() {
     if (!seat?.current() || !S.ride) return;
     checkSession();
-    if (hole.state === 'done') return hole.again();
+    if (hole.state === 'done') { seat.gear.down = 0; return hole.again(); }
     const e = hole.press();
     if (e === 'wild' && !seat.hint) {
       seat.hint = true;
@@ -223,7 +199,7 @@ export function create(K) {
     const hx = X(q[0]), hz = Z(q[1]), a = facing(hx, hz, Math.atan2(hx - p.x, hz - p.z), anglers);
     const x = hx - sin(a) * SEAT_BACK, z = hz - cos(a) * SEAT_BACK;
     const bank = S.quick() ? { x: p.x, z: p.z, trip: G().st.activityTrip } : null;
-    const gear = { is: 'angler', lean: 0 }, pose = { height: grip(0), pitch: 0, poseRide(o) { if (S.ride?.act.arg === o.arg) holdRod(o); } };
+    const gear = { is: 'angler', lean: 0, down: 0 }, pose = { height: grip(0), pitch: 0, poseRide(o) { if (S.ride?.act.arg === o.arg) holdRod(o); } };
     hole = R.createHole();
     seat = { hole: q, yaw: a, pose, gear, top, trial, current, day: S.day.n };
     if (!startRide(S, {
@@ -250,6 +226,7 @@ export function create(K) {
     }
   }
   function told(e) {
+    if (e === 'catch') seat.gear.down = catchLevel(hole.size);
     if (e === 'skim' || e === 'clear') sound('slosh', .5); if (e === 'jig') sound('bubble', .25); if (e === 'pull') sound('slosh', .4); if (e === 'bite') { sound('chae', .6); sound('slosh', .5, .05); }
     if (e === 'ground') K.say('미끼가 바닥에 닿았습니다. 조금씩 들었다 놓으세요'); else if (e === 'lost') K.say('놓쳤습니다! 찌가 떨리면 바로 채세요'); else if (e === 'off') K.say('줄이 느슨해져 산천어가 빠져나갔습니다'); else if (e === 'hooked') K.say('물었습니다! 쉬지 말고 당기세요');
     else if (e === 'catch' && seat.trial) { K.fun?.(); flop = 0; sound('cheer', near * .6); K.say('🐟 연습에서 {n}cm 산천어를 낚았습니다!', { n: hole.size }); }
