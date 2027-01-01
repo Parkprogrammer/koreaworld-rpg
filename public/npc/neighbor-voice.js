@@ -4,13 +4,14 @@ const fields = { 사무: 'office work', 판매: 'sales', 서비스: 'service wor
 const factors = { pay: ['월급', 'the pay'], commute: ['출퇴근 시간', 'the commute'], fit: ['적성', 'the fit'] };
 
 // Keep questions about the player separate from another resident's story.
-const pairKo = /(?:(?:우리|저희)(?:는|도|가|끼리)?|우린|저흰|너랑 나|나랑 너|(?:^|\s)(?:나|저)(?:랑|와|하고))\s*(?:둘[이은]?\s*)?(?:(?:아직도?|이제|혹시|어제|왜|또|다시)\s*){0,2}(?:친구|사이|싸[웠우운]|다퉜|다투|서먹|갈등|화해)/;
-const pairEn = /\b(?:are we (?:still )?friends|are you (?:still )?my friend|am i (?:still )?your friend)\b/i;
+const pairKo = /(?:(?:우리|저희)(?:는|도|가|끼리)?|우린|저흰|너랑 나|나랑 너|(?:^|\s)(?:나|저)(?:랑|와|하고))\s*(?:둘[이은]?\s*)?(?:(?:아직도?|이제|혹시|어제|왜|또|다시|좀|친한|좋은)\s*){0,3}(?:친구|사이|싸[웠우운]|다퉜|다투|서먹|갈등|화해)/;
+const pairEn = /\b(?:(?:are we|(?:can|could|will|should) we be|let's be) (?:still )?(?:good |close |best )?friends|(?:are you|(?:can|will|would) you be) (?:still )?my friend|am i (?:still )?your friend)\b/i;
+const personal = /(?:남자|여자)\s*친구|친구\s*(?:하자|할래|해\s*줄래)|(?:나|저)(?:한테|에게)\s*사과|\b(?:apologi[sz]\w* to me|I apologi[sz]\w*|I (?:owe|give) you an apology)\b/i;
 
 export function interest(text) {
-  if (pairKo.test(text) || pairEn.test(text)) return;
+  if (pairKo.test(text) || pairEn.test(text) || personal.test(text)) return;
   // A workplace can simply be where the disagreement happened.
-  if (/갈등|불편한 사람|싸[웠우운]|다퉜|다투|서먹|어색한 사람|화해|\b(?:fights?|fighting|fought|argu\w*|disagree\w*|conflicts?|ma(?:ke|de) up with|reconcil\w*)\b/i.test(text)) {
+  if (/갈등|불편한 사람|싸[웠우운]|다퉜|다투|서먹|어색한 사람|화해|사과(?:를)?\s*(?:했|하|해|드[렸리]|받)|\b(?:apologi[sz]\w*|apolog(?:y|ies)|fights?|fighting|fought|argu\w*|disagree\w*|conflicts?|ma(?:ke|de) up(?=\s*(?:with\b|yet\b|already\b|[?!.]|$))|reconcil\w*)\b/i.test(text)) {
     if (/(?:^|[\s,])(?:나|저)(?:랑|와|하고)|\b(?:we|with me|between us|you and I|I (?:ever )?(?:fight|fought|argu\w*|disagree\w*|ma(?:ke|de) up) with you)\b/i.test(text)) return;
     return 'strain';
   }
@@ -44,6 +45,9 @@ export function describe(facts, topic, en) {
   if ((topic === 'company' || topic === 'strain') && facts.unsettledFriend === true) return en
     ? "A friend and I had an argument and haven't made up yet."
     : '친구랑 다퉜는데 아직 화해를 못 했어요.';
+  if (topic === 'strain' && facts.madeUp === true) return en
+    ? "We both apologized. We're back on good terms."
+    : '서로 사과했어요. 이제 다시 잘 지내요.';
   if (topic === 'strain' && facts.apart === true) return en
     ? "We kept disagreeing. I'd like a little space for now."
     : '몇 번 얘기해도 생각이 자꾸 엇갈려서요. 당분간은 좀 따로 지내려고요.';

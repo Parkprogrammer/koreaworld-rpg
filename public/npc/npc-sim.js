@@ -660,7 +660,7 @@ export function create(capBuf, o = {}) {
   let stories;
   const localStories = () => stories ||= streetStories(o,() => P,dongOf);
   function unresolved(a,b) {
-    return !nsOn && channel === null && o.cam && o.toLL && localStories().hasConflict(a,b,kstDay(localTime()));
+    return !nsOn && channel === null && o.cam && o.toLL && localStories().friendship(a,b,kstDay(localTime())) === 'quarrel';
   }
   // A short-lived follow-up belongs to this pair, never their display names or actor objects.
   const recent = new Map();
@@ -894,9 +894,18 @@ export function create(capBuf, o = {}) {
     }
     // A local story takes the place of the question and answer. Only
     // remember a family or neighbour topic the pair actually discussed.
-    if (!follow && !m.story) m.topic = during ? L.c.length : topic;
+    // A second meeting on the day of a quarrel is a brief refusal. No
+    // automatic wave, further greetings, news exchange or shared walk.
+    const pause = !follow && !during && !m.story && unresolved(m.ua,m.ub);
+    if (pause) {
+      m.pause = true;
+      m.until -= 2 * gp;
+      a.wt = b.wt = m.until - so.t + .25;
+    } else if (!follow && !m.story) m.topic = during ? L.c.length : topic;
+    if (pause || m.story?.reconciling) a.wv = 0;
     const pair = m.story?.lines || during;
-    (follow || [hello?.[0] ?? L.a[intro], hello?.[1] ?? L.b[intro],
+    const greeting = m.story?.reconciling ? ['잠깐 얘기할까요?', '저도 할 말이 있어요.'] : hello;
+    (pause ? ['잠깐 얘기할까요?', '조금만 시간을 주세요.'] : follow || [greeting?.[0] ?? L.a[intro], greeting?.[1] ?? L.b[intro],
       pair ? pair[0] : L.c[topic], pair ? pair[1] : L.d[topic]]).forEach((line, j) => {
       so.say.push({ a: j % 2 ? second : first, s: fill(line, j % 2 ? first : second), t0: so.t + .3 + j * gp, meeting: m });
     });
@@ -953,6 +962,7 @@ export function create(capBuf, o = {}) {
   // during the follow-up greeting. Keep the exchange that already ended.
   function rememberReply(m) {
     m.answered = true;
+    if (m.pause) { m.conflict = true; return; }
     recent.delete(m.key);
     if (m.topic != null) {
       if (recent.size >= 128) recent.delete(recent.keys().next().value);
@@ -1305,7 +1315,7 @@ export function create(capBuf, o = {}) {
     // 셋이 되는 대화: 이야기 중인 두 사람 곁(6 m 안)을 지나던 아는 사람이 다가와 삼각형으로 선다 (F-formation, Kendon 1990).
     // 두 사람도 셋의 가운데를 보도록 돌아선다. 끼어드는 확률은 관계별 만남 확률의 절반 (추정)
     for (const m of meetings) {
-      if (!m.talking || m.c || m.joinT > so.t || so.t > m.until - 2.5) continue;
+      if (!m.talking || m.pause || m.c || m.joinT > so.t || so.t > m.until - 2.5) continue;
       m.joinT = so.t + 2;
       const { a, b } = m, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, d = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / d, nz = (b.x - a.x) / d;
       for (const c of L) {
@@ -1405,14 +1415,16 @@ export function create(capBuf, o = {}) {
       // A quarrel pauses a walk without erasing the friendship. A question
       // about company can still be answered by a different friend.
       const now = localTime(), day = kstDay(now);
-      let quarrel = false;
+      let quarrel = false, madeUp = false;
       const match = localBook(now)?.hasFriend(n.uuid,now,other => {
-        if (!localStories().hasConflict(n.uuid,other,day)) return company;
-        quarrel = true;
-        return !company;
+        const event = localStories().friendship(n.uuid,other,day);
+        if (event === 'quarrel') { quarrel = true; return !company; }
+        if (event === 'madeUp') madeUp = true;
+        return company;
       });
       if (company && match) return {companion:true};
       if (quarrel) return {unsettledFriend:true};
+      if (madeUp) return {madeUp:true};
       return;
     }
     const F = feed(), requested = visit, community = F?.communityId?.(), id = n.sim.agent;

@@ -51,6 +51,7 @@ export function createNeighbors() {
     if (bond.conflict) {
       lines = ['지난번에 괜히 서운한 소리를 했네요. 미안해요.', '나도 연락 못 해서 미안했어요. 같이 좀 걸을까요?'];
       bond.conflict = false;
+      bond.madeUp = day;
       bond.envy = 0;
       action = 'walk';
     } else if (bond.fondness >= 2 && gap >= 3 && teller && tip.source === teller && tip.day > bond.day) {
@@ -95,6 +96,7 @@ export function createNeighbors() {
       bond.affinity = Math.min(10, bond.affinity + 1);
       if (action) bond.fondness = Math.min(10, bond.fondness + 1);
     }
+    if (bond.madeUp != null && (bond.conflict || day - bond.madeUp > 3)) delete bond.madeUp;
     bond.day = day;
     bond.visits++;
     bond.topic = action || topic;
@@ -117,7 +119,10 @@ export function createNeighbors() {
           ![r.affinity, r.fondness, r.envy].every(score) ||
           !['walk', 'meal', 'news', 'quarrel', 'chat'].includes(r.topic)) continue;
       const { day, visits, conflict, affinity, fondness, envy, topic } = r;
-      bonds.set(key, { day, visits, conflict, affinity, fondness, envy, topic });
+      const bond = { day, visits, conflict, affinity, fondness, envy, topic };
+      if (!conflict && visits > 1 && Number.isSafeInteger(r.madeUp) && r.madeUp <= day && day - r.madeUp <= 3)
+        bond.madeUp = r.madeUp;
+      bonds.set(key, bond);
     }
     if (Array.isArray(snapshot.news)) for (const row of snapshot.news.slice(-newsLimit)) {
       if (!Array.isArray(row)) continue;
@@ -129,9 +134,12 @@ export function createNeighbors() {
       news.set(key, { text, day, source, region, hops });
     }
   }
-  function hasConflict(a,b,day) {
+  function friendship(a,b,day) {
     const row = bonds.get(bondKey(a,b));
-    return !!row?.conflict && row.day <= day;
+    if (!row || day < row.day) return;
+    if (row.conflict) return 'quarrel';
+    if (row.madeUp != null && day - row.madeUp <= 3) return 'madeUp';
   }
-  return { meet, save, load, hasConflict };
+  const hasConflict = (a,b,day) => friendship(a,b,day) === 'quarrel';
+  return { meet, save, load, hasConflict, friendship };
 }

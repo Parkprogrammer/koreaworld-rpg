@@ -57,7 +57,7 @@ Two people may have reasons to return to the same place. Neither owes the other 
 
 다툰 두 사람이 새 직장에서 만나면 일 이야기는 해도 나란히 걷지는 않는다. 같은 집에 살게 돼도 마찬가지다. 사과를 주고받은 뒤에는 함께 걸을 수 있다. 아래 검사는 같은 두 사람이 다시 만날 조건을 만들어 선택을 확인한다. 실제 거리에서 만나는 빈도는 측정하지 않았다.
 
-`node tests/npc-meal-integration.mjs`에서 6일째에 다툰 친구에게 “누구랑 다퉜어요?”라고 묻는다. 7일째에 사과가 끊기면 저장하고 다시 만나도 서먹하다. 사과를 마치면 평소 대답으로 돌아간다. 다른 친구가 있으면 “동네에 친구 있어요?”에는 그 인연을 떠올린다.
+`node tests/npc-meal-integration.mjs`에서 6일째에 다툰 친구에게 “누구랑 다퉜어요?”라고 묻는다. 그날 또 만나면 한 사람이 시간을 달라고 하고 두 사람은 각자 갈 길을 간다. 7일째에 사과가 끊기면 저장하고 다시 만나도 서먹하다. 둘 다 사과하면 그날부터 사흘 뒤까지 화해했다고 답한다. 사과를 끝낸 날짜 하나만 기존 관계 기록에 남긴다. 다른 친구가 있으면 “동네에 친구 있어요?”에는 그 인연을 떠올린다.
 
 **When a visitor leaves early**
 
@@ -65,7 +65,7 @@ In solo play, two neighbours remember a conversation they finished even if a new
 
 After a quarrel, the two can discuss work without leaving together. A new job or a shared home cannot settle the dispute. Once both people finish making up, they can walk together again. The tests arrange opportunities to meet and check what happens next. They do not estimate how often those opportunities occur.
 
-Run `node tests/npc-meal-integration.mjs`. Ask “Did you have a fight?” after the argument on day six. If the apology on day seven is interrupted, the answer survives a reload. Finishing the apology restores the ordinary reply. If another friendship is intact, “Have you made any friends?” brings it up.
+Run `node tests/npc-meal-integration.mjs`. Ask “Did you have a fight?” after the argument on day six. When they meet again that day, one asks for time and they go their separate ways. If the apology on day seven is interrupted, the answer survives a reload. After both finish apologizing, each remembers making up that day and for the next three days. Only the date goes into the existing bond record. If another friendship is intact, “Have you made any friends?” brings it up.
 
 **하루가 바뀌면**
 

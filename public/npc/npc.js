@@ -82,7 +82,7 @@ function Citizen() {
   this.c = undefined; this.lk = undefined; this.lat = undefined; this.lon = undefined; this.ch = undefined; this.pts = undefined;
   this.vi = undefined; this.d = undefined; this.ln = undefined; this.x = undefined; this.z = undefined; this.sw = undefined; this.yaw = undefined;
   this.zone = undefined; this._tv = undefined; this.activity = undefined; this.npc = undefined; this.spawnTag = undefined; this._walk = undefined;
-  this._gy = undefined; this._bank = undefined; this.hih = undefined; this._tx = undefined; this._tz = undefined; this._red = undefined; this._lrOn = undefined;
+  this._gy = undefined; this.hih = undefined; this._tx = undefined; this._tz = undefined; this._red = undefined; this._lrOn = undefined;
   this.psT = undefined; this._clear = undefined; this._pace = undefined; this.restIn = undefined; this.gesture = undefined;
   this.gaitMode = undefined; this.gaitSpeed = undefined; this._syT = undefined; this._syX = undefined; this._syZ = undefined; this.y = undefined;
   this.circle = undefined; this.murmur = undefined;
@@ -115,7 +115,7 @@ function Citizen() {
   this.snR = undefined; this.snT = undefined; this.snN = undefined; this.frN = undefined; this.gbN = undefined; this.gbC = undefined;
   this.gP = undefined; this._cp = undefined; this.gm = undefined; this.gl = undefined; this._wt = undefined; this.rd = undefined;
   this.hs2 = undefined; this._hurryLeft = undefined; this._kidLag = undefined; this._kidSpd = undefined; this._kidT = undefined;
-  this._bd = undefined; this._bdT = undefined; this.talkT = undefined; this.w = undefined; this.say = undefined; this.ks = undefined;
+  this._bd = undefined; this._bdT = undefined; this._bank = undefined; this.talkT = undefined; this.w = undefined; this.say = undefined; this.ks = undefined;
   this.kdN = undefined; this.kdX = undefined; this.kdZ = undefined; this.kdash = undefined; this.hihK = undefined; this.hihT = undefined;
   this.bcN = undefined; this.nodAt = undefined; this._pgh = undefined; this.lauAt = undefined; this._bt = undefined; this._dw = undefined;
   this._nq = undefined; this._sbs = undefined; this._wyL = undefined; this.afterMeet = undefined; this.ang = undefined; this.bkT = undefined;
