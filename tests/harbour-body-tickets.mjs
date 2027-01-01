@@ -83,19 +83,19 @@ test('unused fares follow the original passenger at every actual port', async t 
   assert.equal(api.ticket, null, 'a newly seeded body inherited a forgotten ticket');
 });
 
-test('a Yeondo ticket keeps its purchase fare when the passenger or weekday changes', async t => {
+test('a Jawol ticket keeps its purchase fare when the passenger or weekday changes', async t => {
   const { api, game, charges, change, seek } = client(t);
-  const p = api.ports.find(p => p.id === 'yeondo');
+  const p = api.ports.find(p => p.id === 'jawol');
   game.weekday = 2;
   seek(p, OUT + 5);
   await api.buy(p);
   const first = p.ticket;
-  assert.deepEqual(charges, [['me', -17000]]);
+  assert.deepEqual(charges, [['me', -19300]]);
   for (const [day, id] of [[6, 'saturday'], [0, 'sunday']]) {
     game.weekday = day;
     change(id, true);
     await api.buy(p);
-    assert.deepEqual(charges.at(-1), [id, -18700]);
+    assert.deepEqual(charges.at(-1), [id, -21200]);
     change('me');
     await api.buy(p);
     assert.equal(p.ticket, first);
