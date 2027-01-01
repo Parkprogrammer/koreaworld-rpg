@@ -176,6 +176,18 @@ try {
     load(6); both=pair(101,true,gap);
     const retry = gap === 1.1;
     begin(both,retry ? 2 : 4);
+    if (!retry) {
+      const [heard,answer,complaint,explanation] = sim.so.say;
+      assert.deepEqual([complaint.a.npc.uuid,explanation.a.npc.uuid], ['census:102','census:101'],
+        'the friend who heard last raises the issue before the explanation');
+      assert.equal(heard.a, complaint.a);
+      assert.equal(answer.a, explanation.a);
+      assert.match(heard.s,/이웃한테 들었는데요/);
+      assert.ok(saved().news.some(([,tip]) => tip.source === 'census:101' && heard.s.endsWith(tip.text)));
+      assert.match(complaint.s,/나만 몰랐/);
+      assert.match(explanation.s,/못 봐서/);
+      assert.ok(!both[0].wv && !both[1].wv);
+    }
     if (retry) {
       assert.deepEqual(sim.so.say.map(q=>q.s),['잠깐 얘기할까요?', '조금만 시간을 주세요.']);
       assert.ok(!both[0].wv && !both[1].wv);
@@ -217,12 +229,23 @@ try {
   load(7); both=pair(101,true);
   both[1].activity='cafe_break'; both[1].npc.plan=[[11,13,'cafe_break']];
   begin(both);
-  assert.equal(sim.so.say[1].s,'저도 할 말이 있어요.');
+  const apology = () => {
+    const [opening,response,regret,reply] = sim.so.say;
+    assert.equal(response.s,'저도 할 말이 있어요.');
+    assert.equal(opening.a,regret.a);
+    assert.equal(response.a,reply.a);
+    assert.equal(regret.a.npc.uuid,'census:102');
+    assert.match(regret.s,/서운한 소리/);
+    assert.equal(reply.a.npc.uuid,'census:101');
+    assert.match(reply.s,/연락 못/);
+  };
+  apology();
   assert.ok(sim.so.say.some(q=>q.s.includes('미안')),'make up before asking about a different activity');
   both[1].talkT=1; advance(both,.1);
   assert.ok(bond().conflict,'interrupted apology leaves the dispute open');
   assert.match(await ask(both[1],fight),/아직 화해/);
   load(7); both=pair(101,true); begin(both);
+  apology();
   assert.match(await ask(both[0],fight),/아직 화해/,'a new attempt is not a reconciliation');
   finishTalk(both);
   assert.ok(!bond().conflict && both[0]._cp===both[1],'only the completed apology allows the walk');

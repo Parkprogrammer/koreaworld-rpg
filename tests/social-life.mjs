@@ -49,6 +49,77 @@ for (const patch of [{_crossWalk:true},{xg:1},{sit:true},{st:{}},{_escort:true},
   {activity:'commute_transit'},{activity:'work_focus'},{npc:{...adult.npc,age:18}},{npc:{age:35,uuid:'extra'}}])
   assert.ok(!canPauseForChat({...adult,...patch}));
 
+// A missed reply must not come back as a compliment on the street or card.
+// Re-enter the same book through saved turns, including after a KST date change.
+{
+  const book = {[A.id]:{bond:{friends:true,trust:5,at:noon-day}}};
+  choose(book,A,'listen');
+  choose(book,A,'quiet');
+  const interrupted = reload(book);
+  const miss = choose(book,A,'joke');
+  assert.equal(miss.bond.trust,4);
+  assert.deepEqual(bondGreeting(miss.bond,noon+179999,A.place),{quiet:true});
+  for (const [delay,match] of [[180000,/아까/],[3*day,/지난번/]]) {
+    const b = reload(book)[A.id].bond;
+    const later = {...A,at:noon+delay};
+    const hello = bondGreeting(b,later.at,A.place);
+    assert.match(hello.line,match);
+    assert.equal(hello.event.wave,false);
+    acknowledgeHello(b);
+    assert.equal(bondGreeting(b,later.at,A.place),undefined);
+    assert.equal(bondMenu({[A.id]:{bond:b}},later).greeting,hello.line);
+    assert.equal(actions(book,later).includes('listen'),delay >= day);
+  }
+  const next = {...A,outgoing:1,at:noon+3*day};
+  assert.equal(choose(reload(book),next,'listen').bond.need,'joke','a closed exchange is over');
+  assert.equal(bondGreeting(interrupted[A.id].bond,noon,A.place),undefined);
+  const hello = bondGreeting(interrupted[A.id].bond,next.at,A.place);
+  assert.match(hello.line,/마저/);
+  assert.equal(hello.event.wave,false);
+  assert.equal(bondMenu(interrupted,next).greeting,hello.line);
+  const resumed = reload(interrupted);
+  const answer = choose(resumed,next,'listen');
+  assert.deepEqual([answer.bond.need,answer.bond.retry,answer.affinity],['cheer',true,0]);
+  assert.equal(choose(reload(resumed),next,'joke').bond.status,'cooling');
+  const repaired = choose(resumed,next,'cheer');
+  assert.equal(repaired.bond.trust,6);
+  assert.equal(bondGreeting(repaired.bond,next.at,A.place).event.wave,true);
+  for (const [patch,want] of [[{busy:true},'quiet'],[{stressed:true},'quiet'],[{at:noon+7*day},'joke']]) {
+    const fresh = choose(reload(interrupted),{...next,...patch},'listen');
+    assert.equal(fresh.bond.need,want);
+    assert.ok(!fresh.bond.retry);
+  }
+}
+
+{
+  // Leave before the first answer, with and without a walk still promised.
+  const later = {...A,at:noon+day,outgoing:1};
+  for (const walk of [false,true]) {
+    const book = {[A.id]:{bond:{friends:true,trust:5,at:noon-day}}};
+    if (walk) choose(book,{...A,support:true},'askQuiet');
+    const open = choose(book,A,'listen').bond;
+    assert.equal(open.need,'cheer');
+    const after = reload(book);
+    const view = bondMenu(after,later);
+    assert.deepEqual(view.choices.slice(0,2).map(o=>o.action),['listen','support']);
+    assert.match(view.choices[0].label,/마저/);
+    const hello = bondGreeting(open,later.at,A.place);
+    if (walk) assert.match(hello.line,/옆에/);
+    else assert.equal(hello.line,view.greeting);
+    const next = choose(after,later,'listen').bond;
+    assert.equal(next.need,'cheer');
+    assert.ok(!next.retry,'the first answer is still free');
+    assert.equal(choose(after,later,'joke').bond.retry,true);
+    const good = choose(after,later,'cheer').bond;
+    assert.equal(good.trust,6);
+    if (walk) assert.deepEqual(good.walk,open.walk);
+    const hurried = {...later,busy:true};
+    const choices = bondMenu(reload(book),hurried).choices;
+    assert.equal(choices[0].action,'support');
+    assert.equal(choose(reload(book),hurried,'listen').bond.need,'quiet');
+  }
+}
+
 for (const [context,need] of [[A,'cheer'],[B,'joke'],[{...B,busy:true},'quiet'],
   [{...B,raining:true},'cheer'],[{...B,stressed:true},'quiet'],[{...A,outgoing:-1},'quiet']]) {
   let book = {};

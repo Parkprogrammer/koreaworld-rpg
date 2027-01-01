@@ -46,10 +46,18 @@ export function createNeighbors() {
     const tip = teller === a ? left : right;
     const update = headline(economy, bond.visits);
     const gap = day - bond.day;
-    let lines, action = null, quest = null, topic = 'chat';
+    let lines, action = null, quest = null, topic = 'chat', otherFirst = false, grievance;
     const reconciling = bond.conflict, recalledNews = bond.topic === "news";
     if (bond.conflict) {
-      lines = ['지난번에 괜히 서운한 소리를 했네요. 미안해요.', '나도 연락 못 해서 미안했어요. 같이 좀 걸을까요?'];
+      // The encounter order can flip. Old memories lack a speaker, so
+      // neither neighbour is assigned the other's part in the argument.
+      if (typeof bond.hurtLow === 'boolean') {
+        otherFirst = bond.hurtLow === (b < a);
+        lines = ['지난번에 괜히 서운한 소리를 했네요. 미안해요.', '나도 연락 못 해서 미안했어요. 같이 좀 걸을까요?'];
+      } else {
+        lines = ['지난번엔 우리 둘 다 속상했죠. 미안해요.', '나도 미안해요. 걸으면서 얘기할까요?'];
+      }
+      delete bond.hurtLow;
       bond.conflict = false;
       bond.madeUp = day;
       bond.envy = 0;
@@ -57,7 +65,11 @@ export function createNeighbors() {
     } else if (bond.fondness >= 2 && gap >= 3 && teller && tip.source === teller && tip.day > bond.day) {
       // A friend shared news with a third party first.
       lines = ['다른 사람한테는 먼저 알려 줬다면서요? 나만 몰랐네요.', '요새 통 못 봐서 그랬어요.'];
-      if (teller === a) lines.reverse();
+      otherFirst = teller === a;
+      // Only while upset, remember which member of the sorted pair
+      // heard the news last. No duplicate resident ID or transcript.
+      bond.hurtLow = (otherFirst ? b : a) < teller;
+      grievance = tip.text;
       bond.envy = Math.min(10, bond.envy + 2);
       bond.conflict = true;
       bond.affinity = Math.max(0, bond.affinity - 2);
@@ -65,7 +77,7 @@ export function createNeighbors() {
       topic = 'quarrel';
     } else if (teller && (!update || update === tip.text)) {
       lines = ['이웃한테 들었는데요. ' + tip.text, '그래요? 내가 한번 알아볼게요.'];
-      if (teller === b) lines.reverse();
+      otherFirst = teller === b;
       if (!preview) remember(news, teller === a ? b : a, { ...tip, hops: tip.hops + 1 }, newsLimit);
       topic = 'news';
       quest = region.errand;
@@ -101,7 +113,9 @@ export function createNeighbors() {
     bond.visits++;
     bond.topic = action || topic;
     if (!preview) remember(bonds, key, bond, pairLimit);
-    return { lines, action, quest, reconciling, recalledNews };
+    // Lines belong to a and b. Speech order is a separate decision.
+    if (otherFirst) lines.reverse();
+    return { lines, action, quest, reconciling, recalledNews, otherFirst, grievance };
   }
   function save() {
     const rows = map => Array.from(map, ([key, item]) => [key, { ...item }]);
@@ -120,6 +134,7 @@ export function createNeighbors() {
           !['walk', 'meal', 'news', 'quarrel', 'chat'].includes(r.topic)) continue;
       const { day, visits, conflict, affinity, fondness, envy, topic } = r;
       const bond = { day, visits, conflict, affinity, fondness, envy, topic };
+      if (conflict && topic === 'quarrel' && typeof r.hurtLow === 'boolean') bond.hurtLow = r.hurtLow;
       // A quarrel needs two outings after meeting. Making up is at least
       // the fifth encounter. Ignore an impossible date on an old record.
       if (!conflict && visits >= 5 && Number.isSafeInteger(r.madeUp) && r.madeUp <= day && day - r.madeUp <= 3)

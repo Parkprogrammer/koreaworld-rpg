@@ -1,4 +1,4 @@
-import { answeredPlan, bondStatus, walkInvitation, seoulDay as day } from './bond-greeting.js';
+import { answeredPlan, bondStatus, followUp, pendingRequest, walkInvitation, seoulDay as day } from './bond-greeting.js';
 import { canStop } from './citizen-ties.js';
 
 // A local encounter. Both functions take the current body's bounded memory
@@ -74,6 +74,8 @@ function relay(book, place, at) {
   }
 }
 
+const canResume = (b,c) => !c.busy && !c.stressed && pendingRequest(b,c.at);
+
 export function bondMenu(book, c) {
   if (!valid(c.id) || !valid(c.place) || !time(c.at) || !c.near || !(c.age >= 19) || c.id === c.self) return;
   const b = book[c.id]?.bond || {};
@@ -82,7 +84,7 @@ export function bondMenu(book, c) {
   const actions = [];
   const friend = b.friends && b.trust >= 4 && !(today && b.helped);
   const status = bondStatus(b,c.at);
-  let greeting, link;
+  let greeting, link, resume;
   if (status === 'hurt') {
     greeting = '아까 그 말, 웃어넘기기 어려웠어요.';
     actions.push('apology','space');
@@ -117,22 +119,25 @@ export function bondMenu(book, c) {
     const done = today && b.listened;
     if (link?.other === c.id) actions.push(c.hostHere ? 'find' : 'note');
     if (link && !link.kind && link.from !== c.id && !active(b.receipt,c.at)) actions.push('pass');
+    resume = !done && canResume(b,c);
+    if (resume) actions.push('listen');
     if (friend) actions.push('support');
-    if (!done) actions.push('listen');
+    if (!done && !resume) actions.push('listen');
     const since = deferred(b);
     if (since && b.trust === 6 && day(since) < day(c.at)) actions.push('befriend');
     if (!link && b.trust >= 2 && !(today && b.invited)) actions.push('invite');
     if (!(today && b.teased)) actions.push('tease');
     greeting = link?.other === c.id ? '저도 인사를 보탰다고 전해 주세요.' :
       actions[0] === 'pass' ? '동네에서 제게 건넬 인사가 있다고요?' :
+      followUp(b,c.at,resume) || (
       status === 'close' ? '친구가 오니까 오늘도 얘기할 맛이 나네요.' :
       done ? '오늘은 제 얘기를 많이 했네요. 다음에는 제가 들어 줄게요.' :
       b.last === 'apology' || b.last === 'space' ? '다시 천천히 얘기해 볼까요?' :
       b.trust >= 2 ? '지난번에 제 마음을 알아주셔서 다시 얘기하고 싶었어요.' :
-      '잠깐 같이 이야기할까요?';
+      '잠깐 같이 이야기할까요?');
   }
   return {ref:b.at || 0, revision:b.revision || 0, greeting, link,
-    choices:actions.map(action => ({action,label:labels[action]}))};
+    choices:actions.map(action => ({action,label:resume && action === 'listen' ? '이야기 마저 듣기' : labels[action]}))};
 }
 
 // Only an unoccupied, named pedestrian with leisure time can wait.
@@ -169,8 +174,11 @@ export function bondTurn(book, c, event) {
     b.helped = true;
     line = support[action];
   } else if (action === 'listen') {
-    b.need = wish(c);
-    line = cues[b.need];
+    // Midnight does not reroll the request or restore a used retry.
+    const resume = canResume(old,c);
+    b.need = resume ? old.need : wish(c);
+    if (resume && old.retry) b.retry = true;
+    line = (b.retry ? clarify : cues)[b.need];
   } else if (Object.hasOwn(answers,action)) {
     if (action !== old.need && old.retry) {
       b.status = 'cooling';

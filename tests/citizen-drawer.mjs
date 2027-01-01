@@ -1017,6 +1017,11 @@ try {
   assert.equal(await page.locator('#ni-arch').innerText(),'서로 아끼는 친구');
   assert.match(await replies.last().innerText(),/같이 걸어요/);
   await tapBond('listen');
+  await tapBond('back');
+  await page.evaluate(() => window.meetFriend(86400000));
+  await tapBond('open');
+  assert.equal(await page.locator('#ni-st [data-bond]').first().innerText(),'이야기 마저 듣기');
+  await tapBond('listen');
   await page.evaluate(() => window.bonds.changeBody());
   assert.deepEqual((await page.evaluate(() => window.friendState())).friends,[]);
   assert.equal(await bondButton('quiet').count(),0);

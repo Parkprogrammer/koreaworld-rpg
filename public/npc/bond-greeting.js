@@ -127,6 +127,22 @@ export function pendingVisit(b, now) {
   return Number.isSafeInteger(at) && at > 0 && now >= at && now-at < 7*DAY &&
     !(b.need && seoulDay(b.at) === seoulDay(now)) && !b.greeted;
 }
+// The last button records an attempt, not whether it helped. An
+// unfinished request stays in this one turn, independent of a walk.
+export function pendingRequest(b, now) {
+  return (b.last === 'listen' || b.retry) && !b.plan &&
+    (b.need === 'quiet' || b.need === 'cheer' || b.need === 'joke') &&
+    Number.isSafeInteger(b.at) && b.at > 0 && now-b.at < 7*DAY && seoulDay(now) > seoulDay(b.at);
+}
+
+export function followUp(b, now, resume) {
+  if (resume) return '지난번에 하던 얘기, 마저 해도 돼요?';
+  if (b.status === 'cooling' && now-b.at >= 180000 && now-b.at < 7*DAY &&
+      (b.last === 'quiet' || b.last === 'cheer' || b.last === 'joke'))
+    return seoulDay(b.at) === seoulDay(now) ? '아까는 서로 말이 안 통했죠. 이제 좀 괜찮아졌어요.' :
+      '지난번엔 서로 말이 엇갈렸죠. 오늘은 제 얘기 좀 들어 줄래요?';
+}
+
 // The street and the conversation must agree on who is waiting for a reply.
 export function answeredPlan(r,plan,place,at) {
   return plan?.place === place && r?.place === place && r.ref === plan.at &&
@@ -142,6 +158,8 @@ export function bondGreeting(b, now, place) {
   const status = bondStatus(b,now);
   if (status === 'hurt' || status === 'cooling') return {quiet:true};
   if (!pendingVisit(b,now)) return;
+  const resume = !b.walk && !b.walked && !b.plan && followUp(b,now,pendingRequest(b,now));
+  if (resume) return {line:resume,event:{type:'bondGreeting',bond:b,wave:false}};
   const kind = purpose(b);
   let line, wave = false;
   if (b.walked) line = kind === 'askQuiet' ? '그날은 나란히 걷는 것만으로도 참 편했어요.' :
