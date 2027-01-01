@@ -7,7 +7,7 @@ import { createSeat } from '../public/rides/everland/seat.js';
 import { arrive } from '../public/ui/activity-arrival.js';
 import { createSite } from '../public/visit/east/site.js';
 import { startRide } from '../public/visit/east/ride.js';
-import { interruptVisitors } from '../public/lib/visitor.js';
+import { interruptVisitors, visitor } from '../public/lib/visitor.js';
 import { mountNearby, nearbyActions } from '../public/ui/nearby.js';
 
 const calls = [], station = { labelName: 'Central' }, pos = new Vector3();
@@ -125,7 +125,7 @@ assert.deepEqual(read().map(a => a.id), ['npc']);
   const ride = createSeat({
     THREE: { Vector3, Quaternion }, g: () => g, say() {}, pose() {}, now: () => cycle,
     park: { LENGTH: { train: 30 }, seats: { train: [0] }, isWay: () => true },
-    ticket: { has: () => true }, riders: { taken: () => false }, gateOf: { train: pos },
+    ticket: { has: () => true, rider: () => visitor({ G: () => g }) }, riders: { taken: () => false }, gateOf: { train: pos },
     seat: () => ({ p: pos.clone(), q: new Quaternion() }),
   });
   sign.style.display = 'block';

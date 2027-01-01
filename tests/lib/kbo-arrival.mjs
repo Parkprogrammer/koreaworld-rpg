@@ -22,7 +22,8 @@ function controls(){
     set id(id){nodes[id]=this;},set className(cls){nodes[cls]=this;},
   });
   for(const key of ['use-action','use-more','use-list'])nodes[key]=el();
-  globalThis.document={body:el(),head:el(),createElement:el,addEventListener:noop,
+  globalThis.document={body:el(),head:el(),addEventListener:noop,
+    createElement:tag=>tag==='canvas'?{getContext:()=>null}:el(),
     getElementById:key=>nodes[key],querySelector:key=>nodes[key]};
   globalThis.window={addEventListener:noop};
   return nodes;
@@ -100,12 +101,22 @@ export async function checkArrival(T,site,plan,match){
     provider.near(pos.x,pos.z,manual);
     assert.equal(manual.length,0,'ordinary walk-up uses the park button');
     assert.ok(!nodes['kbo-view'].hidden&&!nodes['kb-open'].hidden);
+    pos.set(x+dx,0,z+dz);
+    nodes['kb-open'].onclick({stopPropagation:noop});
+    assert.ok(!part.watching,'the walk-up button rechecks the stairs before the next scan');
+    pos.copy(start);
     nodes['kb-open'].onclick({stopPropagation:noop});
     assert.ok(part.watching,'a walk-up visitor can open the existing button');
     st.airView.next();
     document.pointerLockElement={};
     provider.near(pos.x,pos.z,manual);
     assert.equal(manual[0]?.label,'야구 경기 보기');
+    pos.set(x+dx,0,z+dz);
+    manual[0].run();
+    assert.ok(!part.watching,'a captured keyboard action also checks where you are');
+    pos.copy(start);
+    manual[0].run();
+    assert.ok(part.watching,'keyboard watching still works when on the steps');
   }finally{
     visits.dispose();
     Object.assign(globalThis,previous);

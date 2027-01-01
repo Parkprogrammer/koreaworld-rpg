@@ -76,7 +76,7 @@ function camera(g,park,hall,close){
   };
 }
 
-function game(g,T,parent,park,hall,appTrip){
+function game(g,T,parent,park,hall,appTrip,atGate){
   const clock=serviceClock();
   let time=Date.now(), rate=1, eye=null, can=false, dead=false, net=false;
   const match=new Match(park,time,Math.floor((time+32400000)/86400000));
@@ -99,7 +99,8 @@ function game(g,T,parent,park,hall,appTrip){
     match.choose(0);rate=1;ui.toggle(false);show();
   }
   function open(){
-    if(dead||eye||!can||(!hall&&(g.st.seat||g.st.airView)))return;
+    // An action or a click can arrive between two scans of the steps.
+    if(dead||eye||!can||(!hall&&(g.st.seat||g.st.airView||!atGate())))return;
     document.exitPointerLock?.();
     if(!net&&paused)match.choose(savedRole);
     paused=false;
@@ -221,7 +222,7 @@ export function outside(K,id,prior){
       if(!(trip||document.pointerLockElement)||!canWatch())return;
       const open=session.open;
       out.push({kind:'visit',x,z,d:2.7,r:3,low:-1,icon:'⚾',label:K.L('야구 경기 보기'),
-        quick:!!trip,run:trip?()=>{if(appTrip()===trip&&canWatch())open();}:open});
+        quick:!!trip,run:trip?()=>{if(appTrip()===trip)open();}:open});
     },
     step(dt){
       if(closed)return;
@@ -237,7 +238,8 @@ export function outside(K,id,prior){
         if(!inside && !(shown&&prior?.plan?.does==='league'))return;
         prior?.dispose();prior=null;
         visit=entry.parkVisit;
-        session=game(g,K.THREE,K.scene,field(entry),null,appTrip);
+        session=game(g,K.THREE,K.scene,field(entry),null,appTrip,
+          ()=>visit===entry.parkVisit&&canWatch());
       }
       session.step(dt,shown,inside,distance);
     },
