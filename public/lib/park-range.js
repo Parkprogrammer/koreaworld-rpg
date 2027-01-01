@@ -63,6 +63,7 @@ export function nearBank({ x, z }, margin = 0) {
   return false;
 }
 
+// catalog: id -> [R, load, anchor], where the anchor is a key of PARKS or [x, z] in metres of the world
 export function followParks(scene, env, attach, failed, refresh, catalog = scenery) {
   const parks = Object.entries(catalog === scenery ? { ...scenery, ...estates } : catalog).map(([id, [R, load, anchor = id]]) => ({ id, anchor, R, load, visit: null, retry: 0 }));
   if (catalog === scenery) parks.push({ id: 'han-park', load: () => import('../nature/han-park.js'), retry: 0, bank: true });
@@ -97,7 +98,10 @@ export function followParks(scene, env, attach, failed, refresh, catalog = scene
     let live = false, changed = false;
     if (!below && !globalThis.__game?.manifest?.origin) return false;
     for (const p of parks) {
-      if (!below && !p.bank && p.x == null) [p.x, p.z] = env.xz(...(PARKS[p.anchor] || p.anchor));
+      if (!below && !p.bank && p.x == null) {
+        const a = p.anchor; // the name of a park, [latitude, longitude], or { x, z } in world metres
+        [p.x, p.z] = a.x == null ? env.xz(...(PARKS[a] || a)) : [a.x, a.z];
+      }
       if (below || !inside(p, P, p.visit ? 120 : 0)) {
         if (p.visit && leave(p)) changed = true;
       } else {
