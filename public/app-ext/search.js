@@ -123,6 +123,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     }
     // Tag the successful move, so cancelled or slow searches cannot change trip credit.
     const travel = { search: true, approach: (!src || src === 'offline') && i[2] !== 'e' && i[2] !== 'o' };
+    if (selected?.beforeRelease) travel.beforeRelease = selected.beforeRelease;
     if (selected?.beforeMove) travel.beforeMove = selected.beforeMove;
     const jump = (px, pz) => teleport(px, pz, i[0], a, o, travel);
     const ok = await (selected?.move ? selected.move(i, jump) : jump(x, z));

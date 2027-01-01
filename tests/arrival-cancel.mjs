@@ -4,12 +4,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mock } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { interruptVisitors } from '../public/lib/visitor.js';
 import { arrive as atActivity, requestActivity } from '../public/ui/activity-arrival.js';
 
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const code = main.slice(main.indexOf('let changingWorld ='), main.indexOf('\n// A place that is not on screen'));
 const noop = () => {};
-async function arrive(wait, action) {
+async function arrive(wait, action, subway = false) {
   const ac = new AbortController(), gate = Promise.withResolvers(), entered = Promise.withResolvers();
   const st = { mode: 'walk', flyVel: { set: noop } }, P = { x: 3, z: 8, set(x,y,z) { Object.assign(this, { x, y, z }); } };
   let paid = 0, stops = 0, checks = 0, valid;
@@ -28,17 +29,27 @@ async function arrive(wait, action) {
   };
   const [go, next] = runInNewContext(code + '\n[teleport, () => ++travelId]', ctx);
   if (action === 'already') ac.abort();
+  const train = { cancel() { st.metro = null; } };
+  if (subway) st.metro = train;
+  const request = subway && requestActivity({ st });
   const moving = go(20, 40, wait === 'coast', {
-    signal: ac.signal, beforeMove: () => { checks++; return action !== 'refuse'; }, onMove: () => paid++,
+    signal: ac.signal, beforeRelease: request?.beforeRelease,
+    beforeMove: () => { checks++; return request ? request.beforeMove() : action !== 'refuse'; },
+    onMove: () => paid++,
   });
   if (wait) {
     await entered.promise;
     if (wait === 'skyline') assert.deepEqual([checks, paid, P.x, P.z], [0, 0, 3, 8], 'no travel while loading landmarks');
+    if (subway) {
+      interruptVisitors(st);
+      if (action === 'transfer') st.metro = { ...train };
+    }
     if (action === 'replace') next();
     else if (action === 'cancel') ac.abort();
     gate.resolve(true);
   }
   const result = await moving;
+  if (subway) assert.equal(!!st.metro, !!action, 'only leave the originally selected train');
   const moved = !action || wait === 'zones';
   assert.deepEqual([P.x, P.z, !!st.tpFrom, paid], moved ? [20,40,true,1] : [3,8,false,0], [wait,action].join(' '));
   assert.equal(result === false, !!action);
@@ -47,6 +58,8 @@ async function arrive(wait, action) {
   if (action === 'already' || wait === 'border' && action) assert.equal(stops, 0);
 }
 
+await arrive('border', null, true);
+await arrive('border', 'transfer', true);
 await arrive(null, 'already');
 await arrive('ground', 'refuse');
 await arrive('skyline', 'refuse');
@@ -128,9 +141,10 @@ for (const change of ['walk', 'body', 'replace', 'bike', 'door', 'new', 'before'
   globalThis.document = { body: element(), getElementById: element, createElement: element };
   globalThis.window = {};
   globalThis.addEventListener = noop;
-  for (const change of ['person', 'seat', 'walk', 'request', 'train', 'none']) {
+  for (const change of ['person', 'seat', 'walk', 'request', 'train', 'transfer', 'board', 'exit', 'second', 'none']) {
     const st = { mode: 'walk', pos: { x: 1, z: 2 } }, g = { st };
-    if (change === 'train') st.metro = {};
+    const train = {};
+    if (['train', 'transfer', 'exit', 'second'].includes(change)) st.metro = train;
     let records = 0, moves = 0;
     const { createSearchManager } = makeSearch({
       getSh: () => ({ ui: { srch: { ids: 'srch,inp,list,c,n,k,t' } } }), ldJ: () => [], svJ: () => records++,
@@ -143,7 +157,15 @@ for (const change of ['walk', 'body', 'replace', 'bike', 'door', 'new', 'before'
         if (change === 'seat') st.seat = () => true;
         if (change === 'walk') st.pos.x += 40;
         if (change === 'request') requestActivity(g);
-        if (change === 'train') st.metro = null;
+        // An underground scan invalidates visits every time the surrounding
+        // blocks stream. Keep the current train until the jump can release it.
+        if (st.metro) interruptVisitors(st);
+        if (change === 'transfer' || change === 'board') st.metro = {};
+        if (change === 'exit') st.metro = null;
+        if (opts.beforeRelease?.() === false) return false;
+        assert.ok(!st.metro || st.metro === train, 'do not cancel a new train');
+        st.metro = null;
+        if (change === 'second') interruptVisitors(st);
         if (opts.beforeMove() === false) return false;
         st.pos = { x, z }; st.tpFrom = []; moves++;
         return true;

@@ -1,6 +1,9 @@
 // A subway round trip can restore the same person and position without
 // changing tpFrom. Invalidate pending actions even if the place stays loaded.
 const trips = new WeakMap();
+// A new destination takes priority over a pending doorway even while
+// the phone is still looking up the destination and no trip exists.
+export const activityStarts = new WeakMap();
 export function interruptVisitors(st) {
   if (st) trips.set(st, (trips.get(st) || 0) + 1);
 }

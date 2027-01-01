@@ -1,26 +1,31 @@
 // Loaded by the activity list and named walking arrivals. Use the city's
 // usual interaction scan and the existing HUD pin, including on touch.
-import { visitor, samePlayer } from '../lib/visitor.js';
+import { visitor, samePlayer, activityStarts as starts } from '../lib/visitor.js';
 
 const tr = s => globalThis.__i18n?.tr?.(s) ?? s;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const valid = p => p && Number.isFinite(p.x) && Number.isFinite(p.z);
-const starts = new WeakMap();
 const failure = '순간이동에 실패했어요. 다시 시도해 주세요.';
 
 export function requestActivity(g) {
   const { st } = g, key = {}, ctx = { G: () => g };
-  const same = samePlayer(ctx), here = visitor(ctx), metro = st.metro;
+  const same = samePlayer(ctx), metro = st.metro, from = st.tpFrom;
+  let here = visitor(ctx);
   const origin = st.mode === 'walk' && !metro && !st.seat && !g.traffic?.riding && valid(st.pos)
     ? { x: st.pos.x, z: st.pos.z } : null;
   starts.set(st, key);
   const latest = () => starts.get(st) === key && same();
-  // A jump already selected on a train may leave it. A trip begun while
-  // search was loading cancels the old request, even after coming back.
-  // Teleport releases the original train before it loads the last terrain.
-  // Check the person and seat again at the actual movement boundary.
+  const ready = () => latest() && (metro ? st.metro === metro && st.tpFrom === from : here());
   return {
-    latest, ready: () => latest() && (metro ? st.metro === metro : here()),
+    latest, ready,
+    // Each underground scan invalidates visits. Rebase only on the original
+    // train, just before teleport releases it. From then on even a round
+    // trip back to the same platform must invalidate the pending jump.
+    beforeRelease() {
+      if (!ready() || st.seat && !st.seat.jump) return false;
+      if (metro) here = visitor(ctx);
+      return true;
+    },
     beforeMove: () => latest() && here() && (!st.seat || !!st.seat.jump) &&
       (!origin || distance(st.pos, origin) < 24),
   };

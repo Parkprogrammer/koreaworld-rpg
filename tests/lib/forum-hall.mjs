@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as T from '../../src/three-ns.js';
 import { SITES } from '../../public/places/sites.js';
+import { requestActivity } from '../../public/ui/activity-arrival.js';
+import { arrivals } from '../../public/places/forum-entry.js';
 import { goThing, THINGS } from '../../public/ui/things-to-do.js';
 
 const noop = () => ({ addColorStop() {} });
@@ -149,6 +151,27 @@ export async function inspect(id, create, venue, build, counts, seats, dimension
     st.bike = false;
     assert.ok(!onBike[0].ok() && !onFoot[0].ok(), 'a fall is not a dismount');
     st.parkBike = null;
+  }
+  // The player walks up without using search and starts to enter. A
+  // second destination can be selected before its first terrain arrives.
+  {
+    const { st } = K.g, d = venue.doors[0], ready = Promise.withResolvers();
+    st.activityTrip = null;
+    p.set(x + d.x + d.nx, d.y, z + d.z + d.nz);
+    const waiting = arrivals(K, venue, () => ready.promise), out = [];
+    let touched = 0;
+    K.g.hands = { react() { touched++; } };
+    K.toast = () => {};
+    waiting.near(p.x, p.z, out);
+    const entering = out[0].run();
+    requestActivity(K.g);
+    ready.resolve({ build });
+    await entering;
+    assert.equal(touched, 0, 'a pending hall must not take over the next trip');
+    assert.ok(out[0].ok(), 'the doorway remains usable after cancellation');
+    delete K.g.hands;
+    delete K.toast;
+    waiting.dispose();
   }
   let landing = false;
   for (const d of venue.doors) {

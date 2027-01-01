@@ -1,6 +1,6 @@
 // Fit each threshold to the local frame of the shipped facade. The outward
 // normal determines the view on arrival and which side can open the door.
-import { visitor } from '../lib/visitor.js';
+import { visitor, activityStarts } from '../lib/visitor.js';
 import { shapes, sheet } from './shapes.js';
 
 export function gateway(x, z, yaw, half, y, bay, sign) {
@@ -81,7 +81,8 @@ export function arrivals(K, place, load) {
     p.run = async () => {
       if (!p.ok()) return;
       const current = visitor({ G: () => K.g, signal: K.signal }), trip = st.activityTrip;
-      const canEnter = () => current() && st.activityTrip === trip && walking();
+      const choice = activityStarts.get(st);
+      const canEnter = () => current() && activityStarts.get(st) === choice && st.activityTrip === trip && walking();
       pending = canEnter;
       armed = false;
       try {
