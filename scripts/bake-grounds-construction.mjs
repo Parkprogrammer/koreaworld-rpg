@@ -140,15 +140,15 @@ function* edges(site, { room, around, twins, others, lines, ok }) {
 }
 
 /** A site whose hoarding, gates and covered heaps are known from pictures (data/seoul-sites/sites.json) */
-function* seenEdges({ size, seed, fence, gates: places, covered }, runs, room, ok) {
-  const gates = places.map(at => openAt(runs, at, WIDE.long));
+function* seenEdges({ size, seed, fence, gates: places, leaves, covered }, runs, room, ok) {
+  const gates = places.map(at => openAt(runs, at, leaves || WIDE.long));
   for (const points of piecesRound(runs, null)) {
     const [x, z] = middle(points);
     yield { kind: 'hoarding', x, z, points, high: fence([x, z]), look: PLAIN };
   }
   for (const [i, gate] of gates.entries()) {
     const [x, z] = [gate.x, gate.z].map(dm);
-    yield { kind: 'gate', x, z, yaw: gate.yaw, ...WIDE, look: PLAIN };
+    yield { kind: 'gate', x, z, yaw: gate.yaw, ...(leaves ? { long: leaves, high: fence([x, z]), look: PLAIN + 1 } : { ...WIDE, look: PLAIN }) };
     yield* atGate(gate, room, ok);
     if (!i) yield* offices(gate, room, size, seed, ok);
   }
