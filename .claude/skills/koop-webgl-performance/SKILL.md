@@ -17,6 +17,10 @@ description: Measure and reduce KO-OP WebGL frame cost, streaming stalls, upload
 4. 같은 조건에서 다시 측정한다. 반복 횟수, 중앙값, 긴 프레임, 그리기 횟수, 삼각형 수 중 관련 지표와 단위를 적는다. 거리와 대상을 유지한 채 비교한다. CPU만 잰 결과를 GPU나 전체 게임의 개선율로 쓰지 않는다.
 5. 회귀가 생기면 변경을 줄이거나 되돌린다. 표본 부족, 시간 초과, 생략, 테스트 실패를 구별한다. 느린 소프트웨어 렌더러와 실제 기기는 별도로 기록한다.
 
+시민 모델에 가까이 갈 때 끊기면 `public/app-ext/north-tiers.js`의 첫 생성과 재사용을 구분한다. `node tests/north-tiers.mjs`로 옷 색 변경, 자세와 해제를 확인한다. 메모리가 계속 남으면 색을 갱신하는 함수가 생성에만 쓴 면과 좌표를 붙잡는지 살핀다.
+
+같은 Node 버전과 같은 측정 파일로 두 리비전에서 `node --expose-gc scripts/north/profile-tiers.mjs`를 실행한다. 변경 전 파일이 없으면 측정 파일만 같은 경로에 복사한다. 3m에서 인덱스, 속성, 자세 배열의 해시를 먼저 비교한다. 한 번 예열 후 새 모델 묶음 7개의 생성 시간과 가비지 수집 후 메모리 증가량(힙과 배열 버퍼)을 본다. 이 수치로 기기의 FPS나 GPU 메모리를 추정하지 않는다.
+
 시민 파일을 다시 받았는데 플레이어만 사라지면 `public/avatar/avatar.js`에서 복구 대기 중 외모를 바꿔 본다. `node tests/avatar-recovery.mjs`로 이전 요청이 새 모델을 지우지 않는지, 복구할 때 최신 외모를 한 번만 입히는지 확인한다. 모델 파일이 든 빌드에서는 `node scripts/people-check.mjs missing`으로 실제 복구도 본다.
 
 `scripts/boot-smoke.mjs`에서 제한 시간을 넘기면 게임 시작, W키 누르기, 키 떼기, 휴대폰 저장 위치 복귀 중 어디서 멈췄는지 기록한다. 로딩 비율과 `__game.worldFrames`가 함께 움직이는지 본다. 진단 중 나중에 성공했어도 원래 시간 초과를 기록하고, 같은 커밋의 원격 검사와 구분한다.
@@ -30,6 +34,10 @@ Find a reproducible stutter before optimizing. Pin the build, coordinates, camer
 3. Change one cause. For repeated spatial queries, count candidates and exact tests. Compare contact results against the previous path. Move, replace, hide and unload objects to catch stale references.
 4. Repeat under the same conditions. Record sample count, median, slow frames, calls or triangles with units as appropriate. Preserve the view and workload. A CPU microbenchmark supports a claim about that operation only.
 5. Narrow or revert regressions. Separate insufficient samples, timeout, skipped checks and failures. Report software rendering and device results separately.
+
+For stutter when approaching a citizen model, separate the first build in `public/app-ext/north-tiers.js` from reuse. Check seasonal colour, poses and disposal with `node tests/north-tiers.mjs`. If memory stays high, check whether the repaint callback retains temporary faces and coordinates.
+
+Run `node --expose-gc scripts/north/profile-tiers.mjs` on both revisions with the same Node version and script. Copy just the probe to the same path if the old revision lacks it. Compare the digest of indices, attributes and pose buffers at 3 m first. One warm-up precedes seven fresh batches. Read build time and retained heap plus array buffer growth per batch after garbage collection. These CPU measurements cannot predict device FPS or GPU memory.
 
 If the crowd returns but the player is missing, change the profile in `public/avatar/avatar.js` during the retry delay. Run `node tests/avatar-recovery.mjs` to check that a late result cannot remove a replacement and only the latest profile is worn on recovery. With a build containing the model packs, run `node scripts/people-check.mjs missing` to check real recovery too.
 

@@ -25,7 +25,9 @@ const commands = body => Array.from(body.matchAll(/`([^`\n]+)`/g), m => m[1]);
 // These are literal file names. Never expand a glob or run a Markdown snippet.
 export function exampleFiles(command) {
   if (/^(?:src|public|scripts|tests)\/[\w./-]+\.[\w-]+$/.test(command) && !command.includes('..')) return [command];
-  const [tool, path, mode, ...args] = command.trim().split(/\s+/);
+  const words = command.trim().split(/\s+/);
+  if (words[0] === 'node' && words[1] === '--expose-gc') words.splice(1, 1);
+  const [tool, path, mode, ...args] = words;
   if (!path || path.includes('..')) return [];
   if (tool === 'python3') return /^(?:scripts|\.claude\/skills\/koop-[\w-]+\/scripts)\/[\w./-]+\.py$/.test(path) ? [path] : [];
   if (tool !== 'node') return [];
