@@ -344,6 +344,20 @@ if (uTrace > 1.5) {
       float lamp = officeBox(vec2(panel,slab),vec2(.39,.033),.28*blur);
       tint = mix(tint,vec3(.43,.39,.33)*(1.-.18*edge)+vec3(2.35,2.25,1.87)*lamp,ceiling);
       tint = mix(tint,vec3(.14,.15,.16)*(.78+.42*panel+.6*lamp),floorMask);
+      // MBC's 26 x 7 m Media Ocean. The taller lobby fits the screen.
+      // Wall position is estimated. Use original abstract artwork, and
+      // reflect a softer version in the floor along the mirrored ray.
+      if (east > .5) {
+        vec2 uv = vec2(p.x-8.*slope.x-7.,abs(p.y-8.*slope.y)-3.5);
+        float screen = officeBox(uv,vec2(13.,3.5),blur+.37*floorMask)*(1.-ceiling);
+        float ripple = uv.y+.83*sin(.47*uv.x)+.21*cos(.74*uv.x);
+        float veil = smoothstep(-2.4,2.4,ripple+.28*uv.x);
+        vec3 ocean = mix(vec3(.012,.12,.53),vec3(.015,.54,.84),veil);
+        float foam = 1.-smoothstep(.0,.46+floorMask,abs(ripple-.056*uv.x));
+        ocean += vec3(.2,.43,.64)*foam*(.66+.34*sin(.71*uv.x));
+        tint = mix(tint,ocean*1.26,screen*(1.-.71*floorMask));
+        tint += vec3(.0,.035,.062)*(ceiling+floorMask)*smoothstep(.0,7.,depth);
+      }
       vec2 bar = p-4.9*slope;
       float desk = officeBox(vec2(abs(bar.x)-8.4,bar.y-.55),vec2(3.2,.55),blur);
       float rim = officeBox(vec2(abs(bar.x)-8.4,bar.y-1.05),vec2(3.2,.04),blur);
