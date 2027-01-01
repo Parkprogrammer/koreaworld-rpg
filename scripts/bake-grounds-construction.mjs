@@ -38,6 +38,7 @@ const PART = 170;         // metres of one part of a large site
 const WHOLE = 45000;      // square metres up to which a site is one part
 const BARE = .78;         // share of the parts of wide building land where only earth is moved: a new quarter is built one block after the other
 const FEW = 3;            // things about on such a part
+const DOOR = 5;           // metres, the highest leaves of a gate
 const BARRIER = .8;       // metres, a barrier of plastic or concrete beside earthworks
 const WIDE = { long: 12, high: 5.6 }; // metres of the arched gate of a large site of Seoul
 const PLAIN = 16;       // look of a plain white hoarding, of its arched gates and of white sheets, 17: blue sheets
@@ -114,13 +115,13 @@ function* things(site, ground) {
 
 /** Its hoarding or barriers, and the gate with what belongs to it */
 function* edges(site, { room, around, twins, others, lines, ok }) {
-  const { ring, size, kind, seed, city } = site;
-  const highAt = at => (city || besideHomes(at) ? HOARDING.high : HOARDING.low);
+  const { ring, size, kind, seed, city, hoarding, entry } = site; // hoarding: height and entry: [x, z] where they were seen
+  const highAt = at => hoarding || (city || besideHomes(at) ? HOARDING.high : HOARDING.low);
   if (site.fence) return yield* seenEdges(site, closedRound(ring, { around, why: others.why }), room, ok);
   const runs = runsRound(ring, { size: city ? Math.min(size, DISTRICT) : size, room, around, twins, why: others.why });
   for (const P of runs) twins.add(P);
   const low = kind === 'road' || (kind === 'earth' && size > 20000);
-  const gate = low ? null : gateOf(runs, lines, ring);
+  const gate = low ? null : gateOf(runs, lines, ring, entry);
   const look = Math.floor(hash(seed, 4, 65) * 16);
   const links = city ? linksOf(runs, ring, { around, why: others.why }) : [];
   for (const points of piecesRound([...runs, ...links], gate)) {
@@ -133,7 +134,7 @@ function* edges(site, { room, around, twins, others, lines, ok }) {
   }
   if (!gate) return;
   const [x, z] = [gate.x, gate.z].map(dm);
-  yield { kind: 'gate', x, z, yaw: gate.yaw, long: DRIVE, high: highAt([x, z]), look };
+  yield { kind: 'gate', x, z, yaw: gate.yaw, long: DRIVE, high: Math.min(DOOR, highAt([x, z])), look };
   if (size > 900) yield* atGate(gate, room, ok);
   yield* offices(gate, room, size, seed, ok);
 }

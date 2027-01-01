@@ -20,7 +20,7 @@ const sites = readSeoulSites().map((s, i) => {
   // what pictures show of this zone: height of the hoarding, its gates, heaps under sheets
   const [usual, ...parts] = s.fence || [];
   const seen = s.fence && { fence: ([x, z]) => parts.find(([, x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1)?.[0] ?? usual, gates: s.gates, covered: s.covered || [] };
-  return { ...seen, id: s.key, ring: s.ring, size: Math.abs(area(s.ring)), kind: 'flats', near, box, seed: 7001 + 13 * i, share: s.share, said: true, dated: true, blocks: s.blocks, city: true };
+  return { ...seen, id: s.key, ring: s.ring, size: Math.abs(area(s.ring)), kind: 'flats', near, box, seed: 7001 + 13 * i, share: s.share, said: true, dated: true, blocks: s.blocks, hoarding: s.hoarding, entry: s.gate, city: true };
 });
 const { rows, kept, count } = plan({ sites, count: { finished: 0, 'nothing free': 0 }, meta: {} });
 if (kept.length !== sites.length) throw Error('a zone still holds buildings: run node scripts/clear-building-sites.mjs first ' + JSON.stringify(count));

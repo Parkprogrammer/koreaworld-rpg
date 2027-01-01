@@ -135,8 +135,8 @@ export function linksOf(runs, ring, { around, why }) {
   return out;
 }
 
-/** The place of the gate: { run, at (metres along it), x, z, yaw (its front looks out to the road) } or null */
-export function gateOf(runs, lines, ring) {
+/** The place of the gate, as near as can be to `entry` where that is known: { run, at (metres along it), x, z, yaw (its front looks out to the road) } or null */
+export function gateOf(runs, lines, ring, entry) {
   let best = null;
   const roads = lines.filter(l => !l.rail && l.kind <= 7);
   for (const run of runs) {
@@ -147,6 +147,11 @@ export function gateOf(runs, lines, ring) {
       const [ux, uz] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
       for (let t = DRIVE / 2 + 1; t <= l - DRIVE / 2 - 1; t += 3) {
         const [x, z] = [a[0] + ux * t, a[1] + uz * t];
+        if (entry) {
+          const d = Math.hypot(x - entry[0], z - entry[1]);
+          if (!best || d < best.d) best = { d, run, at: gone + t, x, z, ux, uz };
+          continue;
+        }
         for (const r of roads) {
           // a wide road is worth a longer way
           const d = fromSegment(x, z, r.a, r.b) - r.half - Math.min(4, r.half);
