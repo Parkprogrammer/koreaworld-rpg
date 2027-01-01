@@ -224,6 +224,30 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
       await page.evaluate(() => step(8));
       assert.equal((await snapshot())[1], '환선굴에 들어가기');
     }
+    // The first arrow must remain visible above the hand button on small phones.
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(async () => {
+      const { LINE } = await import('/visit/namsangol.js');
+      const g = __game;
+      g.streamer.isChunkLoaded = g.coll.hasRoad = () => true;
+      await g.teleport(LINE.x, LINE.z + .28);
+      step(12);
+    });
+    await page.waitForFunction(() => !!__game.visit.get('namsangol'));
+    await page.evaluate(() => {
+      __game.visit.live.get('namsangol').kit.kst = () => new Date('2027-07-03T12:00:00Z');
+      step(15);
+    });
+    assert.match(await action.textContent(), /투호 던지기/);
+    await press(action);
+    await page.waitForFunction(() => { step(8); return !!document.querySelector('.ng-m'); });
+    await page.evaluate(() => step(6));
+    const meter = await page.locator('.ng-m').boundingBox(), hand = await action.boundingBox();
+    assert.match(await action.textContent(), /화살 놓기/);
+    assert.ok(meter.y >= 0 && meter.y + meter.height + 6 <= hand.y, 'tuho aim and release must not overlap');
+    await page.evaluate(() => { __game.visit.get('namsangol').stop(); step(4); });
+    await page.setViewportSize(viewport);
   }
   if (!capture) {
     // A place may only be named on a destination button, not in the title.
