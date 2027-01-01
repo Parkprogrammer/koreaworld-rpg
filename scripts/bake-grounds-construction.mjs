@@ -15,7 +15,7 @@ import { HOARDING } from '../public/grounds/construction/rules.js';
 import { createAround } from './lib/grounds/barriers/around.mjs';
 import { createTwins } from './lib/grounds/barriers/clip.mjs';
 import { bodiesOn } from './lib/grounds/construction/bodies.mjs';
-import { DRIVE, besideHomes, gateOf, linksOf, piecesRound, runsRound } from './lib/grounds/construction/hoarding.mjs';
+import { DRIVE, besideHomes, closedRound, gateOf, linksOf, openAt, piecesRound, runsRound } from './lib/grounds/construction/hoarding.mjs';
 import { NOW, kindOf, neighbours, progress, stageOf, strip, yearOf } from './lib/grounds/construction/kinds.mjs';
 import { createOthers } from './lib/grounds/construction/others.mjs';
 import { createRoom } from './lib/grounds/construction/room.mjs';
@@ -39,6 +39,8 @@ const WHOLE = 45000;      // square metres up to which a site is one part
 const BARE = .78;         // share of the parts of wide building land where only earth is moved: a new quarter is built one block after the other
 const FEW = 3;            // things about on such a part
 const BARRIER = .8;       // metres, a barrier of plastic or concrete beside earthworks
+const WIDE = { long: 12, high: 5.6 }; // metres of the arched gate of a large site of Seoul
+const PLAIN = 16;       // look of a plain white hoarding, of its arched gates and of white sheets, 17: blue sheets
 const FLATS = 6;          // blocks in one part at most
 
 const dm = v => Math.round(v * 10) / 10;
@@ -114,6 +116,7 @@ function* things(site, ground) {
 function* edges(site, { room, around, twins, others, lines, ok }) {
   const { ring, size, kind, seed, city } = site;
   const highAt = at => (city || besideHomes(at) ? HOARDING.high : HOARDING.low);
+  if (site.fence) return yield* seenEdges(site, closedRound(ring, { around, why: others.why }), room, ok);
   const runs = runsRound(ring, { size: city ? Math.min(size, DISTRICT) : size, room, around, twins, why: others.why });
   for (const P of runs) twins.add(P);
   const low = kind === 'road' || (kind === 'earth' && size > 20000);
@@ -133,6 +136,26 @@ function* edges(site, { room, around, twins, others, lines, ok }) {
   yield { kind: 'gate', x, z, yaw: gate.yaw, long: DRIVE, high: highAt([x, z]), look };
   if (size > 900) yield* atGate(gate, room, ok);
   yield* offices(gate, room, size, seed, ok);
+}
+
+/** A site whose hoarding, gates and covered heaps are known from pictures (data/seoul-sites/sites.json) */
+function* seenEdges({ size, seed, fence, gates: places, covered }, runs, room, ok) {
+  const gates = places.map(at => openAt(runs, at, WIDE.long));
+  for (const points of piecesRound(runs, null)) {
+    const [x, z] = middle(points);
+    yield { kind: 'hoarding', x, z, points, high: fence([x, z]), look: PLAIN };
+  }
+  for (const [i, gate] of gates.entries()) {
+    const [x, z] = [gate.x, gate.z].map(dm);
+    yield { kind: 'gate', x, z, yaw: gate.yaw, ...WIDE, look: PLAIN };
+    yield* atGate(gate, room, ok);
+    if (!i) yield* offices(gate, room, size, seed, ok);
+  }
+  for (const [x, z, turn, long, wide, high, blue] of covered) {
+    const heap = { kind: 'heap', x, z, yaw: turn * Math.PI / 180, long, wide, high, look: PLAIN + blue };
+    room.take(heap, 1);
+    yield heap;
+  }
 }
 
 /** Sites of the source with their outline, square by square so that the ground round them is read once */
