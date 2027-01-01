@@ -457,6 +457,9 @@ assert.ok(!resumeGame(new Match(jamsil,0,0),0,{getItem:()=>'{bad'}));
   review.s=sprint;review.choose(11);review.pitch=126;review.bat=1;review.seed=3;
   review.tick(review.t+1000);
   assert.ok(!review.challenge());
+  // A teammate off the bases can still request a review at 8x.
+  assert.ok(review.choose(4));
+  assert.ok(review.canChallenge && review.hasControl);
   review.choose(2);
   assert.ok(review.challenge()&&!review.challenge());
   review.tick(review.t+2500);
