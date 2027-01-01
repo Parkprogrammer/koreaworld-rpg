@@ -46,6 +46,48 @@ export const missions = [
       'Study station records, plan a transfer and lead visitors around a local circuit.'],
     kinds: ['ledger', 'rail', 'tour'],
   },
+  {
+    id: 'water',
+    title: ['빗물로 가꾼 정원', 'Garden after the rain'],
+    story: ['빗물을 모아 모종을 돌보고 수도계 차이를 조사하세요.', 'Catch the rain, tend the seedlings and reconcile the meters.'],
+    kinds: ['catchment', 'irrigation', 'metering'],
+  },
+  {
+    id: 'powerLab',
+    title: ['해가 진 뒤의 상영회', 'Cinema after sunset'],
+    story: ['태양광 발전량과 저장량을 확인하고 야외 상영 시간을 정하세요.', 'Estimate solar production, check storage and schedule a screening.'],
+    kinds: ['solar', 'battery', 'cinema'],
+  },
+  {
+    id: 'reuse',
+    title: ['두 번째 쓰임', 'A second life'],
+    story: ['다회용 컵을 회수하고 종이와 천을 새 물건으로 바꾸세요.', 'Recover cups and turn paper and cloth into new goods.'],
+    kinds: ['cups', 'pulp', 'cloth'],
+  },
+  {
+    id: 'stageLab',
+    title: ['막이 오르기까지', 'Before the curtain'],
+    story: ['리허설 시간을 맞추고 객석을 배정한 뒤 매표소를 마감하세요.', 'Time rehearsals, seat guests and close the box office.'],
+    kinds: ['cue', 'seating', 'tickets'],
+  },
+  {
+    id: 'pressLab',
+    title: ['첫 호를 돌려요', 'First edition'],
+    story: ['동네 신문의 지면을 짜고 인쇄한 뒤 배달 묶음을 나누세요.', 'Lay out the local paper, run the press and bundle copies.'],
+    kinds: ['layout', 'printRun', 'delivery'],
+  },
+  {
+    id: 'photoLab',
+    title: ['동네 사진전', 'Neighbourhood in frames'],
+    story: ['촬영부터 백업과 액자 배치까지 작은 사진전을 준비하세요.', 'Shoot a series, back up the files and hang the prints.'],
+    kinds: ['interval', 'backup', 'gallery'],
+  },
+  {
+    id: 'gamesLab',
+    title: ['운동장의 하루', 'Field day'],
+    story: ['대진을 짜고 계주 기록을 합산한 뒤 시상식을 준비하세요.', 'Draw fixtures, time the relay and prepare the podium.'],
+    kinds: ['fixtures', 'relayClock', 'podium'],
+  },
 ];
 
 // The threshold is the same for activities of three to five questions.
