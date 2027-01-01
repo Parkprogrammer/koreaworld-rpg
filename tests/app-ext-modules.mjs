@@ -548,6 +548,18 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-kilju-cement.js']);
   } else if (f === 'public/app-ext/north-kilju-neighbours.js') {
     assert.deepEqual(imps, ['./north-pedestrian.js', './north-arm-poses.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-square-letters.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-square-counter.js') {
+    assert.deepEqual(imps, ['./north-square-letters.js']);
+  } else if (f === 'public/app-ext/north-square-shell.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-square-lead.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-square-dial.js') {
+    assert.deepEqual(imps, ['./north-square-letters.js', './north-square-shell.js']);
+  } else if (f === 'public/app-ext/north-square-telephones.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-square-letters.js', './north-square-counter.js', './north-square-shell.js', './north-square-lead.js', './north-square-dial.js']);
   } else if (f === 'public/app-ext/north-kimchaek-lane.js' || f === 'public/app-ext/north-kimchaek-river.js') {
     assert.deepEqual(imps, ['./north-moorings.js', './north-arm-poses.js', './north-pedestrian.js', './north-kimchaek-kit.js']);
   } else if (f === 'public/app-ext/north-arm-poses.js') {

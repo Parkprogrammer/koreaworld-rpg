@@ -116,6 +116,8 @@ import { kumyaLane } from '../public/app-ext/north-world.js';
 import { createScenery as kumyaCart } from '../public/app-ext/north-kumya-lane.js';
 import { locate as kumyaAt,lap as kumyaLap } from '../public/app-ext/north-kumya-loop.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
+import { squareDesk } from '../public/app-ext/north-world.js';
+import { createScenery as phoneDesk } from '../public/app-ext/north-square-telephones.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
 import { roadDepth } from '../src/surface-highlights.js';
@@ -339,6 +341,7 @@ try{
   points.push([sasum.x,sasum.z],[sasum.x-39,sasum.z-57],[sasum.x+63,sasum.z+59]);
   points.push([changsonggak.x,changsonggak.z],[changsonggak.x-38,changsonggak.z-73],[changsonggak.x+47,changsonggak.z+39]);
   points.push([kumyaLane.x,kumyaLane.z],[kumyaLane.x-93,kumyaLane.z-73],[kumyaLane.x+47,kumyaLane.z+39]);
+  points.push([squareDesk.x,squareDesk.z]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -8260,6 +8263,41 @@ try{
     assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
     console.log('[PASS] Kumya gates, seasons and cart',tris,'triangles',bytes,'bytes',count,'steps');
   }
+  // The phones share a single mesh and one footprint. Keep the gallery open.
+  {
+    const {x,z,y,angle}=squareDesk,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const push=(u,v)=>!!collider.push({x:x+u*c-v*s,z:z+u*s+v*c},.29,y+.5);
+    collider.warm(602,x,z);
+    for(let cycle=0;cycle<2;cycle++){
+      const view=phoneDesk({T,scene,collider,sites:[squareDesk]});
+      assert.equal(collider.extra.length,base+1);
+      assert.equal(scene.children.length,1);
+      const [{name,geometry:g,material:m}]=scene.children;
+      assert.equal(name,'KP square telephones');
+      const tri=g.index.count/3;
+      assert.ok(tri>8100&&tri<9400);
+      const {width,height}=m.map.image;
+      assert.equal(width,512);assert.equal(height,128);
+      let bytes=width*height*4*7/3;
+      for(const b of [...Object.values(g.attributes),g.index]){
+        assert.ok(b.array.every(Number.isFinite));
+        bytes+=2*b.array.byteLength;
+      }
+      assert.ok(bytes<1700000);
+      let done=0;
+      for(const obj of [g,m,m.map])obj.addEventListener('dispose',()=>done++);
+      for(const u of [-.68,-.342,0,.342,.68])assert.ok(push(u,.51));
+      for(let i=-16;i<=16;i++)assert.ok(!push(i*.12,1));
+      for(const side of [-1,1])assert.ok(!push(side*1.19,.52));
+      view.dispose();view.dispose();
+      assert.equal(done,3);
+      assert.equal(collider.extra.length,base);
+      assert.equal(scene.children.length,0);
+      assert.ok(!push(0,.51));
+      if(!cycle)console.log('[PASS] Pyongyang dial and keypad sets',tri,Math.ceil(bytes));
+    }
+  }
+
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.
   for(const [origin,make,key,en] of [
