@@ -326,7 +326,7 @@ for (const [, source] of sources) {
 }
 const observed = new Map();
 for (const [path, source] of sources) {
-  const calls = /\b(?:fetch|ask|getJ|assetUrl|fetchWorkerJson)\s*\(\s*(?:(?:new\s+URL|assetUrl)\(\s*)?(?:['"`](?:\.\.\/)*data\/([^'"`]+\.json)['"`]|(\w+)\b)/g;
+  const calls = /\b(?:fetch|ask|getJ|assetUrl|fetchWorkerJson|readTable)\s*\(\s*(?:(?:new\s+URL|assetUrl)\(\s*)?(?:['"`](?:\.\.\/)*data\/([^'"`]+\.json)['"`]|(\w+)\b)/g;
   for (const [, direct, symbol] of source.matchAll(calls)) {
     const file = direct || urls.get(symbol);
     if (!file) continue;
@@ -689,6 +689,17 @@ for (const [area,id,url] of schoolDistricts) {
 for (const id of ['index', ...json('road-signs/index.json').tiles]) buildConsumers[`road-signs/${id}.json`] = ['public/props-ext/road-signs/tiles.js']; // tests/road-signs-bake.mjs
 for (const id of ['index', ...json('guide-boards/index.json').tiles]) buildConsumers[`guide-boards/${id}.json`] = ['public/props-ext/road-signs/index.js']; // tests/guide-boards-bake.mjs
 buildConsumers['skywatch/sites.json'] = ['public/skywatch/site.js']; // tests/skywatch-hours.mjs
+// The door list and per-house pages are generated together. Only count
+// referenced pages, so an orphaned or misplaced exhibit fails this inventory.
+const { PLACES: literatureDoors } = await import('../public/lithouses/places.js');
+for (const [id, x, z] of literatureDoors) {
+  const name = 'lithouses/' + id + '.json';
+  assert.ok(!Object.hasOwn(buildConsumers, name), name);
+  const house = json(name);
+  assert.equal(house.id, id, name);
+  assert.deepEqual([Math.round(house.gate.x), Math.round(house.gate.z)], [x, z], name);
+  buildConsumers[name] = ['public/lithouses/places.js'];
+}
 for (const path of files('public/data/museums', /\.json$/)) buildConsumers[path.slice('public/data/'.length)] = ['public/museums/index.js']; // tests/museums.mjs
 for (const f of ['index', 'towers', ...json('building-names/index.json').tiles.map(id => 't_' + id)]) buildConsumers[`building-names/${f}.json`] = ['public/props-ext/building-names/' + (f === 'towers' ? 'towers.js' : 'numbers.js')]; // tests/building-names-bake.mjs
 assert.equal(deskRegister.href, new URL('../public/data/regional-desks.json', import.meta.url).href);

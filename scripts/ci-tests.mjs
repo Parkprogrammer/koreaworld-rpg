@@ -993,8 +993,9 @@ const owners = [
   // Footbridges: the tests read the baked table and the land cover, and build on the kit and the walked strips of the nature system.
   // Folk performances: the yards share crowd, rig and calendar of the eastern sights.
   [/^public\/(?:stages\/|visit\/(?:rig|places|east\/(?:site|crowd|when|sound|people))\.js|lib\/kr-holidays\.js$|data\/world-static\.json$)/, ['stages']],
-  [/^(?:public\/(?:museums|data\/museums)\/|data\/museums\/|scripts\/bake-museums\.mjs|public\/nature\/kit\.js$|public\/lib\/kr-holidays\.js$|public\/traffic-ext\/moving-solids\.js$|public\/interact\/indoor-ui\.js$|public\/visit\/(?:kit|east\/when)\.js$)/, ['museums', 'museums-build']],
-  [/^(?:public\/(?:caves|data\/caves)\/|data\/caves\/|scripts\/bake-caves\.mjs|public\/nature\/kit\.js$|public\/lib\/kr-holidays\.js$|public\/waterworks\/sound\.js$|public\/interact\/indoor-ui\.js$|public\/visit\/(?:kit|east\/when)\.js$)/, ['caves', 'caves-build']],
+  [/^(?:public\/(?:walkin|lithouses|data\/lithouses)\/|data\/lithouses\/|scripts\/bake-lithouses\.mjs$)/, ['literature-house']],
+  [/^(?:public\/(?:walkin|museums|data\/museums)\/|data\/museums\/|scripts\/bake-museums\.mjs|public\/nature\/kit\.js$|public\/lib\/kr-holidays\.js$|public\/traffic-ext\/moving-solids\.js$|public\/interact\/indoor-ui\.js$|public\/visit\/(?:kit|east\/when)\.js$)/, ['museums', 'museums-build']],
+  [/^(?:public\/(?:walkin|caves|data\/caves)\/|data\/caves\/|scripts\/bake-caves\.mjs|public\/nature\/kit\.js$|public\/lib\/kr-holidays\.js$|public\/waterworks\/sound\.js$|public\/interact\/indoor-ui\.js$|public\/visit\/(?:kit|east\/when)\.js$)/, ['caves', 'caves-build']],
   [/^(?:public\/(?:skywalks|data\/skywalks)\/|data\/skywalks\/|scripts\/bake-footbridges\.mjs|public\/nature\/kit\.js$|public\/traffic-ext\/moving-solids\.js$|public\/visit\/(?:rig|kit|east\/(?:when|glow))\.js$)/, ['skywalks', 'skywalks-build']],
   // Local facilities for independent district circuits and unlocked walks.
   [/^(?:public\/journey\/(?:district-(?:tour|walk|sites)|city-data\.js|regional-pass\/access\/ranking\.js)|public\/data\/(?:walk-local|parking-std)\/|scripts\/regional-access\/(?:district-sites|district-tours|sources|points|designated)\.mjs$)/,
