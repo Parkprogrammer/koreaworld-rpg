@@ -80,6 +80,10 @@ export const STREETS = {
   yeongdeungpo: [-6700,-5700,4840,5900],
   mullae: [-7750,-6750,5250,6150],
   dangsan: [-7600,-6500,3300,4840],
+  yangpyeong: [-8600,-7600.01,4250,4839.99],
+  yangpyeongsouth: [-8600,-7600.01,4840,5249.99],
+  mullaenorth: [-7600,-6700.01,4840.01,5249.99],
+  mullaewest: [-8500,-7750.01,5250,5800],
   sindorim: [-8050,-7150,6150,6900],
   daerim: [-7500,-6600,7700,8650],
   gurodigital: [-7300,-6400,8800,9750],
@@ -439,4 +443,4 @@ export const STREETS = {
   inheon: [-1180,-740,9960,10800],
 };
 // Those with the colours of their signs
-export const BOARDS = ["mangwonstn","mapogu","seongsan","seongsannorth","songpa","songpanaru","bangistn","bangieast","neungdong","jayang","jayangeast","seongsunorth","seongsuwest","seongsueast","hwayangwest","seongdeokwest","seongsuilga","myongji","namgajwa","moraenae","dongnimmun","cheonyeon","bugahyeonup","bugahyeon","ahyeon","guronorth","guroyeok","gurodong","daebang","singil","sindaebangstn","sindaebangdong","boramae","sangdostn","sangdosouth","myeonmokwest","junghwa","sinseol","yongdu","yongdueast","gangdonggu","seongnae","eonju","hakdong","sangwangsimni","bomun","seokchon","citizensforest","miayeok","jongam","hawolgok","wolgok","jeongneung","hwagye","suyusouth","beon","beoneast","sailgu","banghwa","gonghang","songjeong","naebang","namseong","gusan","yeokchon","mokdongnorth","hwagoksw","eonjuyeok","eonjusouth","eonjunorth","seonjeongneung","samseongjungang","ichon","ichonwest","eungameast","eungamwest","nakseongstn","nakseongsouth","inheon"];
+export const BOARDS = ["mangwonstn","mapogu","seongsan","seongsannorth","songpa","songpanaru","bangistn","bangieast","yangpyeong","yangpyeongsouth","mullaenorth","mullaewest","neungdong","jayang","jayangeast","seongsunorth","seongsuwest","seongsueast","hwayangwest","seongdeokwest","seongsuilga","myongji","namgajwa","moraenae","dongnimmun","cheonyeon","bugahyeonup","bugahyeon","ahyeon","guronorth","guroyeok","gurodong","daebang","singil","sindaebangstn","sindaebangdong","boramae","sangdostn","sangdosouth","myeonmokwest","junghwa","sinseol","yongdu","yongdueast","gangdonggu","seongnae","eonju","hakdong","sangwangsimni","bomun","seokchon","citizensforest","miayeok","jongam","hawolgok","wolgok","jeongneung","hwagye","suyusouth","beon","beoneast","sailgu","banghwa","gonghang","songjeong","naebang","namseong","gusan","yeokchon","mokdongnorth","hwagoksw","eonjuyeok","eonjusouth","eonjunorth","seonjeongneung","samseongjungang","ichon","ichonwest","eungameast","eungamwest","nakseongstn","nakseongsouth","inheon"];
