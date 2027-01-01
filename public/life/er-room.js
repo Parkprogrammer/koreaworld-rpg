@@ -14,7 +14,7 @@ import { citizenAvatar } from '../npc/citizen-avatar.js';
 import { visitor } from '../lib/visitor.js';
 import { logSpend } from '../lib/spend-log.js';
 import { GRADES, erWon, gradeNo } from '../lib/er-copay.js';
-import { ER_DEBT as DEBT, onLivelihood } from '../god/body.js';
+import { ER_DEBT as DEBT, current, onLivelihood } from '../god/body.js';
 
 const { PI, hypot, min, max, atan2, round, sin, cos } = Math;
 const G = () => globalThis.__game;
@@ -50,6 +50,31 @@ function receipt(fee, wallet, cash = 0) {
     if (!ok) return;
   }
   return result;
+}
+// An unavailable store must not trap a patient in the room. Keep only
+// unposted fees in this tab, shared by the walk-in and rescue entrances.
+const waitingBills = new Map();
+function settleBill(patient, fee, wallet, cash) {
+  try {
+    const result = receipt(fee + (waitingBills.get(patient) || 0), wallet, cash);
+    if (result && waitingBills.delete(patient) && !waitingBills.size) {
+      globalThis.removeEventListener?.('koop:body-save', retryBill);
+      globalThis.removeEventListener?.('pagehide', retryBill);
+    }
+    return result;
+  } catch { /* retain the same charge and offer another attempt */ }
+}
+function retryBill() {
+  const patient = current();
+  if (waitingBills.has(patient)) settleBill(patient, 0);
+}
+function holdBill(patient, fee) {
+  if (!fee) return;
+  if (!waitingBills.size) {
+    globalThis.addEventListener?.('koop:body-save', retryBill);
+    globalThis.addEventListener?.('pagehide', retryBill);
+  }
+  waitingBills.set(patient, (waitingBills.get(patient) || 0) + fee);
 }
 const UNPAID = '병원비를 내지 않고 나감';
 const PAY = [DESK.x, DESK.z - .75];
@@ -135,6 +160,7 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     while (patients.length < 2) patients.push({ id: `er-${seed}-${patients.length}`, name: '' });
     const R = buildEr(g.THREE, { full: taken.slice(0, patients.length), mine, name: base.name, rank: rankOf(base.grade) });
     const bed = BEDS[mine], sick = by !== 'walk', lie = lying(bed);
+    const patient = current(), balance = () => debt() + (waitingBills.get(patient) || 0);
     let J = null;
     const s = await openStay({ kind: 'er', signal, name: base.name, site: base, room: R, hemi: 3.1, sun: .9, start: sick ? { x: lie.x, z: lie.z, yaw: lie.yaw } : { x: DOOR[0], z: DOOR[1] - .3, yaw: PI }, lights: [], covered, onGone: () => done(), ready: setup });
     if (!s) R.dispose();
@@ -142,10 +168,9 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     // 나가면 병원 건물의 문 앞이다: 구급차가 내려 준 길가가 아니라
     function exit() { const d = doorway(base, true); s.close(d && hypot(d.x - g.st.pos.x, d.z - g.st.pos.z) < 400 ? d : undefined); }
     function record(...args) {
-      try {
-        const result = receipt(...args);
-        if (result) return result;
-      } catch { /* keep the payment offer and the original charge */ }
+      const result = settleBill(patient, ...args);
+      if (result) return result;
+      J.failed = true;
       toast?.('저장하지 못했어요. 저장 공간과 권한을 확인하세요.');
     }
     // Flush a completed treatment before switchTo parks this patient's
@@ -155,11 +180,18 @@ export function createEr({ dispatch = null, toast = null } = {}) {
       if (record(J.due)) J.due = 0;
       else event.preventDefault();
     }
-    /** 병원비를 내지 않고 나간다 */
-    function skipBill() {
-      if (J.busy || J.paid || s.over || !record(J.due)) return;
+    function postOrHold() {
+      if (J.due && !settleBill(patient, J.due)) {
+        holdBill(patient, J.due);
+        toast?.('미납액을 이 탭에만 보관해요. 저장 공간을 확인해 주세요.');
+      }
+    }
+    function skipBill(later) {
+      if (J.paid || s.over) return;
+      if (later) postOrHold();
+      else if (J.busy || !record(J.due)) return;
       J.paid = true; exit();
-      g.traffic?.wanted?.add?.(1, globalThis.__i18n?.tr?.(UNPAID) ?? UNPAID);
+      if (!later) g.traffic?.wanted?.add?.(1, globalThis.__i18n?.tr?.(UNPAID) ?? UNPAID);
     }
     async function setup(s) {
     S = s;
@@ -186,17 +218,20 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     s.onClose = () => globalThis.removeEventListener?.('koop:body-save', saveBill);
     const next = phase => { J.phase = phase; J.t = 0; };
     const cured = () => { if (J.cured) return; J.cured = true; heal(100); toast?.('🏥 치료가 끝났어요. 수납 창구에서 병원비를 내고 나가세요'); };
-    function begin() { J.hp0 = CA()?.hp('player') ?? 100; J.due = feeOf(base, { hp: J.hp0, who: me() }); J.paid = J.cured = false; next('look'); }
+    function begin() { J.hp0 = CA()?.hp('player') ?? 100; J.due = feeOf(base, { hp: J.hp0, who: me() }); J.failed = J.paid = J.cured = false; next('look'); }
     async function pay(out, previous = false) {
       // A second tap may beat the frame that replaces the receipt.
-      if (J.busy || J.paid !== previous || previous && !debt()) return;
-      J.busy = true;
+      if (J.busy || J.paid !== previous || previous && !balance()) return;
+      J.busy = true; J.started = J.t;
       try {
         let q;
         try { q = await g.ensureQuests?.(); } catch { /* keep the payment offer available */ }
         if (!s.check()) return;
         const has = q?.stats?.().won ?? q?.state?.won;
-        if (!q?.addWon || !Number.isFinite(has)) return toast?.('지갑을 열지 못했어요. 잠시 후 다시 결제해 주세요.');
+        if (!q?.addWon || !Number.isFinite(has)) {
+          J.failed = true;
+          return toast?.('지갑을 열지 못했어요. 잠시 후 다시 결제해 주세요.');
+        }
         const result = record(previous ? 0 : J.due, q, has);
         if (!result) return;
         const { pay: n, owe } = result;
@@ -236,12 +271,21 @@ export function createEr({ dispatch = null, toast = null } = {}) {
       else free();
     };
     function free() {
-      const hp = CA()?.hp('player') ?? 100, total = J.due + debt();
-      if (s.near(DOOR[0], DOOR[1], 1.5)) return J.paid ? s.offer({ title: base.name, button: '밖으로 나가기', run: exit }) : s.offer({ title: '아직 병원비를 내지 않았어요', line: `본인 부담 ${won(total)}`, button: '내고 나가기', run: () => pay(true), alt: { button: '그냥 나가기 ★', run: skipBill } });
+      const hp = CA()?.hp('player') ?? 100;
+      if (s.near(DOOR[0], DOOR[1], 1.5)) {
+        if (J.paid) return s.offer({ title: base.name, button: '밖으로 나가기', run: exit });
+        const later = J.failed || (J.busy && J.t - J.started >= 6);
+        return s.offer({
+          title: later ? '결제 대기' : '아직 병원비를 내지 않았어요',
+          line: `본인 부담 ${won(J.due + balance())}`, button: '내고 나가기', run: () => pay(true),
+          alt: { button: later ? '나중에 내기' : '그냥 나가기 ★', run: () => skipBill(later) }
+        });
+      }
       if (s.near(...PAY, 1.2)) {
-        if (!J.paid) return s.offer({ title: '접수 수납', line: `본인 부담 ${won(total)}`, button: '병원비 내기', run: () => pay(false) });
+        if (!J.paid) return s.offer({ title: '접수 수납', line: `본인 부담 ${won(J.due + balance())}`, button: '병원비 내기', run: () => pay(false) });
         if (hp < 95) return s.offer({ title: '접수 수납', line: `다친 곳을 치료받을 수 있어요. 본인 부담 ${won(feeOf(base, { hp, who: me() }))}`, button: '진료받기', run: again });
-        if (debt() > 0) return s.offer({ title: '접수 수납', line: `밀린 병원비 ${won(debt())}`, button: '갚기', run: () => pay(false, true) });
+        const prior = balance();
+        if (prior > 0) return s.offer({ title: '접수 수납', line: `밀린 병원비 ${won(prior)}`, button: '갚기', run: () => pay(false, true) });
       }
       const q = inBed.find(q => q.p.name && s.near(q.b.x - q.b.head * 1.3, q.b.z, 1.5)); if (q) return s.offer({ title: `${q.p.name} 님이 치료받고 있어요`, line: '119 구급차로 왔어요' });
       s.offer(J.paid ? null : { title: '병원비를 내고 나가세요', line: '접수 수납 창구는 들어오는 문 옆에 있어요' });
@@ -254,7 +298,7 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     function done() {
       if (!J || signal?.aborted) return void (S = null);
       if (!J.cured && sick) heal(80);
-      if (!J.paid && J.due) record(J.due);
+      if (!J.paid) postOrHold();
       S = null;
     }
   }

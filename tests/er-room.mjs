@@ -44,7 +44,7 @@ R.dispose();
   document.body.classList = { add() {}, remove() {}, toggle() {} };
   document.createElement = page.createElement; document.getElementById = () => box;
   const prior = globalThis.__koopCasualties;
-  for (const action of ['skip', 'unpaid', 'walk-in', 'owe', 'retry', 'desk', 'balance', 'handoff', 'storage']) {
+  for (const action of ['skip', 'unpaid', 'walk-in', 'owe', 'retry', 'desk', 'balance', 'handoff', 'storage', 'defer', 'delayed', 'forced', 'recover']) {
     const ev = new EventTarget(), db = new Map(), charges = [], wanted = [];
     globalThis.addEventListener = ev.addEventListener.bind(ev); globalThis.dispatchEvent = ev.dispatchEvent.bind(ev);
     globalThis.removeEventListener = ev.removeEventListener.bind(ev);
@@ -70,6 +70,42 @@ R.dispose();
     if (action !== 'skip') {
       hit('KeyE'); s.tick(3); s.near = x => x === DOOR[0]; s.tick(.1);
       assert.equal(spans[0].textContent, '내고 나가기'); assert.equal(buttons[1].hidden, false);
+      if (['defer','delayed','forced','recover'].includes(action)) {
+        db.set(ER_DEBT, '60000');
+        const ls = globalThis.localStorage, write = ls.setItem;
+        ls.setItem = (k,v) => { if (k === ER_DEBT) throw Error('storage full'); write(k,v); };
+        if (action === 'forced') {
+          st.seat = null;
+          er.frame();
+        } else {
+          hit('KeyE');
+          if (action === 'delayed') s.tick(8);
+          else { payNow(); await new Promise(r => setImmediate(r)); }
+          s.tick(.1);
+          assert.equal(spans[1].textContent,'나중에 내기');
+          hit('KeyQ');
+          if (action === 'delayed') { payNow(); await new Promise(r => setImmediate(r)); }
+        }
+        assert.ok(!st.seat && s.over);
+        assert.deepEqual([charges,wanted,db.get(ER_DEBT)],[[],[],'60000']);
+        ls.setItem = write;
+        if (action === 'recover') {
+          const again = createEr();
+          assert.ok(await again.arrive({base:{name:'병원',grade:2,x:0,z:0},by:'walk'}));
+          const visit = again.stay;
+          visit.near = x => x === pay[0]; visit.tick(.1);
+          assert.equal(spans[0].textContent,'갚기');
+          hit('KeyE'); payNow(); await new Promise(r => setImmediate(r));
+          assert.deepEqual(charges,[-160000]);
+          visit.close();
+        }
+        switchTo('b');
+        assert.equal(db.get(ER_DEBT),'0');
+        switchTo('a');
+        assert.equal(db.get(ER_DEBT),action === 'recover' ? '0' : '160000');
+        assert.equal(onSave().length,count);
+        continue;
+      }
       if (action === 'handoff') {
         db.set(ER_DEBT, '60000');
         hit('KeyE'); assert.ok(payNow);
@@ -94,10 +130,10 @@ R.dispose();
           assert.equal(spans[0].textContent, '내고 나가기');
         };
         ls.setItem = (k,v) => { if (k === ER_DEBT) throw Error('no storage'); write(k,v); };
+        hit('KeyQ'); held(undefined);
         await pay(); held(undefined);
         db.set(ER_DEBT, '60000');
         await pay(); held('60000');
-        hit('KeyQ'); held('60000');
         assert.throws(() => switchTo('b'), /save/); held('60000');
         ls.setItem = write;
         db.set(ER_DEBT, String(Number.MAX_SAFE_INTEGER));
