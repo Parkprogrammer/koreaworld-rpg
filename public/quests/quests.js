@@ -868,6 +868,13 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             if (cd.heroCard) { const v = cd.heroCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.go ? [['🦸 다음 부탁 자리로', () => { toggle(false); v.go(); }]] : []); }
           }
           if (show('routes')) {
+            addCard(false, english() ? 'Thirty seconds at the bus stop' : '정류장의 30초',
+              english() ? 'Would you wait for a runner? Compare three evenings and run a bus service.' :
+                '뛰어오는 사람을 기다릴까요? 세 사람의 저녁을 비교하고 버스를 운영해 보세요.',
+              [guide(english() ? 'Open the timetable' : '운행 수첩 열기', async () => {
+                const { openThirty } = await import(new URL('../journey/thirty/index.js', import.meta.url).href);
+                return () => openThirty(english());
+              }, '운행 수첩을 다시 열어 주세요.')]);
             if (!cd.tour?.saved?.active || key !== 'all') showTour();
             // 광역시 기차 순례: 하루 안에 기차로 광역시 5곳, 오늘 진행과 다음 기차
             if (cd.hopperCard) { const v = cd.hopperCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])); }

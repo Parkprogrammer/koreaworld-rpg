@@ -74,17 +74,40 @@ assert.ok(C.archeryReward(50)[0] > C.archeryReward(18)[0]);
       assert.ok(freed && !wave.parent);
     }
     const { createArchery } = await import('../public/journey/visit/archery.js');
+    const { createKit } = await import('../public/journey/visit/kit.js');
+    const { interruptVisitors } = await import('../public/lib/visitor.js');
     for (const [hz, body] of [[24, 'm'], [60, 'f']]) {
-      const a = personDouble({ body }), dt = 1 / hz, P = new THREE.Vector3(), st = {};
-      const G = globalThis.__game = { THREE, keys: new Set(), scene: new THREE.Scene(), getPerson: () => a.obj };
+      const a = personDouble({ body }), dt = 1 / hz, st = { mode: 'walk', pos: new THREE.Vector3() };
+      const charges = [], fun = [], awards = [], npc = { life: { n: { uuid: 'a' } } };
+      const G = globalThis.__game = {
+        THREE, st, npc: () => npc, keys: new Set(), scene: new THREE.Scene(), getPerson: () => a.obj,
+        ensureQuests: async () => ({ stats: () => ({ won: 10000 }), addWon: n => charges.push(n) }),
+        life: { act: name => fun.push(name) },
+      };
+      const kit = createKit({ G, toXZ: () => [0, 0], saved: {}, reward: xp => awards.push(xp) });
       let frame;
-      const range = createArchery({
-        G, P, st, toXZ: () => [0, 0], pay: () => true, body: () => a.obj, moving: () => false,
-        hold(fn) { st.seat = fn; return () => { st.seat = null; }; }, loop(fn) { frame = fn; },
-        say() {}, view() {}, cue() {}, done() {}, best() {},
-      }, { id: 'suwon' }, []);
+      kit.body = () => a.obj;
+      kit.loop = fn => { frame = fn; return () => { frame = null; }; };
+      const range = createArchery(kit, { id: 'suwon' }, []);
       Object.assign(range.at, { yaw: 0, y: 0, board: { x: 0, y: 0, z: C.BOW.range } });
-      await range.start();
+      function choice() { const out = []; range.near(out); return out[0].run; }
+      const old = choice();
+      npc.life.n.uuid = 'b';
+      await old();
+      const waiting = choice()();
+      interruptVisitors(st);
+      await waiting;
+      const distant = choice()();
+      st.pos.x = 6;
+      await distant;
+      assert.equal(st.pos.x, 6, 'no pull back to the line after leaving the sign');
+      assert.deepEqual(charges, []);
+      // The list can still start a round from six metres. Two simultaneous
+      // requests must share one charge, one bow and one pair of controls.
+      await Promise.all([range.start(), range.start()]);
+      assert.deepEqual(charges, [-C.BOW.price]);
+      assert.equal(G.scene.children.length, 2);
+      const pull = choice();
       const joint = name => a.joints[name + '.R'].getWorldPosition(new THREE.Vector3());
       function tick(pitch = (eye - B.cy) / C.BOW.range) {
         st.camYaw = Math.PI; st.camPitch = pitch;
@@ -92,13 +115,14 @@ assert.ok(C.archeryReward(50)[0] > C.archeryReward(18)[0]);
         const { do: name, arg, side } = st.seat.doing;
         a.acts.start(name, { arg, side }); a.step(dt);
       }
-      range.press();
+      pull();
       for (let i = 0; i < hz; i++) tick();
       const wrist = joint('Wrist'), path = [], sh = C.tremble(1);
       const hit = at({ pitch: L - st.camPitch + sh * Math.sin(7), yaw: -sh * Math.sin(9.1), wind: C.windAt(1700), path });
       let elbow = joint('LowerArm');
       range.press();
       assert.equal(range.info().left, C.BOW.arrows - 1);
+      assert.deepEqual(fun, [], 'the first arrow is still in flight');
       const sticks = G.scene.getObjectByName('visit-arrows'), matrix = new THREE.Matrix4();
       for (let i = 1; i <= hz; i++) {
         tick();
@@ -117,6 +141,7 @@ assert.ok(C.archeryReward(50)[0] > C.archeryReward(18)[0]);
         if (i === Math.round(.30 * hz)) assert.ok(joint('Wrist').y < wrist.y - .08, 'hand drops');
       }
       assert.equal(range.info().total, C.points(hit.x, v(hit)));
+      assert.deepEqual(fun, ['fun']);
       assert.equal(st.seat.doing.arg.release, null);
       // A miss into the ground can land before the hand has come down.
       range.press();
@@ -130,8 +155,30 @@ assert.ok(C.archeryReward(50)[0] > C.archeryReward(18)[0]);
       assert.equal(st.seat.doing.arg.release, null, 'ready to release the next arrow');
       range.press();
       assert.equal(range.info().left, C.BOW.arrows - 3);
-      range.end(); a.dispose();
+      range.end();
+      assert.equal(awards.length, 1);
+      assert.deepEqual(fun, ['fun'], 'one boost per round');
+      assert.ok(!st.seat && !st.airView && !frame && !G.scene.children.length);
+
+      await choice()();
+      pull();
+      assert.equal(range.info().state, 'rest', 'the previous round cannot draw a new arrow');
+      range.press(); frame(.5); range.press();
+      assert.equal(range.info().left, C.BOW.arrows - 1);
+      const view = st.airView = { next: true };
+      npc.life.n.uuid = 'c';
+      assert.equal(frame(dt), false);
+      assert.ok(!st.seat && !frame && !G.scene.children.length);
+      assert.equal(st.airView, view);
+      assert.deepEqual(fun, ['fun']);
+      assert.equal(awards.length, 1);
+      st.airView = null;
+      const leaving = range.start();
+      range.dispose();
+      await leaving;
+      assert.deepEqual(charges, [-C.BOW.price, -C.BOW.price]);
       assert.ok(!st.seat && !G.scene.children.length);
+      a.dispose();
     }
   } finally {
     globalThis.performance = clock; delete globalThis.document; delete globalThis.__game;
