@@ -6,7 +6,14 @@ export const SIGNED = {
   //
   // euljiro
   //
-  // gangnam
+  'gangnam-seocho-1': [4061,4210,6989,7290],
+  'gangnam-seocho-2': [4063,4323,7259,7670],
+  'gangnam-seocho-3': [4067,4497,7627,7999],
+  'gangnam-yeoksam-1': [4162,4789,6940,7161],
+  'gangnam-yeoksam-2': [4256,4798,6984,7403],
+  'gangnam-yeoksam-3': [4344,4798,7251,7537],
+  'gangnam-yeoksam-4': [4421,4794,7475,7771],
+  'gangnam-yeoksam-5': [4493,4799,7697,7999],
   //
   // hongdae
   //
