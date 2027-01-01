@@ -60,31 +60,98 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
 
   const obj = (v, fb = {}) => v && typeof v === 'object' ? v : fb;
   const shopKey = o => [o.x, o.z, o.shop].join(',');
+  // The phone holds the offer itself while the two shop tiles load.
+  // Re-reading a receipt creates a new JSON object even on the same trip.
+  const sameOffer = (a, b) => a === b || !!(a && b && a.shop === b.shop && a.file === b.file &&
+    a.x === b.x && a.z === b.z && a.atX === b.atX && a.atZ === b.atZ);
   const thumbs = new Map(), state = {};
-  let savedWon;
-  // The phone and HUD retain state. Restore in place, clearing optional
-  // entries that disappeared while the other tab was playing.
-  function restore(sv) {
-    for (const key of Object.keys(state)) delete state[key];
-    Object.assign(state, { xp: +sv.xp || 0, won: +sv.won || 0, visited: obj(sv.visited), jobsDone: obj(sv.jobsDone, { taxi: 0, delivery: 0, bus: 0 }), photos: obj(sv.photos), gates: obj(sv.gates) });
-    savedWon = state.won;
-    if (Array.isArray(sv.orchard)) state.orchard = sv.orchard.slice(0, 12);
+  const journals = ['visited', 'jobsDone', 'jumps', 'photos', 'gates', 'career'];
+  let saved, pending = false;
+  function progress(sv) {
+    const record = { xp: +sv.xp || 0, won: +sv.won || 0, visited: obj(sv.visited), jobsDone: obj(sv.jobsDone, { taxi: 0, delivery: 0, bus: 0 }), photos: obj(sv.photos), gates: obj(sv.gates) };
+    if (Array.isArray(sv.orchard)) record.orchard = sv.orchard.slice(0, 12);
     // 일의 연속(shift)과 순간이동으로 마친 횟수(jumps, 등급에서 뺀다): 일 횟수처럼 신의 것
-    if (sv.shift?.n > 0 && Number.isFinite(sv.shift.at)) state.shift = { n: sv.shift.n, at: sv.shift.at };
-    state.jumps = obj(sv.jumps);
-    state.career = career.read(sv.career, state.jobsDone); // 열린 직업(jobs/career.js)
-    if (typeof sv.lastMeal === 'string') state.lastMeal = sv.lastMeal;
+    if (sv.shift?.n > 0 && Number.isFinite(sv.shift.at)) record.shift = { n: sv.shift.n, at: sv.shift.at };
+    record.jumps = obj(sv.jumps);
+    record.career = career.read(sv.career, record.jobsDone); // 열린 직업(jobs/career.js)
+    if (typeof sv.lastMeal === 'string') record.lastMeal = sv.lastMeal;
     const offer = sv.returnTrip;
     // A shop can ask for one favour on the way back. Only the latest
     // trip belongs to the exploration history.
     if (typeof offer?.shop === 'string' && offer.shop && typeof offer.file === 'string' &&
-        [offer.x, offer.z, offer.atX, offer.atZ].every(Number.isFinite)) state.returnTrip = offer;
+        [offer.x, offer.z, offer.atX, offer.atZ].every(Number.isFinite)) record.returnTrip = offer;
+    return record;
+  }
+  function restore(sv) {
+    accept(progress(sv));
+  }
+  // Keep the object used by the phone. Journal entries are replaced as
+  // units, so the checkpoint needs only the keys, never photo buffers.
+  function accept(data) {
+    if (data !== state) {
+      const offer = state.returnTrip;
+      for (const key of Object.keys(state)) delete state[key];
+      Object.assign(state, data);
+      if (offer && sameOffer(offer, state.returnTrip)) state.returnTrip = offer;
+    }
+    saved = { ...state };
+    for (const key of journals) state[key] = { ...state[key] };
+    pending = false;
+  }
+  // Another tab can earn XP or take photos before its storage event
+  // reaches us. Apply only what changed here since the last good save.
+  function reconcile(data, latest) {
+    const next = progress(latest);
+    next.won += data.won - saved.won;
+    next.xp += data.xp - saved.xp;
+    for (const key of journals) {
+      let copied = false;
+      for (const id of Object.keys(data[key])) {
+        const value = data[key][id], previous = saved[key][id];
+        if (value === previous) continue;
+        if (!copied) { next[key] = { ...next[key] }; copied = true; }
+        next[key][id] = key === 'jobsDone' || key === 'jumps'
+          ? (next[key][id] || 0) + value - (previous || 0) : value;
+      }
+    }
+    for (const key of ['shift', 'lastMeal', 'returnTrip', 'orchard']) {
+      if (data[key] === saved[key]) continue;
+      if (key === 'returnTrip' && !sameOffer(saved.returnTrip, next.returnTrip)) continue;
+      if (key in data) next[key] = data[key]; else delete next[key];
+    }
+    return next;
   }
   restore(obj(ldJ(SKEY)));
+  function readWallet(flush = false) {
+    if (flush && pending && save() === false) return null;
+    const latest = ldJ(SKEY);
+    // No parked balance for a first-time citizen. The shared journal
+    // can already contain another citizen's receipts in that case.
+    if (latest && typeof latest === 'object' && !Array.isArray(latest)
+        && !Object.hasOwn(latest, 'won')) return { ...latest, won: 0 };
+    return latest;
+  }
   function save(data = state) {
+    if (data === state) pending = true;
+    // Another tab may pay while a ride is loading. Saving a discovery
+    // must not cancel its fare, even before the storage event arrives.
+    if (!walletHolder()) return false;
+    const latest = readWallet();
+    if (latest) {
+      if (!Number.isFinite(latest.won)) return false;
+      data = reconcile(data, latest);
+      if (!(data.won >= 0)) return false;
+    } else if (saved.won) return false;
     const ok = svJ(SKEY, data);
-    if (ok !== false) savedWon = data.won;
+    if (ok !== false) accept(data);
     return ok;
+  }
+  function onWalletChange(event) {
+    if (event.key !== SKEY || pending || state.won !== saved.won || !walletHolder()) return;
+    const latest = readWallet();
+    if (!Number.isFinite(latest?.won)) return;
+    restore(latest);
+    try { upHud(true); } catch (e) { console.warn('[quests] wallet HUD', e); }
   }
   function addWon(w, options) {
     // A different tab can spend money or change bodies during a ride.
@@ -93,9 +160,10 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     if (w < 0 || refund) {
       const holder = walletHolder();
       if (!holder || refund && holder !== refund) return false;
-      const latest = ldJ(SKEY);
-      if (refund && !Number.isFinite(latest?.won)) return false;
-      if (Number.isFinite(latest?.won) && (refund || latest.won !== savedWon)) restore(latest);
+      const latest = readWallet(true);
+      if (pending) return false;
+      if (Number.isFinite(latest?.won) && (refund || latest.won !== saved.won)) restore(latest);
+      else if (refund && !Number.isFinite(latest?.won)) return false;
     }
     const old = state.won, next = old + w;
     if (!(next >= 0)) return false;
@@ -103,7 +171,6 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
       // Issue a receipt only once the charge is stored. A late HUD error
       // cannot reverse a payment or a refund that has reached storage.
       if (save({ ...state, won: next }) === false) return false;
-      state.won = next;
       try { upHud(true); } catch (e) { console.warn('[quests] wallet HUD', e); }
     } else {
       state.won = next; save(); upHud(true);
@@ -120,6 +187,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     restore(obj(ldJ(SKEY)));
     try { upHud(true); } catch {}
   }
+  addEventListener('storage', onWalletChange);
   addEventListener('koop:body-save', beforeBody);
   addEventListener('koop:body', afterBody);
 
@@ -392,13 +460,14 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
       return activate({ kind, phase: QI[18], title: QTI.taxi, fromName: a.name, toName: b.name, targetName: a.name, x: a.x, z: a.z, toX: b.x, toZ: b.z, fare: taxiMeter(window.__game, a.x, a.z, Mh(b.x - a.x, b.z - a.z)) }, fmt(QT.taxiStart, { from: a.name, to: b.name }));
     }
     if (kind === QI[14]) {
+      const offer = state.returnTrip;
       let home, originRows;
       if (back) {
         // Revalidate a saved request against current shops, never navigate
         // to a stale sign or two shops with the same name on different blocks.
         const file = manifest.chunks?.[Mf(back.x / 500) + ',' + Mf(back.z / 500)]?.sFile;
         originRows = file && file === back.file ? await loadShops(file) : [];
-        if (token !== request) return;
+        if (token !== request || !checkReturn(back)) return;
         if (!originRows) return onToast?.('가게 정보를 불러오지 못했어요. 다시 시도해 주세요.');
         const s = originRows.find(a => a?.[0] === back.x && a[1] === back.z && a[4] === back.shop && a[3] !== 6);
         if (!s) {
@@ -467,7 +536,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
       const trip = from && db && destTile?.sFile && (!state.lastMeal || state.lastMeal === shopKey(from) ||
         (Mr(from.x * 10) + Mr(from.z * 10) + from.shop.length + (state.jobsDone.delivery || 0)) % 3 === 0)
         ? { ...from, atX: dst.x, atZ: dst.z } : null;
-      return activate({ kind, trip, back: !!back, phase: QI[18], title: QTI.delivery, shopName: shop.name, toName: dst.name, targetName: shop.name, entrance: shop.entrance, toEntrance: dst.entrance, x: shop.x, z: shop.z, toX: dst.x, toZ: dst.z, fare: 4200 + Mr(Mh(dst.x - shop.x, dst.z - shop.z) * .011) * 100 }, fmt(QT.delStart, { shop: shop.name, to: dst.name }));
+      return activate({ kind, trip, offer, back: !!back, phase: QI[18], title: QTI.delivery, shopName: shop.name, toName: dst.name, targetName: shop.name, entrance: shop.entrance, toEntrance: dst.entrance, x: shop.x, z: shop.z, toX: dst.x, toZ: dst.z, fare: 4200 + Mr(Mh(dst.x - shop.x, dst.z - shop.z) * .011) * 100 }, fmt(QT.delStart, { shop: shop.name, to: dst.name }));
     }
     return actM;
   }
@@ -540,6 +609,14 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     if (window.__game?.map?.flyingTo?.(m)) return upHud();
     if (m.kind === QI[15] || m.kind === QI[14]) {
       const isT = m.kind === QI[15];
+      if (m.back && m.offer !== state.returnTrip) {
+        // A different tab took or replaced this request. Retire only
+        // this route, without marking a different shop as a regular.
+        actM = null; upMark(); upHud(true);
+        if (open) renderModal();
+        onToast?.('가게에서 부탁을 거뒀어요. 다른 주문을 받을 수 있어요.');
+        return;
+      }
       if (m.phase === QI[18] && d <= (isT ? 26 : 24)) {
         m.phase = QI[19]; m.targetName = m.toName; m.x = m.toX; m.z = m.toZ; upMark();
         m.closest = Mh(m.x - P.x, m.z - P.z);
@@ -558,9 +635,10 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         m.closest = left; m.px = P.x; m.pz = P.z; m.skipStep = false;
         if (d > 26) { upHud(); return; }
         const xp = isT ? 200 + (st.mode === QI[26] ? 80 : 0) : 180 + (m.route > 0 && m.carried >= .8 * m.route ? 60 : 0);
-        const regular = m.back && state.lastMeal === shopKey(state.returnTrip);
-        if (!isT) {
-          if (m.back) state.lastMeal = shopKey(state.returnTrip);
+        const regular = m.back && state.lastMeal === shopKey(m.offer);
+        if (!isT && m.offer !== state.returnTrip) m.trip = null;
+        else if (!isT) {
+          if (m.back) state.lastMeal = shopKey(m.offer);
           if (m.trip) state.returnTrip = m.trip;
           else delete state.returnTrip;
         }
@@ -1094,6 +1172,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     onTeleport: pos => { visitDistrictAt(pos.x, pos.z); upMark(); upHud(true); },
     stats: () => ({ xp: state.xp, won: state.won, visitedDistricts: nK(state.visited), photosTaken: nK(state.photos), gatesVisited: nK(state.gates), jobsDone: { ...state.jobsDone }, activeKind: actM?.kind || null, timeMachineOn: tmOn }),
     dispose: () => {
+      globalThis.removeEventListener?.('storage', onWalletChange);
       globalThis.removeEventListener?.('koop:body-save', beforeBody);
       globalThis.removeEventListener?.('koop:body', afterBody);
       request++; cityTok++; D.body.classList.remove(QI[10]); scene.remove(root); [bcn.g, bcn.mat, gateM.g, gateM.mat].forEach(o => o.dispose()); hudEl.remove(); modalEl.remove(); },

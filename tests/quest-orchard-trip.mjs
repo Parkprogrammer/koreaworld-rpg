@@ -203,4 +203,31 @@ switchTo('b');
 assert.equal(manager.addWon(fare, refund), false, 'a late credit does not belong to the new holder');
 assert.equal(ls.getItem(key), someoneElse);
 manager.dispose();
+
+// A second tab can earn XP while the cable loads. Writing that discovery
+// or flushing the old tab on PC shutdown must not recreate a spent fare.
+const rider = open(), bystander = open();
+const { won: beforeFare, xp: beforeVisit } = rider.state;
+assert.ok(beforeFare >= fare);
+assert.equal(rider.addWon(-fare, { requireSave: true }), true);
+bystander.addXp(150);
+const even = JSON.parse(ls.getItem(key));
+assert.equal(rider.addWon(fare, { refundTo: 'b', requireSave: true }), true);
+const returned = JSON.parse(ls.getItem(key));
+assert.equal(even.won, beforeFare - fare);
+assert.deepEqual([returned.won, returned.xp], [beforeFare, beforeVisit + 150]);
+// A shutdown can dispatch this event in either tab before storage events.
+const checkpoint = new CustomEvent('koop:body-save', { cancelable: true });
+assert.ok(dispatchEvent(checkpoint));
+const settled = JSON.parse(ls.getItem(key));
+assert.deepEqual([settled.won, settled.xp], [beforeFare, beforeVisit + 150]);
+assert.equal(rider.addWon(-fare, { requireSave: true }), true);
+bystander.state.photos.pier = { name: 'Pier', takenAt: 10 };
+bystander.addXp(1, 500);
+assert.ok(dispatchEvent(new CustomEvent('koop:body-save', { cancelable: true })));
+const landed = JSON.parse(ls.getItem(key));
+assert.deepEqual([landed.won, landed.xp], [beforeFare - fare + 500, beforeVisit + 151]);
+assert.equal(landed.photos.pier.name, 'Pier');
+rider.dispose();
+bystander.dispose();
 console.log('Orchard photo trip: range, teleport, beacon, reload, replay and seasonal XP passed');
