@@ -39965,6 +39965,7 @@
   "{name}: 수문이 닫혀 있고 하류에 필요한 물만 흘려보내요": "{name}: the gates are shut, and only the water the river needs is let through",
   "자전거길 도장 보기": "Look at the cycle route stamp",
   "자전거길 인증 도장 찍기": "Stamp the cycle route booklet",
+  "자전거길 인증센터로": "Go to the stamp booth",
   "{name} 도장은 {day}에 찍었어요. {road} {n}/{m}": "You stamped {name} on {day}. {road} {n}/{m}",
   "{name} 도장을 찍었어요. {road}에서 갈 수 있는 곳을 모두 돌았어요": "Stamped {name}. You have been to every place on the {road} that can be reached here",
   "{name} 도장을 찍었어요. {road} {n}/{m}, 모두 {a}/{t}": "Stamped {name}. {road} {n}/{m}, {a}/{t} in all",
