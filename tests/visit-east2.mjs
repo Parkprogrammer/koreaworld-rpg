@@ -62,6 +62,22 @@ for (const [id, ...at] of RUN) {
   const [, lat, lon, , load] = EAST.find(e => e[0] === id), w = await visit(id, load, lat, lon); w.set(...at); w.run(6, 1 / 90); assert.ok(w.mesh(), id + ' is built'); const mb = [...w.shown].reduce((n, o) => n + Object.values(o.geometry.attributes).reduce((a, b) => a + b.array.byteLength, 0), 0) / 1e6;
   assert.ok(w.triangles() <= 20000, `${id} ${w.triangles()} triangles`); assert.ok(mb <= 2, `${id} ${mb} MB`); assert.ok([...w.shown].filter(o => o.visible).length <= 2, id + ' draws'); w.run(30, 1 / 90, .1); assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), id + ' bones');
   if (process.env.SHOW) console.log(id, at.join(' '), w.triangles(), mb.toFixed(2), w.P.crowd?.F.length, w.said);
+  if (id === 'moonbridge') {
+    const { x, z, wx, wz, yaw } = w.P.dock, c = new ChunkCollider(), y = w.P.R.mesh.position.y;
+    c.extra = w.G.streamer.collider.extra;
+    const point = (u, v) => ({ x: (x + wx) / 2 + Math.cos(yaw) * u + Math.sin(yaw) * v,
+      z: (z + wz) / 2 - Math.sin(yaw) * u + Math.cos(yaw) * v, y });
+    const top = (p, h) => assert.ok(Math.abs(c.roofAt(p.x, p.z, y, 10) - h) < .003, 'moonboat landing ' + h);
+    for (const v of [-3.9, 0, 3.9]) top(point(0, v), y + .46);
+    for (const u of [-1.1, 1.1]) for (const v of [-3, 0, 3]) top(point(u, v), y + .7);
+    for (const p of [point(1.45, 0), point(0, 4.5), point(0, -5)]) {
+      assert.equal(c.roofAt(p.x, p.z, y, 10), -Infinity, 'open water and the disembarkation point stay clear');
+      assert.ok(!c.hits(p, .12));
+    }
+    const sign = point(0, -6.5);
+    top(sign, w.K.ground(sign.x, sign.z) + 1.9);
+    assert.ok(c.hits(sign, .15));
+  }
   if (id === 'danoje') {
     const c = new ChunkCollider(), origin = w.P.R.mesh.position;
     c.extra = w.G.streamer.collider.extra;
@@ -379,8 +395,15 @@ async function tripTo(id, ...at) {
   }
   assert.equal(w.won, 1e6 - Moon.PRICE);
   sail(4);
+  // Point the bow back at the jetty. Its last safe position still offers landing.
+  firstBoat.yaw = d.yaw + Math.PI;
+  w.G.camera.rotation.set(0, d.yaw, 0); w.G.camera.updateMatrixWorld();
+  sail(42);
+  assert.ok(firstBoat.bump > 0);
+  assert.ok(Math.hypot(firstBoat.x - d.wx, firstBoat.z - d.wz) > 2.2, 'bow stays outside the pier');
   const dock = w.first(); assert.match(dock.label, /대고 내리기/); dock.run();
   assert.ok(!w.G.st.seat && !w.P.mine && !wet(w.pos.x, w.pos.z));
+  w.G.camera.rotation.set(0, d.yaw + Math.PI, 0); w.G.camera.updateMatrixWorld();
   await w.first().run(); sail(4); dock.run();
   assert.ok(w.P.mine && w.P.mine !== firstBoat && w.P.ride, 'an old landing prompt cannot end the next hire');
   assert.equal(w.won, 1e6 - 2 * Moon.PRICE);

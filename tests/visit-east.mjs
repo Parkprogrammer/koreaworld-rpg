@@ -1,6 +1,7 @@
 // Sights of Gyeongsang and Gangwon (public/visit/east): the real calendar, the moving parts, and where things stand on the real map.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { ChunkCollider } from '../src/streamer.js';
 import { visit, inBuilding, onRoad, wet } from './helpers/east-world.mjs';
 import { EAST } from '../public/visit/east/list.js';
 import { PLACES } from '../public/visit/places.js';
@@ -91,6 +92,14 @@ for (const [id, ...at] of RUN) {
   if (id === 'hourglass') { assert.ok(w.said.some(s => s.includes('반 바퀴')), 'it turns at midnight on the clock'); assert.ok(w.P.programme.row); }
   for (const site of id === 'hahoe' ? [w.P.play, w.P.fire] : [w.P])
     assert.equal(typeof site.act, 'function', id + ' exposes the action handler');
+  if (id === 'drones') {
+    const [x, z] = O(Drone, Drone.STAND), y = w.K.ground(x, z), c = new ChunkCollider();
+    c.extra = w.G.streamer.collider.extra;
+    assert.ok(c.hits({ x, y, z }, .15), 'drone programme board');
+    assert.ok(Math.abs(c.roofAt(x, z, y, 2) - y - 1.7) < .003);
+    assert.ok(!c.hits({ x, y, z: z + .8 }, .3));
+    assert.ok(w.go(x, z + .8).offers().some(o => o.label.includes('드론쇼 시간')));
+  }
   if (id === 'hourglass' || id === 'drones' || (id === 'ganjeolgot' && at[0] === 2027)) {
     // Reuse the loaded site. Pause just before the shutter, hand contact or last spoonful.
     const { P, K, G } = w;

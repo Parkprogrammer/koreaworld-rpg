@@ -33,6 +33,8 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 
 강릉단오제 천막은 `public/visit/east/danoje/index.js`에서 기둥과 지붕을 나눠 등록한다. `node tests/visit-east2.mjs`로 지붕 삼각형과 발 높이를 양쪽 경사에서 비교한다. 아래로 걸어 보고 겨울에 안내판만 남는지 확인한다.
 
+월영교 선착장을 고칠 때는 `public/visit/east/moonbridge/index.js`에서 배의 진입 방향과 말뚝 위치를 맞춘다. `node tests/visit-east2.mjs`로 수면과 발판 높이, 하선 자리, 다음 배의 출항을 확인한다. 광안리 드론쇼 안내판은 `public/visit/east/drones/index.js`와 `node tests/visit-east.mjs`로 확인한다. 앞에 서면 시간표가 보여야 한다.
+
 아래에서 해당하는 한 줄부터 실행한다. 모형을 바꿨다면 모형 표면을 수직으로 쏜 광선과 발 높이도 비교한다.
 
 ## English
@@ -60,6 +62,8 @@ If a visitor gets pushed away from a ticket booth, measure position and foot hei
 If a stamp desk or hanbok rack will not support the player, run `node tests/journey-visit.mjs` to check the side and top of a rotated stand. Match the yaw and top in `public/journey/visit/props.js`. Leave footprint marks and shooting lines clear. On placement and hand contact, pass just that stand's shapes as the fourth argument to `hits`. A second obstacle on the same spot must still prevent a stamp. Check that the old supports disappear on terrain correction and collider replacement. Repeat for expiry and restart in `public/journey/visit/stones.js`.
 
 Register the posts and roof of each Dano tent separately in `public/visit/east/danoje/index.js`. Use `node tests/visit-east2.mjs` to compare foot height with the roof triangles on both slopes. Walk underneath and check that only the sign stays in winter.
+
+At the Woryeonggyo landing, align the boat approach and mooring posts in `public/visit/east/moonbridge/index.js`. Check water and deck heights, the disembarkation point and the next departure with `node tests/visit-east2.mjs`. For the Gwangalli drone show board, check `public/visit/east/drones/index.js` and `node tests/visit-east.mjs`. The schedule must be available in front of the sign.
 
 Start with the closest row. When changing geometry, compare the predicted height with vertical ray hits on the actual model.
 
