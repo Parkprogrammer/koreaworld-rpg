@@ -37,7 +37,7 @@ Search Help for UECO, jump to the entrance and walk towards the glass doors. Exp
 The captures compare the same search in the existing Help menu with the field blurred. Both use Chrome at scale 1 and reduced motion. The game background and external fonts were excluded to isolate the menu. Percentages show changed pixels.
 
 - Before `e150688c932988fd9d9f2f93af34c17b385bc8d1`
-- After `32ecb504633434da896078fd2572845f5ae8e53e`
+- After `1a83fdc139399a47fb11f809a14f3b68578463a1`
 
 ### 한국어
 
