@@ -134,6 +134,80 @@ for(const pts of [
   }
 }
 
+// One and two earthen jars on oblique gables. Exercise the
+// coarsest Float32 spacing in the north and a different bearing.
+for(const [pts,shape,h,count]of [
+  [[308701.728222,-612854.899817,308709.335791,-612840.918527,
+    308703.029931,-612837.487351,308695.422362,-612851.468641],1,5.078,1],
+  [[308628.18388,-612829.049092,308635.7255,-612821.972955,
+    308632.200639,-612818.216222,308624.659019,-612825.292359],1,5.078,2],
+  [[-208324.113056,-560264.85263,-208318.669059,-560247.879023,
+    -208326.165733,-560245.474591,-208331.609731,-560262.448199],2,4.552,2]
+]){
+  const {wall,coll,det}=await build(true,shape,7,pts,2,h);
+  const mid=await build(true,shape,7,pts,2,h,'mid');
+  assert.equal(coll.length,1);
+  assert.deepEqual(wall,mid.wall);
+  assert.ok(!mid.coll&&!mid.det);
+  const {pos,detail,idx,norm}=det;
+  const low=i=>detail[i]===7000&&pos[i*3+1]<1;
+  const jars=detail.reduce((n,_,i)=>n+Number(low(i)),0);
+  assert.equal(jars,count*121);
+  const first=detail.findIndex((_,i)=>low(i));
+  assert.ok(pos[3*first+1]<0&&pos[3*(first+120)+1]>.49);
+  let triangles=0;
+  const at=(a,i)=>new T.Vector3().fromArray(a,3*i);
+  for(let i=0;i<idx.length;i+=3){
+    const p=idx[i],q=idx[i+1],r=idx[i+2];
+    if(!low(p))continue;
+    assert.ok(low(q)&&low(r));
+    const a=at(pos,p),n=at(pos,q).sub(a).cross(at(pos,r).sub(a));
+    for(const v of [p,q,r])assert.ok(n.dot(at(norm,v))>1e-6);
+    triangles++;
+  }
+  assert.equal(triangles,count*230);
+  const tall=(await build(true,shape,7,pts,2,12)).det;
+  assert.ok(!tall.detail.some((v,i)=>v===7000&&tall.pos[3*i+1]<1));
+}
+
+// A mapped home in Sariwon, above the front windows. Send the
+// hanger location separately from the clickable and solid walls.
+{
+  const pts=[-107868.203125,-104582.703125,-107851.5,-104588.1015625,
+    -107850.1015625,-104583.703125,-107866.796875,-104578.3984375];
+  const {coll,det}=await build(true,2,7,pts);
+  const rails=structuredClone(coll).cornRails;
+  assert.equal(coll.length,1);
+  assert.equal(rails?.length,1);
+  const [{x,y,z,nx,nz,width}]=rails;
+  assert.ok(Math.abs(x+107855.11)<.03&&Math.abs(z+104582.11)<.03);
+  assert.ok(Math.abs(Math.hypot(nx,nz)-1)<1e-6&&nz>.92);
+  assert.ok(y>2.3&&y<4&&width>1.6&&width<=2.11);
+  // Frame, shallow fixed light and bent pull. Count one doorway
+  // and check its winding independently of the window shader.
+  let doors=0;
+  const {pos,norm,idx,detail}=det;
+  for(let j=0;j<idx.length;j+=3){
+    const k=idx[j];
+    // The ridge flashing uses the same finish, well above the door.
+    if(detail[k]!==5000||pos[3*k+1]>=y-.56)continue;
+    const along=(pos[3*k]-x)*nz-(pos[3*k+2]-z)*nx;
+    assert.ok(Math.abs(along+3.5)<.71);
+    const a=new T.Vector3().fromArray(pos,k*3);
+    const b=new T.Vector3().fromArray(pos,idx[j+1]*3).sub(a);
+    const c=new T.Vector3().fromArray(pos,idx[j+2]*3).sub(a);
+    assert.ok(b.cross(c).dot(new T.Vector3().fromArray(norm,k*3))>1e-6);
+    doors++;
+  }
+  assert.equal(doors,42);
+  for(const local of [false,true]){
+    for(const [shape,k,h] of [[0,2,5],[3,2,5],[2,6,5],[2,2,9]]){
+      assert(!(await build(local,shape,7,pts,k,h)).coll.cornRails);
+    }
+  }
+  assert(!(await build(false,2,7,pts)).coll.cornRails);
+  assert(!(await build(true,2,7,pts,2,5,'mid')).coll);
+}
 // A long livestock building has a high ventilation band and a
 // single door in each end. It must never acquire office windows.
 const byre=[18,18,69,18,69,27,18,27];

@@ -333,6 +333,10 @@ export function heatFeel(ta, rh) {
 // 비, 눈, 먼지, 안개 속 공기: 대비가 1/e로 줄어드는 거리(m). 가시거리(대비 2%, 코슈미더)는 이 값의 3.9배.
 //   비는 시간당 mm, 눈은 시간당 cm로 어림(약한 비 약 6 km, 큰비 약 1.5 km, 보통 눈 약 1 km, 폭설 약 400 m; 관측 범위에 맞춘 추정), 먼지는 초미세먼지 ㎍/㎥에서 어림
 export const KOSCH = 3.912, PICK_RAIN = 8, PICK_SNOW = 1.5, PICK_PM = 90, FOG_SIGHT = 300;
+export function snowSquall(speed,elapsed){
+  const strength=Math.min(1,Math.max(0,(speed-5)/9));
+  return strength*(.5+.5*Math.sin(.46*elapsed+.9*Math.sin(.79*elapsed)))**2;
+}
 export function airLength(mode, { mm = null, cm = null, pm25 = null, pm10 = null, visM = null, foggy = false } = {}) {
   let v = Infinity; const n = (x, d) => (typeof x === 'number' && x >= 0 ? x : d);
   if (mode === 'rain') v = 9000 / Math.pow(Math.max(.3, n(mm, PICK_RAIN)), .55);
@@ -475,7 +479,8 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   function drawPrecip(dt, x, y, z) {
     const live = autoMode !== null && mode === autoMode || climOn; /* 고른 비, 눈은 가장 세게 */
     if (mode === 'rain') pRain.k = live ? rainK(liveData.precipMm) : 1; else if (mode === 'snow') pSnow.k = live ? snowK(liveData.snowCm) : 1;
-    pRain.amt = wet; pSnow.amt = snow;
+    const under=tracks?.field.sheltered(x,y,z);
+    pRain.amt = under?0:wet; pSnow.amt = under?0:snow;
     if (precip) precip.update(dt, _pf.set(x, y, z), pRain, pSnow, getWindVector(x, y + 15, z, _cw));
     else if (!precipP && (mode === 'rain' || mode === 'snow')) precipP = import(/* @vite-ignore */ new URL('./precip.js', import.meta.url).href).then(m => { if (!gone) precip = m.createPrecip({ THREE, scene, root }); }).catch(e => { console.warn('precip', e); setTimeout(() => { precipP = null; }, 2e4); });
   }
@@ -513,6 +518,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   }
 
   // haze는 마스크와 대기질 UI가 공유한다. 짙은 안개 여부만 렌더링에 별도로 전달한다.
+  let stormClock=0;
   let airNow = false, foggy = false, air = Infinity, lakeFog = null;
   function setWeather(nextMode, silent = false, instant = false, denseFog = false) {
     const idx = WEATHER_MODES.indexOf(nextMode);
@@ -645,6 +651,22 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   }
   if (liveOn) liveTick(null, true);
 
+  let tracks, makeTracks, loadingTracks, retryTracks=0;
+  function footprints(dt,pos){
+    const g=globalThis.__game,cover=Math.max(ground.lying,snowCover);
+    const wetCold=(liveData.tempC??20)<3 && Math.max(ground.wet,wetCover)>.05;
+    if(!pos || (cover<.07 && !wetCold && !tracks?.field.moist) || !g?.streamer?.collider || !g.surfaceAt || g.st.mode==='fly'){
+      tracks?.dispose();tracks=null;return;
+    }
+    if(!makeTracks && !loadingTracks && (retryTracks-=dt)<=0){
+      loadingTracks=import('./snow-tracks.js').then(m=>{if(!gone)makeTracks=m.createSnowTracks;})
+        .catch(e=>{retryTracks=30;console.warn('Snow tracks',e);}).finally(()=>{loadingTracks=null;});
+    }
+    if(makeTracks){
+      tracks??=makeTracks(THREE,scene,g);
+      tracks.update(dt,pos,cover,mode==='snow'?fallK().snow:0);
+    }
+  }
   function update(dt, focusPos, todId = 'noon') {
     if (mode === 'rain' && (autoMode !== null && mode === autoMode && liveData.weatherCode >= 95 || climThunder(climOn, liveData.precipMm)) && !noFlash()) { if ((flashNext -= dt) <= 0) { flashAge = 0; flashNext = 8 + Math.random() * 17; } }
     flashAge += dt; flash = flashAge < .3 ? FLASH.find(f => flashAge < f[0])?.[1] ?? 0 : 0;
@@ -675,7 +697,9 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     { const lv = autoMode !== null && mode === autoMode, t = mode !== 'haze' || foggy ? 0 : lv && dustBad(liveData) ? dustLevel(liveData) : .45; dustO += (t - dustO) * Math.min(1, dt * .5); if (Math.abs(t - dustO) < 1e-3) dustO = t; } /* 먼지 하늘: 실황이면 그 값, 고른 박무는 0.45 */
     if (ground.wet || ground.lying || mode === 'rain' || mode === 'snow') groundStep(ground, dt, { ...fallK(), tempC: known() ? liveData.tempC : null });
     sync(Math.min(1, dt * .8));
+    footprints(dt,focusPos);
     const cx = focusPos ? focusPos.x : 0, cy = focusPos ? focusPos.y : 20, cz = focusPos ? focusPos.z : 0;
+    stormClock+=dt;
     const fog = scene.fog;
     if (fog) {
       // main.upFog가 매 프레임 설정하는 시간대와 고도별 시정에서 먼지로는 3%만 감쇠.
@@ -684,7 +708,9 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
       const vis = autoMode !== null && mode === autoMode ? liveData.visM : null;
       if (Number.isFinite(vis) && vis > 0 && fog.near + vis < fog.far) fog.far = Math.max(fog.near + 150, fog.near + vis);
       // 비, 눈, 먼지, 안개는 눈앞부터 거리만큼 흐려짐: 음수 fog.near가 그 길이(scripts/patches/air-depth.mjs). 하늘색과 이어지게 몇 초에 걸쳐 바뀜
-      const auto = known(), want = airLength(mode, { mm: auto ? liveData.precipMm : null, cm: auto ? liveData.snowCm : null, pm25: auto ? liveData.pm25 : null, pm10: auto ? liveData.pm10 : null, visM: auto ? vis : null, foggy });
+      const auto = known(), stillAir = airLength(mode, { mm: auto ? liveData.precipMm : null, cm: auto ? liveData.snowCm : null, pm25: auto ? liveData.pm25 : null, pm10: auto ? liveData.pm10 : null, visM: auto ? vis : null, foggy });
+      const gust=mode==='snow'&&!tracks?.field.sheltered(cx,cy,cz)?snowSquall(liveData?.windSpeedMs||0,stormClock):0;
+      const want=gust>0?1/(1/stillAir+gust/62):stillAir;
       if (want < Infinity || air < Infinity) {
         const k = airNow ? 1 : 1 - Math.exp(-dt / 4), q = 1 / air + (1 / want - 1 / air) * k;
         air = want === Infinity && q < 1 / 12000 ? Infinity : 1 / q;
@@ -710,6 +736,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
 
   return {
     root, modes: WEATHER_MODES, labels: WEATHER_LABELS,
+    get winter(){return tracks?.field;},
     get mode() { return mode; }, get label() { return WEATHER_LABELS[mode]; }, /* 하늘 말(맑음일 때 구름 양으로, 기상청 하늘상태: 0~5할 맑음, 6~8할 구름많음, 9~10할 흐림). 실황은 cloud_cover, 평년 날씨는 climSkyCloud(추정) */ get skyLabel() { if (mode === 'haze' && foggy) return SKY_LABELS.fog; /* 짙은 안개(실황 코드 45, 48 또는 평년 새벽 안개) */ if (mode !== 'clear') return WEATHER_LABELS[mode]; const c = autoMode !== null && mode === autoMode ? liveData.cloudPct : climOn ? climSkyCloud(Date.now(), climDays(hereLL[0], hereLL[1]), hereLL[0], hereLL[1]) : null; return c >= 85 ? SKY_LABELS.ovc : c > 55 ? SKY_LABELS.mc : WEATHER_LABELS.clear; }, get liveData() { return liveData; }, get liveOn() { return autoMode !== null && mode === autoMode; },
     get wet() { return wet; }, get foggy() { return foggy && mode === 'haze'; }, get snow() { return snow; }, get snowCover() { return snowCover; }, /* 땅에 놓인 눈(0~1), 땅 물기(0~1): 그림용. 내리는 동안 늘고 그치면 줄어듦 */ get lying() { return Math.max(ground.lying, snowCover); }, /* 공기층 높이(m)를 대비가 줄어드는 거리로 나눈 값: 하늘도 지평선부터 같은 색으로 흐려짐(environment.js uAirK), 맑으면 0 */ get air() { return air < Infinity ? (foggy ? 220 : mode === 'haze' ? 1600 : 420) / air : 0; }, get groundWet() { return Math.max(ground.wet, wetCover); }, get snowAge() { return snowAge; }, get frost() { return frost; }, get wetCover() { return wetCover; }, get cloudO() { return cloudO; }, get dust() { return dustO; }, get dustY() { return autoMode !== null && mode === autoMode && yellowDust(liveData) || climOn && mode === 'haze' && climDust(); }, get flash() { return flash; },
     // 체감온도(게임 시각): 게임 시각 기온(tempC)에 실황 체감과 기온의 차를 더함. 실황 체감이 없으면 기온. 폭염 기준(체감 33, 35도)을 보는 곳이 씀
@@ -726,7 +753,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     setOrigin(o) { curOrigin = o || SEOUL_ORIGIN; }, setWeather,
     cycleWeather(silent = false) { return setWeather(WEATHER_MODES[(modeIdx + 1) % WEATHER_MODES.length], silent); },
     getWindVector, syncLiveWeather, liveTick, update,
-    dispose() { retire(); ground.wet = ground.lying = snowCover = wetCover = frost = 0; sync(1, 0, 0); scene.remove(root); gone = true; precip?.dispose(); rbGeo.dispose(); rbMat.dispose(); },
+    dispose() { tracks?.dispose();tracks=null; retire(); ground.wet = ground.lying = snowCover = wetCover = frost = 0; sync(1, 0, 0); scene.remove(root); gone = true; precip?.dispose(); rbGeo.dispose(); rbMat.dispose(); },
   };
 }
 return { WEATHER_MODES, WEATHER_LABELS, DUST_BAD, dustBad, liveMode, normalTempC, liveTempAt, createWeatherSystem };

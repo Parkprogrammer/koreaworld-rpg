@@ -1,3 +1,4 @@
+import { createSharedMeals } from '../public/npc/shared-meal.js';
 // What npc.js decides for a citizen must reach the hands of the realistic people: the right thing in the right hand, once, and put away again.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,6 +16,48 @@ const read = f => readFileSync(new URL(f, import.meta.url)), rigs = JSON.parse(r
 const citizen = o => ({ npc: { age: 40 }, x: 10, z: -4, y: 2, _gy: 2, yaw: 1.1, gaitMode: 0, _size: 1, ...o }), office = { w: .082, body: 0x7d5643 }, seat = { sit: true, st: { seatHeight: .45 } };
 const at = (c, x, z) => ({ x: c.x + Math.cos(c.yaw) * x + Math.sin(c.yaw) * z, z: c.z - Math.sin(c.yaw) * x + Math.cos(c.yaw) * z, y: 4.4 });
 function live(c, seconds = 1, options) { const acts = createActor(), h = createHabits(acts, { seed: 77, ...options }), run = s => { for (let t = 0; t < s; t += .05) { h.step(c, .05); acts.step(.05); } return acts.needs().map(x => `${x.name}.${x.side}`).sort().join(' '); }; return { acts, h, run, first: run(seconds) }; }
+
+// A pair shares the meal clock, never a wrist clock. Keep the existing
+// prop between bites and put it away when the shared event is over.
+{
+  const a=citizen({npc:{uuid:'first'},hs0:81}),b=citizen({npc:{uuid:'second'},x:11,hs0:389});
+  const meals=createSharedMeals(),guests=[a,b];
+  let completed=0;
+  assert.ok(meals.start(a,b,()=>completed++));
+  const hands=guests.map(c=>live(c,0));
+  const grips=[],bites=[0,0],was=[false,false],replay=[];
+  for (let i=0;i<280;i++) {
+    for (const [j,c] of guests.entries()) {
+      c.snack=c.st.sharedMeal.bite(true);
+      c.wt-=.05;
+      const {h,run}=hands[j];
+      run(.05);
+      const grip=h.get('snack');
+      assert.ok(grip);
+      grips[j]??=grip;
+      assert.equal(grip,grips[j]);
+      const up=grip.t>1.46 && grip.t<1.92;
+      if (up && !was[j]) bites[j]++;
+      was[j]=up;
+    }
+    replay.push(guests.map(c=>c.st.sharedMeal.foodTime));
+    assert.equal(a.snack,b.snack);
+    assert.ok(!was.every(Boolean),'friends should not bite in unison');
+    meals.tick(guests,.05,()=>true);
+  }
+  assert.deepEqual(bites,[3,3]);
+  assert.equal(completed,1);
+  assert.ok(meals.start(b,a));
+  for (const expected of replay) {
+    for (const c of guests) { c.snack=c.st.sharedMeal.bite(true); c.wt-=.05; }
+    assert.deepEqual(guests.map(c=>c.st.sharedMeal.foodTime),expected);
+    meals.tick(guests,.05,()=>true);
+  }
+  for (const {run,acts} of hands) {
+    run(.5);
+    assert.ok(!acts.playing('snack'));
+  }
+}
 
 // Ask how the other person is doing without handing them a bag.
 for (const [items, side, one, none] of [
@@ -130,6 +173,26 @@ for (const g of ['phone', 'sleeve', 'breathe', 'watch', 'scratch', 'stretch', 'l
 // 4. an umbrella folds and opens, and someone knocked down lets go of everything
 { const c = umbrella(.2, { coverPhase: .9 }), r = live(c, .5), u = r.acts.needs().find(x => x.name === 'umbrella'); assert.ok(u.fold > .4 && u.fold < 1 && r.acts.playing('umbrella_fold')); c.coverPhase = -.1; r.run(1); assert.ok(r.acts.playing('umbrella') && !r.acts.needs()[0].fold); c.kdT = 4; assert.equal(r.run(1), ''); assert.ok(r.acts.playing('knocked_down')); }
 
+// Let the arm settle, but remove the thing the instant it leaves the
+// hand. The next frame may put it on the ground or give it back.
+{
+  const c = umbrella(.2), a = createActor(), h = createHabits(a);
+  const tick = () => { h.step(c, .05); a.step(.05); return a.needs().map(n => n.name); };
+  for (let i = 0; i < 8; i++) assert.deepEqual(tick(), ['umbrella']);
+  const pole = c.soloCanopy;
+  c.soloCanopy = null;
+  assert.deepEqual(tick(), [], 'the released canopy no longer belongs to the hand');
+  assert.ok(a.active().some(x => x.ending && x.name === 'umbrella'), 'the arm can finish lowering');
+  c.soloCanopy = pole;
+  assert.deepEqual(tick(), ['umbrella'], 'a second shower does not draw two canopies');
+  c.soloCanopy = null;
+  c.strl = true;
+  for (let i = 0; i < 8; i++) assert.deepEqual(tick(), ['stroller']);
+  Object.assign(c, seat);
+  assert.deepEqual(tick(), []);
+  assert.equal(h.parked.filter(([n]) => n === 'stroller').length, 1);
+}
+
 // 5. seated: things stand beside the seat, and a skirt keeps its knees together
 { const r = live(citizen({ ...seat, strl: true, sbg: 1, carry: office, xl: 1 }), 1, { skirt: true }); assert.deepEqual(r.h.parked.map(x => x[0]), ['stroller', 'handbag', 'grocery-bag']); assert.ok(!r.acts.playing('cross_leg')); assert.ok(live(citizen({ ...seat, xl: 1 })).acts.playing('cross_leg')); }
 for (let seed = 1; seed < 400; seed++) assert.notEqual(pickClip(0, citizen(seat), { seed: seed * 7919, slot: seed, skirt: true }), 'sitChin'); assert.equal(pickClip(0, citizen({ ...seat, sph: true }), { seed: 5, skirt: 'short' }), 'sit');
@@ -235,7 +298,11 @@ for (const x of [.33, -.33]) { const c = citizen({}); c.passGrip = { ...at(c, x,
   const later = [], levels = { rigs: [rig], walks: { used: 0, has: () => false } }, far = createFarThings({ THREE: lent, bank, props, held: { later: (g, m) => later.push([g, [...m]]) }, levels }), body = { info: { rig: 0, scale: 1 }, size: 1, seen: true, distance: 60, position: spot, yaw: .4, phase: .3 };
   const c = umbrella(.2, { carry: office, gaitMode: 1 });
   c.soloCanopy.y = c.y + 1.68 + .39;
-  const r = live(c), show = () => { later.length = 0; far.begin(.1); return far.show(body, 'plain', r.acts.active(), r.acts.needs(), r.h.parked); }; let clip; for (let i = 0; i < 6; i++) clip = show();
+  const r = live(c), show = () => { later.length = 0; far.begin(.1); return far.show(body, 'plain', r.acts.active(), r.acts.needs(), r.h.parked); }; let clip = show();
+  assert.ok(!far.drew && later.length === 1, 'first bake only has room for the umbrella');
+  assert.deepEqual(far.missing, ['handbag']);
+  for (let i = 1; i < 6; i++) clip = show();
+  assert.deepEqual(far.missing, []);
   assert.equal(clip, 'plain+umbrella.L'); assert.ok(far.drew && later.length === 2, 'umbrella and bag are drawn'); for (const [g, m] of later) { assert.ok(g.index.count / 3 < 700); assert.ok(Math.hypot(m[12] - spot.x, m[14] - spot.z) < .7 && m[13] - spot.y > .4 && m[13] - spot.y < 1.5, `in a hand: ${m.slice(12)}`); }
   assert.equal(far.show(body, 'stand', [{ name: 'knocked_down', side: 'R' }], [], []), 'stand+knocked_down.R', 'lies on the ground from afar too');
   body.distance = 200; show(); assert.equal(later.length, 1, 'only the umbrella from 200 m');
@@ -277,12 +344,51 @@ for (const x of [.33, -.33]) { const c = citizen({}); c.passGrip = { ...at(c, x,
 }
 
 // 9. dogs: feet on the ground and not sliding, near the owner, sitting down when the owner stays
-const { openDogs, createGait, createWalker, dogOf, KINDS } = await import('../public/people/dogs.js'), dogs = read('../public/avatar-assets/dogs.bin'), pack = openDogs(dogs.buffer.slice(dogs.byteOffset, dogs.byteOffset + dogs.byteLength));
+const { createDogs, openDogs, createGait, createWalker, dogOf, KINDS } = await import('../public/people/dogs.js'), dogs = read('../public/avatar-assets/dogs.bin'), pack = openDogs(dogs.buffer.slice(dogs.byteOffset, dogs.byteOffset + dogs.byteLength));
 assert.deepEqual(Object.keys(pack.breeds).sort(), Object.keys(KINDS).sort()); assert.equal(Object.values(KINDS).reduce((n, k) => n + k.share, 0), 100); assert.equal(new Set(Array.from({ length: 300 }, (_, i) => dogOf(i * 2654435761 >>> 0).kind)).size, 5);
 for (const [name, b] of Object.entries(pack.breeds)) {
   const g = createGait(b), paw = k => { const i = [8, 11, 14, 17][k], j = ['pFL', 'pFR', 'pHL', 'pHR'][k]; return g.point(i, [b.J[j][0], 0, (k < 2 ? b.L / 2 : -b.L / 2 - b.H * .085) + b.H * .01]); };
   for (const v of [.5, 1.2, 2]) { const S = g.stride(v), last = []; let down = 0, slid = 0; for (let s = 0; s <= 200; s++) { g.pose({ phase: s / 200 % 1, v, go: 1 }); for (let k = 0; k < 4; k++) { const p = paw(k); assert.ok(p.every(Number.isFinite) && p[1] > -.012 * b.H / .25, `${name} paw ${k} under the ground: ${p[1]}`); const q = last[k]; if (q && p[1] < .002 && q[1] < .002) { down++; if (Math.abs(p[2] - q[2] + S / 200) > S / 1000) slid++; } last[k] = p; } } assert.ok(down > 330, `${name} hardly touches the ground: ${down}`); assert.ok(slid <= down * .06, `${name} slides on the ground ${slid} of ${down} times at ${v} m/s`); }
   const w = createWalker(g, .4), a = citizen({ gaitMode: 1, gaitSpeed: 1.2 }); for (let t = 0; t < 40; t += 1 / 30) { a.yaw = Math.sin(t * .3); a.x += Math.sin(a.yaw) * .04; a.z += Math.cos(a.yaw) * .04; w.step(1 / 30, a, .1); if (t > 2) assert.ok(Math.hypot(w.x - a.x, w.z - a.z) < 1.9, `${name} is off the leash`); } a.gaitMode = 0; for (let t = 0; t < 14; t += 1 / 30) w.step(1 / 30, a, .1); assert.ok(w.sit > .95 && w.v < .05, `${name} does not sit`);
+}
+// Draw two dogs, then just the second. Its pose stays in the second
+// texture row even when its fur shells move to the first draw slots.
+{
+  const layer = createDogs({ THREE, group: new THREE.Group(), camera: new THREE.PerspectiveCamera(),
+    url: 'dogs.bin', renderer: { isWebGLRenderer: true } });
+  const fetch = globalThis.fetch, walkers = Array.from({ length: 7 }, () => citizen({}));
+  function frame(ids) {
+    layer.begin();
+    for (const id of ids) layer.walk(id, walkers[id], 100, 1 / 30);
+    layer.end();
+  }
+  try {
+    globalThis.fetch = async () => new Response(dogs);
+    frame([0]);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(layer.ready);
+    frame([0, 1]);
+    const [dog] = layer.meshes, shader = { uniforms: {}, vertexShader: '', fragmentShader: '' };
+    dog.material.onBeforeCompile(shader);
+    const t = shader.uniforms.uJoints.value, width = t.image.width * 4;
+    t.onUpdate(); t.clearUpdateRanges();
+    frame([1]); frame([1]);
+    const row = dog.instanceColor.getX(0);
+    assert.equal(row, 1);
+    assert.deepEqual(t.updateRanges, [{ start: row * width, count: width }]);
+    for (const a of [dog.instanceMatrix, dog.instanceColor]) {
+      assert.deepEqual(a.updateRanges, [{ start: 0, count: dog.count * a.itemSize }]);
+    }
+    frame([1, 0]);
+    assert.deepEqual(t.updateRanges.map(r => r.start), [width, 0], 'reused row and pending row');
+    frame(walkers.keys());
+    assert.deepEqual(t.updateRanges, [], 'one full upload for seven rows');
+    frame([]);
+    assert.equal(layer.meshes.length, 0);
+  } finally {
+    globalThis.fetch = fetch;
+    layer.dispose();
+  }
 }
 // A greeting owns the arm until the wave has finished. No second swing
 // when the animation starts easing out before the greeting timer expires.
@@ -352,12 +458,19 @@ for (const bag of [0, 1]) {
   const { createNearAvatars } = await import('../public/people/street.js');
   hooks.deregister();
   const body = { position: new THREE.Vector3(), ready: true, leg: .8, row: -1, distance: 55, seen: true };
-  let active, held;
+  let active, held, inRange = true;
+  const far = { drew: true, show(b, clip, on, needs) { active = on; held = needs.map(n => n.name); return clip; } };
   (await import(stageURL)).set({
     THREE, bank, levels: { seats: [0], add: () => body, fade() {}, remove() {} },
     room() {}, dogs: { begin() {}, end() {} },
-    far: { drew: true, show(b, clip, on, needs) { active = on; held = needs.map(n => n.name); return clip; } },
-    finish() { if (body.visible) body.onFar(); },
+    far,
+    held: { owner: () => ({ show(needs) { held = needs.map(n=>n.name); }, dispose() {} }) },
+    finish() {
+      if (body.visible && inRange) {
+        if (body.row < 0) body.onFar();
+        else body.onPose(bodies[0].bones);
+      }
+    },
   });
   const street = createNearAvatars({ THREE, scene: new THREE.Scene() });
   await street.ready;
@@ -370,8 +483,53 @@ for (const bag of [0, 1]) {
     assert.equal(c._held, DRAWN.umbrella);
     assert.ok(Math.abs(body.position.x - c.x) < .08);
   }
+  // Dropping a prop outside both the picture and the shadow range can
+  // change the grip on a frame when no pose callback runs. On the way
+  // back in, even a skipped animation tick must use the updated hands.
+  const canopy = c.soloCanopy;
+  body.seen = false;
+  inRange = false;
+  c.soloCanopy = null;
+  for (let i = 0; i < 4 && (c._held & DRAWN.umbrella); i++) frame();
+  assert.equal(c._held & DRAWN.umbrella, 0);
+  inRange = true;
+  frame();
+  assert.ok(!held.includes('umbrella'), 'do not replay a grip released out of view');
+  assert.ok(held.includes('handbag'));
+  body.seen = true;
+  c.soloCanopy = canopy;
+  frame();
+  frame();
+  assert.ok(held.includes('umbrella'));
+  // A retained body can meet the same citizen again on a short tick.
+  for (let i = 0; i < 2; i++) {
+    street.step(.05, []);
+    street.finish();
+    assert.equal(c._av, 0);
+    c.soloCanopy = null;
+    frame();
+    assert.ok(!held.includes('umbrella'), 'a retained body does not bring back an old canopy');
+    c.soloCanopy = canopy;
+    frame();
+    frame();
+    assert.ok(held.includes('umbrella'));
+  }
+  far.drew = false; far.missing = ['handbag']; frame();
+  assert.equal(c._held, DRAWN.umbrella, 'do not draw the same canopy twice');
+  far.missing = ['umbrella']; frame();
+  assert.equal(c._held, 0, 'use the fallback for the missing canopy');
+  far.drew = true;
+  // The first frame with a full skeleton must already own the prop.
+  Object.assign(body, { row: 0, info: { bones: bodies[0].list }, bodyY: bodies[0].bodyY });
+  frame();
+  assert.ok(held.includes('umbrella'));
+  assert.equal(c._held, DRAWN.umbrella);
+  body.row = -1;
   c.carry = c.soloCanopy = null;
   body.distance = 8;
+  frame();
+  assert.ok(!held.includes('umbrella'), 'no canopy on a lowering arm in the far batch');
+  assert.equal(c._held & DRAWN.umbrella, 0);
   for (let i = 0; i < 20; i++) frame();
   assert.deepEqual(held, []);
   c._bt = 'hello';

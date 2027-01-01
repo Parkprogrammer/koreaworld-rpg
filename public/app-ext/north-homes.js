@@ -755,6 +755,63 @@ function collector(detail,quad,at,ax,az,u,run,top,pitch,f,g,heater){
 const bark=linear([.392,.315,.24]),split=linear([.751,.599,.433]);
 const seasoned=linear([.56,.459,.363]),deep=linear([.251,.202,.166]);
 
+// Earthen storage jars at the gable end. Round the centre first so
+// the small mouths keep their shape even near the far northern edge.
+// Share each level of the curve between the sides and the raised rims.
+const ochre=linear([.53,.336,.249]),ironGlaze=linear([.345,.313,.29]);
+const riceStraw=linear([.737,.605,.413]);
+function jars(detail,side,height,len,seed,f,g){
+  const x=len*(.32+g*.36);
+  const locate=(u,d)=>{
+    const [a,,b]=side(u,0,d);
+    const left=height(a-.152,b-.139),right=height(a+.152,b+.139);
+    const near=height(a+.149,b-.149),far=height(a-.149,b+.149);
+    const top=max(left,right,near,far),low=min(left,right,near,far);
+    return [a,b,low,top-low];
+  };
+  // Clear the raised plinth and timber strips at coarse map precision.
+  const one=locate(x,.305),two=locate(x+.493,.272);
+  if(one[3]>.09)return;
+  const pair=(seed&1)===0&&two[3]<=.09&&abs(one[2]-two[2])<=.106;
+  const [wx,,wz]=side(x,0);
+  function turn([a,b,y],w,h,clay,cover){
+    const shade=tint(clay,.88+f*.35),lip=tint(clay,.445);
+    const lid=cover?riceStraw:tint(ironGlaze,1.083);
+    let last;
+    function ring(t,r,ny,colour){
+      const first=detail.p.length/3,radial=Math.sqrt(1-ny*ny);
+      for(let i=0;i<10;i++){
+        const theta=i*PI/5,dx=cos(theta),dz=sin(theta);
+        const shadow=1+min(0,((one[0]-wx)*dx+(one[1]-wz)*dz)*1.42);
+        const streak=cover&&t>.91?(i%2?1.095:.772):(i%3?1.046:.886);
+        detail.v(fround(a+w*r*dx),fround(y+t*h),fround(b+w*r*dz),
+          dx*radial,ny,dz*radial,tint(colour,shadow*streak),7000);
+      }
+      if(last!=null)for(let i=0;i<10;i++){
+        const j=(i+1)%10;
+        detail.q(last+i,first+i,first+j,last+j);
+      }
+      last=first;
+    }
+    ring(-.084,.589,-.433,lip);
+    ring(.101,.655,-.34,tint(shade,.531));
+    ring(.319,.919,-.21,shade);
+    ring(.521,1,.018,tint(shade,1.395));
+    ring(.556,1,.041,tint(shade,.437));
+    ring(.592,.997,.096,tint(shade,1.454));
+    ring(.734,.906,.414,tint(shade,1.429));
+    ring(.862,.712,.471,tint(clay,.784));
+    ring(.897,.635,.041,lip);
+    ring(.918,cover?.886:.788,.084,tint(lid,.598));
+    ring(.963,cover?.832:.799,.212,lid);
+    ring(.992,cover?.738:.691,.917,tint(lid,1.442));
+    const centre=detail.v(a,y+h*1.02,b,0,1,0,tint(lid,1.176),7000);
+    for(let j=0;j<10;j++)detail.t(last+j,centre,last+(j+1)%10);
+  }
+  turn(one,.198,.503+f*.034,seed&4?ochre:ironGlaze,!!(seed&8));
+  if(pair)turn(two,.164,.403+g*.042,seed&4?ironGlaze:ochre,!(seed&8));
+}
+
 function firewood(detail,side,quad,tx,tz,nx,nz,height,len,plain,seed,tiled,feet){
   const toss=()=>{
     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
@@ -870,6 +927,54 @@ function porch(detail,quad,side,face,s,y,H,w,eave,run,tx,tz,nx,nz,wash,tile,pain
   const a=s-w+.091,b=a+.047+gap,dark=tint(brass,.467);
   const grip=(x,h,c)=>detail.v(...side(x,y+h,leaf+gap+.014),nx,0,nz,c,5000);
   detail.q(grip(a,.804,dark),grip(b,.804,brass),grip(b,1.081,lime),grip(a,1.081,brass));
+}
+
+const cobalt=linear([.168,.265,.497]);
+// A painted sash above boards, sometimes with a narrow fixed light.
+// Use shared edges and vary the colour across the inset panels
+// at the coarse Float32 spacing near the far northern edge.
+function farmDoor(detail,face,side,quad,s,y,H,w,tx,tz,nx,nz,seed){
+  const paint=[indigo,reed,cobalt][seed%3],jamb=tint(paint,.58);
+  const wood=tint(paint,1.31),blue=linear([.263,.338,.366]);
+  const far=abs(side(s,y)[2])>524284,gap=far?.093:.059;
+  const d=.067+gap;
+  const panel=(l,r,b,t,z,c)=>face(detail,s+l,s+r,y+b,y+t,z,c,5000);
+  const edge=w-.095,split=seed&1?w*.26:0;
+  panel(-w,w,-.069,H,d,jamb);
+  for(const sign of [-1,1]){
+    const p=side(s+sign*w,y-.069),q=side(s+sign*w,y+H);
+    quad(detail,[p,q,side(s+sign*w,y+H,d),side(s+sign*w,y-.069,d)],
+      tx*sign,0,tz*sign,tint(jamb,.73),5000);
+  }
+  const lintel=(h,z)=>side(s+h,y+H,z);
+  quad(detail,[lintel(-w,0),lintel(-w,d),lintel(w,d),lintel(w,0)],0,1,0,wood,5000);
+  const front=d+gap;
+  const pin=(x,h,c)=>detail.v(...side(s+x,y+h,front+gap),nx,0,nz,c,5000);
+  const light=tint(paint,1.61);
+  // Brush highlights on the rails and a thin line of reflected sky.
+  function wash(a,b,h,t,low,high){
+    detail.q(pin(a,h,low),pin(b,h,low),pin(b,t,high),pin(a,t,high));
+  }
+  for(const [l,r]of [[-edge,split-.046],[split+.046,edge]]){
+    const a=l+.057,b=r-.057;
+    panel(l,r,.042,H-.088,front,paint);
+    wash(a,b,.145,H*.463,wood,jamb);
+    panel(a,b,.089,.145,front+gap,light);
+    const glass=l<0?blue:tint(blue,1.26);
+    wash(a,b,H*.537,H*.67,tint(glass,.61),glass);
+    wash(a,b,H*.67+.062,H-.247,tint(glass,1.54),glass);
+    panel(a,b,H*.67,H*.67+.062,front+gap,jamb);
+    panel(a,b,H-.247,H-.181,front+gap,wood);
+  }
+  // Offset the pull from the stile with two small bent ends.
+  const p=split-.114;
+  const end=(t,h,z,c)=>detail.v(...side(s+p+t,y+h,front+z),nx,0,nz,c,5000);
+  const pair=(h,z,c)=>[end(-gap*.61,h,z,c),end(gap*.61,h,z,brass)];
+  let last=pair(.77,gap*.107,coal);
+  for(const [h,z,c]of [[.824,gap*1.52,strap],[.971,gap*1.52,brass],[1.03,gap*.107,lime]]){
+    const next=pair(h,z,c);
+    detail.q(last[0],last[1],next[1],next[0]);last=next;
+  }
 }
 
 function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, quad, earcut,
@@ -1201,6 +1306,14 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
       u*(f<.5?1:-1)>0 && (seed>>>17)%127>=17 && (seed>>>19)%100 < (tiled?10:5)){
       firewood(detail,side,quad,tx,tz,nx,nz,height,len,plain,seed,tiled,feet);
     }
+    // Keep to a side wall below the eaves. Use different homes
+    // from the wood piles, low porch hoods and flue fittings.
+    if(k===2&&rect&&shape&&!barrel&&!front&&i!==entrance&&!porchRoof&&!counter&&!gate&&
+      rows===1&&h>=3.5&&h<=5.5&&half>3.95&&half<9.84&&len>4.421&&len<9.71&&
+      u*(f<.5?1:-1)>0&&(seed>>>17)%127>=17&&(seed>>>19)%100>=26&&(seed>>>19)%100<28&&
+      (abs(cx+108000)>=18000||abs(cz+162000)>=18000)){
+      jars(detail,side,height,len,seed,f,g);
+    }
     const stairs=(k===1 || longBlock) && rows>=3 && front && len>9;
     const stride=stairs ? max(1,round(bays/6)) : 0, slot=len/bays;
     const core=j=>{
@@ -1214,9 +1327,34 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
       const [px,,pz]=side(s,0), y=height(px,pz)+.13, w=min(slot*.43,industrial ? 1.8 : .67);
       const H=min(industrial ? 3.5 : 2.19,eave-y-.16);
       if (H>1.7) {
-        if(home)face(detail,s-slot*.33,s+slot*.33,skirt,porchRoof?eave-.13:min(eave-.13,max(y+H+.27,feet+.87*floorH)),.067,tiled?timber:wc);
+        let paintedDoor=false;
+        // A few single-storey homes have maize tied along one opening
+        // beside the entrance in autumn. Send only the anchor. The same
+        // plain wall, windows and collision outline serve all seasons.
+        if(k===2&&rect&&shape&&!counter&&!gate&&!porchRoof&&front&&south&&
+          rows===1&&h>=3.5&&h<=5.5&&bays>=3&&half>3.95&&half<9.84&&
+          run>=2.04&&run<=5.08&&rise>.5&&eave-high>2.67&&
+          (abs(cx+108000)>=18000||abs(cz+162000)>=18000)&&
+          (seed>>>19)%100>=28&&(seed>>>19)%100<39){
+          // Hang more strings along the photographed coast.
+          const coast=cx>84000&&cx<153000&&cz< -252000&&cz> -325000;
+          if(coast||(seed>>>19)%100<33){
+            paintedDoor=true;
+            const bay=entranceBay>0?entranceBay-1:1;
+            const [x,,z]=side((bay+.5)*slot,0);
+            (coll.cornRails ||= []).push({x,z,y:eave-.365,nx,nz,width:min(2.11,slot*.78),seed});
+          }
+        }
+        if(paintedDoor){
+          // Keep the plaster infill between the existing uprights and
+          // leave both the sill and the dark fascia uninterrupted.
+          const rim=tiled?slot*.5-.074:slot*.33;
+          face(detail,s-rim,s+rim,skirt+(tiled?.076:0),eave-.31,.067,tone,7000);
+        }else if(home)face(detail,s-slot*.33,s+slot*.33,skirt,porchRoof?eave-.13:min(eave-.13,max(y+H+.27,feet+.87*floorH)),.067,tiled?timber:wc);
         if(porchRoof){
           porch(detail,quad,side,face,s,y,H,w,eave,run,tx,tz,nx,nz,wc,rc,porchTrim);
+        }else if(paintedDoor){
+          farmDoor(detail,face,side,quad,s,y,H,w,tx,tz,nx,nz,seed);
         }else{
           face(detail,s-w,s+w,y-.09,y+H,.085,coal);
           face(detail,s-w+.09,s+w-.09,y+.015,y+H-.12,.10,gate?timber:paint);
