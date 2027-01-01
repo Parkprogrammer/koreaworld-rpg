@@ -118,6 +118,11 @@ Help a neighbour move. A ladder truck brings boxes down from the window while yo
 
 First version: ten items, one lorry, a move inside one district. Builds on `public/interact/hands.js`, `public/interact/loose.js` and `public/home`.
 
+### 서울 이웃 협동조합 / Seoul neighbourhood co-op
+
+- [x] 도시 도장 → 여행 수집 기록 → 조합 수첩. 여덟 구에서 공방과 장터 등 일곱 일감을 골라 이웃의 배달 부탁을 엽니다. 이사 도전은 선택입니다. 기존 놀이의 이삿날과 저장 기록을 공유하지 않습니다.
+- [x] In Travel collections, finish a local job to open the sender's district mail. Eight routes with three handovers each. The optional six-stage challenge has separate saves from Moving day in Local activities.
+
 ### 하나씩 늘어나는 합주 / A band that gathers
 
 혼자 치는 기타 소리에서 시작합니다. 동네를 돌며 악기를 다루는 시민을 찾아 데려오면 한 명마다 소리가 한 겹씩 쌓입니다. 드럼 치는 사람은 야근 중이고, 해금 켜는 어르신은 낮에만 나옵니다. 저녁에 모두 모이면 지나가던 사람들이 멈춰 섭니다.

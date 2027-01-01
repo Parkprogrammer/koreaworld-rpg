@@ -867,6 +867,15 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             for (const c of cd.railCards?.(P.x, P.z) || []) addCard(c.got, c.title, c.desc, c.go ? [['🚄 다음 역으로', () => { toggle(false); c.go(); }]] : []);
           }
           if (show('travel')) {
+            addCard(false, english() ? 'Seoul neighbourhood co-op' : '서울 이웃 협동조합',
+              english() ? 'Try seven local jobs and carry parcels across eight districts.' : '일감 일곱 가지를 골라 서울 여덟 구에 꾸러미를 전하세요.',
+              [guide(english() ? 'Open co-op journal' : '조합 수첩 열기', async () => {
+                const { openMoving } = await import(new URL('../journey/moving-day/index.js', import.meta.url).href);
+                return options => openMoving({
+                  ...options, english: english(), districts: dists,
+                  current: () => Dist.detectSeoulDistrictStrict(O.lat - P.z / O.kz, O.lon + P.x / O.kx)?.code
+                });
+              }, '조합 수첩을 다시 열어 주세요.')]);
             // 엽서 앨범: 지방 사진 명소 구도와 저장한 엽서
             if (cd.albumCard) {
               const v = cd.albumCard(P.x, P.z);
