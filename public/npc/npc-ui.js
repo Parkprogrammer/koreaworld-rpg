@@ -1,5 +1,5 @@
 import { describe, interest } from './neighbor-voice.js';
-import { bondStatus, conversationMood, seoulDay, sharedOrder, orderStop } from './bond-greeting.js';
+import { bondStatus, needsSpace, conversationMood, seoulDay, sharedOrder, orderStop } from './bond-greeting.js';
 import { greetingWitness, sawGreeting, privateStory, playerMeeting, greetingGain } from './citizen-memory.js';
 import { promiseState } from './citizen-promise.js';
 import { clearForChat, canStop, canPauseForChat, sameLevel, introductionTie, seeGuest } from './citizen-ties.js';
@@ -57,11 +57,6 @@ export function rememberGreeting({ pAff, getMem, addMem, saveMem, toLL, st, soci
   rememberTalk(pAff, social?.journal.forCitizen(peer), findAg?.(peer.uuid),
     {id:peer.uuid, at, place:S.curGu, deferCheer:true});
   saveMem(peer);
-}
-
-function needsSpace(bond, at) {
-  const status = bondStatus(bond, at);
-  return status === 'hurt' || status === 'cooling';
 }
 
 // Consider known neighbours even when the population renderer changes.
@@ -692,7 +687,7 @@ export function create(X) {
       el(NK[15]).className = NID[7] + (hvr[1] ? 'warn' : 'ok');
       const visit = atMeeting(n) ? waiting : null;
       const onR = S.ride?.n.uuid === n.uuid && !S.ride.m, onS = S.ride?.n.uuid === n.uuid && S.ride.m === 1;
-      rb.style.display = kd || visit || S.room || !onR && S.canBoard && !S.canBoard(findAg(n.uuid)) ? 'none' : '';
+      rb.style.display = kd || visit || S.room || !onR && (space || S.canBoard && !S.canBoard(findAg(n.uuid))) ? 'none' : '';
       const person = journal.recall(n.uuid), route = destinations(n), stop = selectedStop(route,person?.outing);
       cls(rb, 'on', onR); rb.textContent = fmtTpl(onR ? RD.btnOn : RD.btn, [(onR ? S.ride : findAg(n.uuid)?.rd || destFor(n)).l]);
       sb.hidden = !onS && !stop;

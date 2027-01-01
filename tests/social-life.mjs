@@ -258,6 +258,25 @@ for (const missed of [false,true]) {
     assert.equal(bondMenu(after,{...now,at:now.at+day}).resume,false);
   }
 }
+// Laughing at a new joke does not answer the question from the rainy day.
+{
+  const rainy = {...B,raining:true,at:B.at-day};
+  const book = {[B.id]:{bond:{at:rainy.at-day,trust:6,friends:true}}};
+  choose(book,rainy,'listen');
+  const hint = choose(book,rainy,'joke').line;
+  choose(book,{...B,support:true},'askCheer');
+  const upset = choose(reload(book),{...B,stressed:true},'tease').bond;
+  assert.equal(upset.status,'hurt');
+  assert.equal(upset.unfinished,undefined);
+  assert.equal(choose(book,B,'tease').bond.unfinished?.at,rainy.at);
+  const later = reload(book);
+  assert.equal(choose(later,B,'listen').line,hint);
+  const again = choose(later,B,'joke');
+  assert.equal(again.bond.status,'cooling');
+  assert.equal(again.affinity,-.03);
+  assert.equal(again.bond.trust,5);
+}
+
 // Hosting a relay can postpone a friend's question, but must not replace it.
 // Even a friendship decision after the delivery is not an answer.
 for (const result of ['decline','keep','note','apology','accept','later']) {

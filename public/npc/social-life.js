@@ -150,6 +150,11 @@ export function canWaitHere(a) {
       a.wt > 0 || a.grT > 0 || a.talkT > 0 || a.specT > 0 || a.dgT > 0);
 }
 
+function keepQuestion(old, next) {
+  const q = unfinishedRequest(old,next.at);
+  if (q) next.unfinished = {need:q.need,at:q.at,retry:!!q.retry};
+}
+
 function advance(old, at, action) {
   const today = day(old.at) === day(at);
   const b = {at, last:action, revision:(old.revision || 0)+1, trust:score(old.trust),
@@ -161,8 +166,7 @@ function advance(old, at, action) {
   // answers a friend's question. Keep just that question, never a chain.
   if (old.plan || old.ask || action === 'invite' || action === 'pass' ||
       action === 'befriend' || Object.hasOwn(support,action)) {
-    const q = unfinishedRequest(old,at);
-    if (q) b.unfinished = {need:q.need,at:q.at,retry:!!q.retry};
+    keepQuestion(old,b);
   }
   const since = deferred(old);
   if (since && action !== 'befriend') b.laterAt = since;
@@ -210,6 +214,7 @@ export function bondTurn(book, c, event) {
   } else if (action === 'tease') {
     b.teased = true;
     if (old.trust >= 4 && wish(c) === 'joke') {
+      keepQuestion(old,b);
       line = '저를 놀려요? 다음엔 제가 한 수 가르쳐 드리죠!';
     } else {
       line = '저한텐 그게 농담처럼 안 들려요. 그만해 주세요.';

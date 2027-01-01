@@ -918,12 +918,15 @@ try {
   await tapBond('open');
   await tapBond('tease');
   assert.match(await replies.last().innerText(),/그만해 주세요/);
+  const lift = page.locator('#ni-ride');
+  assert.ok(await lift.isHidden(),'a passenger who wants space is not asking for a ride');
   await page.evaluate(() => window.meetFriend());
   await tapBond('open');
   assert.equal(await bondButton('apology').count(),0);
   await page.evaluate(() => window.meet(10));
   await tapBond('open');
   await tapBond('apology');
+  assert.ok(await lift.isVisible(),'after making up, a new ride can be offered');
   await tapBond('listen');
   await tapBond('quiet',null,/할 수 있다고/);
   const clarification = await replies.last().innerText();
