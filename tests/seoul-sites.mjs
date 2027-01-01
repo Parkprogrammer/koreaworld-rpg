@@ -29,7 +29,7 @@ for (const s of sites) {
   // a zone known from pictures of the street: its hoarding is closed but for the gates, as high as seen, and the gates face the street
   if (s.fence) {
     const [cx, cz, cr] = ZONES[s.key]; // a straight piece across a bend of the outline may lie just outside it
-    const walls = rows.filter(r => r.kind === 'hoarding' && Math.hypot(r.x - cx, r.z - cz) < cr + 40), gates = own.filter(r => r.kind === 'gate');
+    const walls = rows.filter(r => r.kind === 'hoarding' && Math.hypot(r.x - cx, r.z - cz) < cr + 25), gates = own.filter(r => r.kind === 'gate');
     const long = walls.reduce((sum, r) => sum + r.points.slice(1).reduce((l, p, i) => l + Math.hypot(p[0] - r.points[i][0], p[1] - r.points[i][1]), 0), 0);
     const round = s.ring.reduce((l, p, i) => l + Math.hypot(p[0] - s.ring.at(i - 1)[0], p[1] - s.ring.at(i - 1)[1]), 0);
     assert(long > .95 * round, `${s.key}: ${Math.round(long)} m of hoarding round ${Math.round(round)} m`);
@@ -57,5 +57,5 @@ for (const s of sites) {
 }
 // each thing belongs to one zone: the circles of two zones keep apart
 const Z = Object.entries(ZONES);
-for (const [i, [a, p]] of Z.entries()) for (const [b, q] of Z.slice(i + 1)) assert(Math.hypot(p[0] - q[0], p[1] - q[1]) > p[2] + q[2] + 80, `${a} ${b}`);
+for (const [i, [a, p]] of Z.entries()) for (const [b, q] of Z.slice(i + 1)) assert(Math.hypot(p[0] - q[0], p[1] - q[1]) > p[2] + q[2] + 50, `${a} ${b}`);
 console.log(`[PASS] ${sites.length} redevelopment zones, ${rows.length} things on them`);

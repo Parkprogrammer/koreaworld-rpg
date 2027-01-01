@@ -9,7 +9,7 @@ import * as near from './theme.js';
 import { ZONES } from './seoul-zones.js';
 
 export const store = createStore('seoulsites', decode);
-const EDGE = 40; // metres: no two zones are nearer than twice as much
+const EDGE = 25; // metres: no two zones are nearer than twice as much
 
 const only = (zone, pick) => (_, x, z, r) => {
   const [a, b, c] = ZONES[zone];
