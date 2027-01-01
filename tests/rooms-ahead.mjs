@@ -137,7 +137,7 @@ for (let t = 0; t < 3; t += .1) { pos.x += .3; R.step(.1, { ...A }, pos, wish); 
 stand(2, A); assert.equal(made.length, 3); { const room = await R.take(wish(B)); assert.equal(room, made[3]); assert.equal(made[2].gone, 1); }
 stand(2, A); hour.h = 12.2; assert.equal(await R.take(wish(A)), made[4], 'a few game minutes later the light is the same');
 stand(2, A); hour.h = 18; assert.equal(await R.take(wish(A)), made[6]); assert.equal(made[5].gone, 1);
-for (const more of [{ real: false }, { low: true }, { board: [['국밥', 9000]] }, { menu: [] }]) { stand(2, A); const n = made.length; assert.equal(await R.take(wish(A, more)), made[n]); assert.equal(made[n - 1].gone, 1, JSON.stringify(more)); }
+for (const more of [{ real: false }, { low: true }, { board: [['국밥', 9000]] }, { menu: [] }, { pick: 0 }]) { stand(2, A); const n = made.length; assert.equal(await R.take(wish(A, more)), made[n]); assert.equal(made[n - 1].gone, 1, JSON.stringify(more)); }
 
 // Off again: kept for a moment, then given back; a new shop to stand at takes its place at once
 stand(2, A); let last = made.at(-1); stand(FORGET - 1, null); assert.equal(last.gone, 0); stand(.3, A); assert.equal(made.at(-1), last, 'back at the door it is still there'); stand(FORGET + 1, null); assert.equal(last.gone, 1); assert.equal(R.held, null);
