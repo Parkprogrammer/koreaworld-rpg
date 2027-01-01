@@ -428,7 +428,7 @@ export function inWide(V, x, y, z, ex, ey, ez) {
   for (let k = 0; k < 20; k += 4) if (V[k] * x + V[k + 1] * y + V[k + 2] * z + V[k + 3] < r) return false;
   return true;
 }
-const WRAP = .029; // sleeve width by tree height
+const WRAP = .019, BOW = [.026, .014]; // sleeve radius, and how far the pine's trunk bows aside at chest height, both by tree height
 const F = 18; // floats per stored plant: matrix, tint, type
 // Is the plant after i, which is left out further off, the next piece of the same hedge or bed? Then this one is drawn twice as long and stands for
 // both. Without that a hedge fell apart into a row of single dark boxes 24 m away.
@@ -541,7 +541,7 @@ export function createParkPlanting({ THREE }, scene, signal, verges) {
     const f = new Float32Array(o.fol.length * F), pack1 = (L, st) => { const b = new Float32Array(L.length * st); L.forEach((p, i) => { E.set(p[4], p[3], p[9] || 0); Q.setFromEuler(E); if (p[10]) Q.multiply(new THREE.Quaternion().setFromAxisAngle(V.set(1, 0, 0), -p[10])); M.compose(V.set(p[0], p[1], p[2]), Q, S.set(p[5], p[6], p[7])).toArray(b, i * st); b.set(p[8], i * st + 16); }); return b; };
     o.fol.forEach((p, i) => { M.compose(V.set(p[1], p[2], p[3]), Q.setFromAxisAngle(UP, p[4]), S.set(p[5], p[6], p[7])).toArray(f, i * F); f[i * F + 16] = p[8]; f[i * F + 17] = p[0]; });
     // straw mats: three turned boxes make a twelve sided sleeve, two cords hold it
-    const w = []; for (const [tx, ty, tz, h, rot] of o.wraps) { const r = h * WRAP; for (let k = 0; k < 3; k++) { w.push([tx, ty + 1.35, tz, rot + k * 1.047, 0, r, .46, r * 1.732, STRAW[k]]); for (const y of [1.2, 1.5]) w.push([tx, ty + y, tz, rot + k * 1.047, 0, r + .015, .022, r * 1.732 + .015, CORD]); } }
+    const w = []; for (const [ax, ty, az, h, rot] of o.wraps) { const r = h * WRAP, c = Math.cos(rot) * h, d = Math.sin(rot) * h, tx = ax + c * BOW[0] + d * BOW[1], tz = az - d * BOW[0] + c * BOW[1]; for (let k = 0; k < 3; k++) { w.push([tx, ty + 1.35, tz, rot + k * 1.047, 0, r, .46, r * 1.732, STRAW[k]]); for (const y of [1.2, 1.5]) w.push([tx, ty + y, tz, rot + k * 1.047, 0, r + .015, .022, r * 1.732 + .015, CORD]); } }
     const { free, tr, at } = growing(o.trees, river === true ? SPARSE : undefined, river === 'estate' ? YARD : undefined);
     const lm = new Float32Array(o.lamps.length * 4); o.lamps.forEach((p, i) => lm.set(p, i * 4));
     if (o.coll.length) G().streamer.collider.extra.push(...o.coll);
