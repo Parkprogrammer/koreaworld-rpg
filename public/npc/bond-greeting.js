@@ -127,12 +127,14 @@ export function pendingVisit(b, now) {
   return Number.isSafeInteger(at) && at > 0 && now >= at && now-at < 7*DAY &&
     !(b.need && seoulDay(b.at) === seoulDay(now)) && !b.greeted;
 }
-// The last button records an attempt, not whether it helped. An
-// unfinished request stays in this one turn, independent of a walk.
+// A relay has its own timestamp. It can't buy another week for the
+// interrupted question or change the answer the friend was waiting for.
 export function pendingRequest(b, now) {
-  return (b.last === 'listen' || b.retry) && !b.plan &&
-    (b.need === 'quiet' || b.need === 'cheer' || b.need === 'joke') &&
-    Number.isSafeInteger(b.at) && b.at > 0 && now-b.at < 7*DAY && seoulDay(now) > seoulDay(b.at);
+  const q = b.unfinished || b;
+  return !b.plan && (b.unfinished || b.last === 'listen' || b.retry) &&
+    (q.need === 'quiet' || q.need === 'cheer' || q.need === 'joke') &&
+    Number.isSafeInteger(q.at) && q.at > 0 && q.at <= b.at && b.at <= now &&
+    now-q.at < 7*DAY && seoulDay(now) > seoulDay(q.at);
 }
 
 export function followUp(b, now, resume) {

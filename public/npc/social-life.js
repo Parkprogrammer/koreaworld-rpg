@@ -157,6 +157,12 @@ function advance(old, at, action) {
     invited:today && !!old.invited};
   if (today && old.helped) b.helped = true;
   if (active(old.receipt,at)) b.receipt = old.receipt;
+  // Passing on someone else's greetings and asking for support are
+  // separate turns. Save just the outstanding question, never a chain.
+  if ((action === 'pass' || Object.hasOwn(support,action)) && pendingRequest(old,at)) {
+    const q = old.unfinished || old;
+    b.unfinished = {need:q.need,at:q.at,retry:!!q.retry};
+  }
   const since = deferred(old);
   if (since && action !== 'befriend') b.laterAt = since;
   return b;
@@ -179,9 +185,9 @@ export function bondTurn(book, c, event) {
     line = support[action];
   } else if (action === 'listen') {
     // Midnight does not reroll the request or restore a used retry.
-    const resume = canResume(old,c);
-    b.need = resume ? old.need : wish(c);
-    if (resume && old.retry) b.retry = true;
+    const request = view.resume && (old.unfinished || old);
+    b.need = request ? request.need : wish(c);
+    if (request && request.retry) b.retry = true;
     line = requestLine(b);
   } else if (Object.hasOwn(answers,action)) {
     if (action !== old.need && old.retry) {

@@ -133,6 +133,17 @@ for (const patch of [{_crossWalk:true},{xg:1},{sit:true},{st:{}},{_escort:true},
     const good = choose(after,later,'cheer').bond;
     assert.equal(good.trust,6);
     if (walk) assert.deepEqual(good.walk,open.walk);
+    // Being supported in turn doesn't discharge my friend's request.
+    const help = reload(book);
+    assert.equal(choose(help,later,'support').support,true);
+    const comfort = choose(help,{...later,support:true},'askCheer');
+    assert.equal(comfort.received,true);
+    assert.equal(bondMenu(help,later).resume,true);
+    assert.equal(choose(help,later,'listen').bond.need,'cheer');
+    const completed = choose(help,later,'cheer').bond;
+    assert.equal(completed.helped,true);
+    assert.ok(!actions(help,later).includes('support'));
+    assert.equal(completed.walk.kind,'askCheer');
     const hurried = {...later,busy:true};
     const choices = bondMenu(reload(book),hurried).choices;
     assert.equal(choices[0].action,'support');
@@ -215,6 +226,38 @@ assert.ok(!actions(plan,{...A,place:'종로구'}).includes('keep'));
 assert.equal(choose(plan,B,'find').pin,A.id);
 assert.ok(!actions(plan,B).includes('note'));
 const later = {...A,at:noon+3000}, mailed = reload(plan);
+// An unrelated greeting must not turn yesterday's wrong answer into
+// today's right one just because the weather changed.
+for (const missed of [false,true]) {
+  const rainy = {...B,at:B.at-3*day,raining:true}, held = reload(initial);
+  const first = choose(held,rainy,'listen');
+  const reply = missed ? choose(held,rainy,'joke') : first;
+  const stale = event(held,B,'listen');
+  const relay = choose(held,B,'pass');
+  assert.equal(relay.bond.receipt.kind,'joke');
+  assert.equal(relay.affinity,0);
+  assert.equal(bondMenu(held,{...B,at:B.at-1}),undefined);
+  assert.equal(bondTurn(held,B,stale),undefined);
+  assert.equal(bondMenu(held,{...B,at:rainy.at+7*day}).resume,false);
+  for (const direct of [true,false]) {
+    const after = reload(held);
+    if (direct) assert.equal(choose(after,later,'keep').bond.trust,4);
+    else assert.equal(choose(after,{...B,hostHere:false},'note').note.trust,3);
+    const now = {...B,at:later.at+1000};
+    assert.equal(bondMenu(after,{...now,busy:true}).resume,false);
+    assert.equal(bondMenu(after,now).resume,true);
+    assert.equal(choose(after,now,'listen').line,reply.line);
+    const answer = choose(after,now,'joke');
+    if (missed) {
+      assert.equal(answer.bond.status,'cooling');
+      assert.equal(answer.affinity,-.03);
+    } else {
+      assert.equal(answer.bond.retry,true);
+      assert.equal(choose(after,now,'cheer').affinity,.05);
+    }
+    assert.equal(bondMenu(after,{...now,at:now.at+day}).resume,false);
+  }
+}
 const note = choose(mailed,{...B,hostHere:false},'note');
 assert.ok(!actions(mailed,later).includes('keep'));
 assert.equal(note.note.trust,3);
