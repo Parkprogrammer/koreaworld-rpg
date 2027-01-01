@@ -1209,7 +1209,7 @@ export async function createHome(G) {
   const fade = D.createElement('div'); fade.id = 'hm-fade'; D.body.appendChild(fade);
   const css = D.createElement('style'); css.textContent = `#hm-fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s;z-index:60;display:flex;align-items:center;justify-content:center;color:#fff;font:600 28px system-ui}#hm-fade.on{opacity:1}
 /* 작은 화면은 스틱 옆에 맞춘다. 가구 선택은 같은 조작판 안에서 한 장씩. */
-body.hm-in #hm-ui.compact:not(.mini){grid-template-columns:56px 48px 44px;padding:4px}
+body.hm-in #hm-ui.compact:not(.mini){grid-template-columns:minmax(56px,max-content) minmax(48px,max-content) 44px;padding:4px}
 #hm-ui button[data-u] :is(svg,small),#hm-ui.compact button[data-u] span{display:none}
 #hm-ui.compact button[data-u]{min-height:44px;min-width:0;padding:2px 0}
 #hm-ui.compact button[data-u] svg{display:block;margin:0 auto 2px}

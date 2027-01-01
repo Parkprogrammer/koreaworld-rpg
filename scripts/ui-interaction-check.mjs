@@ -249,6 +249,10 @@ export async function checkHome(page, touch, sample) {
     }).map(label => label.textContent);
   });
   assert.deepEqual(split, [], 'home control splits a single word across lines');
+  // A forced single line still has to fit the tap target with fallback fonts.
+  const clipped = await page.locator('#hm-ui button[data-u] small').evaluateAll(labels =>
+    labels.filter(el => el.offsetWidth && el.scrollWidth > el.clientWidth + 1).map(el => el.textContent));
+  assert.deepEqual(clipped, [], 'home label spills out of its control');
   // Indoors the radar opens an enlarged local map, never the travel map that teleports.
   if (touch) await page.locator('#mini').tap({ timeout: 45000 });
   else await page.locator('#mini').click({ timeout: 45000 });
