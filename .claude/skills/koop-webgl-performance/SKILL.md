@@ -17,6 +17,8 @@ description: Measure and reduce KO-OP WebGL frame cost, streaming stalls, upload
 4. 같은 조건에서 다시 측정한다. 반복 횟수, 중앙값, 긴 프레임, 그리기 횟수, 삼각형 수 중 관련 지표와 단위를 적는다. 거리와 대상을 유지한 채 비교한다. CPU만 잰 결과를 GPU나 전체 게임의 개선율로 쓰지 않는다.
 5. 회귀가 생기면 변경을 줄이거나 되돌린다. 표본 부족, 시간 초과, 생략, 테스트 실패를 구별한다. 느린 소프트웨어 렌더러와 실제 기기는 별도로 기록한다.
 
+시민 파일을 다시 받았는데 플레이어만 사라지면 `public/avatar/avatar.js`에서 복구 대기 중 외모를 바꿔 본다. `node tests/avatar-recovery.mjs`로 이전 요청이 새 모델을 지우지 않는지, 복구할 때 최신 외모를 한 번만 입히는지 확인한다. 모델 파일이 든 빌드에서는 `node scripts/people-check.mjs missing`으로 실제 복구도 본다.
+
 `scripts/boot-smoke.mjs`에서 제한 시간을 넘기면 게임 시작, W키 누르기, 키 떼기, 휴대폰 저장 위치 복귀 중 어디서 멈췄는지 기록한다. 로딩 비율과 `__game.worldFrames`가 함께 움직이는지 본다. 진단 중 나중에 성공했어도 원래 시간 초과를 기록하고, 같은 커밋의 원격 검사와 구분한다.
 
 ## English
@@ -28,6 +30,8 @@ Find a reproducible stutter before optimizing. Pin the build, coordinates, camer
 3. Change one cause. For repeated spatial queries, count candidates and exact tests. Compare contact results against the previous path. Move, replace, hide and unload objects to catch stale references.
 4. Repeat under the same conditions. Record sample count, median, slow frames, calls or triangles with units as appropriate. Preserve the view and workload. A CPU microbenchmark supports a claim about that operation only.
 5. Narrow or revert regressions. Separate insufficient samples, timeout, skipped checks and failures. Report software rendering and device results separately.
+
+If the crowd returns but the player is missing, change the profile in `public/avatar/avatar.js` during the retry delay. Run `node tests/avatar-recovery.mjs` to check that a late result cannot remove a replacement and only the latest profile is worn on recovery. With a build containing the model packs, run `node scripts/people-check.mjs missing` to check real recovery too.
 
 For a timeout in `scripts/boot-smoke.mjs` identify the stage that stopped progressing. Check startup, W press, W release and mobile location recovery separately. Compare the loading percentage with `__game.worldFrames`. Keep the original timeout in the report even if a diagnostic run eventually finishes. Give the remote result for the same commit separately.
 
