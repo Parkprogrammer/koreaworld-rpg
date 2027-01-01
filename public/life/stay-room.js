@@ -13,6 +13,7 @@
 //     ready(S)   async, before the loading screen fades: add people and set S.pose here
 //     covered()  the loading screen hides the street: let go of whatever still held the player outside
 //     onGone(why)   the room is over without S.close(): 'left' (the player flew off, teleported or drove)
+//   S.onClose()   release local resources on any exit, including S.close()
 //   S.crew.add({ id, dress, x, z, yaw })   people of the room, as in traffic-ext/emergency-crew.js, but every x, z is world:
 //   S.at(x, z) -> [x, z] world.   S.y: the floor
 //   S.pose = (dt) => ({ x, y, z, yaw, doing })   the player lies or sits there (room metres, y above the floor); null: free to walk
@@ -127,7 +128,7 @@ async function enter(g, st, { kind = 'custody', signal, room, start, lights = []
     st.camDist = max(.6, m);
   }
   function leave(out) {
-    if (over) return; over = true; open = null; company?.(); card.hide(); lock('stay', false); crew.dispose();
+    if (over) return; over = true; open = null; S.onClose?.(); company?.(); card.hide(); lock('stay', false); crew.dispose();
     R.render = old.render; if (stage) { stage.guest = null; stage.room(g.scene); }
     D?.body?.classList.remove('ci-inside', 'stay-inside'); if (st.seat === seat) st.seat = null; if (st.stay === S) st.stay = null;
     Object.assign(st, { camDist: old.dist, camPitch: old.pitch });

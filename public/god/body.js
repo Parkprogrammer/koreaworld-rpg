@@ -136,6 +136,9 @@ export function swap(ls, to, seed, now = Date.now(), settle = null) {
   // Keep the player and both sides of this switch, even for equal timestamps.
   const old = Object.keys(s.by).filter(k => k !== 'me' && k !== to && k !== prev)
     .sort((a, b) => (s.by[b].t || 0) - (s.by[a].t || 0));
+  // An imported save can have a billing key only in a parked slot.
+  // Preserve its scope even if that slot is about to be evicted.
+  const billed = Object.values(s.by).some(slot => slot.d?.[ER_DEBT] !== undefined);
   const limit = prev === 'me' ? KEEP : KEEP - 1;
   while (old.length > limit) delete s.by[old.pop()];
   let txt = JSON.stringify(s);
@@ -151,7 +154,7 @@ export function swap(ls, to, seed, now = Date.now(), settle = null) {
     for (const k in SCOPE) {
       // Keep a zero once billing exists, so evicting the last inactive
       // patient cannot downgrade a portable save.
-      const emptyBill = k === ER_DEBT && d[k] === undefined && out[k] !== undefined;
+      const emptyBill = k === ER_DEBT && d[k] === undefined && billed;
       put(ls, k, SCOPE[k], emptyBill ? 0 : d[k]);
       written.push(k);
     }

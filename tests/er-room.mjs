@@ -1,6 +1,7 @@
 // 응급실(public/life/er-room.js, er-build.js): 병원비, 침대와 통로, 삼각형 수.
 // Emergency room: the bill, the way from the bed past the cashier to the door, and what the room costs to draw.
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
 import * as THREE from 'three';
 import { SERIOUS, feeOf, settle, WEAR } from '../public/life/er-room.js';
 import { buildEr, BEDS, DOOR, DESK, W, D } from '../public/life/er-build.js';
@@ -43,9 +44,10 @@ R.dispose();
   document.body.classList = { add() {}, remove() {}, toggle() {} };
   document.createElement = page.createElement; document.getElementById = () => box;
   const prior = globalThis.__koopCasualties;
-  for (const action of ['skip', 'unpaid', 'walk-in', 'owe', 'retry', 'desk', 'balance']) {
+  for (const action of ['skip', 'unpaid', 'walk-in', 'owe', 'retry', 'desk', 'balance', 'handoff', 'storage']) {
     const ev = new EventTarget(), db = new Map(), charges = [], wanted = [];
     globalThis.addEventListener = ev.addEventListener.bind(ev); globalThis.dispatchEvent = ev.dispatchEvent.bind(ev);
+    globalThis.removeEventListener = ev.removeEventListener.bind(ev);
     globalThis.localStorage = { getItem: k => db.get(k) ?? null, setItem: (k, v) => db.set(k, String(v)), removeItem: k => db.delete(k) };
     const st = { mode: 'walk', pos: new THREE.Vector3() }, C = globalThis.__koopCasualties = createCasualties();
     let payNow, signal;
@@ -59,13 +61,62 @@ R.dispose();
       assert.ok(C.claim(e.id, 'amb') && C.finish(e.id, 'amb', { away: true }));
     }
     C.setHp('player', 40);
+    const onSave = () => getEventListeners(ev, 'koop:body-save'), count = onSave().length;
     assert.ok(await er.arrive({ base: { name: '병원', grade: 2, x: 0, z: 0 }, by: walk ? 'walk' : 'ambulance', signal }));
     const s = er.stay;
+    assert.equal(onSave().length, count + 1);
     if (walk) { s.near = x => x === pay[0]; s.tick(.1); assert.equal(spans[0].textContent, '진료받기'); hit('KeyE'); }
     s.tick(.1); assert.equal(spans[0].textContent, '건너뛰기');
     if (action !== 'skip') {
       hit('KeyE'); s.tick(3); s.near = x => x === DOOR[0]; s.tick(.1);
       assert.equal(spans[0].textContent, '내고 나가기'); assert.equal(buttons[1].hidden, false);
+      if (action === 'handoff') {
+        db.set(ER_DEBT, '60000');
+        hit('KeyE'); assert.ok(payNow);
+        switchTo('b');
+        payNow(); await new Promise(r => setImmediate(r));
+        er.frame();
+        assert.ok(s.over && !charges.length && !wanted.length);
+        assert.equal(onSave().length, count);
+        assert.equal(db.get(ER_DEBT), '0');
+        switchTo('a');
+        assert.equal(db.get(ER_DEBT), '160000');
+        continue;
+      }
+      if (action === 'storage') {
+        const ls = globalThis.localStorage, write = ls.setItem, g = globalThis.__game;
+        const bill = debit => async () => ({ stats: () => ({ won: 50000 }), addWon: debit });
+        g.ensureQuests = bill(v => charges.push(v));
+        const pay = async () => { s.tick(.1); hit('KeyE'); await new Promise(r => setImmediate(r)); };
+        const held = amount => {
+          assert.ok(!s.over && !charges.length && !wanted.length);
+          assert.equal(db.get(ER_DEBT), amount);
+          assert.equal(spans[0].textContent, '내고 나가기');
+        };
+        ls.setItem = (k,v) => { if (k === ER_DEBT) throw Error('no storage'); write(k,v); };
+        await pay(); held(undefined);
+        db.set(ER_DEBT, '60000');
+        await pay(); held('60000');
+        hit('KeyQ'); held('60000');
+        assert.throws(() => switchTo('b'), /save/); held('60000');
+        ls.setItem = write;
+        db.set(ER_DEBT, String(Number.MAX_SAFE_INTEGER));
+        await pay(); held(String(Number.MAX_SAFE_INTEGER));
+        db.set(ER_DEBT, '60000');
+        g.ensureQuests = bill(() => false);
+        await pay(); held('60000');
+        g.ensureQuests = bill(() => { throw Error('wallet unavailable'); });
+        await pay(); held('60000');
+        // A different save listener stops a switch after billing succeeded.
+        ev.addEventListener('koop:body-save', e => e.preventDefault(), { once:true });
+        assert.throws(() => switchTo('b'), /save/); held('160000');
+        g.ensureQuests = bill(v => charges.push(v));
+        await pay();
+        assert.ok(s.over);
+        assert.deepEqual(charges, [-50000]);
+        assert.equal(db.get(ER_DEBT), '110000');
+        continue;
+      }
       if (action === 'balance') {
         let wallet = 35000;
         globalThis.__game.ensureQuests = async () => ({ stats: () => ({ won: wallet }), addWon: v => { charges.push(v); wallet += v; } });
@@ -108,18 +159,24 @@ R.dispose();
         s.tick(.1); hit('KeyE'); payNow(); await new Promise(r => setImmediate(r));
         assert.deepEqual(charges, [-100000]);
         assert.ok(s.over && !db.has(ER_DEBT));
+        assert.equal(onSave().length, count);
         continue;
       }
       if (walk) { hit('KeyE'); assert.ok(payNow); }
     }
+    const completed = s.job.cured, due = s.job.due;
+    assert.equal(completed, action !== 'skip');
     switchTo('b'); C.setHp('player', 31);
     if (walk) { payNow(); await new Promise(r => setImmediate(r)); } else hit(action === 'skip' ? 'KeyE' : 'KeyQ');
     er.frame();
-    assert.deepEqual([C.hp('player'), charges, wanted, db.get('seoulworld-rpg.er-debt.v1')], [31, [], [], undefined], action);
+    assert.deepEqual([C.hp('player'), charges, wanted, db.get(ER_DEBT)], [31, [], [], completed ? '0' : undefined], action);
     assert.ok(!st.seat, action);
+    switchTo('a');
+    if (completed) assert.ok(due > 0);
+    assert.equal(db.get(ER_DEBT), completed ? String(due) : undefined);
   }
   delete globalThis.__game; delete globalThis.localStorage; delete globalThis.dispatchEvent; globalThis.__koopCasualties = prior;
-  delete globalThis.document; delete globalThis.addEventListener;
+  delete globalThis.document; delete globalThis.addEventListener; delete globalThis.removeEventListener;
 }
 // Cancel while the renderer is still preparing its first frame. The delayed
 // room cannot take the camera and seat after the player has gone elsewhere.

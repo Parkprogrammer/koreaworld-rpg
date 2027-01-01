@@ -27,13 +27,30 @@ export const rankOf = grade => GRADES[gradeNo(grade) - 1];
 export const feeOf = (base, { sick = false, hp = 100, who = null } = {}) => erWon(base?.grade, { mild: !sick && hp >= SERIOUS, age: +who?.age, aid: !!who && onLivelihood(who), name: base?.name });
 /** 지갑 b원에서 f원과 밀린 돈 d원을 낸다: { pay 지금 내는 돈, owe 나라가 먼저 내고 남는 빚 } */
 export const settle = (b, f, d = 0) => { const pay = max(0, min(f + d, Math.floor(b) || 0)); return { pay, owe: f + d - pay }; };
-const debt = v => {
-  try {
-    if (v === undefined) return max(0, +localStorage.getItem(DEBT) || 0);
-    if (v > 0 || localStorage.getItem(DEBT) != null) localStorage.setItem(DEBT, String(v));
-  } catch {}
-  return 0;
+const debt = () => {
+  try { return max(0, +localStorage.getItem(DEBT) || 0); } catch { return 0; }
 };
+// A receipt changes two records. Save the balance before spending cash,
+// and restore the original bytes if the wallet turns down the debit.
+function receipt(fee, wallet, cash = 0) {
+  const raw = localStorage.getItem(DEBT), prior = raw == null ? 0 : JSON.parse(raw);
+  if (!Number.isSafeInteger(prior) || prior < 0 || !Number.isSafeInteger(prior + fee)) return;
+  const result = settle(cash, fee, prior), { pay, owe } = result;
+  const changed = prior !== owe;
+  if (changed) localStorage.setItem(DEBT, String(owe));
+  if (pay > 0) {
+    let ok = false;
+    try { ok = wallet.addWon(-pay, { requireSave:true }) !== false; }
+    finally {
+      if (changed && !ok) {
+        if (raw == null) localStorage.removeItem(DEBT);
+        else localStorage.setItem(DEBT, raw);
+      }
+    }
+    if (!ok) return;
+  }
+  return result;
+}
 const UNPAID = '병원비를 내지 않고 나감';
 const PAY = [DESK.x, DESK.z - .75];
 const me = () => { const n = G()?.npc; return (typeof n === 'function' ? n() : n)?.life?.n || null; };
@@ -124,9 +141,24 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     return !!s;
     // 나가면 병원 건물의 문 앞이다: 구급차가 내려 준 길가가 아니라
     function exit() { const d = doorway(base, true); s.close(d && hypot(d.x - g.st.pos.x, d.z - g.st.pos.z) < 400 ? d : undefined); }
+    function record(...args) {
+      try {
+        const result = receipt(...args);
+        if (result) return result;
+      } catch { /* keep the payment offer and the original charge */ }
+      toast?.('저장하지 못했어요. 저장 공간과 권한을 확인하세요.');
+    }
+    // Flush a completed treatment before switchTo parks this patient's
+    // balance. A cancelled switch must not post the fee a second time.
+    function saveBill(event) {
+      if (!J?.cured || J.paid || !J.due || signal?.aborted) return;
+      if (record(J.due)) J.due = 0;
+      else event.preventDefault();
+    }
     /** 병원비를 내지 않고 나간다 */
     function skipBill() {
-      if (J.busy || J.paid || s.over) return; J.paid = true; debt(debt() + J.due); exit();
+      if (J.busy || J.paid || s.over || !record(J.due)) return;
+      J.paid = true; exit();
       g.traffic?.wanted?.add?.(1, globalThis.__i18n?.tr?.(UNPAID) ?? UNPAID);
     }
     async function setup(s) {
@@ -150,6 +182,8 @@ export function createEr({ dispatch = null, toast = null } = {}) {
 
     // ---- 순서: 'look' 진찰, 'cure' 처치, 'edge' 걸터앉기, 'free' 걸어 다니기 ----
     J = { phase: sick ? 'look' : 'free', t: 0, due: sick ? feeOf(base, { sick, who: me() }) : 0, paid: !sick, hp0: CA()?.hp('player') ?? 100, cured: false, busy: false }; s.job = J;
+    globalThis.addEventListener?.('koop:body-save', saveBill);
+    s.onClose = () => globalThis.removeEventListener?.('koop:body-save', saveBill);
     const next = phase => { J.phase = phase; J.t = 0; };
     const cured = () => { if (J.cured) return; J.cured = true; heal(100); toast?.('🏥 치료가 끝났어요. 수납 창구에서 병원비를 내고 나가세요'); };
     function begin() { J.hp0 = CA()?.hp('player') ?? 100; J.due = feeOf(base, { hp: J.hp0, who: me() }); J.paid = J.cured = false; next('look'); }
@@ -163,9 +197,10 @@ export function createEr({ dispatch = null, toast = null } = {}) {
         if (!s.check()) return;
         const has = q?.stats?.().won ?? q?.state?.won;
         if (!q?.addWon || !Number.isFinite(has)) return toast?.('지갑을 열지 못했어요. 잠시 후 다시 결제해 주세요.');
-        const { pay: n, owe } = settle(has, previous ? 0 : J.due, debt());
-        if (n > 0 && q.addWon(-n) === false) return;
-        debt(owe); J.paid = true;
+        const result = record(previous ? 0 : J.due, q, has);
+        if (!result) return;
+        const { pay: n, owe } = result;
+        J.paid = true;
         if (n > 0) { logSpend('🏥', base.name, n); globalThis.__koopSfx?.cue?.('card_pay', .4); }
         toast?.(owe > 0 ? `🏥 지갑이 모자라 나라가 먼저 냈어요(응급의료비 대지급). 남은 ${won(owe)}은 다음에 갚아요` : by === 'heli' ? `🏥 병원비 ${won(n)}을 냈어요. 응급헬기는 무료예요` : `🏥 병원비 ${won(n)}을 냈어요. 구급차는 무료예요`);
       } finally { J.busy = false; }
@@ -216,7 +251,12 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     // 사람들이 옷을 입고 나타난 뒤에 화면을 연다
     for (let t = performance.now(); performance.now() - t < 3000 && !s.crew.list.every(m => m.ready);) await new Promise(ok => setTimeout(ok, 50));
     }
-    function done() { if (!J || signal?.aborted) return void (S = null); if (!J.cured && sick) heal(80); if (!J.paid) debt(debt() + J.due); S = null; }
+    function done() {
+      if (!J || signal?.aborted) return void (S = null);
+      if (!J.cured && sick) heal(80);
+      if (!J.paid && J.due) record(J.due);
+      S = null;
+    }
   }
   // stay-room이 스스로 닫힌 뒤(S.over)에도 다시 들어갈 수 있게
   const free = () => { if (S?.over) S = null; return !S && (!busy || busy.aborted); };

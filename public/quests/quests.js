@@ -72,6 +72,20 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   if (typeof offer?.shop === 'string' && offer.shop && typeof offer.file === 'string' &&
       [offer.x, offer.z, offer.atX, offer.atZ].every(Number.isFinite)) state.returnTrip = offer;
   const thumbs = new Map(), save = () => svJ(SKEY, state);
+  function addWon(w, options) {
+    const old = state.won, next = old + w;
+    if (!(next >= 0)) return false;
+    if (options?.requireSave) {
+      // The clinic updates its own receipt and needs a definite answer.
+      // A late HUD error cannot reverse a debit that has reached storage.
+      if (svJ(SKEY, { ...state, won: next }) === false) return false;
+      state.won = next;
+      try { upHud(true); } catch (e) { console.warn('[quests] wallet HUD', e); }
+    } else {
+      state.won = next; save(); upHud(true);
+    }
+    return true;
+  }
   // 레벨과 경험치, 탐험 기록은 신의 것이고 돈(won)은 지금 깃든 몸의 지갑이다 (public/god/body.js)
   addEventListener('koop:body-save', event => { if (save() === false) event.preventDefault(); });
   addEventListener('koop:body', () => { state.won = +obj(ldJ(SKEY)).won || 0; save(); try { upHud(true); } catch {} });
@@ -1028,7 +1042,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     get dutyNow() { return actM?.duty ? actM : null; },
     side: o => { if (!o && !side) return; side = o || null; if (side) aft = null; if (!o) upHud(true); },
     rank: k => rankOf(direct(k)),
-    jobLook, startExam, state, toggle, startJob, addWon: w => state.won + w >= 0 && (state.won += w, save(), upHud(true), true), startPhoto, capturePhoto, startTimeMachine, toggleTimeMachineEra, visitDistrictAt, update,
+    jobLook, startExam, state, toggle, startJob, addWon, startPhoto, capturePhoto, startTimeMachine, toggleTimeMachineEra, visitDistrictAt, update,
     onTeleport: pos => { visitDistrictAt(pos.x, pos.z); upMark(); upHud(true); },
     stats: () => ({ xp: state.xp, won: state.won, visitedDistricts: nK(state.visited), photosTaken: nK(state.photos), gatesVisited: nK(state.gates), jobsDone: { ...state.jobsDone }, activeKind: actM?.kind || null, timeMachineOn: tmOn }),
     dispose: () => { request++; cityTok++; D.body.classList.remove(QI[10]); scene.remove(root); [bcn.g, bcn.mat, gateM.g, gateM.mat].forEach(o => o.dispose()); hudEl.remove(); modalEl.remove(); },

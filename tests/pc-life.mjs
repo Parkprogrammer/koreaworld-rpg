@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { SCOPE, STORE, ER_DEBT, swap, seedOf, cur } from '../public/god/body.js';
+import { SCOPE, STORE, ER_DEBT, swap, seedOf, cur, KEEP } from '../public/god/body.js';
 import { logSpend, recentSpend, monthSpend, SPEND } from '../public/lib/spend-log.js';
 import { noteAdvance, paidIv } from '../public/npc/life-pay.js';
 import { kpassAdd, kpassRefund } from '../public/lib/kpass.js';
@@ -88,7 +88,20 @@ for (const [version, rows, revision] of [
   await assert.rejects(stageLife(v4,paid.rows,paid.revision),/scope conflict/);
   const inactive = { ...away.rows };
   delete inactive[ER_DEBT];
-  assert.equal((await captureLife(inactive)).version,5);
+  const dormant = await captureLife(inactive);
+  assert.equal(dormant.version,5);
+  // This copy has the sole billing key in a parked body. The next player
+  // should owe nothing, even after that slot falls out of the bounded list.
+  const moved = memory(await stageLife(dormant));
+  for (let i=0;i<KEEP+2;i++) {
+    const id = 'guest' + i;
+    swap(moved,id,null,now + 3 + i);
+    moved.setItem(ACTIVE,id);
+  }
+  assert.ok(!JSON.parse(moved.getItem(STORE)).by[person.uuid]);
+  const back = await captureLife(sampleStorage(moved));
+  assert.equal(back.version,5);
+  assert.equal((await stageLife(back,inactive,dormant.revision))[ER_DEBT],'0');
   for (const invalid of ['-1', '0.25', 'null', '"100"', '{}', '9007199254740992']) {
     await assert.rejects(captureLife({ ...v4.rows, [ER_DEBT]: invalid }));
     const slots = JSON.parse(inactive[STORE]);
