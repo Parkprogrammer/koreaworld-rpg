@@ -24,6 +24,10 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 
 `public/visit/kit.js`를 쓰는 놀이에서는 성공 처리가 한 번만 실행되는 지점에서 `K.fun()`을 호출한다. 일일 경험치 제한은 그 뒤에 확인한다. `K.reward()`는 기록 경신과 추가 보너스에도 쓰므로 각 지급을 따로 센다.
 
+군산에서 철길 걷기 보상이 늦으면 `public/visit/west/gyeongam/index.js`에서 첫 10m 안내와 기록 저장을 구분한다. `node tests/visit-west-gyeongam.mjs`로 10m 도달, 30m 통과, 레일에서 내려오기를 차례로 확인한다. 재미는 첫 안내에서 한 번, 기록은 내려올 때 갱신한다.
+
+탑사 물 뜨기는 물을 채울 때와 다음 날 얼음을 확인할 때가 서로 다른 동작이다. `public/visit/west/tapsa/index.js`에서 손이 닿지 않은 경우, 물을 채운 직후, 같은 안내를 다시 누른 경우, 밤이 지나기 전의 순서로 `node tests/visit-west-tapsa.mjs`를 실행해 재미가 물을 채울 때만 한 번 오르는지 확인한다.
+
 수집은 새 기록과 다시 보기를 나눈다. `node tests/visit-tickets.mjs`에서 궁궐 매표, 검표, 도장 찍기, 수첩 보기를 순서대로 한다. 새 도장이 찍힐 때만 재미가 한 번 오른다. 마지막 도장으로 한 쪽을 다 채워도 같다. 도장을 찍기 전에 캐릭터를 바꾸면 아무것도 남지 않고, 찍은 뒤에 바꾸면 다음 사람에게 수첩이 뜨지 않아야 한다.
 
 거리에서 동작 안내가 사라지면 다음 순서로 확인한다.
@@ -62,6 +66,10 @@ Run `node scripts/ci-tests.mjs only visit-namsangol.mjs visit-ikseon-pay.mjs` to
 When fun stays flat, identify the place code first. For `public/places/places.js`, run `node tests/places.mjs` and check the `fx` passed to `K.reward` against `acts` in `public/data/life.json`. Follow [Visits and payments](../koop-visit-state/SKILL.md#english) if a reward follows a change of wallet or seat.
 
 For games using `public/visit/kit.js`, call `K.fun()` once at the transition to success, before any daily XP limit. Track `K.reward()` separately because it also pays for personal records and extra bonuses.
+
+For late rewards on the Gunsan railway, separate the first ten metres from recording a score in `public/visit/west/gyeongam/index.js`. Run `node tests/visit-west-gyeongam.mjs` through the 10 m and 30 m marks, then step off. Fun comes once at the first mark. The record updates when the walk ends.
+
+At Tapsa, pouring water and checking the ice the next day are separate actions. For `public/visit/west/tapsa/index.js`, run `node tests/visit-west-tapsa.mjs` to miss the hand contact, finish the pour, replay the stale offer and peek before morning. Only the completed pour should give fun in this sequence.
 
 Separate collecting an item from viewing it. Use `node tests/visit-tickets.mjs` to buy a palace ticket, show it, stamp the book and reopen it. Only a new imprint grants fun, once even if it completes a page. Switch characters before contact to cancel. Switch after contact to check the delayed page stays with the original visitor.
 
