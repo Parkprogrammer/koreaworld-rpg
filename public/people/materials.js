@@ -189,9 +189,11 @@ export function createMaterials(THREE) {
         // cloth's own colour: the sheen of the sky and the glint of the sun stayed at full strength down in the seam, which lifted dark
         // cloth towards grey. They are closed off with the fold, faster than the colour is, because a seam hides more of the sky's
         // mirror image than of its light from all sides (how much faster is an estimate, 추정).
-        { float seam = smoothstep(.72, 1., vColor.g);
-          seam *= 1. - .52 * clamp(gather, 0., 1.);
-          reflectedLight.indirectDiffuse *= .82 + .18 * seam; reflectedLight.directSpecular *= seam; reflectedLight.indirectSpecular *= seam; }`]]);
+        { float seam = smoothstep(.72, 1., vColor.g); reflectedLight.directSpecular *= seam; reflectedLight.indirectSpecular *= seam;
+          float drape = 1. - .52 * clamp(gather, 0., 1.);
+          reflectedLight.indirectDiffuse *= .82 + .18 * seam * drape;
+          reflectedLight.directSpecular *= drape;
+          reflectedLight.indirectSpecular *= drape; }`]]);
   });
 
   // forceSinglePass: three.js otherwise draws a blended two-sided surface twice, once with its normals turned inside out.
