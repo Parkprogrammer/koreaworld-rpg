@@ -1914,9 +1914,12 @@ export async function createCityInteract(g) {
     sun.position.add(room.group.position); sun.target.position.copy(room.group.position); rs.add(sun.target);
     const cam = g.camera, GR = window.__game?.renderer;
     let people = null, closed = false;
+    // Reserve seats against the other players already at this shop.
+    // Publish our own visit only after the room has finished loading.
+    const online = { id: roomId('shop' + (c.sk || kind), c.name || '', c.x, c.z), scene: rs, layer: mod.LAYER, o: { x: ox, y, z: oz }, at: { x: c.x, z: c.z } };
     function attachPeople(N) {
       if (!spm || !N?.ready || !N.pool || people) return;
-      people = spm.shopPeople({ occupied: seatAt, diners, arrivalTime, G: window.__game || g, N, room, O: room.group.position, shop: c, admission, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) * eventMul(J.crowd?.event?.[c.sk] ? c.sk : kind, J.crowd, (window.__game || g).news?.crowd?.(at.x, at.z, 1)) });
+      people = spm.shopPeople({ occupied: seatAt, diners, arrivalTime, online, G: window.__game || g, N, room, O: room.group.position, shop: c, admission, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) * eventMul(J.crowd?.event?.[c.sk] ? c.sk : kind, J.crowd, (window.__game || g).news?.crowd?.(at.x, at.z, 1)) });
     }
     room.assist = (x, z) => inside?.people?.crew?.assist(x, z);
     attachPeople(g.npc?.());
@@ -1995,7 +1998,7 @@ export async function createCityInteract(g) {
       else g.velVec.set(vx, 0, vz);
     }
     // Friends of the same shop: the sign's own spot on the map is the same on every device
-    const company = openPlace({ id: roomId('shop' + (c.sk || kind), c.name || '', c.x, c.z), scene: rs, layer: mod.LAYER, o: { x: ox, y, z: oz }, at: { x: c.x, z: c.z } });
+    const company = openPlace(online);
     const mates = createFriendsTable({ room, dishes: dishNames, seat: () => seatAt && !seatAt.lean ? { x: seatAt.x - ox, z: seatAt.z - oz } : null, giveUp: () => { stand(); g.toast(globalThis.__i18n?.tr?.(T.seatBusy) ?? T.seatBusy); } });
     // The chair nearest to a friend on the same table says so
     const tables = room.seatTables, tableMate = (x, z) => { const list = friends(); if (!list.length) return null; const i = room.seats.findIndex(s => s[0] === x && s[1] === z);
