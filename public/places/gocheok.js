@@ -19,22 +19,24 @@ export function threshold(site, p) {
 
 export function create(K) {
   const { g } = K, context = { G: () => g };
-  let pending = false,
+  let pending,
     ready = true,
     prompt,
     hall;
   const gate = () => !K.closed && K.onFoot() && !g.st.bike && threshold(g.landmarks?.get?.('gocheok-dome'), K.p);
   async function enter(bay) {
     if (pending || gate()?.bay !== bay) return;
-    pending = true;
     ready = false;
-    const current = visitor(context);
+    const current = visitor(context), trip = g.st.activityTrip;
+    const canEnter = () => current() && g.st.activityTrip === trip && gate()?.bay === bay;
+    pending = canEnter;
     try {
       const [{ openHall }, { buildDome }] = await Promise.all([import('./hall.js'), import('./gocheok-hall.js')]);
-      if (gate()?.bay !== bay || !current()) return;
+      if (!canEnter()) return;
       g.hands?.react?.('open_door', { seconds: 0.8 });
       await openHall(K, {
         name: '고척스카이돔',
+        canEnter,
         build: (T, opts) => buildDome(T, opts, () => hall, g.st),
         onEnter(h) {
           hall = h;
@@ -46,12 +48,13 @@ export function create(K) {
       });
     } catch (e) {
       console.warn('[places] gocheok', e);
-      if (!K.closed) K.toast('문이 열리지 않아요. 잠시 뒤에 다시 와 주세요');
+      if (canEnter()) K.toast('문이 열리지 않아요. 잠시 뒤에 다시 와 주세요');
     } finally {
-      pending = false;
+      pending = null;
     }
   }
   return {
+    get busy() { return !!pending?.(); },
     near(x, z, out) {
       const door = gate();
       if (!door || pending) { prompt = null; return; }

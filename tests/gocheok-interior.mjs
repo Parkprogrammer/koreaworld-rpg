@@ -5,8 +5,9 @@ import * as T from '../src/three-ns.js';
 import { ChunkCollider } from '../src/streamer.js';
 import { arrivalLevels, canLeave, settleArrival } from '../src/arrival.js';
 import { THINGS, goThing } from '../public/ui/things-to-do.js';
-import { mountNearby } from '../public/ui/nearby.js';
-import { threshold } from '../public/places/gocheok.js';
+import { mountNearby, nearbyActions } from '../public/ui/nearby.js';
+import { arrive } from '../public/ui/activity-arrival.js';
+import { create as createDome, threshold } from '../public/places/gocheok.js';
 import { buildDome } from '../public/places/gocheok-hall.js';
 import { layout, seat } from '../public/places/gocheok-seats.js';
 import { DECK, PLATE, POLE, blocked, level, locate, point, panels, lifts } from '../public/places/gocheok-plan.js';
@@ -27,6 +28,51 @@ for (let i = 0; i < 6; i++) {
   assert.ok(!threshold(site, { ...p, y: 3 }));
   assert.ok(!threshold({ ...site, nearLoaded: false }, p));
   assert.ok(!threshold(site, { ...p, z: p.z - 4 }));
+}
+
+// Cross a bay boundary during the curtain, then retry and change visitors
+// without teleporting. Neither admission should start building a stadium.
+{
+  const { document, setTimeout } = globalThis;
+  const pos = { x: 17.98, y: site.y + DECK, z: 52.25 }, st = { pos, mode: 'walk' };
+  const citizen = { uuid: 'A' }, fade = { style: {} };
+  const g = { st, landmarks: { get: () => site }, npc: { life: { n: citizen } },
+    cj: { nearCar: { motion: [0, 0, 0, 0, pos.x, 0, pos.z] } } };
+  const car = { style: { display: 'block' }, childNodes: [{ textContent: 'F 차 타기' }] };
+  const doc = { querySelector: () => null, getElementById: id => id === 'pl-fade' ? fade : id === 'cj-prompt' ? car : null };
+  let builds = 0;
+  const part = createDome({ g, p: pos, onFoot: () => true, cue() {}, toast: assert.fail,
+    hour() { builds++; return 12; },
+    prompt(out, q) { out.push({ ...q, kind: 'place', placeId: 'gocheok', d: q.depth / 2 }); } });
+  g.places = { live: new Map([['gocheok', { part }]]) };
+  const trip = arrive(g, 'gocheok', '고척돔 구장 투어', pos);
+  const scan = () => { const out = []; part.near(pos.x, pos.z, out); return trip.select(out); };
+  try {
+    globalThis.document = doc;
+    const { hallNow } = await import('../public/places/hall.js');
+    for (const change of [() => { pos.x += .06; }, () => { citizen.uuid = 'B'; }]) {
+      const paused = Promise.withResolvers();
+      globalThis.setTimeout = (fn, ms, ...args) => ms === 360 ? paused.resolve(fn) : setTimeout(fn, ms, ...args);
+      const door = scan();
+      assert.equal(door.bay, threshold(site, pos).bay);
+      const opening = door.run();
+      const resume = await Promise.race([paused.promise, opening]);
+      assert.equal(typeof resume, 'function', 'the gate can be tried again');
+      assert.ok(trip.pending() && trip.preparing());
+      assert.equal(scan().icon, '⌛');
+      assert.deepEqual(nearbyActions(g, doc), [], 'do not offer the car while entering');
+      change();
+      resume();
+      await opening;
+      assert.equal(builds, 0);
+      assert.equal(hallNow(), null);
+      assert.equal(fade.style.opacity, 0);
+      assert.ok(!trip.pending());
+      assert.equal(nearbyActions(g, doc)[0].id, 'vehicle', 'cancel releases the hand button');
+    }
+  } finally {
+    Object.assign(globalThis, { document, setTimeout });
+  }
 }
 
 const rows = layout();

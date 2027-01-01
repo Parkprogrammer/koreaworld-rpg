@@ -59,7 +59,8 @@ export function arrive(g, id, name, at, shop, board = false) {
     }
     if (entering) return trip.close();
     if (entrance || shop || !trip.close()) return false;
-    const site = g.visit?.get?.(id);
+    // Walk-in halls such as Gocheok live in the places registry.
+    const site = g.visit?.get?.(id) ?? g.places?.live?.get?.(id)?.part;
     return !!(site?.busy || site?.settling);
   }
   function preparing() {

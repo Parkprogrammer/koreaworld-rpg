@@ -39,7 +39,9 @@ function disposePlan(plan) {
 export async function openHall(K, o) {
   const g = K.g, st = g.st, THREE = K.THREE, R = g.renderer;
   const from = st.tpFrom, signal = K.signal;
-  const blocked = () => K.closed || signal?.aborted || st.tpFrom !== from || st.home?.active || g.interact?.inside || st.mode !== 'walk';
+  // The visitor or the entrance can change during the fade and shader warmup.
+  const blocked = () => K.closed || signal?.aborted || st.tpFrom !== from || st.home?.active ||
+    g.interact?.inside || st.mode !== 'walk' || o.canEnter?.() === false;
   if (cur || blocked()) return null;
   const fade = curtain(), H = cur = { K, active: true, closed: false };
   const cancel = () => {
