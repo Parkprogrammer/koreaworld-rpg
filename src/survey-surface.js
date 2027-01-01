@@ -160,7 +160,7 @@ export function clipPaint(hd,surveyed){
 
 const {round}=Math;
 const clamp=(x,a,b)=>min(b,max(a,x));
-export function bridgeHit(I,overlaps){
+export function bridgeHit(I,overlaps,segN){
   function hanHit(x, z, ux, uz, m) {
   for (const b of I.hanBridges || []) {
     if (m == 1 && b.railOnly || !overlaps(x, z, 0, b.x0, b.z0, b.x1b, b.z1b) || m != 3 && abs(ux * b.ux + uz * b.uz) <= (m == 1 ? .3 : .72)) continue;
@@ -189,6 +189,12 @@ export function bridgeHit(I,overlaps){
   }
   return null;
   }
+  // Use the same segment normal as the approach ribbon, including a
+  // taper or a precomputed join. Mode 1 excludes rail-only spans.
+  hanHit.end = (P,i)=>{
+    const [nx,nz]=segN(P,i);
+    return hanHit(P[i][0],P[i][1],nz,-nx,1);
+  };
   hanHit.dongjak = I.hanBridges?.[12];
   return hanHit;
 }

@@ -41,6 +41,14 @@ export { finish } from '../lib/tile-ready.js'; // for the builder that loads thi
 import * as corners from './sidewalk-corners.js';
 import { streetWalls } from '../props-ext/street-areas.js';
 const streets = streetWalls();
+
+// Browser workers fetch the north-bank paths only for the owning tiles.
+// Local survey tools also build tiles synchronously from file URLs.
+const seogangCell=(x,z)=>z===5 && (x===-10 || x===-9) || x===-9 && z===4;
+let seogangAccess, loading;
+const seogang=()=>loading ??= import('./seogang-walk.js').then(m=>{seogangAccess=m;});
+if(import.meta.url.startsWith('file:'))await seogang();
+
 const {reset:swReset,outside,strip,zebra,registerShoulder,fitFootway,refuges,busPlatforms,supportedPlatforms,cornerFace}=corners;
 const roadFits={slip:true,forecourt:!!(registerShoulder && hdPaint.TRIPLE_STOP_STEP),
   turnBay:!!(corners.joinFootway && hdPaint.TURN_BAY_FIT),kerbed:hdPaint.KERBED_FIT};
@@ -221,7 +229,7 @@ export function mk(I, b, h) {
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const ranges=[];
-  let seorae;
+  let seorae, hajung;
   let pavilion, fieldMarks;
   let flares, forks, paint, umyeonNorth, crossings, wallPaint, platforms, below, nodeul, bank, zones, mapoNorth;
   const f = (ch, B, ways, hd, neighbours, dist, nearby, handed) => {
@@ -261,6 +269,7 @@ export function mk(I, b, h) {
       });
     }:strip;
     below=null;
+    hajung=ways && hd && ch.tx===-9 && ch.tz===4 && han[7];
     // Footways inside the palace walls (scripts/paint-palace-grounds.mjs), u 2: bare earth, the ground itself, no ribbon. Else the king's stone way.
     const estate = new Set((ways || []).filter(r => r.c === 7 && r.w > 2.35 && r.w < 2.55).map(r => r.pts[0]));
     // Cycle paths of the river banks are 3 or 3.1 m wide, one-way ones 2.1 m (scripts/add-river-paths.mjs). .25 more than a footpath has
@@ -691,6 +700,8 @@ export function mk(I, b, h) {
       const dividers=seorae.map(([start,n,stride])=>({start,end:start+n*stride}));
       marks={...marks,materialDividers:dividers};
     }
+    if (hajung && marks && deckStart<end)
+      seogangAccess?.overCrossing(hajung,marks,road,deckStart,end,below??=new Set());
     if (marks) hdPaint.applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source,below,end);
     if(!forks?.fitted)paint?.clear(road,deckStart,end);
     forks?.apply(road);
@@ -722,7 +733,11 @@ export function mk(I, b, h) {
   const registry=I.bldgColors;
   // Walls of the shopping streets come by area, before the first tile that touches one is built.
   f.near=(tx,tz,job)=>{
-    const walls=streets.want(tx*500+250,tz*500+250,350);
+    let walls=streets.want(tx*500+250,tz*500+250,350);
+    if (!seogangAccess && job?.lod==='near' && seogangCell(tx,tz)) {
+      const ready=seogang().catch(()=>{loading=null;});
+      walls=walls ? Promise.all([walls,ready]) : ready;
+    }
     if(!job?.cart)return walls;
     const {ch,cart}=job;
     // Only selected northern tiles carry a surface index. Bind it to
@@ -1739,6 +1754,8 @@ function build(items, ch, [B, ways], rg, overpass) {
   if (!mine.length || !near && mine.every(it => it.t != 2)) return;
   // 워커는 roadSegs를 ways.filter로 만든다: 이 청크의 ways 배열에서만 상판,계단 길을 덧붙여 돌려준다(본 루프가 평면 띠로 다시 그리지 않게 ways에는 넣지 않음)
   if (near) ways.filter = f => [...ways, ...out].filter(f);
+  if (near && seogangCell(ch.tx,ch.tz) && han[7])
+    seogangAccess?.seogangWalk(han[7],B,ways,out,{extrude,shells:steelwork.shells,ht,column});
   if (near && rg) boredWays(rg, out);
   const steel = TB[11], rail = TB[9], conc = TB[15], dark = [.012, .012, .014], ASP = TB[4][1].map(v => v ** 2.2), WHT = [.78, .78, .74], TILE = [.62, .6, .52], UPW = [.2, .2, .21], CEIL = [.1, .1, .11], LAMP = [1, .9, .66];
   // 터널 속 (이 청크에 드는 구간만): 노면,차선, 아래 밝은 타일 벽과 위 어두운 벽, 천장, 천장 양쪽 조명 줄,
@@ -2368,6 +2385,7 @@ function dressDeck(B, P, ys, r, wi, eAt, hanHit, onGround) {
   const rim=RIM(TB), dirt=rim.map(v=>v*.62), wet=rim.map(v=>v*.8);
   for (const sd of [1,-1]) {
     const blocked=(x,z,y,nx,nz)=>{
+      if (r.zebra?.gate(x,z)) return true;
       for (const s of eAt(x,z)) if (abs(s[4]-y)<5) {
         // A hairpin meets its own other leg. The leg the parapet stands on runs along it.
         if (s[7]===wi && abs((s[2]-s[0])*nz-(s[3]-s[1])*nx)>.75*hypot(s[2]-s[0],s[3]-s[1])) continue;
@@ -2436,7 +2454,7 @@ function dressDeck(B, P, ys, r, wi, eAt, hanHit, onGround) {
   // Expansion joints: a pale concrete band with the dark steel gap in it, about every 96 m.
   for (let i=2,next=30;i+2<n;i++) if (R[i][5]>=next) {
     next=R[i][5]+96;
-    if (G[i]<3) continue;
+    if (G[i]<3 || r.zebra?.gate(R[i][0],R[i][2],1)) continue;
     const p=R[i],q=R[i+1],L=q[5]-p[5]||1,at=d=>p.map((v,k)=>v+(q[k]-v)*d/L);
     strips(B,[at(-.4),at(.4)],[[-hw+.2,.018],[hw-.2,.018]],[TB[8]]);
     strips(B,[at(-.07),at(.07)],[[-hw+.2,.028],[hw-.2,.028]],[JOINT]);
@@ -2481,6 +2499,13 @@ function buildPiers(B, P, ys, w, wi, eAt, hanHit, onGround) {
   if (w===5 && (ichonUpper(P[0]) || ichonUpper(P[1]))) return ichonRails(B,P,ys);
   const r=deckWays?.[wi];
   if (r) dressDeck(B,P,ys,r,wi,eAt,hanHit,onGround);
+  r?.zebra?.paint(B,P,ys,w/2,r.g || TB[8]);
+  // Keep the stock girders and rails. The paired abutments on the
+  // Han model carry the whole tied arch, including these two approaches.
+  if (r?.c===1 && w===11 &&
+      (near(r.pts[0],-4452.9,2860.3) && near(r.pts.at(-1),-4358.9,2681.3) ||
+       near(r.pts[0],-4369.1,2675.6) && near(r.pts.at(-1),-4465.9,2858.2))) return;
+
   if (drawSeaPiers(B, P, ys, w)) return;
   piers(B, P, ys, w, (x, z, y, ux, uz) => {
     for (const s of eAt(x,z)) if (s[7] !== wi) {

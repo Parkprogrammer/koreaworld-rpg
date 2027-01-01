@@ -90,8 +90,81 @@ if (!only || only === 'han-bridge') { // the footways of the bridges: posts, pho
     }
   }
   assert.equal(all.filter(s => s.k[0] === 'c').length,2);
+  assert.equal(all.filter(s => s.k==='b12').length,1);
+  assert.equal(all.filter(s=>s.k[0]==='d').length,2);
+  const painted = all.filter(s => s.k.startsWith('a'));
+  for (const [bi,least] of [[8,90],[12,43],[17,23],[24,24]]) {
+    const rows = painted.filter(s=>s.b.bi===bi).flatMap(s=>s.rows);
+    assert.ok(rows.length>=least, 'missing direction arrows on bridge '+bi);
+    assert.ok(rows.every(([s,l],i)=>!rows.slice(i+1).some(([t,r])=>Math.abs(t-s)<5 && Math.abs(l-r)<2)),
+      'overlapping arrows on bridge '+bi);
+  }
+  const pad = all.filter(s => s.k==='h12');
+  assert.equal(pad.length,1);
+  assert.equal(m.sites(grid,134.6,6730.9,10).filter(s=>s.k==='h12').length,1);
+  assert.ok(!m.sites(grid,276,6731,60).includes(pad[0]));
+  const slope = (x,z) => 11+(x-134)*.04+(z-6730)*.03-.37*Math.max(0,z-6740);
   for (const s of all) {
-    if (s.k[0] === 'p' || s.k[0] === 'n') continue; const out = { far: sculpt(), near: sculpt(), coll: [], text() {}, solid(x, z, r, top) { out.coll.push({ x, z, r, top }); } }; for (const _ of m.build(s, {}, out));
+    if (s.k[0] === 'p' || s.k[0] === 'n') continue; const out = { far: sculpt(), near: sculpt(), coll: [], text() {}, solid(x, z, r, top) { out.coll.push({ x, z, r, top }); } }; for (const _ of m.build(s, { H:slope }, out));
+    if (s.k[0]==='d') {
+      const { b, e }=s;
+      assert.equal(out.near.tris+out.coll.length,0,'C4 type 2 is paint');
+      assert.ok(out.far.tris>=20 && out.far.tris<=150,'bounded apron paint');
+      const {p,v}=out.far.done(), [ox,oz]=b.pt(0,0);
+      const scale=b.ux*b.ux+b.uz*b.uz;
+      for (let i=0,j=0;i<p.length;i+=3,j+=4) {
+        const x=p[i]-ox, z=p[i+2]-oz, t=(x*b.ux+z*b.uz)/scale;
+        const l=e*((z*b.ux-x*b.uz)/scale+b.off(0)-b.off(t));
+        assert.ok(t>b.sA && l>17.4 && l<b.edge(t,e)-2.45,'no stripe on the footway');
+        assert.ok(Math.hypot(p[i]-s.x,p[i+2]-s.z)<s.r);
+        assert.ok(Math.abs(p[i+1]-b.y(t)-.024)<.001 && v[j+1]>125,'level parking paint');
+      }
+      continue;
+    }
+    if (s.k[0]==='a') {
+      const {b,rows}=s, {p,v}=out.far.done();
+      assert.equal(out.near.tris+out.coll.length,0);
+      assert.ok(p.length/9>=3*rows.length && p.length/9<=64);
+      const [x,z]=b.pt(0,0), scale=b.ux*b.ux+b.uz*b.uz;
+      for (let i=0,j=0;i<p.length;i+=3,j+=4) {
+        const dx=p[i]-x, dz=p[i+2]-z, t=(dx*b.ux+dz*b.uz)/scale;
+        const l=(dz*b.ux-dx*b.uz)/scale+b.off(0)-b.off(t);
+        assert.ok(rows.some(([a,c])=>Math.abs(a-t)<2.51 && Math.abs(c-l)<1.36),'inside the painted lane');
+        assert.ok(t>b.sA && t<b.sB && Math.hypot(p[i]-s.x,p[i+2]-s.z)<s.r);
+        assert.ok(Math.abs(p[i+1]-b.y(t)-.024)<.001 && v[j+1]>125,'upward facing paint on the upper deck');
+      }
+      continue;
+    }
+    if (s.k==='h12') {
+      assert.ok(out.far.tris>=100 && out.far.tris<=280);
+      assert.equal(out.near.tris+out.coll.length,0);
+      const {p,v}=out.far.done();
+      for (let i=0,j=0;i<p.length;i+=3,j+=4) {
+        const h=p[i+1]-slope(p[i],p[i+2]);
+        assert.ok(h>.05 && h<.13 && v[j+1]>115,'pad follows the ground and faces up');
+        if (i%9===0) {
+          const z = [p[i+2],p[i+5],p[i+8]];
+          assert.ok(Math.max(...z)<=6740 || Math.min(...z)>=6740,'apron crosses the terrain crease');
+        }
+        assert.ok(Math.hypot(p[i]-s.x,p[i+2]-s.z)<s.r);
+      }
+      continue;
+    }
+    if (s.k==='b12') {
+      // Collision only. Drawing the bridge again here would double it.
+      assert.equal(out.near.tris+out.far.tris,0);
+      assert.equal(out.coll.length,22);
+      let columns=0;
+      for (const {pts,low,top} of out.coll) {
+        assert.ok(pts.every(Number.isFinite) && top>low && top<s.b.y(27)-2);
+        if (pts.length===12) { columns++; assert.ok(low<6 && top>20); }
+        else assert.ok(pts.length===8 && low>21);
+        for (let i=0;i<pts.length;i+=2)
+          assert.ok(Math.hypot(pts[i]-s.x,pts[i+1]-s.z)<s.r,'support outside its site');
+      }
+      assert.equal(columns,18);
+      continue;
+    }
     if (s.k[0] === 'c') {
       assert.equal(s.b.bi,12);
       assert.equal(out.coll.length,4);

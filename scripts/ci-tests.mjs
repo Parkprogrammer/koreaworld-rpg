@@ -350,6 +350,8 @@ const shared = new Map(Object.entries({
   'scripts/lib/crossing-outlines.mjs': ['data-contracts','hd-roads','hd-zebra-clearance'],
   'data/roads/donhwamun-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
   'data/roads/saetgang-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
+  'scripts/nature/han-arrows.mjs': ['nature-details', 'han-bridges'],
+  'scripts/nature/han-bridge.mjs': ['nature-details', 'han-bridges'],
   'scripts/lib/han-river.mjs': ['han-bridges', 'han-bank-clearance'],
   'scripts/lib/world-static.mjs': ['data-contracts', 'landmark-anchors'],
 }));
@@ -521,6 +523,7 @@ const owners = [
   [/^src\/streamer\.js$/, ['webgpu-far-city']],
   [/^(?:src\/webgpu\/ports\/facade-glsl(?:-parse)?|public\/countryside\/paddy\/plants)\.js$/, ['webgpu-varying-functions']],
   [/^(?:src\/han-geo\.js|public\/data\/han-river\.json)$/, ['han-bridges','han-rail-continuity']],
+  [/^(?:scripts\/fit-hajung\.mjs|public\/(?:structs\/(?:road-structs|seogang-walk)\.js|chunks\/(?:c_(?:-10_[56]|-9_[45])|height_-5_2)\.bin)|src\/(?:han-geo|chunk-worker)\.js)$/, ['seogang-deck']],
   [/^public\/people\/(?:materials|batch|ground)\.js$/, ['webgpu-parity']],
   [/^(?:src\/webgpu\/|tests\/webgpu\/|scripts\/(?:vite-webgpu|webgpu-page)\.mjs$|vite\.webgpu\.config\.js$)/, ['webgpu-parity', 'webgpu-cull', 'webgpu-pipeline', 'webgpu-guard', 'webgpu-street-glass', 'webgpu-hooks', 'webgpu-pictures', 'webgpu-shader-room', 'webgpu-shelf', 'webgpu-webkit', 'webgpu-memory', 'webgpu-pace', 'webgpu-air', 'webgpu-far-city']],
   [/^(?:src\/(?:sign-glyphs|window-interior)|public\/(?:people\/dogs|props-ext\/(?:facade-relief|office-rooms)|lib\/(?:fresh-sheet|strip-upload)))\.js$/, ['webgpu-hooks']],

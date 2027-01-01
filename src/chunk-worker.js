@@ -738,11 +738,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
     // 높이 상한 0인 교대는 주변 평균 지형 대신 접속 차로와 같은 지면에서 시작한다.
     const endC = ends.map((idx, e) => {
       const p=P[idx], k=sk(p), cap=grade?.[e], joint=brE[k];
-      let hy=null;
-      if(hanHit) {
-        const [nx,nz]=segN(P,idx);
-        hy=hanHit(p[0],p[1],nz,-nx,1);
-      }
+      const hy=hanHit ? hanHit.end(P,idx) : null;
       E[e] = cap ?? SM?.e(k) ?? PROFILE[17]?.[k];
       return [cap!=null ? cap>0 : exp ? hy != null || E[e] !== 0 && !!(r.f & RFLAG_CONT0 << e) : fromCenter(p) > 228 || joint?.[0] > 1, hy, joint?.[1]];
     });
@@ -910,12 +906,13 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
   SM?.bank?.(roadB);
   if (isNear) SM?.barriers(roadB, ways, nbHit, ramps, profileFor, grid25, eAt);
   for (const [P, ys, w, lowBr, wi, rCol, rCode] of elevList) {
-    ribbon(P, w, ys, rCol, rCode);
+    const r=ways[wi];
+    ribbon(P, w, ys, rCol, rCode, r.zebra?.mask);
     const hw = w * .5, bw = hw * .64, d1 = lowBr ? -.58 : -1.38;
-    extrude(P, ys, [[hw, 0], [hw, -.48], [bw, d1], [-bw, d1], [-hw, -.48], [-hw, 0]], ways[wi].g || TB[8]);
+    if (!r.zebra) extrude(P, ys, [[hw, 0], [hw, -.48], [bw, d1], [-bw, d1], [-hw, -.48], [-hw, 0]], r.g || TB[8]);
     // 난간,방음벽은 그리지 않는다 (차로를 막거나 꼬이는 버그가 잦아 빼기로 함)
     // 바다를 건너는 긴 다리(public/structs/sea-decks.js)는 상판이 높아 중간 거리에서도 교각을 그린다
-    if (lowBr || ways[wi].piers) continue;
+    if (lowBr || r.piers) continue;
     SM?.piers(roadB, P, ys, w, wi, isNear && eAt, hanHit, street); // 교각: 입체 구조물 모듈(public/structs)
   }
 
@@ -1051,7 +1048,7 @@ self.onmessage = async ({ data: m }) => {
       : null;
     activeTiles=buffers.map(b=>survey?survey.tile(b,decodeBaseTile,m.low):decodeBaseTile(b,1));
     ht.low = activeTiles.low = m.low; // the river banks as drawn
-    const [res, tr] = buildChunkMesh(m, maskHan && survey.bridgeHit(I, overlaps));
+    const [res, tr] = buildChunkMesh(m, maskHan && survey.bridgeHit(I, overlaps, segN));
     if (I.ready) finish?.(res, tr);
     self.postMessage({ type: 'built', id, key, ...res }, tr);
   } catch ({ message }) {
