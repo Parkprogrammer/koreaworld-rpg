@@ -1461,6 +1461,12 @@ Search for **Songo-ri threshing yard, Sinchon**. Walk toward the sacks to find a
 
 On dry summer and autumn days grain dries on four mats. Three workers tend the sacks and inspect the grain between 7.30 am and 5.30 pm. Reduced motion holds their poses. The location and the use of the sheds are estimates. [Map and photographs](NORTH_PHOTOS.md#songo)
 
+### 구주성 남문 앞길 / The path under the Kuju gate
+
+**구성 구주성 남문**을 찾아 남쪽에서 들어가면 낮은 받침돌 두 개 사이로 흙길이 난다. 길은 홍예 아래의 돌바닥을 지나 북쪽으로 이어진다. 겨울에는 서쪽 나무의 잎이 져서 기울어진 줄기가 잘 보인다. 양옆 계단은 원래 누각으로 이어진다.
+
+Walk north between the low stones at **Kuju Fortress South Gate, Kusong**. The worn track meets the old stone floor under the arch and resumes on the other side. In winter the branches of the leaning tree stand out against the wall. Both stairways still lead to the tower.
+
 ### 정주청년체육관 / Jongju Youth Gymnasium
 
 **정주청년체육관**을 검색하면 버드나무 사이로 정면의 밝은 기둥과 창 일곱 줄이 보인다. 돌계단 여덟 칸을 올라가면 현관문의 창틀과 명판을 살필 수 있다. 오른쪽 코트에는 가운데가 살짝 처진 이동식 네트가 있다. 벤치에 놓인 가방 위로 여분의 라켓이 삐져나와 있다.

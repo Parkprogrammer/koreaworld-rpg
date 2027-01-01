@@ -145,6 +145,8 @@ export const AREAS = {
   miayeok: { box: [3850, 4650, -7050, -6250], ko: '미아역', gu: '강북구' },
   hwagye: { box: [2950, 3749.99, -7950, -6800], ko: '화계역', gu: '강북구' },
   suyusouth: { box: [3750, 4250, -7499.99, -7050.01], ko: '수유동 도봉로, 덕릉로', gu: '강북구' },
+  beon: { box: [4650.01, 5250, -8504.99, -7400], ko: '번동, 수유역 동쪽', gu: '강북구' },
+  beoneast: { box: [5250.01, 5850, -8504.99, -7400], ko: '번동사거리', gu: '강북구' },
   sailgu: { box: [2350, 3450, -9400, -8550], ko: '4.19 카페거리', gu: '강북구' },
   banghwa: { box: [-14950, -14150, -850, -50], ko: '방화', gu: '강서구' },
   naebang: { box: [851, 1900, 8150, 8845], ko: '내방역, 서초대로', gu: '서초구' },
@@ -279,6 +281,9 @@ export const AREAS = {
   busandongbaek: { box: [191350,192220,264250,268000], ko: '동백역과 우동', gu: '부산광역시', regional: true },
   busanjungdong: { box: [192780,193400,264250,266750], ko: '해운대 중동역 일대', gu: '부산광역시', regional: true },
   busanhaebeach: { box: [192780,193400,266750,268000], ko: '해운대해변로와 전통시장', gu: '부산광역시', regional: true },
+  nakseongstn: { box: [-1480, -740, 9640, 9960], ko: '낙성대역', gu: '관악구' },
+  nakseongsouth: { box: [-1860, -1180, 9960, 10560], ko: '낙성대역 남쪽, 낙성대로', gu: '관악구' },
+  inheon: { box: [-1180, -740, 9960, 10800], ko: '인헌시장, 인헌동', gu: '관악구' },
 };
 const root = new URL('../../data/streets/', import.meta.url), has = (k, f) => fs.existsSync(new URL(`${k}/${f}`, root));
 export const BUILT = Object.keys(AREAS).filter(k => has(k, 'walls.json') || has(k, 'fronts.json'));

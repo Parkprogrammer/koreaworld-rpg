@@ -63,15 +63,49 @@ export function suggest(files) {
 
 // Before any edit the only clue can be a player's description. Search the same
 // paragraphs the next agent will improve. A match is text, never a command to run.
+// Try a complete player report first. If the wording differs, two distinct
+// clues must point to the same guide before we suggest any of its examples.
 export function findExamples(query) {
+  const cache = new Map();
+  const hits = literalExamples(query, cache, 3);
+  const term = query.normalize().trim().toLowerCase();
+  if (hits.length || !/\s/.test(term) || /[^\p{L}\p{N}\s.,?!'-]/u.test(term)) return hits;
+  const clues = new Set(term.split(/[\s.,?!'-]+/).map(word =>
+    word.replace(/^([가-힣]{2,}?)(?:이랑|이나|에서|으로|은|는|이|가|을|를|와|과|에|도|의|만)$/, '$1')
+  ).filter(word => /^[가-힣]{2,}$|^[a-z]{4,}$/.test(word)));
+  if (clues.size < 2 || clues.size > 24) return [];
+  const guides = new Map();
+  for (const clue of clues) {
+    const found = literalExamples(clue, cache).filter(hit => hit.file !== index);
+    // Ignore words shared by most guides, such as "with" and "skill".
+    if (new Set(found.map(hit => hit.file)).size > skills.length / 2) continue;
+    for (const hit of found) {
+      if (!guides.has(hit.file)) guides.set(hit.file, { words: new Set(), lines: new Map() });
+      const { words, lines } = guides.get(hit.file);
+      words.add(clue);
+      if (!lines.has(hit.line)) lines.set(hit.line, { ...hit, matches: 0 });
+      lines.get(hit.line).matches++;
+    }
+  }
+  const best = Math.max(2, ...Array.from(guides.values(), g => g.words.size));
+  for (const { words, lines } of guides.values()) if (words.size === best) {
+    const ranked = [...lines.values()].sort((a, b) => Number(b.example) - Number(a.example) ||
+      b.matches - a.matches || a.line - b.line);
+    for (const hit of ranked.slice(0, 3)) hits.push({ ...hit, matched: [...words] });
+  }
+  return hits;
+}
+
+function literalExamples(query, cache, limit) {
   const fold = text => text.normalize().toLowerCase();
   const term = fold(query.trim());
   if (!term) return [];
   const hits = [];
   for (const file of [...skills.map(([name]) => fileOf(name)), index]) {
     if (file === index && hits.length) break;
-    if (!existsSync(root + file)) continue;
-    const lines = read(file).split('\n'), matches = [];
+    if (!cache.has(file) && !existsSync(root + file)) continue;
+    if (!cache.has(file)) cache.set(file, read(file).split('\n'));
+    const lines = cache.get(file), matches = [];
     for (const [i, text] of lines.entries()) {
       // The guide can name a symptom in its table that the skill describes in different words.
       if (file === index && !text.includes('](../.claude/skills/')) continue;
@@ -82,7 +116,7 @@ export function findExamples(query) {
     // Prefer a reproduction step to a mention in the introduction.
     matches.sort((a, b) => Number(b.example) - Number(a.example) ||
       Number(a.text.startsWith('description:')) - Number(b.text.startsWith('description:')));
-    hits.push(...matches.slice(0, 3));
+    hits.push(...matches.slice(0, limit));
   }
   return hits;
 }
@@ -183,6 +217,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const hits = findExamples(term);
       console.log(index);
       if (!hits.length) console.log('No matching skill line. Try a shorter phrase. / 일치하는 줄이 없습니다. 더 짧은 말로 검색하세요.');
+      if (hits[0]?.matched) console.log('Related examples / 관련 예시');
       for (const hit of hits) console.log(hit.file + ':' + hit.line, hit.text);
     }
   } else if (args.length === 1 && args[0] === '--check') {

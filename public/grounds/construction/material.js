@@ -7,6 +7,7 @@ import { sheet } from '../../countryside/hill/frame.js';
 import { CONCRETE, DAMP, DARK, EARTH, ORANGE, PLY, RUST, STEEL, block, seat, stand } from './parts.js';
 
 const COVERS = [[.2, .3, .24], [.17, .18, .19], [.26, .33, .36]]; // nets over heaps
+const SHEETS = [[.84, .85, .84], [.3, .42, .62]]; // look 16 and 17: woven sheets, white or blue, over the large heaps of Seoul's zones
 const BAR = 8;
 
 /** Two sleepers under a stack */
@@ -84,8 +85,8 @@ export function* heap(site, f, env, out) {
   if (env.cover(site.x, site.z) === 3) return;
   const { far, near } = out;
   const { long, wide, high, look } = site;
-  const covered = look % 3 > 0;
-  const base = covered ? COVERS[look % COVERS.length] : mix(EARTH, DAMP, hash(look, 1, 78));
+  const covered = look >= 16 || look % 3 > 0;
+  const base = look >= 16 ? SHEETS[look - 16] : covered ? COVERS[look % COVERS.length] : mix(EARTH, DAMP, hash(look, 1, 78));
   const [n, m] = [10, 4];
   const rows = Array.from({ length: m + 1 }, (_, j) => Array.from({ length: n }, (_, i) => {
     const [t, k] = [2 * Math.PI * i / n, 1 - j / m];

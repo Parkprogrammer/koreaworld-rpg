@@ -823,7 +823,15 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
               }, '이삿날 수첩을 열지 못했습니다.'),
             ]);
             // 고양이 도감: 지방 도시 골목의 길고양이와 친해진 털 무늬
-            if (cd.catsCard) { const v = cd.catsCard(); addCard(v.got, v.title, v.desc, []); }
+            if (cd.catsCard) {
+              const v = cd.catsCard();
+              addCard(v.got, v.title, v.desc, [
+                guide('고양이로 하루', async () => {
+                  const { openAlley } = await import('../journey/alley/open.js');
+                  return () => openAlley(cd, THREE);
+                }, '골목을 열 수 없어요.'),
+              ]);
+            }
             // 시장 심부름: 광역시 전통시장 가게 주인의 작은 배달
             if (cd.errandCard) { const v = cd.errandCard(); addCard(v.got, v.title, v.desc, []); }
             // 제기차기: 지방 도시 명소,공원에서 한 판, 도시마다 최고 기록
@@ -860,6 +868,13 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             if (cd.heroCard) { const v = cd.heroCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.go ? [['🦸 다음 부탁 자리로', () => { toggle(false); v.go(); }]] : []); }
           }
           if (show('routes')) {
+            addCard(false, english() ? 'Thirty seconds at the bus stop' : '정류장의 30초',
+              english() ? 'Would you wait for a runner? Compare three evenings and run a bus service.' :
+                '뛰어오는 사람을 기다릴까요? 세 사람의 저녁을 비교하고 버스를 운영해 보세요.',
+              [guide(english() ? 'Open the timetable' : '운행 수첩 열기', async () => {
+                const { openThirty } = await import(new URL('../journey/thirty/index.js', import.meta.url).href);
+                return () => openThirty(english());
+              }, '운행 수첩을 다시 열어 주세요.')]);
             if (!cd.tour?.saved?.active || key !== 'all') showTour();
             // 광역시 기차 순례: 하루 안에 기차로 광역시 5곳, 오늘 진행과 다음 기차
             if (cd.hopperCard) { const v = cd.hopperCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])); }
