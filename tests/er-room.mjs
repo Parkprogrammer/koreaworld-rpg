@@ -38,13 +38,13 @@ R.dispose();
 
   // Switch players with a treatment/exit button still up, or while the
   // cashier awaits the wallet. A walk-in has no ambulance trip to cancel.
-  const { switchTo, ER_DEBT } = await import('../public/god/body.js');
+  const { switchTo, swap, ER_DEBT, STORE } = await import('../public/god/body.js');
   const { createCasualties } = await import('../public/life/casualties.js');
   const { createEr } = await import('../public/life/er-room.js');
   document.body.classList = { add() {}, remove() {}, toggle() {} };
   document.createElement = page.createElement; document.getElementById = () => box;
   const prior = globalThis.__koopCasualties;
-  for (const action of ['skip', 'unpaid', 'walk-in', 'owe', 'retry', 'desk', 'balance', 'handoff', 'storage', 'defer', 'delayed', 'forced', 'recover']) {
+  for (const action of ['skip', 'unpaid', 'walk-in', 'owe', 'retry', 'desk', 'balance', 'handoff', 'storage', 'defer', 'delayed', 'forced', 'recover', 'escort', 'blocked-id', 'other-tab']) {
     const ev = new EventTarget(), db = new Map(), charges = [], wanted = [];
     globalThis.addEventListener = ev.addEventListener.bind(ev); globalThis.dispatchEvent = ev.dispatchEvent.bind(ev);
     globalThis.removeEventListener = ev.removeEventListener.bind(ev);
@@ -56,6 +56,11 @@ R.dispose();
       ensureQuests: () => new Promise(r => { payNow = () => r({ stats: () => ({ won: 200000 }), addWon: v => charges.push(v) }); }) };
     const walk = !['skip', 'unpaid'].includes(action), er = createEr();
     switchTo('a');
+    const ls = globalThis.localStorage, read = ls.getItem;
+    if (action === 'blocked-id') ls.getItem = k => {
+      if (k === STORE) throw Error('permission denied');
+      return read(k);
+    };
     if (!walk) {
       const e = C.collapse({ who: 'player', key: 'player', pos: st.pos }); signal = e.rescue;
       assert.ok(C.claim(e.id, 'amb') && C.finish(e.id, 'amb', { away: true }));
@@ -70,6 +75,35 @@ R.dispose();
     if (action !== 'skip') {
       hit('KeyE'); s.tick(3); s.near = x => x === DOOR[0]; s.tick(.1);
       assert.equal(spans[0].textContent, '내고 나가기'); assert.equal(buttons[1].hidden, false);
+      if (['escort','blocked-id','other-tab'].includes(action)) {
+        db.set(ER_DEBT, '60000');
+        hit('KeyE');
+        if (action === 'other-tab') {
+          // Another tab replaced the live wallet without a local body-save event.
+          swap(ls, 'b', () => ({ [ER_DEBT]: 9000 }));
+          dispatchEvent(new Event('storage'));
+        }
+        if (action === 'escort') s.indoor().out();
+        payNow(); await new Promise(r => setImmediate(r));
+        assert.deepEqual([charges, wanted], [[], []], action);
+        if (action !== 'escort') {
+          assert.ok(!s.over); s.tick(.1);
+          assert.equal(spans[1].textContent, '나중에 내기'); hit('KeyQ');
+          if (action === 'other-tab') {
+            dispatchEvent(new Event('pagehide'));
+            assert.equal(db.get(ER_DEBT), '9000');
+            swap(ls, 'a');
+          }
+          ls.getItem = read; dispatchEvent(new Event('pagehide'));
+        }
+        assert.ok(s.over);
+        assert.equal(db.get(ER_DEBT), '160000', action);
+        switchTo('me'); dispatchEvent(new Event('pagehide'));
+        assert.equal(db.get(ER_DEBT), '0');
+        switchTo('a'); assert.equal(db.get(ER_DEBT), '160000');
+        assert.equal(onSave().length, count);
+        continue;
+      }
       if (['defer','delayed','forced','recover'].includes(action)) {
         db.set(ER_DEBT, '60000');
         const ls = globalThis.localStorage, write = ls.setItem;
@@ -88,6 +122,7 @@ R.dispose();
         }
         assert.ok(!st.seat && s.over);
         assert.deepEqual([charges,wanted,db.get(ER_DEBT)],[[],[],'60000']);
+        assert.throws(() => switchTo('b'), /Could not save/);
         ls.setItem = write;
         if (action === 'recover') {
           const again = createEr();

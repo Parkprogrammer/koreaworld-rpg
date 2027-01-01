@@ -14,7 +14,7 @@ import { citizenAvatar } from '../npc/citizen-avatar.js';
 import { visitor } from '../lib/visitor.js';
 import { logSpend } from '../lib/spend-log.js';
 import { GRADES, erWon, gradeNo } from '../lib/er-copay.js';
-import { ER_DEBT as DEBT, current, onLivelihood } from '../god/body.js';
+import { ER_DEBT as DEBT, cur, onLivelihood } from '../god/body.js';
 
 const { PI, hypot, min, max, atan2, round, sin, cos } = Math;
 const G = () => globalThis.__game;
@@ -54,19 +54,30 @@ function receipt(fee, wallet, cash = 0) {
 // An unavailable store must not trap a patient in the room. Keep only
 // unposted fees in this tab, shared by the walk-in and rescue entrances.
 const waitingBills = new Map();
+// An unreadable body index is not the default player. Never debit a
+// wallet after another tab has changed the owner of the live records.
+function owner() {
+  try { return cur(globalThis.localStorage); } catch { return null; }
+}
+const pending = id => (waitingBills.get(id) || 0) + (id ? waitingBills.get(null) || 0 : 0);
 function settleBill(patient, fee, wallet, cash) {
   try {
-    const result = receipt(fee + (waitingBills.get(patient) || 0), wallet, cash);
-    if (result && waitingBills.delete(patient) && !waitingBills.size) {
+    const id = owner();
+    if (!id || patient && patient !== id) return;
+    const result = receipt(fee + pending(id), wallet, cash);
+    if (!result || !waitingBills.size) return result;
+    waitingBills.delete(id); waitingBills.delete(null);
+    if (!waitingBills.size) {
       globalThis.removeEventListener?.('koop:body-save', retryBill);
       globalThis.removeEventListener?.('pagehide', retryBill);
     }
     return result;
   } catch { /* retain the same charge and offer another attempt */ }
 }
-function retryBill() {
-  const patient = current();
-  if (waitingBills.has(patient)) settleBill(patient, 0);
+function retryBill(event) {
+  const patient = owner();
+  // Resolve a fee held without an id before allowing a local body change.
+  if ((!patient || pending(patient) && !settleBill(patient, 0)) && event.type === 'koop:body-save') event.preventDefault();
 }
 function holdBill(patient, fee) {
   if (!fee) return;
@@ -160,7 +171,7 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     while (patients.length < 2) patients.push({ id: `er-${seed}-${patients.length}`, name: '' });
     const R = buildEr(g.THREE, { full: taken.slice(0, patients.length), mine, name: base.name, rank: rankOf(base.grade) });
     const bed = BEDS[mine], sick = by !== 'walk', lie = lying(bed);
-    const patient = current(), balance = () => debt() + (waitingBills.get(patient) || 0);
+    const patient = owner(), balance = () => debt() + pending(patient);
     let J = null;
     const s = await openStay({ kind: 'er', signal, name: base.name, site: base, room: R, hemi: 3.1, sun: .9, start: sick ? { x: lie.x, z: lie.z, yaw: lie.yaw } : { x: DOOR[0], z: DOOR[1] - .3, yaw: PI }, lights: [], covered, onGone: () => done(), ready: setup });
     if (!s) R.dispose();
@@ -215,7 +226,11 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     // ---- 순서: 'look' 진찰, 'cure' 처치, 'edge' 걸터앉기, 'free' 걸어 다니기 ----
     J = { phase: sick ? 'look' : 'free', t: 0, due: sick ? feeOf(base, { sick, who: me() }) : 0, paid: !sick, hp0: CA()?.hp('player') ?? 100, cured: false, busy: false }; s.job = J;
     globalThis.addEventListener?.('koop:body-save', saveBill);
-    s.onClose = () => globalThis.removeEventListener?.('koop:body-save', saveBill);
+    // A police escort calls the room's exit directly, without onGone.
+    s.onClose = () => {
+      globalThis.removeEventListener?.('koop:body-save', saveBill);
+      if (J.cured && !J.paid && !signal?.aborted) postOrHold();
+    };
     const next = phase => { J.phase = phase; J.t = 0; };
     const cured = () => { if (J.cured) return; J.cured = true; heal(100); toast?.('🏥 치료가 끝났어요. 수납 창구에서 병원비를 내고 나가세요'); };
     function begin() { J.hp0 = CA()?.hp('player') ?? 100; J.due = feeOf(base, { hp: J.hp0, who: me() }); J.failed = J.paid = J.cured = false; next('look'); }
@@ -298,7 +313,6 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     function done() {
       if (!J || signal?.aborted) return void (S = null);
       if (!J.cured && sick) heal(80);
-      if (!J.paid) postOrHold();
       S = null;
     }
   }
