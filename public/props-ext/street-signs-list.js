@@ -10,7 +10,7 @@ export const SIGNED = {
   //
   // hongdae
   //
-  // ikseon
+  ikseon: [897,1175,-888,-680],
   //
   'myeongdong-gil10-a': [629,696,313,559],
   'myeongdong-gil10-b': [640,706,301,552],
