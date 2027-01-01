@@ -5,6 +5,8 @@ import { regions as campRegions, validate as checkCamps } from '../public/journe
 import { areas as mealAreas } from '../public/journey/meals/areas.js';
 import { pageUrl as mealUrl, menu as readMenu } from '../public/journey/meals/menu.js';
 import { provinces as villageRegions } from '../public/journey/rural/villages/catalog.js';
+import { files as villageRideFiles } from '../public/journey/rural/villages/ride-files.js';
+import { matchPage as checkVillageRides } from '../public/journey/rural/villages/ride-data.js';
 import { validate as checkVillages } from '../public/journey/rural/villages/directory.js';
 import { regions as waterRegions, pageUrl as irrigationPage, records as waterRows } from '../public/journey/waterways/catalog.js';
 import { districtRows as heritageRows } from '../public/journey/local-heritage/catalog.js';
@@ -16,7 +18,8 @@ import { tours } from '../public/journey/tour-index.js';
 import { libraryAreas } from '../public/journey/reading-areas.js';
 import { libraryRows as readingRows } from '../public/journey/reading-catalog.js';
 import { FILES as STOREFRONTS } from '../public/props-ext/storefronts.js';
-import { STREETS } from '../public/props-ext/street-areas-list.js';
+import { BOARDS, STREETS } from '../public/props-ext/street-areas-list.js';
+import { SIGNED } from '../public/props-ext/street-signs-list.js';
 import { PLACES } from '../public/industry/places.js';
 import { parkBuses } from '../public/app-ext/regional/district/park-bus-index.js';
 import { STATIONS } from '../public/powersites/places.js';
@@ -92,6 +95,7 @@ const buildConsumers = {
   'regional-pass/heritage-tourism.json': ['public/journey/regional-pass/heritage-extra.js'],
   'cycle-atlas/sites.json': ['public/journey/cycle-atlas/register.js'],
   'regional-pass/heritage-trails.json': ['public/journey/regional-pass/heritage-extra.js'],
+  'regional-pass/summits.json': ['public/journey/regional-pass/summits.js'],
   // Survey layers outside Seoul (data/ngii/README.md). Each index is found from the module that reads the packs.
   'safety-zones/index.json': ['public/structs/safety-zones/page.js'],
   'regional-street-trees/index.json': ['scripts/bake-regional-street-trees.mjs'],
@@ -148,6 +152,8 @@ const buildConsumers = {
   'god/vignettes.json': ['public/god/vignette.js'],
   // 깃든 사람의 오늘 소원 (번들 밖 public/god/wish.js)
   'god/wishes.json': ['public/god/wish.js'],
+  // The letter and the diary share the same on-demand catalog.
+  'god/prayers.json': ['public/god/after-wish.js'],
   // 이어지는 이야기 (번들 밖 public/god/day.js)
   'god/stories.json': ['public/god/day.js'],
   // 폰 피드: 시뮬레이션 세계의 창 (번들 밖 public/phone/feed.js)
@@ -303,6 +309,8 @@ const staticConsumers = {
   'pier-veto.json': ['public/structs/road-structs.js'],
   'skywalks/footbridges.json': ['public/skywalks/index.js'],
   'caves/caves.json': ['public/caves/index.js'],
+  'forest-street-trees.json': ['public/props-ext/stream-trees.js'],
+  'sailgu-street-trees.json': ['public/props-ext/stream-trees.js'],
 };
 const sources = ['public/journey/market-directory.js',
   'public/cableways/index.js', 'public/cableways/rails/index.js', 'public/caves/index.js',
@@ -412,7 +420,10 @@ COUNTRY['country/fair-errands.json'] = '../journey/errand-core.js';
 COUNTRY['country/fair-errands-east.json'] = '../journey/errand-core.js';
 COUNTRY['country/fair-errands-south.json'] = '../journey/errand-core.js';
 COUNTRY['country/crop-trail.json'] = '../journey/crops/view.js';
+COUNTRY['country/freight.json'] = 'freight/index.js';
 COUNTRY['country/workshops.json'] = 'workshops/index.js';
+COUNTRY['country/termini.json'] = 'termini/index.js';
+COUNTRY['country/relics.json'] = 'relics/index.js';
 COUNTRY['country/yard-records.json'] = 'town/yard-guide.js';
 COUNTRY['country/crafts.json'] = '../workshops-kr/theme.js';
 for (const name of countryJson) assert.ok(readFileSync(`public/countryside/${COUNTRY[name]}`, 'utf8').includes(name.slice('country/'.length)), `${name} is read by its module`);
@@ -493,16 +504,26 @@ for (const [, , , areas] of mealAreas) {
     buildConsumers[name] = ['public/journey/meals/menu.js'];
   }
 }
-const villagePages = new Set();
+const villagePages = new Set(), villageRidePages = new Set();
 for (const [province, , url] of villageRegions) {
   const name = 'village-programs/' + url.pathname.split('/').at(-1);
   assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
   assert.ok(!villagePages.has(name), 'duplicate village pack ' + name);
-  checkVillages(json(name), province);
+  const villages = checkVillages(json(name), province);
   villagePages.add(name);
   provincialGuides.push(name);
+  const ride = villageRideFiles.get(province);
+  if (!ride) continue;
+  const path = name.replace('village-programs/', 'program-rides/');
+  assert.equal(ride.href, new URL('../public/data/' + path, import.meta.url).href);
+  assert.ok(!villageRidePages.has(path), 'duplicate village bus pack ' + path);
+  assert.ok(checkVillageRides(json(path), villages).size, 'empty village bus pack ' + path);
+  villageRidePages.add(path);
+  provincialGuides.push(path);
 }
 assert.equal(villagePages.size, 16, 'village program provinces');
+assert.equal(villageRidePages.size, villageRideFiles.size, 'unknown village bus province');
+assert.equal(villageRidePages.size, 14, 'village bus provinces');
 const tourGuides = tours.map(([id, , url]) => {
   const name = `connection-tours/${id}.json`;
   assert.equal(url.href, new URL('../public/data/' + name, import.meta.url).href);
@@ -679,7 +700,7 @@ for (const id of ['index', ...json('junction-names/index.json').tiles]) buildCon
 const waterJson = files('public/data/waterworks', /\.json$/).map(path => path.slice('public/data/'.length)), waterList = readFileSync('public/waterworks/list.js', 'utf8');
 for (const name of waterJson) assert.ok(waterList.includes(`\n  ${name.slice('waterworks/'.length, -5)}: [`), `${name} is a group of the list`);
 const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length)).filter(name => !natureJson.includes(name) && !waterJson.includes(name) && !skiJson.includes(name) && !industryJson.includes(name) && !powerJson.includes(name) && !sightJson.includes(name) && !countryJson.includes(name) && !name.startsWith('heritage-kr/') /* listed by its index, tests/heritage-kr.mjs */);
-assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json' && !countryJson.includes(name)), ...Object.keys(buildConsumers), ...provincialGuides, 'trails/catalog.json', ...trailPacks, ...terminalGuides, ...tourGuides, ...[...atlasSheets].map(id => 'atlas-poi/' + id + '.json') /* tests/atlas-poi-data.mjs */, ...STOREFRONTS.map(a => `storefronts/${a}.json`) /* tests/storefronts.mjs */, ...Object.keys(STREETS).map(a => `street-walls/${a}.json`) /* tests/streets.mjs */, ...REGIONS.map(r => `bases/${r.id}.json`) /* tests/regional-bases.mjs */, ...['seoul', ...REGIONS.map(r => r.id)].map(id => `base-buildings/${id}.json`) /* tests/base-buildings.mjs */, 'bases/heli.json' /* tests/air-ambulance.mjs */, 'civic-kr/index.json', ...Object.keys(json('civic-kr/index.json').tiles).map(k => `civic-kr/t_${k}.json`) /* tests/civic-kr.mjs */, ...['busan', 'daegu', 'daejeon', 'gwangju'].map(c => `metro-times/${c}.json`) /* tests/kr-metro-times.mjs */, ...['index', 'seoul', 'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju'].map(n => `bus-terminals/${n}.json`) /* tests/bus-terminals.mjs */, ...['index', 'PUS', 'CJJ', 'TAE', 'MWX'].map(n => `airport-bus/${n}.json`) /* tests/airport-bus.mjs */, ...['index', 'seoul', 'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam'].map(n => `coach-real/${n}.json`) /* tests/tago-coach.mjs */, 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'lane-arrows/index.json', 'hd-guides/index.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
+assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json' && !countryJson.includes(name)), ...Object.keys(buildConsumers), ...provincialGuides, 'trails/catalog.json', ...trailPacks, ...terminalGuides, ...tourGuides, ...[...atlasSheets].map(id => 'atlas-poi/' + id + '.json') /* tests/atlas-poi-data.mjs */, ...STOREFRONTS.map(a => `storefronts/${a}.json`) /* tests/storefronts.mjs */, ...Object.keys(STREETS).map(a => `street-walls/${a}.json`) /* tests/streets.mjs */, ...BOARDS.map(a => `street-boards/${a}.json`) /* tests/street-boards.mjs */, ...Object.keys(SIGNED).map(a => `street-signs/${a}.json`) /* tests/street-signs.mjs */, ...REGIONS.map(r => `bases/${r.id}.json`) /* tests/regional-bases.mjs */, ...['seoul', ...REGIONS.map(r => r.id)].map(id => `base-buildings/${id}.json`) /* tests/base-buildings.mjs */, 'bases/heli.json' /* tests/air-ambulance.mjs */, 'civic-kr/index.json', ...Object.keys(json('civic-kr/index.json').tiles).map(k => `civic-kr/t_${k}.json`) /* tests/civic-kr.mjs */, ...['busan', 'daegu', 'daejeon', 'gwangju'].map(c => `metro-times/${c}.json`) /* tests/kr-metro-times.mjs */, ...['index', 'seoul', 'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam', 'jeju'].map(n => `bus-terminals/${n}.json`) /* tests/bus-terminals.mjs */, ...['index', 'PUS', 'CJJ', 'TAE', 'MWX'].map(n => `airport-bus/${n}.json`) /* tests/airport-bus.mjs */, ...['index', 'seoul', 'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong', 'gyeonggi', 'gangwon', 'chungbuk', 'chungnam', 'jeonbuk', 'jeonnam', 'gyeongbuk', 'gyeongnam'].map(n => `coach-real/${n}.json`) /* tests/tago-coach.mjs */, 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'lane-arrows/index.json', 'hd-guides/index.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
 
 // HD tiles are resolved relative to the external traffic module, not a
 // literal fetch path. Account for all deployed tiles and verify their revisions.

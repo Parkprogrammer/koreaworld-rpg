@@ -89,8 +89,29 @@ if (!only || only === 'han-bridge') { // the footways of the bridges: posts, pho
       assert.equal(b.y(s), geo.deckYAt(d, s));
     }
   }
+  assert.equal(all.filter(s => s.k[0] === 'c').length,2);
   for (const s of all) {
     if (s.k[0] === 'p' || s.k[0] === 'n') continue; const out = { far: sculpt(), near: sculpt(), coll: [], text() {}, solid(x, z, r, top) { out.coll.push({ x, z, r, top }); } }; for (const _ of m.build(s, {}, out));
+    if (s.k[0] === 'c') {
+      assert.equal(s.b.bi,12);
+      assert.equal(out.coll.length,4);
+      const y = s.b.y(s.s), [,l] = s.b.bays[+(s.e>0)].cafe;
+      const [x,z] = s.b.pt(s.s,l*s.e);
+      for (const [i,c] of out.coll.entries()) {
+        assert.ok(c.pts.every(Number.isFinite) && c.top>c.low);
+        assert.ok(i === 0 ? c.low<11 : c.low>=y+2.19, 'clearance below Dongjak glazing');
+        if (i !== 3) assert.ok(c.x0<x && c.x1>x && c.z0<z && c.z1>z);
+        assert.ok(Math.max(x-c.x0,c.x1-x,z-c.z0,c.z1-z)<12, 'no wall over the through lanes');
+      }
+      assert.ok(out.far.tris >= 20 && out.far.tris+out.near.tris <= 160);
+      const {p} = out.far.done();
+      for (let i=0; i<p.length; i+=9) {
+        const ux = p[i+3]-p[i], uz = p[i+5]-p[i+2], vx = p[i+6]-p[i], vz = p[i+8]-p[i+2];
+        assert.ok(uz*vx-ux*vz > .01, 'markings must face the sky');
+      }
+      continue;
+    }
+    if (s.k.startsWith('s12-')) assert.deepEqual([s.x,s.z],s.b.pt(s.s,s.e*s.b.edge(s.s,s.e)));
     for (const c of out.coll) { assert.ok(c.low < c.top && Math.abs(c.low + .6 - s.b.y(s.s)) < 3, `${s.k}: height of a solid`); solid[s.b.bi].push(c); n++; }
     if (s.tel) for (const p of s.tel) {
       const hw = s.b.bi === 8 ? geo.mapoEdge(p, s.e, true) : s.b.hw;
@@ -176,6 +197,24 @@ if (!only || only === 'han-park') { // the courts and fields of the river parks:
   assert.ok(M.p.every(Number.isFinite) && M.i.every(i => i < n)); const all = M.groups.reduce((s, g) => s + g.far[1] / 3, 0); let most = 0; for (const g of M.groups) most = Math.max(most, all + (g.fine[1] - g.far[1]) / 3); assert.ok(most <= LIMIT, `domes: ${most} triangles`);
   for (const g of M.groups) for (const [a, c] of [g.fine, g.far]) { let ok = 0, m = 0; for (let i = a; i < a + c; i += 3) { const [p, q, r] = [0, 1, 2].map(k => M.i[i + k]); if (M.k[p * 4 + 3]) continue; const v = (s, k) => M.p[s * 3 + k], u = [0, 1, 2].map(k => v(q, k) - v(p, k)), w = [0, 1, 2].map(k => v(r, k) - v(p, k)), f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; m++; ok += f[0] * M.a[p * 4] + f[1] * M.a[p * 4 + 1] + f[2] * M.a[p * 4 + 2] > 0; } assert.ok(ok > m * .97, `${g.k}: ${ok} of ${m} faces look outwards`); }
   for (const g of D.groups) { assert.ok(g.solid.length > 5); for (const [top, L] of g.solid) assert.ok(top > 200 && top < 840 && L.length >= 8 && L.length % 2 === 0); }
+  // A simplifier can erase a whole shelf. Check the rendered rock below
+  // each trunk on both sides of the switch, not just the input heightfield.
+  const insu = D.groups.find(g => g.k === 'insubong'), shown = M.groups.find(g => g.k === insu.k);
+  assert.equal(insu.pines.length, 34);
+  const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0)), hit = new THREE.Vector3();
+  const point = Array.from({ length: M.p.length / 3 }, (_, i) => new THREE.Vector3().fromArray(M.p, i * 3));
+  for (const level of ['fine', 'far']) {
+    const [first, count] = shown[level];
+    for (const [x, y, z, h] of insu.pines) {
+      ray.origin.set(x, y + h, z);
+      let top = -Infinity;
+      for (let i = first; i < first + count; i += 3) {
+        if (M.k[M.i[i] * 4 + 3]) continue; // only stone can carry the tree
+        if (ray.intersectTriangle(point[M.i[i]], point[M.i[i + 1]], point[M.i[i + 2]], true, hit)) top = Math.max(top, hit.y);
+      }
+      assert.ok(top >= y && top <= y + 1.2, `Insubong ${level} pine at ${x},${z} has ${top - y} m under rock`);
+    }
+  }
   const px = run(picture()); for (const k of ['stone', 'slope']) assert.equal(px[k].length, 384 * 384 * 4); { let m = 0; for (let i = 0; i < px.slope.length; i += 4) m += px.slope[i]; assert.ok(Math.abs(m / 384 / 384 - 127.5) < 1.5, 'the slopes even out, so the wall is flat from afar'); } console.log(`[PASS] rock-domes.js: ${M.groups.length} groups, at most ${most} triangles`);
 }
 const H = (x, z) => 20 + x * .03 + Math.sin(z / 30);
@@ -246,7 +285,7 @@ globalThis.location ??= { search: '' };
   const S = solids(), m = [(GA[0] + GB[0]) / 2, (GA[1] + GB[1]) / 2]; assert.ok(S.some(s => m[0] > s.x0 && m[0] < s.x1 && m[1] > s.z0 && m[1] < s.z1 && s.top > WY + 4), 'the gates stop a boat');
   console.log(`[PASS] singok-weir.js: ${g.i.length / 3} triangles`);
 }
-for (const f of fs.readdirSync(dir).filter(f => !/^(kit|surfaces|index|seoulsup-tent|jamsil-weir|singok-weir|lake-woods|park-woods|silver-field|bird-motion|rock-domes|hongje-falls|sea|hwaseong-balloon|maisan-ground|sanbang-ground|mudeung-ground|halla-ground|ulsan-ground|museom-ground|sosu-ground|jeju|jeju-(?:ground|rocks|falls|palms|places|fields)|canola-field|wind-farms|sea-lights|solar-parks|farmland|farmland-plan|farmland-shapes|tides|tidal-flats|sea-farms|sea-farms-plan|sea-farms-shapes|salt-pans|drying-racks|squid-fleet|squid-boats|flat-ground|flat-walk|mud-prints|mud-life|mud-life-plan|mud-life-shapes|near|ice-fishing|ice-fishing-plan|drying-sheds|drying-paint|hanging|hanging-plan|hanging-shapes|mainland-falls|falls-list|falls-flow|falls-site|falls-rock|falls-water|falls-climbers|yard-crew|yard-crew-plan|yard-crew-shapes|ice-fishing-shapes|work-boats|work-boats-plan|work-boats-shapes|lake-ice|ice-map|ice-plan|dig-pits|winter-birds|winter-birds-plan|bird-flocks|bird-flock-shader|field-birds|field-bird-shape)\.js$/.test(f) && (!only || f === only + '.js'))) {
+for (const f of fs.readdirSync(dir).filter(f => !/^(kit|surfaces|index|seoulsup-tent|jamsil-weir|singok-weir|lake-woods|park-woods|silver-field|bird-motion|rock-domes|hongje-falls|sea|hwaseong-balloon|maisan-ground|sanbang-ground|mudeung-ground|halla-ground|ulsan-ground|museom-ground|sosu-ground|jeju|jeju-(?:ground|rocks|falls|palms|places|fields)|canola-field|wind-farms|sea-lights|solar-parks|farmland|farmland-plan|imun-estates|imun-ground|imun-shapes|daejo-estate|daejo-shapes|forestpath-plan|forestpath-shapes|forestpath-figures|farmland-shapes|tides|tidal-flats|sea-farms|sea-farms-plan|sea-farms-shapes|salt-pans|drying-racks|squid-fleet|squid-boats|flat-ground|flat-walk|mud-prints|mud-life|mud-life-plan|mud-life-shapes|near|ice-fishing|ice-fishing-plan|drying-sheds|drying-paint|hanging|hanging-plan|hanging-shapes|mainland-falls|falls-list|falls-flow|falls-site|falls-rock|falls-water|falls-climbers|yard-crew|yard-crew-plan|yard-crew-shapes|ice-fishing-shapes|work-boats|work-boats-plan|work-boats-shapes|lake-ice|ice-map|ice-plan|dig-pits|winter-birds|winter-birds-plan|bird-flocks|bird-flock-shader|field-birds|field-bird-shape)\.js$/.test(f) && (!only || f === only + '.js'))) {
   // The district decoder supplies farmland, it has no geometry of its own.
   // Exercise the shipped rows and boundary lookups instead of a mesh contract.
   if (f === 'farm-districts.js') {

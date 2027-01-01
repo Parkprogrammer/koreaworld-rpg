@@ -790,9 +790,18 @@ export function make(L) {
   //   the inner court of Unjoru, Gurye). The circles of data/landmark-tree-clear.json, at most 60 m: the ground around a big site keeps its yards
   // A clipped site already has an exact outline. Applying its extra
   // tree clearings here would rotate the entire grid before clipping.
-  const siteEx = (t, O, names = []) => O ? (t?.circles || [])
-    .filter(c => !names.some(name => c[3] === '지방 랜드마크 ' + name || (typeof c[3] === 'string' && c[3].startsWith(name + ' '))))
-    .map(c => [(c[1] - O.lon) * O.kx, (O.lat - c[0]) * O.kz, Mmin(c[2], 60)]) : [];
+  // Hundreds of clipped sites and thousands of circles: a name is looked up, not compared with every other one (32 ms at once before).
+  const siteEx = (t, O, names = []) => {
+    if (!O) return [];
+    const set = new Set(names), kr = new Set(names.map(name => '지방 랜드마크 ' + name));
+    const clipped = s => {
+      if (typeof s !== 'string') return false;
+      if (kr.has(s)) return true;
+      for (let i = s.indexOf(' '); i >= 0; i = s.indexOf(' ', i + 1)) if (set.has(s.slice(0, i))) return true;
+      return false;
+    };
+    return (t?.circles || []).filter(c => !set.size || !clipped(c[3])).map(c => [(c[1] - O.lon) * O.kx, (O.lat - c[0]) * O.kz, Mmin(c[2], 60)]);
+  };
   const create = o => {
     const { scene } = o, H = o.heightAt, st = o.streamer, mk = AL.circlesOf(o);
     const clips = st?.yardClips || [];
@@ -853,8 +862,8 @@ export function make(L) {
       // 칸 자리를 scene.userData.aptStalls(키 = 청크 + '#yards')에, 3 km 밖 '#yards' 기록은 지움
       compute: function* (ctx) {
         if (!isKr(o, ctx)) return [];
-        // Water works, concrete plants and mills (public/countryside/works): their yards are no car parks. Asked for with the first tile outside Seoul
-        works ||= import('../countryside/works/yards.js').then(m => m.loadYards()).catch(() => []).then(a => { exP.push(...a); worksIn = true; });
+        // Water works, concrete plants, mills and bus depots (public/countryside/works, termini): their yards are no car parks. Asked for with the first tile outside Seoul
+        works ||= Promise.all([import('../countryside/works/yards.js'), import('../countryside/termini/yards.js')].map(q => q.then(m => m.loadYards()).catch(() => []))).then(L => L.flat()).then(a => { exP.push(...a); worksIn = true; });
         while (!ex || !parks || !worksIn) yield 'wait';
         yield* waitForPlaygrounds(ctx); // mapped playgrounds are left out like small parks
         yield* waitForStanding(ctx); // so are mapped toilets, bins and fountains

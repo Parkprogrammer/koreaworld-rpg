@@ -52,7 +52,108 @@ function osongDoor(i,offset){
 
 // The two Busan sites are close enough for a single terrain update.
 // In Suwon the opening between the glazed side bays is a through route.
+function setecFace(x,z,r,h){
+  const a=r*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  return (u,d)=>[x+c*u+s*d,z+s*u-c*d,s,-c,h];
+}
+const setecHall=setecFace(-94.56,-3.56,Math.atan2(-33.87,-31.34)*180/Math.PI,-.492);
+const setecDocks=[
+  setecFace(-90.741,11.712,-43.65,.025),
+  setecFace(-8.995,-40.51,0,-.276),
+  setecFace(72.599,-23.63,45.98,-.059),
+];
+function doorBank(cx,cz,w,y,dx=0,dz=1){
+  return [-.375,-.125,.125,.375].map(t=>[cx+dz*w*t,cz-dx*w*t,dx,dz,y]);
+}
+
 await checkCameras({
+  'wonju-gymnasium':{
+    doors:[-4.474,0,4.474].flatMap(u=>doorBank(u,45.466263,3.864,.376)),
+    distance:3.767,
+    otherEntrances:[
+      {doors:[-11.768,0,11.768].flatMap(v=>doorBank(-42.828283,v,4.421,.376,-1,0)),distance:3.58},
+      {doors:[-2.695,2.695].flatMap(v=>doorBank(-42.828283,v,4.781,4.856,-1,0)),distance:3.646},
+    ],
+    // A short boom can lift under the name. Look both ways below
+    // the projecting parapet and the light beside the main sign.
+    closeViews:[
+      [[1.449,45.466263,0,1,.376],.728,2.046],
+      [[4.957,45.466263,0,1,.376],.86,2.37],
+      [[-5.923,45.466263,0,1,.376],.7,.759,true],
+      [[3.991,45.466263,0,1,.376],.781,1.891,true],
+      [[-42.828283,-13.425875,-1,0,.376],.74,3.126,true],
+      [[-42.828283,12.320625,-1,0,.376],.86,1.722],
+      [[-42.828283,.902125,-1,0,4.856],.86,1.506],
+    ],
+  },
+  'busan-sajik-arena':{
+    doors:[11.313,16.184,21.055].flatMap(u=>doorBank(u,48.029,4.043,.691)),
+    distance:3.834,
+    otherEntrances:[
+      {doors:[27.338,32.209].flatMap(v=>doorBank(48.028,v,4.043,-.367,1,0)),distance:3.498},
+      {doors:[-27.983,24.955].flatMap(u=>doorBank(u,48.029,4.337,9.011)),distance:3.62},
+      {doors:doorBank(48.028,24.413,4.337,9.011,1,0),distance:3.517},
+      {doors:doorBank(.317,-48.249,4.337,9.011,0,-1),distance:3.501},
+      {doors:doorBank(-48.211,-13.872,4.337,9.011,-1,0),distance:3.426},
+      {doors:doorBank(14.484,48.029,4.337,14.771),distance:3.313},
+      {doors:doorBank(48.028,17.315,4.337,14.771,1,0),distance:3.483},
+    ],
+  },
+  'samsan-world-gymnasium':{
+    doors:[12.798,18.971,25.144,31.317].flatMap(u=>doorBank(u,35.331,4.702,.861)),
+    distance:3.847,
+    otherEntrances:[
+      {doors:[8.221,14.061,19.901].flatMap(v=>doorBank(49.733,v,4.377,.861,1,0)),distance:3.695},
+      {doors:doorBank(-13.981,40.738,4.618,.861),distance:3.956},
+    ],
+  },
+  setec:{
+    posts:[-3.418,23.698].map(u=>[u,31.419,0,1,0]),
+    doors:[6.567,13.713].flatMap(x=>[-1.92525,-.64175,.64175,1.92525].map(u=>[x+u,22.305,0,1,.105])),
+    distance:2.652,open:{sky:[.55,.8]},
+    otherEntrances:[
+      {doors:[-1.94,-.64675,.64675,1.94].map(u=>setecHall(14.707+u,.313)),distance:2.283},
+      ...setecDocks.map((f,i)=>({
+        doors:[-2.473,0,2.473].map(u=>f([30,7,10.87][i]+u,.345)),distance:2.226,open:{min:2}
+      })),
+    ],
+  },
+  'bexco-exhibition-center-2':{
+    posts:[-38.58,-25.762,-16.371,18.927].map(u=>[u,44.624,0,1,.343]),
+    doors:[-10.284,.917,12.118].flatMap(x=>[-2.391,-.797,.797,2.391].map(u=>[x+u,35.471,0,1,.343])),
+    distance:3.914,open:{roof:[.8],passages:[[.917,45.015,0,1,.343]]},
+    // At the end of a short boom the lens can rise into the box
+    // above a door or meet its lit front before the glass.
+    closeViews:[
+      [[-12.675,35.471,0,1,.343],.38,1.722],
+      [[.12,35.471,0,1,.343],.716,1.938],
+      [[11.321,35.471,0,1,.343],.86,1.506],
+    ],
+    otherEntrances:[
+      {doors:[-2.391,-.797,.797,2.391].map(u=>[103.877,10.147+u,1,0,.343]),distance:3.804,open:{sky:[.55],roof:[.8]}},
+      {doors:[-2.246,-.748,.748,2.246].map(u=>[22.319+u,47.55,0,1,7.149]),distance:3.611,open:{min:6.65}}
+    ],
+  },
+  'sejong-convention-center':{
+    doors:[-16.061,-9.389].flatMap(x=>doorBank(x,17.506,6.022,1.073)),
+    distance:3.188,
+    otherEntrances:[
+      {doors:doorBank(43.374,17.458,5.664,-2.927),distance:3.711},
+      {doors:doorBank(-62.211,12.348,6.154,1.073,-1,0),distance:3.385},
+      {doors:doorBank(51.773,-23.408,3.774,2.324,0,-1),distance:2.768},
+    ],
+    closeViews:[
+      // Just before the boom lifts under the three projecting lights.
+      [[-16.81375,17.506,0,1,1.073],.764,3.018],
+      [[-62.211,10.04025,-1,0,1.073],.692,1.722],
+      [[45.498,17.458,0,1,-2.927],.716,1.398],
+      [[43.374,17.458,0,1,-2.927],.8,1.161],
+      [[-16.061,17.506,0,1,1.073],.8,1.085],
+      [[-9.389,17.506,0,1,1.073],.8,1.047],
+      [[-62.211,12.348,-1,0,1.073],.8,.958],
+      [[51.773,-23.408,0,-1,2.324],.8,.973],
+    ],
+  },
   'gunsan-saemangeum-convention-center': {
     doors:[-1,0,1].flatMap(i=>[-1.924,-.641,.641,1.924]
       .map(d=>[-7.416+i*21.884/3+d,35.888,0,1,.584])),

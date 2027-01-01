@@ -41,9 +41,40 @@ export function createRailCore(data, toXZ, saved) {
   });
   const lines = data.lines.map(([id, name, st, seconds]) => ({ id, name, seconds, st: st.map(i => stations[i]) }));
   for (const l of lines) for (const s of l.st) s.lines.push(l);
+  // Stamp-only visits do not need a trip index. Build it once on the
+  // first actual journey, preserving indexOf's first stop on a loop.
+  let indexed = false;
+  function indexLines() {
+    // Collisions beyond 32 services only trigger an extra exact lookup.
+    // Never use a shared bit alone as proof of a transfer.
+    const positions = new Uint8Array(lines.filter(l => l.st.length <= 255).length * stations.length);
+    for (let i = 0; i < lines.length; i++) lines[i].bit = 1 << (i & 31);
+    let start = 0;
+    for (const l of lines) {
+      l.changes = 0;
+      const position = l.position = l.st.length <= 255
+        ? positions.subarray(start, start + stations.length) : new Uint32Array(stations.length);
+      if (l.st.length <= 255) start += stations.length;
+      for (let i = 0; i < l.st.length; i++) {
+        const id = l.st[i].i;
+        for (const other of l.st[i].lines) l.changes |= other.bit;
+        if (!position[id]) position[id] = i + 1;
+      }
+    }
+    indexed = true;
+  }
   // Most regional stops have just one service. Compact the append buffers
   // once the network is linked, preserving station and service order.
-  for (const station of stations) station.lines = station.lines.slice();
+  const single = new Map();
+  for (const station of stations) {
+    if (station.lines.length !== 1) {
+      station.lines = station.lines.slice();
+      continue;
+    }
+    const line = station.lines[0];
+    if (!single.has(line)) single.set(line, [line]);
+    station.lines = single.get(line);
+  }
   // Sorted references keep the twice-per-second stamp poll local even as
   // the network grows. Preserve the original order for saved station IDs.
   const byX = stations.slice();
@@ -74,6 +105,7 @@ export function createRailCore(data, toXZ, saved) {
     if ((tx - fx) ** 2 + (tz - fz) ** 2 < JUMP_M ** 2) return null;
     const b = arrival(tx, tz);
     if (!b) return null;
+    if (!indexed) indexLines();
     const origin = arrival(fx, fz);
     if (origin) return planRailTrip(origin, b, data);
     let best = null, bd = Infinity;
@@ -101,7 +133,7 @@ export function createRailCore(data, toXZ, saved) {
   function connects(a, b) {
     for (const left of a.lines) for (const stop of left.st) {
       if (stop.lines.length < 2) continue;
-      for (const right of b.lines) if (stop.lines.includes(right)) return true;
+      for (const right of b.lines) if (right.position[stop.i]) return true;
     }
     return false;
   }

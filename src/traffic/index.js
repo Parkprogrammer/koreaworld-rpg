@@ -1,5 +1,6 @@
 // 서울시 버스 노선,배차 기반 AI 시내버스 + 도로 그래프 기반 AI 차량 및 신호등 연동
 import { Mmin, Mmax, Mabs, Mfloor, Mround, Mceil, Msin, Mcos, Matan2, Msqrt, PI } from './math.js';
+import { ploughPaths } from '../road-snow.js';
 import { alleyTurnEntry } from './alley-entry.js';
 import { uploadPrefix } from '../instance-prefix.js';
 import { CELL_SIZE as OB, createObstacleGrid } from './obstacles.js';
@@ -499,7 +500,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     for (const b of [riders, riders.far]) b?.setColorAt(0, _col.setHex(0));
     for (const im of meshList) if (im.riderSlots) im.wear = RD.wear[im.name.slice(8)] || RD.wear.moto;
   }
-  const hulls = shadowHulls(meshList.reduce((n, im) => n + im.instanceMatrix.count, 0)), sun = scene.children.find(o => o.isDirectionalLight);
+  const MAX_HEADS = 120;
+  const hulls = shadowHulls(meshList.reduce((n, im) => n + im.instanceMatrix.count, 0), MAX_HEADS), sun = scene.children.find(o => o.isDirectionalLight);
   root.add(hulls.mesh);
   if (riders) riders.count = 0;
   // [BLDG-B] city bus agents (bi 0 .. busN - 1): the regional day service preserves nearby trips when thinning
@@ -518,9 +520,9 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
   };
 
   // 신호등 기둥(약 1,300 삼각형)도 차처럼 poleMesh는 자료(충돌용 행렬), 그리는 것은 시야 안 기둥만 채우는 poleR('-lo', 같은 정점 버퍼).
-  const MAX_HEADS = 120, poleMesh = makeIM(buildTrafficPoleGeometry(), signalPoleMat, MAX_HEADS, 'traffic-light-poles'), lampMesh = makeIM(new THREE.BoxGeometry(0.28, 0.26, 0.3), lampMat, MAX_HEADS * 3, 'traffic-light-lamps');
+  const poleMesh = makeIM(buildTrafficPoleGeometry(), signalPoleMat, MAX_HEADS, 'traffic-light-poles'), lampMesh = makeIM(new THREE.BoxGeometry(0.28, 0.26, 0.3), lampMat, MAX_HEADS * 3, 'traffic-light-lamps');
   let lampR, polesSent = 0, armScale; // armScale: length of a mast arm (app-ext/road-models.js), in the x scale of the instance
-  const poleR = makeIM(poleMesh.geometry, signalPoleMat, MAX_HEADS, 'traffic-light-poles-lo'); poleR.count = 0; poleR.castShadow = true; poleMesh.visible = false;
+  const poleR = makeIM(poleMesh.geometry, signalPoleMat, MAX_HEADS, 'traffic-light-poles-lo'); poleR.count = 0; poleMesh.visible = false;
   const signTex = buildRoadSignAtlas();
   const signGeo = new THREE.BoxGeometry(1.96, 0.57, 0.04).translate(1.62, 5.26, 0);
   const extraSigns = new Int16Array(MAX_HEADS);
@@ -749,8 +751,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     syX = cx; syZ = cz;
     if (cam) viewTime = simTime, _fr.setFromProjectionMatrix(_fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const vx = cam ? cam.matrixWorld.elements[12] : cx, vz = cam ? cam.matrixWorld.elements[14] : cz;
-    // Nothing outside twice the half width of the sun's box can reach it.
-    const cast = hulls.begin(sun, cam), reach = cast ? (2 * sun.shadow.camera.right) ** 2 : 0;
+    const cast = hulls.begin(sun, cam);
     // 저사양은 주차 슬롯과 카메라 뒤 차량을 제외한 실제 운행 버스 중 가까운 두 대만 고른다.
     // 노선별로 나누지 않아 한 종류의 버스만 보일 때도 두 칸을 쓸 수 있다.
     let first, second;
@@ -772,6 +773,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     const farD = (cam ? cam.projectionMatrix.elements[5] * 34.6 : 60) ** 2, midD = sun && !sun.castShadow ? 0 : farD / 5.76;
     impacts?.dents?.begin(publishCars, midD > 0);
     for (const im of meshList) {
+      const winter = im.winter;
+      winter?.fleet.begin();
       const h = im.hiIM, r = im.rIM, S = r.std, w = r.far, M = im.instanceMatrix.array, C = im.instanceColor?.array;
       const slots = riders && r.visible ? im.riderSlots : 0;
       if (C) for (const m of [r, S, w]) if (m && !m.instanceColor) m.setColorAt(0, _col.setHex(0xffffff));
@@ -779,11 +782,20 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       const F = im.fi?.hiIM; let j = lowSpec && h ? h.count : 0, k = 0, n = 0, f = 0, s = 0;
       for (let i = 0; i < im.count; i++) {
         const o = i * 16, live = M[o] * M[o] + M[o + 2] * M[o + 2] > 1e-6;
-        // 카메라 뒤 차량이 앞쪽 차량의 고정밀 슬롯까지 차지하지 않게 두 단계에 같은 시야 검사를 쓴다.
-        if (!live || cam && !_fr.intersectsSphere(_sp.set(_pos.set(M[o + 12], M[o + 13], M[o + 14]), 12 + 0.25 * Mhypot(M[o + 12] - vx, M[o + 14] - vz)))) continue;
+        if (!live) continue;
+        // A bus behind the camera can shade the road ahead. The sun
+        // picks from the source slots before we cull the colour pass.
+        const X = im.form?.[i], snow = winter?.slots[i];
+        if (cast && hulls.covers(M, o)) {
+          const fit = snow ? winter.fleet.fit : X ? X.fit : i < slots && !im.unseated?.has(i) ? im.fitR : im.fit;
+          hulls.add(M, o, fit);
+        }
+        if (cam && !_fr.intersectsSphere(_sp.set(_pos.set(M[o + 12], M[o + 13], M[o + 14]), 12 + 0.25 * Mhypot(M[o + 12] - vx, M[o + 14] - vz)))) continue;
         const e = (M[o + 12] - vx) ** 2 + (M[o + 14] - vz) ** 2;
-        const X = im.form?.[i]; // a bus of another shape: traffic-ext/bus-forms.js
-        if (cast && e < reach) hulls.add(M, o, X ? X.fit : i < slots && !im.unseated?.has(i) ? im.fitR : im.fit);
+        if (snow) {
+          if (i !== cabin) winter.fleet.add(snow, M, i, e, midD, farD);
+          continue;
+        }
         if (im.dent && !X && e < farD * 2 && im.dent(im, i, M, C, im.sigA[i] + 32 * i)) continue; // dented by a crash: traffic-ext/street-dents.js draws it alone
         if (i === cabin) continue; // the player is inside: traffic-ext/bus-cabin.js draws it
         if (X) { BF.add(X, M, C, i, im.sigA[i] + 32 * (i + (r.geometry.busRows?.[0] || 0)), e, midD, farD); continue; }
@@ -816,12 +828,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     }
     BF?.publish(publishCars);
     for (const b of [riders, riders?.far]) if (b) { uploadPrefix(b.instanceMatrix, b.count); if (b.instanceColor) uploadPrefix(b.instanceColor, b.count); }
-    uploadPrefix(hulls.mesh.instanceMatrix, hulls.end());
     const PM = poleMesh.instanceMatrix.array, QM = poleR.instanceMatrix.array;
     const phases = lampMesh.instanceColor.array, drawn = lampR?.instanceColor.array;
     let n = 0, fresh = false, changed = false; // phases can change even for the same posts
     for (let i = 0; i < poleMesh.count; i++) {
       const o = i * 16;
+      if (cast && hulls.covers(PM, o)) hulls.post(PM, o, armScale && headArm[i]);
       if (cam) {
         // Three metres up the shaft, also when a collision has tipped it over.
         const x = PM[o + 12], z = PM[o + 14];
@@ -838,6 +850,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       if (changed || n > lampR.count) uploadPrefix(lampR.instanceColor, n);
       lampR.count = n;
     }
+    uploadPrefix(hulls.mesh.instanceMatrix, hulls.end());
     poleR.count = n; if (fresh || n > polesSent) { uploadPrefix(poleR.instanceMatrix, n); polesSent = n; }
   }
 
@@ -1186,7 +1199,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         let pick = sum * (u / weight);
         for (const e of _candEdges) if ((pick -= e.vm) < 0) return e;
       }
-    } else if (vEdges.length && (salt & 1)) for (const e of vEdges) if ((!wantBus || e.b) && !(hw && e.c) && (!zn || (zn === 'xo' ? e.kr && !e.c : FX ? FX.edgeOk(zn, e) : zn === 'sweep')) && ok(e)) _candEdges.push(e);
+    } else if (vEdges.length && (salt & 1)) for (const e of vEdges) if ((!wantBus || e.b) && !(hw && e.c) && (!zn || (zn === 'xo' ? e.kr && !e.c : zn === 'sweep' ? onNetwork(e) : FX?.edgeOk(zn, e))) && ok(e)) _candEdges.push(e);
     if (!_candEdges.length && edges.length) {
       const r = Mceil(ring[1] / 250);
       const scan = fn => eachNear(edgeBuckets, Mfloor(px / 250), Mfloor(pz / 250), id => {
@@ -1216,7 +1229,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         }
         while (k--) _candEdges.push(e);
       }, r);
-      scan(e => (!wantBus || e.b) && !(hw && e.c) && (!zn || (zn === 'xo' ? e.kr && !e.c : FX ? FX.edgeOk(zn, e) : zn === 'sweep')) && e.L >= 22 && ok(e) && (e.bridge || coverAt?.(e.mx, e.mz) !== 3));
+      scan(e => (!wantBus || e.b) && !(hw && e.c) && (!zn || (zn === 'xo' ? e.kr && !e.c : zn === 'sweep' ? onNetwork(e) : FX?.edgeOk(zn, e))) && e.L >= 22 && ok(e) && (e.bridge || coverAt?.(e.mx, e.mz) !== 3));
       if (!_candEdges.length && wantBus) scan(e => e.c <= 3 && !e.kr && e.L >= 20 && ok(e));
     }
     // [BLDG-B] a regional city bus starts on the route with fewest buses among those in reach (krPick then takes it), so every estimated
@@ -1230,6 +1243,18 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       if (rb >= 0) { let w = 0; for (const e of _candEdges) if (e.nbs && rb in e.nbs) _candEdges[w++] = e; _candEdges.length = w; }
     }
     if (!_candEdges.length) return null;
+    // Prefer a nearby arterial on snow duty. Keep the normal visibility and
+    // clearance checks, and retain a fallback for places with only local roads.
+    if (zn === 'sweep' && NS?.plowing) {
+      let count = 0, rank = 0;
+      for (const e of _candEdges) {
+        if (e.cf || e.ys || e.dead || !onNetwork(e) || e.c < 1 || e.c > 2) continue;
+        const score = (e.mx-px)**2 + (e.mz-pz)**2 < 180**2 ? 2 : 1;
+        if (score > rank) { count = 0; rank = score; }
+        if (score === rank) _candEdges[count++] = e;
+      }
+      if (count) _candEdges.length = count;
+    }
     // A short exit ramp can still be tagged as expressway. Prefer through
     // links for Seoul coaches. Streamed decks may lack a graph node.
     // Keep the original pool if no through link is known.
@@ -1493,8 +1518,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     updateAgentPose(ag, 1);
     // Check the final lane offset and stop-line clamp. The ordinary
     // player cone cannot exclude all visible lanes under an aerial camera.
-    let blocked = false;
-    if ((!krN || ah) && !at && !ring && !ag.isBus && !ag.hw && !ag.fz) {
+    // A long link can put a coach beside the player despite its distant
+    // midpoint. Check the actual spawn, except for explicit departures
+    // and traffic on a different level.
+    let blocked = !at && Mabs(m[4] - px) < 10 && Mabs(m[6] - pz) < 10 &&
+      Mabs(m[5] - (st?.pos?.y ?? m[5])) < 3.5;
+    if (!blocked && (!krN || ah) && !at && !ring && !ag.isBus && !ag.hw && !ag.fz) {
       const d = (m[4] - px) ** 2 + (m[6] - pz) ** 2;
       blocked = ah ? !AH.fits(m[4], m[6]) : d < SPAWN_R[0] ** 2 || d > SPAWN_R[1] ** 2 || !anyView && inShot(ag);
       if (ah && !blocked) AH.took();
@@ -1914,6 +1943,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         if (c.c < 2 || c.c > 4) sc -= 3;
         else if (FX?.mealRoad?.(c.mx, c.mz)) sc += 0.6;
       }
+      // A concrete mixer keeps to the c 2..4 streets round its building site.
+      if (ag.fz === 'site' && FX && !FX.edgeOk('site', c)) sc -= 3;
       // [BLDG-A] V53 evening parcel rounds: a box van or 1 t truck near Busan and Daegu homes leans to the residential streets
       if (vanEve > 0 && (ag.kind === 'kcar_box' || ag.kind === 'truck') && c.kr) { if (c.c >= 3 && FX?.nearHome?.(c.mx, c.mz, 150)) sc += 2 * vanEve; else if (c.c <= 2 && cur.kr && cur.c >= 3 && FX?.nearHome?.(cur.mx, cur.mz, 150)) sc -= vanEve; }
       // [BLDG-A] V51 container truck: keeps to regional c 0..2 roads and takes the edge heading most towards its trip target
@@ -1980,10 +2011,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       return !(Mabs((coll?.walkEdge?.(mx, mz) ?? 9) - 2.35) < .35);
     };
 
+    let late = false;
     for (let i = 0; i < _nearLights.length && activeHeadCount < MAX_HEADS; i++) {
       const L = _nearLights[i][1];
       // 한 번에 몇 곳만 다시 배치하고 나머지는 다음 갱신(0.25초 뒤)으로 미뤄 프레임 끊김을 막는다.
-      if ((!L[5] || L[8] !== commitTag) && budget-- > 0) {
+      // 도로 칸이 아직 다 안 된 곳도 미룬다. 먼저 물으면 타일 하나를 그 자리에서 다 만든다(10~28 ms).
+      if ((!L[5] || L[8] !== commitTag) && budget-- > 0 && !(late ||= coll?.warmAt?.(L[0], L[1], .5) === false)) {
         L[5] = placeIntersectionHeads(L[0], L[1], Matan2(L[2], L[3]), L[7] || 12, (L[6] & SIGNAL_FLAG.MAJOR_4WAY) !== 0, clearPole, L[5] || []);
         L[8] = commitTag;
       }
@@ -2020,7 +2053,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         if (!glbSignalReady) for (let b = 0, cY = Mcos(yaw), sY = Msin(yaw); b < 3; b++) { const lx = 1.95 + b * 0.4; setM(lampMesh, h * 3 + b, mx + lx * cY - 0.16 * sY, my + 5.45, mz - lx * sY - 0.16 * cY, 0, yaw); }
       }
     }
-    lastLightCommit = budget < 0 ? -3 : commitTag;
+    lastLightCommit = budget < 0 || late ? -3 : commitTag;
     extraSigns.fill(-1);
     plateN = 0;
     if (ixGrid) for (let h = 0, last = null; h < activeHeadCount && plateN < 48; h++) {
@@ -2454,6 +2487,12 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
             // bus behind saw the bus at the stop only from 12 m, stood within one frame from 9 m/s and sank up to 2 m into it.
             const ke = oe === me ? om[0] > m[0] && me : oe === ag.nx && ag.nf === me && oe, kS = ag.isBus && ke && dot >= .92 ? busStop(ag, ke) : 0;
             const kerb = kS > 0 && om[0] > kS - 40 && om[0] < kS + 8 && Mabs(kerbSide(ke, om[0], ag.len) - ag.wid * .5 - .3 - o.ref.lo) <= lim;
+            // Where two lanes draw together, a faster car right beside us is gone before we could touch it. It has no gap to us yet, and
+            // the rule below made a truck stop dead from 34 km/h for it. Sideways we gain 2.5 m/s² up to 2.2 m/s (updateAgentPose).
+            // Not below 5 m/s, where waiting is no hard stop, nor at a fork or on a curve, where the bodies stand at an angle.
+            const reach = (ag.len + o.ref.len) * .5, apart = Mmax(0, reach - along) / (om[1] - m[1]);
+            if (!into && !queued && !kerb && m[1] > 5 && om[1] > m[1] && along < reach + 1.6 && o.ref.edge === ag.edge && dot >= .92 && !ag.edge.forkEnd && !ag.edge.forkStart && !ag.cv && !o.ref.cv &&
+                apart * Mmin(2.2, Mabs(ag.lv || 0) + 1.25 * apart) < lat - lim) continue;
             if (!into && !queued && !kerb && (dot < .92 || o.ref.edge !== ag.edge || ag.swT > 0 ||
                 ag.lane === o.ref.lane && (ag.pk === ag.edge) === (o.ref.pk === ag.edge) && (ag.turn || o.ref.turn || om[0] <= m[0] || Mabs(ag.lo - o.ref.lo) <= lim) ||
                 Mabs(ownOff(ag, ag.edge, om[0]) - o.ref.lo) > lim)) continue;
@@ -2803,6 +2842,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
       if (s >= 0 && s < 1.8) {
         if (ag.isBus) { ag.doorAt = simTime; ag.servedStop = true; }
         m[2] = RX ? (e.kr && TB && (ag.hw || ag.kind === 'coach' && TB.on() && TB.bays.has(e)) ? TB.dwell(ag, e, simTime, ag.isBus && BS?.at(ag, e)) : RX.busDwell(ag, e)) : 3;
+        m[2] += globalThis.__game?.weather?.winter?.delay(ag,true) || 0;
         m[3] = e.kr ? m[2] + 4 : 28;
         m[1] = sp = 0;
         if (ag === ridingAgent) {
@@ -3018,6 +3058,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (ag.em || ag.home) sp = DP.speed(ag, e, m[0], sp);
     if (e.ly) sp = LY.speed(ag, e, sp);
     if (ag === ridingAgent && busTrip.halt) sp = Mmin(sp, m[1] < 1 ? 0 : m[1] - .5), ag.sig = 3; // somebody has hit the driver (traffic-ext/bus-cabin.js): 6 m/s2, a full brake with people standing (estimate)
+    if (globalThis.__game?.weather?.winter?.stranded(ag)) sp = 0;
     ag.hold = sp < .3 && m[1] < .3;
     sp = aheadLimit(ag, Mmin(sp, ag.ease)); // ease, shy, lamp: courtesy between drivers (traffic-ext/manners.js)
     if (MW && sirs.length && e.el >= 0 && !ag.sr && !ag.pursuit) sp = MW.cross(ag, e, sp, sirs, dt);
@@ -3031,7 +3072,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (jamK>.3 && screened && m[1]<.1 && !ag.rw && !ag.sr && !ag.pursuit &&
         ag._wr?.motion?.[1]>.1 && sp<jamK * RX.JAM_GAP * 1.15 * hdK) sp=0;
     if (m[1] < .3 && sp > (jamK && ag._who === 0 ? .1 : 1) && !ag.sr && !ag.pursuit) {
-      if (!ag.rw) ag.startWait = .5 + ag.slot % 4 * .2 + (jamK && ag._who === 0 ? jamK * RX.JAM_START * (screened ? 1 : .5) : 0)
+      if (!ag.rw) ag.startWait = (globalThis.__game?.weather?.winter?.delay(ag,false)||0) + .5 + ag.slot % 4 * .2 + (jamK && ag._who === 0 ? jamK * RX.JAM_START * (screened ? 1 : .5) : 0)
             + (jamK>.3 && (ag.isBus || ag.kind==='truck') ? .5 : 0);
       if ((ag.rw = (ag.rw || 0) + dt) < ag.startWait) sp = 0;
     } else if (m[1]>=.3 || jamK>.3 && sp<=.1) ag.rw=0;
@@ -3718,7 +3759,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (!srP) srP = trafficExt('school-runs.js').then(m => { SR = m.createSchoolRuns(); srM = m; }, () => {});
     if (SR) { srX = px; srZ = pz; SR.update(dt, simTime, px, pz, serviceHour, srCtx); } /* 서울은 어린이보호구역 학교 */
     // 서울도 같은 쓸기, 제설(눈), 물청소(폭염) 차(서울시 도로 청소 차량 운영, 시각과 몫은 지방과 같은 추정)
-    if (!nsP) nsP = trafficExt('night-services.js').then(m => { NS = m.createNightServices({ THREE, scene }); }, () => {});
+    if (!nsP) nsP = trafficExt('night-services.js').then(m => { NS = m.createNightServices({ THREE, scene, paths: ploughPaths.value }); }, () => {});
     if (NS) { nsX = px; nsZ = pz; NS.update(dt, simTime, px, pz, serviceHour, nsCtx); } /* 서울은 rushH가 없어 게임 시각 */
     // [BLDG-B] intercity express coach routes on the expressways (traffic-ext/intercity.js); due starts once a frame
     if (krN && !icP) icP = trafficExt('intercity.js').then(m => { IC = m.createIntercity({ origin: manifest.origin }); if (krN) regionalBuses(); }, () => {});
@@ -3753,7 +3794,7 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
         ag.isBus && krN > 0 && !krR.length ||
         ag.isBus && nbOn && ag.bi >= RX.NIGHT_BUS_N ||
         ag.isBus && dayLimit >= 0 && ag.dayOff ||
-        !ag.isBus && !ag.ic && !ag.police && !ag.emg && !(krN > 0 && (ag.kind === 'garbage' || ag.fz === 'sweep')) && xoOff(ag, Mmin(0.9999, ag.densityRoll / densityWeight(ag.kind)) % 1, (ag.kind === 'taxi' ? dnT : dn) * devK, ag.hw || ag.fz && ag.fz !== 'rural') ||
+        !ag.isBus && !ag.ic && !ag.police && !ag.emg && !(krN > 0 && ag.kind === 'garbage' || ag.fz === 'sweep' && (krN > 0 || NS?.plowing)) && xoOff(ag, Mmin(0.9999, ag.densityRoll / densityWeight(ag.kind)) % 1, (ag.kind === 'taxi' ? dnT : dn) * devK, ag.hw || ag.fz && ag.fz !== 'rural') ||
         (ag.police && !ag.pursuit || ag.emg && !ag.sr) && ag.serviceRoll > plK * (ag.police ? 0.5 : 0.25);
   }
   // The car has come to the end of e: onto the next road, or (true) placed anew.
@@ -3771,6 +3812,8 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     if (ag.fz === 'down' && !ag.em && (next.c < 2 || !FX?.nearHub(next.mx, next.mz, 400)) && canRetire(ag, px, pz)) { spawnAgent(ag, px, pz, i + Mfloor(simTime * 7)); return true; }
     // [BLDG-A] V51 a container truck about to leave the regional c 0..2 roads of the port corridors starts again in them when out of view
     if (ag.fz === 'port' && !FX?.edgeOk('port', next) && canRetire(ag, px, pz)) { spawnAgent(ag, px, pz, i + Mfloor(simTime * 7)); return true; }
+    // A concrete mixer about to leave the streets round its site starts again on them when out of view, like the others above.
+    if (ag.fz === 'site' && FX && !FX.edgeOk('site', next) && canRetire(ag, px, pz)) { spawnAgent(ag, px, pz, i + Mfloor(simTime * 7)); return true; }
     // [BLDG-B] an expressway-only car (xo) about to leave the expressway starts again on it when out of view
     if (ag.xo && (next.c || !next.kr) && canRetire(ag, px, pz)) { spawnAgent(ag, px, pz, i + Mfloor(simTime * 7)); return true; }
     if (ag.turn && !ag.pursuit && !ag.sr && next.v !== e.u && laneCount(e) > 1) tlS[0]++, tlS[1] += !laneFits(e, ag.turn, ag.lane, laneCount(e));

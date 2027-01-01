@@ -1,16 +1,17 @@
+import { withParks, loadPark, clearPark, olympicSeating } from './ballpark-entry.js';
 import { giveUp } from '../spent.js';
-import { runAll } from '../frame-work.js';
+import { runAll, work } from '../frame-work.js';
 import { meshoptModule, modelModule, modelTask } from '../model-module.js';
-import {addBridgePlatforms, schedulePalaceTextures} from './palace-grounds.js';
+import {addBridgePlatforms, authoredFootprints, localPolyFootprint, schedulePalaceTextures} from './palace-grounds.js';
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
-import { wetFrontage, streetIrradiance, eveningWall, prepareLandmarkMaterial, measurePanes } from '../surface-highlights.js';
+import { wetFrontage, streetIrradiance, eveningWall, officeGlazing, prepareLandmarkMaterial, measurePanes } from '../surface-highlights.js';
 import { WATER_UV, paintGlass, clearGlassCaps } from './glass-paint.js';
 import { warmObj, registerCutaway } from '../zero-hitch.js';
 import { approachHeight, hasFixedGround } from './ground-reference.js';
 import { glowName, prepareGlow, skylineGain } from './glow.js';
 import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
-import { SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, GOCHEOK_DOME_FOOTPRINT, GOCHEOK_DOME_PLINTH_SCALE, LANDMARK_DEM_Y } from '../districts.js';
+import { ballparks, SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, GOCHEOK_DOME_FOOTPRINT, GOCHEOK_DOME_PLINTH_SCALE, LANDMARK_DEM_Y } from '../districts.js';
 
 const LM = await fetch('data/landmarks-meta.json').then(r => {
   if (!r.ok) throw new Error('landmarks-meta.json HTTP ' + r.status);
@@ -38,7 +39,7 @@ const collFile = async file => {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 };
-// Short outlines of one area share a file, by landmark id (collG)
+// Outlines sharing a file (collG) are keyed by landmark id.
 export const readLandmarkColl = (id, area) => collTask(id, async () => {
   const c = area ? (await collTask(area, () => collFile(area)))[id] : await collFile(id);
   if (!Array.isArray(c)) throw new Error('lm-coll ' + id + ': not an array');
@@ -101,6 +102,7 @@ function createSharedMaterials(glassTex) {
     out[k] = new THREE.MeshStandardMaterial(o);
     if (k === 'glass' || k === 'metal') prepareLandmarkMaterial(out[k], k === 'glass');
   }
+  out.glass.onBeforeCompile = officeGlazing;
   installLandmarkStoneAshlar(out.stone);
   return out;
 }
@@ -813,9 +815,7 @@ function buildFarSilhouette(id, mat) {
 
 // ── 동적 충돌 폴리곤 생성 (광화문 3홍예문 보행 통과 포함) ────────────────
 function makeRectFootprint(cx, cz, hw, hd, top) {
-  const x0 = cx - hw, x1 = cx + hw, z0 = cz - hd, z1 = cz + hd;
-  const pts = new Float32Array([x0, z0, x1, z0, x1, z1, x0, z1]);
-  return { pts, x0, x1, z0, z1, top, _landmark: true };
+  return rotPolyFootprint(cx, cz, -hw, hw, -hd, hd, 0, top);
 }
 
 function wingFootprints(x, z, gy, o) {
@@ -834,21 +834,7 @@ function roundFootprint(x, z, r, segs, top) {
 
 // 임의 ry 회전 사각형 → 정확한 폴리곤 pts + 세계 AABB (A02 독립문 39.6° 사선 배치용)
 function rotPolyFootprint(x, z, lx0, lx1, lz0, lz1, ry, top) {
-  return localPolyFootprint(x, z, [[lx0, lz0], [lx1, lz0], [lx1, lz1], [lx0, lz1]], ry, top);
-}
-
-// 임의 ry 회전 로컬 다각형 [[lx,lz],...] → 세계 폴리곤 pts + AABB (A04 세계평화의문 오목 날개 끝 본체)
-function localPolyFootprint(x, z, local, ry, top) {
-  const cs = Math.cos(ry), sn = Math.sin(ry);
-  const pts = new Float32Array(local.length * 2);
-  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-  local.forEach(([lx, lz], j) => {
-    const wx = pts[j * 2] = x + lx * cs + lz * sn;
-    const wz = pts[j * 2 + 1] = z - lx * sn + lz * cs;
-    if (wx < x0) x0 = wx; if (wx > x1) x1 = wx;
-    if (wz < z0) z0 = wz; if (wz > z1) z1 = wz;
-  });
-  return { pts, x0, x1, z0, z1, top, _landmark: true };
+  return localPolyFootprint(x, z, [lx0, lx1, lz0, lz1], ry, top, true);
 }
 
 // 숭례문,흥인지문: 홍예문 통로(-passW/2..+passW/2)를 비우고 좌우 육축,성곽 날개,옹성 호만 충돌 처리
@@ -918,34 +904,7 @@ function disposeGlb(obj) {
 
 function buildLandmarkFootprints(lm, gy) {
   const { id, x, z, h } = lm;
-  if (lm.coll) {
-    const ry = lm.ry || 0, lifts = lm.roofLift;
-    return lm.coll.map(c => {
-      const rect = Array.isArray(c), low = rect ? c[6] : c.low;
-      const fp = rect
-        ? rotPolyFootprint(x, z, c[0], c[1], c[2], c[3], c[5] ?? ry, gy + (c[4] ?? h))
-        : localPolyFootprint(x, z, c.pts, c.ry ?? ry, gy + (c.h ?? h));
-      // The optional lower edge, like the top, is relative to the landmark.
-      if (low != null) fp.low = gy + low;
-      // Straight blocks that fill their outline up to the roof hide what stands behind them (src/horizon.js).
-      else if (/^gangnam-(?!.*street)/.test(id)) fp.solid = true;
-      else if (c.solid) fp.solid = gy + c.solid; // closed only up to here
-      // Wings of one complex can have separate entrances and roofs.
-      // An overpass or its canopy must not call a lift from the street.
-      if (lm.walkableRoof) fp.walkableRoof = true;
-      if (lifts) {
-        const lift = c.lift !== false && (Array.isArray(lifts) ? lifts[c.lift ?? 0] : lifts);
-        fp.roofLift = lift;
-        // Measure from this surface. The ground can stream in later
-        // and move both this roof and the covered floor together.
-        if (lift?.level != null) fp.liftRise = gy + lift.level - fp.top;
-      }
-      // A mono-pitch roof falls away from the first edge of the rotated
-      // polygon. Share the worker roof profile used by push and roofAt.
-      if (c.fall) fp.ridge = [...fp.pts.subarray(0, 4), ...c.fall, 0];
-      return fp;
-    });
-  }
+  if (lm.coll) return authoredFootprints(lm, gy);
   if (HANYANG_GATE_SPECS[id]) return buildHanyangGateFootprints(x, z, gy, HANYANG_GATE_SPECS[id]);
   if (id === 'dokripmun') {
     // 홍예문 통로(-passW/2..+passW/2)를 비우고 좌우 육축 + 영은문 주초만 충돌 처리
@@ -1284,10 +1243,10 @@ export function* landmarkSteps({
     },
   };
   let nMade = 0;
-  for (const meta of SEOUL_TOP15_META) {
+  for (const meta of withParks(SEOUL_TOP15_META,ballparks(),heroes,toX,toZ)) {
     if (!(++nMade & 7)) yield;
     const loadRegion = heroRegionFor(meta.id);
-    if (!loadRegion && !meta.glb) continue;
+    if (!loadRegion && !meta.glb && !meta.park) continue;
     const x = toX(meta.lon);
     const z = toZ(meta.lat);
     const demY = LANDMARK_DEM_Y[meta.id] ?? 24;
@@ -1369,7 +1328,8 @@ export function* landmarkSteps({
 
   if (coll && viewWalls.length) coll.viewWalls = viewWalls;
   if (coll && footprints.length) {
-    coll.addExtra(footprints);
+    // Only heights change when these outlines settle on terrain.
+    coll.addExtra(footprints, true);
   }
 
   // 원거리 실루엣(전부 farMat,비인덱스,같은 속성)을 멀티 드로우 메시 1개로: DC 17~21 → 1(보이는 실루엣 0이면 0).
@@ -1488,8 +1448,13 @@ export function* landmarkSteps({
     e.fails = 0;
     return e;
   }
+  const {clearSeating,updateSeating}=olympicSeating(new THREE.Vector3(),work,e=>syncGlb(e));
   function clearNear(e) {
+    if (e.parkVisit) clearPark(e,coll);
+    if (e.seating) clearSeating(e);
     khs?.clear(e);
+    e.bowl?.dispose();
+    e.bowl = e.visitBowl = null;
     if (e.groves) for (const g of e.groves) g.free();
     e.groves = null;
     if (e.glb) { disposeGlb(e.nearGroup); e.glbMats = null; }
@@ -1514,7 +1479,11 @@ export function* landmarkSteps({
     e.collF = 2;
     const install = c => {
       if (disposed) return;
-      e.coll = c; e.collF = 3;
+      // Cache the source even if this neighbourhood has been retired.
+      // Only a current visit can add walls, start a fit or move the camera.
+      e.coll = e.keepWall ? c.filter(e.keepWall) : c;
+      if (e.collF !== 2) return;
+      e.collF = 3;
       const f = e.footprints = buildLandmarkFootprints(e, e.y);
       coll?.addExtra(f);
       // The walking camera caches nearby walls by list identity.
@@ -1524,7 +1493,14 @@ export function* landmarkSteps({
     // The packed source survives a long trip. Rebuild from it before this
     // frame's first ray or footstep, without another fetch or decode.
     if (e.coll) return install(e.coll);
-    return e.collP = readLandmarkColl(e.id, e.collG).then(install).catch(err => { if (disposed) return; e.collF = 1; e.collRetry = now + 10000; e.collErr = String(err?.message || err); });
+    // A return while the read is still in flight reactivates that same job.
+    return e.collP ??= readLandmarkColl(e.id, e.collG).then(install).catch(err => {
+      if (disposed) return;
+      e.collP = null;
+      e.collF = 1;
+      e.collRetry = now + 10000;
+      e.collErr = String(err?.message || err);
+    });
   }
   function tryFit(e, gen) {
     if (e.fitPending) return;
@@ -1533,18 +1509,8 @@ export function* landmarkSteps({
     e.fitPending = true;
     groundFit().then(G => {
       if (disposed || gen !== e.nearGen || !e.fitMs) { e.fitPending = false; return; }
-      if (!G) { e.fitPending = false; e.fitErr = 'landmark-ground.js: ' + (groundFitErr || 'load failed'); return; }
-      const ms = e.fitMs, done = f => { e.fitPending = false; e.fit = f; e.fitRuns = 0; e.fitErr = f ? '' : 'no houses'; e.fitMs = null; };
-      // prepareSteps: the same fit in 6 ms slices (one hanok village took 130 to 190 ms in a single task); node or old module: in one go
-      const it = typeof document !== 'undefined' && G.prepareSteps?.(e, ms);
-      if (!it) { try { e.fit = G.prepare(e, ms); done(e.fit); } catch (err) { e.fitPending = false; e.fitErr = String(err); e.fitMs = null; } return; }
-      const step = () => {
-        if (disposed || gen !== e.nearGen) { e.fitPending = false; return; }
-        const t0 = performance.now(); let r;
-        try { while (!(r = it.next()).done) if (performance.now() - t0 > 6) { setTimeout(step, 0); return; } } catch (err) { e.fitPending = false; e.fitErr = String(err); e.fitMs = null; return; }
-        done(r.value);
-      };
-      step();
+      if (!G?.fit) { e.fitPending = false; e.fitErr = 'landmark-ground.js: ' + (groundFitErr || 'load failed'); return; }
+      G.fit(e, e.fitMs, () => disposed || gen !== e.nearGen);
     });
   }
   function loadNear(e) {
@@ -1555,9 +1521,12 @@ export function* landmarkSteps({
       // A rapid return can start a new load for this same entry. Never install
       // the old model's trees, lighting or fountains on the replacement visit.
       const current = () => !disposed && gen === e.nearGen;
-      e.nearPromise = (e.glb
+      e.nearPromise = (e.park
+        ? loadPark(e,current,work,heightAt,authoredFootprints,coll,attachNear)
+        : e.glb
         ? getGltfLoader().then(l => current() ? l.loadAsync(e.glb) : null).then(async gltf => {
           if (!current()) { if (gltf) disposeGlb(gltf.scene); return e; }
+          e.stripPark?.(gltf.scene);
           gltf.scene.updateMatrixWorld(true);
           gltf.scene.traverse(o => {
             if (!o.isMesh) return;
@@ -1577,6 +1546,7 @@ export function* landmarkSteps({
           const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !/street$/.test(e.id) && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-') || FIT_TILT.has(e.id) || e.fitProps);
           if (e.ride) parkRide ??= await import('./park-motion.js').then(M => M.updateParkRide).catch(console.warn);
           const MM = mg ? await import('./merge-glb.js').catch(() => null) : null;
+          const bowl = e.id === 'worldcup' && await import('./worldcup.js').catch(console.warn);
           const grow = e.treePts?.length && pbrSource?.addTrees && await import('./groves.js').catch(console.warn);
           const g = gltf.scene;
           const grass = /^palace-\w+(neung|reung|unmyo)$/.test(e.id) && await turf().catch(console.warn); // 왕릉 봉분과 단의 잔디
@@ -1636,6 +1606,7 @@ export function* landmarkSteps({
             e.viewBox = new THREE.Box3().setFromObject(e.nearGroup).expandByScalar(.25);
           }
           // 거리 히어로의 나무(meta.treePts = [x, z, 높이] 지역 좌표, meta.trees = 수종, scripts/gwanghwamun/street-trees-to-engine.mjs)는 엔진 가로수 풀에 세운다 (Draw Call 증가 없음)
+          if (bowl) e.visitBowl = bowl.visitWorldcup;
           if (grow) e.groves = grow.plantGroves(e, pbrSource, heightAt);
           return attachNear(e);
         })
@@ -1678,7 +1649,7 @@ export function* landmarkSteps({
         jobs.push(loadNear(e));
         // Also wait for a separately packed outline at the arrival point.
         // Leave unrelated large files in the wider prefetch ring asynchronous.
-        if (e.collF < 3 && (e.collG || arrival && distance < e.r + 12))
+        if (e.collF < 3 && (e.collG && !e.walkableRoof || arrival && distance < e.r + 12))
           walls.push(e.collF === 1 ? loadColl(e, performance.now()) : e.collP);
       }
     }
@@ -1771,6 +1742,7 @@ export function* landmarkSteps({
       const outer = Math.max(evictR, e.nearRadius + 3000);
       // A player can cross the outline prefetch ring without ever seeing
       // the near model. Retire its walls even if no GLB was loaded.
+      if (e.collF === 2 && distanceSquared > outer * outer) e.collF = 1;
       if (e.collF === 3 && distanceSquared > outer * outer && !e.fitPending && coll?.removeExtra) {
         // Change the list identity only if this entrance contributed
         // camera walls. A canopy may have an independent, permanent outline.
@@ -1798,7 +1770,7 @@ export function* landmarkSteps({
       // site before deciding whether the player is beneath a roof.
       if (isNear && !e.water && !e.seaLevel && (!e.demSynced || e.kr && !e.fit &&
           ((fitTick + i) % 30 === 0 || arrival && distanceSquared < (e.r + 12) ** 2)) && heightAt) {
-        const liveY = approachHeight(e, heightAt, hasTerrainAt);
+        const liveY = e.parkVisit ? e.parkVisit.elevation(e.x,e.z,heightAt) : approachHeight(e, heightAt, hasTerrainAt);
         if (liveY != null) {
           const deltaY = liveY - e.y;
           if (deltaY) for (const fp of e.footprints) { fp.top += deltaY; if (fp.low != null) fp.low += deltaY; }
@@ -1817,7 +1789,7 @@ export function* landmarkSteps({
         e.plat = plat;
         const guards = e.footprints = rails.map(([pts, low, top]) => {
           const fp = localPolyFootprint(e.x, e.z, pts, 0, e.y + top);
-          fp.low = e.y + low;
+          fp.low = e.y + low; fp.walkableRoof = true;
           return fp;
         });
         footprints.push(...guards);
@@ -1882,6 +1854,9 @@ export function* landmarkSteps({
       if (e.groves) for (const {free,bs} of e.groves) if (free.group)
         free.group.visible = e.groves.length === 1 ? showNear
           : (px-bs[0])**2+(pz-bs[2])**2 < (nr+bs[3])**2;
+      if (e.id === 'jamsil-stadium' && e.nearLoaded) updateSeating(e, camera?.position || pos, shown);
+      if (e.parkVisit) e.parkVisit.update(e.nearGroup,camera?.position ?? pos,lit(1,.55),shown);
+      if (e.visitBowl) e.visitBowl(e, camera?.position ?? pos, lit(1,.55), showNear && !cutaway);
       if (shown && e.carriage) parkRide?.(e.carriage, e.ride, elapsed);
       if (shown && e.jets) e.jets.mesh.visible = Math.hypot(pos.x - e.x - e.jets.x, pos.z - e.z - e.jets.z) < e.jets.reach && (e.jets.open?.() ?? true);
       if (e.farMesh) {
@@ -1953,13 +1928,21 @@ export function* landmarkSteps({
     const X = pts.map(p => p[0]), Z = pts.map(p => p[1]);
     return [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)];
   };
-  function platformAt(x, z, curY = Infinity, step = 2.8, groundOnly = false) {
+  function platformAt(x, z, curY = Infinity, step = 2.8, groundOnly = false, contact) {
+    // Publish the exact height only for continuous earth slopes. A
+    // higher platform, a stairstep or a bridge must not inherit this hint.
+    if (contact) contact.bankY = -Infinity;
     let best = khs?.platformAt(x,z,curY+step) ?? -Infinity;
     const platE = platforms.get(cell(x) * 65536 + cell(z));
     if (!platE) return best;
     for (let index = 0; index < platE.length; index++) {
       const e = platE[index], lx = x - e.x, lz = z - e.z;
       if (lx * lx + lz * lz > e.r * e.r) continue;
+      if (e.parkVisit) {
+        const y=e.y+e.parkVisit.floor(lx,lz);
+        if (y<=curY+step && y>best) best=y;
+        continue;
+      }
       if (e.id === 'daehanmun' && e.khs?.[0]?.obj) continue; // use the streamed gate's paving
       // The streamed Seokjojeon stair starts closer to the facade than the
       // fallback model. Blend its bottom landing into the garden path.
@@ -1988,7 +1971,12 @@ export function* landmarkSteps({
           if (s[5]) rise = s[5] * Math.floor(rise / s[5]);
           y = (e.water ? e.nearGroup.position.y : e.y) + s[0] + rise;
         } else y = (e.water ? e.nearGroup.position.y : e.y) + h;
-        if (y <= curY + step && y > best) best = y;
+        // Solid earth replaces the coarse terrain, even when a visitor
+        // spawns on a bank higher than a step. Decks still have a path below.
+        if (y > best && (y <= curY + step || e.groundFill)) {
+          best = y;
+          if (contact) contact.bankY = e.groundFill && s && !s[5] && (s[1] || s[3]) ? y : -Infinity;
+        }
       }
     }
     return best;
