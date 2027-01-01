@@ -9,10 +9,13 @@ export const ZONES = {
   noryangjin7: [-3903, 6644, 147],
   susaek8: [-6956, -1921, 191],
   sadang155: [-169, 8940, 194],
+  junghwa2: [8730, -3943, 56],
+  heukseok9: [-1336, 6821, 266],
   galhyeon1: [-5533, -6536, 427],
   beon1: [5148, -7641, 195],
   daesin: [5638, -7854, 55],
   sillim2: [-4237, 11473, 453],
+  jeongneung218: [3141, -4770, 66],
   jegi4: [5644, -1982, 157],
 };
 // Places in front of wide gates where no bus shelter stands

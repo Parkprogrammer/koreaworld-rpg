@@ -1362,6 +1362,26 @@ export async function createCityInteract(g) {
       if (k === 'realty') { const sd = regionSido(st.pos), R = J.rentRef, ri = sd ? RENT_BY[sd] ?? .65 : R.gangnamGu.includes(g.guAt(c.x, c.z)) ? REGIONS.gangnam.rentIdx : REGIONS.seoul.rentIdx; return show(c.icon + ' ' + c.name, '', [[T.realtyAsk, null, () => { g.toast(fmt(T.realtyRent, { v: Math.round(R.seoulMan * ri) })); return true; }], [T.realtyTipAsk, null, () => { g.toast(T.realtyTip); return true; }]], link); }
       const purchase = (menu, icon, id, kind, name) => buy(menu, icon, id, kind, name, offer);
       const { menu: mk2, rows } = serviceMenu(c, J, purchase, atm);
+      if ((k === 'stay' || k === 'inn') && rows[0]?.[1] > 0 && !shopLimit('stay')) {
+        const price = rows[0][1];
+        rows.push(['객실 예약과 입퇴실', null, async () => {
+          const body = rxId(), from = st.tpFrom, x = st.pos.x, z = st.pos.z;
+          const here = () => open && !inside && !entering && !st.metro && st.mode === 'walk' &&
+            st.tpFrom === from && body === rxId() && !shopLimit('stay') &&
+            isOpen(k, c) && Math.hypot(st.pos.x - x, st.pos.z - z) < 3;
+          const card = panel.firstChild;
+          const { desk } = await import('../journey/lodging/desk.js');
+          if (card !== panel.firstChild || !here()) return;
+          desk({ shop:c, price, hour:hourNow, here, show, say:t => g.toast(t),
+            enter:room => { close(); return enter(room); },
+            pay:async (amount, valid) => {
+              const current = panel.firstChild;
+              const q = await g.quests().catch(() => null);
+              if (!q?.addWon || !valid() || panel.firstChild !== current) return false;
+              return pay(amount, '', () => panel.firstChild === current && valid(), [k, [c.name], c.name]);
+            } });
+        }]);
+      }
       if (k === 'hosp' && mk2 === 'hosp') rows.push([T.hospAsk, null, () => { g.toast(T.hospTip); return true; }]); // 달빛어린이병원, 119 병원 안내, 경증 응급실 90 %
       if (k === 'hosp' && (mk2 === 'hosp' || mk2 === 'er') && fluOn()) rows.push([T.fluAsk, null, () => { g.toast(T.fluTip); return true; }]); // 인플루엔자 유행주의보 기간(J.flu, 질병관리청)
       if (k === 'pharm' && rxHas(rxId())) rows.unshift(...purchase('rx', c.icon, '', k, c.name)); // 쓸 수 있는 처방전이 있을 때만
