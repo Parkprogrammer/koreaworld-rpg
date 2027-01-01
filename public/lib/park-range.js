@@ -43,6 +43,8 @@ export const estates = {
   // 힐스테이트 등촌역 (등촌1구역): the ground, and the outer walls of its blocks
   'deungchon-estate': [1700, () => import('../nature/deungchon-estate.js'), [37.5489, 126.8598]],
   'deungchon-walls': [1000, () => import('../nature/deungchon-walls.js'), [37.5489, 126.8598]],
+  // 성동자이 리버뷰 (용답동 재개발)
+  'yongdap-estate': [1700, () => import('../nature/yongdap-estate.js'), [37.5669, 127.04999]],
 };
 
 // One shared file for the courts, plazas, parking and riverside furniture.
