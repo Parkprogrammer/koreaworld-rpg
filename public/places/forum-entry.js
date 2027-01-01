@@ -6,7 +6,7 @@ export function gateway(x, z, yaw, half, y, bay, sign) {
   return { x, z, yaw, half, y, bay, sign, nx: Math.sin(yaw), nz: Math.cos(yaw) };
 }
 
-function markers(K, doors, color, [out, up] = [0, 0]) {
+function markers(K, { doors, color, mount: [out, up] = [0, 0], forecourt }) {
   const T = K.THREE,
     S = shapes(T);
   const map = sheet(T, 1024, 128 * doors.length, (g, w) => {
@@ -39,13 +39,18 @@ function markers(K, doors, color, [out, up] = [0, 0]) {
       S.box(a * (width / 2 - 0.15), 2.89, 0.36, 0.07, 0.12, 0.04, '#a4c2c7');
     }
   });
-  const mesh = S.mesh(new T.MeshBasicMaterial({ map, vertexColors: true }), 'entrance-lightbox');
+  // Thresholds and signs share the sheet's white corner for solid colours.
+  forecourt?.(S);
+  const material = forecourt
+    ? new T.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.58 })
+    : new T.MeshBasicMaterial({ map, vertexColors: true });
+  const mesh = S.mesh(material, 'entrance-lightbox');
   mesh.castShadow = mesh.receiveShadow = false;
   return K.add(mesh);
 }
 
 export function arrivals(K, place, load) {
-  const { id, doors, label, name, color } = place;
+  const { id, doors, label, name } = place;
   const st = K.g.st;
   let pending = false,
     armed = true,
@@ -112,7 +117,7 @@ export function arrivals(K, place, load) {
         if (signs) signs.visible = false;
         return;
       }
-      signs ??= markers(K, doors, color, place.mount);
+      signs ??= markers(K, place);
       signs.visible = true;
       signs.position.set(m.x, m.y, m.z);
       if (hall || pending || !K.onFoot()) return;
