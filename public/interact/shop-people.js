@@ -233,7 +233,7 @@ export function shopPeople({ diners, arrivalTime, now = Date.now, occupied, G, N
       }
     }
   }
-  let familiar = last && rememberedSeat(), mine;
+  let familiar = last && rememberedSeat(), mine, porder = null;
   const previous = familiar;
   // One venue per address, even for two branches of the same cafe.
   // Like the indoor crowd, stays are in shortened seconds. During an
@@ -282,6 +282,13 @@ export function shopPeople({ diners, arrivalTime, now = Date.now, occupied, G, N
   const together = s => guest && tableOf(s) === tableOf(guest.seat) && N.canContact?.(guest.c.uuid) !== false;
   function stand() {
     if (!mine) return;
+    // Only interrupt work on this order. During cooking the server may
+    // be serving a different party. Invalidate any outstanding route too.
+    if (porder?.stage === 'taking' || porder?.stage === 'bringing') {
+      server.goT = server.pts = server.then = server.after = null;
+      server.mode = 'stand'; server.st = 'work'; server.wait = 0;
+    }
+    porder = null;
     mine.seat.who = null; mine = null;
     if (guest) { guest.q.table = null; guest.recallAt = -Infinity; }
   }
@@ -705,7 +712,6 @@ export function shopPeople({ diners, arrivalTime, now = Date.now, occupied, G, N
     else toDoor();
   }
   // 플레이어 주문: 직원이 자리로 와서 받고(take), 조리(cook) 뒤 가져온다(bring). 직원이 없는 가게면 false (부른 쪽이 잠시 뒤 처리)
-  let porder = null;
   function orderFor(x, z, cb) {
     if (!server) return false;
     let best = seats[0], bd = 1e9; for (const s of seats) { const d = hypot(s.x - x, s.z - z); if (d < bd) { bd = d; best = s; } }

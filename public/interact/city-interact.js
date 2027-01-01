@@ -989,7 +989,7 @@ export async function createCityInteract(g) {
     r.pending++; r.tab.push(row); sfx('tap'); g.toast(fmt(T.ordered, { s: n }));
     const o = r.room.group.position, sx = seatAt.x - o.x, sz = seatAt.z - o.z;
     const done = (here = true) => {
-      if (inside !== r) return;
+      if (inside !== r || row.served || !r.tab.includes(row)) return;
       r.pending--;
       if (!here || seatAt !== at) {
         r.tab.splice(r.tab.indexOf(row), 1); g.toast(T.tabSkipped); return;
@@ -997,7 +997,17 @@ export async function createCityInteract(g) {
       row.served = true; drank(n); ticket?.('served');
       effect('eat', c.icon, n, at);
     };
-    if (!r.people?.orderFor?.(sx, sz, done)) setTimeout(done, 9000);
+    if (!r.people?.orderFor?.(sx, sz, done)) row.timer = setTimeout(done, 9000);
+  }
+  // Cancel the unserved part when the diner gets up. A new seat can order
+  // immediately, even at the same table. Keep every plate already received.
+  function cancelUnserved(r = inside) {
+    if (!r?.pending) return;
+    for (const row of r.tab) if (!row.served) clearTimeout(row.timer);
+    r.tab = r.tab.filter(row => row.served);
+    // A final bill already explains the partial charge on the way out.
+    if (r === inside) r.pending = 0;
+    if (r === inside || !r.tab.length) g.toast(T.tabSkipped);
   }
   // 서빙을 기다리는 동안은 원래 몸으로 남는다. 계산대, 문 앞, 빙의가 겹쳐도 같은 정산을 기다린다.
   const bills = new Set();
@@ -1714,6 +1724,7 @@ export async function createCityInteract(g) {
   function stand() {
     salon?.end(); inside?.people?.stand?.();
     if (!seatAt) return;
+    cancelUnserved();
     seatAt = null;
     // A seated order cannot turn into a counter purchase on the way out.
     cur = held = lastPh = null; scanT = 0; prompt.style.display = 'none';
@@ -1739,6 +1750,7 @@ export async function createCityInteract(g) {
       const o = inside.room.group.position;
       if (!inside.people.sit(c.x - o.x, c.z - o.z)) { scanT = 0; if (T.seatBusy) g.toast(globalThis.__i18n?.tr?.(T.seatBusy) ?? T.seatBusy); return; }
     }
+    if (seatAt) cancelUnserved();
     seatAt = { x: c.x, z: c.z, y: c.y, seatHeight: c.seatHeight, yaw: c.yaw + (J.seatYaw ?? 0), lean, arrival: st.tpFrom,
       owner: g.npc?.()?.life?.n?.uuid, held: movement(), waitScan: !!inside };
     if (c.seatReady) seatAt.seatReady = c.seatReady;
@@ -2065,10 +2077,7 @@ export async function createCityInteract(g) {
     const r = inside; inside = null; seatAt = null; control.focusY = undefined; r.out(walking === true); D.body.classList.remove('ci-inside');
     D.getElementById('mini')?.setAttribute('aria-label', (globalThis.__i18n?.tr ?? String)('전국 지도'));
     // 계산 안 하고 나가면 문 앞에서 계산한 것으로 (먹튀는 두지 않는다). 돈이 모자라면 다음에 달라는 말
-    if (r.pending) {
-      r.tab = r.tab.filter(t => t.served);
-      if (!r.tab.length) g.toast(T.tabSkipped);
-    }
+    cancelUnserved(r);
     if (r.tab.length) settle(r).then(ok => { if (!ok) g.toast(T.tabShort); });
     if (basket.length) { basket = []; setTimeout(() => g.toast(T.basketDrop), 900); }
     ramen = null;

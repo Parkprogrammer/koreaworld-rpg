@@ -16,6 +16,8 @@ description: Follow a KO-OP visit through payment, interrupted input, seat relea
 3. 자리를 잡은 뒤에도 같은 조작인지 본다. 환선굴은 `public/caves/room.js`에서 입장 직전에 입구와의 거리를, 입장 뒤에는 방과 좌석을 확인한다. 퇴장 직전에 다른 좌석이나 카메라로 바꾼다. 종료 처리를 두 번 호출해 새 조작과 시점이 그대로인지 확인한다.
 4. 보상이 확정된 순간에 `samePlayer(ctx)`를 호출한다. 응답이 돌아오면 반환한 함수로 같은 시민인지 확인한다. 완료 뒤 자리를 떠나도 받을 수 있는 보상에만 쓴다. 새 결제를 시작할 때는 방문, 거리와 영업 조건을 다시 검사한다. [플레이 검증](../koop-playtest/SKILL.md#한국어)으로 재미와 저장값을 대조한다.
 
+자리를 바꾸면 이전 주문 중 받지 않은 음식만 취소한다. `node tests/shop-advice-run.mjs`에서 직원이 오는 도중 일어났다가 같은 의자와 다른 탁자에 앉아 본다. 이미 대기 중인 타이머가 나중에 울려도 식사와 영수증은 실제로 받은 음식과 일치해야 한다.
+
 새 경계 사례를 찾으면 입력과 응답 순서, 청구 횟수, 남는 표나 조작을 해당 테스트에 고정한다. 이 절차에 바뀐 판단 기준과 재현 명령을 두 언어로 남기고 [안내서](../../../docs/GAME-SKILLS.md#한국어)를 점검한다.
 
 ## English
@@ -26,5 +28,7 @@ A player stands up while buying a Gyeongbokgung ticket. Check whether the card w
 2. Hold the wallet response. Press twice, release the response and count charges and tickets. Repeat while walking away or closing the scene. The third argument of `K.pay` in `public/visit/kit.js` handles a decline. In `public/journey/visit/kit.js`, the third argument of `kit.pay` runs on acceptance. Use `node tests/journey-visit-hanbok.mjs` to switch outfits before the wallet responds.
 3. Check who owns the controls during the activity. For Hwanseon Cave, `public/caves/room.js` checks the distance to the entrance before arrival and the room and seat once inside. Replace a seat or camera just before leaving. Run cleanup twice and verify the new controls and view survive.
 4. For a completed reward that can arrive after departure, call `samePlayer(ctx)` at completion and check its result function after the wait. For a new payment, check the visit, distance and opening conditions. Follow [Playtest](../koop-playtest/SKILL.md#english) to compare fun with the saved value.
+
+When a diner changes seats, cancel only the undelivered part of the order. In `node tests/shop-advice-run.mjs`, stand up while the server is on the way, return to the same chair and then change tables. Even if an old timer fires, the meals and receipt must match the dishes actually served.
 
 For a new boundary case, keep the input order, response order, charge count and surviving ticket or controls in the relevant test. Record the new decision and reproducer here in both languages and check the [guide](../../../docs/GAME-SKILLS.md#english).
