@@ -9,7 +9,7 @@ import { SEOUL_SITES } from '../public/grounds/construction/seoul-range.js';
 import { ZONES } from '../public/grounds/construction/seoul-zones.js';
 import * as seoul from '../public/grounds/construction/seoul.js';
 import { scenery } from '../public/lib/park-range.js';
-import { inRing, readSeoulSites } from '../scripts/lib/seoul-sites.mjs';
+import { inRing, readSeoulSites, toRing } from '../scripts/lib/seoul-sites.mjs';
 
 const run = f => execFileSync(process.execPath, [f, '--check'], { encoding: 'utf8' });
 assert.match(run('scripts/clear-building-sites.mjs'), /\] 0 lanes cut, 0 posts of asphalt, 0 houses still stand/);
@@ -26,6 +26,12 @@ for (const s of sites) {
   const own = rows.filter(r => inRing(r.x, r.z, s.ring));
   const kinds = new Set(own.map(r => r.kind));
   assert(kinds.has('hoarding') && kinds.has('gate'), s.key + ' is fenced and has a gate');
+  // the outline is the hoarding: it goes all round but for the gate, in the colour that was seen
+  if (s.edge === 0) {
+    const walls = rows.filter(r => r.kind === 'hoarding' && toRing(r.x, r.z, s.ring) < 15); // the middle of a piece round a corner lies off the line
+    const length = P => P.slice(1).reduce((l, p, i) => l + Math.hypot(p[0] - P[i][0], p[1] - P[i][1]), 0);
+    assert(walls.reduce((l, r) => l + length(r.points), 0) > .9 * length([...s.ring, s.ring[0]]) && walls.every(r => r.look === s.look && r.high === s.hoarding), s.key + ' is closed');
+  }
   // what is big stands inside with all its corners
   for (const r of own.filter(r => ['tower', 'raft', 'office'].includes(r.kind))) {
     const [l, w] = footprint(r), [a, b] = [Math.sin(r.yaw), Math.cos(r.yaw)];
