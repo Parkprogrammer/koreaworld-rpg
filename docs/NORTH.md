@@ -202,6 +202,14 @@ Approach the rise from the west on the carriageway towards Kaesong. The loop exi
 
 From the main gate of **Koryo Songgyungwan (Koryo Museum)**, walk about 55 m south toward the car park. A [tiled visitor map](NORTH_PHOTOS.md#koryo-map) stands east of the path. Find the two courts on the right and the pagodas on the left. Count five storeys on the Puril pagoda at number 6 and seven on Hyonhwa at number 8. The picture enlarges small details for legibility.
 
+### 평양 광장의 탁상전화 / Desk phones by the square in Pyongyang
+
+력사박물관 앞 회랑의 가운데 문에서 강을 등지고 첫 창가를 살펴보자. 나뭇결이 긴 탁자 위로 주황색과 빨간색 전화기가 보인다. 두 대는 구멍에 손가락을 걸어 돌리는 다이얼식이다. 오른쪽 한 대에는 검은 누름단추가 네 줄로 달렸다. 전화 통화 기능은 없다.
+
+Stand outside the central doors of the history museum with your back to the river. Look at the first window bay. Two phones with rotary dials sit next to a red phone with four rows of black buttons on a wood-grain counter. These are scenery only.
+
+[사진과 위치 / Photographs and location](NORTH_PHOTOS.md#square-phones)
+
 ### 평양의 파란 우편함 / Blue post boxes in Pyongyang
 
 **조선우표박물관**을 검색하고 정면에서 오른쪽 출입문으로 가면 왼쪽 기둥에 25번 우편함이 보인다. 옆으로 돌아 수집 시간과 작은 자물쇠를 보자. 청년거리와 새살림거리 교차로 부근(39.01056, 125.76893), 새살림거리 서쪽 골목(39.01042, 125.76293), 신원동(39.03120, 125.73900)에도 파란 우편함이 있다. [사진과 지도에서 확인한 범위](NORTH_PHOTOS.md#post-boxes)를 기록했다. 우편함은 거리 장식이며 편지를 보내는 기능은 없다.
@@ -249,6 +257,14 @@ Two green taxis and a white checker cab flank the station entrance. The detailed
 Search for **Pyongsong Coach Yard (approximate location)**. The open door under the Shinuiju sign has a yellow handrail. Walk between the three parked buses to the enamel basin on the far side. These buses are exterior models. Boarding is unavailable.
 
 From 7 am until 6 pm four passengers wait and two people move a handcart. The wheels turn independently around the bends. The group leaves during storms. Reduced motion holds a still pose. The six figures have no population records. The destination signs refer to past reporting. See [photographs and placement](NORTH_PHOTOS.md#pyongsong-coaches).
+
+### 정평군 밭머리 원두막 / Jongphyong Field Shelter
+
+**정평군 밭머리 원두막 (위치 추정)**을 찾아가면 흰 칠을 한 가로수 아래에 짐받이 달린 오토바이가 있다. 앞바퀴 양옆에서 두 사람이 차축을 손본다. 스패너가 도는 쪽에서 손잡이와 바퀴통을 가까이 볼 수 있다. 맞은편 밭 사이로 난 흙길을 따라 올라가면 짚 지붕과 덧댄 가림막이 보인다. 원두막 안과 사다리는 오를 수 없다.
+
+겨울을 제외하고 비와 눈이 오지 않는 날 오전 9시부터 오후 5시 전까지 수리 장면을 볼 수 있다. 동작 줄이기를 켜면 작업하는 자세에서 멈춘다. 작업자 자리에 서 있다면 옆으로 비켜야 두 사람이 나타난다. 두 사람은 인구 통계에 포함되지 않는다. [사진과 배치 근거](NORTH_PHOTOS.md#jongphyong)를 따로 기록했다.
+
+Search for **Jongphyong Field Shelter (approximate location)**. Under a whitewashed tree, one person turns a spanner while another steadies the front wheel. Cross the road and follow the path between the rows up the bank. The ladder and shelter are scenery. The two local figures appear from 9 am until 5 pm in dry weather outside winter. Reduced motion holds the pose. Step out of the work area to let the pair appear. Neither figure has a population record. [Photographs and placement](NORTH_PHOTOS.md#jongphyong) explain the estimate.
 
 ### 평원군 운봉리 김장마당 / Unbong Kimchi Yard, Phyongwon
 
@@ -650,6 +666,14 @@ Search for **Stream Bridge North of Kilju**. Walk up to the rail or take the gra
 
 [사진과 위치 추정 / Photographs and location estimate](NORTH_PHOTOS.md#kilju)
 
+### 온성읍에서 동쪽 들길까지 / From Onsong to the eastern fields
+
+[온성읍 횡단보도](https://www.openstreetmap.org/#map=18/42.957578/129.989200) 양쪽에서 굽은 등팔이 차도 쪽으로 뻗는다. 조금 더 걸으면 기둥 뒤에 달린 작은 접속함과 그 아래 흰 칠의 경계가 보인다. [동쪽 들길](https://www.openstreetmap.org/#map=18/42.954000/130.016730)에는 한 줄만 남는다. 해가 지면 등갓 안쪽과 그 아래 노면이 함께 밝아진다.
+
+At the crossing in Onsong, the arms on both sides curve over the road. Walk around a post to see the small junction box and the edge of the whitewash. A single row follows the road east across the fields. The lens lights up at dusk and the road takes light from the same point.
+
+[거리 사진과 지도 / Reference photographs and lamp positions](NORTH_PHOTOS.md#onsong-lamps)
+
 ### 청진청년역 광장 / Chongjin Chongnyon Station square
 
 **청진청년역**을 찾아 시계 아래 돌계단을 내려가면 가로등 사이로 둥근 화단이 보인다. 봄부터 가을까지 꽃 색깔이 바뀌고 겨울에는 둥글게 다듬은 관목만 남는다. 역 양쪽 끝에는 파란 청량음료 매대와 풍경화 두 폭이 걸린 초록색 대기소가 있다.
@@ -737,6 +761,12 @@ Only an approach to the cycleways or this square in the north loads the bicycle 
 지도에서 `자전거 임대소`나 `자전거 보관소`를 검색하면 광복거리와 광복다리 일대의 세 곳을 찾아갈 수 있다. 외관과 정차한 자전거를 볼 수 있다. 대여 기능은 없다.
 
 Search for `bicycle rental` or `bicycle parking` to visit the three sites around Kwangbok Street and Kwangbok Bridge. The models show the exterior and the parked bicycles. Rentals are unavailable.
+
+### 장덕도 물가 / Jangdok shore
+
+원산에서 `장덕도등대`를 검색한다. 등대로 가는 산책로 끝부분에서 남쪽으로 난 계단을 내려가면 밧줄 두 가닥으로 매어 둔 목선이 있다. 모래 쪽으로 늘어진 노란 그물을 따라가면 남색 운동복 차림의 사람이 그물코를 기운다. 주황색 작업복을 입은 사람은 바위 사이에서 작은 갈퀴로 바닥을 긁는다. 두 사람은 날이 포근하고 비나 눈이 오지 않는 낮에 볼 수 있다. [원산 해안 사진과 지도](NORTH_PHOTOS.md#jangdok-shoal)를 참고했다.
+
+Search for `Jangdok Lighthouse` in Wonsan. Take the steps on the south side near the end of the sea walk to the boat on the sand. Follow the yellow net over the rail to the net mender in blue. Out in the shallows, a worker in orange rakes between the rocks. Look for the pair in mild, dry daylight. See the [Wonsan photographs and maps](NORTH_PHOTOS.md#jangdok-shoal).
 
 ### 원산 해상산책로 / Wonsan sea walk
 
@@ -1131,6 +1161,14 @@ Walk down past the mint roofs in **Manpo Riverside Village**. Across the road on
 
 [목탄차의 사진과 추정한 부분 / Photographs and reconstruction](NORTH_PHOTOS.md#manpo-lorry)
 
+### 해주 리발점 골목 / The barber's row in Haeju
+
+**해주려관**에서 북쪽으로 약 390m, 조금 서쪽에 있는 길(38.04487, 125.70671)을 찾는다. 창문 위로 황갈색과 미색 타일이 이어진다. 세로 간판의 글자는 길 양쪽에서 읽힌다. 가게 유리문 옆에는 짐받이가 달린 자전거 한 대가 서 있다. 점포의 위치는 추정이다.
+
+Look for the striped block about 390 m north and slightly west of **Haeju Hotel**. Walk along the pavement beneath the sign. A low step-through bicycle stands by the arched windows. The position of the shop is an estimate.
+
+[사진과 지도 / Photos and map](NORTH_PHOTOS.md#suyang-row)
+
 ### 해주려관 / Haeju Hotel
 
 **해주려관**을 검색하면 광장에서 건물을 바라본다. 지붕 글자 뒤로 한 층 높은 부분이 보인다. 유리 계단실에서부터 빗물관과 실외기를 따라 걷다 보면 낮은 차양과 세 현관이 나온다. 경사진 광장 쪽에서는 계단 왼쪽에 드러난 단이 오른쪽보다 많다. 광장에는 붉은 보도블록과 회색 차도가 교차한다. 검고 흰 경계석을 따라가면 자전거와 신문 게시대가 보인다. 저녁이면 광장에 가로등 네 개가 켜진다.
@@ -1158,6 +1196,14 @@ Search for **Taebong Pavilion, Haeju** on the path from Puyong. Step onto the st
 Search for **Turquoise Shops, Rajin**. Walk past the street trees and through the opening between the white pillars. Three arched fanlights mark the shop. Look for rows of bottles and tins behind glass, crates of apples and a red needle on the dial of the scale. The next doorway leads to four chairs facing the mirrors in the barbershop. Between 8:30 am and 6 pm the barber trims a customer's hair with a comb and clippers, even in the rain.
 
 A cyclist with a blue bag passes in dry weather. The shop lights and street lamps come on at dusk. Turn the corner for a view of the balconies and green roof of the peach apartment block. The [map and photographs](NORTH_PHOTOS.md#rajin-jade) inform the outlines of two buildings and the appearance of the avenue. The match between the street photo and this block, signs, opening hours and interior layout are estimates.
+
+### 회령 광장 앞 네거리 / The junction at Hoeryong square
+
+[큰길에서 남서쪽으로 뻗은 거리](https://www.openstreetmap.org/way/203371205) 양쪽에 돌기둥이 서 있다. 기둥을 지나면 버드나무 사이로 포장한 길이 이어진다. 줄기에 흰 칠을 한 버드나무는 겨울에 가지가 드러난다. 기둥 뒤의 침엽수는 잎을 달고 있다.
+
+Two stone pillars frame the street leading south-west from the square. The paving dips towards the earth at each outer edge. In winter you can see the forks of the whitewashed willows, with four dark conifers beyond the pillars.
+
+[사진과 위치 / Photographs and location](NORTH_PHOTOS.md#hoeryong-turn)
 
 ### 회령 음식점거리 / Hoeryong Food Street
 
@@ -1605,6 +1651,14 @@ Search **Rajin Waterfront Landing**. Follow the path past two people spreading a
 
 [어선과 부두 사진 / Fishing boat and pier photographs](NORTH_PHOTOS.md#rajin-landing)
 
+### 온성역 부근 어린이교통공원 / Children's traffic park near Onsong Station
+
+[온성역 부근](https://www.openstreetmap.org/way/1183790040)에서 큰길을 따라 바퀴 모양의 문을 찾는다. 빨강과 파랑으로 칠한 울타리 사이를 걸어가면 신호등 너머에 둥근 화단이 보인다. 왼쪽으로 돌면 어린이용 차가 작은 길을 한 바퀴 돈다. 맑은 낮에 차 앞으로 다가가면 차가 기다린다. 반대편에는 주차 연습 칸이 있다. 온성의 부지에 평양의 교통공원을 참고해 만든 장면이다.
+
+Look for two painted wheels by [the avenue near Onsong Station](https://www.openstreetmap.org/way/1183790040). Walk between red and blue rails to the flowers at the little roundabout. In dry daylight, a small car follows the oval to the left. Approach it and it waits for you. Parking bays lie on the opposite side. The design adapts photographs from Pyongyang to the mapped park in Onsong.
+
+[공원 사진과 위치 / Photographs and location](NORTH_PHOTOS.md#onsong-traffic-park)
+
 ### 함흥 마전해수욕장 / Majon Beach, Hamhung
 
 **함흥 마전해수욕장**을 찾으면 모래밭에서 건물의 날개 문양을 올려다본다. 왼편에는 천이 벗겨진 파라솔이, 오른편에는 초록색 주름 지붕을 두른 둥근 식당이 보인다. 모래 위의 발자국을 따라가면 나무 사이로 계단이 나타난다. 돌축대를 지나 열여섯 계단을 오르고 해변을 따라 난 길을 건너면 현관이다. 식당 아래에서는 바깥쪽으로 기운 기둥 사이를 걸을 수 있다.
@@ -1700,6 +1754,12 @@ Walk round the gable ends of low houses. Some have [firewood](NORTH_PHOTOS.md#fi
 Search for **Paddy Lane, Kaepung**. The lane is about 1.2 km southeast of the houses at Rimhan-ri. Cross the boards by the sluice and stand beside the parked bicycle. Two wheel tracks run through the dirt. On dry days, watch from the bank as the farmer leads the ox past. Follow the line from the farmer's hand to the nose ring and the two shafts from the yoke to the cart.
 
 Short seedlings in spring grow past knee height in summer. In autumn the north field has a strip of cut rice laid out in rows and a line of tied stacks beside the track. In winter only the stubble remains. The [map and photographs](NORTH_PHOTOS.md#gaepung-field) show the fields and track. This scene combines observations from several dates. The individual sluices, stacks, cart position and working hours are estimates.
+
+### 개성 판문구역 조강리 / Jogang-ri, Kaesong
+
+조강리 논이 끝나는 곳(37.786277, 126.592440)에 맞배지붕을 얹은 세 동이 줄지어 있다. 논 쪽에서 보면 가운데 박공 양쪽으로 발코니가 들어가 있고, 창살 뒤로 색이 다른 커튼이 보인다. 집 사이로 돌아가면 뒤편의 높은 땅에 공동 출입문이 있다. [사진과 배치 근거](NORTH_PHOTOS.md#jogang-row)에는 실물과 추정한 부분을 구분했다.
+
+Three whitewashed blocks stand along the fields at 37.786277, 126.592440. Face them from the paddies to see the inset balconies, small solar panels, laundry and iron grilles. Walk up between the buildings to the entrances on the higher side of the bank. See the [photographs and siting notes](NORTH_PHOTOS.md#jogang-row).
 
 ### 개성 림한리 살림집 / Rimhan-ri Homes, Kaesong
 
