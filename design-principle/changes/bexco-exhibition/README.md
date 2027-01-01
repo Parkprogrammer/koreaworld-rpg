@@ -40,8 +40,8 @@ Search Help for BEXCO, jump to the entrance and walk towards the glass doors. Ex
 
 The captures compare the same search in the existing Help menu with the field blurred. Both use Chrome at scale 1 and reduced motion. The game background and external fonts were excluded to isolate the menu. Percentages show changed pixels.
 
-- Before `540ca5c8cb73d50da423a378fd708a3456a48adc`
-- After `2b45b20b6682e5afd5f736f5c8238a969e2afc97`
+- Before `8719f4a186d6ded75c01cef961f44a7d866b7ba6`
+- After `ed6531e76a761ca1c51398461cb007a19f7f17b2`
 
 ### 한국어
 
