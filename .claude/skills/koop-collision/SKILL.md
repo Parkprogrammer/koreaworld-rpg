@@ -19,6 +19,8 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 4. 옆으로 접근해 멈추기, 앞으로 걸으며 점프하기, 위에서 빠르게 내려오기, 가장자리로 걸어 나가기를 검사한다. `Shift`를 누른 채 뛰어넘는 동작도 따로 본다. 고정된 한 프레임 외에 10, 20, 60fps 중 문제에 맞는 간격을 비교한다.
 5. 한 번 치우거나 접고 같은 위치를 다시 검사한다. 예를 들어 겨울 덮개가 있는 그늘막에서는 장식 위에 서고, 치운 뒤에는 원래 그늘막 높이가 남아야 한다. 통로는 열리고 각 기둥은 막혀야 한다. 거리 소품에서 건물 옥상 보상을 받으면 안 된다.
 
+출렁다리 난간에서 미끄러지면 `node tests/skywalks-build.mjs`로 여주 남한강과 대둔산의 난간에 수직으로 광선을 쏜다. `public/skywalks/deck.js`의 두 기둥 사이에서 윗면의 양쪽 가장자리에서 각각 7 mm 안쪽을 짚어 발 높이와 비교한다. `public/skywalks/solids.js`는 흔들리는 두 끝점 사이를 보간한다. 이음새에서 한 구간만 발을 옮겨야 한다. 계단은 `public/skywalks/works.js`의 1.07 m 난간을 따로 확인한다. 모든 다리 양쪽을 걸을 때만 `node tests/skywalks-build.mjs --rails`를 쓴다.
+
 발판 아래에 보이지 않는 벽이 있으면 `node tests/places.mjs`로 높이를 확인한다. `public/places/places.js`의 `K.solid`는 아랫면 `bottom`을 충돌에 쓰는 `low`로 옮긴다. 둘 다 월드 좌표다. 아랫면 3.5m, 윗면 4.2m인 발판 아래를 걸어서 통과하고 옆면에 닿아 멈추며, 위에서 내려오면 4.2m에 선다. 치운 뒤에는 같은 자리의 두 판정이 모두 사라진다.
 
 난간을 뚫고 지나가면 손으로 짚어 오르는 동작과 일반 점프를 따로 본다. `node tests/walking-bike-rail.mjs`에서 폭 8cm인 비스듬한 경계로 달려가며 점프한다. 일반 점프의 초기 속도 7m/s와 중력 20m/s²에서 발의 최고점은 1.225m다. 1.12m는 넘고 1.35m는 막혀야 한다. 떨어지는 중에는 땅에서 쓰는 26cm 턱 허용치를 더하지 않는다. 이동과 함께 검사해야 한 프레임에 반대편으로 넘어가는 오류를 잡을 수 있다.
@@ -48,6 +50,8 @@ If you cannot jump onto street furniture, use `node tests/street-tops.mjs`. Chec
 3. Compare placement in `public/app-ext/rooftops.js` with `public/data/rooftop-props-meta.json`. Use broad bounds to select candidates. Resolve contact in the rotated, independently scaled model. Separate seat and back, posts and roof, stones and gaps.
 4. Walk into a side, jump towards it, descend fast, stand still, then walk off. Test a running vault separately. Compare time steps relevant to the bug, including 10, 20 or 60 fps.
 5. Remove or fold the item, then revisit. A decorated shade carries a walker at the decoration height. Removing it leaves only the shade. Pass through a shelter between its solid posts. Check that a prop grants no building roof reward.
+
+For slipping on a suspension bridge rail, use `node tests/skywalks-build.mjs` to cast down onto the Yeoju and Daedun rails. Between the posts in `public/skywalks/deck.js`, compare the foot height with a point 7 mm inside each edge of the bar. `public/skywalks/solids.js` interpolates between the two moving ends. At a joint only one piece should carry the walker. Check the 1.07 m stair rail in `public/skywalks/works.js` separately. For a manual walk along both sides of every bridge use `node tests/skywalks-build.mjs --rails`.
 
 For an invisible wall under a platform, run `node tests/places.mjs`. In `public/places/places.js`, `K.solid` passes the underside (`bottom`) to the collider as `low`. Both are world heights. A slab from 3.5 to 4.2 m allows walking underneath, blocks a side approach and supports a landing at 4.2 m. Remove the slab and check that the side and top are both gone.
 
