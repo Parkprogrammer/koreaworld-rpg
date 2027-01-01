@@ -56,13 +56,15 @@ const laneCount = e => e.n, laneOffset = (e, i) => 1.6 + 3.2 * i;
 
 // ---- 현장 ----
 const DT = 1 / 20;
-async function scene({ lanes = 2, cars = [], mine = null, parked = null, fire = null, tows = 2, police = 2, wall = null, width, ambient = 0 }) {
+async function scene({ lanes = 2, cars = [], mine = null, parked = null, fire = null, tows = 2, police = 2, wall = null, width, spur = false, ambient = 0 }) {
+  const offset = width === 3.4 ? () => .2 : laneOffset;
   const world = new THREE.Scene(), roads = [road(0, 1, 2, -700, 0, lanes), road(1, 2, 3, 0, 700, lanes)], agents = [], said = [], mat = new THREE.MeshBasicMaterial();
+  if (spur) roads.push(road(2, 4, 2, -700, 0, lanes));
   if (width) for (const e of roads) e.w = width;
   const pool = (geo, n) => { const g = geo.clone(); g.setAttribute('aSig', new THREE.InstancedBufferAttribute(new Float32Array(n), 1)); const im = new THREE.InstancedMesh(g, mat, n); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.rIM = im; im.sigA = new Float32Array(n); im.wR = .4; im.wB = 2.75; return im; };
   const towIm = pool(towGeo, 4), carIm = pool(carGeo, 16);
-  const add = (kind, im, slot, o) => { const ag = { kind, im, slot, active: false, motion: new Float64Array(16), len: 4.7, wid: 1.85, lane: lanes - 1, lo: laneOffset(null, lanes - 1), ...o }; agents.push(ag); return ag; };
-  const pose = a => { const m = a.motion; m[4] = a.edge.x0 + m[0]; m[6] = a.lo; m[7] = 1; m[8] = 0; m[9] = Math.PI / 2; };
+  const add = (kind, im, slot, o) => { const ag = { kind, im, slot, active: false, motion: new Float64Array(16), len: 4.7, wid: 1.85, lane: lanes - 1, lo: offset(null, lanes - 1), ...o }; agents.push(ag); return ag; };
+  const pose = a => { const m = a.motion; m[4] = a.edge.x0 + m[0]; m[6] = a.lo + (a.edge.id === 2 ? Math.min(9, -m[4] * .35) : 0); m[7] = 1; m[8] = 0; m[9] = Math.PI / 2; };
   for (let i = 0; i < police; i++) add('police', carIm, i, { police: true });
   for (let i = 0; i < tows; i++) add('tow', towIm, i, { len: 7.6, wid: 2.4 });
   const engine = fire && add('firetruck', carIm, 3, { len: 8.4, wid: 2.5 });
@@ -75,11 +77,11 @@ async function scene({ lanes = 2, cars = [], mine = null, parked = null, fire = 
   const kept = new Map(), keep = W.keep; W.keep = (id, on) => { kept.set(id, on); keep(id, on); }; let burning = !!fire; W.fires = () => burning ? [{ id: broken[0], x: fire.x, y: 0, z: fire.z, strength: 1, length: 4.6 }] : [];
   const veiled = new Set(), coll = { push: p => wall ? wall(p) : false, solids: createSolids() }, surf = (x, z, y = 0) => Math.max(0, coll.solids.top(x, z, y + 3.2)); // 끌리는 차의 단단한 몸도 땅 높이에 잡힌다
   const D = createDispatch({
-    THREE: three, scene: world, st, agents, sample, laneCount, laneOffset, eachNear: (x, z, f) => roads.forEach(f), surf, ground: () => 0, ready: () => true, closed: () => true, coll,
+    THREE: three, scene: world, st, agents, sample, laneCount, laneOffset: offset, eachNear: (x, z, f) => roads.forEach(f), surf, ground: () => 0, ready: () => true, closed: () => true, coll,
     unseen: (x, z) => Math.hypot(x - st.pos.x, z - st.pos.z) > 90, canRetire: a => Math.hypot(a.motion[4] - st.pos.x, a.motion[6] - st.pos.z) > 90, rider: () => null, barNow() {},
-    spawnAgent(a, px, pz, n, _, __, [e, s]) { a.active = true; a.edge = e; a.motion.fill(0); a.motion[0] = s; a.lane = lanes - 1; a.lo = laneOffset(e, lanes - 1); a.spawnN = (a.spawnN || 0) + 1; pose(a); },
+    spawnAgent(a, px, pz, n, _, __, [e, s]) { a.active = true; a.edge = e; a.motion.fill(0); a.motion[0] = s; a.lane = lanes - 1; a.lo = offset(e, lanes - 1); a.spawnN = (a.spawnN || 0) + 1; pose(a); },
   });
-  const S = createService({ THREE: three, scene: world, st, dispatch: D, toast: t => said.push(t), G: () => G, agents, sample, laneCount, laneOffset, eachNear: (x, z, f) => roads.forEach(f), surf, unseen: (x, z) => Math.hypot(x - st.pos.x, z - st.pos.z) > 90, canRetire: a => Math.hypot(a.motion[4] - st.pos.x, a.motion[6] - st.pos.z) > 90, coll, veil: (a, on) => { a.veil = on; on ? veiled.add(a) : veiled.delete(a); }, night: () => 0 });
+  const S = createService({ THREE: three, scene: world, st, dispatch: D, toast: t => said.push(t), G: () => G, agents, sample, laneCount, laneOffset: offset, eachNear: (x, z, f) => roads.forEach(f), surf, unseen: (x, z) => Math.hypot(x - st.pos.x, z - st.pos.z) > 90, canRetire: a => Math.hypot(a.motion[4] - st.pos.x, a.motion[6] - st.pos.z) > 90, coll, veil: (a, on) => { a.veil = on; on ? veiled.add(a) : veiled.delete(a); }, night: () => 0 });
   D.add(S); let now = 0, obs = [];
   // 단순한 교통: 제 차로로 달리고, 앞의 장애물과 선 차에 멈춘다
   const move = a => {
@@ -87,7 +89,7 @@ async function scene({ lanes = 2, cars = [], mine = null, parked = null, fire = 
     const e = a.edge; let want = a.em?.on === e && a.em.lane >= 0 ? a.em.lane : a.em ? lanes - 1 : a.otE === e ? a.otL : a.lane; if (want !== a.lane && !(a.swT > 0)) a.lane = want;
     let v = Math.min(12, m[1] + 2 * DT); if (a.em) v = D.speed(a, e, m[0], v);
     // 한 차로 길에서는 마주 오는 쪽으로 비켜 지난다
-    const wide = lanes < 2 && !a.em && (e === roads[1] ? m[4] < 80 : m[4] > 15), goal = wide ? -1.7 : laneOffset(e, a.lane);
+    const wide = lanes < 2 && !a.em && (e === roads[1] ? m[4] < 80 : m[4] > 15), goal = wide ? -1.7 : offset(e, a.lane);
     const block = (x, z, r, h = r) => { const d = x - m[4]; return d > 0 && d < a.len / 2 + h + 6 && Math.abs(z - goal) < a.wid / 2 + r; }; if (obs.some(o => o[5] !== a && !(a.em) && block(o[0], o[2], o[3])) || agents.some(b => b !== a && b.active && b.motion[2] > 0 && !a.em && block(b.motion[4], b.motion[6], b.wid / 2, b.len / 2))) v = 0;
     m[1] = v; m[0] += v * DT; a.lo += Math.max(-1.2 * DT, Math.min(1.2 * DT, goal - a.lo)); if (m[0] > e.L) { if (e === roads[1]) { a.active = false; return; } m[0] -= e.L; a.edge = roads[1]; } pose(a);
   };
@@ -203,15 +205,59 @@ for (const cancel of ['none', 'lift', 'reuse']) {
   assert.ok(T.st.car.pos.y < -1000); assert.equal(fee, 1);
   T.end();
 }
-{ // No way past a casualty on a single-track road. Do not drive through it.
-  const T = await scene({ lanes: 1, width: 3.2, ambient: 1 }), a = T.others[0];
-  a.motion[0] = a.motion[4] = 66; a.motion[2] = 1e6;
-  const run = T.D.recover(a, () => assert.fail('inaccessible car cannot be marked recovered'));
-  assert.ok(run);
-  await T.until(() => run.state === 'end', 200, () => {
-    assert.ok(!a.towed && run.ag.motion[4] < a.motion[4] - 6);
-  });
+for (const spur of [false, true]) {
+  // A single-track approach is blocked. Only an entrance at the next
+  // junction gives the truck a route to reverse to the pickup.
+  const wall = p => {
+    if (p.x > -22 && p.x < -19 && p.z > -.3) { p.z = -.3; return true; }
+    if (p.x > -9 && p.x < -7 && p.z < .32) { p.z = .32; return true; }
+    return false;
+  };
+  const T = await scene({ lanes: 1, width: 3.4, ambient: 1, spur, wall }), a = T.others[0];
+  a.motion[0] = 656; a.motion[4] = -44; a.motion[2] = 1e6;
+  let drops = 0;
+  const run = T.D.recover(a, () => drops++);
+  if (!spur) assert.equal(run, null);
+  else {
+    assert.equal(run.ag.edge.id, 2);
+    let backed = 0;
+    await T.until(() => drops, 220, () => {
+      const m = run.ag.motion;
+      if (run.state === 'there' && m[4] < 0) {
+        backed = Math.max(backed, -m[4]);
+        assert.ok(Math.abs(m[6]) + 1.2 < 1.7);
+        assert.equal(wall({ x: m[4], z: m[6] }), false);
+      }
+      assert.ok(Math.abs(m[6] - a.motion[6]) > 2.2 || m[4] > a.motion[4] + 6.15);
+    });
+    assert.ok(backed > 30);
+    assert.equal(drops, 1);
+    assert.ok(!a.towed && a.motion[4] > -34);
+  }
+  T.end();
+}
+for (const wall of [null, p => p.z > 7.2 && p.z < 7.8]) {
+  // Beyond the sidewalk or behind a shop wall. A clear path for the
+  // truck alone is insufficient to start a winch stroke.
+  const z = wall ? 9.4 : 13;
+  const T = await scene({ mine: { x: 60, z, yaw: Math.PI / 2 }, wall });
+  await T.until(() => T.S.stats.failed, 450);
+  assert.equal(T.st.car.pos.z, z);
+  assert.equal(T.S.stats.towed, 0);
   assert.equal(T.S.stats.why, 'room');
+  T.end();
+}
+{
+  // No entry through a wall. Another order for a different vehicle in
+  // the same player slot should dispatch immediately, without a stale fee.
+  const T = await scene({ mine: { x: 60, z: 4.8, yaw: Math.PI / 2 }, wall: () => true });
+  T.st.car.wrecked = false;
+  assert.ok(T.D.impound(T.st.car, () => assert.fail('no fee for failed pickup')));
+  await T.until(() => T.S.stats.failed && !T.S.scene, 300);
+  T.G.fleet.currentId = 'replacement';
+  assert.ok(T.D.impound(T.st.car, () => assert.fail('no fee before pickup')));
+  await T.until(() => T.S.scene?.tow, 5);
+  assert.equal(T.S.scene.w.order.id, 'replacement');
   T.end();
 }
 { // Recovery must stop claiming a traffic slot when a new car takes it.

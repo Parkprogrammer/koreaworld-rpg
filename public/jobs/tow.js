@@ -159,7 +159,9 @@ export function create(c, D) {
     // Remember the pickup road before this agent is reused by traffic.
     j.garages = garageRequest(ag.edge);
     // 여기서부터 이 차는 내가 움직인다: 같은 모습의 차를 따로 그리고, 거리의 차는 다른 데서 다시 쓴다
-    j.body = j.shell; j.shell.light(24 + 16 / 2048); ag.vacant = null; ag.em = null; ag.quiet = false; ag.hz = null; ag.sig = 0; ag.respawn = 3; ag.motion[2] = 0; j.veiled = ag;
+    // Keep the hazard lights while rolling. Signal 24 would flag a
+    // parked vehicle and instantly cover the body in accumulated snow.
+    j.body = j.shell; ag.vacant = null; ag.em = null; ag.quiet = false; ag.hz = null; ag.sig = 0; ag.respawn = 3; ag.motion[2] = 0; j.veiled = ag;
     axles(j); j.who?.go(...place(-1.6, 1.6), { speed: 1.5, near: .5 });
     const from = [j.N.x, j.N.z]; yield* work(j, R, 'valve', 3.2, k => { const [x, z] = bar(); hang(j, mix(from[0], x, ease(k)), mix(from[1], z, ease(k)), 0); }, 'winch');
     yield* work(j, R, 'valve', 2.6, k => { rig?.t.set(1 - ease(k), out); j.lift = (TOP - .04) * ease(k); hang(j, ...bar(), j.lift); }, 'winch'); j.wire = null; props.cable(null); j.haul = true;
@@ -210,7 +212,7 @@ export function create(c, D) {
         j.dt = dt; if (j.haul) { if (st.mode === 'drive') st.car.speed = max(-4, min(RULE.top, st.car.speed)); hang(j, ...place(0, BAR - j.out), j.lift); }
         if (j.seat && st.mode !== 'walk') { j.seat.free(); j.seat = null; }
         try { if (j.tale.next().done && J === j) quit(); } catch (e) { console.warn('[tow]', e); quit(); D.lost('신고를 마쳤습니다'); }
-        if (J === j && j.shell && !j.body) j.shell.light((clock * 1.5 % 1 < .5 ? 3 : 0) + 16 / 2048); // 비상등
+        if (J === j && j.shell) j.shell.light((clock * 1.5 % 1 < .5 ? 3 : 0) + 16 / 2048); // 비상등
         if (J === j) { props?.cable(j.wire && reel(), j.wire?.()); if (j.body) for (const a of [-.3, .3]) addOb?.(j.w.x + sin(j.w.yaw) * a * j.w.len, j.w.y, j.w.z + cos(j.w.yaw) * a * j.w.len, .9, 1, j); }
       }
       props?.step(dt, null);

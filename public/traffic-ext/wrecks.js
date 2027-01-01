@@ -76,6 +76,9 @@ export function createService(c) {
   const stillMine = w => w.order ? reserved(w.order, w) : st.car?.wrecked && st.mode !== 'drive';
   dispatch.impound = (car, taken) => {
     if (closed || car !== st.car || car.boat || car.pos.y < -1000 || st.mode === 'drive') return false;
+    // 'me' is a reusable fleet slot. A failed pickup of a previous car
+    // must not suppress a new police order.
+    given.delete('me');
     impound = { car, id: current(), x: car.pos.x, y: car.pos.y, z: car.pos.z, taken };
     look = 0;
     return true;
@@ -116,13 +119,16 @@ export function createService(c) {
   // ---- 현장 ----
   function open(w, now) {
     S = { id: ++serial, w, x: w.x, y: w.y, z: w.z, t: 0, police: null, tow: null, cones: [], cops: [], scripts: [], n: 0, fails: 0, call: 0, next: 0, tries: 0, far: 0, sent: false, over: false, hold: false, side: -1, shut: null, t0: now };
+    // The arresting officers already control this stop. Waiting for a
+    // second patrol and cones can outlast the ride to the station.
+    if (w.order) S.alone = true;
     stats.scenes++; wear().keep?.(w.id, true);
   }
   function close(why) {
     if (!S) return; const s = S; S = null;
     if (s.snow) { if (s.tow) endTow(s.tow, why); props?.dispose(); props = null; return; }
     if (s.tow) endTow(s.tow, why); for (const a of c.agents) a.shut = null;
-    for (const w of wrecks()) if (near(w, s, NEXT + 10)) { wear().keep?.(w.id, false); if (why !== 'clear') given.set(w.id, dispatch.now + 120); }
+    for (const w of wrecks()) if (near(w, s, NEXT + 10)) { wear().keep?.(w.id, false); if (why !== 'clear' && !w.order) given.set(w.id, dispatch.now + 120); }
     for (const m of s.cops) m.remove(); props?.dispose(); props = null; s.over = true;
     if (s.police && s.police.state !== 'end') s.police.release({ siren: false });
     look = 2;
@@ -250,16 +256,43 @@ export function createService(c) {
     const m = a.motion, w = { id: a, ag: a, spawn: a.spawnN, x: m[4], y: m[5], z: m[6],
       yaw: m[9], len: a.len, wid: a.wid, base: a.im.wB || a.len * .58 };
     const u = sin(w.yaw), v = cos(w.yaw);
+    // No passing space. Route around the obstruction, pull through the
+    // junction ahead and reverse down the same road with the lift facing it.
+    const narrow = (a.edge.ly?.free || a.edge.w) < a.wid + 2.4 + .75;
+    const nearby = edges(w.x, w.z);
+    // Include the casualty's own segment even if the stop is across a
+    // junction. A chain starting at the truck would clip the axle to q=0.
+    const forward = chainOf(a.edge, w, nearby, c.sample, narrow ? 104 : 32);
+    let blocked, stops;
+    if (narrow) {
+      blocked = new Set(nearby.filter(e => e === a.edge || e.u === a.edge.v && e.v === a.edge.u));
+      stops = new Map();
+      for (const l of forward.links.slice(1)) {
+        const ahead = l.o - m[0];
+        if (ahead > 90 || l.e.dead || l.e.tun) break;
+        if (nearby.some(e => e.v === l.e.u && e.u !== l.e.v && !blocked.has(e) &&
+            !forward.links.some(q => q.e === e))) stops.set(l.e, ahead);
+      }
+      if (!stops.size) return null;
+    }
     const ok = (e, q, x, z, tx, tz) => {
+      if (narrow) return stops.has(e) && q <= 16 && stops.get(e) + q >= 12;
       const dx = x - w.x, dz = z - w.z, along = dx * u + dz * v;
       if (e.tun || tx * u + tz * v < .72 || abs(dx * v - dz * u) > 6) return false;
-      return along <= -14 && along >= -38 || along >= 10 && along <= 20;
+      return along <= -14 && along >= -38 ||
+        along >= 10 && along <= 20 && forward.links.some(l => l.e === e);
     };
     const s = { w, x: w.x, y: w.y, z: w.z, snow: true, dropped, t0: dispatch.now, alone: true, hold: false };
     const job = { s, w, dt: 0, id: ++serial };
-    const run = dispatch.call({ kind: 'tow', x: w.x, y: w.y, z: w.z, along: 21, min: 9, reach: 40,
+    const run = dispatch.call({ kind: 'tow', x: w.x, y: w.y, z: w.z, along: narrow ? -14 : 21, min: 9, reach: narrow ? 108 : 40, blocked,
       ok, lane: e => min(a.lane, c.laneCount(e) - 1),
-      onStop: () => { if (!job.end) arrive(job); }, onEnd: (r, why) => endTow(job, why) });
+      onStop: r => {
+        if (job.end) return;
+        job.narrow = narrow;
+        if (narrow || forward.links.slice(1).some(l => l.e === r.ag.edge) &&
+            (r.ag.motion[4] - w.x) * u + (r.ag.motion[6] - w.z) * v > 0) job.back = forward;
+        arrive(job);
+      }, onEnd: (r, why) => endTow(job, why) });
     if (!run) return null;
     job.run = run; s.tow = job; S = s;
     props = createProps(THREE, scene, mat, 0); props.at(w.x, w.y, w.z);
@@ -269,13 +302,17 @@ export function createService(c) {
   function callTow(s, w) {
     const job = { s, w, dt: 0, run: null, truck: null, body: null, man: null, script: null, end: false, loaded: false, id: ++serial };
     const p = s.police && s.shut ? s.police.ag.motion : null, along = p ? hypot(p[4] - w.x, p[6] - w.z) + 22 : s.alone ? w.len / 2 + 16 : hypot(s.w.x - w.x, s.w.z - w.z) + (s.far || 11 + w.len / 2) + 22; // 순찰차보다 먼저 와도 그 자리와 고깔을 비워 둔다
+    // A stop on a crossing road can put a wall between the lift and the
+    // vehicle. Use the existing bounded retry budget on other approaches.
+    if (s.target !== w.id) { s.target = w.id; s.rejected = new Set(); s.fails = 0; }
+    const sameSide = ours(w, along);
     const on = w.ag?.edge, outer = !!on && laneAt(on, w.ag.motion[0], w.ag.lo) === c.laneCount(on) - 1; // 막힌 차로의 순찰차 뒤에서 기다린다. 열린 차로에 서면 그 길까지 막힌다
-    const run = dispatch.call({ kind: 'tow', x: w.x, z: w.z, y: w.y, along, min: 8, reach: 60, side: ours(w, along), lane: (e, q) => outer ? c.laneCount(e) - 1 : laneAt(e, q, sideOf(e, q, w, along)), onStop: () => { if (!job.end) arrive(job); }, onEnd: (r, why) => endTow(job, why) });
+    const run = dispatch.call({ kind: 'tow', x: w.x, z: w.z, y: w.y, along, min: 8, reach: 60, side: (e, q) => !s.rejected.has(e) && sameSide(e, q), lane: (e, q) => outer ? c.laneCount(e) - 1 : laneAt(e, q, sideOf(e, q, w, along)), onStop: () => { if (!job.end) arrive(job); }, onEnd: (r, why) => endTow(job, why) });
     if (!run) { if (refusedTow(s)) giveUp(s, w); return; }
     job.run = run; s.tow = job; s.tries = 0; if (near(w, st.pos, 150) || w.me) toast?.(w.order ? '🛻 견인차가 단속된 내 차를 옮기러 옵니다' : '🛻 견인차가 사고 차를 실으러 옵니다', w.me ? 'must' : 'tip');
   }
-  function giveUp(s, w) { stats.failed++; s.tries = 0; given.set(w.id, dispatch.now + 240); wear().keep?.(w.id, false); }
-  function arrive(job) { job.truck = openTruck(THREE, scene, job.run.ag, c.veil); job.t = dispatch.now - job.s.t0; job.script = job.s.snow ? work(job) : turn(job); }
+  function giveUp(s, w) { stats.failed++; s.tries = 0; given.set(w.id, dispatch.now + (w.order && !near(w, st.pos, SEE) ? 25 : 240)); wear().keep?.(w.id, false); }
+  function arrive(job) { job.truck = openTruck(THREE, scene, job.run.ag, c.veil); job.t = dispatch.now - job.s.t0; job.script = job.s.snow || job.w.order ? work(job) : turn(job); }
   /** 먼저 온 견인차는 불이 꺼지고 차로가 막힐 때까지 뒤에서 기다린다 */
   function* turn(job) {
     const { s } = job, ch = chainOf(job.run.ag.edge, s, edges(s.x, s.z), c.sample), a = s.shut && s.ch.at(s.shut.from);
@@ -326,6 +363,56 @@ export function createService(c) {
   const reel = job => { const m = job.run.ag.motion, [s, y, a] = REEL; return [m[4] + m[7] * a + m[8] * s, m[5] + y, m[6] + m[8] * a - m[7] * s]; };
   const fail = (job, why) => { stats.why = why; job.run.release(); };
 
+  // A truck can fit on the road while a wreck is stuck behind a corner.
+  // Trace the winch stroke on a copy before attaching or taking custody.
+  function clearStroke(job, x, z) {
+    if (!c.coll?.push) return true;
+    const w = { ...job.w }, test = { w, nose: job.nose };
+    axles(test);
+    const { x: x0, z: z0 } = test.N;
+    const steps = Math.ceil(hypot(x - x0, z - z0) / .4);
+    const radius = w.wid * .48, half = w.len / 2 - radius, point = {};
+    for (let i = 1; i <= steps; i++) {
+      followAxle(test, mix(x0, x, i / steps), mix(z0, z, i / steps));
+      const u = sin(w.yaw), v = cos(w.yaw);
+      for (let k = -1; k <= 1; k++) {
+        point.x = w.x + k * u * half;
+        point.z = w.z + k * v * half;
+        if (c.coll.push(point, radius, w.y + .8)) return false;
+      }
+    }
+    return true;
+  }
+
+  // In a one-car alley the mapped centre can graze opposite building
+  // corners. Ease away from each pinch point, staying inside the kerbs.
+  // The normal clearance pass below still rejects an obstructed path.
+  function alleyLine(ch, from, to, line, ag) {
+    if (!c.coll?.push) return line;
+    const stops = [], point = {}, half = ag.wid / 2;
+    for (let q = from; q < to; q += .5) {
+      const p = ch.at(q, line(q));
+      point.x = p.x; point.z = p.z;
+      if (!c.coll.push(point, half, c.surf(p.x, p.z, ag.motion[5]) + .8)) continue;
+      const side = Math.sign((point.z - p.z) * p.tx - (point.x - p.x) * p.tz);
+      const prev = stops.at(-1);
+      if (prev && prev.side === side && q - prev.hi <= 2) prev.hi = q;
+      else stops.push({ lo: q, hi: q, side });
+    }
+    if (!stops.length) return line;
+    return q => {
+      let offset = line(q);
+      for (const k of stops) {
+        const d = max(k.lo - q, q - k.hi, 0);
+        if (d >= 5) continue;
+        const e = ch.at(q).e, room = min(.65, max(0, (e.ly?.free || e.w) / 2 - half - .05));
+        const weight = ease(min(5 - d, q - from, to - q) / 5);
+        offset = mix(offset, room * k.side, weight);
+      }
+      return offset;
+    };
+  }
+
   function* work(job) {
     const { s, run, truck } = job, ag = run.ag, others = () => s.snow ? [job.w] : wrecks().filter(q => near(q, s, NEXT + 6));
     function fresh() {
@@ -342,7 +429,7 @@ export function createService(c) {
       return !!f;
     }
     if (!fresh()) return fail(job, 'gone');
-    const ch = job.ch = chainOf(ag.edge, job.w, edges(job.w.x, job.w.z), c.sample), m = ag.motion, [q0, l0] = ch.proj(m[4], m[6]);
+    const ch = job.ch = job.back || chainOf(ag.edge, job.w, edges(job.w.x, job.w.z), c.sample), m = ag.motion, [q0, l0] = ch.proj(m[4], m[6]);
     const W = job.w, me = span(ch, W), all = others().map(q => span(ch, q)).filter(b => b[1] > q0), p = ch.at((me[0] + me[1]) / 2), n = c.laneCount(p.e), lane = laneAt(p.e, p.s, (me[2] + me[3]) / 2);
     const side = s.shut ? s.side : sideFor(n, lane), mid = c.laneOffset(p.e, lane, ag.wid, p.s), pol = s.police && s.shut ? ch.proj(s.police.ag.motion[4], s.police.ag.motion[6]) : null;
     // 사고 차의 어느 바퀴 축을 들까: 견인차 쪽(길 앞쪽)에 가까운 끝
@@ -356,20 +443,33 @@ export function createService(c) {
     const first = min(...all.map(b => b[0]), pol ? s.shut.from + 3 : Infinity), last = max(...all.map(b => b[1])) + 4.6, r0 = max(7, min(14, first - q0 - 2)), stop = max(last + 14, load + 2.5);
     const lat = q => q < last ? mix(l0, pass, ease((q - q0) / r0)) : mix(pass, home, ease((q - last) / 12));
     // When already beyond the casualty, only back along a clear approach.
-    const ahead = s.snow && q0 >= load && q0 - load < 15 && abs(home - l0) < 1;
+    const ahead = s.snow && q0 >= load && (job.back ? q0 - load < 105 : q0 - load < 15 && abs(home - l0) < 1);
+    if (job.back && (!ahead || ch.at(q0).e !== ag.edge)) return fail(job, 'approach');
+    const straight = q => ahead ? mix(home, l0, ease((q - load) / max(1, q0 - load))) : home;
     if (s.snow && (along < .8 || abs(axle[1] - home) > 1 || !ahead && me[0] - q0 < 8)) return fail(job, 'alignment');
+    const reverse = job.narrow ? alleyLine(ch, load, q0, straight, ag) : straight;
     // 길 끝까지 이어지는가, 벽에 걸리지 않는가
     const wall = { x: 0, z: 0 }; let ok = ahead || stop < ch.len + .5 && q0 < load;
-    for (let q = ahead ? load : q0; ok && q < (ahead ? q0 : stop) + 3.5; q += 1) {
-      const lo = ahead ? l0 : lat(q), e = ch.at(min(q, ch.len), lo);
+    for (let q = ahead ? load : q0; ok && q < (ahead ? q0 : stop) + 3.5; q += job.narrow ? .5 : 1) {
+      const lo = ahead ? reverse(q) : lat(q), e = ch.at(min(q, ch.len), lo);
       if (s.snow && !ahead && q >= me[0] - 3.8 && q <= me[1] + 3.8 &&
           (abs(lo) + ag.wid / 2 > e.e.w / 2 + .55 || lo + ag.wid / 2 > me[2] && lo - ag.wid / 2 < me[3])) ok = false;
-      wall.x = e.x; wall.z = e.z; if (c.coll?.push?.(wall, 1.1, c.surf(e.x, e.z, m[5]) + .8)) ok = false; }
-    if (!ok) { s.fails = 9; return fail(job, 'room'); }
+      wall.x = e.x; wall.z = e.z; if (c.coll?.push?.(wall, job.narrow ? ag.wid / 2 : 1.1, c.surf(e.x, e.z, m[5]) + .8)) ok = false; }
+    if (ok && !s.snow) {
+      const p = ch.at(load, home);
+      // Do not run a cable across a whole sidewalk or bus shelter, even
+      // when the scenery has no collision polygon. Allow one lane sideways.
+      ok = abs(axle[1] - home) <= max(4, laneW(p.e)) &&
+        clearStroke(job, p.x + p.tx * (BAR - out), p.z + p.tz * (BAR - out));
+    }
+    if (!ok) {
+      if (!s.snow) s.rejected.add(run.plan?.e || ag.edge);
+      return fail(job, 'room');
+    }
     put(job, q0, l0, 0, 0); s.hold = true; yield* pause(1.2);
     for (const t = dispatch.now + 40; s.busy && dispatch.now < t;) yield; job.moving = true; // 옆을 지나던 차들이 빠질 때까지(past-scene.js)
     if (!ahead && !(yield* drive(job, stop, 4.5, lat))) return fail(job, 'pass');
-    yield* pause(.6); ag.sig = 3; if (!(yield* drive(job, load, 1.5, () => ahead ? l0 : home))) return fail(job, 'back'); // 똑바로 후진
+    yield* pause(.6); ag.sig = 3; if (!(yield* drive(job, load, job.back ? 2.4 : 1.5, reverse))) return fail(job, 'back'); // 똑바로 후진
     s.hold = job.moving = false; if (!fresh()) return fail(job, 'gone');
 
     const H = () => run.place(0, BAR - out);
@@ -540,7 +640,7 @@ export function createService(c) {
   const clearFor = s => (s.alone || s.shutAt || s.police?.state !== 'drive' && s.t >= 150) && !burning(s) && !working('firetruck', s, 70) && !working('ambulance', s, 40) && !dispatch.runs.some(r => r.kind === 'firetruck' && r.state === 'drive' && near(r, s, NEXT));
   function watch(now) {
     const P = st.pos, was = seen; seen = new Map(); let best = null, bd = SEE;
-    for (const w of wrecks()) { const t = was.get(w.id) ?? now, d = hypot(w.x - P.x, w.z - P.z); seen.set(w.id, t); if (now - t >= WAIT && d < bd && !(given.get(w.id) > now)) { best = w; bd = d; } }
+    for (const w of wrecks()) { const t = was.get(w.id) ?? now, d = hypot(w.x - P.x, w.z - P.z); seen.set(w.id, t); if ((w.order || now - t >= WAIT) && d < bd && !(given.get(w.id) > now)) { best = w; bd = d; } }
     if (best) open(best, now);
   }
   function playerCar() { const k = st.car, s = mineSpec(); return st.mode === 'drive' && k && !(k.agl > 1) ? { x: k.pos.x, z: k.pos.z, fx: -sin(k.yaw), fz: -cos(k.yaw), half: (s?.length || 4.6) / 2, wide: (s?.width || 1.85) / 2, v: k.speed || 0 } : null; }

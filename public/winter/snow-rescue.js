@@ -67,7 +67,7 @@ export function rescue(c){
     slip=null;
     if(!unploughed(c.at(x,y,z)))return;
     const ticket={a,id,start:c.time};
-    const run=g.traffic.dispatch.recover(a,car=>{
+    const dropped=car=>{
       if(job!==ticket || !same(ticket,car) || !eligible(car))return;
       // The tow service calls back only after the lift has been lowered
       // and withdrawn. Measure the driver's departure from this new spot.
@@ -76,9 +76,10 @@ export function rescue(c){
       treated={x:q[4],y:q[5],z:q[6],u:q[7],v:q[8],at:c.time};
       watch={a,id,x:q[4],z:q[6],at:c.time};
       job=null;next=c.time+150;
-    });
+    };
+    const run=g.traffic.dispatch.recover(a,dropped);
     if(!run){next=c.time+15;return;}
-    job=ticket;job.run=run;counts.sent++;
+    job=ticket;job.run=run;job.dropped=dropped;counts.sent++;
     g.toast?.('눈길에 고립된 차량을 도우러 견인차가 출동합니다.');
   }
   return {
@@ -99,6 +100,15 @@ export function rescue(c){
       }
       if(!job)return;
       const {a,id,run,start}=job,m=a.motion;
+      // One replacement if traffic recycled the truck on the way in.
+      // Never extend the time limit, retry a cancelled job or re-hook a car.
+      if(run.state==='end' && run.why==='gone' && !job.arrived && !job.retry &&
+         c.time-start<80 && same(job,a) && eligible(a) && m && m[1]<.15 &&
+         distance(m,c.p)<=120 && unploughed(c.at(m[4],m[5],m[6]))){
+        const replacement=g.traffic.dispatch?.recover?.(a,job.dropped);
+        if(replacement){job.retry=true;job.run=replacement;counts.sent++;return;}
+      }
+      if(run.state!=='drive')job.arrived=true;
       if(!a.active || a.spawnN!==id || !m || a.skid || a.condition===0 ||
          (!a.towed && !eligible(a)) || run.state==='end' ||
          c.time-start>(run.state==='drive'?100:240) || distance(m,c.p)>160)return clear();

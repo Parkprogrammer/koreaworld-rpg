@@ -13,7 +13,7 @@ const mocks = {
   }`,
   'tow-kit.js': `export { BAR, TOP, REEL } from '${new URL('../public/traffic-ext/tow-kit.js', import.meta.url)}';
     export const openTruck = THREE => ({ o: new THREE.Object3D(), step(){}, set(){}, lock(){}, unlock(){}, dispose(){} });
-    export const openWreck = () => ({ o: {}, light(){}, pose(){}, dispose(){} });
+    export const openWreck = () => ({ o: {}, light(v){ this.signal = v; }, pose(){}, dispose(){} });
     export const createProps = () => ({ at(){}, step(){}, cable(){}, dispose(){} });`,
   'carried.js': `export const card = { show: o => o.onPress(), hide(){} };`,
 };
@@ -63,6 +63,7 @@ async function run(regional, forbidden) {
   }
   assert.equal(loss, undefined);
   assert.ok(role.job?.haul);
+  assert.ok(role.job.body.signal < 4, 'no parked snow layer on winch pickup');
   assert.equal(role.job.x, regional && !forbidden ? 420 : 800);
   assert.equal(role.job.z, 0);
   assert.equal(role.job.garages, null);

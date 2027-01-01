@@ -54,6 +54,19 @@ for(const props of [{way:[]},{yard:{}},{pursuit:true},{fr:1},{towed:true},{em:{}
   tick(4,35); c.at=()=>({snow:0,clean:true}); tick(4,80);
   assert.equal(c.rescueStats().sent,0); assert.ok(a.motion[1]>3);
 }
+// A truck that leaves the simulation en route can be replaced once.
+for(const arrived of [true,false]){
+  const {a,c,e,tick,run,arrive}=scene();
+  tick(4,60);assert.ok(c.stranded(a));
+  if(arrived){arrive();e.update();}
+  const second={state:'drive',release(){this.state='end';}};
+  c.g.traffic.dispatch.recover=car=>{assert.equal(car,a);return second;};
+  run.state='end';run.why='gone';e.update();
+  assert.equal(c.rescueStats().sent,arrived?1:2);
+  assert.equal(c.stranded(a),!arrived);
+  second.state='end';second.why='gone';e.update();
+  assert.ok(!c.stranded(a));
+}
 // A cancelled dispatch or a recycled slot must never leave a held car,
 // start work on a replacement or count a success.
 for(const cancel of [({a})=>{a.spawnN++;},({run})=>{run.state='end';},({c})=>{c.p.x=220;},({c})=>{c.time+=101;}]){
