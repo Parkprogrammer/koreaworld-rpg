@@ -47,6 +47,7 @@ assert.deepEqual(findExamples('난간 난간을'), [], 'repeated clues count onc
 for (const [skill, test, ko, en] of [
   ['playtest', 'activity-phone', '환선굴 입구에서 E를 눌러도 안내가 안 떠요', 'At Hwanseon Cave I see no entrance prompt'],
   ['visit-state', 'visit-day-sales', '환선굴에서 입장권이 사라져 돈을 두 번 냈어요', 'Hwanseon ticket payment happened twice'],
+  ['visit-state', 'places.mjs', '이태원 사방치기 중 시민을 바꾸면 끌려가요', 'Changing players during Itaewon hopscotch pulls the next player back'],
   ['collision', 'caves-build', '환선굴에서 점프하면 난간 아래로 떨어져요', 'I slid off a railing inside Hwanseon Cave'],
   ['traffic', 'riot-bus.mjs --crossings', '기동대 버스가 교차로에서 우회만 반복해요', 'The riot bus keeps taking detours at a crossing'],
   ['traffic', 'emergency-bypass.mjs', '구급차가 길이 막혀요', 'An ambulance gets stuck at a roadblock'],

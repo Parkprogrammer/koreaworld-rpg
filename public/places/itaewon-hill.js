@@ -8,6 +8,7 @@
 // At the alley of 2022 there is a plain plaque with flowers and nothing else. No stall, flag or game stands within 14 m of its upper mouth.
 // The open yard below the mosque is in itaewon-yard.js.
 // Drawing: one mesh for each of five zones with one shared material. At most two zones, or one zone and one moving thing, are shown.
+import { visitor } from '../lib/visitor.js';
 import { shapes } from './shapes.js';
 import { paint, uv, flag, FLAGS, N, PLAQUE, RULES, RUG, RUG2, GLOW, LAMP, blade } from './itaewon-hill-art.js';
 import { parts } from './itaewon-hill-parts.js';
@@ -177,12 +178,17 @@ export async function create(K) {
   const until = (ok, s = 60) => new Promise((yes, no) => job ? job.wait.push({ ok, t: s, yes, no }) : no(END)), wait = s => until(() => false, s);
   const say = (who, text, s = 4) => { const a = who.talk ||= { x: who.x, y: who.y, z: who.z, height: who.mode === 'sit' ? 1.25 : 1.68 }; speak(a, text, s); talkers.add(a); };
   const hush = a => { a.el?.remove(); a.el = null; talkers.delete(a); };
-  function press(q, s = 60) { let hit = false; job.prompt = Object.assign(q, { run: () => { hit = true; } }); const off = v => { if (job) job.prompt = null; return v; }; return until(() => hit, s).then(off, e => { off(); throw e; }); }
+  function press(q, s = 60) {
+    const j = job;
+    let hit = false;
+    j.prompt = Object.assign(q, { run: () => { hit = true; } });
+    return until(() => hit, s).finally(() => { j.prompt = null; });
+  }
   async function run(name, at, reach, f) {
     if (job || !K.onFoot() || g.hands?.busy) return; job = { name, at, reach, wait: [], prompt: null, seat: null }; const me = job;
     try { await f(); } catch (e) { if (e !== END) console.warn('[places]', ID, e); } finally { if (job === me) finish(); }
   }
-  function finish() { const j = job; if (!j) return; job = null; j.end?.(); j.seat?.stop(); hold(null); shoes.visible = false; g.hands?.carry?.(null); for (const w of j.wait) w.no(END); }
+  function finish() { const j = job; if (!j) return; job = null; j.end?.(); j.seat?.stop(); if (held === lamp) g.hands?.carry?.(null); hold(null); shoes.visible = false; for (const w of j.wait) w.no(END); }
   const touch = (p, o = {}) => g.hands ? g.hands.do('use_at', p, { hand: 'loose', reach: .35, hold: .3, ...o }) : Promise.resolve(true);
   const eat = async (how, thing) => { if (thing) hold(thing); g.hands?.react?.(how, { seconds: how === 'sip' ? 4.2 : how === 'snack' ? 4.6 : 3.6 }); await wait(how === 'warm' ? 3.4 : 4.4); hold(null); };
 
@@ -252,14 +258,21 @@ export async function create(K) {
   });
   /** hopscotch: every press is one hop to the next square. Pressed in the air: a foot on the line. Too late: the other foot touches down */
   const hopscotch = () => run('hop', marks.hop, 6, async () => {
+    const round = job, here = visitor({ G: () => g, signal: K.signal });
+    round.playing = () => job === round && here() && K.onFoot() && K.away(round.at) <= round.reach;
     const n = HOP.beats.length, q = { x: 0, z: 0, r: 9, icon: '🦶', label: '다음 칸으로 뛰기' }; let out = 0, t0 = 0; K.toast('발이 땅에 닿을 때마다 눌러서 뛰세요. 하늘에서 돌아 나와요');
     st.yaw = 0; if (!await press(Object.assign(q, { x: marks.hop.x, z: marks.hop.z }), 20)) return;
+    if (!round.playing()) return;
     for (let i = 0; i <= n && !out; i++) {
-      const to = i < n ? step(i) : { x: HOP.x, z: marks.hop.z, yaw: PI, two: true }; job.hop = { x0: st.pos.x, z0: st.pos.z, x: to.x, z: to.z, yaw: to.yaw, t: 0 }; st.vy = 3.2; st.onGround = false; st.contact = null;
+      const to = i < n ? step(i) : { x: HOP.x, z: marks.hop.z, yaw: PI, two: true }; round.hop = { x0: st.pos.x, z0: st.pos.z, x: to.x, z: to.z, yaw: to.yaw, t: 0 }; st.vy = 3.2; st.onGround = false; st.contact = null;
       if (i === n) { await wait(.5); break; }
-      t0 = job.time || 0; await press(Object.assign(q, { x: to.x, z: to.z }), 1.6); const gap = (job.time || 0) - t0; K.cue('hit_person_1', .05, to.x, to.z); out = inTime(gap);
+      t0 = round.time;
+      await press(Object.assign(q, { x: to.x, z: to.z }), 1.6);
+      if (!round.playing()) return;
+      const gap = round.time - t0; K.cue('hit_person_1', .05, to.x, to.z); out = inTime(gap);
     }
-    job.hop = null; const e = mild() && marks.elders[1];
+    if (!round.playing()) return;
+    round.hop = null; const e = mild() && marks.elders[1];
     if (out) { K.toast(out < 0 ? '너무 빨라서 금을 밟았어요. 처음부터 다시!' : '머뭇거리다 발을 디뎠어요. 처음부터 다시!'); if (e) say(e, T('아이고, 아깝다!'), 3); return; }
     if (e) say(e, T('잘하네! 나도 어릴 때 많이 했지'), 4); const r = await K.reward('hop', 40, { fx: 'leisure' }); K.toast(r.first ? '한 번도 금을 밟지 않고 하늘까지 다녀왔어요!' : '이번에도 깔끔하게 다녀왔어요');
   });
@@ -282,10 +295,19 @@ export async function create(K) {
     mat.emissiveIntensity = .05 + K.dark() * 1.35;
   }
   const part = {
-    near(x, z, out) { if (job) { if (job.prompt) K.prompt(out, job.prompt); return; } if (g.hands?.busy) return; for (const q of idle) K.prompt(out, q); },
+    near(x, z, out) {
+      if (job) {
+        if (job.prompt && (!job.playing || job.playing())) K.prompt(out, job.prompt);
+        return;
+      }
+      if (g.hands?.busy) return;
+      for (const q of idle) K.prompt(out, q);
+    },
     tick(dt) {
       if ((clock -= dt) < 0) { clock = .4; look(); } light?.tick(dt);
       if (spit.visible) { spit.position.set(marks.spit.x, marks.spit.y, marks.spit.z); const y = spit.rotation.y; if (!job?.grill) turnTo += dt * .25; spit.rotation.y = y + (turnTo - y) * min(1, dt * 4); }
+      // Checking after interpolation can drag a new character back to the board.
+      if (job?.playing && !job.playing()) finish();
       if (job) {
         const j = job, h = j.hop; j.time = (j.time || 0) + dt; if (h && h.t < 1) { h.t = min(1, h.t + dt / .32); st.pos.x = h.x0 + (h.x - h.x0) * h.t; st.pos.z = h.z0 + (h.z - h.z0) * h.t; const d = h.yaw - st.yaw; st.yaw += Math.atan2(sin(d), cos(d)) * min(1, dt * 12); }
         if (j.grill) { j.brown += dt; if (j.brown > 3 && !j.call) { j.call = 1; say(marks.cook, T('지금이에요!'), 2.6); K.cue('note', .2, marks.spit.x, marks.spit.z); } }

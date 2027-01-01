@@ -267,6 +267,79 @@ const { acts } = JSON.parse(src('../data/life.json'));
   const { POOLS } = await import('../public/places/pools.js');
   for (const id in POOLS) assert.ok(SITES.some(s => s.id === id) && POOLS[id].list.every(q => q.every(Number.isFinite)), id);
 }
+{ // Hopscotch drives the position for part of each jump. It must let go before moving a new visitor.
+  const { create } = await import('../public/places/itaewon-hill.js');
+  const { HOP, step } = await import('../public/places/itaewon-yard.js');
+  const st = { mode: 'walk', pos: new THREE.Vector3(HOP.x, 62, HOP.z - .7) }, npc = { life: { n: { uuid: 'a' } } };
+  const game = { st, npc, hands: { carry: () => assert.fail('hopscotch changed a held object') }, streamer: { isChunkLoaded: () => true } }, rewards = [];
+  const ground = { hasRoad: () => true, hits: () => false, kindAt: () => 1 };
+  const saved = document.createElement;
+  document.createElement = () => ({ getContext: () => null });
+  let town;
+  try {
+    town = await create({
+      g: game, THREE, coll: () => ground, ground: () => 62, add: o => o, solid: a => a,
+      tr: x => x, fill: x => x, hour: () => 18, dark: () => 0, onFoot: () => st.mode === 'walk',
+      cue() {}, toast() {}, away: p => Math.hypot(p.x - st.pos.x, p.z - st.pos.z),
+      prompt(out, q) { if (this.away(q) < q.r) out.push(q); },
+      async reward(id, xp, effect) { rewards.push([npc.life.n.uuid, id, xp, activityNeeds(acts, effect.fx, effect).fun]); return { first: true }; },
+    });
+    const advance = async dt => { town.tick(dt); await new Promise(r => setImmediate(r)); };
+    const pick = label => {
+      const out = [];
+      town.near(st.pos.x, st.pos.z, out);
+      const q = out.find(a => a.label === label);
+      assert.ok(q, label);
+      q.run();
+    };
+    await advance(.02);
+    const start = async () => {
+      pick('사방치기 하기');
+      pick('다음 칸으로 뛰기');
+      await advance(.02);
+      assert.ok(town.test.job.hop);
+    };
+    for (const change of ['body', 'teleport', 'step away', 'drive']) {
+      st.pos.set(HOP.x, 62, HOP.z - .7);
+      await start();
+      await advance(.08);
+      if (change === 'body') npc.life.n.uuid = 'b';
+      if (change === 'teleport') st.tpFrom = [];
+      if (change === 'step away') st.pos.x += 12;
+      if (change === 'drive') st.mode = 'drive';
+      const stale = [];
+      town.near(st.pos.x, st.pos.z, stale);
+      assert.ok(!stale.some(q => q.label === '다음 칸으로 뛰기'), change);
+      const before = st.pos.clone();
+      await advance(.06);
+      assert.deepEqual(st.pos, before, change);
+      assert.equal(town.test.job, null);
+      assert.deepEqual(rewards, []);
+      st.mode = 'walk';
+    }
+    st.pos.set(HOP.x, 62, HOP.z - .7);
+    await start();
+    pick('다음 칸으로 뛰기');
+    await advance(.1);
+    assert.equal(town.test.job, null, 'second press in the air');
+    assert.deepEqual(rewards, []);
+    await start();
+    for (let i = 0; i < HOP.beats.length; i++) {
+      for (let f = 0; f < 4; f++) await advance(.1);
+      assert.equal(st.pos.z, step(i).z);
+      pick('다음 칸으로 뛰기');
+      await advance(.02);
+    }
+    assert.deepEqual(rewards, []);
+    for (let f = 0; f < 7; f++) await advance(.1);
+    assert.equal(town.test.job, null);
+    assert.equal(st.pos.z, HOP.z - .7);
+    assert.deepEqual(rewards, [['b', 'hop', 40, 30]]);
+  } finally {
+    town?.dispose();
+    if (saved) document.createElement = saved; else delete document.createElement;
+  }
+}
 { // the yard in Itaewon: small in every season, bays with a car each at most, a round of hopscotch that starts and ends at square one
   const Y = await import('../public/places/itaewon-yard.js');
   for (const m of [1, 7]) { const S = shapes(THREE), solids = []; Y.yard({ THREE, ground: () => 0 }, { S, solids }, Y.season(m)); const g = S.geometry(); assert.ok(S.triangles < 9500 && !g.attributes.position.array.some(Number.isNaN), S.triangles); assert.ok(solids.every(b => b.x0 > Y.BOX[0] && b.x1 < Y.BOX[1] && b.z0 > Y.BOX[2] && b.z1 < Y.BOX[3])); const s = Y.step(0); assert.ok(!solids.some(b => b.x0 < s.x + 1 && b.x1 > s.x - 1 && b.z0 < s.z + 3.2 && b.z1 > s.z - 1)); }
