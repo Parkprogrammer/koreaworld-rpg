@@ -60,11 +60,11 @@ function depth(D, x, y, z) {
     const flank = sm(max(0, min(1, (dz + 48) / 30)));
     const band = sm(max(0, min(1, (dy + 58) / 48))) * sm(max(0, min(1, (72 - dy) / 23)));
     const cut = (d, half) => max(0, 1 - abs(d) / half);
-    const cleft = cut(dz + .46 * dy - 12 + w * .36, 7);
-    const upper = cut(dy + dz * .19 - 34 + w * .45, 6);
-    const lower = cut(dy - dz * .32 - 7 + w * .38, 5);
-    f += east * flank * band * (10 * cleft + 6 * upper + 4 * lower);
-    f += band * sm(max(0, min(1, (dz - 18) / 30))) * 7 * cut(dx - dy * .34 - 26 + w * .31, 5);
+    const cleft = cut(dz + .46 * dy - 12 + w * .36, 5.2);
+    const upper = cut(dy + dz * .19 - 34 + w * .45, 4.4);
+    const lower = cut(dy - dz * .32 - 7 + w * .38, 4);
+    f += east * flank * band * (6.3 * cleft + 3.8 * upper + 2.3 * lower);
+    f += band * sm(max(0, min(1, (dz - 18) / 30))) * 4.8 * cut(dx - dy * .34 - 26 + w * .31, 5);
   }
   return f;
 }
