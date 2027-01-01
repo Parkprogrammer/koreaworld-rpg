@@ -136,7 +136,26 @@ export function createCityDiscovery({ toast, toXZ, teleport, G, reward, requeste
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch {}
   const core = createCityCore(CITY_DATA, toXZ, saved, FOOD_DATA);
-  const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(core.saved)); } catch {} };
+  // The library journal commits independently, including in other tabs.
+  // City stamps, local passports and journey codes never own this field.
+  // Read it at the write boundary so an older tab cannot erase a delivery
+  // or revive a journal removed since this city was loaded.
+  function writeSnapshot(state, importHomes = false) {
+    const raw = localStorage.getItem(STORE_KEY);
+    const latest = raw == null ? null : JSON.parse(raw);
+    const libraryRelay = latest?.libraryRelay;
+    // An older tab collecting a city stamp must not roll back a move.
+    // Only an explicit import containing this field replaces the notebook.
+    const movingHomes = importHomes ? state.movingHomes : latest?.movingHomes;
+    localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, libraryRelay, movingHomes }));
+    if (!importHomes && JSON.stringify(movingHomes) !== JSON.stringify(core.saved.movingHomes)) {
+      if (movingHomes === undefined) delete core.saved.movingHomes;
+      else core.saved.movingHomes = movingHomes;
+    }
+    if (libraryRelay === undefined) delete core.saved.libraryRelay;
+    else core.saved.libraryRelay = libraryRelay;
+  }
+  const save = () => { try { writeSnapshot(core.saved); } catch {} };
   // 기념품 상자: 이미 도장 찍은 도시(이 기능 전에 찍은 것 포함)는 조용히 채움
   const souv = createSouvenirs(core.saved);
   // 광역시 기념품 선반(shelf-core.js): 도장 모음(사진,전망,동네 이야기 등)이 다 만들어진 뒤(동네 이야기 아래) 만듦
@@ -4787,7 +4806,7 @@ body.photo-mode #view-hint{display:none}`;
     let draft;
     try {
       draft = prepareImport(next, now, mode);
-      localStorage.setItem(STORE_KEY, JSON.stringify(draft));
+      writeSnapshot(draft, Object.hasOwn(next, 'movingHomes'));
     } catch {
       return { ok: false, msg: '❌ 저장 실패. 남은 공간과 권한을 확인하세요' };
     }
@@ -4932,6 +4951,24 @@ body.photo-mode #view-hint{display:none}`;
   }
   const guide = () => buildGuide(guideFacts()).map(g => ({ ...g, desc: sectionHtml(g) }));
   const api = { get visit() { return visit; }, clamCard: clams.page, clams, checkPuddle, puddleCard, get puddles() { return puddles; }, checkTop, topAct, topCard, get tops() { return tops; }, checkPinwheel, pinwheelAct, pinwheelCard, get pinwheels() { return pinwheels; }, checkTuho, tuhoAct, tuhoCard, get tuho() { return tuho; }, checkMeteor, meteorAct, meteorCard, get meteors() { return meteors; }, checkBell, bellAct, bellCard, get bells() { return bells; }, checkStone, stoneAct, stoneCard, get stones() { return stones; }, checkBubble, bubbleAct, bubbleCard, get bubbles() { return bubbles; }, checkPlane, planeAct, planeCard, get planes() { return planes; }, checkEcho, echoAct, echoCard, get echo() { return echo; }, checkFire, fireCard, get fire() { return fire; }, checkSnow, snowAct, snowCard, get snow() { return snow; }, checkPicnic, picnicCard, get picnic() { return picnic; }, checkBusk, buskClap, buskCard, get busk() { return busk; }, checkFish, fishNow, fishReel, fishCard, get fishing() { return fishing; }, checkKite, kiteNow, kiteLand, kiteCard, get kite() { return kite; }, checkPigeons, pigeonCard, get pigeons() { return pigeons; }, checkJegi, jegiNow, jegiCard, get jegi() { return jegi; }, checkYut, yutAct, yutCard, get yut() { return yut; }, get yutGame() { return ytGame; }, checkBoat, boatAct, boatCard, get boats() { return boats; }, checkErrand, errandNow, errandCard, get errands() { return errands; }, checkCats, catsCard, get cats() { return cats; }, checkSkip, skipNow, skipCard, get skip() { return skip; }, checkFinds, findsCard, get finds() { return finds; }, checkBus, get busRide() { return busRide; }, songBreak, get trivia() { return trivia; }, get wx() { return wxm; }, checkWx, wxCard, get bites() { return bites; }, get bitesTrail() { return bTrail; }, checkBites, bitesCard, drawBitesTrail, journeyReview, reviewCard, checkReview, get railLog() { return railLog; }, get heroes() { return heroes; }, checkHero, heroTalk, heroCard, get haggle() { return haggle; }, haggleNow, checkHaggle, get shelf() { return shelf; }, shelfCard, checkShelf, hopper, hopperCard, hopTrip, get stargaze() { return stargaze; }, checkStars, get nightSky() { return nightSky; }, cine, cineArrive, mapView, todayCard, todayState, scenic, album, checkScene, frameScene, albumCard, tasting, checkTaste, tasteNow, tasteCard, guide, guideFacts, tick: amb(tick), get toastLevel() { return toastLevel; }, setToastLevel, toastCard, exportCode, importCode, openImport, closeImport, saveCard, weekly, checkWeek, weekCard, legends, checkLegend, legendCard, checkRadio, radioState, get radioLast() { return radioLast; }, sun, checkSun, sunCard, metro, checkMetro, metroCard, achieveCard, achieveCats, achieveCands, cityPages, cards, foodCards, foodSummary, railCards, railSummary, checkRail, rail, photoCards, checkPhoto, photo, checkSeason, season, checkTrip, trips, checkMarket, marketCard, market, night, checkNight, checkPost, makePostcard, tour, tourCard, startTour, stopTour, checkTour, get nightStalls() { return nStalls; }, dropNight, souv, souvenirCard, fest, checkFest, festCard, checkFestStalls, checkFestPins, get festStalls() { return fStalls; }, get festPins() { return festPins; }, dropFestStalls, pass, checkPass, passCard, qz, qlog, view, checkView, viewCard, openQuiz, answer, closeQuiz, queueQuiz, quizCard, get quiz() { return quiz; }, festFor, get deco() { return deco; }, dropDeco, get stalls() { return stalls; }, dropStalls, journeySummary, summaryCard, shareText, copyShare, mark, unmark, core, hint: () => hintV, get current() { return core.current; }, summary: () => ({ cities: core.stampCount(), complete: core.completeCount(), total: core.cities.length }) };
+  api.storeMovingHomes = movingHomes => {
+    try {
+      // A move is independent of errands, library deliveries and other tabs.
+      // Refuse a stale edit instead of replacing a newer household.
+      const raw = localStorage.getItem(STORE_KEY);
+      const prior = raw === null ? {} : JSON.parse(raw);
+      if (!prior || typeof prior !== 'object' || Array.isArray(prior)) return false;
+      if (JSON.stringify(prior.movingHomes) !== JSON.stringify(core.saved.movingHomes)) {
+        if (prior.movingHomes === undefined) delete core.saved.movingHomes;
+        else core.saved.movingHomes = prior.movingHomes;
+        return false;
+      }
+      localStorage.setItem(STORE_KEY, JSON.stringify({ ...prior, movingHomes }));
+    }
+    catch { return false; }
+    core.saved.movingHomes = movingHomes;
+    return true;
+  };
   // Write only completed calendar puzzles. A failed write leaves the previous
   // collection untouched and the player can retry after freeing space.
   api.stampMarketCalendar = (id, level) => {
@@ -4941,7 +4978,7 @@ body.photo-mode #view-hint{display:none}`;
     if (old && (typeof old !== 'object' || Array.isArray(old))) return false;
     if (old?.[id] >= level) return true;
     const marketPassport = { ...old, [id]: level };
-    try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...core.saved, marketPassport })); }
+    try { writeSnapshot({ ...core.saved, marketPassport }); }
     catch { return false; }
     core.saved.marketPassport = marketPassport;
     return true;

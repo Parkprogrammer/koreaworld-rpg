@@ -522,6 +522,10 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-rice-ink.js', './north-rice-tread.js', './north-rice-gesture.js']);
   } else if (f === 'public/app-ext/north-rice-straw.js') {
     assert.deepEqual(imps, ['./north-rice-ink.js', './north-rice-tread.js']);
+  } else if (f === 'public/app-ext/north-cosmos.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-field-edges.js') {
+    assert.deepEqual(imps, ['./north-cosmos.js']);
   } else if (f === 'public/app-ext/north-samjigang-beds.js') {
     assert.deepEqual(imps, ['./north-samjigang-paint.js']);
   } else if (f === 'public/app-ext/north-samjigang-paint.js') {
@@ -1485,6 +1489,12 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-chongjin-porter.js', './north-chongjin-returns.js', './north-display-kit.js', './north-chongjin-links.js', './north-chongjin-circle.js', './north-chongjin-beds.js', './north-chongjin-shrubs.js', './north-chongjin-flowers.js', './north-chongjin-globes.js', './north-park-kit.js', './north-chongjin-yard-paint.js', './north-chongjin-soda.js', './north-chongjin-shelter.js', './north-chongjin-wayboards.js', './north-chongjin-luggage.js', './north-chongjin-platforms.js']);
   } else if (f === 'public/app-ext/north-chongjin-drains.js') {
     assert.deepEqual(imps, ['./north-chongjin-yard-paint.js']);
+  } else if (f === 'public/app-ext/north-kaesong-panels.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-kaesong-gantry.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-kaesong-median.js', './north-moorings.js', './north-kaesong-panels.js']);
+  } else if (f === 'public/app-ext/north-kaesong-median.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js']);
   } else if (f === 'public/app-ext/north-chongjin-wayboards.js') {
     assert.deepEqual(imps, ['./north-chongjin-yard-paint.js', './north-moorings.js']);
   } else if (f === 'public/app-ext/north-chongjin-handcart.js') {
@@ -2187,6 +2197,12 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-sindo-paint.js']);
   } else if (f === 'public/app-ext/north-haeju-steps.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-haeju-hotel.js', './north-park-kit.js']);
+  } else if (f === 'public/app-ext/north-windbreaks.js') {
+    assert.deepEqual(imps, ['./north-belt-sprays.js', './north-belt-wood.js', './north-display-kit.js']);
+  } else if (f === 'public/app-ext/north-belt-wood.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-belt-sprays.js') {
+    assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-park-kit.js') {
     assert.deepEqual(imps, []);
     assert.equal(typeof (await import('../public/app-ext/north-park-kit.js')).parkMesh, 'function');
@@ -2248,8 +2264,16 @@ for (const f of walk('public/app-ext')) {
     // Both the optional map and its road worker share the bridge grades.
     // Only the map reads the lakebed, on entry to a single tile.
     assert.deepEqual(imps, f.endsWith('north-world.js')
-      ? ['./north-spans.js', './north-chongjin-lakebed.js'] : ['./north-spans.js']);
+      ? ['./north-spans.js', './north-cart-book.js', './north-chongjin-lakebed.js'] : ['./north-spans.js']);
     for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
+  } else if (f === 'public/app-ext/north-cart-book.js') {
+    assert.deepEqual(imps, ['./north-cart-grids.js']);
+  } else if (f === 'public/app-ext/north-cart-grids.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-cart-traces.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-cart-verge.js') {
+    assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-places.js' || f === 'public/app-ext/north-songdowon-aquarium.js') {
     // The aquarium and Kaeson share moving ranges, with separate paint.
     assert.deepEqual(imps, ['./north-orbit.js']);

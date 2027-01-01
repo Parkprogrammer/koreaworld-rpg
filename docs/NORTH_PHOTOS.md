@@ -108,6 +108,18 @@ Figure 3-9 on page 122 of the 2014 Korea Institute for Industrial Economics and 
 
 OpenStreetMap contributors supply the road and building references. Contains modified Copernicus Sentinel data (2024, 2025, 2026). The 10 m images S2A_51SYD_20241026_0_L2A, S2B_51SYD_20250429_0_L2A, S2B_51SYD_20261001_0_L2A and S2A_51SYD_20261008_1_L2A help distinguish open ground from surrounding blocks. No image pixels are included.
 
+<a id="rural-verges"></a>
+
+### 논밭 옆 표주와 코스모스 / Roadside markers and cosmos
+
+[함흥에서 부전군으로 올라가는 길](https://theramblingwombat.com/2020/09/07/a-drive-through-pujon-county-north-korea-part-a/)의 사진에서 길과 밭 사이 흰 표주의 검은 띠, 성천강 쪽에 핀 꽃, 가로수 사이의 빈 곳을 살폈다. 함흥에서 돌아오며 찍은 [논과 꽃길](https://www.flickr.com/photos/toonsarah/49069692788/), [흰 꽃과 봉오리](https://www.flickr.com/photos/toonsarah/49069697673/), [분홍 꽃과 잎](https://www.flickr.com/photos/toonsarah/49069697003/)을 보고 꽃잎 끝의 갈라짐, 황색 꽃술과 가늘게 갈라진 잎을 만들었다. [도로변 코스모스에 대한 여행 기록](https://koryogroup.com/blog/a-pyongyang-home-companion-no-2-exploring-the-cosmos)도 참고했다.
+
+지도의 도로와 농경지 피복 자료를 함께 보고 놓을 자리를 골랐다. 표주의 크기와 간격, 꽃철, 마른 풀과 강아지풀이 섞인 모습은 추정했다. 같은 재료를 다른 지방의 들길에도 적용했다. 사진에서 모든 위치를 확인한 것은 아니다.
+
+Photographs on the drive from Hamhung towards Pujon show black bands on white roadside markers, clusters of pink and white cosmos and gaps along the Songchon River. The three photographs on the return trip show the scale of a patch against a field, the buds, divided leaves and notched petals. The model uses original geometry and colours.
+
+The road centre lines and cropland cover guide the placement. The size and spacing of markers, flowering season, seed heads and use of this pattern along other provincial roads are estimates. No individual marker or flower is a surveyed point.
+
 <a id="gyenam"></a>
 #### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
 
@@ -370,6 +382,14 @@ The heights, roof junctions, rear walls, exact window spacing, entrance, sloping
 
 OpenStreetMap locates the [inn](https://www.openstreetmap.org/node/2249846066) and [a bridge](https://www.openstreetmap.org/way/1110058840). The [illustrated guide](https://www.north-korea-travel.com/kaesong-folk-hotel.html) shows vertical lettering, a key and a black car by the water. Photographs of the [paved walk](https://commons.wikimedia.org/wiki/File:Kaesong_Folk_Hotel_%286075554572%29.jpg), [tiled roofs](https://commons.wikimedia.org/wiki/File:1557_-_Nordkorea_2015_-_K%C3%A4song_-_Traditionshotel_%2822361554733%29.jpg) and [bridge railing](https://commons.wikimedia.org/wiki/File:1580_-_Nordkorea_2015_-_K%C3%A4song_-_Traditionshotel_%2822794224550%29.jpg) informed a new drawing of the Ochon. The illustration depicts the inn in older photographs. Building shapes and spacing in the picture, tiles on the sign and timber joints are approximate.
 
+<a id="kaesong-exit"></a>
+
+### 개성 나들목 / Kaesong interchange
+
+[평화경제연구소 사진, 뉴시스 2020년 5월 16일](https://www.newsis.com/view/NISI20200512_0016320063)에 나온 흰 기둥과 가새, 차로별 속도 표시, 고리 모양 화살표와 왕건왕릉 표지를 참고했다. [개성 방면 길](https://www.openstreetmap.org/way/209139258)에서 [개성과 왕건왕릉 방면 진출로](https://www.openstreetmap.org/way/209139255)가 갈라진다. 사진에 좌표가 없어 갈림길 약 740 m 전 오르막을 골랐다. 기둥 사이 폭과 뒤쪽 고정쇠, 가운데 관목의 범위는 추정했다. 당시 서울과 개성까지의 거리 표기가 지금도 남아 있는지는 확인하지 못했다.
+
+The May 2020 photo shows the white frame, lane arrows and speed discs, the loop to Kaesong and the brown sign for the royal tomb. The mapped exit names both destinations. The photo gives no coordinates. The model sits on the rise about 740 m before the fork. The span, rear fittings and length of the trimmed hedge are estimates. Present lettering and distances are unconfirmed.
+
 <a id="koryo-map"></a>
 ### 고려박물관 입구 안내도 / Koryo Museum entrance map
 
@@ -626,6 +646,18 @@ Walkable paving replaces short sections of the [side road](https://www.openstree
 센티넬 2호의 2025년 9월 21일과 2026년 5월 14일 자연색 영상에서 회관 안에 중심이 드는 10m 화소 12개는 사적관 안의 22개보다 대체로 어두웠다. 나무와 그림자가 섞이므로 두 지붕의 명암 차이만 참고했다. 재료는 확인할 수 없다.
 
 On 21 September 2025 and 14 May 2026 the median of the 12 Sentinel-2 natural colour pixels centred on the hall footprint was darker than that of the 22 centred on the museum. At 10 m resolution trees and shadows mix with the roofs. Only relative brightness guided the design. The images cannot confirm the materials. Tile 51SYD, Level 2A. Contains modified Copernicus Sentinel data (2025 and 2026).
+
+<a id="windbreaks"></a>
+
+### 들길과 밭둑의 줄나무 / Trees beside lanes and fields
+
+[함흥에서 나오는 길](https://www.flickr.com/photos/toonsarah/49070217471/)의 논 뒤에는 키가 크고 폭이 좁은 나무가 한데 모여 있다. [함흥으로 가는 길](https://www.flickr.com/photos/toonsarah/49070428982/)에서는 밭 너머 낮은 나무의 꼭대기가 들쭉날쭉하다. [고성 고개 남쪽의 밭](https://www.flickr.com/photos/zaruka/4964914651/), [길 가장자리](https://www.flickr.com/photos/zaruka/4965525842/), [마을 앞 들판](https://www.flickr.com/photos/zaruka/4965532498/)을 함께 보고 긴 줄 사이로 경작지가 열리는 모습을 참고했다. 길가 밑동의 흰칠은 [정평 일대 사진](https://www.flickr.com/photos/zaruka/9479448470/)에서 본 처리를 응용했다.
+
+[평안남도](https://www.openstreetmap.org/way/1454947916), [강원도](https://www.openstreetmap.org/way/1548734877), [황해남도](https://www.openstreetmap.org/way/1416523656), [함경북도](https://www.openstreetmap.org/way/548711545) 등의 줄 위치는 OpenStreetMap 기여자의 자료다. 사진은 이 네 지점을 촬영한 기록이 아니다. 줄마다 실제 그루 수, 수종, 흰칠 여부를 알 수 없어 간격과 색을 추정했다. 방풍 효과를 계산하지 않는다.
+
+The two Hamhung views show both tall compact crowns and a lower, uneven line beyond the crops. The southern pass views show gaps between stands, white roadside posts and long views across the fields. A roadside view near Jongphyong informed the short band of limewash. The models use new bark, twigs and leaf shapes drawn in code. The game includes no photo pixels.
+
+Of 194 source ways in the final set, four specify deciduous foliage, three specify broad leaves and the rest have neither tag. The mix of shapes, branch heights, seasons and roadside treatment is an interpretation. A mapped line records neither individual trees nor their present condition. See the [source and licence notes](NORTH.md).
 
 <a id="farm-homes"></a>
 ### 청산리 살림집 / Chongsan-ri Farm Homes
@@ -1648,6 +1680,16 @@ The county harvest spread on pages 28 and 29 covers several villages. It informe
 The mapped Sabong stop is about 4.5 metres from the stopping point on the in-game track. The photograph of car 1115 informed the pale body, teal band, raked cab windows and three folding entrances. The far side, running gear, pantograph and door angles are estimates.
 
 The street albums show brick-red rails, green recessed balconies, blue lamp bases, white chains and everyday bicycles. They document Chongjin at city scale. The elevations at these two addresses, shop trades, display goods, back steps, plants, laundry, trees, benches, notice case and the rider's circuit are interpretations. Both spans above the Pyongra Line have estimated clearances and approaches. Only generated infill on the tram path was removed. The game includes no photographs or satellite imagery.
+
+<a id="cart-roads"></a>
+
+### 농로와 비포장 진입로 / Farm tracks and unsealed driveways
+
+[안변의 농로](https://www.openstreetmap.org/way/1156649058)와 [금야의 흙길](https://www.openstreetmap.org/way/1132692282)은 비포장 농로다. [함흥의 진입로](https://www.openstreetmap.org/way/525655501)와 [금야의 진입로](https://www.openstreetmap.org/way/1132395867)에는 비포장 표시가 있고, [모래길](https://www.openstreetmap.org/way/320455491)은 재료까지 적혀 있다. 지도상의 폭과 경로를 따랐다.
+
+[농촌의 밭 사이 길](https://www.flickr.com/photos/toonsarah/albums/72157711795597203/), [길을 고치는 모습](https://www.flickr.com/photos/mytripsmypics/39892911861/), [소달구지 옆의 바닥](https://www.flickr.com/photos/zaruka/albums/72157624980972782/), [논 곁에서 걷는 사람과 풀](https://www.flickr.com/photos/mytripsmypics/28109485079), [함흥 주변의 경작지](https://www.flickr.com/photos/mytripsmypics/55223960803/)에서 흙빛과 자국의 간격, 가장자리의 풀 높이를 참고했다. 사진 속 길을 해당 좌표로 특정할 수 없어 개별 자국의 폭과 색, 자갈과 풀의 위치는 추정했다. 사진은 게임 파일에 넣지 않았다.
+
+The map distinguishes [tracks](https://www.openstreetmap.org/way/1059818057), unsealed driveways and sand. The links above show a farm lane, road repairs, an ox cart, a field margin and farms around Hamhung. They guided soil colour, the worn strips and seed heads. They do not establish the condition of any individual stretch today. Plant and pebble placements are estimates. No photographs ship in the game.
 
 <a id="munak"></a>
 ### 만포 문악동 농로 / Munak Farm Lane, Manpo

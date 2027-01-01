@@ -16,16 +16,6 @@ This is a place to share ideas for play, not a list of assigned work. Build some
 
 ## 남의 하루로 / Through someone else's day
 
-### 되감기 탐정 / Rewind detective
-
-골목에서 자전거가 사라졌습니다. 신은 그 골목의 시간을 한 시간씩 되감아 누가 지나갔는지 보고, 한 사람을 골라 뒤를 따라가 까닭을 알아냅니다. 훔친 줄 알았는데 급한 이웃에게 빌려준 것일 수도 있습니다. 시민의 일과가 날짜와 사람으로 정해지니 단서가 꾸며 낸 글이 아니라 실제 동선이 됩니다.
-
-첫 판: 골목 하나, 사건 하나, 지나간 사람 셋. 이어 쓸 것: `public/npc/work-day.js`의 `planForDay`, `public/npc/citizen-memory.js`.
-
-A bicycle is gone from an alley. As the god you rewind that alley hour by hour, see who passed, pick one person and follow them to find out why. It may not be a theft at all, only a loan to a neighbour in a hurry. A citizen's day is fixed by date and person, so the clues are real movements instead of written text.
-
-First version: one alley, one case, three passers-by. Builds on `planForDay` in `public/npc/work-day.js` and `public/npc/citizen-memory.js`.
-
 ### 여섯 다리 건너기 / Six introductions
 
 모르는 시민 한 명이 목표로 주어집니다. 지도도 순간이동도 없이, 아는 사람에게 소개를 받아 한 다리씩 건너 그 사람을 만나야 합니다. 친한 사람일수록 더 먼 인연을 소개해 줍니다. 끝나면 나와 그 사람을 이은 길이 지도에 한 줄로 남습니다.
@@ -125,6 +115,10 @@ A citizen you have helped for a long time sends you an invitation. The seats fil
 First version: the citizen with the deepest bond, one hall, three jobs. Builds on the bonds in `public/god/wish.js`, `ties` and `public/interact/rooms`.
 
 ### 이삿날 / Moving day
+
+진행 중. J에서 도시 놀이의 이사 돕기를 열면 가상 이웃 여덟 명의 사다리차 퍼즐, 짐 싣기, 하차와 가구 배치, 식사, 수첩에서 새집 3D 재방문을 할 수 있습니다. 월드에서 실제 시민의 거주지를 바꾸는 단계는 남아 있습니다.
+
+In progress. Open Help with a move in the city play section of J to run a ladder truck, pack, unload, furnish and revisit eight fictional homes in 3D after dinner. Changing a resident's address in the live world is still open.
 
 이웃의 이사를 돕습니다. 사다리차가 창문으로 상자를 내리고, 나는 트럭 짐칸에 무거운 것부터 빈틈없이 쌓습니다. 상자에서 나온 물건으로 이 사람이 어떻게 살았는지 알게 되고, 새집에서는 바닥에 앉아 짜장면을 먹습니다. 다음에 그 동네에 가면 그 사람이 정말 그 집에 삽니다.
 

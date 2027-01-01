@@ -180,6 +180,12 @@ The tiled sign by the main gate of the **Kaesong Folk Hotel** shows the Ochon st
 
 [개성민속려관 안내판 사진 / Photographs of the inn and its guide](NORTH_PHOTOS.md#kaesong-hotel-plan)
 
+### 개성 나들목 앞 표지 / Overhead signs before Kaesong
+
+[개성 방면 두 차로](https://www.openstreetmap.org/#map=18/37.963574/126.544444)를 따라 동남쪽으로 가면 오르막 끝에 초록색 표지 둘과 갈색 표지 하나가 보인다. 고리 모양 화살표를 따라 나가면 길이 고속도로 위를 건너 개성 쪽으로 이어진다. 서울까지의 거리는 [2020년에 공개된 사진](NORTH_PHOTOS.md#kaesong-exit)에 나온 표기다. 휴전선을 건널 때의 확인 절차는 그대로다.
+
+Approach the rise from the west on the carriageway towards Kaesong. The loop exit turns back over the highway towards town. The Seoul distance follows a photograph published in 2020. The game still asks before a crossing of the military demarcation line.
+
 ### 개성 고려박물관 안내도 / Koryo Museum visitor map in Kaesong
 
 **고려성균관 (고려박물관)** 정문에서 남쪽 주차장으로 약 55 m 내려가면 길 동쪽에 기와를 얹은 [안내도](NORTH_PHOTOS.md#koryo-map)가 보인다. 그림 오른쪽의 두 마당과 왼쪽의 탑들을 찾아보자. 6번 불일사 탑은 다섯 층이고 8번 현화사 탑은 일곱 층이다. 작은 번호와 건물은 알아보기 쉽게 키웠다.
@@ -488,6 +494,12 @@ Search for `Indoor Swimming Pool Complex` in Pyongyang and find its green glass 
 
 Search for `Chongnyon Hotel` in Pyongyang. Climb the stone steps of the green building on Kwangbok Street to see its white canopy and cylindrical stair towers. At `Sosan Hotel`, look for balconies on three faces and curved windows near the roof. Beyond the covered driveway, the path in the park runs through a series of white arches. Lights in three colours trace their curves after sunset. Both [exteriors follow photographs and maps](NORTH_PHOTOS.md#chongchun-hotels). The lobbies and guest rooms are closed.
 
+### 들길과 밭둑의 줄나무 / Rows of trees in the countryside
+
+[평안남도 길가](https://www.openstreetmap.org/way/1454947916)에서 흰칠한 줄기를 따라 걸어 보자. [함경북도 들판](https://www.openstreetmap.org/way/548711545)에는 낮은 가지가 옆으로 퍼진다. 봄에는 듬성듬성 연두색 잎이 나고 가을에는 잎이 누렇게 변한다. 겨울에는 안쪽의 잔가지와 갈색 마른 풀이 남는다. [사진과 위치 근거](NORTH_PHOTOS.md#windbreaks)
+
+The roadside row in South Phyongan has a band of whitewash below the first branches. The field trees in North Hamgyong branch closer to the ground. Look between the branches in spring, under the canopy in summer and at the seed heads below the bare branches in winter.
+
 ### 청산리 / Chongsan-ri
 
 북한 지도에서 `청산리혁명사적관`을 검색하면 남포시의 넓은 마당에 도착한다. 잔디 사이로 난 길을 따라 두 차례 계단을 오르면 세 쌍의 나무문과 꽃무늬 부조가 보인다. 서쪽으로는 낮은 별관과 깃대가 있다. [사진과 지도](NORTH_PHOTOS.md#chongsan)에서 확인한 정면을 중심으로 만들었다. 계단 높이와 보행자의 동선은 추정이다. 문 안으로는 들어갈 수 없다.
@@ -536,6 +548,14 @@ Search for `Electronics Hall` and look to the right of the steps. A pale blue sc
 Find **Jangchon Health Complex**. Each roundel on the south face holds one syllable of the name. Walk to the right towards the curled end of the green band. A passage opens onto the courtyard. The turquoise strip between the pools faces a climbing wall and a red slide.
 
 [The map and photographs](NORTH_PHOTOS.md#jangchonwon) give the building outline, open court, two distinct water lines and surrounding path. Two offset ellipses approximate the walls. The height, lettering, southeast passage, orientation of the wall and slide and positions of the parasols are estimates. The court is open to walkers. Both pools stop foot traffic at the rim. Swimming, climbing and indoor services are outside this exterior model.
+
+### 논밭 옆 표주와 코스모스 / Roadside markers and cosmos
+
+함흥에서 북쪽으로 가다 보면 논밭 사이로 난 길가에 검은 띠를 두른 흰 표주가 보인다. 여름과 가을에는 표주 사이에 분홍색과 자주색, 흰색 코스모스가 핀다. 꽃 사이에 마른 줄기와 강아지풀도 있다. 눈이 오거나 꽃철이 지나면 표주와 밑동의 짧은 풀만 남는다.
+
+[함흥 북쪽](https://www.openstreetmap.org/#map=17/40.002316/127.502245)과 [회령 근처](https://www.openstreetmap.org/#map=17/42.421496/129.724987)에서 볼 수 있다. 평양시 밖의 도로 가운데 실제로 농경지가 곁에 있는 구간을 골랐다. 개별 [표주와 꽃의 위치](NORTH_PHOTOS.md#rural-verges)는 추정했다.
+
+Look for white posts with a black stripe where the road passes a field north of Hamhung or outside Hoeryong. In summer and autumn, pink, crimson and white cosmos grow in uneven groups among foxtails. Short dry grass remains around the posts during snow and outside the flowering season. The markers and flowers are estimates based on rural roads outside Pyongyang.
 
 ### 장천리 농장마을 / Jangchon-ri Farm Village
 
@@ -958,14 +978,29 @@ python "$tools/station-gardens.py" | node "$tools/station-gardens.mjs"
 node "$tools/verify.mjs" --compare-tiles
 python "$tools/settlements.py"
 python "$tools/infill.py"
+python "$tools/cart-roads.py"
 node "$tools/verify.mjs"
 ```
 
-`infill.py`는 배포된 지도 위에 추정한 집을 더하는 마지막 단계다. 앞서 넣은 추정분은 먼저 걷어 내므로 여러 번 실행해도 된다. `atlas.py`를 다시 실행하면 추정한 집이 빠지므로 반드시 뒤이어 실행한다. 작업 폴더의 `tiles/`에는 추정한 집이 없어 `--compare-tiles`는 그 전에만 맞는다. `infill.py --check`는 지도가 있는 구역을 가리고 오차를 잰다.
+`infill.py`는 배포된 지도 위에 추정한 집을 더한다. 앞서 넣은 추정분은 먼저 걷어 내므로 여러 번 실행해도 된다. `atlas.py`를 다시 실행하면 추정한 집이 빠지므로 반드시 뒤이어 실행한다. 작업 폴더의 `tiles/`에는 추정한 집이 없어 `--compare-tiles`는 그 전에만 맞는다. `infill.py --check`는 지도가 있는 구역을 가리고 오차를 잰다.
 
-`infill.py` comes last and adds the estimated houses to the published pages. It strips its own earlier output first, so it can be repeated. Running `atlas.py` drops the houses, so run it again afterwards. The cached `tiles/` lack them, so `--compare-tiles` only matches before this step. `infill.py --check` hides mapped cells and measures the error.
+`infill.py` adds the estimated houses to the published pages. It strips its own earlier output first, so it can be repeated. Running `atlas.py` drops the houses, so run it again afterwards. The cached `tiles/` lack them, so `--compare-tiles` only matches before this step. `infill.py --check` hides mapped cells and measures the error.
+
+집을 넣은 뒤 `cart-roads.py`를 실행한다. OpenStreetMap 원본에서 길의 종류와 폭, 방향, 굴곡을 배포용 도로 조각과 대조해 `public/north/cart-roads.bin`과 `public/app-ext/north-cart-grids.js`를 함께 만든다. 도로 또는 건물 페이지를 다시 묶으면 이 단계도 반복한다. 파일 이름이 일치하지 않는 페이지는 이전 노면으로 보인다.
+
+Run `cart-roads.py` after adding houses. The surface table and its 4 km request mask come from the same OpenStreetMap way records as the published roads. The bake matches each clipped record byte for byte. Repeat after repacking the road or building pages. A mismatched page name keeps the old surface.
 
 `streets.py`의 첫 철도 좌표는 세계 좌표를 10 cm 단위로 기록한 값이다. 다음 점부터는 직전 점과의 차이만 기록한다. 새로 집을 추정할 때는 철로 양옆 8 m를 비운다. 이미 배포한 지도는 `python scripts/north/rail_clearance.py`로 검사한다. 지상 일반철도에서 선로 중심부터 자갈층 가장자리까지 2.3 m, 거기서 집까지 0.5 m를 확보한다. 외곽선이 있는 건물은 유지한다. 고가 선로와 노면전차는 이 검사에서 제외한다.
+
+
+```sh
+python "$tools/windbreaks.py"
+node "$tools/windbreaks.mjs"
+```
+
+원본 자료 폴더에서 `windbreaks.py`가 나무가 늘어선 선과 가까운 철도, 송전선, 물길을 추린다. `windbreaks.mjs`가 실제 도로, 지면, 건물, 기존 수목을 읽어 8 m 안팎으로 심을 자리를 찾는다. 네 그루 이상이 이어지고 밭에서 가까운 구간만 남긴다. `windbreaks.bin`을 `public/north/`에, `belt-cells.txt`의 목록을 `public/app-ext/north-world.js`에 반영한 뒤 `node "$tools/windbreaks.mjs" --check`로 둘을 대조한다.
+
+Run both windbreak tools in the source cache after building the road, terrain and house pages. The Python pass selects lines and nearby exclusions. The second pass samples the walkable scene outside Pyongyang. Of 1,497 mapped rows it keeps parts of 194, split into 225 runs with room for 2,340 estimated trees. Copy `windbreaks.bin` to `public/north/` and the generated `beltCells` declaration to `public/app-ext/north-world.js`. Run `node "$tools/windbreaks.mjs" --check` against the deployed pair. The row file contains coordinates, height, local slope and a shared seed. It has no resident or population records.
 
 기존 추정 주택을 정리하려면 `--out` 뒤에 새 폴더 이름을 지정한다. 새 폴더의 `atlas.bin`과 `p_*.bin`을 한 묶음으로 교체하고 이전 목록에서만 참조한 페이지를 걷어 낸다. 북한의 다른 자산은 그대로 둔다. 이때 철도와 건물이 서로 다른 페이지에 있을 수 있으므로 전체 목록을 쓴다.
 
@@ -1270,6 +1305,16 @@ Two workers sort apples between 7.30 am and 5.30 pm in the harvest season. They 
 Search for **Sabong tram stop, Chongjin**. Follow the chain fence along the pavement between the shops and the tracks. Look for flasks and basins in the window and turn past the barber to find the lane at the back. Across the tracks, look for potted plants on the windowsills and quilts draped over the green balcony rails.
 
 Watch the four folding leaves at each of the three doors when a tram stops nearby. A cyclist with a parcel on the rear rack rides around the shops from 6 am to 6 pm, except in rain, snow and storms. Reduced motion holds the cyclist still and keeps the doors shut. [Location and photographs](NORTH_PHOTOS.md#sabong)
+
+### 들길의 바퀴 자국 / Wheel tracks on unpaved roads
+
+강원도 안변의 [들길](https://www.openstreetmap.org/way/1156649058)에서 길 가운데로 걸어 보자. 두 줄 자국이 나란히 굽고 사이사이 풀이 남아 있다. [함흥 외곽](https://www.openstreetmap.org/way/525655501)의 다져진 길은 가운데가 더 옅고 길가에 작은 돌이 보인다. [개성 근교](https://www.openstreetmap.org/way/1059818057)의 밭길과 모래가 덮인 길에도 노면을 칠했다. 가까이 가면 밭 가장자리에 풀잎과 이삭이 보이고 겨울에는 짧게 마른다.
+
+[사진과 지도](NORTH_PHOTOS.md#cart-roads)를 바탕으로 노면을 추정했다. 포장 여부나 길의 등급을 알 수 없는 도로는 그대로 뒀다. 바퀴 자국은 색으로 표현했다. 발이 닿는 높이와 차가 달리는 선은 바뀌지 않는다.
+
+Walk down the [farm track outside Anbyon](https://www.openstreetmap.org/way/1156649058). Two worn strips follow the bends and grass appears between them. The [service lane in Hamhung](https://www.openstreetmap.org/way/525655501) has a firmer centre and scattered gravel. Look for seed heads by the [fields near Kaesong](https://www.openstreetmap.org/way/1059818057). The clumps dry out and shorten in winter.
+
+The surface treatment follows [photographs and mapped tags](NORTH_PHOTOS.md#cart-roads). Roads without surface or grade evidence keep their previous appearance. Wheel marks change the colour. Foot contact and traffic paths stay on the existing road.
 
 ### 만포 문악동 농로 / Munak Farm Lane, Manpo
 

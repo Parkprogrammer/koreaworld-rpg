@@ -5,7 +5,7 @@
 const level = 26.4;
 export const namyeong = {
   y: level + 1.6,
-  sign: { ko: '남 영', en: 'Namyeong', number: '134' },
+  sign: { ko: '남영', en: 'Namyeong', number: '134' },
   // Silver cladding around the green roof posts.
   column: Array.from({ length: 8 }, (_, i) => [.215 * Math.cos(i * Math.PI / 4), .215 * Math.sin(i * Math.PI / 4)]),
   beam: [.031, .195, .121],

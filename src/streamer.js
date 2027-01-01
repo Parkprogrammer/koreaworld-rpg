@@ -41,7 +41,7 @@ import {
   TERRAIN_TILE_SIZE, terrainTileKey,
   decodeTerrainTile, prepareSurvey, refineSteps, fineHeight, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
 } from './chunk-format.js';
-import { buildSignChunkMesh, createSignChunkTask, setSignBrands, setSignFaces } from './signs.js';
+import { buildSignChunkMesh, createSignChunkTask, setSignBoards, setSignBrands, setSignFaces } from './signs.js';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
 import { disposeObject3D } from './zero-hitch.js';
 import { getWorkerBridges, bridgeSurfaceAt, bridgeCeilAt, pushBridgeWalls, nearDeckWalls } from './han-geo.js';
@@ -136,6 +136,7 @@ export function chunkTask(manifest, region, tx, tz, job, source=job.buffer) {
   job.caps = region?.roofCaps?.get(source);
   job.shops = region?.shopFronts?.get(source); // public/app-ext/region-shops.js
   job.walls = region?.north?.walls(tx,tz);
+  if (job.walls && job.lod==='near') job.cart=region.north.cartRoads?.(tx,tz);
   // One field for the structures handed over with a chunk: a rail truss in the north, else the tunnels under this
   // chunk (public/structs/korea-tunnels.js). The two never share one.
   const bores = region?.boresOf?.(tx,tz), decks = region?.decksOf?.(tx,tz), walks = region?.walksOf?.(tx,tz,job.lod === 'near'); // public/structs/deck-survey, footways
@@ -1062,7 +1063,7 @@ export function makeGeo(pk) {
   if (pk.bs) g.boundingSphere = mkBs(pk.bs); else g.computeBoundingSphere();
   return g;
 }
-const pkBytes = p => p ? SH.ui.stS.ak.reduce((s, k) => s + (p[k]?.byteLength || 0), 0) : 0;
+const pkBytes = p => p ? SH.ui.stS.ak.reduce((s, k) => s + (p[k]?.byteLength || 0), p.verge?.byteLength || 0) : 0;
 const upBytes = b => !b || b.empty ? 0 : b.pos ? pkBytes(b) : SH.ui.stS.pk.reduce((s, k) => s + pkBytes(b[k]), (b.trees0Mats?.byteLength || 0) + (b.trees1Mats?.byteLength || 0));
 function collectDisp(root, out) {
   root.traverse(o => {
@@ -2331,7 +2332,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     return result;
   };
-  const ROAD_PACK = [...TILE, 'packed'];
+  const ROAD_PACK = [...TILE, 'packed', 'verge'];
   const shellFree = g => {
     for (const h of g.userData.shell || []) h.p ? detachTrees(h) : shell.free(h);
     const was = g.userData.roadWas; // after this call the tile's shapes are disposed: then nothing reads the road arrays it replaced
@@ -2843,7 +2844,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
 
   // Share a file between shop lookups, arrivals and the sign queue. A
   // failed read stays pending for the next visit, never an empty street.
+  // Real colours of the signs of a shopping street have to be there before the first of them hangs.
+  const boardsP = import(/* @vite-ignore */ new URL('props-ext/street-boards.js', document.baseURI).href).then(m => (setSignBoards(m.paintAt), m.want), () => 0);
   const seoulShops = tileFiles(UI.lods.high.cap, async (k, signal) => {
+    const paint = boardsP.then(want => want && want(...k.split(',').map(Number)));
     const {sFile, s} = manifest.chunks[k];
     const b = await firstFile(NM[4] + sFile), r = b ? new Response(b) : await fetch(assetUrl(NM[4] + sFile + tileKey(sFile)), { signal });
     if (!r.ok) throw Error(sFile);
@@ -2851,6 +2855,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (!Array.isArray(rows) || (s != null && rows.length !== s) ||
         !rows.every(q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]) &&
           Number.isFinite(q[2]) && Number.isFinite(q[3]) && typeof q[4] === 'string' && q[4].trim())) throw Error(sFile);
+    await paint;
     return rows;
   });
   async function fetchSigns(k, meta, ab = true) {
@@ -2963,7 +2968,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
 
   // A queued job keeps its iterator and token until its replacement is ready.
   // A tile that was left before it was drawn: a fast flight throws away one in four.
-  const dropBuilt = b => { for (const k of ['wall', 'det', 'glass', 'shop', 'road']) drop(b?.[k], [...TILE, 'packed']); };
+  const dropBuilt = b => { for (const k of ['wall', 'det', 'glass', 'shop', 'road']) drop(b?.[k], ROAD_PACK); };
   const dropCommit = it => {
     if (it.ready) { const v = it.ready.value; if (it.t) v && shell.free(v); else { shellFree(v); defDisp(v, false); } it.ready = null; }
     else it.prep?.return();
