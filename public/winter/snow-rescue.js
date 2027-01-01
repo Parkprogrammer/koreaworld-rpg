@@ -35,7 +35,7 @@ export function rescue(c){
   // attempt and never raise the driver's speed or move the vehicle directly.
   c.climb=(a,demand,dt)=>{
     if(job)return same(job,a)?0:Infinity;
-    if(c.time<next||c.cover<=.45||!g.traffic?.dispatch?.call)return Infinity;
+    if(c.time<next||c.cover<=.45||!g.traffic?.dispatch?.recover)return Infinity;
     if(slip&&!same(slip,a))return Infinity;
     const m=a.motion;
     if(!(demand>1 && m[1]<5.5 && m[10]<-.04) || !eligible(a) ||
@@ -66,21 +66,17 @@ export function rescue(c){
     const {a,id}=slip,m=a.motion,x=m[4],y=m[5],z=m[6];
     slip=null;
     if(!unploughed(c.at(x,y,z)))return;
-    // stopsNear scores kerbs in the tow truck's direction. In a single
-    // narrow lane an oncoming truck would have to leave through the car.
-    // Prefer a stop behind it; allow a separate lane with room to pass.
-    const u=m[7],v=m[8],narrow=a.edge.ly || a.edge.w<6.5;
-    const ok=(edge,_s,px,pz,tx,tz)=>{
-      const dx=x-px,dz=z-pz,d2=dx*dx+dz*dz;
-      if(d2<49 || d2>625)return false;
-      const dot=u*tx+v*tz;
-      if(dot>.6)return dx*u+dz*v>=7;
-      if(dot<-.6)return !narrow && !edge.ly && edge.w>=6.5 && Math.abs(dx*v-dz*u)>=3.2;
-      return Math.abs(dx*tz-dz*tx)>=4;
-    };
     const ticket={a,id,start:c.time};
-    const run=g.traffic.dispatch.call({kind:'tow',x,y,z,along:10,min:7,reach:25,wide:30,ok,
-      onStop(){if(job===ticket)ticket.arrived=c.time;}});
+    const run=g.traffic.dispatch.recover(a,car=>{
+      if(job!==ticket || !same(ticket,car) || !eligible(car))return;
+      // The tow service calls back only after the lift has been lowered
+      // and withdrawn. Measure the driver's departure from this new spot.
+      const q=car.motion;
+      counts.serviced++;
+      treated={x:q[4],y:q[5],z:q[6],u:q[7],v:q[8],at:c.time};
+      watch={a,id,x:q[4],z:q[6],at:c.time};
+      job=null;next=c.time+150;
+    });
     if(!run){next=c.time+15;return;}
     job=ticket;job.run=run;counts.sent++;
     g.toast?.('눈길에 고립된 차량을 도우러 견인차가 출동합니다.');
@@ -102,17 +98,10 @@ export function rescue(c){
         else if(stall>=2)dispatch();
       }
       if(!job)return;
-      const {a,id,arrived,run,start}=job,m=a.motion;
-      if(!eligible(a)||a.spawnN!==id||!m||
-         run.state==='end'||c.time-start>100||distance(m,c.p)>160)return clear();
-      if(arrived==null)return;
-      if(c.time-arrived>=7){
-        counts.serviced++;
-        treated={x:m[4],y:m[5],z:m[6],u:m[7],v:m[8],at:c.time};
-        watch={a,id,x:m[4],z:m[6],at:c.time};
-        return clear(150);
-      }
-      for(let i=0;i<8;i++)c.fx.add(m[4]+.88*m[8]+i*.08,m[5]+.08,m[6]-.88*m[7],.12,.075,.13,0xa8b5ba);
+      const {a,id,run,start}=job,m=a.motion;
+      if(!a.active || a.spawnN!==id || !m || a.skid || a.condition===0 ||
+         (!a.towed && !eligible(a)) || run.state==='end' ||
+         c.time-start>(run.state==='drive'?100:240) || distance(m,c.p)>160)return clear();
     },
     dispose(){slip=watch=treated=null;clear();}
   };
