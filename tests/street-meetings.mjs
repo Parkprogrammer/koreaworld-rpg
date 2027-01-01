@@ -50,12 +50,15 @@ import { addDays, realKey, setGameDay } from '../public/lib/game-day.js';
 
 // Place does not decide intent. A resident's disagreement is never evidence
 // about the player, even if the two also know one another at work.
-for (const q of ['직장 친구랑 싸웠어요?', 'Did you have a fight at work?', '우리 동네에서 다퉜어요?'])
+for (const q of ['직장 친구랑 싸웠어요?', 'Did you have a fight at work?', '우리 동네에서 다퉜어요?', 'Have you made up with your friend?'])
   assert.equal(interest(q),'strain',q);
 for (const q of ['우리 싸웠어요?', '저랑 다퉜나요?', '우리 둘은 친구예요?', 'Did we have a fight?',
-  'Did you argue with me at work?', 'Are you my friend?']) assert.equal(interest(q),undefined,q);
+  'Did you argue with me at work?', 'Are you my friend?', '우린 아직 친구야?', '저흰 아직도 친구예요?',
+  '우리 다시 화해할까요?', 'Am I your friend?', 'Did I argue with you?', 'Have we made up with each other?']) assert.equal(interest(q),undefined,q);
 assert.equal(interest('친구가 이직을 권했어요?'),'career');
 assert.equal(interest('Did you make a friend here?'),'company');
+assert.equal(interest('우리 동네에 친구 있어요?'),'company');
+assert.equal(interest('Did our friend visit?'),'company');
 
 const raw = fs.readFileSync('public/data/citizens/capacity.bin');
 const sim = create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), { econ: false });

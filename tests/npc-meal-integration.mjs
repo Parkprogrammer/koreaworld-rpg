@@ -179,7 +179,8 @@ try {
     for (const a of both) {
       assert.match(await ask(a,company),/아직 화해/);
       assert.match(await ask(a,'Did you have a fight?',true),/haven't made up/);
-      assert.equal(await ask(a,'우리 다퉜어요?'),undefined,'not about the player');
+      for (const q of ['우리 다퉜어요?', '우리 다시 화해할까요?', '우린 아직 친구야?', 'Am I your friend?', 'Did I argue with you?'])
+        assert.equal(await ask(a,q),undefined,'not about the player: ' + q);
     }
     hide();
     assert.deepEqual(records,snapshot,'a question cannot change either ledger');
@@ -232,6 +233,7 @@ try {
   load(7); both=pair(); both[1]=pair(103)[1]; begin(both); finishTalk(both);
   load(8); both=pair(); sim.tick(both,.6);
   assert.equal(await ask(both[0],company),welcome,'another friend is still close');
+  assert.match(await ask(both[0],'Have you made up with your friend?',true),/haven't made up/);
   assert.match(await ask(both[0],fight),/아직 화해/);
   assert.match(await ask(both[1],company),/아직 화해/);
   globalThis.__game.online={inSession:true,status:()=>({room:'test'})};
