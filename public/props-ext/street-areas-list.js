@@ -129,6 +129,8 @@ export const STREETS = {
   sindaebangdong: [-6599.99,-5600,7750,8649.99],
   boramae: [-5650,-4800.01,7150,7749.99],
   sangdo: [-2800,-1700,7250,8250],
+  sangdostn: [-3350,-1950.01,6450,7249.99],
+  sangdosouth: [-3350,-2800.01,7250,7900],
   heukseok: [-1950,-1000,6150,7000],
   nokdu: [-4200,-3200,10200,11250],
   bongcheon: [-3600,-2765,8900,9800],
@@ -426,4 +428,4 @@ export const STREETS = {
   inheon: [-1180,-740,9960,10800],
 };
 // Those with the colours of their signs
-export const BOARDS = ["mangwonstn","mapogu","seongsan","seongsannorth","songpa","songpanaru","bangistn","bangieast","neungdong","jayang","jayangeast","myongji","namgajwa","moraenae","dongnimmun","cheonyeon","bugahyeonup","bugahyeon","ahyeon","daebang","singil","sindaebangstn","sindaebangdong","boramae","myeonmokwest","junghwa","sinseol","yongdu","yongdueast","gangdonggu","seongnae","eonju","hakdong","sangwangsimni","bomun","seokchon","citizensforest","miayeok","jongam","hawolgok","wolgok","jeongneung","hwagye","suyusouth","beon","beoneast","sailgu","banghwa","gonghang","songjeong","naebang","namseong","gusan","yeokchon","mokdongnorth","hwagoksw","eonjuyeok","eonjusouth","eonjunorth","seonjeongneung","samseongjungang","ichon","ichonwest","nakseongstn","nakseongsouth","inheon"];
+export const BOARDS = ["mangwonstn","mapogu","seongsan","seongsannorth","songpa","songpanaru","bangistn","bangieast","neungdong","jayang","jayangeast","myongji","namgajwa","moraenae","dongnimmun","cheonyeon","bugahyeonup","bugahyeon","ahyeon","daebang","singil","sindaebangstn","sindaebangdong","boramae","sangdostn","sangdosouth","myeonmokwest","junghwa","sinseol","yongdu","yongdueast","gangdonggu","seongnae","eonju","hakdong","sangwangsimni","bomun","seokchon","citizensforest","miayeok","jongam","hawolgok","wolgok","jeongneung","hwagye","suyusouth","beon","beoneast","sailgu","banghwa","gonghang","songjeong","naebang","namseong","gusan","yeokchon","mokdongnorth","hwagoksw","eonjuyeok","eonjusouth","eonjunorth","seonjeongneung","samseongjungang","ichon","ichonwest","nakseongstn","nakseongsouth","inheon"];
