@@ -67,6 +67,7 @@ export const LANES = [
   { id: 'yeongdeungpo-d', w: 5.6, eave: 5, line: [[-6219.6, 5111.8], [-6208.5, 5161.9]] },
   { id: 'yeongdeungpo-g1', look: 'cream', w: 5, eave: 5, line: [[-6245.5, 5162], [-6256.3, 5199]] },
   { id: 'yeongdeungpo-g2', alley: 1, look: 'cream', w: 5, eave: 5, line: [[-6333, 5143], [-6342.2, 5175]] },
+  { id: 'nammun', look: 'white', w: 7, eave: 5.6, open: [57, 113, 164, 215], line: [[-6804, 10150.4], [-6806.1, 10177.1], [-6808.5, 10207], [-6812.9, 10262.8], [-6817, 10313.9], [-6821.1, 10364.9], [-6824.4, 10406.5]] }, // 별빛남문시장, Doksan-dong
   { id: 'yongmun', look: 'mint', w: 6, eave: 4.9, open: [18], was: [[-1646.9, 3275.6], [-1638.7, 3285], [-1635.2, 3292.2], [-1629.8, 3297.8], [-1623.4, 3302.5], [-1572.5, 3360.7], [-1561.2, 3366.4]], line: COVERED },
   { id: 'yongmun-side', look: 'mint', w: 4.4, eave: 4.6, line: [[-1636.6, 3283.6], [-1623.6, 3277.4]] },
   { id: 'yongmun-open', sky: 1, whole: 1, w: 8.4, eave: 5, line: OPEN },
