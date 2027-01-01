@@ -52,7 +52,7 @@ export function liveBall(s,d,bag=0,bunt=false){
       starts[3]=d.pickup;
       moves[3]=1;
       plan.pace=3.35;
-      if(field.legs[0].bag===4&&field.arrival+.13<d.pickup+plan.pace){
+      if(field.legs.at(-1).bag===4&&field.arrival+.13<d.pickup+plan.pace){
         outAt[3]=d.pickup+plan.pace;plan.outs++;kind='doublePlay';
       }else kind='sacFly';
     }
@@ -83,6 +83,12 @@ export function liveBall(s,d,bag=0,bunt=false){
     // A throw to an empty base or a late attempt on the lead runner.
     if(d.kind==='ground')kind='choice';
   }
+  // With a running start around first and second a batter can stretch a
+  // drive to the gap into a triple. Race the complete cut-off to third.
+  if(!infield&&kind==='double'&&relay(d,[3]).arrival>10.91){
+    kind='triple';
+    plan.pace=3.6;
+  }
   const n=bases[kind]||1;
   moves[0]=n;
   let next=5,contested=0;
@@ -97,7 +103,7 @@ export function liveBall(s,d,bag=0,bunt=false){
     if(dest!==4)next=dest;
   }
   if(!infield){
-    const dest=contested?contested+moves[contested]:Math.min(4,n+1);
+    const dest=contested?contested+moves[contested]:n===3?3:n+1;
     field=relay(d,[bag||dest]);
     if(contested&&(!bag||bag===dest)&&field.arrival+.16<moves[contested]*stride){
       outAt[contested]=moves[contested]*stride;

@@ -165,6 +165,19 @@ assert.equal(deep.kind,'sacFly');
 assert.equal(deep.plan.starts[3],deep.field.pickup);
 assert.equal(settle(loaded,deep.kind,deep.plan).runs,1);
 assert.equal(liveBall({...loaded,outs:2},deep.field).kind,'fly');
+// A playable swing in the right-centre gap at Jamsil. The batter
+// beats the relay to third. Check both defenders against the rendered ball.
+const gap=play(start,jamsil,fast,swingCode(4,2),-1115154420);
+assert.equal(gap.kind,'triple');
+assert.equal(gap.s.on[2],hitter(start));
+assert.deepEqual(gap.field.legs.map(l=>l.bag),[0,3]);
+assert.ok(gap.field.arrival>gap.running*3);
+assert.deepEqual(runner(gap,0,gap.field.arrival),BAGS[3]);
+for(const leg of gap.field.legs){
+  const spot=gap.ball(leg.arrival);
+  assert.ok(distance(spot,leg.target)<.001);
+  assert.ok(distance(spot,defense(leg.receiver,gap,leg.arrival))<.001);
+}
 const sprint={...start,next:[1,0],on:[2,0,0]};
 const safe=play(sprint,jamsil,fast,1,3*194541,true);
 assert.equal(safe.steal,'stolen');

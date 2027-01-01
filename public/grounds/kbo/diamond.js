@@ -108,16 +108,25 @@ export function trace(park, velocity, height=.87) {
 export function relay(field,bags) {
   let point=field.point,from=field.glove,time=field.pickup;
   const legs=[];
-  for(const bag of bags){
-    const target=BAGS[bag%4];
-    const receiver=bag===4?(from===1?0:1):bag===1?(from===2||field.glove===2?0:2):bag===2?
-      (from===3||from!==4&&point[1]>0?4:3):(from===5?4:5);
+  function toss(receiver,target,bag){
     const span=distance(point,target);
-    const transfer=legs.length?.38:field.kind==='fly'?.78:field.steal?.7:.43;
+    const transfer=legs.length?(legs[0].bag?.38:.58):field.kind==='fly'?.78:field.steal?.7:.43;
     const release=time+transfer;
     const arrival=Math.max(release+Math.max(.14,span/33),.18+distance(FIELD[receiver],target)/7.8);
     legs.push({from,point,time,receiver,target,release,arrival,bag});
     time=arrival;point=[...target,1.12];from=receiver;
+  }
+  for(const bag of bags){
+    const target=BAGS[bag%4];
+    // On a deep drive the middle infielder meets the outfielder's throw
+    // part way in. Bag zero is the cut-off, never an out at a base.
+    if(from>=6&&distance(point,target)>80){
+      const cut=point[1]>0?3:4;
+      toss(cut,lerp(target,point,.52),0);
+    }
+    const receiver=bag===4?(from===1?0:1):bag===1?(from===2||field.glove===2?0:2):bag===2?
+      (from===3||from!==4&&point[1]>0?4:3):(from===5?4:5);
+    toss(receiver,target,bag);
   }
   const ball=t=>{
     if(t<field.pickup)return field.ball(t);
