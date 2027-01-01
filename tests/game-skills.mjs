@@ -13,6 +13,9 @@ for (const test of ['visit-ikseon-pay.mjs', 'visit-namsangol.mjs'])
   assert.deepEqual(suggest(['tests/' + test]), ['koop-playtest']);
 for (const file of ['public/caves/walk.js', 'public/caves/trail.js', 'tests/caves-build.mjs'])
   assert.deepEqual(suggest([file]), ['koop-collision']);
+for (const file of ['public/caves/room.js', 'tests/activity-phone.mjs'])
+  assert.deepEqual(suggest([file]), ['koop-playtest', 'koop-collision']);
+assert.deepEqual(suggest(['scripts/boot-smoke.mjs']), ['koop-webgl-performance']);
 assert.deepEqual(suggest(['scripts/bench-stream-commits.mjs']), ['koop-webgl-performance']);
 assert.deepEqual(exampleFiles('node tests/new-motion.mjs --quick'), ['tests/new-motion.mjs']);
 assert.deepEqual(exampleFiles('node scripts/ci-tests.mjs only floor.mjs top.mjs'), ['tests/floor.mjs', 'tests/top.mjs']);

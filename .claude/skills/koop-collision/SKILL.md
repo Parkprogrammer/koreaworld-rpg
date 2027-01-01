@@ -43,6 +43,7 @@ Start with the closest row. When changing geometry, compare the predicted height
 | --- | --- |
 | Tunnelling, falling, stairs / 통과, 낙하, 계단 | `node tests/walking-bike-rail.mjs` |
 | Cave rails, curves and clearance / 동굴 난간, 굽이와 천장 | `node tests/caves-build.mjs` |
+| Touch jump onto a rail / 터치로 난간 오르기 | `node tests/activity-phone.mjs` |
 | Grip, seat, model height / 손잡이, 좌판, 모델 높이 | `node tests/street-tops.mjs` |
 | Posts and roofs / 기둥과 지붕 | `node tests/bollards-docks-solid.mjs` |
 | Park fixtures and aisles / 공원 시설과 통로 | `node tests/promote-local-assets.mjs` |

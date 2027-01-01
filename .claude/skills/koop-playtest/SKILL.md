@@ -23,6 +23,8 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 
 UI를 바꿨으면 [디자인 원칙](../../../design-principle/ui-ux/README.en.md)과 `AGENTS.md`의 검수를 따른다. 입력, 화면, 실제 상태, 저장값 중 처음 틀린 단계를 고친다. 화면만 갱신하고 보상 함수가 두 번 불리는 문제를 남기지 않는다.
 
+환선굴은 `public/caves/room.js`에서 터치 조작을 처리한다. 휴대폰 검사에서 입장권 한 장으로 두 번 들어가고 두 번째 방문에 조이스틱과 점프 버튼으로 난간에 올랐다가 내려온다. 발 높이는 탐방로에서 0cm, 난간에서 105cm, 내려온 뒤 0cm다. 관람 보상은 `public/caves/site.js`에서 관람 구간의 90%를 넘어 정상 퇴장할 때 따로 확인한다.
+
 ## English
 
 1. Write one player-visible symptom. Pin the place, initial state, input and expected effect. A practice catch on the river should reward the player once.
@@ -38,5 +40,7 @@ For visit games, call `K.fun()` once at the transition to success, before any da
 For a missing street prompt, compare `__game.interact.current` from `public/interact/city-interact.js` with the visible `button.ci-prompt`. Check that `document.elementFromPoint` at its center hits the button or a descendant. Then exercise the keyboard and touch controls.
 
 Follow [the design rules](../../../design-principle/ui-ux/README.en.md) and `AGENTS.md` for UI work. Isolate the first divergence among input, display, simulation and storage. Check that one interaction produces one effect.
+
+Trace cave touch controls in `public/caves/room.js`. The phone test visits Hwanseongul twice on one ticket. On the second visit the stick and jump button take the feet from the trail to 105 cm and back to 0 cm. Check the tour reward separately in `public/caves/site.js` after passing 90% of the open trail and leaving normally.
 
 [Routing, sources and updates / 선택, 출처와 갱신](../../../docs/GAME-SKILLS.md)
