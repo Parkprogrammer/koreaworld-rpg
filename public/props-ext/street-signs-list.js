@@ -1,6 +1,8 @@
 // Written by scripts/street-signs/build.mjs: streets with their real signs and their boxes [x0, x1, z0, z1]. Do not edit.
 export const SIGNED = {
-  // apgujeong
+  'apgujeong-dosan': [5031,5395,4170,4878],
+  'apgujeong-rodeo': [5186,5568,4211,4598],
+  'apgujeong-station': [4288,4842,4183,4559],
   //
   // euljiro
   //
@@ -8,7 +10,7 @@ export const SIGNED = {
   //
   // hongdae
   //
-  // ikseon
+  ikseon: [897,1175,-888,-680],
   //
   'myeongdong-gil10-a': [629,696,313,559],
   'myeongdong-gil10-b': [640,706,301,552],
@@ -31,7 +33,7 @@ export const SIGNED = {
   'myeongdong-toegye18': [638,682,655,676],
   'myeongdong-toegyero': [400,716,598,680],
   //
-  // seongsu
+  seongsu: [6600,7284,2371,2877],
   //
   'sinchon-north': [-3990,-3040,732,1089],
   'sinchon-south': [-3989,-3046,1092,1479],
