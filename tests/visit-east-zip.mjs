@@ -251,21 +251,31 @@ assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), 'bones');
   // A free return waits for the destination's ground before moving, then
   // streams the scenery after it has handed the controls back at the top.
   const balance = w.won;
-  let release, waitingForGround = false;
+  let release, moved, waitingForGround = false;
   const pause = () => new Promise(resolve => { release = resolve; });
   w.G.teleport = async (x, z, prepared, hooks) => {
     if (waitingForGround) await pause();
     if (hooks?.beforeMove?.() === false) return false;
     w.G.st.tpFrom = [];
     w.go(x, z);
-    hooks?.onMove?.();
+    moved = hooks?.onMove;
+    moved?.();
     if (!waitingForGround) await pause();
   };
   await first().run(); sit(120);
   const returning = first().run();
   assert.equal(first()?.icon, '🎫');
-  const retry = first();
-  await Promise.all([retry.run(), retry.run()]);
+  const retry = first(), wallet = Promise.withResolvers();
+  let attempts = 0;
+  w.K.pay = async (price, valid) => { attempts++; await wallet.promise; return valid() && pay(price); };
+  const buying = retry.run();
+  assert.equal(attempts, 1, 'landing releases the old return even though tpFrom changed');
+  moved(); // a late notification cannot release the new ticket
+  const second = retry.run();
+  assert.equal(attempts, 1, 'the pending purchase still owns the counter');
+  wallet.resolve();
+  await Promise.all([buying, second]);
+  w.K.pay = pay;
   assert.ok(w.P.rider, 'the ticket works while the scenery is still loading');
   release(); await returning;
   assert.equal(w.won, balance - 2 * R.PRICE, 'one fare per ride');

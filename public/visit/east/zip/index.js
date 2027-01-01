@@ -107,7 +107,7 @@ export async function create(K) {
     if (back !== here || !here.current() || !near(here)) return;
     return S.act(async live => {
       back = null;
-      const { x, z } = spot.top;
+      const { x, z } = spot.top, returning = S.busy;
       const valid = () => live() && here.current() && near(here);
       let moved = false;
       try {
@@ -115,7 +115,9 @@ export async function create(K) {
           beforeMove: valid,
           // Loading the scenery can outlast arrival. The next ticket must
           // work as soon as it appears, even with the old jump still pending.
-          onMove() { if (live()) S.busy = null; },
+          // teleport has replaced tpFrom by now, so live() is already false.
+          // Only release this return, never the rider's next purchase.
+          onMove() { if (S.busy === returning) S.busy = null; },
         }) !== false;
       } finally {
         if (!moved && valid()) {
