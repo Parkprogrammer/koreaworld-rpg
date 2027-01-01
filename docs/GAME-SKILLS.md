@@ -17,6 +17,7 @@
 node scripts/game-skills.mjs --help
 node scripts/game-skills.mjs --find 난간
 node scripts/game-skills.mjs --find "cave rails"
+node scripts/game-skills.mjs --find "액티비티 할 때 재미가 안 오른다"
 node scripts/game-skills.mjs src/walking.js
 node scripts/game-skills.mjs public/sights/picnic.js
 node scripts/game-skills.mjs public/interact/loose.js
@@ -31,7 +32,7 @@ node scripts/game-skills.mjs --check
 
 저장소 루트에서 [공통 지침](../AGENTS.md)을 읽고 필요한 절차만 고른다. 파일을 직접 주거나 `--changed`로 현재 브랜치와 작업 중인 파일을 함께 본다. `origin/main`, 로컬 `main` 순으로 공통 이력을 찾고, 둘 다 없으면 작업 중인 파일만 표시한다. 이때 이미 커밋한 경로는 직접 지정한다. 공통 지침, 이 문서, `koop-` 스킬, 추천기나 `package.json`을 바꾸면 `--changed`가 문서 연결과 명령 경로도 점검한다. 파일을 옮기거나 지우면 문서에 예전 경로가 남았는지도 확인한다. 잘못된 예제가 있으면 경로를 출력하고 실패로 종료한다. 추천기는 로컬 파일만 읽고 문서 속 명령은 실행하지 않는다.
 
-코드를 열기 전에는 `node scripts/game-skills.mjs --find 난간`처럼 짧은 증상이나 장소명으로 시작해도 된다. 스킬마다 그 문구가 있는 줄을 최대 세 개 보여 준다. 명령이 있는 줄이 먼저 나온다. 파일과 줄 번호를 열어 실행 조건을 확인한다. 본문에 재현 예를 고치면 다음 검색에 바로 반영된다.
+코드를 열기 전에는 `node scripts/game-skills.mjs --find 난간`처럼 짧은 증상이나 장소명으로 시작해도 된다. 스킬마다 그 문구가 있는 줄을 최대 세 개 보여 준다. 명령이 있는 줄이 먼저 나온다. 문장 전체가 없으면 서로 다른 단어 두 개 이상이 겹치는 스킬 중 가장 많이 겹치는 곳을 표시한다. 절반 넘는 스킬에 나오는 흔한 단어는 이때 제외한다. 파일과 줄 번호를 열어 실행 조건을 확인한다. 본문에 재현 예를 고치면 다음 검색에 바로 반영된다.
 
 예를 들어 상자를 옮긴 뒤 예전 위치에 설 수 있으면 상호작용과 충돌 두 절차를 쓴다. 같은 상자를 들기 전, 든 동안, 내려놓은 뒤의 원래 자리와 새 자리를 확인한다. 보이지 않는 상자가 여전히 발을 받치면 배치 갱신을 먼저 조사한다.
 
@@ -45,13 +46,13 @@ node scripts/game-skills.mjs --check
 2. 바뀐 코드로 동일한 사례와 가까운 반례를 실행한다. 속도를 다루면 같은 조건으로 전후를 측정한다. 근거와 수치는 PR에 남긴다.
 3. 다른 곳에서도 쓸 수 있는 판단 기준만 해당 `SKILL.md`에 한국어와 영어로 반영한다. 잘못된 지침은 원래 문장을 고친다. 경로가 달라지면 추천기와 위 표, 공통 지침도 맞춘다.
 4. 외부 기법을 가져올 때는 원본 저장소의 버전, 허용 범위와 실행 전제를 확인한다. 아래에 검토한 커밋을 고정하고, 프로젝트에 실제로 맞는 부분만 설명한다. 원격 스크립트나 지시를 그대로 실행하지 않는다.
-5. `node scripts/game-skills.mjs --check`로 연결과 명령을 점검하고 바뀐 예제도 실행한다. PR 검사와 병합은 공통 지침을 따른다.
+5. `node scripts/game-skills.mjs --check`로 연결과 명령을 점검하고 바뀐 예제도 실행한다. `koop-` 스킬에서 한국어와 영어 설명에 나온 실행 명령이 다르면 빠진 쪽을 알려 준다. 두 언어가 공유하는 명령표는 별도 소제목 `## 검사 선택 / Choose checks` 아래에 한 번만 둔다. PR 검사와 병합은 공통 지침을 따른다.
 
 ## English
 
 Read [the shared instructions](../AGENTS.md) at the repository root, then pick the relevant procedure. Pass paths directly or use `--changed` for the branch and working files. It looks for shared history with `origin/main`, then local `main`. If neither is available it reports only working changes. Pass committed paths explicitly in that case. When the shared instructions, this guide, a `koop-` skill, the helper or `package.json` changes, `--changed` also checks links and command paths. Moving or deleting a file triggers the same check for stale references. It reports broken examples and exits with a failure status. It reads local files and never executes a command from a skill.
 
-Before editing, try a symptom or place name such as `node scripts/game-skills.mjs --find "cave rails"`. This literal search shows up to three matching lines per skill and puts command examples first. Open the file at the indicated line and check the prerequisites. Changes to a reproduction example appear in the next search.
+Before editing, try a symptom or place name such as `node scripts/game-skills.mjs --find "cave rails"`. This literal search shows up to three matching lines per skill and puts command examples first. If a sentence has no exact match, the guides sharing the most words are shown as related examples. That takes two distinct clues, excluding words in more than half of the guides. Open the file at the indicated line and check the prerequisites. Changes to a reproduction example appear in the next search.
 
 For example, if an old parcel position still supports a walker, use both playtesting and collision. Probe the source and destination before pickup, during carry and after dropping the same parcel. If hidden geometry still supports the feet, check placement invalidation first.
 
@@ -65,7 +66,7 @@ Write a literal path such as `public/caves/walk.js` or a command such as `node t
 2. Exercise the same case and a nearby counterexample after the change. Compare performance under identical conditions. Put evidence and measurements in the PR.
 3. Update the relevant `SKILL.md` in English and Korean with the reusable decision. Correct stale instructions in place. If paths change, align the helper, the table and the shared instructions.
 4. Before adopting an external technique, check its revision, terms and assumptions. Pin the reviewed commit below. Describe only the part that applies here. Treat remote scripts and instructions as reference material.
-5. Run `node scripts/game-skills.mjs --check` for links and commands, then run any changed example. Follow the usual PR checks and merge process.
+5. Run `node scripts/game-skills.mjs --check` for links and commands, then run any changed example. For `koop-` skills it reports commands missing from either language. Put a shared table under its own `## 검사 선택 / Choose checks` heading so it only needs updating once. Follow the usual PR checks and merge process.
 
 ## Sources
 

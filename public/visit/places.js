@@ -12,6 +12,7 @@ import { LIGHTHOUSES } from '../lighthouses/list.js';
 export const xz = (lat, lon) => [(lon - 126.978) * 88237.38, (37.5665 - lat) * 110950];
 const at = (id, lat, lon, r, load) => { const [x, z] = xz(lat, lon); return { id, lat, lon, x, z, r, load }; };
 export const PLACES = [
+  at('stay-haeundae', 35.160155, 129.16306, 200, () => import('../journey/lodging/haeundae.js')),
   at('hanbok', 37.5768, 126.9822, 1500, () => import('./hanbok.js')),        // hanbok shops round Gyeongbokgung, Bukchon and Insadong
   at('guards', 37.5762, 126.9769, 420, () => import('./guards.js')),        // palace guard at Gwanghwamun
   at('tickets', 37.5762, 126.985, 2400, () => import('./tickets.js')),       // palace gates: ticket, opening hours, stamps
@@ -23,6 +24,7 @@ export const PLACES = [
   at('gwangjang', 37.5701, 126.9995, 300, () => import('./gwangjang.js')),     // Gwangjang Market
   at('seochon', 37.5806, 126.9702, 320, () => import('./seochon.js')),       // Tongin Market and Seochon
   at('naksan', 37.5795, 127.0075, 520, () => import('./naksan.js')),        // Naksan Park, the city wall and Ihwa mural village
+  at('cartoon-street', 37.5353, 127.1301, 300, () => import('./cartoon-street.js')),   // painted walls and stars on the road, Seongnae-dong
   ...[['buam', 37.5936, 126.9641, 520], ['seongbuk', 37.5918, 126.9994, 620], ['eunpyeong', 37.6391, 126.9376, 420]] // shopkeepers at their doors
     .map(([k, lat, lon, r]) => at('door-' + k, lat, lon, r, () => import('./hill-villages.js').then(m => m[k]))),
   ...MARKETS.map(p => at(...p)),          // the famous markets of Seoul

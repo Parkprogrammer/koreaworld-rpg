@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { readSeoulSites } from './lib/seoul-sites.mjs';
+import { readSeoulSites, toRing } from './lib/seoul-sites.mjs';
 import { trackPoints } from './lib/track-points.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), PUB = path.join(ROOT, 'public'), CHECK = process.argv.includes('--check');
@@ -70,12 +70,12 @@ for (const [kind, raw] of read('data/overture-yards.json').rows) {
   else { stats.sites++; for (const q of cells) if (!want[q] && !taken[q]) want[q] = 12; }
 }
 
-// A finished estate has paving and lawns again, so its ground stays
+// A finished estate has paving and lawns again, so its ground stays. Behind a hoarding known from pictures the earth reaches to its foot
 const cleared = new Uint8Array(nx * nz);
-for (const { ring, share } of readSeoulSites()) {
+for (const { ring, share, fence } of readSeoulSites()) {
   if (share > .9) continue;
   const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]), [i0, i1] = near(Math.min(...xs), Math.max(...xs), x0, nx), [j0, j1] = near(Math.min(...zs), Math.max(...zs), z0, nz);
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * nx + i; if (!road[q] && inside(x0 + i * cell, z0 + j * cell, [ring])) { want[q] = 12; cleared[q] = 1; } }
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * nx + i; if (inside(x0 + i * cell, z0 + j * cell, [ring]) && (!road[q] || fence && toRing(x0 + i * cell, z0 + j * cell, ring) > 7)) { want[q] = 12; cleared[q] = 1; } }
 }
 
 const LAWN = new Set([0, 1, 2, 15]), LOT = c => c === 14 || c > 15 && c < 32, count = {};

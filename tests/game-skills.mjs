@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { check, exampleFiles, findExamples, suggest, needsGuideCheck } from '../scripts/game-skills.mjs';
+import { check, languageIssues, exampleFiles, findExamples, suggest, needsGuideCheck } from '../scripts/game-skills.mjs';
 
 // Find the checks from the symptom before there is a branch diff.
 const rails = findExamples('난간'.normalize('NFD'));
@@ -13,6 +13,17 @@ assert.equal(firstRail.text, readFileSync(new URL('../' + firstRail.file, import
 assert.ok(findExamples('WEBGL').some(hit => hit.file.includes('koop-webgl-performance')));
 assert.ok(findExamples('sTuTtEr').some(hit => hit.file.includes('koop-webgl-performance')));
 assert.ok(findExamples('모바일').some(hit => hit.text.includes('node tests/activity-phone.mjs')));
+// A new agent may have a whole report, including particles, before any file paths.
+const play = findExamples('액티비티 할때 재미가 안오른다'.normalize('NFD'));
+assert.ok(play[0]?.file.includes('koop-playtest') && play[0].text.includes('visit-namsangol.mjs'));
+const cave = findExamples('난간이나 환선굴 등 물체 위에 못올라가더라');
+assert.ok(cave[0]?.file.includes('koop-collision') && cave[0].text.includes('caves-build.mjs'));
+assert.equal(cave[0].text, readFileSync(new URL('../' + cave[0].file, import.meta.url), 'utf8').split(/\r?\n/)[cave[0].line - 1].trim());
+assert.ok(findExamples('I cannot jump onto the cave rails')[0]?.file.includes('koop-collision'));
+assert.equal(firstRail.matched, undefined, 'an exact match takes precedence');
+assert.deepEqual(findExamples('난간 난간을'), [], 'repeated clues count once');
+assert.deepEqual(findExamples('can you help with this'), []);
+assert.deepEqual(findExamples('난간.* 환선굴'), []);
 assert.deepEqual(findExamples('  '), []);
 assert.deepEqual(findExamples('.*[never-match]'), []);
 for (const file of ['AGENTS.md', 'CLAUDE.md', 'docs/GAME-SKILLS.md', 'package.json', 'scripts/game-skills.mjs', '.claude/skills/koop-playtest/SKILL.md'])
@@ -64,5 +75,17 @@ assert.deepEqual(exampleFiles('python3 scripts/north/atlas.py'), ['scripts/north
 for (const text of ['python3 scripts/../outside.py', 'python3 -c exit()', 'python3 scripts/*.py', 'python3 /tmp/test.py'])
   assert.deepEqual(exampleFiles(text), []);
 assert.deepEqual(suggest(['docs/unrelated.md']), []);
+// A renamed test may still exist under both names. Catch a stale translation.
+const walkCommand = '`node tests/walking-bike-rail.mjs`', caveCommand = '`node tests/caves-build.mjs`';
+const pair = (ko, en) => ['## 한국어', ko, '## English', en, '## 검사 선택 / Choose checks', '`npm run smoke`'].join('\n');
+assert.deepEqual(languageIssues(pair(walkCommand + ' ' + caveCommand, caveCommand + '\n### Rails\n' + walkCommand)), []);
+assert.deepEqual(languageIssues(pair('검사표 참고', 'See the table.')), []);
+const drift = languageIssues(pair(walkCommand, caveCommand));
+assert.equal(drift.length, 2);
+assert.ok(drift.some(s => s.includes('English') && s.includes('walking-bike-rail.mjs')));
+assert.ok(drift.some(s => s.includes('한국어') && s.includes('caves-build.mjs')));
+assert.match(languageIssues(pair(walkCommand, ''))[0], /English/);
+assert.match(languageIssues('## English\n' + walkCommand)[0], /한국어/);
+assert.deepEqual(suggest(['tests/flight-waste.mjs']), ['koop-webgl-performance']);
 assert.deepEqual(check(), []);
 console.log('Game skill routes, links and commands OK');

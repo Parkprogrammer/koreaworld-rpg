@@ -49,10 +49,10 @@
     "version": 2,
     "path": "data/arch-inst/{tx}_{tz}.bin",
     "files": 2624,
-    "records": 162753,
+    "records": 161137,
     "headerBytes": 48,
     "recordBytes": 28,
-    "bytes": 4683036
+    "bytes": 4637788
   },
   "safetyAudit": {
     "checked": 349263,
@@ -657,11 +657,11 @@
     }
   },
   "activation": {
-    "additional": 62154,
+    "additional": 61334,
     "shrunk": 89815,
-    "additionalPercentagePoints": 9.44,
-    "combined": 162753,
-    "combinedPercent": 24.72
+    "additionalPercentagePoints": 9.32,
+    "combined": 161137,
+    "combinedPercent": 24.48
   },
   "tallCoverage": {
     "checked": 37535,
@@ -697,9 +697,9 @@
       "building": 5180
     },
     "additionalPercentagePointsFromRecovery": 1.06,
-    "accepted": 5712,
-    "activated": 5712,
-    "additionalPercentagePoints": 0.87
+    "accepted": 5652,
+    "activated": 5652,
+    "additionalPercentagePoints": 0.86
   },
   "archetypes": [
     {
@@ -3921,7 +3921,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 29505,
+      "activatedAdditional": 29171,
       "estimatedAdditional": 87965,
       "estimatedAdditionalPercentOfAll": 13.36,
       "estimatedAdditionalPercentOfResidual": 22.97
@@ -4065,7 +4065,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 11023,
+      "activatedAdditional": 10917,
       "estimatedAdditional": 33648,
       "estimatedAdditionalPercentOfAll": 5.11,
       "estimatedAdditionalPercentOfResidual": 8.79
@@ -4353,7 +4353,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 16469,
+      "activatedAdditional": 16094,
       "estimatedAdditional": 37467,
       "estimatedAdditionalPercentOfAll": 5.69,
       "estimatedAdditionalPercentOfResidual": 9.78
@@ -4641,7 +4641,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 2835,
+      "activatedAdditional": 2833,
       "estimatedAdditional": 6777,
       "estimatedAdditionalPercentOfAll": 1.03,
       "estimatedAdditionalPercentOfResidual": 1.77
@@ -4929,7 +4929,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 416,
+      "activatedAdditional": 415,
       "estimatedAdditional": 1599,
       "estimatedAdditionalPercentOfAll": 0.24,
       "estimatedAdditionalPercentOfResidual": 0.42
@@ -5073,7 +5073,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 479,
+      "activatedAdditional": 478,
       "estimatedAdditional": 1367,
       "estimatedAdditionalPercentOfAll": 0.21,
       "estimatedAdditionalPercentOfResidual": 0.36
@@ -5217,7 +5217,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 364,
+      "activatedAdditional": 363,
       "estimatedAdditional": 851,
       "estimatedAdditionalPercentOfAll": 0.13,
       "estimatedAdditionalPercentOfResidual": 0.22
@@ -6044,8 +6044,8 @@
       "kind": 2,
       "status": "ready",
       "count": 6846,
-      "safetyAccepted": 1526,
-      "activatedAdditional": 1526,
+      "safetyAccepted": 1509,
+      "activatedAdditional": 1509,
       "stats": {
         "w": {
           "p10": 7.818,
@@ -6148,8 +6148,8 @@
       "kind": 2,
       "status": "ready",
       "count": 3913,
-      "safetyAccepted": 450,
-      "activatedAdditional": 450,
+      "safetyAccepted": 447,
+      "activatedAdditional": 447,
       "stats": {
         "w": {
           "p10": 8.633,
@@ -6252,8 +6252,8 @@
       "kind": 2,
       "status": "ready",
       "count": 1488,
-      "safetyAccepted": 60,
-      "activatedAdditional": 60,
+      "safetyAccepted": 59,
+      "activatedAdditional": 59,
       "stats": {
         "w": {
           "p10": 9.586,
@@ -6692,8 +6692,8 @@
       "kind": 2,
       "status": "ready",
       "count": 139,
-      "safetyAccepted": 12,
-      "activatedAdditional": 12,
+      "safetyAccepted": 11,
+      "activatedAdditional": 11,
       "stats": {
         "w": {
           "p10": 9.642,
@@ -6908,8 +6908,8 @@
       "kind": 2,
       "status": "ready",
       "count": 2876,
-      "safetyAccepted": 184,
-      "activatedAdditional": 184,
+      "safetyAccepted": 180,
+      "activatedAdditional": 180,
       "stats": {
         "w": {
           "p10": 9.156,
@@ -7012,8 +7012,8 @@
       "kind": 2,
       "status": "ready",
       "count": 2891,
-      "safetyAccepted": 200,
-      "activatedAdditional": 200,
+      "safetyAccepted": 197,
+      "activatedAdditional": 197,
       "stats": {
         "w": {
           "p10": 9.463,
@@ -7116,8 +7116,8 @@
       "kind": 2,
       "status": "ready",
       "count": 2695,
-      "safetyAccepted": 110,
-      "activatedAdditional": 110,
+      "safetyAccepted": 109,
+      "activatedAdditional": 109,
       "stats": {
         "w": {
           "p10": 9.206,
@@ -7220,8 +7220,8 @@
       "kind": 2,
       "status": "ready",
       "count": 2691,
-      "safetyAccepted": 108,
-      "activatedAdditional": 108,
+      "safetyAccepted": 107,
+      "activatedAdditional": 107,
       "stats": {
         "w": {
           "p10": 8.941,
@@ -7324,8 +7324,8 @@
       "kind": 2,
       "status": "ready",
       "count": 6441,
-      "safetyAccepted": 1284,
-      "activatedAdditional": 1284,
+      "safetyAccepted": 1271,
+      "activatedAdditional": 1271,
       "stats": {
         "w": {
           "p10": 8.632,
@@ -7428,8 +7428,8 @@
       "kind": 2,
       "status": "ready",
       "count": 5972,
-      "safetyAccepted": 1128,
-      "activatedAdditional": 1128,
+      "safetyAccepted": 1116,
+      "activatedAdditional": 1116,
       "stats": {
         "w": {
           "p10": 8.557,
@@ -7532,8 +7532,8 @@
       "kind": 2,
       "status": "ready",
       "count": 2245,
-      "safetyAccepted": 191,
-      "activatedAdditional": 191,
+      "safetyAccepted": 189,
+      "activatedAdditional": 189,
       "stats": {
         "w": {
           "p10": 9.416,
@@ -7636,8 +7636,8 @@
       "kind": 2,
       "status": "ready",
       "count": 2257,
-      "safetyAccepted": 169,
-      "activatedAdditional": 169,
+      "safetyAccepted": 167,
+      "activatedAdditional": 167,
       "stats": {
         "w": {
           "p10": 9.263,

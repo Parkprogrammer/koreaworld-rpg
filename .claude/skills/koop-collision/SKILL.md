@@ -51,10 +51,12 @@ If a visitor gets pushed away from a ticket booth, measure position and foot hei
 
 Start with the closest row. When changing geometry, compare the predicted height with vertical ray hits on the actual model.
 
+## 검사 선택 / Choose checks
+
 | Symptom / 증상 | Focused check / 검사 |
 | --- | --- |
 | Tunnelling, falling, stairs / 통과, 낙하, 계단 | `node tests/walking-bike-rail.mjs` |
-| Cave rails, curves and clearance / 동굴 난간, 굽이와 천장 | `node tests/caves-build.mjs` |
+| Cave rails, curves and clearance / 환선굴 등 동굴 난간, 굽이와 천장 | `node tests/caves-build.mjs` |
 | Touch jump onto a rail / 터치로 난간 오르기 | `node tests/activity-phone.mjs` |
 | Grip, seat, model height / 손잡이, 좌판, 모델 높이 | `node tests/street-tops.mjs` |
 | Bench, planter and fountain contacts / 벤치, 화단과 분수 발판 | `node scripts/bench-street-tops.mjs` |
