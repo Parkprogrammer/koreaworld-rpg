@@ -19,7 +19,7 @@ function client(t) {
     addWon: n => { charges.push([id, n]); return true; },
   };
   const game = globalThis.__game = {
-    st: { pos, mode: 'walk', yaw: 0, camYaw: 0 }, hour: 12,
+    st: { pos, mode: 'walk', yaw: 0, camYaw: 0 }, hour: 12, weekday: 2,
     cruise: { pose() {}, hide() {} },
     streamer: { hasTerrainAt: () => true },
     npc: { advClock: minutes => advances.push(minutes) },
@@ -81,6 +81,25 @@ test('unused fares follow the original passenger at every actual port', async t 
   change('me');
   change('resident', true);
   assert.equal(api.ticket, null, 'a newly seeded body inherited a forgotten ticket');
+});
+
+test('a Yeondo ticket keeps its purchase fare when the passenger or weekday changes', async t => {
+  const { api, game, charges, change, seek } = client(t);
+  const p = api.ports.find(p => p.id === 'yeondo');
+  seek(p, OUT + 5);
+  await api.buy(p);
+  const first = p.ticket;
+  assert.deepEqual(charges, [['me', -17000]]);
+  for (const [day, id] of [[6, 'saturday'], [0, 'sunday']]) {
+    game.weekday = day;
+    change(id, true);
+    await api.buy(p);
+    assert.deepEqual(charges.at(-1), [id, -18700]);
+    change('me');
+    await api.buy(p);
+    assert.equal(p.ticket, first);
+  }
+  assert.equal(charges.length, 3, 'no second charge for the weekday ticket');
 });
 
 test('a late counter sale cannot debit the next wallet or unlock another purchase', async t => {

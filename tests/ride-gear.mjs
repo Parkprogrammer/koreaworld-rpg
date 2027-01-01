@@ -32,8 +32,15 @@ assert.equal(P.packGear({ do: 'ski' }), 0); assert.equal(P.packGear(null), 0);
 assert.ok(P.BODY.length < 256); assert.ok(!P.unpack(P.packBody({ do: P.BODY.at(-1), turn: 31, side: 'L', need: P.NEEDS.at(-1) })).gear); assert.ok(P.STILL.has('ski'));
 { const a = { lean: 0, seat: 1 }; ease(a, { lean: 1, seat: 2 }, .05); assert.ok(a.lean > .2 && a.lean < .8); assert.equal(a.seat, 2); }
 
-// every ride of a sight says what the others see
-for (const d of readdirSync('public/visit/east', { withFileTypes: true })) if (d.isDirectory()) for (const m of readFileSync(`public/visit/east/${d.name}/index.js`, 'utf8').matchAll(/startRide\(S, \{([\s\S]{0,120})/g)) assert.ok(/gear|doing: 'rod'/.test(m[1]), `${d.name}: ride without gear`);
+// Ice fishing sends a seated pose. Its short rod is part of the festival mesh.
+for (const d of readdirSync('public/visit/east', { withFileTypes: true })) {
+  if (!d.isDirectory()) continue;
+  const source = readFileSync(`public/visit/east/${d.name}/index.js`, 'utf8');
+  for (const [, options] of source.matchAll(/startRide\(S, \{([\s\S]{0,120})/g)) {
+    if (d.name === 'icefish') assert.match(options, /doing: 'hands_lap'/);
+    else assert.match(options, /\bgear\b/, `${d.name}: ride without gear`);
+  }
+}
 
 for (let a = -84; a <= 84; a++) assert.ok(Math.abs(boomFrom(boomCode(a)) - a) <= 6.01, 'the boom to 6 degrees'); assert.equal(boomFrom(boomCode(0)), 0);
 { const v = P.unpack(P.packGear({ do: 'hands_lap', gear: { is: 'dinghy', lean: .4, down: boomCode(-48) } })); assert.ok(Math.abs(boomFrom(v.arg.down) + 48) < 1e-9); }
@@ -76,4 +83,20 @@ for (let i = 0; i < 4; i++) used.push(SKI.freeSeat(four, used)); assert.deepEqua
 assert.ok(Math.abs(SKI.seatAt(four, 1).side - SKI.seatAt(four, 2).side) > .5); for (let n = 0; n < 8; n++) assert.ok(Math.abs(SKI.seatAt(eight, n).side) < .8);
 
 { const off = hold(o => (o.at.x = 5, o.gear === 'swing')); const o = { gear: 'swing', at: { x: 0 } }; assert.ok(held(o)); assert.equal(o.at.x, 5); off(); assert.ok(!held(o)); }
+// Send the actual angler's seat through the same pose codec used online.
+{
+  const { visit } = await import('./helpers/east-world.mjs');
+  const { EAST } = await import('../public/visit/east/list.js');
+  const [id, lat, lon, , load] = EAST.find(e => e[0] === 'icefish');
+  const w = await visit(id, load, lat, lon);
+  w.G.st.activityTrip = { id, close: () => true };
+  w.set(2027, 7, 3, 15).run(3);
+  await w.offers().find(p => p.quick).run();
+  const act = w.G.st.seat.doing;
+  assert.equal(typeof act.arg.poseRide, 'function');
+  assert.equal(P.packGear(act), 0, 'no second rod');
+  const remote = P.unpack(JSON.parse(JSON.stringify(P.pack(act))));
+  assert.deepEqual([remote.do, remote.sit], ['hands_lap', .18]);
+  w.P.dispose();
+}
 console.log('ride gear ok, up to', most, 'triangles');
