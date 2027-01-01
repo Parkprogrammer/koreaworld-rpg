@@ -769,6 +769,22 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-pegae-tube.js', './north-display-kit.js']);
   } else if (f === 'public/app-ext/north-posang.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-oxen.js', './north-arm-poses.js', './north-pedestrian.js']);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-type.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-print.js') {
+    assert.deepEqual(imps, ['./north-hoeryong-walk-type.js']);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-steps.js') {
+    assert.deepEqual(imps, ['./north-hoeryong-walk-type.js']);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-stone.js') {
+    assert.deepEqual(imps, ['./north-hoeryong-walk-type.js']);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-willow.js') {
+    assert.deepEqual(imps, ['./north-hoeryong-walk-type.js']);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-pine.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-shade.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-hoeryong-walk-type.js', './north-hoeryong-walk-willow.js']);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-street.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-hoeryong-walk-type.js', './north-hoeryong-walk-print.js', './north-hoeryong-walk-pine.js', './north-hoeryong-walk-stone.js', './north-hoeryong-walk-steps.js', './north-hoeryong-walk-shade.js']);
   } else if (f === 'public/app-ext/north-hoeryong-row.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-park-kit.js', './north-hoeryong-pavement.js', './north-hoeryong-paint.js', './north-hoeryong-form.js', './north-hoeryong-avenue.js', './north-hoeryong-details.js', './north-hoeryong-tables.js', './north-hoeryong-bowls.js', './north-hoeryong-kitchen.js', './north-hoeryong-room.js', './north-hoeryong-shift.js', './north-hoeryong-verge.js']);
   } else if (f === 'public/app-ext/north-hoeryong-pavement.js') {
@@ -2491,6 +2507,24 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-moorings.js']);
   } else if (f === 'public/app-ext/north-sindo-aprons.js') {
     assert.deepEqual(imps, ['./north-sindo-paint.js']);
+  } else if (f === 'public/app-ext/north-suyang-row.js') {
+    assert.deepEqual(imps, ['./north-homes.js', './north-rajin-masonry.js', './north-suyang-tile.js', './north-suyang-windows.js', './north-suyang-bracket.js', './north-suyang-louvre.js', './north-suyang-poles.js', './north-suyang-stepthrough.js']);
+  } else if (f === 'public/app-ext/north-suyang-tile.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-suyang-windows.js') {
+    assert.deepEqual(imps, ['./north-suyang-jambs.js']);
+  } else if (f === 'public/app-ext/north-suyang-bracket.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-suyang-stepthrough.js') {
+    assert.deepEqual(imps, ['./north-suyang-rims.js']);
+  } else if (f === 'public/app-ext/north-suyang-rims.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-suyang-jambs.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-suyang-louvre.js') {
+    assert.deepEqual(imps, ['./north-suyang-rims.js']);
+  } else if (f === 'public/app-ext/north-suyang-poles.js') {
+    assert.deepEqual(imps, ['./north-suyang-rims.js']);
   } else if (f === 'public/app-ext/north-haeju-steps.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-haeju-hotel.js', './north-park-kit.js']);
   } else if (f === 'public/app-ext/north-windbreaks.js') {

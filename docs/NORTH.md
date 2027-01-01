@@ -1151,6 +1151,14 @@ Walk down past the mint roofs in **Manpo Riverside Village**. Across the road on
 
 [목탄차의 사진과 추정한 부분 / Photographs and reconstruction](NORTH_PHOTOS.md#manpo-lorry)
 
+### 해주 리발점 골목 / The barber's row in Haeju
+
+**해주려관**에서 북쪽으로 약 390m, 조금 서쪽에 있는 길(38.04487, 125.70671)을 찾는다. 창문 위로 황갈색과 미색 타일이 이어진다. 세로 간판의 글자는 길 양쪽에서 읽힌다. 가게 유리문 옆에는 짐받이가 달린 자전거 한 대가 서 있다. 점포의 위치는 추정이다.
+
+Look for the striped block about 390 m north and slightly west of **Haeju Hotel**. Walk along the pavement beneath the sign. A low step-through bicycle stands by the arched windows. The position of the shop is an estimate.
+
+[사진과 지도 / Photos and map](NORTH_PHOTOS.md#suyang-row)
+
 ### 해주려관 / Haeju Hotel
 
 **해주려관**을 검색하면 광장에서 건물을 바라본다. 지붕 글자 뒤로 한 층 높은 부분이 보인다. 유리 계단실에서부터 빗물관과 실외기를 따라 걷다 보면 낮은 차양과 세 현관이 나온다. 경사진 광장 쪽에서는 계단 왼쪽에 드러난 단이 오른쪽보다 많다. 광장에는 붉은 보도블록과 회색 차도가 교차한다. 검고 흰 경계석을 따라가면 자전거와 신문 게시대가 보인다. 저녁이면 광장에 가로등 네 개가 켜진다.
@@ -1178,6 +1186,14 @@ Search for **Taebong Pavilion, Haeju** on the path from Puyong. Step onto the st
 Search for **Turquoise Shops, Rajin**. Walk past the street trees and through the opening between the white pillars. Three arched fanlights mark the shop. Look for rows of bottles and tins behind glass, crates of apples and a red needle on the dial of the scale. The next doorway leads to four chairs facing the mirrors in the barbershop. Between 8:30 am and 6 pm the barber trims a customer's hair with a comb and clippers, even in the rain.
 
 A cyclist with a blue bag passes in dry weather. The shop lights and street lamps come on at dusk. Turn the corner for a view of the balconies and green roof of the peach apartment block. The [map and photographs](NORTH_PHOTOS.md#rajin-jade) inform the outlines of two buildings and the appearance of the avenue. The match between the street photo and this block, signs, opening hours and interior layout are estimates.
+
+### 회령 광장 앞 네거리 / The junction at Hoeryong square
+
+[큰길에서 남서쪽으로 뻗은 거리](https://www.openstreetmap.org/way/203371205) 양쪽에 돌기둥이 서 있다. 기둥을 지나면 버드나무 사이로 포장한 길이 이어진다. 줄기에 흰 칠을 한 버드나무는 겨울에 가지가 드러난다. 기둥 뒤의 침엽수는 잎을 달고 있다.
+
+Two stone pillars frame the street leading south-west from the square. The paving dips towards the earth at each outer edge. In winter you can see the forks of the whitewashed willows, with four dark conifers beyond the pillars.
+
+[사진과 위치 / Photographs and location](NORTH_PHOTOS.md#hoeryong-turn)
 
 ### 회령 음식점거리 / Hoeryong Food Street
 
