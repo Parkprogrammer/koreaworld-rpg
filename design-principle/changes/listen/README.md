@@ -1,8 +1,7 @@
 # 하던 이야기를 마저 듣기 / Picking up a conversation
 
-- Before `661727cd988355fc9238cbf016a3abc9000c2b06`
-- After `9ea96dceefa93bbd6d4399d3cfea8b6f1a1efce0`
-- Upstream recheck `aea23dc6d969ff1af085955d8bb533923340eec8`. The only changed game files since capture are northern street scenes in `public/app-ext/north-*.js`. None are served in these scenes. All source and translation files used for Before remain identical.
+- Before `c7583e16c336623b242f1e988f7d6b734a7358a8`
+- After `31fe3705951c2cbbdd73877d4dff08d4120b3483`
 - PC 1280 x 720, touch 390 x 844, Chromium, Korean and English. Each folder contains the matching before, after and visual difference PNGs. The names end in `ko` or `en`.
 
 ## 한국어
@@ -11,7 +10,7 @@
 
 `support`, `return`, `answer`, `consequence`에서는 내가 위로받은 뒤에 친구의 말을 마저 듣는다. 친구가 이미 두 번 진지하게 이야기했는데 계속 농담하면 잠시 거리를 둔다. `conversation`과 `reconciled`는 두 사람이 다툰 날과 서로 사과한 뒤의 답변이다. `walk`와 `pending`은 약속한 산책과 그 후기를 보여 준다. 후기를 전하기 전에는 같은 산책을 다른 친구에게 다시 권해 달라는 항목이 뜨지 않는다.
 
-모바일에서 네 개의 답변을 두 줄에 배치했다. 친구를 위로할 때 가로 넘침이 한글 59 px, 영어 216 px에서 모두 0이 됐다. 내가 위로받을 때는 72 px와 213 px에서 0이 됐다. 산책 메뉴는 처음에 첫 항목의 위치와 제목을 확인한 후 양쪽 화면을 똑같이 최대 158 px 옆으로 밀어 보조 선택지도 비교했다. 최신 메인에 추가된 북부 거리 파일은 이 비교에서 불러오지 않는다.
+모바일에서 네 개의 답변을 두 줄에 배치했다. 친구를 위로할 때 가로 넘침이 한글 59 px, 영어 216 px에서 모두 0이 됐다. 내가 위로받을 때는 72 px와 213 px에서 0이 됐다. 산책 메뉴는 처음에 첫 항목의 위치와 제목을 확인한 후 양쪽 화면을 똑같이 최대 158 px 옆으로 밀어 보조 선택지도 비교했다. 해운대 숙박과 지역 놀이가 반영된 메인에서 두 언어로 다시 촬영했다.
 
 ## English
 
