@@ -48,19 +48,53 @@ export function suggest(files) {
   }).map(([name]) => name);
 }
 
+// Before any edit the only clue can be a player's description. Search the same
+// paragraphs the next agent will improve. A match is text, never a command to run.
+export function findExamples(query) {
+  const fold = text => text.normalize().toLowerCase();
+  const term = fold(query.trim());
+  if (!term) return [];
+  const hits = [];
+  for (const file of [...skills.map(([name]) => fileOf(name)), index]) {
+    if (file === index && hits.length) break;
+    if (!existsSync(root + file)) continue;
+    const lines = read(file).split('\n'), matches = [];
+    for (const [i, text] of lines.entries()) {
+      // The guide can name a symptom in its table that the skill describes in different words.
+      if (file === index && !text.includes('](../.claude/skills/')) continue;
+      if (!fold(text).includes(term)) continue;
+      const example = commands(text).some(cmd => /^(?:node|python3|npm run) /.test(cmd));
+      matches.push({ file, line: i + 1, text: text.trim(), example });
+    }
+    // Prefer a reproduction step to a mention in the introduction.
+    matches.sort((a, b) => Number(b.example) - Number(a.example) ||
+      Number(a.text.startsWith('description:')) - Number(b.text.startsWith('description:')));
+    hits.push(...matches.slice(0, 3));
+  }
+  return hits;
+}
+
 function git(...args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 32 << 20 }).split('\0').filter(Boolean);
 }
+// A moved example can break the guide without touching any Markdown. --no-renames
+// includes the old path. check() distinguishes a sparse checkout from a removal.
+export function needsGuideCheck(files, present = file => existsSync(root + file)) {
+  return files.some(file => file === index || file === 'AGENTS.md' || file === 'CLAUDE.md'
+    || file === 'package.json' || file === 'scripts/game-skills.mjs'
+    || file.startsWith('.claude/skills/koop-') || !present(file));
+}
+
 function changed() {
   // A shallow checkout can have a main ref without a common ancestor.
   const files = [
-    ...git('diff', '--name-only', '-z', '--cached', '--'),
-    ...git('diff', '--name-only', '-z', '--'),
+    ...git('diff', '--no-renames', '--name-only', '-z', '--cached', '--'),
+    ...git('diff', '--no-renames', '--name-only', '-z', '--'),
     ...git('ls-files', '--others', '--exclude-standard', '-z'),
   ];
   for (const ref of ['refs/remotes/origin/main', 'refs/heads/main']) {
     const base = spawnSync('git', ['merge-base', 'HEAD', ref], { cwd: root, encoding: 'utf8' });
-    if (base.status === 0) return files.concat(git('diff', '--name-only', '-z', base.stdout.trim(), 'HEAD', '--'));
+    if (base.status === 0) return files.concat(git('diff', '--no-renames', '--name-only', '-z', base.stdout.trim(), 'HEAD', '--'));
   }
   console.warn('No shared main history. Showing working changes only. / main과 공통 이력이 없어 작업 중인 파일만 확인합니다.');
   return files;
@@ -111,22 +145,40 @@ export function check() {
       }
     }
   }
-  return errors;
+  return [...new Set(errors)];
+}
+
+function reportCheck(verbose = false) {
+  const errors = check();
+  if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1; }
+  else if (verbose) console.log('Game skill links and command paths OK / 게임 스킬 연결과 명령 경로 확인 완료');
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   if (args.length === 1 && args[0] === '--help') {
-    console.log('node scripts/game-skills.mjs [--changed | --check | path ...]');
-    console.log('Find skills by changed files, validate the guide, or pass paths.');
-    console.log('변경 파일로 스킬을 찾거나 안내를 점검합니다. 파일 경로도 직접 지정할 수 있습니다.');
+    console.log('node scripts/game-skills.mjs [--find text | --changed | --check | path ...]');
+    console.log('Search by symptom, check the guide, or pass changed paths.');
+    console.log('증상이나 변경한 경로로 스킬을 찾고 안내를 점검합니다.');
     console.log(index);
+  } else if (args[0] === '--find') {
+    const term = args.slice(1).join(' ').trim();
+    if (!term) {
+      console.error('Supply a search term. / 검색어를 입력하세요.');
+      process.exitCode = 1;
+    } else {
+      const hits = findExamples(term);
+      console.log(index);
+      if (!hits.length) console.log('No matching skill line. Try a shorter phrase. / 일치하는 줄이 없습니다. 더 짧은 말로 검색하세요.');
+      for (const hit of hits) console.log(hit.file + ':' + hit.line, hit.text);
+    }
   } else if (args.length === 1 && args[0] === '--check') {
-    const errors = check();
-    if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1; }
-    else console.log('Game skill links and command paths OK / 게임 스킬 연결과 명령 경로 확인 완료');
+    reportCheck(true);
   } else {
-    const names = args.length ? suggest(args.length === 1 && args[0] === '--changed' ? changed() : args) : skills.map(([name]) => name);
+    const byDiff = args.length === 1 && args[0] === '--changed';
+    const files = byDiff ? changed() : args;
+    const names = args.length ? suggest(files) : skills.map(([name]) => name);
     console.log([index, ...names.map(fileOf)].join('\n'));
+    if (byDiff && needsGuideCheck(files)) reportCheck();
   }
 }
