@@ -239,9 +239,9 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     s.onClose = () => {
       globalThis.removeEventListener?.('koop:body-save', saveBill);
       globalThis.removeEventListener?.('storage', refreshBill);
-      // Rejoining a wallet that changed in another tab skips body-save.
-      // Keep the unposted fee with the patient who received treatment.
-      if (J.cured && !J.paid && (!signal?.aborted || patient && owner() !== patient)) postOrHold();
+      // An ordinary swap already cleared due. Rejoining after another tab
+      // skipped body-save, even if the patient is back by the next frame.
+      if (J.cured && !J.paid) postOrHold();
     };
     const next = phase => { J.phase = phase; J.t = 0; };
     const cured = () => { if (J.cured) return; J.cured = true; heal(100); toast?.('🏥 치료가 끝났어요. 수납 창구에서 병원비를 내고 나가세요'); };
