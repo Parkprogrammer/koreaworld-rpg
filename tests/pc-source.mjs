@@ -211,14 +211,19 @@ try {
     interface:['koopMessages'],
     connection:['seoulworld-rpg.community','seoulworld-rpg.community.allow'],
     private:['seoulworld-rpg.street-pairs.v1'],
-    session:['koop:rail-itinerary:1','seoulworld-rpg:day-trip:1'],
-    localplay:['koop.sites','koreaworld.intermodal.visits.v1','seoulworld-rpg.ci.bowl','seoulworld-rpg.er-debt.v1',
+    session:['koop:rail-itinerary:1','seoulworld-rpg:day-trip:1',
+      'koreaworld.field-detectives.tab.v1','koreaworld.night-shifts.tab.v1','seoulworld-rpg.rural-preview.v1'],
+    localplay:[
+      'seoulworld-rpg.district-fair.v1','koop.thirty-seconds.v1','kw.railExpedition.v1.current',
+      'seoulworld-rpg.rural-tickets.v1',
+      'koop.sites','koreaworld.intermodal.visits.v1','seoulworld-rpg.ci.bowl','seoulworld-rpg.er-debt.v1',
       'koop.neighbor-stories.v1','koreaworld.county-life.v1',
       'seoulworld.journey.expeditions.v1','seoulworld-rpg.exhibitions.v1.',
       'seoulworld-rpg.haebangchon.v1','seoulworld-rpg.places.v1','seoulworld-rpg.seongsu-shoes.v1',
       'seoulworld-rpg.yeouido.ticket.v1','seoulworld.trail-plans.v1'],
     localactor:['seoulworld-rpg.islands.v1','seoulworld-rpg.rural.v1','seoulworld-rpg.journey.active.v1.',
-      'seoulworld-rpg.journey.plan.v1.','seoulworld-rpg.journey.regional.v1.','seoulworld-rpg.journey.trails.v1.']
+      'seoulworld-rpg.journey.plan.v1.','seoulworld-rpg.journey.regional.v1.','seoulworld-rpg.journey.trails.v1.',
+      'seoulworld-rpg.postcard.v1.']
   };
   write('data/streamer-shaders.json',{ui:{npc:{id:['npc']}}});
   for (const name of ['avatar-meta','quests-catalog','npc/templates']) write('data/'+name+'.json',{});
@@ -231,6 +236,10 @@ try {
     assert.equal(byKey.get(key),owner,key);
     assert.ok(reviewed.includes(key) && !slotKeys.includes(key),key);
   }
+  // The park pass now follows the player across devices.
+  const pass='seoulworld-rpg:neungdong-rides-pass';
+  assert.equal(byKey.get(pass),'player');
+  assert.ok(slotKeys.includes(pass));
   assert.equal(byKey.get(unreviewed),'review');
   assert.equal(audit.total.review,1);
   assert.equal(audit.total.device,8);
