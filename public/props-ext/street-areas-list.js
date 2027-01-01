@@ -93,6 +93,9 @@ export const STREETS = {
   bangbae: [1100,1950,8850,9650],
   dogok: [5500,6400,8850,10100],
   bulgwang: [-4700,-3850,-5300,-4450],
+  myongji: [-4950,-4200,-1900,-850],
+  namgajwa: [-5300,-4950.01,-1700,-700],
+  moraenae: [-5850,-5200,-550,-150],
   eungam: [-5800,-4950,-2900,-1700],
   hongje: [-3450,-2600,-2900,-2050],
   chungjeong: [-1600,-700,-200,700],
@@ -368,4 +371,4 @@ export const STREETS = {
   busanhaebeach: [192780,193400,266750,268000],
 };
 // Those with the colours of their signs
-export const BOARDS = ["eonju","hakdong","sangwangsimni","bomun","seokchon","citizensforest","miayeok","banghwa"];
+export const BOARDS = ["myongji","namgajwa","moraenae","eonju","hakdong","sangwangsimni","bomun","seokchon","citizensforest","miayeok","banghwa"];
