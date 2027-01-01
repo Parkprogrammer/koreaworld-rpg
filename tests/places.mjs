@@ -19,6 +19,95 @@ const dir = new URL('../public/places/', import.meta.url), src = f => readFileSy
 }
 // Unknown effect names are ignored by life.act. A toast and XP can still look successful.
 const { acts } = JSON.parse(src('../data/life.json'));
+{ // Reaching the target on the scale earns fun per attempt. The three-stamp prize pays once.
+  const { plan } = await import('../public/places/seongsu-popups-rice.js');
+  const old = document.createElement, ctx = new Proxy({}, { get: (o, k) => o[k] ?? (() => ({ width: 10, addColorStop() {} })) });
+  document.createElement = () => ({ width: 0, height: 0, getContext: () => ctx });
+  const rewards = [], K = {
+    tr: s => s, cue() {}, say() {}, toast() {},
+    reward(id, xp, effect) { rewards.push([id, xp, effect?.fx]); },
+  };
+  let pour = 1;
+  const A = {
+    hall: { move(x, z) { this.at = { x, z }; } }, say() {}, doing() {},
+    until(ok, timeout) {
+      if (timeout !== 3) game.key.run();
+      return ok(timeout === 20 ? pour : 1);
+    },
+  };
+  const game = plan(THREE, K, A, { low: true, hour: 14 }).test;
+  document.createElement = old;
+  Object.assign(game.st.stamps, { mill: 1, nap: 1 });
+  await game.weigh.run();
+  assert.deepEqual(rewards, []);
+  pour = 3; // 510 g with the handle fully open.
+  await game.weigh.run();
+  await game.weigh.run();
+  assert.equal(game.st.coin, 1);
+  assert.deepEqual(rewards, [['weigh', 0, 'fun'], ['stamps', 45, undefined], ['weigh', 0, 'fun']]);
+}
+{ // Leaving before the prize is opened must not spend the only coin.
+  const { capsuleGame } = await import('../public/places/seongsu-popups-hall.js');
+  const rewards = [], st = { coin: 1 }, K = {
+    times: () => 0, tr: s => s, cue() {}, toast() {}, say() {},
+    reward(id, xp, effect) { rewards.push([id, xp, effect?.fx]); },
+  };
+  function visit() {
+    const A = { hall: { move() {}, offer: (out, q) => out.push(q) }, doing() {}, pause() {} };
+    const m = { yaw: 0, front: () => ({ x: 0, z: 0 }), turn() {}, drop() { this.out = true; }, take() { this.out = false; } };
+    const offer = capsuleGame(K, A, m, st, ['공'], 'capsule');
+    const next = () => { const out = []; offer(out); return out[0].run; };
+    return { A, next };
+  }
+  const first = visit();
+  for (let n = 0; n < 3; n++) await first.next()();
+  first.A.pause = () => { first.A.closed = true; };
+  await first.next()();
+  assert.equal(st.coin, 1);
+  assert.deepEqual(rewards, []);
+  const second = visit();
+  for (let n = 0; n < 3; n++) await second.next()();
+  const take = second.next();
+  await Promise.all([take(), take()]);
+  await take();
+  assert.equal(st.coin, 0);
+  assert.deepEqual(rewards, [['capsule', 25, 'fun']]);
+}
+{ // A valid effect such as the coffee boost can still be wrong for a finished game.
+  const games = {
+    'hongdae-play-busk': ['busk'],
+    'hongdae-play-games': ['claw', 'tag', 'dance', 'dance-try'],
+    'seongsu-popups-scent': ['mix', 'mirror'],
+    'seongsu-shoes': ['pair', 'shine'],
+  };
+  for (const [file, ids] of Object.entries(games)) {
+    const calls = new Map(Array.from(src(file + '.js').matchAll(/\bK\.reward\(\s*['"]([\w-]+)['"]([^;]*)/g),
+      ([, id, args]) => [id, args.match(/\bfx\s*:\s*['"]([\w-]+)/)?.[1]]));
+    for (const id of ids) assert.equal(acts[calls.get(id)]?.[0]?.fun, 15, file + '/' + id);
+  }
+}
+{ // The slide pays for a landing, never for climbing on or getting up early.
+  const { playgroundSlide } = await import('../public/places/hongdae-play.js');
+  const pos = new THREE.Vector3(), rewards = [];
+  const slide = playgroundSlide({
+    g: { st: { pos } }, onFoot: () => true, ground: () => 4, cue() {},
+    hold(at, { onStop }) { return { on: true, stop() { this.on = false; onStop(); } }; },
+    reward(id, xp, effect) { rewards.push([id, xp, effect?.fx]); },
+  }, 4, () => false);
+  slide.prompt.run();
+  slide.tick(2.3);
+  slide.stop();
+  slide.tick(.2);
+  assert.deepEqual(rewards, []);
+  assert.equal(pos.length(), 0);
+  slide.prompt.run();
+  slide.tick(2.3);
+  assert.deepEqual(rewards, []);
+  slide.tick(.2);
+  slide.tick(.2);
+  assert.equal(pos.y, 4);
+  assert.deepEqual(rewards, [['slide', 20, 'fun']]);
+}
 {
   const missing = [];
   for (const file of readdirSync(dir).filter(f => f.endsWith('.js'))) {
@@ -69,6 +158,20 @@ const { acts } = JSON.parse(src('../data/life.json'));
   for (const q of P.test.near) if (q.label !== '앉아 보기') assert.equal(P.hit(q.x, q.z), false, q.label); // a chair is sat on, not walked to
   for (const q of P.people) assert.ok(Math.abs(q.x) < 16 && q.z > 0 && q.z < 45);
   assert.equal(Object.keys(STANDS).length, 6); assert.equal(under(0), 0); assert.equal(under(-Math.PI / 4), 1); assert.equal(under(Math.PI / 4 + 40 * Math.PI), 7); assert.equal(today().spun, 0);
+  // Leaving during the final press cannot mark the card. A new craft still counts on a repeat visit.
+  const press = P.test.near.find(q => q.label === '도장 새기기'), fun = [];
+  K.ask = async () => 0;
+  K.reward = (id, xp, effect) => fun.push([id, xp, activityNeeds(acts, effect.fx, effect).fun]);
+  Object.assign(A, { hall: { move() {} }, doing() {}, say() {}, pause(s) { if (s === 1.2) A.closed = true; } });
+  await press.run();
+  assert.deepEqual(fun, []);
+  assert.equal(P.test.st.got.size, 0);
+  A.closed = false;
+  A.pause = async () => true;
+  await press.run();
+  await press.run();
+  assert.deepEqual(fun, [['stamp', 25, 15], ['stamp', 25, 15]]);
+  assert.equal(P.test.st.got.size, 1);
 }
 { // lamp light on the ground belongs to a place that exists
   const { POOLS } = await import('../public/places/pools.js');

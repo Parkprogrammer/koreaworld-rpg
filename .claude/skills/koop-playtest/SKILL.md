@@ -22,6 +22,10 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 
 재미가 안 오른다는 제보를 받으면 먼저 장소 코드를 찾는다. `public/places/places.js`에서는 `node tests/places.mjs`로 `K.reward`에 넘긴 `fx`가 `public/data/life.json`의 `acts`에 있는지 확인한다. 지갑이나 자리를 바꾼 뒤에도 보상이 나오면 [방문자와 결제](../koop-visit-state/SKILL.md#한국어)를 따른다.
 
+홍대 미끄럼틀에서 재미가 안 올라요. `node tests/places.mjs`로 착지 전에 일어설 때 0, 끝까지 탈 때 재미 15를 확인한다. `public/places/hongdae-play.js`와 버스킹의 `K.reward`를 볼 때는 효과 이름과 실제 수치를 함께 본다. `boost`는 커피 효과라서 재미가 오르지 않는다. 캡슐은 열기 전 퇴장, 재입장 후 두 번 누르기 순서로 동전 한 개와 보상 한 번을 확인한다.
+
+도서관 추리와 박람회 신문 편집은 `node scripts/ci-tests.mjs only library-mystery.mjs fair-press.mjs`로 결말과 발행 때만 재미가 오르는지 본다. 이미 본 결말을 다시 열거나 중간에 닫으면 보상이 없다.
+
 `public/visit/kit.js`를 쓰는 놀이에서는 성공 처리가 한 번만 실행되는 지점에서 `K.fun()`을 호출한다. 일일 경험치 제한은 그 뒤에 확인한다. `K.reward()`는 기록 경신과 추가 보너스에도 쓰므로 각 지급을 따로 센다.
 
 수집은 새 기록과 다시 보기를 나눈다. `node tests/visit-tickets.mjs`에서 궁궐 매표, 검표, 도장 찍기, 수첩 보기를 순서대로 한다. 새 도장이 찍힐 때만 재미가 한 번 오른다. 마지막 도장으로 한 쪽을 다 채워도 같다. 도장을 찍기 전에 캐릭터를 바꾸면 아무것도 남지 않고, 찍은 뒤에 바꾸면 다음 사람에게 수첩이 뜨지 않아야 한다.
@@ -60,6 +64,10 @@ UI를 바꿨으면 [디자인 원칙](../../../design-principle/ui-ux/README.en.
 Run `node scripts/ci-tests.mjs only visit-namsangol.mjs visit-ikseon-pay.mjs` to check the end of a round. A three-kick personal best earns XP alone. Ten kicks and then twelve each earn one fun boost. Try an empty claw, a win and a repeat win. Get up just before the last sip reaches the mouth and check that the exit animation cannot award it.
 
 When fun stays flat, identify the place code first. For `public/places/places.js`, run `node tests/places.mjs` and check the `fx` passed to `K.reward` against `acts` in `public/data/life.json`. Follow [Visits and payments](../koop-visit-state/SKILL.md#english) if a reward follows a change of wallet or seat.
+
+If fun stays flat on the Hongdae slide, run `node tests/places.mjs`. Getting up early earns nothing. Landing earns 15 fun. For `K.reward` in `public/places/hongdae-play.js` and for busking, check the amount as well as the effect name. The coffee effect `boost` adds no fun. Leave before opening a capsule, return and tap twice. Expect one coin spent and one reward.
+
+Run `node scripts/ci-tests.mjs only library-mystery.mjs fair-press.mjs` for the library mystery and fair newspaper. Only solving the mystery or publishing an issue earns fun. Browsing old endings or closing early pays nothing.
 
 For games using `public/visit/kit.js`, call `K.fun()` once at the transition to success, before any daily XP limit. Track `K.reward()` separately because it also pays for personal records and extra bonuses.
 
