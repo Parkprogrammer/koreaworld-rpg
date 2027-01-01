@@ -9,7 +9,7 @@ import { SEOUL_SITES } from '../public/grounds/construction/seoul-range.js';
 import { GATEWAYS, ZONES } from '../public/grounds/construction/seoul-zones.js';
 import * as seoul from '../public/grounds/construction/seoul.js';
 import { scenery } from '../public/lib/park-range.js';
-import { inRing, readSeoulSites } from '../scripts/lib/seoul-sites.mjs';
+import { inRing, readSeoulSites, toRing } from '../scripts/lib/seoul-sites.mjs';
 
 const run = f => execFileSync(process.execPath, [f, '--check'], { encoding: 'utf8' });
 assert.match(run('scripts/clear-building-sites.mjs'), /\] 0 lanes cut, 0 posts of asphalt, 0 houses still stand/);
@@ -55,7 +55,10 @@ for (const s of sites) {
     for (const r of own) if (tall.has(r.kind) === id.includes('far')) assert(Math.hypot(r.x - x, r.z - z) + r.r + m.R < reach, `${m.id} ${r.k} starts in time`);
   }
 }
-// each thing belongs to one zone: the circles of two zones keep apart
-const Z = Object.entries(ZONES);
-for (const [i, [a, p]] of Z.entries()) for (const [b, q] of Z.slice(i + 1)) assert(Math.hypot(p[0] - q[0], p[1] - q[1]) > p[2] + q[2] + 80, `${a} ${b}`);
+// each thing is drawn with the zone it stands in or next to, also where the circles of two zones overlap
+for (const r of rows) {
+  const off = s => (inRing(r.x, r.z, s.ring) ? 0 : toRing(r.x, r.z, s.ring));
+  const zone = seoul.zoneAt(r.x, r.z), least = Math.min(...sites.map(off));
+  assert(zone && off(sites.find(s => s.key === zone)) < least + .1, `${r.k} is drawn with ${zone}`);
+}
 console.log(`[PASS] ${sites.length} redevelopment zones, ${rows.length} things on them`);
