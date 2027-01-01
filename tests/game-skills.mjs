@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { check, exampleFiles, findExamples, suggest, needsGuideCheck } from '../scripts/game-skills.mjs';
+import { check, languageIssues, exampleFiles, findExamples, suggest, needsGuideCheck } from '../scripts/game-skills.mjs';
 
 // Find the checks from the symptom before there is a branch diff.
 const rails = findExamples('난간'.normalize('NFD'));
@@ -75,5 +75,17 @@ assert.deepEqual(exampleFiles('python3 scripts/north/atlas.py'), ['scripts/north
 for (const text of ['python3 scripts/../outside.py', 'python3 -c exit()', 'python3 scripts/*.py', 'python3 /tmp/test.py'])
   assert.deepEqual(exampleFiles(text), []);
 assert.deepEqual(suggest(['docs/unrelated.md']), []);
+// A renamed test may still exist under both names. Catch a stale translation.
+const walkCommand = '`node tests/walking-bike-rail.mjs`', caveCommand = '`node tests/caves-build.mjs`';
+const pair = (ko, en) => ['## 한국어', ko, '## English', en, '## 검사 선택 / Choose checks', '`npm run smoke`'].join('\n');
+assert.deepEqual(languageIssues(pair(walkCommand + ' ' + caveCommand, caveCommand + '\n### Rails\n' + walkCommand)), []);
+assert.deepEqual(languageIssues(pair('검사표 참고', 'See the table.')), []);
+const drift = languageIssues(pair(walkCommand, caveCommand));
+assert.equal(drift.length, 2);
+assert.ok(drift.some(s => s.includes('English') && s.includes('walking-bike-rail.mjs')));
+assert.ok(drift.some(s => s.includes('한국어') && s.includes('caves-build.mjs')));
+assert.match(languageIssues(pair(walkCommand, ''))[0], /English/);
+assert.match(languageIssues('## English\n' + walkCommand)[0], /한국어/);
+assert.deepEqual(suggest(['tests/flight-waste.mjs']), ['koop-webgl-performance']);
 assert.deepEqual(check(), []);
 console.log('Game skill routes, links and commands OK');

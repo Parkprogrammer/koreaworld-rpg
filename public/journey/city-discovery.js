@@ -34,6 +34,7 @@ import { createBusking, buskerOn, evening as bkEvening, songFor, notesBetween, m
 import { createClamDig } from './clam-dig.js';
 import { createBankAccess, bankCell, createFishing, waterKind, FISH, FISH_KEY, FISH_XP, BITE_S as FISH_BITE_S, WATER_NAME, FLOAT_PARTS, FLOAT_COL } from './fish-core.js';
 import { visitLookup } from './visit/nearby.js';
+import { visitor } from '../lib/visitor.js';
 import { createKite, kiteSites, windSitesNear, KITE_R, KITE_PARTS, KITE_COL, HOLD_S as KITE_HOLD_S, DAY_H as KITE_DAY_H, KITE_XP } from './kite-core.js';
 import { createPigeons, PIGEON_XP, FLY_S as PG_FLY_S } from './pigeon-core.js';
 import { createJegi, localPlaySites, JEGI_R, WIN as JEGI_WIN, REC_XP as JEGI_XP, GOAL as JEGI_GOAL, GOAL_XP as JEGI_GOAL_XP } from './jegi-core.js';
@@ -407,6 +408,14 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   });
   // 물수제비(skip-core.js): 물가를 걸을 때(발밑은 땅, 둘레 10 m 안에 물) 작은 칸에 안내와 단추. Shift+K(또는 단추) 한 번에 힘 막대(CSS 로 오르내림),
   // 한 번 더에 돌을 놓음. 결과는 칸에(3초), 자리 최고 기록을 새로 세우면 '+XP' 알림. 돌과 물결은 던지는 동안만 그린다.
+  // These games can overlap. Each one keeps the visitor who started it,
+  // away from the saved scores. A repeat can be fun without being a record.
+  function playerHere() {
+    const present = visitor({ G: () => G });
+    return () => present() && (G.st.mode === 'walk' || G.st.mode === 'run') && !trafficNow()?.riding;
+  }
+  const enjoy = () => G.life?.act?.('fun');
+  let skipping, kicking, playingYut, flyingKite;
   const skip = createSkips(core.saved), skBox = D.createElement('div');
   const thrower = createSkipThrow(G, began => {
     if (skip.windStart === began) skip.cancel();
@@ -453,20 +462,26 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     else thrower.cancel(shore);
     return near;
   }
+  function interruptedThrow() {
+    if (skip.windStart == null || skipping?.()) return false;
+    skip.cancel(); thrower.cancel(); return true;
+  }
   function checkSkip(x, z, now = Date.now(), shore = !!skRay(x, z)) {
+    interruptedThrow();
     return showSkip(shore && thrower.ready(), shore, now);
   }
   function skipNow(x = G?.st?.pos?.x, z = G?.st?.pos?.z, now = Date.now()) {
     const ray = Number.isFinite(x) && skRay(x, z);
-    if (!ray || !thrower.ready()) { showSkip(false, !!ray, now); return null; }
+    if (interruptedThrow() || !ray || !thrower.ready()) { showSkip(false, !!ray, now); return null; }
     let wx = null; try { wx = G?.weather?.mode ?? null; } catch {}
     const place = skPlace(x, z), ev = skip.press(place, now, wx === 'rain' || wx === 'snow' ? 1 : 0);
     if (!ev.wind) {
+      if (ev.n) enjoy();
       skMsg = ev.n ? `<span>🪨 ${ev.n}번 튀었어요!</span>` + (ev.rec && ev.prev ? ' <small>(새 기록)</small>' : '') : '💦 퐁당! <small>막대가 꼭대기일 때 놓아 보세요</small>';
       skMsgT = now + 3000;
       if (ev.rec) { toast?.(`🪨 ${skName(place)} 물수제비 새 기록: ${ev.n}번 +${SKIP_XP} XP`); try { reward?.(SKIP_XP, 0); } catch {} }
       save();
-    } else skMsg = null;
+    } else { skipping = playerHere(); skMsg = null; }
     showSkip(true, true, now);
     thrower.press(ray, ev, now);
     return ev;
@@ -666,6 +681,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   };
   jgBox.addEventListener?.('click', e => { if (e?.target?.closest?.('[data-jegi]') || e?.target?.dataset?.jegi) jegiNow(); });
   function jgEnd(ev, now) {
+    if (ev.n) enjoy();
     const cn = core.cityAt(G?.st?.pos?.x ?? 0, G?.st?.pos?.z ?? 0)?.name || CITY_NAME[ev.city] || ev.city;
     jgMsg = ev.n ? `<b>🪶 ${ev.n}번 찼어요!</b>` + (ev.rec && ev.prev ? ' <small>(새 기록)</small>' : '') : `<b>🪶 헛발질!</b><div><small>제기가 아래 칸에 닿을 때 차 보세요</small></div>`;
     if (ev.n && ev.why !== 'early') jgMsg += `<div><small>제기를 떨어뜨렸어요</small></div>`;
@@ -695,21 +711,22 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const st = G?.st; let rd = null; try { rd = trafficNow()?.riding || null; } catch {}
     const onFoot = !!st && (st.mode === 'walk' || st.mode === 'run') && !rd && toastLevel !== 'off';
     const dt = jgPrev ? (now - jgPrev.t) / 1000 : 0; jgStill = !!jgPrev && dt > 0 && dt < 3 && Math.hypot(x - jgPrev.x, z - jgPrev.z) / dt < 1.2; jgPrev = { x, z, t: now };
-    const ev = jegi.tick(now);
-    if (ev) jgEnd(ev, now);
-    if (!onFoot && jegi.round) jegi.cancel();
     const c = onFoot ? core.cityAt(x, z) : null;
     jgSite = null;
     if (c) { let bd = JEGI_R; for (const t of playSites(c)) { const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; jgSite = t; } } }
-    if (!jgSite && jegi.round) jegi.cancel();
+    if (jegi.round && (!jgSite || !kicking?.() || jgSite.city !== jegi.round.city)) jegi.cancel();
+    const ev = jegi.tick(now);
+    if (ev) jgEnd(ev, now);
     jgDraw(now);
     return ev;
   }
   // 시작하거나 차기
   function jegiNow(now = Date.now()) {
+    if (jegi.round && !kicking?.()) { jegi.cancel(); jgDraw(now); return null; }
     if (jegi.round) { const ev = jegi.kick(now); if (ev?.end) jgEnd(ev, now); jgDraw(now); return ev; }
     if (!jgSite) return null;
     jgMsg = null; jgStill = true;
+    kicking = playerHere();
     const r = jegi.start(jgSite.city, now); jgDraw(now);
     return r;
   }
@@ -772,6 +789,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   }
   function ytEnd(now = Date.now()) {
     const g = ytGame; if (!g) return;
+    enjoy();
     const c = yut.saved.cities[g.city];
     ytMsg = g.winner === 0 ? `<b>🎉 어르신을 이겼어요</b><div><small>${CITY_NAME[g.city] || g.city} ${c?.w || 1}승 ${Math.max(0, (c?.p || 1) - (c?.w || 1))}패</small></div>` : `<b>🥢 어르신이 이겼어요</b><div><small>"한 판 더 하겠나?"</small></div>`;
     ytMsgT = now + 8000;
@@ -779,6 +797,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   function ytAi() {
     ytTimer = 0;
     const g = ytGame; if (!g || g.turn !== 1 || g.winner >= 0) return;
+    if (!playingYut?.()) { ytCancel(); ytBoxDraw(); return; }
     const parts = [];
     for (const e of yut.aiTurn(g)) {
       if (e.type === 'throw') parts.push(e.lost ? `${LABEL[e.n]}(못 씀)` : LABEL[e.n]);
@@ -791,7 +810,8 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const ytAiLater = () => { if (!ytTimer && ytGame?.turn === 1 && ytGame.winner < 0) ytTimer = setTimeout(ytAi, 900); };
   function ytCancel() { if (ytTimer) clearTimeout(ytTimer); ytTimer = 0; ytGame = null; ytLog = []; }
   function yutAct(act, now = Date.now()) {
-    if (act === 'start') { if (!ytOk || ytGame) return null; ytGame = yut.newGame(ytCity.id); ytLog = []; ytMsg = null; save(); ytBoxDraw(now); return ytGame; }
+    if (ytGame && !playingYut?.()) { ytCancel(); ytBoxDraw(now); return null; }
+    if (act === 'start') { if (!ytOk || ytGame) return null; playingYut = playerHere(); ytGame = yut.newGame(ytCity.id); ytLog = []; ytMsg = null; save(); ytBoxDraw(now); return ytGame; }
     const g = ytGame; if (!g) return null;
     if (act === 'quit') { ytCancel(); ytBoxDraw(now); return null; }
     if (act === 'close') { ytCancel(); ytBoxDraw(now); return null; }
@@ -821,7 +841,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     if (c) { let bd = YUT_R; for (const t of playSites(c)) { const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; ytSite = t; } } }
     ytCity = c; ytOk = !!ytSite && tod !== 'night' && wx !== 'rain' && wx !== 'snow';
     // 판을 두고 감: 걷지 않음, 자리(YUT_R m)를 벗어남, 다른 도시
-    if (ytGame && (!onFoot || !c || c.id !== ytGame.city || !ytSite)) ytCancel();
+    if (ytGame && (!playingYut?.() || !onFoot || !c || c.id !== ytGame.city || !ytSite)) ytCancel();
     ytBoxDraw(now);
     return ytOk;
   }
@@ -915,13 +935,21 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   }
   function ktLoop() {
     if (ktRaf) return;
-    const loop = () => { ktRaf = 0; if (!kite.kite) return; const now = Date.now(); ktEvent(kite.step(now), now); if (kite.kite) { ktDraw(now); ktRaf = ktRafF(loop); } };
+    const loop = () => {
+      ktRaf = 0;
+      if (!kite.kite) return;
+      const now = Date.now();
+      if (!flyingKite?.()) { kiteLand('', now); return; }
+      ktEvent(kite.step(now), now);
+      if (kite.kite) { ktDraw(now); ktRaf = ktRafF(loop); }
+    };
     ktRaf = ktRafF(loop);
   }
   function ktEvent(ev, now) {
     if (!ev) return;
     if (ev.type === 'fall') { ktDrop(); ktMsg = `<b>🪁 연이 떨어졌어요</b><div><small>바람이 약할 때 ${KT_KEY.label} 로 줄을 당겨 보세요</small></div>`; ktMsgT = now + 4000; }
     else if (ev.type === 'held') {
+      enjoy();
       const cn = core.cityAt(G?.st?.pos?.x ?? 0, G?.st?.pos?.z ?? 0)?.name || CITY_NAME[ev.kite.city] || ev.kite.city;
       ktMsg = `<b>🪁 ${KITE_HOLD_S}초 버텼어요!</b>`; ktMsgT = now + 3000;
       if (ev.first) { toast?.(`🪁 ${cn} 하늘에 연을 ${KITE_HOLD_S}초 띄웠어요 (연날리기 도시 ${ev.n}곳) +${KITE_XP} XP`); try { reward?.(KITE_XP, 0); } catch {} }
@@ -959,7 +987,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const h = clockNow(now), day = h >= KITE_DAY_H[0] && h < KITE_DAY_H[1], c = onFoot ? core.cityAt(x, z) : null;
     ktSite = c && day && !ktWet() ? windSite(c, x, z, KITE_R) : null;
     if (kite.kite) {
-      if (!onFoot || (ktSite && ktSite.city !== kite.kite.city)) kiteLand('', now);
+      if (!flyingKite?.() || !onFoot || (ktSite && ktSite.city !== kite.kite.city)) kiteLand('', now);
       else if (ktWet()) kiteLand('<b>🌧️ 비가 와서 연을 내렸어요</b>', now);
       else if (!ktSite) kiteLand('<b>🪁 연을 감아 내렸어요</b><div><small>연날리기 하는 곳을 벗어났어요</small></div>', now);
       else { ktEvent(kite.step(now), now); if (kite.kite) { ktDraw(now); ktLoop(); } }
@@ -969,9 +997,11 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   }
   // 띄우거나 줄 당기기
   function kiteNow(now = Date.now()) {
+    if (kite.kite && !flyingKite?.()) { kiteLand('', now); return null; }
     if (kite.kite) { const r = kite.pull(now); ktBoxDraw(now); return r; }
     if (!ktSite) return null;
     ktMsg = null;
+    flyingKite = playerHere();
     const k = kite.launch(ktSite.city, now);
     ktDraw(now); ktLoop(); ktBoxDraw(now);
     return k;
