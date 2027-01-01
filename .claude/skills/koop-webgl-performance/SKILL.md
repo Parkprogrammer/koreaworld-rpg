@@ -9,7 +9,7 @@ description: Measure and reduce KO-OP WebGL frame cost, streaming stalls, upload
 
 ## 한국어
 
-재현 지점을 정한다. 버전, 좌표, 카메라 방향, 이동 경로, 품질, 화면 크기, 기기와 렌더러를 고정한다. 처음 로드한 구간과 다시 지나는 구간은 따로 비교한다.
+최적화 전에 화면이 버벅이는 지점을 정한다. 버전, 좌표, 카메라 방향, 이동 경로, 품질, 화면 크기, 기기와 렌더러를 고정한다. 처음 로드한 구간과 다시 지나는 구간은 따로 비교한다.
 
 1. 아래 표에서 증상에 맞는 검사를 고른다. 빌드를 읽는 검사는 현재 커밋으로 빌드한 뒤 실행한다. `npm run perf:quick`은 정적 예산을 확인한다. 프레임 속도는 브라우저에서 별도로 잰다.
 2. 끊기는 프레임은 CPU 프로필과 GPU 작업을 구분해 본다. `renderer.info.render.calls`와 `triangles`로 장면을 비교한다. 여러 패스를 그리면 같은 프레임의 같은 구간에서 측정한다. 텍스처와 지오메트리 개수만으로 사용 바이트를 단정하지 않는다.
@@ -21,7 +21,7 @@ description: Measure and reduce KO-OP WebGL frame cost, streaming stalls, upload
 
 ## English
 
-Pin the build, coordinates, camera, route, quality, viewport, device and renderer. Compare first visits and warm returns separately.
+Find a reproducible stutter before optimizing. Pin the build, coordinates, camera, route, quality, viewport, device and renderer. Compare first visits and warm returns separately.
 
 1. Pick the relevant check below. Rebuild the current commit before a check that reads the build. `npm run perf:quick` measures static budgets. Measure actual frames in a browser.
 2. Separate CPU traces from GPU work. Compare `renderer.info.render.calls` and `triangles` at the same point in the frame across render passes. Texture and geometry counts alone cannot tell you the bytes held.
@@ -35,8 +35,8 @@ For a timeout in `scripts/boot-smoke.mjs` identify the stage that stopped progre
 | --- | --- |
 | Scope / 영향 범위 | `npm run ci:plan -- origin/main` |
 | Build and compressed size / 빌드와 압축 크기 | `npm run perf:quick` |
-| Startup and controls / 시작과 조작 | `npm run smoke` |
-| Walking contact cost / 보행 충돌 비용 | `node scripts/bench-street-decks.mjs` |
+| Startup, controls and mobile resume / 시작, 키 입력과 모바일 저장 위치 복귀 | `npm run smoke` |
+| Walking contact cost before and after optimization / 보행 충돌 최적화 전후 비교 | `node scripts/bench-street-decks.mjs` |
 | Render budgets / 렌더링 예산 | `npm run perf -- --render-only` |
 | Flight and uploads / 비행과 업로드 | `npm run perf -- --flight-only` |
 | Repeated travel / 반복 이동 | `node tests/memory-growth.mjs` |

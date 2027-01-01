@@ -10,7 +10,7 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 ## 한국어
 
 1. 먼저 플레이어가 겪는 증상을 한 문장으로 쓴다. 장소, 시작 상태, 입력, 기대하는 변화를 기록한다. 예를 들어 강에서 연습 물고기를 한 마리 잡으면 재미가 한 번 올라야 한다.
-2. 경로를 고른다. 장소 등록과 진입은 `node tests/activity-entrances.mjs`, 휴대전화와 상호작용 버튼은 Chromium을 준비하고 `node tests/activity-phone.mjs`로 재현한다. 후자는 강을 가정한 시험 장면이다. 배포 지도에서 낚시터가 보인다는 증거로 쓰지 않는다.
+2. 액티비티 등록과 진입은 `node tests/activity-entrances.mjs`로 확인한다. 모바일에서 상호작용 버튼이 안 뜨면 Chromium을 준비하고 `node tests/activity-phone.mjs`로 재현한다. 후자는 강을 가정한 시험 장면이다. 배포 지도에서 낚시터가 보인다는 증거로 쓰지 않는다.
 3. 입력 직전과 직후 값을 비교한다. 낚시 예제는 `__game.life.state.n.fun`과 저장된 `seoulworld-rpg.life.v1`의 `n.fun`이 함께 80에서 95가 된다. 안내를 다시 열어도 보상이 중복되지 않아야 한다. 취소, 범위 이탈, 최대치 도달도 바뀐 경로에 맞춰 확인한다.
 4. 실제 장면에서는 `npm run dev`로 서버를 띄우고 새 브라우저 문맥을 쓴다. 좌표로 접근해도 마지막 행동은 플레이어 입력으로 한다. 로딩이 사라지고 프레임이 진행됐는지 확인한다. 소품도 배치된 뒤에 관찰한다. 화면 문제라면 입력 전후 같은 카메라로 캡처하고 조작 버튼이 대상을 가리는지 본다.
 5. 메뉴를 닫고 다시 움직인다. PC에서는 키를 뗀 뒤의 프레임, 터치에서는 버튼에서 손을 뗀 뒤의 프레임까지 본다. 같은 저장을 다시 불러와야 하는 기능은 새로 연 세션에서도 값을 확인한다. 기존 사용자의 저장을 바꾸지 않는다.
@@ -29,12 +29,12 @@ UI를 바꿨으면 [디자인 원칙](../../../design-principle/ui-ux/README.en.
 
 환선굴 입구에서는 `public/ui/things-to-do.js`의 실제 이동을 거쳐 발판과 지형이 모두 로드된 뒤 거리와 발 높이를 확인한다. 지형 높이만 대입하면 매표소 발판 아래에 서서 입장 범위 밖으로 밀릴 수 있다.
 
-환선굴은 `public/caves/room.js`에서 터치 조작을 처리한다. 휴대폰 검사에서 입장권 한 장으로 두 번 들어가고 두 번째 방문에 조이스틱과 점프 버튼으로 난간에 올랐다가 내려온다. 발 높이는 탐방로에서 0cm, 난간에서 105cm, 내려온 뒤 0cm다. 관람 보상은 `public/caves/site.js`에서 관람 구간의 90%를 넘어 정상 퇴장할 때 따로 확인한다.
+환선굴은 `public/caves/room.js`에서 터치 조작을 처리한다. `node tests/activity-phone.mjs`에서 입장권 한 장으로 두 번 들어가고 두 번째 방문에 조이스틱과 점프 버튼으로 난간에 올랐다가 내려온다. 발 높이는 탐방로에서 0cm, 난간에서 105cm, 내려온 뒤 0cm다. 관람 보상은 `public/caves/site.js`에서 관람 구간의 90%를 넘어 정상 퇴장할 때 따로 확인한다.
 
 ## English
 
 1. Write one player-visible symptom. Pin the place, initial state, input and expected effect. A practice catch on the river should reward the player once.
-2. For registration and entry use `node tests/activity-entrances.mjs`. For phone actions and interaction buttons use `node tests/activity-phone.mjs` with Chromium installed. Its river is a fixture. Check placement separately in the streamed world.
+2. Check activity registration and entry with `node tests/activity-entrances.mjs`. For missing mobile actions and interaction buttons use `node tests/activity-phone.mjs` with Chromium installed. Its river is a fixture. Check placement separately in the streamed world.
 3. Read the live and saved values on both sides of the input. In the fishing fixture, `__game.life.state.n.fun` and `n.fun` in `seoulworld-rpg.life.v1` both go from 80 to 95. Reopening the prompt must not pay again. Check cancellation, leaving range and the cap where relevant.
 4. Start `npm run dev` in a fresh browser context. Coordinates can shorten the approach. Use player input for the last action. Wait for the loading overlay to clear, a new world frame and the relevant prop placement. For visual bugs, compare the same camera before and after the action, including any HUD obstruction.
 5. Close the menu and move again. Observe a frame after key or touch release. For persistent effects, open another session with the same test save. Keep personal saves untouched.
@@ -53,6 +53,6 @@ Follow [the design rules](../../../design-principle/ui-ux/README.en.md) and `AGE
 
 At Hwanseongul, take the real trip from `public/ui/things-to-do.js`. Check distance and foot height once both the platform and terrain have loaded. Setting feet to terrain height alone can put the walker under the ticket deck and push them out of reach.
 
-Trace cave touch controls in `public/caves/room.js`. The phone test visits Hwanseongul twice on one ticket. On the second visit the stick and jump button take the feet from the trail to 105 cm and back to 0 cm. Check the tour reward separately in `public/caves/site.js` after passing 90% of the open trail and leaving normally.
+Trace cave touch controls in `public/caves/room.js`. `node tests/activity-phone.mjs` visits Hwanseongul twice on one ticket. On the second visit the stick and jump button take the feet from the trail to 105 cm and back to 0 cm. Check the tour reward separately in `public/caves/site.js` after passing 90% of the open trail and leaving normally.
 
 [Routing, sources and updates / 선택, 출처와 갱신](../../../docs/GAME-SKILLS.md)

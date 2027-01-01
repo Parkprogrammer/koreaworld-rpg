@@ -4,6 +4,8 @@
 
 Read this before you change anything, whichever model or tool you are. Repository details (data rules, performance budgets, checks) are in [CLAUDE.md](CLAUDE.md), and the direction of the project is in [docs/VISION.md](docs/VISION.md).
 
+Before editing, use `node scripts/game-skills.mjs --find "cave rails"` with a short symptom or place name. Read the matching example and check its prerequisites.
+
 For asset comparisons, environmental audio, music timing and gameplay video checks, use [KO-OP game media](.claude/skills/korea-game-media/SKILL.md).
 
 For game work, start with the symptom. Use [playtesting](.claude/skills/koop-playtest/SKILL.md) for missing controls or rewards, [collision](.claude/skills/koop-collision/SKILL.md) for walking and landing, or [WebGL performance](.claude/skills/koop-webgl-performance/SKILL.md) for stalls and memory. Run `node scripts/game-skills.mjs --changed` for suggestions. If a repeatable failure reveals a missing step, [update the skill and its check](docs/GAME-SKILLS.md#english) together.
@@ -176,6 +178,8 @@ Who contributed how much is recorded in [CONTRIBUTORS.md](CONTRIBUTORS.md), with
 새 지역 기능은 [가까이 갈 때 연결하고 벗어나면 해제합니다](docs/LOCAL-FEATURES.md#한국어). 멀리서는 가벼운 거리 판정만 하고, 필요한 시점에 해당 지역 코드와 에셋을 불러옵니다. 떠나면 그 지역의 연산을 멈추고 늦게 도착한 자원까지 정리합니다. 브라우저에서 방문 전, 로딩 중 이탈, 반복 방문을 확인합니다.
 
 도로 작업은 [가공 자료](data/ngii/README.md#한국어)와 [3D 자료 및 API](docs/ROAD-SOURCES.md#한국어)에서 시작합니다. 별도 브랜치 `data-hdmap`은 유지합니다.
+
+수정 전에는 `node scripts/game-skills.mjs --find 난간`처럼 짧은 증상이나 장소명으로 검색한다. 찾은 사례에서 재현 조건을 먼저 확인한다.
 
 에셋 비교, 환경음, 음악 동기화, 플레이 영상 검수에는 [게임 미디어 작업 절차](.claude/skills/korea-game-media/SKILL.md)를 사용한다.
 

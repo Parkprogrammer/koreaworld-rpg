@@ -1,7 +1,23 @@
 // Exercise the same paths shown in the quick start. A fix may cross two layers.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { check, exampleFiles, suggest } from '../scripts/game-skills.mjs';
+import { check, exampleFiles, findExamples, suggest, touchesGuide } from '../scripts/game-skills.mjs';
+
+// Find the checks from the symptom before there is a branch diff.
+const rails = findExamples('난간'.normalize('NFD'));
+const firstRail = rails.find(hit => hit.file.endsWith('koop-collision/SKILL.md'));
+assert.ok(firstRail?.example);
+assert.ok(findExamples('동굴 난간').some(hit => hit.file === firstRail.file && hit.text.includes('node tests/caves-build.mjs')));
+assert.equal(firstRail.text, readFileSync(new URL('../' + firstRail.file, import.meta.url), 'utf8').split(/\r?\n/)[firstRail.line - 1].trim());
+assert.ok(findExamples('WEBGL').some(hit => hit.file.includes('koop-webgl-performance')));
+assert.ok(findExamples('sTuTtEr').some(hit => hit.file.includes('koop-webgl-performance')));
+assert.ok(findExamples('모바일').some(hit => hit.text.includes('node tests/activity-phone.mjs')));
+assert.deepEqual(findExamples('  '), []);
+assert.deepEqual(findExamples('.*[never-match]'), []);
+for (const file of ['AGENTS.md', 'CLAUDE.md', 'docs/GAME-SKILLS.md', 'scripts/game-skills.mjs', '.claude/skills/koop-playtest/SKILL.md'])
+  assert.equal(touchesGuide(['src/main.js', file]), true);
+assert.equal(touchesGuide(['src/walking.js', 'docs/unrelated.md']), false);
 
 assert.deepEqual(suggest(['src/walking.js']), ['koop-playtest', 'koop-collision']);
 assert.deepEqual(suggest([fileURLToPath(new URL('../src/walking.js', import.meta.url))]), ['koop-playtest', 'koop-collision']);
