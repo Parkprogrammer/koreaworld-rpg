@@ -35,18 +35,32 @@ export function exampleFiles(command) {
   return /^(?:tests|scripts)\/[\w./-]+\.[cm]?js$/.test(path) ? [path] : [];
 }
 
+function localSource(file) {
+  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return '';
+  const local = realpathSync(file);
+  if (!local.startsWith(root)) return '';
+  return readFileSync(local, 'utf8');
+}
+const usesVisitor = source => /\b(?:from\s*|import\s*\(\s*)['"](?:(?:\.\.\/)+(?:public\/)?|\/)lib\/visitor\.js['"]/.test(source);
+
 // Check the supplied sources only. Never load modules or follow a link outside the checkout.
 // Places often reach the same visitor and collision helpers through the place kit (K).
-function sourceHints(path, hints) {
+function sourceHints(path, hints, helpers) {
   if (!/^(?:public\/.+\.js|tests\/.+\.mjs)$/.test(path)) return;
+  // A shared test procedure can cover many places. Match its name in the guide
+  // without opening the helper, following its imports or running any of it.
+  if (/^tests\/[\w.-]+\.mjs$/.test(path)) {
+    const source = localSource(root + path);
+    if (usesVisitor(source)) hints.add('koop-visit-state');
+    for (const [, file] of source.matchAll(/^[ \t]*import\b[^;'"]*\bfrom\s*['"]\.\/(helpers\/[\w-]+\.mjs)['"]/gm))
+      helpers.add('tests/' + file);
+    return;
+  }
   const place = path.startsWith('public/places/');
   if (!place && hints.has('koop-visit-state')) return;
   const file = root + path;
-  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return;
-  const local = realpathSync(file);
-  if (!local.startsWith(root)) return;
-  const source = readFileSync(local, 'utf8');
-  if (/\b(?:from\s*|import\s*\(\s*)['"](?:(?:\.\.\/)+(?:public\/)?|\/)lib\/visitor\.js['"]/.test(source))
+  const source = localSource(file);
+  if (usesVisitor(source))
     hints.add('koop-visit-state');
   if (!place) return;
   if (/\bK\.(?:ask|pay|reward|hold)\s*\(/.test(source)) {
@@ -64,7 +78,9 @@ export function suggest(files) {
     return path.startsWith(home) ? path.slice(home.length) : path;
   }));
   const hints = new Set();
-  for (const path of paths) sourceHints(path, hints);
+  const helpers = new Set();
+  for (const path of paths) sourceHints(path, hints, helpers);
+  for (const helper of helpers) paths.add(helper);
   return skills.filter(([name, pattern]) => {
     if (hints.has(name)) return true;
     const file = fileOf(name);
@@ -83,6 +99,12 @@ export function findExamples(query) {
   const cache = new Map();
   // A report typed on a phone can omit spaces. Keep exact hits ahead of this fallback.
   const hits = literalExamples(query, cache, 3);
+  // A walking assertion ends with the local coordinates of the segment.
+  if (!hits.length) {
+    const message = query.trim().replace(/^AssertionError \[ERR_ASSERTION\]:\s*/, '');
+    const label = message.replace(/\s+-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/, '');
+    if (label !== query.trim()) hits.push(...literalExamples(label, cache, 3));
+  }
   const joined = query.normalize().replace(/\s/g, '');
   if (!hits.length && /^[가-힣]{4,}$/.test(joined)) {
     hits.push(...literalExamples(joined, cache, 3, true));

@@ -38,6 +38,8 @@ node scripts/game-skills.mjs --check
 
 코드를 열기 전에는 `node scripts/game-skills.mjs --find 난간`처럼 짧은 증상이나 장소명으로 시작해도 된다. 스킬마다 그 문구가 있는 줄을 최대 세 개 보여 준다. 명령이 있는 줄이 먼저 나온다. 한글 네 글자 이상으로 된 문구는 정확히 일치하는 줄이 없을 때 띄어쓰기를 무시하고 다시 찾는다. 그래도 문장 전체가 없으면 서로 다른 단어 두 개 이상이 겹치는 스킬 중 가장 많이 겹치는 곳을 표시한다. 절반 넘는 스킬에 나오는 흔한 단어는 이때 제외한다. 파일과 줄 번호를 열어 실행 조건을 확인한다. 본문에 재현 예를 고치면 다음 검색에 바로 반영된다.
 
+야간 보행 검사에서는 `node scripts/game-skills.mjs --find 'lost paving before 22.366,50.971'`처럼 좌표가 붙은 오류도 검색한다. 정확한 문구가 없으면 앞의 Node 오류 표시와 뒤의 좌표 한 쌍을 떼고 다시 찾는다. `tests/bupyeong-arts-center.mjs`처럼 `./helpers/civic-landmark.mjs`를 직접 불러오는 검사는 충돌 절차로 이어진다. 새 공통 검사도 해당 스킬에 `tests/helpers/` 아래의 파일 경로를 인라인 코드로 적으면 연결된다.
+
 예를 들어 상자를 옮긴 뒤 예전 위치에 설 수 있으면 상호작용과 충돌 두 절차를 쓴다. 같은 상자를 들기 전, 든 동안, 내려놓은 뒤의 원래 자리와 새 자리를 확인한다. 보이지 않는 상자가 여전히 발을 받치면 배치 갱신을 먼저 조사한다.
 
 `public/sights/picnic.js`처럼 방문자 확인 모듈 `public/lib/visitor.js`를 불러오는 파일은 폴더가 달라도 방문자와 결제 절차를 추천한다. 지정한 파일에서 가져오기 구문을 읽고, `public/places/`에서는 호출도 찾는다. 봉은사 마당은 `K.reward`와 `K.pay` 때문에 플레이와 결제를, `K.solid` 때문에 충돌도 함께 확인한다. 부분 체크아웃에 파일이 없으면 문서의 예제와 경로 규칙으로 찾는다.
@@ -59,6 +61,8 @@ A new Codex session in the repository can discover the original guides in `.clau
 Read [the shared instructions](../AGENTS.md) at the repository root, then pick the relevant procedure. Pass paths directly or use `--changed` for the branch and working files. It looks for shared history with `origin/main`, then local `main`. If neither is available it reports only working changes. Pass committed paths explicitly in that case. When the shared instructions, this guide, a `koop-` skill, the helper or `package.json` changes, `--changed` also checks links and command paths. Moving or deleting a file triggers the same check for stale references. It reports broken examples and exits with a failure status. It reads local files and never executes a command from a skill.
 
 Before editing, try a symptom or place name such as `node scripts/game-skills.mjs --find "cave rails"`. This literal search shows up to three matching lines per skill and puts command examples first. For a phrase of four or more Hangul syllables, a miss also triggers a second pass without spaces. If there is still no match, the guides sharing the most words are shown as related examples. That takes two distinct clues, excluding words in more than half of the guides. Open the file at the indicated line and check the prerequisites. Changes to a reproduction example appear in the next search.
+
+For a nightly walking failure try `node scripts/game-skills.mjs --find 'lost paving before 22.366,50.971'`. If there is no exact match, the search retries without the Node assertion prefix and the trailing coordinate pair. A test like `tests/bupyeong-arts-center.mjs` that imports `./helpers/civic-landmark.mjs` directly leads to Collision. To cover a new shared test helper, name its file under `tests/helpers/` in inline code in the relevant skill.
 
 For example, if an old parcel position still supports a walker, use both playtesting and collision. Probe the source and destination before pickup, during carry and after dropping the same parcel. If hidden geometry still supports the feet, check placement invalidation first.
 

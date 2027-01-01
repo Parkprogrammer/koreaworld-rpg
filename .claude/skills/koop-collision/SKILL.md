@@ -27,6 +27,8 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 
 담장을 짚을 수 없다면 `node tests/street-tops.mjs`에서 캐릭터를 멈추고 담장 불러오기, 같은 개수로 교체, 울타리 설치와 해제, 구역 이탈을 비교한다. `public/carjack/street-tops.js`가 쓰는 주변 구역 배열은 재사용된다. 배열 길이가 같아도 안쪽 목록은 달라질 수 있다. 물체 48개부터는 구역 경계 밖에서 두세 걸음 다가갈 때도 확인한다.
 
+보도에서 발이 뜨거나 `lost paving before`가 나오면 `node tests/bexco-exhibition-center-2.mjs`로 벡스코 제2전시장 계단을 왕복한다. `tests/helpers/civic-landmark.mjs`가 출력한 좌표는 구간 끝점이다. `discontinuity approaching`이면 접지와 한 프레임의 높이 차를, `obstructed route to`이면 마지막 수평 오차를 본다. 실패한 프레임에서 실제 발 위치와 `platformAt`의 높이를 비교한다. `src/landmarks/palace-grounds.js`가 `underDeck`으로 표시한 받침은 보도보다 20 cm 미만 높으면 `src/walking.js`의 지붕 판정과 `src/streamer.js`의 발판 판정 양쪽에서 제외한다. 경사로는 `node tests/gwangju-science.mjs`, 전주 국민연금공단 입구는 `node tests/jeonju-nps.mjs`로 확인한다.
+
 매표소에서 밀려나면 `src/arrival.js`의 `settleArrival` 전후에 도착 좌표와 발 높이를 잰다. `src/landmarks/palace-grounds.js`는 모형 좌표의 충돌 외곽을 회전한다. `plat`의 꼭짓점은 이미 월드 축에 맞춘 상대 좌표이므로 두 번 돌리지 않는다. 화암동굴처럼 마당이 높으면 `scripts/regional-landmarks/gangwon/r3-caves.json`의 원본과 `public/data/landmarks-meta.json`을 대조한다. 지형이 갱신된 뒤 입구, 인접 마당과 바깥 땅을 다시 확인한다.
 
 아래에서 해당하는 한 줄부터 실행한다. 모형을 바꿨다면 모형 표면을 수직으로 쏜 광선과 발 높이도 비교한다.
@@ -50,6 +52,8 @@ To reproduce in Yeouido, append `?lat=37.526013&lon=126.922064&touch=0&server=of
 In caves trace the controls in `public/caves/room.js` to `public/caves/walk.js`. At Hwanseongul jump onto each rail. Tap inward for 0.1 s and release, then hold inward to step down. On a bend compare all three foot coordinates with the straight line between posts drawn in `public/caves/trail.js`. Under low arches like the Cheongok entrance, check the headroom above the pipe itself in `public/caves/rock.js`.
 
 For a missing wall grip, use `node tests/street-tops.mjs` to load a wall, replace it at equal count, add and remove pickets, then unload it with the walker still. The collider reuses its outer array in `public/carjack/street-tops.js`. Compare the lists inside it. At 48 boxes also approach from just beyond the tile bounds without leaving the cache radius.
+
+If feet float over paving or a test says `lost paving before`, walk both ways on the stairs at BEXCO Exhibition Center 2 with `node tests/bexco-exhibition-center-2.mjs`. The coordinates from `tests/helpers/civic-landmark.mjs` mark the end of the segment. For `discontinuity approaching`, check ground contact and the rise in one frame. For `obstructed route to`, check the final horizontal miss. Compare the actual feet with `platformAt` on the failing frame. For a support tagged `underDeck` by `src/landmarks/palace-grounds.js` that rises less than 20 cm above the paving, check both exclusions in `src/walking.js` (roof) and `src/streamer.js` (footing). For the ramp try `node tests/gwangju-science.mjs`. For the NPS entrance in Jeonju try `node tests/jeonju-nps.mjs`.
 
 If a visitor gets pushed away from a ticket booth, measure position and foot height before and after `settleArrival` in `src/arrival.js`. The collision outlines in model coordinates are rotated by `src/landmarks/palace-grounds.js`. Vertices in `plat` are already offsets along world axes. Apply the rotation only once. For raised yards like Hwaam compare the source in `scripts/regional-landmarks/gangwon/r3-caves.json` with `public/data/landmarks-meta.json`. Recheck the entrance, neighbouring yard and outside ground after terrain updates.
 
