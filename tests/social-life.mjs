@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { bondStatus, finishFriendWalk, bondGreeting, inviteOnFoot, acknowledgeHello } from '../public/npc/bond-greeting.js';
+import { bondStatus, conversationMood, finishFriendWalk, bondGreeting, inviteOnFoot, acknowledgeHello } from '../public/npc/bond-greeting.js';
 import { citizenMemory } from '../public/npc/citizen-memory.js';
 import { canPauseForChat } from '../public/npc/citizen-ties.js';
 import { bondMenu, bondTurn, canWaitHere } from '../public/npc/social-life.js';
@@ -16,8 +16,8 @@ assert.equal(bondStatus(cooling,noon-1),'new');
 const reload = book => JSON.parse(JSON.stringify(book));
 const actions = (book,c) => bondMenu(book,c)?.choices.map(o => o.action);
 function event(book,c,action) {
-  const {ref,revision,link} = bondMenu(book,c);
-  return {id:c.id,action,ref,revision,from:link?.from,planAt:link?.ref};
+  const {ref,revision,link,resume} = bondMenu(book,c);
+  return {id:c.id,action,ref,revision,resume,from:link?.from,planAt:link?.ref};
 }
 function choose(book,c,action) {
   const input = reload(book);
@@ -77,6 +77,26 @@ for (const patch of [{_crossWalk:true},{xg:1},{sit:true},{st:{}},{_escort:true},
   assert.match(hello.line,/마저/);
   assert.equal(hello.event.wave,false);
   assert.equal(bondMenu(interrupted,next).greeting,hello.line);
+  // He starts work after offering to finish his story. A delayed tap is
+  // not permission to replace the story with a different question.
+  const calm = event(interrupted,next,'listen');
+  for (const actor of [{activity:'commute_transit'}, {activity:'work_focus'}, {mo:-.1}, {sr:1}]) {
+    const held = reload(interrupted);
+    const busy = {...next,...conversationMood(actor)};
+    const later = bondGreeting(held[A.id].bond,busy.at,busy.place,actor);
+    assert.equal(later?.event, undefined, 'do not promise a reply or praise a missed joke');
+    assert.match(bondMenu(held,busy).greeting,/다음에/);
+    assert.equal(bondTurn(held,busy,calm),undefined);
+    assert.equal(bondTurn(held,next,event(held,busy,'listen')),undefined);
+    assert.deepEqual(held,interrupted);
+    const calmAgain = {...next,...conversationMood({activity:'park_leisure',mo:.1})};
+    assert.match(bondGreeting(held[A.id].bond,calmAgain.at,calmAgain.place,{activity:'park_leisure'}).line,/마저/);
+    const heard = choose(held,calmAgain,'listen');
+    assert.equal(heard.bond.need,'cheer');
+    assert.equal(heard.bond.retry,true);
+    assert.equal(choose(held,calmAgain,'cheer').bond.trust,6);
+  }
+  assert.equal(bondTurn(interrupted,{...next,at:noon+7*day},calm),undefined,'an expired offer is not a fresh request');
   const resumed = reload(interrupted);
   const answer = choose(resumed,next,'listen');
   assert.deepEqual([answer.bond.need,answer.bond.retry,answer.affinity],['cheer',true,0]);

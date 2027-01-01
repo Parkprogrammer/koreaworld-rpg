@@ -1,5 +1,5 @@
 import { describe, interest } from './neighbor-voice.js';
-import { bondStatus, seoulDay, sharedOrder, orderStop } from './bond-greeting.js';
+import { bondStatus, conversationMood, seoulDay, sharedOrder, orderStop } from './bond-greeting.js';
 import { greetingWitness, sawGreeting, privateStory, playerMeeting, greetingGain } from './citizen-memory.js';
 import { promiseState } from './citizen-promise.js';
 import { clearForChat, canStop, canPauseForChat, sameLevel, introductionTie, seeGuest } from './citizen-ties.js';
@@ -620,12 +620,11 @@ export function create(X) {
     const hostId = action === 'pass' ? session.view.link?.from : book[n.uuid]?.bond?.receipt?.from;
     const host = hostId && present(hostId);
     const c = {id:n.uuid, age:n.age, support:session?.support, hostHere:!!host && !host.ab, self:life?.n?.uuid, near:true, place:S.curGu, at:Date.now(),
-      outgoing:actor.b5?.[2] || 0, stressed:actor.sr || actor.mo < 0,
-      busy:actor.activity === 'commute_transit' || actor.activity === 'work_focus', raining:effW() === NK[26]};
+      outgoing:actor.b5?.[2] || 0, ...conversationMood(actor), raining:effW() === NK[26]};
     let response;
     if (action !== 'open') {
-      const {ref,revision,link} = session.view;
-      response = rules.bondTurn(book,c,{id:c.id,action,ref,revision,from:link?.from,planAt:link?.ref});
+      const {ref,revision,link,resume} = session.view;
+      response = rules.bondTurn(book,c,{id:c.id,action,ref,revision,resume,from:link?.from,planAt:link?.ref});
       if (response?.pin && host?.npc.uuid === response.pin) {
         const map = globalThis.__game?.map;
         if (map) {

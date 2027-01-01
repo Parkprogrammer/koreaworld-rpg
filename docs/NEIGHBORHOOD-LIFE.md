@@ -59,6 +59,8 @@ Two people may have reasons to return to the same place. Neither owes the other 
 
 `node tests/npc-meal-integration.mjs`에서 6일째에 다툰 친구에게 “누구랑 다퉜어요?”라고 묻는다. 그날 또 만나면 한 사람이 시간을 달라고 하고 두 사람은 각자 갈 길을 간다. 7일째에 사과가 끊기면 저장하고 다시 만나도 서먹하다. 둘 다 사과하면 그날부터 사흘 뒤까지 화해했다고 답한다. 소식을 늦게 들은 사람이 먼저 묻고 나중에 자기 말투를 사과한다. 소식을 전한 친구는 연락하지 못한 일을 사과한다. 다툼 중인 관계에만 어느 쪽이 섭섭했는지 표시하고, 화해하면 표시를 지우고 날짜를 남긴다. 예전 저장에 이 표시가 없으면 구체적인 잘못을 누구에게도 돌리지 않는다. 다른 친구가 있으면 “동네에 친구 있어요?”에는 그 인연을 떠올린다.
 
+직접 말을 걸어 응원을 부탁한 친구에게 농담으로 답한 뒤 창을 닫아 본다. 다음 날부터 일주일이 지나기 전에 다시 만나면, 여유가 있는 친구는 ‘이야기 마저 듣기’에서 그 부탁을 이어 간다. 버튼을 누르는 사이 친구가 일을 시작해도 남은 답변 기회는 그대로다. 새 질문을 고르면 오늘의 대화가 시작된다.
+
 **When a visitor leaves early**
 
 In solo play, two neighbours remember a conversation they finished even if a newcomer walks away to check a phone. An unanswered greeting makes no promise. After three more chats on the way to work, one of the three existing records can still recall a shared break. A second conversation on a break another day can turn recognition into friendship.
@@ -66,6 +68,8 @@ In solo play, two neighbours remember a conversation they finished even if a new
 After a quarrel, the two can discuss work without leaving together. A new job or a shared home cannot settle the dispute. Once both people finish making up, they can walk together again. The tests arrange opportunities to meet and check what happens next. They do not estimate how often those opportunities occur.
 
 Run `node tests/npc-meal-integration.mjs`. Ask “Did you have a fight?” after the argument on day six. When they meet again that day, one asks for time and they go their separate ways. If the apology on day seven is interrupted, the answer survives a reload. After both finish apologizing, each remembers making up that day and for the next three days. The friend who heard last asks the question and later apologizes for speaking sharply. The other apologizes for losing touch. The pair record tracks who was upset only until they make up, when a date replaces that flag. Older saves with no flag use a mutual apology. Run `node tests/regional-neighbors.mjs` to check both speakers in both encounter orders on both days. If another friendship is intact, “Have you made any friends?” brings it up.
+
+Try a joke when a friend needs encouragement, then close the conversation. Meet again on a later day within a week and choose “Hear the rest” when the friend has time. If work starts just as you tap, the earlier request and the remaining chance to answer survive. Asking a new question starts today's conversation instead.
 
 **하루가 바뀌면**
 

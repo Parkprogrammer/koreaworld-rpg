@@ -3254,7 +3254,7 @@ export function createNpcManager(
         const dd = deeds.get(u), dl = dd && now - dd[2] < 2.6e9 &&
           (dd[0] === 'b' && dd[1] === 'sorry' ? apologyGreetings : ui.rc?.d?.[dd[0] === 'h' && !dd[1] ? 'j' : dd[0]]);
         const bond = guest ? ux?.visitBond(u) : saved[u]?.bond;
-        const hello = bond && bondGreeting(bond,now,curGu);
+        const hello = bond && bondGreeting(bond,now,curGu,a);
         const encounter = playerMeeting(a, now);
         if (!hello?.quiet && !encounter.seen) {
           encounter.seen = true;

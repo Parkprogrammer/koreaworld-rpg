@@ -129,6 +129,7 @@ export function bondMenu(book, c) {
     if (!(today && b.teased)) actions.push('tease');
     greeting = link?.other === c.id ? '저도 인사를 보탰다고 전해 주세요.' :
       actions[0] === 'pass' ? '동네에서 제게 건넬 인사가 있다고요?' :
+      !resume && pendingRequest(b,c.at) ? '지금은 좀 정신없어요. 그 얘기는 다음에 해요.' :
       followUp(b,c.at,resume) || (
       status === 'close' ? '친구가 오니까 오늘도 얘기할 맛이 나네요.' :
       done ? '오늘은 제 얘기를 많이 했네요. 다음에는 제가 들어 줄게요.' :
@@ -136,7 +137,7 @@ export function bondMenu(book, c) {
       b.trust >= 2 ? '지난번에 제 마음을 알아주셔서 다시 얘기하고 싶었어요.' :
       '잠깐 같이 이야기할까요?');
   }
-  return {ref:b.at || 0, revision:b.revision || 0, greeting, link,
+  return {ref:b.at || 0, revision:b.revision || 0, greeting, link, resume:!!resume,
     choices:actions.map(action => ({action,label:resume && action === 'listen' ? '이야기 마저 듣기' : labels[action]}))};
 }
 
@@ -165,6 +166,8 @@ export function bondTurn(book, c, event) {
   if (!view || event?.id !== c.id || view.ref !== event.ref || view.revision !== event.revision) return;
   const action = event.action;
   if (!view.choices.some(choice => choice.action === action)) return;
+  // The same listen button can start a new question or continue an old one.
+  if (action === 'listen' && event.resume != null && event.resume !== view.resume) return;
   if (['pass','note','find','keep'].includes(action) &&
       (event.from !== view.link.from || event.planAt !== view.link.ref)) return;
   const old = book[c.id]?.bond || {}, b = advance(old,c.at,action);

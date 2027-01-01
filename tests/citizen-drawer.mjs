@@ -775,8 +775,8 @@ try {
 
   // The optional choices load only on first tap, even with the drawer open.
   const bondButton = action => page.locator(`#ni-st [data-bond="${action}"]`);
-  const tapBond = async action => {
-    const item = bondButton(action);
+  const tapBond = async (action,text) => {
+    const item = text ? bondButton(action).filter({hasText:text}) : bondButton(action);
     await item.scrollIntoViewIfNeeded({timeout:9000});
     const {x,y,width,height,hit} = await item.evaluate(button => {
       const {x,y,width,height} = button.getBoundingClientRect();
@@ -1021,7 +1021,24 @@ try {
   await page.evaluate(() => window.meetFriend(86400000));
   await tapBond('open');
   assert.equal(await page.locator('#ni-st [data-bond]').first().innerText(),'이야기 마저 듣기');
+  const changeActivity = activity => page.evaluate(next => {
+    const { S } = window.bonds;
+    const friend = S.active.find(a => a.npc.uuid === S.sel.uuid);
+    const previous = friend.activity;
+    friend.activity = next;
+    return previous;
+  }, activity);
+  const prior = await changeActivity('work_focus');
+  await tapBond('listen','이야기 마저 듣기');
+  assert.equal(await bondButton('listen').innerText(),'오늘 어땠어요?');
+  assert.equal(await bondButton('quiet').count(),0,'a tap on the old question did not start another');
+  assert.match(await replies.last().innerText(),/그 얘기는 다음에/);
+  await changeActivity(prior);
+  await tapBond('back');
+  await tapBond('open');
+  assert.equal(await bondButton('listen').innerText(),'이야기 마저 듣기');
   await tapBond('listen');
+  assert.equal(await bondButton('quiet').count(),1);
   await page.evaluate(() => window.bonds.changeBody());
   assert.deepEqual((await page.evaluate(() => window.friendState())).friends,[]);
   assert.equal(await bondButton('quiet').count(),0);

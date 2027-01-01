@@ -151,14 +151,25 @@ export function answeredPlan(r,plan,place,at) {
     (r.kind === 'quiet' || r.kind === 'cheer' || r.kind === 'joke');
 }
 
+// The street invitation and the conversation panel read the same activity.
+export function conversationMood(actor) {
+  return {busy:actor.activity === 'commute_transit' || actor.activity === 'work_focus',
+    stressed:!!actor.sr || actor.mo < 0};
+}
+
 // Read only the approaching citizen's saved turn. No scan of neighbours or
 // extra timer. The winning speech bubble acknowledges this exact revision.
-export function bondGreeting(b, now, place) {
+export function bondGreeting(b, now, place, actor) {
   if (!Number.isSafeInteger(b?.at) || b.at > now) return;
   const status = bondStatus(b,now);
   if (status === 'hurt' || status === 'cooling') return {quiet:true};
   if (!pendingVisit(b,now)) return;
-  const resume = !b.walk && !b.walked && !b.plan && followUp(b,now,pendingRequest(b,now));
+  const pending = pendingRequest(b,now);
+  if (pending && actor && !b.walk && !b.walked) {
+    const { busy, stressed } = conversationMood(actor);
+    if (busy || stressed) return;
+  }
+  const resume = !b.walk && !b.walked && !b.plan && followUp(b,now,pending);
   if (resume) return {line:resume,event:{type:'bondGreeting',bond:b,wave:false}};
   const kind = purpose(b);
   let line, wave = false;
