@@ -5,7 +5,7 @@
 // one place needs no label. Trailheads are within reach of the park signs, ski
 // resorts the bases of public/data/ski/, Magic Island its street door (rides/magic-island.js).
 // A new activity adds its row here in the same change, and both texts get their English in public/i18n/en.json.
-// Places are those of the modules that hold the activity (visit/places.js, visit/east/list.js, visit/west/list.js, skywalks/places.js, museums/places.js, caves/places.js, rides/index.js, sights/,
+// Places are those of the modules that hold the activity (visit/places.js, visit/east/list.js, visit/west/list.js, skywalks/places.js, museums/places.js, caves/places.js, stages/list.js, rides/index.js, sights/,
 // interact/rooms/, jobs/, data/ski/); an activity that is open only in a season or at certain hours says so.
 import { arrive, requestActivity } from './activity-arrival.js';
 import { REGIONS } from '../visit/reserve/regions/index.js';
@@ -87,6 +87,7 @@ export const THINGS = [
     ['철길마을, 수문병 교대, 역고드름', '군산 경암동, 공주 공산성, 마이산 탑사', [['군산 경암동', 'gyeongam'], ['공주 공산성', 'gongsan'], ['마이산 탑사', 'tapsa']]],
     ['갯배, 모래시계, 해맞이, 큰 우체통', '속초는 배가 닿으면 타고 내릴 때 요금을 내요. 정동진, 호미곶, 간절곶에도 가 보세요.', [['속초', 38.202971, 128.592309, 'gaetbae'], ['정동진', 'hourglass'], ['포항 호미곶', 36.076628, 129.5689309, 'homigot'], ['울산 간절곶', 'ganjeolgot']]],
     ['족욕, 야영데크, 모닥불', '유성, 수안보, 동래 등 온천의 무료 족욕장(여는 시간), 전국 자연휴양림의 빈 야영데크, 캠핑장의 저녁 모닥불', [['유성온천', 36.355049, 127.345308, 'retreat'], ['수안보온천', 36.845199, 127.989324, 'retreat'], ['동래온천', 35.220055, 129.081626, 'retreat'], ['망상 캠핑장', 37.598536, 129.080673, 'retreat']]],
+    ['남사당놀이, 농악, 탈춤 상설공연', '안성, 용인 한국민속촌, 평택, 양주, 인천 수봉산, 밀양 영남루, 강릉 오죽헌, 임실 필봉마을, 부여. 공연 날짜와 시간에 마당에서 줄타기, 상모돌리기, 탈춤을 보고 장단에 맞춰 추임새를 넣어요. 민속촌은 매일, 다른 곳은 안내판의 날짜에 열려요.', [['안성', 'stage-anseong'], ['용인 한국민속촌', 'stage-yongin'], ['평택', 'stage-pyeongtaek'], ['양주', 'stage-yangju'], ['인천 수봉산', 'stage-incheon'], ['밀양 영남루', 'stage-miryang'], ['강릉 오죽헌', 'stage-gangneung'], ['임실 필봉마을', 'stage-imsil'], ['부여', 'stage-buyeo']]],
     ['울산전시컨벤션센터 UECO 관람','1층 A1~B2의 산업 전시를 보고 승강기로 2층 회의실과 3층 컨벤션홀에 가 보세요.',[['울산전시컨벤션센터 정문',35.556017203,129.13202633]]],
     ['탈놀이, 유등, 단오제, 드론 쇼', '하회마을 탈놀이, 월영교 달빛 배, 진주 남강 유등, 강릉 단오제와 광안리 토요일 공연', [['안동 하회마을', 36.5408645, 128.5243582, 'hahoe'], ['안동 월영교', 36.576147, 128.7630039, 'moonbridge'], ['진주 남강', 35.1883166, 128.083576, 'jinju'], ['강릉', 'danoje'], ['부산 광안리', 'drones']]],
     ['케이블카, 해상 케이블카', '도착해 승차권을 고르면 다음 빈 객실에 타요. 바람이 세면 운행을 쉬어요.', [['통영', 34.8257, 128.42629, 'cable-tongyeong'], ['여수', 34.731, 127.7415, 'cable-yeosu'], ['목포', 34.79982, 126.37005, 'cable-mokpo'], ['사천', 34.93425, 128.0532, 'cable-sacheon'], ['부산 송도', 35.07703, 129.02366, 'cable-songdo'], ['춘천', 37.86484, 127.69136, 'cable-samaksan'], ['제천', 37.00174, 128.16663, 'cable-cheongpung'], ['밀양', 35.58313, 128.98696, 'cable-miryang'], ['해남', 34.49714, 126.62534, 'cable-duryunsan'], ['대둔산', 36.11704, 127.32978, 'cable-daedunsan'], ['설악산', 38.17351, 128.48914, 'cable-seoraksan'], ['팔공산', 35.99125, 128.69487, 'cable-palgongsan'], ['제부도', 37.18437, 126.6501, 'cable-jebudo'], ['삼척', 37.2894, 129.30854, 'cable-samcheok'], ['내장산', 35.48714, 126.90855, 'cable-naejangsan'], ['정선', 37.474, 128.61019, 'cable-gariwangsan'], ['거제', 34.78465, 128.63297, 'cable-geoje'], ['임진각', 37.8919, 126.74027, 'cable-imjingak'], ['원주', 37.36266, 127.83506, 'cable-sogeumsan'], ['명량', 34.57321, 126.30895, 'cable-myeongnyang']]],
@@ -99,6 +100,9 @@ export const THINGS = [
     ['서울어린이대공원 동물 관찰', '오전 10시부터 오후 5시까지 사육장 앞 안내판에서 동물을 살펴보세요. 추운 날에는 일부 동물이 실내에서 쉬어요.', [['꼬마동물마을', 37.549045, 127.081756, 'neungdong-zoo'], ['맹수마을', 37.549032, 127.082680, 'neungdong-zoo'], ['원숭이마을', 37.548987, 127.082134, 'neungdong-zoo'], ['초식동물마을', 37.548197, 127.082176, 'neungdong-zoo'], ['바다동물관', 37.547259, 127.082802, 'neungdong-zoo']]],
     ['수목원 꽃구경, 동물원', '수목원과 국가정원 17곳, 공영 동물원 7곳. 주제원의 꽃과 잎이 지역의 철을 따르고, 온실은 겨울에도 푸르러요. 안내판에서 오늘 여는 시간, 핀 꽃, 동물이 쉬는 때를 읽어요.', [['세종수목원', 36.498272, 127.287851], ['순천만', 34.926606, 127.510133], ['전주동물원', 35.856314, 127.144343]]],
     ['댐과 보, 자전거길 도장', '충주댐, 안동댐, 합천댐 같은 다목적댐과 4대강의 보, 하굿둑. 안내판을 읽고, 장마철 비가 오면 수문이 열리는 모습을 봐요. 자전거길 인증센터에서 도장을 찍어요.', [['충주댐', 'work-chungju'], ['안동댐', 'work-andong'], ['합천댐', 'work-hapcheon']]],
+    ['군함과 거북선', '군산 위봉함에 올라 갑판을 걷고, 여수, 남해, 통영에서 거북선 안을 봐요. 삽교호의 군함 두 척은 밖에서 봐요. 쉬는 날에는 배에 오를 수 없어요.', [['군산 위봉함', 35.98961, 126.71664], ['여수 거북선', 34.73949, 127.73603], ['남해 거북선', 34.9425, 127.87595], ['통영 조선군선', 34.8437, 128.42407], ['삽교호 함상공원', 36.89101, 126.8246]]],
+    ['비행기 야외전시장', '사천 항공우주박물관 마당. 수송기, 폭격기, 전투기 10대를 실제 크기로 둘러보고, 문 여는 날에는 C-54 안에 들어가요. 월요일에는 쉬어요.', [['사천 항공우주박물관', 35.07125, 128.06239]]],
+    ['증기기관차 보기', '의왕 철도박물관, 임진각, 풍기역, 제주 삼무공원. 철길을 떠난 증기기관차를 실제 크기로 보고 안내판에서 만든 해와 크기를 읽어요.', [['의왕 철도박물관', 37.31423, 126.95072], ['임진각', 37.88902, 126.73949], ['풍기역', 36.87373, 128.52408], ['제주 삼무공원', 33.49178, 126.492]]],
     ['폭포, 등대', '철원 직탕폭포, 양양 용소폭포, 주왕산 용추폭포. 비가 오면 물이 불고 한겨울에는 얼어요. 고성, 속초, 울진의 등대는 해가 지면 저마다 다른 박자로 불을 비춰요.', [['철원 직탕폭포', 38.209781, 127.266812, 'fall-jiktang'], ['속초 등대', 38.213625, 128.600136, 'light-sokcho'], ['고성 대진등대', 38.503666, 128.428658, 'light-daejin']]],
     ['사진 찍기', '어디서나, 메뉴의 꾸미기와 함께하기'],
   ]],

@@ -6,9 +6,11 @@ import { RESERVE } from './reserve/sites.js';
 import { SKYWATCH } from '../skywatch/list.js';
 import { WATERWORKS } from '../waterworks/list.js';
 import { GROUNDS } from '../grounds/list.js';
+import { STAGES } from '../stages/list.js';
 import { WATERFALLS } from '../waterfalls/list.js';
 import { MARKETS } from '../markets/list.js';
 import { LIGHTHOUSES } from '../lighthouses/list.js';
+import { EXHIBITS } from '../exhibits/list.js';
 export const xz = (lat, lon) => [(lon - 126.978) * 88237.38, (37.5665 - lat) * 110950];
 const at = (id, lat, lon, r, load) => { const [x, z] = xz(lat, lon); return { id, lat, lon, x, z, r, load }; };
 export const PLACES = [
@@ -34,8 +36,10 @@ export const PLACES = [
   ...EAST.map(p => at(...p)),          // Gyeongsang and Gangwon
   ...RESERVE.map(p => at(...p)),       // reserve training centres
   ...WATERFALLS.map(p => at(...p)),          // running water and ice at the falls of the valleys
+  ...EXHIBITS.map(p => at(...p)),          // ships, aircraft and engines to walk round
   ...LIGHTHOUSES.map(p => at(...p)),          // lighthouses of the headlands
   ...WATERWORKS.map(p => at(...p)),          // dams, weirs and estuary barrages, stamp booths of the cycle routes
+  ...STAGES.map(p => at(...p)),       // yards of regular folk performances outside Seoul
   ...SKYWATCH.map(p => at(...p)),          // observatories that open at night
   ...[['jamsil-baseball', 37.51221, 127.07193], ['daejeon-d-daejeon-hanwha-life-ballpark', 36.3161722, 127.4312268]]
     .map(([id, lat, lon]) => at('ballpark-' + id, lat, lon, 228, () => import('../grounds/kbo/visit.js').then(m => ({ create: K => m.outside(K, id) })))),
