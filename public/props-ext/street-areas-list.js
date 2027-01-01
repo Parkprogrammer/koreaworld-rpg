@@ -58,11 +58,16 @@ export const STREETS = {
   wangsimni: [5050,6000,250,1200],
   sindang: [3095,4100,-455,650],
   changsin: [2795,3900,-1000,-455],
+  naksan: [2500,3100,-2255,-1300],
+  ihwa: [1750,2795,-1300,-900],
+  changsinup: [2795,3300,-1300,-1000],
   chungmuro: [740,2060,335,950],
   yaksu: [2450,3350,900,1750],
   sookdae: [-900,-100,2100,3000],
   gongdeok: [-3000,-2000,2150,3250],
   yeonhui: [-4380,-3600,-650,500],
+  mapodaeheung: [-3995,-3000,1480,2560],
+  yeomni: [-3000,-2400,1250,2150],
   noryangjin: [-3450,-2500,5600,6450],
   yeongdeungpo: [-6700,-5700,4840,5900],
   mullae: [-7750,-6750,5250,6150],
@@ -117,6 +122,22 @@ export const STREETS = {
   godeok: [12800,15900,700,2300],
   macheon: [14300,15800,7150,8500],
   geumho: [3350,4500,1650,2900],
+  eonju: [4950,5850,7600,8450],
+  hakdong: [4255,4995,5300,6145],
+  sangwangsimni: [4105,4950,100,900],
+  bomun: [3500,4195,-2200,-1005],
+  seokchon: [10000,10695,6650,7550],
+  citizensforest: [5000,5950,10300,11100],
+  miayeok: [3850,4650,-7050,-6250],
+  banghwa: [-14950,-14150,-850,-50],
+  hyochang: [-2000,-905,2100,3005],
+  yongmun: [-2000,-955,3005,3750],
+  huam: [-645,345,1250,2100],
+  huamsouth: [-100,345,2100,2800],
+  buam: [-1900,-750,-3560,-2650],
+  seongbuk: [800,2500,-3900,-2850],
+  seongbukro: [1950,2350,-2850,-2255],
+  eunpyeong: [-4000,-2900,-8750,-7750],
   // 비프광장
   busanbiff: [180800,181080,273670,273940],
   // 해운대 구남로
@@ -346,3 +367,5 @@ export const STREETS = {
   // 해운대해변로와 전통시장
   busanhaebeach: [192780,193400,266750,268000],
 };
+// Those with the colours of their signs
+export const BOARDS = ["eonju","hakdong","sangwangsimni","bomun","seokchon","citizensforest","miayeok","banghwa"];
