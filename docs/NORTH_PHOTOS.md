@@ -1857,6 +1857,12 @@ Three OpenStreetMap outlines east of the houses in [Songo-ri](https://www.openst
 The [Songo farm photograph](https://www.news1.kr/photos/8122502) informed the sack seams and stacks, straw hat, clothes and foreground bundles. [Wheat and barley harvesting](https://www.news1.kr/photos/6718940) informed the summer scene. The [regional photographs](https://www.joongang.co.kr/article/25016825) show a blue trailer with unequal wheels and upright sheaves at other farms. The image locations and use of these buildings are unconfirmed. The workers are fictional. Their movements, hours, equipment and the shed finishes are interpretations. No photographs or satellite images ship with the game.
 
 <a id="jongju"></a>
+### 구주성 남문 돌담과 흙길 / Stones and approach at Kuju
+
+- [남쪽에서 본 성문 / South Gate of Kusong Town Castle](https://regimewatch.com/nk/article/south-gate-of-kusong-town-castle-f3527c4c). 겨울 사진에서 밝은 윗돌, 그 아래 갈색과 회색이 섞인 층, 홍예 양옆의 낮은 돌, 왼쪽 나무와 누런 앞마당을 참고했다. 북쪽의 줄눈과 흙길, 두 받침돌의 꽃무늬와 홈은 해석이다.
+- 한국민족문화대백과사전 [구성읍성 남문](https://encykorea.aks.ac.kr/Article/E0071270), [구성 남문](https://encykorea.aks.ac.kr/Article/E0005856). The existing tower keeps its three bays, steps and vault. The south photograph informed the courses and the position of the tree. The reverse face, track and relief on the two bases are interpretations.
+- [OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/way/504448194). The gate retains its existing location, 39.98546 N, 125.25555 E. Copernicus Sentinel-2 L2A visual scenes `S2C_51TXE_20250524_0_L2A` and `S2A_51TXE_20261028_0_L2A` from Earth Search show the surrounding built area, the hill and the fields at 10 m per pixel. They cannot resolve individual blocks. Only original geometry and a generated colour sheet enter the game.
+
 ### 정주청년체육관 / Jongju Youth Gymnasium
 
 [빈 대학교의 정주 사진](https://dnk.univie.ac.at/200413/north-koreas-cities/jeongju/)에는 버드나무 사이로 체육관의 세로 기둥 여섯 개가 지붕선 위로 솟아 있다. [라이너 도어멜스의 정주 조사](https://dnk.univie.ac.at/fileadmin/user_upload/p_koreanologie/North_Korean_Cities/Jeongju/06_Jongju_W14.Korr_01.pdf)와 [지도상의 건물 윤곽](https://www.openstreetmap.org/way/220786862)을 대조했다. 2025년과 2026년의 센티널 2호 영상에서 철길과 물길, 건물 주변의 빈터를 살폈다. 출입구 방향과 높이, 사진에 가려진 벽과 지붕, 계단과 명판은 추정이다.
