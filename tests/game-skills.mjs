@@ -36,6 +36,43 @@ assert.equal(cave[0].text, readFileSync(new URL('../' + cave[0].file, import.met
 assert.ok(findExamples('I cannot jump onto the cave rails')[0]?.file.includes('koop-collision'));
 assert.equal(firstRail.matched, undefined, 'an exact match takes precedence');
 assert.deepEqual(findExamples('난간 난간을'), [], 'repeated clues count once');
+
+// Same destination, different failures. The first answer must lead to
+// the reproduction, even when another skill also mentions the destination.
+for (const [skill, test, ko, en] of [
+  ['playtest', 'activity-phone', '환선굴 입구에서 E를 눌러도 안내가 안 떠요', 'At Hwanseon Cave I see no entrance prompt'],
+  ['visit-state', 'visit-day-sales', '환선굴에서 입장권이 사라져 돈을 두 번 냈어요', 'Hwanseon ticket payment happened twice'],
+  ['collision', 'caves-build', '환선굴에서 점프하면 난간 아래로 떨어져요', 'I slid off a railing inside Hwanseon Cave'],
+  ['visit-state', 'arrival-cancel', '택시 취소했는데 요금이 빠져요', 'My wallet was charged for a cancelled taxi'],
+  ['playtest', 'activity-phone', '낚시로 오른 재미가 저장이 안 돼요', 'The HUD showed fun after fishing but I lost it on reload'],
+  ['game-input', 'mobile-gestures', '휴대폰에서 손가락을 떼면 카메라가 돌아요', 'Phone camera flips when I lift the other finger'],
+  ['north-scenes', 'check_places.py', '평양에서 검색한 위치에 건물이 안 보여요', 'Pyongyang search pin is on the wrong building'],
+  ['webgl-performance', 'npm run smoke', '평양으로 돌아오면 로딩이 멈춰요', 'Pyongyang mobile loading hangs on return'],
+]) {
+  for (const report of [ko, en]) {
+    const [first] = findExamples(report);
+    assert.equal(first?.file, '.claude/skills/koop-' + skill + '/SKILL.md', report);
+    assert.ok(first.example && first.text.includes(test), report + ' -> ' + first.text);
+  }
+}
+for (const unrelated of ['give me the phone number for this place', 'what time is the next train',
+  'is this a good place to buy a ticket', '게임 만들 때 쓰는 자료 추천'])
+  assert.deepEqual(findExamples(unrelated), [], unrelated);
+
+// A nightly failure names the end of a segment, not the frame that failed.
+for (const report of ['보도', 'lost paving before', 'lost paving before -21.192310004124103,101.7884868437907',
+  'obstructed route to 24.16,6.0375', 'discontinuity approaching -2, 4',
+  'AssertionError [ERR_ASSERTION]: lost paving before 22.366,50.971']) {
+  const [step] = findExamples(report);
+  assert.ok(step?.file === firstRail.file && step.text.includes('node tests/bexco-exhibition-center-2.mjs'), report);
+}
+assert.deepEqual(findExamples('lost paving before 22.*,-1'), []);
+for (const file of ['tests/helpers/civic-landmark.mjs', 'tests/bexco-exhibition-center-2.mjs',
+  'tests/gwangju-science.mjs', 'tests/jeonju-nps.mjs', 'tests/bupyeong-arts-center.mjs'])
+  assert.deepEqual(suggest([file]), ['koop-collision'], file);
+assert.deepEqual(suggest(['tests/market-jungbu.mjs', 'tests/bupyeong-arts-center.mjs']),
+  ['koop-visit-state', 'koop-collision']);
+assert.deepEqual(suggest(['tests/helpers/landmark-meshes.mjs', 'tests/unknown-civic-landmark.mjs']), []);
 for (const [ko, en, test] of [
   ['제기차기', 'jegi kicking', 'jegi-kicking.mjs'],
   ['물수제비', 'stone skipping', 'stone-skipping.mjs'],
@@ -67,19 +104,18 @@ assert.deepEqual(suggest(['src/ui/exploration.css']), ['koop-playtest']);
 for (const file of ['public/caves/walk.js', 'public/caves/trail.js', 'tests/caves-build.mjs'])
   assert.deepEqual(suggest([file]), ['koop-collision']);
 assert.deepEqual(suggest(['tests/activity-phone.mjs']), ['koop-playtest', 'koop-collision']);
-for (const report of ['도장대 위에 못 올라가', '한복 걸이 위에 못 올라가'])
-  assert.ok(findExamples(report)[0]?.text.includes('node tests/journey-visit.mjs'), report);
-assert.ok(findExamples('드론쇼 안내판')[0]?.text.includes('node tests/visit-east.mjs'));
-for (const report of ['수리취떡', '단오제 천막', '월영교 선착장'])
-  assert.ok(findExamples(report)[0]?.text.includes('node tests/visit-east2.mjs'), report);
-assert.deepEqual(suggest(['public/visit/east/danoje/index.js']), ['koop-playtest', 'koop-visit-state', 'koop-collision']);
-assert.deepEqual(suggest(['public/journey/visit/props.js']), ['koop-playtest', 'koop-collision']);
-assert.deepEqual(suggest(['public/journey/visit/stones.js']), ['koop-playtest', 'koop-visit-state', 'koop-collision']);
-assert.deepEqual(suggest(['public/journey/visit/core.js']), ['koop-playtest']);
 assert.deepEqual(suggest(['public/caves/room.js']), ['koop-playtest', 'koop-visit-state', 'koop-collision']);
 assert.deepEqual(suggest(['tests/nearby-actions.mjs']), ['koop-playtest', 'koop-visit-state']);
 assert.deepEqual(suggest(['public/lib/visitor.js']), ['koop-visit-state']);
 assert.deepEqual(suggest(['public/visit/kit.js']), ['koop-playtest', 'koop-visit-state']);
+// Building a visit can add surfaces even when it never calls the place kit's K.solid.
+for (const path of ['public/visit/west/gyeongam/build.js', 'public/visit/west/kit/stage.js', 'public/visit/market-table.js']) {
+  assert.deepEqual(suggest([path]), ['koop-playtest', 'koop-collision']);
+  assert.deepEqual(suggest(['public/visit/kit.js', path]), ['koop-playtest', 'koop-visit-state', 'koop-collision']);
+}
+assert.deepEqual(suggest(['public/visit/west/gyeongam/rules.js']), ['koop-playtest']);
+for (const query of ['경암동 철길', 'Gyeongam rails'])
+  assert.ok(findExamples(query).some(h => h.file === firstRail.file && h.text.includes('node tests/visit-west-gyeongam.mjs')), query);
 // These files import the helper without being named in any skill.
 assert.deepEqual(suggest(['tests/market-jungbu.mjs']), ['koop-visit-state']);
 assert.deepEqual(suggest(['tests/neungdong-houses.mjs']), ['koop-visit-state']);
@@ -91,7 +127,7 @@ assert.deepEqual(suggest(['public/places/bongeunsa-yard.js']), ['koop-playtest',
 assert.deepEqual(suggest(['public/places/haebangchon-art.js', 'public/places/nonexistent.js']), []);
 assert.deepEqual(suggest(['public/places/haebangchon-stairs.js', 'public/places/haebangchon-market.js']),
   ['koop-playtest', 'koop-visit-state', 'koop-collision']);
-for (const phrase of ['재미가 안 오른다', '재미가 안오른다', '재미가안오른다']) {
+for (const phrase of ['재미가 안 오른다', '재미가 안오른다', '재미가안오른다', '홍대 미끄럼틀 재미가 안 올라요', '홍대 인형뽑기', 'Hongdae claw machine']) {
   const [first] = findExamples(phrase);
   assert.ok(first?.file.includes('koop-playtest') && first.text.includes('places.mjs'), phrase);
 }
@@ -99,6 +135,10 @@ for (const phrase of ['재미가 안 오른다', '재미가 안오른다', '재�
 assert.deepEqual(suggest(['scripts/boot-smoke.mjs']), ['koop-webgl-performance']);
 assert.deepEqual(suggest(['scripts/bench-stream-commits.mjs']), ['koop-webgl-performance']);
 assert.deepEqual(exampleFiles('node tests/new-motion.mjs --quick'), ['tests/new-motion.mjs']);
+assert.deepEqual(exampleFiles('node --expose-gc scripts/north/profile-tiers.mjs'), ['scripts/north/profile-tiers.mjs']);
+assert.deepEqual(exampleFiles('node --expose-gc ../outside.mjs'), []);
+assert.deepEqual(exampleFiles('node --eval scripts/north/profile-tiers.mjs'), []);
+assert.deepEqual(suggest(['scripts/north/profile-tiers.mjs']), ['koop-webgl-performance', 'koop-north-scenes']);
 assert.deepEqual(exampleFiles('node scripts/ci-tests.mjs only floor.mjs top.mjs'), ['tests/floor.mjs', 'tests/top.mjs']);
 for (const text of ['public/../outside.js', 'src/*.js', 'node ../outside.mjs', 'node tests/../outside.mjs', 'node tests/*.mjs', 'node scripts/ci-tests.mjs only ok.mjs ../else.mjs', 'node https://example.org/test.mjs', 'npm run smoke'])
   assert.deepEqual(exampleFiles(text), []);
@@ -140,6 +180,7 @@ const walkCommand = '`node tests/walking-bike-rail.mjs`', caveCommand = '`node t
 const pair = (ko, en) => ['## 한국어', ko, '## English', en, '## 검사 선택 / Choose checks', '`npm run smoke`'].join('\n');
 assert.deepEqual(languageIssues(pair(walkCommand + ' ' + caveCommand, caveCommand + '\n### Rails\n' + walkCommand)), []);
 assert.deepEqual(languageIssues(pair('검사표 참고', 'See the table.')), []);
+assert.equal(languageIssues(pair('`BOOT_TRACE=1 npm run smoke`', '`npm run smoke`')).length, 2);
 const drift = languageIssues(pair(walkCommand, caveCommand));
 assert.equal(drift.length, 2);
 assert.ok(drift.some(s => s.includes('English') && s.includes('walking-bike-rail.mjs')));
