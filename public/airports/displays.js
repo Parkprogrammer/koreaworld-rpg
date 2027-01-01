@@ -1,4 +1,6 @@
 import {scanSeconds} from './checkpoint.js';
+import {seatByLabel} from './seat-allocation.js';
+import {seatLocation} from './seat-guidance.js';
 import {monitors,cabinLength} from './cabin.js';
 import {sill,jetX,elbow} from './boarding.js';
 import {closes,period,schedule,boardRow,timetableVersion} from './service.js';
@@ -112,9 +114,11 @@ export function gateDisplays(T,root,stand,pt,field) {
     if(pass){
       ctx.fillStyle='#19354c';ctx.fillRect(410,16,338,143);
       const held=valid||waiting;
-      label(held?pass.number+'  '+pass.to:seat,426,53,37,held?'white':amber,304);
+      const place=held&&seatByLabel(pass.label);
+      label(held?pass.number+'  '+pass.to:seat,426,place?42:53,37,held?'white':amber,304);
       label(held?pass.label+(checked?'   ✓ '+tr('수하물 접수'):''):run.number+'  '+run.dest.code,
-        426,122,36,held?green:'white',304);
+        426,place?88:122,36,held?green:'white',304);
+      if(place)label(seatLocation(place,tr),426,132,29,'white',304);
     }
     if(!hub){ctx.fillStyle=green;ctx.fillRect(16,174,749*(screened?1:step/10),10);}
     const no=String(run.gate||1).padStart(2,'0'), name=a=>english?a.en:a.name.replace('국제','').replace('공항','');

@@ -76,6 +76,22 @@ try {
   assert.ok(read(0).includes('수속 만료') && read(1).includes('수속 만료'));
   assert.ok(!read(0).includes('수하물 접수'));
 
+  // A later pass keeps its seat and baggage receipt while the gate shows the active flight.
+  const gateLaterTicket={...nextPass,label:'18D',tag:'KO987654'};
+  read=paint(run,{pass:gateLaterTicket});
+  assert.ok(read(0).includes(gateLaterTicket.number) && read(0).includes(gateLaterTicket.to));
+  assert.ok(read(0).includes('18D') && read(0).includes('기체 오른쪽 / 통로'));
+  assert.ok(read(0).includes('수하물 접수') && !read(0).includes(gateLaterTicket.tag));
+  assert.ok(read(1).includes(run.number) && read(1).includes('탑승 준비 중'));
+  assert.ok(!read(1).includes('18D') && !read(0).includes('수속 만료'));
+  read=paint(closed,{pass:gateLaterTicket});
+  assert.ok(read(1).includes('18D') && read(0).includes('기체 오른쪽 / 통로'));
+  read=paint(closed,{pass:nextPass});
+  assert.ok(read(0).includes('기체 왼쪽 / 창가') && !read(0).includes('수하물 접수'));
+  read=paint(closed,{pass:{...gateLaterTicket,to:'XXX'}});
+  assert.ok(read(0).includes('수속 만료') && !read(0).includes('18D'));
+  assert.ok(!read(0).includes('기체 오른쪽') && !read(0).includes('수하물 접수'));
+
   // When boarding closes before departure, the lounge shows the next
   // departure. Those already on the bridge still see their own flight.
   const closed = flight(closes);

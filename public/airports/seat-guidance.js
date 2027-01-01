@@ -7,11 +7,14 @@ export function seatDirection(seat,z,near,occupied){
   return z<seat.z?'기체 뒤쪽':'기체 앞쪽';
 }
 
+export function seatLocation(seat,tr){
+  const kind=seat.letter==='A'||seat.letter==='F'?'창가':
+    seat.letter==='C'||seat.letter==='D'?'통로':'가운데';
+  return tr(seat.side>0?'기체 왼쪽':'기체 오른쪽')+' / '+tr(kind);
+}
+
 export function seatHint(seat,direction,tr){
   if(!direction)return '';
   if(direction==='사용 중 / 빈자리 선택')return seat.label+' / '+tr(direction);
-  // First class has just the windows; business has no B or E.
-  const kind=seat.letter==='A'||seat.letter==='F'?'창가':
-    seat.letter==='C'||seat.letter==='D'?'통로':'가운데';
-  return seat.label+' / '+tr(direction)+' / '+tr(seat.side>0?'기체 왼쪽':'기체 오른쪽')+' / '+tr(kind);
+  return seat.label+' / '+tr(direction)+' / '+seatLocation(seat,tr);
 }
