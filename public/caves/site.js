@@ -61,7 +61,9 @@ export function createSite({ THREE, scene }, cave) {
     return () => {
       look();
       const { pos, activityTrip } = K.G().st;
-      return !dead && !room && date === day.n && trip === activityTrip && state === 'open' &&
+      // A request accepted before last entry may finish loading until closing.
+      return !dead && !room && date === day.n && trip === activityTrip &&
+        (state === 'open' || (entering && state === 'late')) &&
         hypot(at.x - pos.x, at.z - pos.z) <= REACH;
     };
   }
@@ -83,7 +85,7 @@ export function createSite({ THREE, scene }, cave) {
       const { enterCave } = await import('./room.js');
       if (!ready()) return;
       const g = K.G(), low = !!g.mobile?.lowSpecActive || g.env?.quality === 'low';
-      room = await enterCave({ K, cave, low, asleep: asleep(cave, day), onStep, near: inside, onLeave });
+      room = await enterCave({ K, cave, low, ready, asleep: asleep(cave, day), onStep, near: inside, onLeave });
       if (dead) room?.leave(true);
       if (!room || room.over) { room = null; return; }
       warned = false;

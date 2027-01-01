@@ -15,8 +15,8 @@ import { createWalker, placeEye, walk } from './walk.js';
 const { hypot, min, PI } = Math;
 const EXPOSURE = 1, DISTANCE = 3.4;
 
-/** ctx: { K, museum, at (the door outside), low, onStep(room, dt), near(room, out), onLeave(room, back) } -> the room, or null when the visitor has gone elsewhere */
-export async function enterMuseum({ K, museum, at, low, onStep, near, onLeave }) {
+/** ctx: { K, museum, at (the door outside), low, ready?, onStep(room, dt), near(room, out), onLeave(room, back) } -> the room, or null when the visitor has gone elsewhere */
+export async function enterMuseum({ K, museum, at, low, ready, onStep, near, onLeave }) {
   const { THREE: T, L } = K, g = K.G(), s = g.st, renderer = g.renderer, camera = g.camera, valid = visitor(K), from = { x: s.pos.x, y: s.pos.y, z: s.pos.z }, fade = document.createElement('div');
   fade.style.cssText = 'position:fixed;inset:0;background:#0a0b0c;opacity:0;pointer-events:none;z-index:60;transition:opacity .3s';
   document.body.append(fade);
@@ -27,6 +27,7 @@ export async function enterMuseum({ K, museum, at, low, onStep, near, onLeave })
   let P, made, layout;
   try {
     [layout] = await Promise.all([museum.interior?.(), rest(320)]);
+    if (ready && !ready()) { fade.remove(); return null; }
     P = layout ? layout.plan(museum) : planMuseum(museum);
     if (P.entry) c.z = P.entry.z;
     const job = (layout?.fit || fitOut)(P, createSink);
@@ -40,7 +41,7 @@ export async function enterMuseum({ K, museum, at, low, onStep, near, onLeave })
   scene.background = new T.Color(0x060606);
   root.position.set(zero.x, zero.y, zero.z); root.add(solid, glass, labels.mesh); scene.add(root, sky, lamp, lamp.target); root.updateMatrixWorld(true);
   const built = await roomShaders(renderer, scene, camera, { guests: [g.getPerson?.()], quit: () => !arrived(), name: L(museum.ko) }).catch(e => (console.warn('[museums] shaders', e), true));
-  if (!built || !arrived()) { fade.remove(); solid.geometry.dispose(); glass.geometry.dispose(); labels.dispose(); M.dispose(); return null; }
+  if (!built || !arrived() || (ready && !ready())) { fade.remove(); solid.geometry.dispose(); glass.geometry.dispose(); labels.dispose(); M.dispose(); return null; }
   const kept = { camPitch: s.camPitch, camDist: s.camDist, near: camera.near };
   let crew = null, npc = null, over = false, px = 0, pz = 0;
 

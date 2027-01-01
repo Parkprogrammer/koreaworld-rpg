@@ -30,8 +30,8 @@ export function planOf(R, k, O) {
   return { O: { ...O }, act: null, built: { ext, walls, solid: [], spots: [{ id: 'door', x: dx, z: dz }] } };
 }
 
-/** ctx: { K, cave, low, asleep, onStep(c, dt), near(c, out), onLeave(c, back) } -> the room, or null when the visitor has gone elsewhere */
-export async function enterCave({ K, cave, low, asleep, onStep, near, onLeave }) {
+/** ctx: { K, cave, low, asleep, ready?, onStep(c, dt), near(c, out), onLeave(c, back) } -> the room, or null when the visitor has gone elsewhere */
+export async function enterCave({ K, cave, low, asleep, ready, onStep, near, onLeave }) {
   const { THREE: T, L } = K, g = K.G(), s = g.st, renderer = g.renderer, camera = g.camera, valid = visitor(K);
   const from = { x: s.pos.x, y: s.pos.y, z: s.pos.z }, fade = document.createElement('div');
   fade.style.cssText = 'position:fixed;inset:0;background:#050607;opacity:0;pointer-events:none;z-index:60;transition:opacity .3s';
@@ -45,6 +45,7 @@ export async function enterCave({ K, cave, low, asleep, onStep, near, onLeave })
   const abandon = () => { pieces.dispose(); material.dispose(); fade.remove(); return null; };
   try {
     await rest(320);
+    if (ready && !ready()) return abandon();
     while (arrived() && !pieces.step(c.s, 12)) await rest(0);
   } catch (e) { abandon(); throw e; }
   if (!arrived()) return abandon();
@@ -55,7 +56,7 @@ export async function enterCave({ K, cave, low, asleep, onStep, near, onLeave })
   const flight = cave.bats && createFlight(T, R, material);
   if (flight) root.add(flight.mesh);
   const built = await roomShaders(renderer, scene, camera, { guests: [g.getPerson?.()], quit: () => !arrived(), name: L(cave.ko) }).catch(e => (console.warn('[caves] shaders', e), true));
-  if (!built || !arrived()) { flight?.dispose(); return abandon(); }
+  if (!built || !arrived() || (ready && !ready())) { flight?.dispose(); return abandon(); }
   const sound = createCaveSound(R, low);
   material.uniforms.uHead.value = cave.dark ? HEAD.dark : HEAD.lit;
   const kept = { camPitch: s.camPitch, camDist: s.camDist, near: camera.near };

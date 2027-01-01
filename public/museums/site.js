@@ -28,7 +28,9 @@ export function createSite({ THREE, scene }, museum) {
       if (dead || !same() || !K.onFoot()) return false;
       look();
       const { pos, activityTrip } = K.G().st;
-      return state === 'open' && date === day.n && trip === activityTrip && hypot(at.x - pos.x, at.z - pos.z) <= REACH;
+      // Keep the admission granted before last entry, but never past closing.
+      return (state === 'open' || (entering && state === 'late')) &&
+        date === day.n && trip === activityTrip && hypot(at.x - pos.x, at.z - pos.z) <= REACH;
     };
   }
   async function enter(here = atGate()) {
@@ -39,7 +41,7 @@ export function createSite({ THREE, scene }, museum) {
       const { enterMuseum } = await import('./room.js');
       if (!here()) return;
       const g = K.G(), low = !!g.mobile?.lowSpecActive || g.env?.quality === 'low';
-      room = await enterMuseum({ K, museum, at, low, onStep, near: inside, onLeave });
+      room = await enterMuseum({ K, museum, at, low, ready: here, onStep, near: inside, onLeave });
       if (dead) room?.leave(true);
       if (!room || room.over) { room = null; return; }
       warned = false;
