@@ -172,6 +172,41 @@ try {
   assert.deepEqual(calls, ['domestic', 'international']);
   assert.equal(events.filter(e => e.startsWith('fill:')).length, airports.length);
   visit(null);
+  // A bus service can be replaced in the same update as the airport.
+  // It must not receive the previous airport's fares, even for one tick.
+  const game = globalThis.__game, fetch = globalThis.fetch, requests = [];
+  try {
+    const from = { air: null };
+    globalThis.__game = { traffic: { busService: from } };
+    globalThis.fetch = async url => {
+      if (!String(url).includes('/airport-bus/')) return fetch(url);
+      const file = new URL(url).pathname.split('/').pop();
+      requests.push(file);
+      return { ok: true, json: () => JSON.parse(readFileSync(url)) };
+    };
+    visit('PUS');
+    await until(() => from.air?.code === 'PUS');
+    assert.equal(from.air.fare('김해국제공항', '동대구'), 11600);
+    const updates = [];
+    let air = null;
+    globalThis.__game.traffic.busService = {
+      get air() { return air; },
+      set air(value) { air = value; updates.push(value?.code); },
+    };
+    visit('TAE');
+    assert.equal(from.air, null);
+    assert.deepEqual(updates, []);
+    await until(() => air?.code === 'TAE');
+    assert.equal(air.fare('대구공항', '구미'), 8000);
+    visit(null);
+    assert.equal(air, null);
+    assert.deepEqual(updates, ['TAE', undefined]);
+    assert.deepEqual(requests, ['index.json', 'PUS.json', 'TAE.json']);
+  } finally {
+    globalThis.fetch = fetch;
+    if (game === undefined) delete globalThis.__game;
+    else globalThis.__game = game;
+  }
 } finally {
   hooks.deregister();
   delete globalThis.airportFixture;

@@ -88,6 +88,21 @@ import { encodeTerrainTile, decodeTerrainTile } from '../src/chunk-format.js';
 
 const { heroLandmarks } = JSON.parse(readFileSync('public/data/world-static.json'));
 const searchRows = airportRows();
+// A short airport name still selects the original entrance, not a runway
+// or the other passenger building across the road at Gimhae.
+for (const [code, label, query] of [
+  ['CJJ', '', '청주공항여객청사'],
+  ['PUS', 'DOM', '김해공항국내선여객청사'],
+  ['PUS', 'PUS', '김해공항국제선여객청사'],
+  ['PUS', 'DOM', '김해국제공항국내선여객청사'],
+  ['PUS', 'PUS', '김해국제공항국제선여객청사'],
+]) {
+  const terminal = airports.find(a => a.code === code).terminals.find(t => !label || t.label === label);
+  const hits = searchRows.filter(row => row.key.includes(query));
+  assert.equal(hits.length, 1, query);
+  assert.deepEqual(hits[0].slice(3,5), terminal.entry, query);
+  assert.equal(hits[0][6][0], terminal.ry, query);
+}
 assert.deepEqual(airports.map(a=>a.code).sort(), 'CJJ CJU GMP HIN ICN KPO KUV KWJ MWX PUS RSU TAE USN WJU YNY'.split(' '));
 assert.equal(airports.flatMap(a=>a.strips).length,25);
 assert.equal(airports.flatMap(a=>a.terminals).length,18);
@@ -598,6 +613,18 @@ assert.equal(outsidePavement({w:6,flags:64},path),undefined,'keep tunnel');
 const buildings=[{pts:[...point(r,288),...point(r,295),...point(r,290,8)]}],veto=[];
 clearBuildings(buildings,veto);
 assert.deepEqual(veto,[0]);
+// Compare both edge policies to the full signed-distance calculation.
+// Test both shoulders and both ends, including overlapping taxiways.
+for (const a of airports) for (const s of a.area) {
+  for (const margin of [7.999,8,8.001,17.999,18,18.001]) {
+    for (const [x,z] of [point(s,-margin),point(s,s.length+margin),
+      point(s,s.length/2,s.width/2+margin),point(s,s.length/2,-s.width/2-margin)]) {
+      const d=distance(a.area,x,z);
+      assert.equal(pavementLevel(x,z),d<=8 ? a.y : undefined,a.code+' shoulder height');
+      assert.equal(!!airTree(x,z),d<18,a.code+' tree boundary');
+    }
+  }
+}
 assert.equal(grade('unchanged',0,0),'unchanged');
 assert.equal(airTree(0,0),undefined);
 console.log('[PASS] 15 airports, 14 gate halls and passenger journeys, 4 big terminals, 25 runways, 50 departures,',tiles.size,'terrain tiles');

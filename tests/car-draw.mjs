@@ -13,6 +13,7 @@ import { createCarDraw, kindNumbers, outline, pullCars } from '../public/app-ext
   assert.match(sh.vertexShader, /uniform float uVSnow;/); assert.match(sh.vertexShader, /float uCab\[6\];/);
   assert.match(sh.vertexShader, /uA\[4\]=carKind\[1\]\.x;/); assert.match(sh.vertexShader, /uW=carKind\[1\]\.yzw;/); assert.match(sh.vertexShader, /uZ=carKind\[2\]\.x;/);
   assert.match(sh.vertexShader, /uCab\[5\]=carKind\[6\]\.y;/); assert.match(sh.vertexShader, /aSig=texelFetch\(tCars.*\.w;/);
+  assert.ok(sh.vertexShader.includes('vCarKind=instanceMatrix[3].w;\ninstanceMatrix[3].w=1.;'));
   assert.match(sh.fragmentShader, /uniform vec2 uBusRows;/); assert.match(sh.fragmentShader, /uLens\[1\]=carKind\[4\];/);
   const n = kindNumbers({ uA: { value: [1, 2, 3, 4, 5] }, uW: { value: [6, 7, 8] }, uZ: { value: 9 }, uLens: { value: [10, 11, 12, 13, 14, 15, 16, 17] }, uCab: { value: [18, 19, 20, 21, 22, 23] } });
   assert.deepEqual([...n], [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 0, 0, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 0]);
@@ -44,7 +45,7 @@ const car = (kind, corners, cap, key = 'car') => {
   for (let i = 0; i < cap; i++) { m.setMatrixAt(i, new THREE.Matrix4().setPosition(corners, i, 0)); m.setColorAt(i, new THREE.Color(.5, i, 0)); }
   return m;
 };
-const a = car('sedan', 3, 2), b = car('suv', 6, 3), mixer = car('mixer', 12, 1), bus = car('blueBus', 9, 2, 'bus');
+const a = car('sedan', 3, 128), b = car('suv', 6, 3), mixer = car('mixer', 12, 1), bus = car('blueBus', 9, 2, 'bus');
 let linked = true;
 const program = { program: {}, isReady: () => true }, has = { on: true };
 const renderer = { properties: { get: () => ({ currentProgram: program }) }, extensions: { has: () => has.on }, compile() {}, domElement: {}, getContext: () => ({ getProgramParameter: () => linked, isContextLost: () => false }) };
@@ -76,8 +77,11 @@ assert.equal(a.layers.test(camera.layers), false); assert.equal(bus.layers.test(
 mesh.onBeforeRender();
 assert.equal(mesh._multiDrawCount, 3);
 assert.deepEqual([...mesh._multiDrawStarts].slice(0, 3), [0, 24, 24], 'byte offsets, each shape followed by its three outlines'); assert.deepEqual([...mesh._multiDrawCounts].slice(0, 3), [3, 6, 6]);
-const row = i => [...data.subarray(i * 32, i * 32 + 32)];
-assert.deepEqual(row(2).slice(12), [6, 1, 0, 1, .5, 1, 0, 32.5, 7, 7, 7, 7, 0, 0, 0, 1, 1, 0, 0, 0], 'place, colour, signal, lamp light, no street sides, kind');
+const row = i => [...data.subarray(i * 28, i * 28 + 28)];
+assert.equal(cars.page.rows.image.width, 64 * 7);
+assert.equal(row(0)[15], 0);
+assert.equal(a.instanceMatrix.array[15], 1, 'source matrix stays affine');
+assert.deepEqual(row(2).slice(12), [6, 1, 0, 1, .5, 1, 0, 32.5, 7, 7, 7, 7, 0, 0, 0, 1], 'place, kind, colour, signal, lamp light, no street sides');
 assert.equal(cars.page.table.image.data[28 + 8], 6, 'the number of the second kind');
 assert.deepEqual([...mesh.geometry.index.array], [...Array(4).fill([0, 1, 2]).flat(), ...Array(4).fill([3, 4, 5, 6, 7, 8]).flat()]);
 assert.deepEqual([...mesh.geometry.attributes.normal.array.slice(0, 4)], [0, 32767, 0, 0]);
@@ -91,6 +95,17 @@ assert.deepEqual([...mesh.geometry.attributes.normal.array.slice(0, 4)], [0, 327
   eye.position.set(0, 0, 5000); eye.updateMatrixWorld();
   cars.tiny = false; mesh.onBeforeRender(view, scene, eye); assert.deepEqual([...mesh._multiDrawStarts].slice(0, 3), [0, 24, 24]); cars.tiny = true;
   eye.position.z = 20; eye.updateMatrixWorld(); mesh.onBeforeRender(view, scene, eye); assert.deepEqual([...mesh._multiDrawStarts].slice(0, 3), [0, 24, 24]);
+}
+// Repack across row boundaries without consuming any pending ranges.
+for (const n of [63, 64, 65, 128, 130, 3]) {
+  a.count = n - 2;
+  mesh.onBeforeRender();
+  const expected = [];
+  for (let i = 0; i < n; i += 64) expected.push({ start: i * 28, count: Math.min(n - i, 64) * 28 });
+  assert.deepEqual(cars.page.rows.updateRanges, expected);
+  assert.equal(row(n - 3)[15], 0);
+  assert.equal(row(n - 1)[15], 1);
+  assert.equal(row(n - 1)[19], 32.5, 'the last SUV is included');
 }
 // Copied once for each change, however many cameras look.
 const v = cars.page.rows.version; mesh.onBeforeRender(); assert.equal(cars.page.rows.version, v);

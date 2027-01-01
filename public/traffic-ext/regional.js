@@ -737,8 +737,8 @@ export function busDoors(T, scene, agents, now = Infinity, inside = null) { // i
     doorIM = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({ color: 0x16191d }), 64);
     doorIM.name = 'regional-bus-doors'; doorIM.frustumCulled = false; doorIM.count = 0; scene?.add(doorIM);
   }
-  const M = doorIM._m ||= new T.Matrix4(), A = doorIM._a ||= new Array(16);
-  let n = 0;
+  const attr = doorIM.instanceMatrix, A = doorIM._a ||= new Float32Array(16);
+  let n = 0, changed = false;
   for (const a of agents) {
     const m = a.motion;
     if (!(a.isBus || a.hw) || a === inside || !a.active || !(m[2] > 0) || !a._dw || a._leaf || n + 2 > 64) continue; // _leaf: 가까운 버스는 bus-doors.js가 문짝을 접는다
@@ -750,13 +750,30 @@ export function busDoors(T, scene, agents, now = Infinity, inside = null) { // i
     // forward (m[7], m[8]) = (sin yaw, cos yaw), right of travel (-cos, sin); box: x across the bus, y up, z along it
     const fx = m[7], fz = m[8], rx = -fz, rz = fx, hw = (a.kind === 'coach' ? FLANK_COACH : FLANK_BUS) + 0.008, F = formOf(a), H = F ? F.top - DOOR_Y : DOOR_H;
     // a coach has one door, ahead of the front axle
-    for (const g of oneDoor(a) ? [0] : [0, 1]) {
+    for (let g = 0, gates = oneDoor(a) ? 1 : 2; g < gates; g++) {
       const o = gateZ(a, g), w = (F ? F.gates[g][1] - F.gates[g][0] : DOOR_W) * f;
-      A.splice(0, 16, fz * DOOR_T, 0, -fx * DOOR_T, 0, 0, H, 0, 0, fx * w, 0, fz * w, 0, m[4] + fx * o + rx * hw, m[5] + DOOR_Y + H / 2, m[6] + fz * o + rz * hw, 1);
-      doorIM.setMatrixAt(n++, M.fromArray(A));
+      // Compare the actual Float32 values. During a stop the clock ticks
+      // but the fully open doors can keep their previous GPU matrices.
+      A[0] = fz * DOOR_T; A[2] = -fx * DOOR_T; A[5] = H;
+      A[8] = fx * w; A[10] = fz * w;
+      A[12] = m[4] + fx * o + rx * hw; A[13] = m[5] + DOOR_Y + H / 2;
+      A[14] = m[6] + fz * o + rz * hw; A[15] = 1;
+      const offset = n++ * 16;
+      for (let i = 0; i < 16; i++) {
+        if (Object.is(attr.array[offset + i], A[i])) continue;
+        attr.array.set(A, offset);
+        changed = true;
+        break;
+      }
     }
   }
-  if (n || doorIM.count) { doorIM.count = n; doorIM.instanceMatrix.needsUpdate = true; }
+  // A growing batch may expose slots skipped by an earlier partial upload.
+  if (changed || n > doorIM.count) {
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(0, n * 16);
+    attr.needsUpdate = true;
+  }
+  doorIM.count = n;
 }
 
 // [BLDG-B] Intercity coaches at regional bus terminals (estimated: no real coach timetable or terminal bay data). Terminals are the
@@ -878,6 +895,11 @@ export function rankBoost(x, z, stations, now) {
 export const TAXI_WX = { rain: { d: [0.938, 0.914], s: [0.979, 0.959] }, heat: { d: [1.003, 1.043] } };
 export function taxiWx(wd = weekday(), W = globalThis.__game?.weather, h = 12, mon = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) { // 달은 한국 시각(브라우저 시간대 아님)
   const i = wd === 0 || wd === 6 ? 1 : 0, o = { d: 1, s: 1 }, L = W?.liveData;
+  if (W?.mode === 'snow') {
+    const depth = Math.min(1,Math.max(0,W.snowCover || 0));
+    o.d += .16 + .22 * depth;
+    o.s -= .06 + .16 * depth;
+  }
   if (W?.mode === 'rain') { o.d = TAXI_WX.rain.d[i]; o.s = TAXI_WX.rain.s[i]; }
   if ((W?.liveOn || W?.climOn) && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC) && L.tempC + 4.2 - 4.2 * Math.cos(((h - 15) / 24) * 2 * Math.PI) >= 33) o.d *= TAXI_WX.heat.d[i];
   return o;
@@ -936,6 +958,7 @@ export function createTaxiRanks() {
         const a = S.cit;
         if (a && !a.ab && a.st && Mhypot(a.x - a.st.x, a.z - a.st.z) < 0.6) { a.ab = 1; a.st = 0; a.wt = 0; stats.boards++; }
         if (a?.ab) {
+          if (globalThis.__game?.weather?.winter?.waitTaxi(H,S)) continue;
           if (ctx.launch(H.x, H.z, H.yaw)) { S.ph = 2; S.t = now; S.cit = null; stats.departs++; if (B > 0) stats.boosted++; dirty = true; }
         } else if (!a || now - S.t > (S.tm || RANK_BOARD_MAX) || !a.st) { if (a && a.st?.tx) { a.st = 0; a.wt = 0; } S.cit = null; S.ph = 0; S.next = now + (B > 0 ? 6 : 30); stats.gaveUp++; }
       } else if (S.ph === 2) {
@@ -1568,7 +1591,7 @@ export function regionalWays(ways) {
 // lane and signal rules and keep a private scratch object for phase readings.
 export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, agents, laneCount, laneOffset, stopRem, turnOf, usesKerbLane, laneFits, chooseNextEdge, signalPhaseState, throughEnd, unseen, corridorOffset, getData }) {
   const { nodes, edges, lights, edgeBuckets } = graph, _sigOut = {}, survey = getData ? createSignalPacks((f, signal) => getData('data/regional-signals/' + f, signal)) : null;
-  const turns = getData && createTurnRules(graph, f => getData('data/regional-turns/' + f), agents); // 회전 금지 (OSM), graph.tb에 넣는다
+  const turns = getData && createTurnRules(graph, (f, signal) => getData('data/regional-turns/' + f, signal), agents); // 회전 금지 (OSM), graph.tb에 넣는다
   let signals = null; // what the last street graph took from the survey
   // Posted speed limits outside Seoul (speed-survey/packs.js): the module and its tiles are asked for with the first regional graph,
   // which waits for them a second at most. After that the estimate serves and a later arrival rebuilds the graph (late).
@@ -2167,7 +2190,9 @@ export function extraShare() {
 
 export function devTraffic(toast) {
   let last = 0, ema = 0, k = 1, slow = 0, fast = 0, told = 1, tT = -1e9;
-  const f = (now, low) => {
+  // cap: the frame cap in use (0: none). A desktop held at 30 frames a second by its owner's choice is not a slow one: its limits
+  //   are the 60 Hz ones stretched to that rhythm. Before, the 33 ms frames of the cap read as slow and half the cars left.
+  const f = (now, low, cap = 0) => {
     const d = last ? now - last : 0; last = now;
     const F = globalThis.__koopDevTraffic;
     if (F > 0 && F < 1) return (k = F); // 시험용 고정 몫
@@ -2175,7 +2200,7 @@ export function devTraffic(toast) {
     if (!(d > 0) || d > 250) return k; // 숨긴 탭, 순간이동 끊김은 빼고 잰다
     ema = ema ? ema + (d - ema) * .03 : d;
     // 60 Hz 화면은 한 프레임이 약 16.7 ms다. 50 fps에서는 현재 교통량을 유지한다.
-    const hi = low ? 36 : 23, lo = low ? 27 : 18;
+    const held = !low && cap > 0 && cap < 60 ? 60 / cap : 1, hi = low ? 36 : 23 * held, lo = low ? 27 : 18 * held;
     slow = ema > hi ? slow + d : 0; fast = ema < lo ? fast + d : 0;
     if (slow > 4000 && k > .5) { k = Math.round(k * 10 - 1) / 10; slow = 0; }
     else if (fast > 15000 && k < 1) { k = Math.round(k * 10 + 1) / 10; fast = 0; }

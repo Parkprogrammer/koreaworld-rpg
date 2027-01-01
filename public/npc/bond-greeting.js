@@ -24,6 +24,24 @@ export function orderStop(order,shops) {
   if (match?.length===1) return match[0];
 }
 
+// The checked route already includes the way back. A red light may have held
+// us past closing. Only the pause at the entrance belongs to this visit.
+export function stepMealWait(a, meal, isOpen, arrival = false) {
+  if (arrival) {
+    if (isOpen(meal.shop) === false) return;
+    meal.arrived = meal.waiting = true;
+    meal.arrivedAt = Date.now();
+    a.wt = 6;
+  } else if (meal.waiting) {
+    // Movement reuses wt for the next crossing as soon as it falls below .05.
+    if (!(a.wt > 0) || a.xg && a.wt < .05) meal.waiting = false;
+    else if (isOpen(meal.shop) === false) {
+      meal.waiting = meal.arrived = false;
+      a.wt = 0;
+    }
+  }
+}
+
 // A failed detour must leave the next door optional for a solo player.
 export function atMealDoor(walk,actor,shop) {
   const target = walk.shop;
@@ -42,8 +60,9 @@ export function tableCompanion(life,a,bond,now,h,st,coll,admission) {
   const since = waiting ? meal.arrivedAt : w?.at;
   const tap = admission ? admission.at : now;
   if (admission && (admission.walk !== w || !(now >= tap && now - tap <= 30000))) return;
+  // The doorway guides the same walker through st.seat while the room loads.
   if (!w || w.entered || !w.body || w.day !== life.done || w.body !== life.n?.uuid || w.id !== a?.npc?.uuid || a?.shared !== w ||
-      !p || w.tp !== st.tpFrom || w.bump !== a.bkT || st.mode !== 'walk' || st.seat || st.bike || st.inCar || st.onGround === false || life.sleeping ||
+      !p || w.tp !== st.tpFrom || w.bump !== a.bkT || st.mode !== 'walk' || st.seat && st.seat !== admission?.control || st.bike || st.inCar || st.onGround === false || life.sleeping ||
       a.wt > 0 && !a._np?.meal?.arrived ||
       !(since >= w.at && tap >= since && tap - since <= 30000 && w.start <= h && h < w.end) ||
       bondStatus(bond,now) !== 'close' || bond.plan || bond.revision !== w.revision ||
@@ -108,6 +127,26 @@ export function pendingVisit(b, now) {
   return Number.isSafeInteger(at) && at > 0 && now >= at && now-at < 7*DAY &&
     !(b.need && seoulDay(b.at) === seoulDay(now)) && !b.greeted;
 }
+// A relay has its own timestamp. It can't buy another week for the
+// interrupted question or change the answer the friend was waiting for.
+export function unfinishedRequest(b, now) {
+  const q = b.unfinished || b;
+  return (b.unfinished || b.last === 'listen' || b.retry) &&
+    (q.need === 'quiet' || q.need === 'cheer' || q.need === 'joke') &&
+    Number.isSafeInteger(q.at) && q.at > 0 && q.at <= b.at && b.at <= now &&
+    now-q.at < 7*DAY && seoulDay(now) > seoulDay(q.at) ? q : null;
+}
+// Finish the invitation or friendship decision before inviting a reply.
+export const pendingRequest = (b, now) => !b.plan && !b.ask && !!unfinishedRequest(b,now);
+
+export function followUp(b, now, resume) {
+  if (resume) return '지난번에 하던 얘기, 마저 해도 돼요?';
+  if (b.status === 'cooling' && now-b.at >= 180000 && now-b.at < 7*DAY &&
+      (b.last === 'quiet' || b.last === 'cheer' || b.last === 'joke'))
+    return seoulDay(b.at) === seoulDay(now) ? '아까는 서로 말이 안 통했죠. 이제 좀 괜찮아졌어요.' :
+      '지난번엔 서로 말이 엇갈렸죠. 오늘은 제 얘기 좀 들어 줄래요?';
+}
+
 // The street and the conversation must agree on who is waiting for a reply.
 export function answeredPlan(r,plan,place,at) {
   return plan?.place === place && r?.place === place && r.ref === plan.at &&
@@ -116,13 +155,26 @@ export function answeredPlan(r,plan,place,at) {
     (r.kind === 'quiet' || r.kind === 'cheer' || r.kind === 'joke');
 }
 
+// The street invitation and the conversation panel read the same activity.
+export function conversationMood(actor) {
+  return {busy:actor.activity === 'commute_transit' || actor.activity === 'work_focus',
+    stressed:!!actor.sr || actor.mo < 0};
+}
+
 // Read only the approaching citizen's saved turn. No scan of neighbours or
 // extra timer. The winning speech bubble acknowledges this exact revision.
-export function bondGreeting(b, now, place) {
+export function bondGreeting(b, now, place, actor) {
   if (!Number.isSafeInteger(b?.at) || b.at > now) return;
   const status = bondStatus(b,now);
   if (status === 'hurt' || status === 'cooling') return {quiet:true};
   if (!pendingVisit(b,now)) return;
+  const pending = pendingRequest(b,now);
+  if (pending && actor && !b.walk && !b.walked) {
+    const { busy, stressed } = conversationMood(actor);
+    if (busy || stressed) return;
+  }
+  const resume = !b.walk && !b.walked && !b.plan && followUp(b,now,pending);
+  if (resume) return {line:resume,event:{type:'bondGreeting',bond:b,wave:false}};
   const kind = purpose(b);
   let line, wave = false;
   if (b.walked) line = kind === 'askQuiet' ? '그날은 나란히 걷는 것만으로도 참 편했어요.' :
@@ -202,6 +254,11 @@ export function bondStatus(b,now) {
   if (!Number.isSafeInteger(b?.at) || b.at > now) return 'new';
   if (b.status === 'hurt' || (b.status === 'cooling' && now - b.at < 180000)) return b.status;
   return b.friends ? 'close' : b.trust >= 4 ? 'trusted' : b.trust >= 2 ? 'friendly' : 'new';
+}
+
+export function needsSpace(bond, at) {
+  const status = bondStatus(bond, at);
+  return status === 'hurt' || status === 'cooling';
 }
 
 // Read the current body's bounded memory only when the messages app asks.

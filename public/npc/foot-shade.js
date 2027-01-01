@@ -116,7 +116,13 @@ export function footShade(T, scene) {
     // Shadow maps already carry the broad penumbra.
     mat.opacity = sun.castShadow ? .76 : 1;
     geo.setDrawRange(0,count*6);
-    xyz.needsUpdate = tint.needsUpdate = true;
+    // Both arrays are repacked from zero. Only the four vertices of each
+    // drawn quad are read, even after a hidden frame or a change in traffic.
+    for (const a of [xyz, tint]) {
+      a.clearUpdateRanges();
+      if (count < QUADS) a.addUpdateRange(0, count * 4 * a.itemSize);
+      a.needsUpdate = true;
+    }
     mesh.visible = true;
   }
   function hide() { mesh.visible = false; }

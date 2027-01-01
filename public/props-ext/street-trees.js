@@ -111,6 +111,17 @@ export function createStreetTrees({ THREE }, scene) {
     g.setAttribute('normal', attribute(join(Int8Array, wood.normal, sprays.normal), 4, true));
     g.setAttribute('uv', attribute(join(Float32Array, wood.uv, sprayUv(sprays, season, species)), 2));
     g.setAttribute('color', attribute(join(Float32Array, woodColor(wood, high, species, times(tint, bare && BARE_WOOD[species])), leafColor(sprays, species, bare && species !== 'pine' ? times(tint, BARE_TWIG) : tint)), 3));
+    // Half extents about the centre of ball(), including the strongest gust
+    // in SWAY_GLSL (.16 times the squared bend height, with 6% to spare).
+    const xyz = g.attributes.position.array;
+    let x = 0, y = 0, z = 0;
+    for (let i = 0; i < xyz.length; i += 3) {
+      const bend = .17 * Math.max(0, xyz[i + 1] - .3) ** 2;
+      x = Math.max(x, Math.abs(xyz[i]) + bend);
+      y = Math.max(y, Math.abs(xyz[i + 1] - .5));
+      z = Math.max(z, Math.abs(xyz[i + 2]) + bend);
+    }
+    g.userData.treeBox = { x, y, z };
     g.setAttribute('aBark', attribute(new Uint8Array(n + m).fill(1, 0, n), 1));
     g.setIndex(attribute(join(n + m > 65535 ? Uint32Array : Uint16Array, wood.index, sprays.index.map(i => i + n)), 1));
     return g;
@@ -333,8 +344,8 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
   }
   const lowSpec = () => !!G()?.mobile?.lowSpecActive || new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
 
-  function sort(camera) {
-    const { x, z } = camera.position, rows = [], reach = lowSpec() ? FAR_LOW : FAR, phone = !!G()?.mobile?.enabled;
+  function sort({ x, z }) {
+    const rows = [], reach = lowSpec() ? FAR_LOW : FAR, phone = !!G()?.mobile?.enabled;
     // Riverside parks: branches in full only within RIVER metres. The radius shrinks step by step on the way there.
     // Inside the planted woods of public/nature (lake-woods.js, park-woods.js) the trunks in front hide the rest: branches in full within 11 m, every
     // twig within 4.5 m, and both grow to those of a park between 6 and 14 m from
@@ -382,6 +393,21 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
   function inFront(b, n) {
     const x = b[n], y = b[n + 1], z = b[n + 2], r = b[n + 3];
     for (let k = 0; k < 20; k += 4) if (V[k] * x + V[k + 1] * y + V[k + 2] * z + V[k + 3] < r) return false;
+    return true;
+  }
+  const length2 = (a, i) => a[i] ** 2 + a[i + 1] ** 2 + a[i + 2] ** 2;
+  const span = (a, i, x, y, z) => Math.abs(x * a[i] + y * a[i + 1] + z * a[i + 2]);
+  // Only trim the picture. The original sphere still decides which trees cast.
+  function detailInView(a, i, box) {
+    // Wind is projected onto both axes but divided by the length of X.
+    // Keep the sphere alone if Z is more than 5% longer.
+    if (length2(a, i + 8) > 1.1025 * length2(a, i)) return true;
+    for (let k = 0; k < 20; k += 4) {
+      const x = V[k], y = V[k + 1], z = V[k + 2];
+      const d = x * one[0] + y * one[1] + z * one[2] + V[k + 3] + 2;
+      if (d >= 0) continue;
+      if (d + span(a, i, x, y, z) * box.x + span(a, i + 4, x, y, z) * box.y + span(a, i + 8, x, y, z) * box.z < 0) return false;
+    }
     return true;
   }
   const count = key => { for (const s of SPECIES) for (const im of kit?.[s]?.meshes || []) if (im) im.count = im.userData[key] || 0; };
@@ -454,7 +480,7 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
         n++;
       };
       const look = i => { one.length = 0; ball(a, i * 16, one); };
-      for (let i = 0; i < all; i++) { look(i); if (inFront(one, 0)) front(i); }
+      for (let i = 0; i < all; i++) { look(i); if (inFront(one, 0) && detailInView(a, i * 16, im.geometry.userData.treeBox)) front(i); }
       im.count = im.userData.seen = n;
       if (!everyCasts) for (let i = n; i < all; i++) { look(i); if (casts(one, 0)) front(i); }
       im.userData.cast = n;
@@ -560,7 +586,11 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
       catch (error) { console.warn('Street tree warmup skipped', error); }
     }
     listen();
-    let changed = !(Math.hypot(camera.position.x - cx, camera.position.z - cz) < STEP);
+    // Keep the high detail tree list centred on the pilot in flight.
+    // A turn or zoom moves the eye around the same trees. Repack when
+    // the pilot moves, but still cull the view and the shadow each turn.
+    const st = G()?.st, focus = st?.mode === 'fly' && st.pos || camera.position;
+    let changed = !(Math.hypot(focus.x - cx, focus.z - cz) < STEP);
     findPools(); growNext();
     for (const species of SPECIES) for (const half of ['C', 'T']) {
       const slot = species + half, im = pools[slot];
@@ -568,7 +598,7 @@ if(wood)totalEmissiveRadiance*=clamp(diffuseColor.rgb/.1,.25,1.5);`);
       if (im.geometry !== kit[species][half]) im.geometry = kit[species][half];
       if (half === 'C' && seen[slot] !== im.instanceMatrix.version) { seen[slot] = im.instanceMatrix.version; changed = true; }
     }
-    if (changed) sort(camera);
+    if (changed) sort(focus);
     const gpu = renderer?.drawsLists !== undefined;
     inView(camera, changed, gpu);
     castAll = gpu || !sun || !(sun.shadow.camera.layers.mask & 1 << SUN) || now - borrowed < 1000 || globalThis.__koopTreeCast === 0;

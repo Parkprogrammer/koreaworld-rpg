@@ -1,4 +1,4 @@
-float lanePaint=0.;\
+float lanePaint=0.,rdClear=0.;\
 float pathEdge=1.;\
 float rdDet=vR01D,rdRough=-1.,rdAsp=0.,rdWt=0.,rdPud=0.,rdGut=0.,rdRut=0.,rdRun=0.,rdSn=0.,rdGrime=0.,rdLie=0.,rdShade=1.,rdAx=fwidth(vRdUv.x*5.),rdAz=fwidth(vRdUv.y*5.),rdAa=clamp(rdAx,.002,.9),rdFw=length(fwidth(vR01L.xz)),mac=trN(r03(vR01L.xz,.14,1024.))*.65+trN(r03(vR01L.xz,.52,1024.)+7.1)*.35;
 vec3 rdStud=vec3(0.),rdSpill=vec3(0.);
@@ -149,6 +149,14 @@ diffuseColor.rgb=mix(vColor.rgb*(.92+.08*sin(vR01W.y*34.)),vec3(.16,.18,.20),pf)
 rdRough=mix(.4,.55,pf);\
 }
 else if(rdDet<-.5){\
+// The slope offset for asphalt can pull an almost edge-on underground
+// wall through the road. The distance to the nearer portal is packed
+// in the masonry code. Leave the view through either mouth intact.
+if(rdDet < -1.001){
+  vec3 ray=cameraPosition-vR01W;
+  float run=(-1.-rdDet)*128.;
+  if(ray.y>3.&&ray.y*run>3.*length(ray.xz))discard;
+}
 float gr=.93+.13*trN(r03(vR01L.xz,4.8,1024.)+vR01W.y*6.5),jt=1.-.16*(1.-S(.012,.032,abs(fract(vRdUv.y)-.5)*2.)),ny=normalize(vR01N).y;\
 diffuseColor.rgb=vColor.rgb*gr*jt*(1.+stGrain*.65*S(.3,.8,ny))*(1.+.10*S(.7,.98,ny)*S(0.,.35,vRdUv.x))*(1.-.24*(1.-S(0.,.34,vRdUv.x))*(1.-abs(ny)))*(1.+.65*max(0.,-ny));\
 rdRough=mix(.84,.72,S(.7,.98,ny));\
@@ -315,6 +323,12 @@ if(uWet>.01){
   float gRag=.34*(trN(r03(vR01L.xz,1.1,1024.)+5.3)-.5)+.2*(trN(r03(vR01L.xz,4.7,1024.)+1.9)-.5)+.12*stGrain;
   gRag*=1.-S(.06,.2,rdFw);
   rdGut=(1.-S(.55,1.,gIn/gW+gRag))*S(1.5,5.,jDist)*S(.02,.22,uWet);
+  if(uSnow>.01){
+    float inletDist=length(vec2((gIn-.23)*2.,mod(al+(ac<0.?9.:0.),20.)-10.));
+    float drainBand=1.-S(.22,1.65,inletDist);
+    rdGut=max(rdGut,.75*drainBand*S(.01,.22,uWet))*S(.07,.33,inletDist);
+    col*=1.-.24*(1.-S(.18,.28,inletDist))*(1.-S(.018,.09,rdFw));
+  }
   // Rain by day: water stands in the two wheel ruts of each lane and mirrors the bright overcast sky as two pale bands, while the
   // crown of the lane between them and the lane edges shed their water into the ruts and stay a darker thin film. Rut positions
   // come from the lane frame the lane lines are drawn with (laneU; wheel paths at .23 of the lane width either side of its
@@ -477,7 +491,14 @@ if(uSnow>.001){
   rdSn=max(edge,mix(mix(.82-.16*mid-.3*busy,.26+.2*smear-.08*busy,tyre),laidOver(vR01L.xz),cross))*(1.-.85*S(hw-.4,hw-.2,absA)*(1.-isRbt));
   // Old snow: the carriageway is ploughed and salted. What was pushed aside lies behind the kerb, on the pavement.
   rdSn*=1.-max(uSnowAge,0.);
-  rdGrime=(1.-edge)*mix(clamp(.4+.25*mid+.4*busy+.4*tyre,0.,1.),.7,cross);
+  float dirtyRidge=edge*(1.-max(0.,uSnowAge))*(.63+.37*cross);
+  rdSn=max(rdSn,dirtyRidge*(.8+.2*weave));
+  rdGrime=.74*dirtyRidge+(1.-edge)*mix(clamp(.4+.25*mid+.4*busy+.4*tyre,0.,1.),.7,cross);
+  // Match busyRoad in road-snow.js. Regular traffic and treatment keep
+  // the carriageway wet even before a nearby service vehicle arrives.
+  float signedLanes=floor((rdDet-code)*32.+.5);
+  if(isExp>.5 || (signedLanes>=2. && signedLanes<=11.) || fullW>=(ow>.5?3.:5.5))
+    rdClear=1.-S(hw-.55,hw-.15,absA);
 }
 }\
 rdRough=mix(rdRough,.77+.05*(1.-grit),anyP);\
@@ -499,7 +520,28 @@ float grit=stNear>.99&&stRoad>.5?.5+stGrain:rdGrit(rdFw);\
 bool lane=fillet||(abs(rdDet)<=.005&&vColor.r-vColor.b<.05);
 if(lane)diffuseColor.rgb=vec3(1.03,1.,.96)*(min(vColor.r,.2)*.78*(uRoadAge>.5?1.32:1.)*(.90+.14*mac)*(.93+.14*grit));
 else diffuseColor.rgb*=(.76+.08*mac)*(.94+.12*grit);
-if(uRoadAge>.5&&rdDet>=-.005){
+// Unsealed access roads use their original fitted ribbon. A negative
+// length code identifies earth, compacted gravel and loose sand. Paint
+// fades by footprint so a pair of tyre tracks never beats at a distance.
+if(rdDet>.04&&rdDet<.1&&vRdUv.y< -16.){
+  float kind=-16.-vRdUv.y, soil=1.-step(1.5,kind);
+  float spread=trN(r03(stPos,.41,1024.)+5.2)-.5;
+  float scattered=trN(r03(stPos,2.7,1024.)-1.1)-.5;
+  float noise=mac-.5, blur=max(.019,.61*rdAx);
+  float transverse=abs(vRdUv.x*5.+.37*spread+.052*scattered);
+  float axle=min(.82,10.8*rdDet)+.15*noise;
+  float offset=abs(transverse-axle);
+  float band=.13+.118*noise+.053*scattered;
+  float wear=1.-S(band-blur,band+blur,offset);
+  float rim=1.-S(band+.04-blur,band+.126+blur,offset);
+  float spine=1.-S(.05+noise*.17,.39+noise*.33+blur,transverse);
+  float grass=soil*spine*S(.28,.71,.5+spread+.34*scattered);
+  float close=1.-S(.22,.54,rdFw);
+  vec3 dirt=diffuseColor.rgb*(1.+.38*noise+.32*scattered);
+  dirt*=1.+close*((.33+.15*soil)*wear-.216*rim);
+  vec3 weeds=vec3(.096,.106,.031)*(.84+.61*grit+scattered*.74);
+  diffuseColor.rgb=mix(dirt,weeds,grass*.83*close);
+}else if(uRoadAge>.5&&rdDet>=-.005){
   vec2 rp=fillet?stPos:vRdUv*5.;
   RoadAge age=roadAge(rp,fillet?stDx:uvDx,fillet?stDy:uvDy,-1.7,1.7,fillet?9.:rp.x,3.,step(rdDet,.005));
   diffuseColor.rgb*=age.tone;
@@ -577,9 +619,41 @@ if(uSnowAge<0.){
   float near=1.-S(.006,.022,rdFw);
   depth+=grit*.34;
   rdSn=S(.22+.05*near,.46-.05*near,depth)*S(0.,.06,uSnow*rdSn);
+  // Each shovel leaves a damp strip and a broken ridge of loose snow on its sides.
+  if(isWalk>.5 && uSweep[1].z+uSweep[3].z+uSweep[5].z>0.){
+    for(int i=0;i<3;i++){
+      vec4 path=uSweep[2*i], passData=uSweep[2*i+1];
+      vec2 delta=vR01L.xz-(path.xy-uR01O.xz);
+      float along=dot(delta,path.zw), across=abs(dot(delta,vec2(path.w,-path.z)));
+      if(passData.z>0. && along>=0. && along<=passData.z && abs(vR01W.y-passData.w)<1.5){
+        float edge=across+.09*(crumb-.5)+.06*(lump-.5);
+        float cleared=1.-S(passData.x-.07,passData.x+.07,along);
+        cleared=mix(passData.y,1.,cleared);
+        rdSn=mix(rdSn,max(rdSn,uSnow),cleared*S(.4,.5,edge)*(1.-S(.54,.69,edge)));
+        rdSn*=1.-cleared*(1.-S(.35,.45,edge));
+      }
+    }
+  }
   // Covered paint gives way to the snow on the asphalt below it, so both show the same tracks.
   // Its own rim breaks into grains, so no line of paint ends as if cut. Too far for grains, only paint swept bare stays.
-  if(paint&&rdSn+grit*1.1+(crumb-.5)*.5>mix(.12,.45,near))discard;
+  if(isWalk<.5 && (rdAsp>=.65 || paint)){
+    if(rdDet>1.5 && rdDet<2.5 && vColor.b>=-.39 && vColor.r*30.>=(vColor.g>.5?3.:5.5))rdClear=1.;
+    if(rdClear<1. && uPlough[0].w>0.){
+      for(int i=0;i<16;i++){
+        vec4 a=uPlough[i*2],b=uPlough[i*2+1];
+        if(a.w<=0.)break;
+        vec2 ab=b.xz-a.xz,ap=vR01L.xz-(a.xz-uR01O.xz);
+        float t=clamp(dot(ap,ab)*b.w,0.,1.);
+        // Stop at the angled cutting edge, not a round cap ahead of it.
+        vec2 tip=ap-ab;
+        float past=dot(tip,ab+.47*vec2(ab.y,-ab.x))*sqrt(b.w);
+        if(past<.08 && abs(vR01W.y-mix(a.y,b.y,t))<1.25)
+          rdClear=max(rdClear,a.w*(1.-S(1.26,1.64,length(ap-t*ab)+.14*(crumb-.5))));
+      }
+    }
+    rdSn*=1.-rdClear;
+  }
+  if(paint&&rdClear<.95&&rdSn+grit*1.1+(crumb-.5)*.5>mix(.12,.45,near))discard;
   rdGrime=clamp(rdGrime*(.55+.9*lump)*(1.25-.6*rdSn),0.,1.);
   // Feet press the pavement snow flat and grey along the middle.
   if(isWalk>.5)rdGrime=max(max(.55*S(.42,.7,lump*.6+crumb*.4),tread*(.75+.25*crumb))*S(.3,1.,uSnow),uSnowAge*S(.35,.7,lump*.5+crumb*.5)*.8);
@@ -596,6 +670,19 @@ if(uSnowAge<0.){
 // A road dries in patches: wheel tracks first, hollows last. Fully wet and fully dry stay as they are.
 float wetHere=S(0.,.4,uWet*1.4-1.+clamp(.55+3.2*(mac-.5)-.35*rdWt,0.,1.));
 float rdSl=uSnow*max(1.-abs(uSnowAge),0.)*rdAsp*(rdWt*.85+.25)*(1.-rdSn),rdWet=max(wetHere,rdSl*.5);\
+if(uFrostGrid[0].w>0.){
+  vec3 d=vR01W-uFrostGrid[0].xyz;
+  float weight=1.-smoothstep(3.9,6.2,max(abs(d.x),abs(d.z)));
+  if(weight>0. && abs(d.y)<1.7){
+    vec2 q=d.xz*.5+3.5;
+    ivec2 j=ivec2(floor(q));vec2 t=fract(q);
+    vec3 localSnow=mix(mix(frostCell(j),frostCell(j+ivec2(1,0)),t.x),
+                       mix(frostCell(j+ivec2(0,1)),frostCell(j+ivec2(1)),t.x),t.y);
+    rdSn*=mix(1.,localSnow.x,weight);
+    rdWet=max(rdWet,weight*localSnow.y);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.79,.845,.9),weight*localSnow.z);
+  }
+}
 rdPud=max(S(.50,.70,mac+rdPud)*wetHere,rdSl*.45);
 if(isWalk>.5)rdPud*=.45+.25*walkSeal;
 // The gutter sheet outlasts the lanes as the road dries.
@@ -606,7 +693,7 @@ rdPud=max(rdPud*(1.-.62*rdRun),rdRut*wetHere*(1.-rdSn));
 // the water to air boundary and absorbed (Lekner and Dorf 1988, Why some things are darker when wet, Applied Optics 27(7),
 // https://doi.org/10.1364/AO.27.001278). .64 under a film and .52 under standing water are estimates inside the range that
 // model gives for a dark rough surface; .78 left a rained-on lane looking nearly dry from close by.
-diffuseColor.rgb=mix(diffuseColor.rgb*mix(1.,mix(.64,.52,rdPud),rdWet*rdAsp*(1.-.35*uNight)),mix(WSN,vec3(.385,.385,.38)*mix(vec3(1.),vec3(.78,.78,.8),uNight),mix(.72,.5,uNight)*rdGrime)*(.94+.12*mac)*rdShade,rdSn);
+diffuseColor.rgb=mix(diffuseColor.rgb*mix(1.,mix(.64,.52,rdPud),rdWet*rdAsp*(1.-.35*uNight)),mix(WSN,mix(vec3(.385,.385,.38)*mix(vec3(1.),vec3(.78,.78,.8),uNight),vec3(.357,.305,.257)*(1.-.22*uNight),S(.13,.96,uSnowAge)*S(.19,.8,mac)*rdGrime*(1.-isWalk)),mix(.72,.5,uNight)*rdGrime)*(.94+.12*mac)*rdShade,rdSn);
 /* rain film */
 if(uTrace>1.5 && pathEdge<.5 && rdFw<.13){
   float grit=trN(r03(stPos,21.,1024.));
@@ -716,11 +803,19 @@ if(wetHere>.001&&rdAsp>.1&&vR01N.y>.8){
     float ridges=clamp(.77+.65*(worn-.5)+.33*fill-.43*roadScan.z,.38,1.);
     pool=mix(pool,max(standing,S(.22,.87,pool)*(.54+.46*fill))*ridges,rim*.94);
     diffuseColor.rgb*=1.-rim*(.19*pool+.14*(1.-worn));
+    // Worn wheel paths displace the shallow film onto the shoulders.
+    // Keep full pools in deep hollows and the continuous gutter below.
+    float path=clamp(rdWt,0.,1.)*(1.-isWalk)*rim;
+    float drain=(1.-S(.46,.94,standing))*path;
+    float islands=S(.28,.72,worn+.27*roadScan.z-.14*fill);
+    pool*=1.-drain*(.32+.52*islands);
+    pool*=1.-.28*islands*rim*(1.-standing);
     rdPud=mix(rdPud,pool,rim*.69);
   }
   // The gutter sheet is one body of water, not hollows between stones.
   pool=max(pool,rdGut);rdPud=max(rdPud,rdGut);
   float film=.16+.19*S(-.21,.19,edge);
+  if(uTrace>1.5)film*=1.-.48*clamp(rdWt,0.,1.)*(1.-isWalk)*(1.-S(.026,.13,rdFw));
   rdWater=wetHere*rdAsp*(1.-rdSn)*mix(film,1.,pool)*(1.-S(.14,.65,rdFw));
   // Rained-on paving blocks carry a film of water over the whole face and more in the joints and low blocks, so the pavement
   // has a sheen toward the sky and the lit fronts and rain rings like the road, and reads darker (with road.4 about .44 of dry,
