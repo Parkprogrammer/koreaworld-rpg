@@ -9,17 +9,34 @@ function grid(size) {
   const cells = new Map();
   return {
     line(ax, az, bx, bz, v) {
-      const i1 = floor(max(ax, bx) / size), j0 = floor(min(az, bz) / size), j1 = floor(max(az, bz) / size), l2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
-      for (let i = floor(min(ax, bx) / size); i <= i1; i++) for (let j = j0; j <= j1; j++) {
-        // A motorway of the country atlas has pieces of several kilometres: leave out squares that its box covers and the line misses.
-        if (i1 - i + j1 - j0 > 2) {
-          const x = (i + .5) * size, z = (j + .5) * size, t = max(0, min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2));
-          if (hypot(ax + t * (bx - ax) - x, az + t * (bz - az) - z) > size) continue;
+      const i0 = floor(min(ax, bx) / size), i1 = floor(max(ax, bx) / size);
+      const j0 = floor(min(az, bz) / size), j1 = floor(max(az, bz) / size);
+      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+      // A cell centre within one cell of the chord has a closest point
+      // in the column expanded by one cell on both sides. Bound its row
+      // from that slice, then apply the original circle test. Keep the
+      // unfiltered tail of small boxes and the exact insertion order.
+      const clip = i1 - i0 > 2 && j1 - j0 > 2;
+      for (let i = i0; i <= i1; i++) {
+        const x = (i + .5) * size;
+        let lo = j0, hi = j1;
+        if (clip) {
+          const a = az + dz * max(0, min(1, (x - size - ax) / dx));
+          const b = az + dz * max(0, min(1, (x + size - ax) / dx));
+          lo = max(j0, floor(min(a, b) / size) - 1);
+          hi = min(j1, floor(max(a, b) / size) + 1);
         }
-        const k = key(i, j), a = cells.get(k);
-        if (a === undefined) cells.set(k, v);
-        else if (typeof a === 'number') cells.set(k, [a, v]);
-        else a.push(v);
+        for (let j = lo; j <= hi; j++) {
+          if (i1 - i + j1 - j0 > 2) {
+            const z = (j + .5) * size;
+            const t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+            if (hypot(ax + t * dx - x, az + t * dz - z) > size) continue;
+          }
+          const k = key(i, j), a = cells.get(k);
+          if (a === undefined) cells.set(k, v);
+          else if (typeof a === 'number') cells.set(k, [a, v]);
+          else a.push(v);
+        }
       }
     },
     near(x, z, r, f) {
@@ -253,14 +270,14 @@ function streetEdges(X, Z, segs, links) {
 const COST = { drive: [.75, .75, .88, 1, 1.25, 1.4], walk: [0, 1, 1, 1, 1, 1, .95, .95] };
 
 // After exhausting the graph, stop on a reachable surface segment. Never draw the gap to the pin.
-function approach(G, g, cost, to, B, limit, close) {
+function approach(G, g, via, cost, to, B, limit, close) {
   const { X, Z, lines, segs, surface } = G, [x, z] = to;
   let best = hypot(X[close] - x, Z[close] - z), result = null;
   if (!surface || best < 5) return null;
   // A shorter final gap should not send the player on a long detour.
   const budget = g[close] + min(350, best) * 1.4;
   function piece(a, b, rate) {
-    if (a === b || !Number.isFinite(g[a]) || !Number.isFinite(g[b])) return;
+    if (a === b || !via[a] || !via[b]) return;
     const dx = X[b] - X[a], dz = Z[b] - Z[a], L = hypot(dx, dz);
     const t = max(0, min(1, ((x - X[a]) * dx + (z - Z[a]) * dz) / (L * L)));
     const u = X[a] + dx * t, v = Z[a] + dz * t, d = hypot(u - x, v - z);
@@ -285,7 +302,10 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
   const { X, Z, out, segs, lines, project } = G, cost = COST[mode] || COST.drive;
   const nearest = ([x, z], heading) => {
     let best = null, bd = Infinity;
-    for (let r = 200; r <= far && !best; r *= 3.5) lines.near(x, z, r, i => {
+    if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(far) || far < 0) return null;
+    // Include the final partial ring, even when far is under 200 m.
+    let r = min(200, far);
+    const consider = i => {
       const s = segs[i];
       if (!cost[s.c]) return;
       let [t, u, v] = project(s, x, z);
@@ -299,12 +319,17 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
       }
       let d = hypot(u - x, v - z);
       if (d > r) return;
-      if (heading != null && s.way) { // the carriageway that runs our way, not the one across the median
+      if (mode === 'drive' && Number.isFinite(heading) && s.way) { // the carriageway that runs our way, not the one across the median
         const L = hypot(X[s.b] - X[s.a], Z[s.b] - Z[s.a]) || 1;
         d += 12 * (1 - s.way * ((X[s.b] - X[s.a]) * -Math.sin(heading) + (Z[s.b] - Z[s.a]) * -Math.cos(heading)) / L);
       }
       if (d < bd) { bd = d; best = { s, t, x: u, z: v, d: hypot(u - x, v - z) }; }
-    });
+    };
+    for (;;) {
+      lines.near(x, z, r, consider);
+      if (r === far || best && bd <= r) break;
+      r = min(far, r * 3.5);
+    }
     return best;
   };
   const A = nearest(from, yaw), B = nearest(to), walk = mode === 'walk';
@@ -317,7 +342,9 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
   };
   const [a0, a1] = ends(A), [b0, b1] = ends(B), same = a0 === b0 && a1 === b1;
   if (same && (walk || !A.s.way || (B.t - A.t) * A.s.way >= 0)) return finish([[A.x, A.z], [B.x, B.z]]);
-  const g = new Float64Array(X.length).fill(Infinity), via = new Int32Array(X.length).fill(-1);
+  // Zero means unseen, -1 a start, positive values encode parent + 1.
+  // Local trips need not touch every page of the national graph.
+  const g = new Float64Array(X.length), via = new Int32Array(X.length);
   const h = n => hypot(X[n] - B.x, Z[n] - B.z) * .75;
   // Adjacent score and node slots. Move parents into the hole, preserving ties.
   const heap = [];
@@ -330,8 +357,13 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
     }
     heap[i] = f; heap[i + 1] = n;
   }
-  const start = (n, open) => { if (open) { g[n] = hypot(X[n] - A.x, Z[n] - A.z) * cost[A.s.c]; push(g[n] + h(n), n); } };
+  // At a junction the pin can use any legal arm without travelling
+  // against the direction of the road picked by the spatial index.
+  const atNode = (p, n) => p.x === X[n] && p.z === Z[n];
+  const start = (n, open) => { if (open || atNode(A, n)) { g[n] = hypot(X[n] - A.x, Z[n] - A.z) * cost[A.s.c]; push(g[n] + h(n), n); } };
   start(a1, walk || A.s.way >= 0); start(a0, walk || A.s.way <= 0);
+  // The heap contains only the legal start nodes, including zero-cost pins.
+  for (let i = 1; i < heap.length; i += 2) via[heap[i]] = -1;
   let found = -1, total = Infinity, close = -1, cd = Infinity;
   while (heap.length && heap[0] < total) {
     const f = heap[0], n = heap[1], tail = heap.pop(), score = heap.pop();
@@ -348,7 +380,7 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
     if (f > g[n] + estimate + 1e-6) continue;
     const left = estimate / .75;
     if (left < cd) { cd = left; close = n; }
-    if ((n === b0 && (walk || B.s.way >= 0)) || (n === b1 && (walk || B.s.way <= 0))) {
+    if ((n === b0 && (walk || B.s.way >= 0 || atNode(B, n))) || (n === b1 && (walk || B.s.way <= 0 || atNode(B, n)))) {
       const distance = g[n] + hypot(X[n] - B.x, Z[n] - B.z) * cost[B.s.c];
       if (distance < total) { total = distance; found = n; }
     }
@@ -356,7 +388,7 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
       const flags = out.flags[i], k = cost[flags & CLASS];
       if (!k || !walk && !(flags & DRIVE)) continue;
       const v = out.targets[i], c = g[n] + out.lengths[i] * k + (walk ? 0 : 1);
-      if (c < g[v]) { g[v] = c; via[v] = n; push(c + h(v), v); }
+      if (!via[v] || c < g[v]) { g[v] = c; via[v] = n + 1; push(c + h(v), v); }
     }
   }
   const whole = found >= 0;
@@ -364,11 +396,11 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
   if (!whole) {
     if (close < 0) return null;
     const limit = .4 * hypot(A.x - B.x, A.z - B.z);
-    const end = approach(G, g, cost, to, B, limit, close);
+    const end = approach(G, g, via, cost, to, B, limit, close);
     if (end) { close = end.node; pts.push(end.point); }
     else if (cd > limit) return null;
   }
-  for (let n = whole ? found : close; n >= 0; n = via[n]) pts.push([X[n], Z[n]]);
+  for (let n = whole ? found : close; n >= 0; n = via[n] - 1) pts.push([X[n], Z[n]]);
   pts.push([A.x, A.z]);
   return finish(pts.reverse());
   function finish(list) {
@@ -384,17 +416,68 @@ export function findWay(G, from, to, { mode = 'drive', yaw = null, far = 2500 } 
   }
 }
 
+// The worker returns a fresh polyline for each plan. Keep the index local
+// to that array so replacing a route also releases its distance table.
+const progress = new WeakMap();
+const BLOCK = 32;
+function indexRoute(P) {
+  // Each group covers segments ending at 1 + k * BLOCK through (k + 1) * BLOCK.
+  // Adjacent groups share the vertex on their boundary.
+  const bounds = new Float64Array(Math.ceil((P.length - 1) / BLOCK) * 5);
+  let rest = 0;
+  for (let j = bounds.length - 5; j >= 0; j -= 5) {
+    const start = j / 5 * BLOCK, end = min(start + BLOCK, P.length - 1);
+    let x0 = P[end][0], z0 = P[end][1], x1 = x0, z1 = z0;
+    bounds[j + 4] = rest;
+    for (let i = end; i > start; i--) {
+      const [x, z] = P[i - 1], dx = P[i][0] - x, dz = P[i][1] - z;
+      rest += sqrt(dx * dx + dz * dz);
+      x0 = min(x0, x); x1 = max(x1, x);
+      z0 = min(z0, z); z1 = max(z1, z);
+    }
+    bounds[j] = x0; bounds[j + 1] = z0;
+    bounds[j + 2] = x1; bounds[j + 3] = z1;
+  }
+  progress.set(P, { length: P.length, bounds });
+  return bounds;
+}
+
 /** Where on the line the player is: { i: the next point, off: metres beside the line, left: metres still to go }. */
 export function along(way, x, z, from = 0) {
   const P = way.pts;
-  let best = 0, off = Infinity, left = 0, rest = 0;
-  for (let i = P.length - 1; i > 0; i--) {
-    const [ax, az] = P[i - 1], dx = P[i][0] - ax, dz = P[i][1] - az, L2 = dx * dx + dz * dz || 1, L = sqrt(L2);
-    const t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / L2)), d = hypot(ax + t * dx - x, az + t * dz - z);
-    // Where the line meets itself again, stay on the part that was being followed.
-    const w = d + (abs(i - from) > 12 ? 15 : 0);
-    if (w < off) { off = w; best = i; left = rest + L * (1 - t); }
-    rest += L;
+  if (P.length === 1) return { i: 0, off: hypot(P[0][0] - x, P[0][1] - z), left: 0 };
+  const cached = P.length > 2 * BLOCK && progress.get(P);
+  const bounds = P.length > 2 * BLOCK && (cached?.length === P.length ? cached.bounds : indexRoute(P));
+  let best = 0, off = Infinity, left = 0, score = Infinity;
+  function scan(start, end, rest) {
+    for (let i = end; i > start; i--) {
+      const [ax, az] = P[i - 1], dx = P[i][0] - ax, dz = P[i][1] - az;
+      const L2 = dx * dx + dz * dz, L = sqrt(L2);
+      const t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (L2 || 1)));
+      const d = hypot(ax + t * dx - x, az + t * dz - z);
+      // Continuity decides which arm to follow. It adds no physical distance.
+      const w = d + (abs(i - from) > 12 ? 15 : 0);
+      if (w < score || w === score && i > best) {
+        score = w; off = d; best = i; left = rest + L * (1 - t);
+      }
+      rest += L;
+    }
   }
-  return { i: best, off: P.length > 1 ? off : hypot(P[0][0] - x, P[0][1] - z), left };
+  if (!bounds) scan(0, P.length - 1, 0);
+  else {
+    // Seed with the last known block, then rule out only boxes too far
+    // away to win. A jump to another part of the route is still found.
+    const seed = min(bounds.length - 5, max(0, floor((from - 1) / BLOCK) * 5));
+    const visit = j => {
+      const start = j / 5 * BLOCK;
+      scan(start, min(start + BLOCK, P.length - 1), bounds[j + 4]);
+    };
+    visit(seed);
+    for (let j = bounds.length - 5; j >= 0; j -= 5) {
+      if (j === seed || x < bounds[j] - score || x > bounds[j + 2] + score ||
+          z < bounds[j + 1] - score || z > bounds[j + 3] + score) continue;
+      visit(j);
+    }
+  }
+  return { i: best, off, left };
 }
