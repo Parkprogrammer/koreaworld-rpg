@@ -629,6 +629,7 @@ const owners = [
   [/^(?:public\/(?:chunks\/height_-?\d+_-?\d+\.bin|structs\/tunnels\.js|data\/road-structures\.bin)|scripts\/(?:smooth-road-ground|lib\/ground-pins)\.mjs)$/, ['tunnel-drive', 'tunnel-detail', 'hanyang-wall-ground']],
   // Naksan shares the Han metre grid. A terrace can meet its tile
   // exactly but leave a steep step a few metres before that seam.
+  [/^(?:scripts\/naksan\/(?:ground|paths|plan)\.mjs|public\/(?:visit\/naksan(?:-build|-line|-signs)?\.js|chunks\/(?:c_5_-[34]|height_2_-2)\.bin))$/, ['naksan', 'naksan-steps']],
   [/^(?:scripts\/naksan\/(?:ground|line)\.mjs|data\/naksan\/wall\.json|public\/chunks\/height_2_-[12]\.bin)$/, ['naksan', 'han-bank-edges', 'han-bank-survey']],
   // Campus paving is a model cut to this ground.
   [/^public\/(?:chunks\/height_-[23]_1[0-3]\.bin|zones\/snu(?:-roads\.glb|\.json))$/, ['snu-roads']],
@@ -974,6 +975,8 @@ const owners = [
   [/^(?:data\/heritage\/(?:protected-trees|tree-coordinate-repairs)\.csv|scripts\/journey\/tree-(?:directory|register)\.mjs|public\/data\/(?:tree-local\/|heritage-kr\/t_))/,
     ['tree-coordinate-repairs', 'tree-directory', 'district-walk-data']],
   [/^(?:public\/(?:heritage-kr|data\/heritage-kr)\/|scripts\/heritage-kr\/|data\/heritage\/|public\/nature\/(?:index|kit)\.js$)/, ['heritage-kr', 'heritage-kr-temple', 'heritage-kr-figures', 'heritage-kr-timber', 'heritage-kr-earth', 'heritage-kr-trees', 'data-contracts']],
+  // Ground, planting and furniture of the new estates of Imun and Hwigyeong.
+  [/^(?:public\/(?:nature\/(?:imun-[a-z]+|kit|surfaces|play-parks|forestpath-shapes)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/imun-ground\.bin|scripts\/imun-estates\/)/, ['imun-estates', 'park-range']],
   [/^public\/(?:nature|data\/nature)\//, ['nature-details']],
   [/^public\/app-ext\/han-river\.js$/, ['banpo-fountain-season', 'sights-banpo']],
   [/^public\/lib\/aside(?:-worker)?\.js$/, ['aside', 'nature-details', 'hero-signs']],

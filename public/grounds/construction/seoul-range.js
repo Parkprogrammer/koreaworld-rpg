@@ -6,6 +6,6 @@ const FAR = 480 + 65 + 60;  // reach of skyline.js, a jib, and room to prepare
 const NEAR = 210 + 35 + 60; // reach of theme.js, half a piece of hoarding, and room to prepare
 
 export const SEOUL_SITES = Object.fromEntries(Object.entries(ZONES).flatMap(([zone, [x, z, r]]) => [
-  ['seoul-site-far-' + zone, [r + FAR, () => import('./seoul.js').then(m => m.skyline(zone)), [x, z]]],
-  ['seoul-site-' + zone, [r + NEAR, () => import('./seoul.js').then(m => m.yard(zone)), [x, z]]],
+  ['seoul-site-far-' + zone, [r + FAR, () => import('./seoul.js').then(m => m.skyline(zone)), { x, z }]],
+  ['seoul-site-' + zone, [r + NEAR, () => import('./seoul.js').then(m => m.yard(zone)), { x, z }]],
 ]));

@@ -33,7 +33,7 @@ for (const s of sites) {
   }
   // the modules of the zone start before the first thing of it can be seen
   for (const [id, pick] of [['seoul-site-', seoul.yard], ['seoul-site-far-', seoul.skyline]]) {
-    const [reach, load, [x, z]] = SEOUL_SITES[id + s.key], m = pick(s.key);
+    const [reach, load, { x, z }] = SEOUL_SITES[id + s.key], m = pick(s.key);
     assert.equal(m.id, id + s.key);
     assert(!scenery[m.id] && typeof load === 'function');
     const tall = new Set(['rig', 'tower', 'frame', 'hall', 'crane']);
