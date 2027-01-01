@@ -97,7 +97,7 @@ test('one-change results match actual directed boards without loops or direct al
     assert.deepEqual(results, pairs(data, graph, place(a), place(b)));
     const unique = new Map();
     for (const candidate of candidates) {
-      const key = [candidate[3], hub(candidate[4]), hub(candidate[5])].join();
+      const key = [candidate[3], hub(candidate[4]), data.places[candidate[4]][0], hub(candidate[5])].join();
       if (!unique.has(key)) unique.set(key, candidate);
     }
     assert.deepEqual(options.map(p => [p.total, p.span, p.start, p.from, p.to, p.via]), [...unique.values()].slice(0, 8));
@@ -449,4 +449,69 @@ test('shared interchanges leave room for eight different routes on the same depa
   const options = transfers(data, graph, place(places[0]), place(places[1]));
   assert.deepEqual(options.map(q => q.via), [2, 4, 5, 6, 7, 8, 9, 10]);
   assert.ok(options.every(q => q.from === 0 && q.to === 1));
+});
+
+test('Icheon, Jeomchon and Gamgok keep a same-kerb connection at Goesan to Daesari', async t => {
+  const signal = new AbortController().signal;
+  const id = name => data.places.findIndex(p => p[0] === name);
+  let reads = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    reads++;
+    return new Response(readFileSync(url));
+  });
+  for (const start of ['이천', '점촌', '감곡']) {
+    const from = id(start), via = id('괴산'), to = id('대사리');
+    const stops = [place(data.places[from]), place(data.places[to])];
+    const options = transfers(data, graph, ...stops).filter(q =>
+      q.from === from && q.via === via && (q.to === to || q.to === data.twins[to]));
+    assert.equal(options.length, 1);
+    const [q] = options;
+    reads = 0;
+    const detail = await changeDetails(data, q, { signal }, stops, 0);
+    assert.ok(reads > 0 && reads <= 2);
+    assert.equal(detail.gap, 0);
+    const { row, at } = detail.second;
+    assert.equal(row[4][at][0], data.twins[q.to]);
+    const pins = transferPins(data, q, detail, stops, 0);
+    assert.equal(pins.middle.length, 1);
+    assert.ok(pins.all.length + stops.length <= 5);
+    assert.deepEqual(pins.all.at(-1).slice(3), row[4][at].slice(1));
+  }
+});
+
+test('arrival alternatives respect the selected interchange, label and required service', async t => {
+  const places = [['A', 0, 0, 1], ['B', 100, 0, 1], ['B', 100, 0, 2],
+    ['C', 200, 0, 0], ['C', 200, 0, 0]];
+  const sample = { places, pages: [[0, '01234567890123456789']], twins: { 1: 2, 2: 1, 3: 4, 4: 3 } };
+  const page = [
+    [[9, 'in', 0, 0, [[1, 100, 0]], 0]],
+    [[9, 'different board', 100, 0, [[3, 200, 0]], 0]],
+    [[9, 'original', 120, 0, [[3, 200, 0]], 0], [9, 'peer', 103, 0, [[4, 210, 0]], 0]],
+    [], [],
+  ];
+  t.mock.method(globalThis, 'fetch', async () => Response.json(page));
+  const run = () => changeDetails(sample, { from: 0, via: 1, boardAt: 2, to: 3 }, {});
+  assert.equal((await run()).second.row[1], 'peer');
+  places[4][0] = 'C express';
+  assert.equal((await run()).second.row[1], 'original');
+  places[4][0] = 'C';
+  places[4][1]++;
+  assert.equal((await run()).second.row[1], 'original');
+  places[4][1]--;
+  page[2][0][4] = [[4, 200, 0]];
+  await assert.rejects(run(), /no longer served/);
+});
+
+test('Gangneung via Chuncheon keeps both named Uncheon arrivals selectable', async t => {
+  const id = name => data.places.findIndex(p => p[0] === name);
+  const from = id('강릉'), via = id('춘천'), to = id('운천');
+  const stops = [place(data.places[from]), place(data.places[to])];
+  const routes = transfers(data, graph, ...stops).filter(q => q.from === from && q.via === via);
+  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync(url)));
+  for (const arrival of [to, id('운천시외버스터미널')]) {
+    const option = routes.find(q => q.to === arrival);
+    assert.ok(option);
+    const { second } = await changeDetails(data, option, {}, stops, 0);
+    assert.equal(second.row[4][second.at][0], arrival);
+  }
 });

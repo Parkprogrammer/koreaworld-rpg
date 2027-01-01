@@ -116,10 +116,10 @@ export function coachOptions(data, graph, origin, destination) {
   for (const { from, start, connections } of starts) {
     if (changes.length === LIMIT && start + minEnd > changes[LIMIT - 1].total) break;
     // Only calls near the destination can rule out a one-change option.
-    for (const to of onward[from]) direct[to] = from + 1;
     // Keep departures distinct. A call on either arrival board already
     // serves the destination when that call is inside the access radius.
     for (const to of onward[from]) {
+      direct[to] = from + 1;
       const paired = twins?.[to];
       if (paired !== undefined) direct[paired] = from + 1;
     }
@@ -152,11 +152,12 @@ export function coachOptions(data, graph, origin, destination) {
       if (last && total === last.total && span > last.span) continue;
       const option = { from, via, to, start, end, total, span };
       if (via !== boardAt) option.boardAt = boardAt;
-      // Keep the best real pair of boards for each physical route.
+      // Keep distinct arrival labels selectable. Only identical labels
+      // at a shared destination can use the same detail lookup.
       // Deduplicate before truncation so another town can fill the slot.
       if (other !== undefined || twins?.[to] !== undefined) {
         const index = changes.findIndex(q => from === q.from &&
-          sameHub(via, q.via) && sameHub(to, q.to));
+          sameHub(via, q.via) && sameHub(to, q.to) && places[to][0] === places[q.to][0]);
         if (index >= 0) {
           if (rank(option, changes[index]) >= 0) continue;
           changes.splice(index, 1);
