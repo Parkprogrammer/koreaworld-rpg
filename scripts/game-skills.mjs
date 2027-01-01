@@ -22,6 +22,7 @@ const commands = body => Array.from(body.matchAll(/`([^`\n]+)`/g), m => m[1]);
 // Learn exact paths from the examples alongside the broader source patterns.
 // These are literal file names. Never expand a glob or run a Markdown snippet.
 export function exampleFiles(command) {
+  if (/^(?:src|public|scripts|tests)\/[\w./-]+\.[\w-]+$/.test(command) && !command.includes('..')) return [command];
   const [tool, path, mode, ...args] = command.trim().split(/\s+/);
   if (tool !== 'node' || !path) return [];
   if (path === 'scripts/ci-tests.mjs' && mode === 'only')

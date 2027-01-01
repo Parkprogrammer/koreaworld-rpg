@@ -11,10 +11,12 @@ assert.deepEqual(suggest(['.\\src\\streamer.js']), ['koop-collision', 'koop-webg
 assert.deepEqual(suggest(['scripts/bench-street-decks.mjs']), ['koop-collision', 'koop-webgl-performance']);
 for (const test of ['visit-ikseon-pay.mjs', 'visit-namsangol.mjs'])
   assert.deepEqual(suggest(['tests/' + test]), ['koop-playtest']);
+for (const file of ['public/caves/walk.js', 'public/caves/trail.js', 'tests/caves-build.mjs'])
+  assert.deepEqual(suggest([file]), ['koop-collision']);
 assert.deepEqual(suggest(['scripts/bench-stream-commits.mjs']), ['koop-webgl-performance']);
 assert.deepEqual(exampleFiles('node tests/new-motion.mjs --quick'), ['tests/new-motion.mjs']);
 assert.deepEqual(exampleFiles('node scripts/ci-tests.mjs only floor.mjs top.mjs'), ['tests/floor.mjs', 'tests/top.mjs']);
-for (const text of ['node ../outside.mjs', 'node tests/../outside.mjs', 'node tests/*.mjs', 'node scripts/ci-tests.mjs only ok.mjs ../else.mjs', 'node https://example.org/test.mjs', 'npm run smoke'])
+for (const text of ['public/../outside.js', 'src/*.js', 'node ../outside.mjs', 'node tests/../outside.mjs', 'node tests/*.mjs', 'node scripts/ci-tests.mjs only ok.mjs ../else.mjs', 'node https://example.org/test.mjs', 'npm run smoke'])
   assert.deepEqual(exampleFiles(text), []);
 for (const path of ['scripts/lib/park-props/furniture.mjs', 'tests/promote-local-assets.mjs'])
   assert.deepEqual(suggest([path]), ['koop-collision']);

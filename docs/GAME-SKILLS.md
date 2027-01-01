@@ -15,6 +15,7 @@
 node scripts/game-skills.mjs --help
 node scripts/game-skills.mjs src/walking.js
 node scripts/game-skills.mjs public/interact/loose.js
+node scripts/game-skills.mjs public/caves/walk.js
 node scripts/game-skills.mjs scripts/bench-street-decks.mjs
 node scripts/game-skills.mjs --changed
 node scripts/game-skills.mjs --check
@@ -28,7 +29,7 @@ node scripts/game-skills.mjs --check
 
 ### 절차를 고칠 때
 
-새 검사 예제를 추가할 때는 해당 `koop-` 스킬 안에 `node tests/street-tops.mjs`처럼 실제 명령을 인라인 코드로 적는다. 다음 실행부터 추천기가 명령에 들어 있는 파일을 그 스킬에 연결한다. 보행 측정처럼 두 분야에 걸치면 양쪽에서 같은 명령을 안내한다. `node scripts/ci-tests.mjs only` 뒤에 나열한 검사도 각각 연결된다. 넓은 소스 경로 규칙은 `scripts/game-skills.mjs`에서 관리한다.
+새 예제를 추가할 때는 해당 `koop-` 스킬 안에 `public/caves/walk.js` 같은 파일 경로나 `node tests/caves-build.mjs` 같은 실제 명령을 인라인 코드로 적는다. 다음 실행부터 추천기가 이 파일을 그 스킬에 연결한다. 두 분야에 걸치면 양쪽에서 같은 파일을 안내한다. `node scripts/ci-tests.mjs only` 뒤에 나열한 검사도 각각 연결된다. 폴더 단위 규칙은 `scripts/game-skills.mjs`에서 관리한다.
 
 1. 실패하는 입력과 기대 결과를 고정한다. 기존 시험을 먼저 찾고 실제 결함이 드러나는 작은 사례를 남긴다.
 2. 바뀐 코드로 동일한 사례와 가까운 반례를 실행한다. 속도를 다루면 같은 조건으로 전후를 측정한다. 근거와 수치는 PR에 남긴다.
@@ -44,7 +45,7 @@ For example, if an old parcel position still supports a walker, use both playtes
 
 ### Improving a skill
 
-Write each new check as an inline code command in the relevant `koop-` skill. Use the actual path, as in `node tests/street-tops.mjs`. On the next run the helper connects that path to the skill. Reference a shared command in both skills when a check spans two areas. The helper also recognizes each file listed after `node scripts/ci-tests.mjs only`. Maintain broader source patterns in `scripts/game-skills.mjs`.
+Write a literal path such as `public/caves/walk.js` or a command such as `node tests/caves-build.mjs` in inline code in the relevant `koop-` skill. On the next run the helper connects that file to the skill. Reference a shared file in both skills when a check spans two areas. The helper also recognizes each file listed after `node scripts/ci-tests.mjs only`. Maintain directory patterns in `scripts/game-skills.mjs`.
 
 1. Pin the failing input and expected result. Find an existing test first and keep the smallest case that exposes the defect.
 2. Exercise the same case and a nearby counterexample after the change. Compare performance under identical conditions. Put evidence and measurements in the PR.

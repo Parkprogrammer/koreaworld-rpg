@@ -19,6 +19,8 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 
 여의도에서 재현하려면 로컬 게임 주소 끝에 `?lat=37.526013&lon=126.922064&touch=0&server=off`를 붙인다. 소품이 다 나타나면 긴 의자와 평행하게 걸어 보고, 의자로 돌아서서 앞으로 걸으며 점프한다. 좌판은 모형 원점에서 약 46cm 높이다. 천장을 확인할 때는 빈 통로에 서서 의자를 등지거나 통로를 바라본다. 의자를 보면 제자리 점프도 올라서기로 이어질 수 있다. 점프 전후의 수평 위치, 정점의 머리 높이와 지붕 아랫면을 함께 비교한다. 속도가 0으로 바뀐 프레임에도 머리가 올라갔는지 확인한다.
 
+동굴에서는 `public/caves/room.js`의 조작이 `public/caves/walk.js`로 이어진다. 환선굴에서 양쪽 난간으로 점프한 뒤 안쪽으로 0.1초만 눌렀다 놓고, 다음에는 길게 눌러 내려온다. 굽은 계단에서는 `public/caves/trail.js`가 그린 두 기둥 사이의 직선과 발의 세 좌표를 비교한다. 천곡동굴 입구처럼 천장이 낮으면 `public/caves/rock.js`에서 난간 바로 위의 머리 공간까지 확인한다.
+
 아래에서 해당하는 한 줄부터 실행한다. 모형을 바꿨다면 모형 표면을 수직으로 쏜 광선과 발 높이도 비교한다.
 
 ## English
@@ -33,11 +35,14 @@ Probe the side and top on level ground first. Test the underside separately on a
 
 To reproduce in Yeouido, append `?lat=37.526013&lon=126.922064&touch=0&server=off` to the local game URL. After placement, walk parallel to the bench. Turn towards it and jump while walking forward. The seat is about 46 cm above the model origin. For a ceiling check, stand in the aisle and face along it or away from the seat. Facing the seat can trigger a climb even from rest. Compare the horizontal position before and after the jump as well as the peak head height and underside. Check for upward travel on the frame that ends at zero velocity.
 
+In caves trace the controls in `public/caves/room.js` to `public/caves/walk.js`. At Hwanseongul jump onto each rail. Tap inward for 0.1 s and release, then hold inward to step down. On a bend compare all three foot coordinates with the straight line between posts drawn in `public/caves/trail.js`. Under low arches like the Cheongok entrance, check the headroom above the pipe itself in `public/caves/rock.js`.
+
 Start with the closest row. When changing geometry, compare the predicted height with vertical ray hits on the actual model.
 
 | Symptom / 증상 | Focused check / 검사 |
 | --- | --- |
 | Tunnelling, falling, stairs / 통과, 낙하, 계단 | `node tests/walking-bike-rail.mjs` |
+| Cave rails, curves and clearance / 동굴 난간, 굽이와 천장 | `node tests/caves-build.mjs` |
 | Grip, seat, model height / 손잡이, 좌판, 모델 높이 | `node tests/street-tops.mjs` |
 | Posts and roofs / 기둥과 지붕 | `node tests/bollards-docks-solid.mjs` |
 | Park fixtures and aisles / 공원 시설과 통로 | `node tests/promote-local-assets.mjs` |
