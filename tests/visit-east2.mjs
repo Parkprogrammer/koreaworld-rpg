@@ -333,6 +333,22 @@ for (const edge of ['closing', 'weather', 'day', 'opening', 'paid']) {
   for (let i = 0; i < Ice.PULL; ++i) {
     w.sit(.2);
     assert.ok(w.offers()[0].label.includes((Ice.PULL - i) + '번 남음'));
+    if (edge === 'paid' && (i === 2 || i === 3)) {
+      // Wait until the line is under steady tension, then let it out one step.
+      w.sit(1.35);
+      const { hole, ride } = w.P, depth = hole.lure, level = ride.act.arg.height;
+      assert.equal(hole.up, i);
+      for (let j = 0; j < 6 && hole.up === i; j++) w.sit(.05);
+      assert.equal(hole.up, i - 1);
+      assert.ok(hole.lure > depth && ride.act.arg.height < level, 'a slip lowers the rod instead of reeling in');
+      assert.ok(w.offers()[0].label.includes((Ice.PULL - i + 1) + '번 남음'));
+      assert.equal(w.said.filter(s => s.includes('줄이 풀렸어요')).length, 1, 'one recovery cue per seat');
+      if (i === 2) { checkGrip(w); checkLine(w); }
+      tap(); w.sit(.05);
+      assert.equal(hole.up, i);
+      assert.ok(ride.act.arg.height > level && hole.lure === depth, 'reeling in lifts the rod again');
+      if (i === 2) { checkLine(w); checkGrip(w); }
+    }
     // A move can beat the next seat tick. The last pull must no longer count.
     if (edge === 'paid' && i === Ice.PULL - 1) {
       const last = w.offers()[0], x = w.pos.x;

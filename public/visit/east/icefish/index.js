@@ -79,7 +79,11 @@ export function create(K) {
       // Pivot the field's short rod at the player's hand. The line starts
       // at its last ring (0, .34, .5) and stays over the same hole.
       const a = seat.yaw, pose = seat.pose;
-      const pull = hole.state === 'pull' ? .8 + .2 * Math.max(0, 1 - (hole.t - hole.last) * 4) : hole.lift;
+      // Both a tug and a slipping line reset the tension timer. Only
+      // a tug lifts the hand. Follow the trout down when it takes line.
+      const pull = hole.state === 'pull'
+        ? .8 + (seat.slipped ? -.5 : .2) * Math.max(0, 1 - (hole.t - hole.last) * 4)
+        : hole.lift;
       const target = hole.state === 'bite' ? .17 : -.21 * pull;
       pose.pitch += (target - pose.pitch) * Math.min(1, dt * 14);
       pose.height = grip(pose.pitch); seat.gear.lean = pose.pitch;
@@ -226,6 +230,11 @@ export function create(K) {
     }
   }
   function told(e) {
+    seat.slipped = e === 'slip';
+    if (seat.slipped && !seat.warned) {
+      seat.warned = true;
+      K.say('줄이 풀렸어요. 1초마다 당겨 보세요', null, true);
+    }
     if (e === 'catch') seat.gear.down = catchLevel(hole.size);
     if (e === 'skim' || e === 'clear') sound('slosh', .5); if (e === 'jig') sound('bubble', .25); if (e === 'pull') sound('slosh', .4); if (e === 'bite') { sound('chae', .6); sound('slosh', .5, .05); }
     if (e === 'ground') K.say('미끼가 바닥에 닿았습니다. 조금씩 들었다 놓으세요'); else if (e === 'lost') K.say('놓쳤습니다! 찌가 떨리면 바로 채세요'); else if (e === 'off') K.say('줄이 느슨해져 산천어가 빠져나갔습니다'); else if (e === 'hooked') K.say('물었습니다! 쉬지 말고 당기세요');
