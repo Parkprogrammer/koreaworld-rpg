@@ -120,6 +120,17 @@ Photographs on the drive from Hamhung towards Pujon show black bands on white ro
 
 The road centre lines and cropland cover guide the placement. The size and spacing of markers, flowering season, seed heads and use of this pattern along other provincial roads are estimates. No individual marker or flower is a surveyed point.
 
+<a id="jongphyong"></a>
+#### 정평군 밭머리 원두막 / Jongphyong Field Shelter
+
+레이먼드 커닝엄이 2010년 8월 10일 찍은 [원산과 함흥 사이의 농로](https://www.flickr.com/photos/zaruka/4949219028/)에서 높은 네 기둥, 비스듬한 사다리, 짚을 이은 지붕과 주름진 가림막, 흙이 드러난 비탈과 밭을 확인했다. 같은 날의 [정평 오토바이 수리 사진](https://www.flickr.com/photos/zaruka/9479448470/)에서 푸른 띠, 앞뒤 짐받이, 나무 밑동의 흰 칠과 밀짚모자를 참고했다.
+
+첫 사진의 설명은 정평 근처라고 하지만 사진에 붙은 지도 좌표는 함흥 쪽이다. 두 장의 촬영 지점이 같다고 볼 근거는 없다. [정평읍](https://www.openstreetmap.org/node/2928081280) 북쪽 [굽은 길](https://www.openstreetmap.org/way/551293549)과 [큰길](https://www.openstreetmap.org/way/551293541)을 보고 게임의 자리를 골랐다. 물건을 둔 위치, 밭의 작물과 계절별 상태, 수리 도구와 동작은 추정이다. 원래 도로의 포장과 통행은 유지했다.
+
+Raymond Cunningham photographed the two scenes on 10 August 2010. His caption places the farm near Jongpyong, but the map tag lies closer to Hamhung. The photographs do not establish a common location. The game combines the shelter and the roadside repair at a bend north of town. The crop, tree species, hours and gestures are interpretations. The road follows the existing map.
+
+OpenStreetMap contributors supply the road and town references. Contains modified Copernicus Sentinel data (2024, 2025, 2026). The 10 m visible bands of S2A_52TCK_20241013_0_L2A, S2B_52TCK_20250526_0_L2A, S2B_52TCK_20261008_0_L2A and S2B_52TCK_20260928_0_L2A help distinguish broad fields from buildings. They cannot locate a small wooden shade shelter. No photographs or satellite pixels ship with the game.
+
 <a id="gyenam"></a>
 #### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
 
@@ -465,6 +476,16 @@ OpenStreetMap의 `shop=kiosk` 점이 위치의 근거다. 가까운 산책로나
 
 Locations come from OpenStreetMap `shop=kiosk` nodes. The windows face a nearby path or road. Sites on paths or with large changes in ground height were left out. The photos do not establish which node depicts the photographed kiosk. Dimensions, sign wording, stock and unseen elevations are estimates. These exteriors have no sales or population records.
 
+<a id="square-phones"></a>
+
+### 평양 광장의 전화기 세 대 / Three telephones by the square in Pyongyang
+
+- [2010년 9월 평양 광장에서 찍은 전화기](https://www.flickr.com/photos/roman-harak/5381130652)에서 색과 순서, 두 가지 다이얼과 단추, 수화기 모양과 꼬인 선을 보았다.
+- [매일신문의 2000년 기사](https://www.imaeil.com/page/view/2000033114252275177)는 당시 전화기 방식의 변화를 이해하는 데 참고했다.
+- 사진의 창틀과 상판을 보고 [박물관 앞 회랑](https://www.openstreetmap.org/?mlat=39.019904&mlon=125.754360#map=19/39.019904/125.754360)에서 출입문 옆 창 하나를 골랐다. 정확한 창 위치와 탁자 높이, 다리 구조는 추정했다. 지금도 같은 물건이 놓여 있는지는 알 수 없다.
+
+The 2010 photograph shows the colour order, two dials, the keypad, the handset shapes and the curled leads. The newspaper report gives historical context. The window bay, height and supports of the counter are estimates. The photograph does not establish the current location of these phones.
+
 <a id="pyongyang-roast"></a>
 
 ### 평양의 겨울 군고구마 매점 / Winter snack kiosks in Pyongyang
@@ -504,6 +525,15 @@ A [view of Hamhung Station](https://namu.wiki/w/함흥역) shows a white coach b
 [2019년 12월 고려투어 글과 사진](https://koryogroup.com/travel-guide/seafood-in-wonsan-north-korea-travel-guide)에서 부두 가장자리의 대야 두 줄, 밝은 조개와 짙은 조개를 나눈 모습, 나란히 놓은 생선과 낮은 걸상을 살폈다. [2014년 7월 28일 원산에서 촬영한 AP 사진](https://www.foxnews.com/world/wonsan-long-a-popular-destination-of-north-korean-vacationers-becomes-focus-of-tourism-push)은 저녁 식사 자리 위의 흰 골조를 보여 준다. [부두 외곽](https://www.openstreetmap.org/way/301136627)을 따라 남쪽으로 넓어지는 부분에 맞췄다. 매대의 정확한 자리와 크기, 붉은 천의 모양, 물건의 수량과 영업시간은 추정이다. 사진을 복제하지 않고 두 사람과 물건을 새로 그렸다.
 
 The [December 2019 Koryo Tours account and photos](https://koryogroup.com/travel-guide/seafood-in-wonsan-north-korea-travel-guide) show two rows of bowls with pale and dark shellfish sorted into separate containers, fish laid side by side and low stools. An [AP photograph from Wonsan on 28 July 2014](https://www.foxnews.com/world/wonsan-long-a-popular-destination-of-north-korean-vacationers-becomes-focus-of-tourism-push) shows a bare white frame over diners at dusk. The table follows a widening on the south side of the [mapped quay](https://www.openstreetmap.org/way/301136627). Its precise spot, dimensions, red canvas, quantities and hours are illustrative. The two people and goods use original geometry.
+
+<a id="jangdok-shoal"></a>
+
+### 원산 장덕도 물가 / Jangdok shore, Wonsan
+
+- OpenStreetMap 기여자가 표시한 [해변](https://www.openstreetmap.org/way/300974601), [부두](https://www.openstreetmap.org/way/301136625), [등대](https://www.openstreetmap.org/way/799294166)와 [고려투어의 산책로 사진](https://koryogroup.com/travel-guide/jangdok-island-lighthouse-wonsan-pier-north-korea-travel-guide)에서 섬과 보행로의 관계를 살폈다. 코페르니쿠스 Sentinel-2 영상 두 장은 해안선의 큰 윤곽을 보는 데 썼다.
+- [Roamscapes의 원산 여행 사진](https://roamscapes.com/wonsan-north-korea/)에서 목선 옆의 노란 그물과 운동복 차림의 사람, 대야와 물고기, 게와 불가사리를 참고했다. [Joseph Ferris의 원산 사진](https://josephferrispics.wordpress.com/2012/05/17/local-fisherman-in-wonson-north-korea/)에서 바위와 바구니, 물속을 살피는 자세와 주황색 작업복을 보았다. 도구 모양과 작업 동작, 배를 댄 자리는 추정했다. 산책로에서 물가로 내려가는 계단은 보행을 위해 추가했다.
+
+The OpenStreetMap beach, pier and lighthouse and the Koryo Tours photographs locate the walk. Copernicus Sentinel-2 scenes `S2A_52SCJ_20250622_0_L2A` and `S2B_52SCJ_20261008_0_L2A` show the broader coastline. The wooden boats, net, tracksuit, fish basin and tide life draw on Roamscapes. Joseph Ferris photographed people working among the rocks with baskets. The tools, movements and placement on this particular stretch of sand are interpretations. The access steps are an addition for walking in the game.
 
 <a id="wonsan-fishing"></a>
 ### 원산 방파제와 낚시 / Wonsan causeway and angling
@@ -1208,6 +1238,14 @@ The Kimchaek photographs informed the two groups by the stream, low bridge, fram
 The photograph by Matt Reichel just outside Kilju shows the girders deepening at the piers, gaps in the parapet, drains, two figures below the bridge, a dry bed and trees on the bank. A second photograph from North Pyongan informed the stubble and raised field borders. Clothing, the pail, bicycle motion, field layout and seasonal flow are interpretations.
 
 We compared four crossings near Kilju using the distance and angle to the tracks, the stream course and the ridge behind the bridge. The linked OpenStreetMap crossing is one plausible fit. The three Copernicus Sentinel-2 views and GLO-30 elevations cannot identify the exact location or clearance. The deck follows roughly 41 m of mapped road. Two estimated footprints give way to the channel. All 515 mapped buildings in this tile remain.
+
+<a id="onsong-lamps"></a>
+
+### 온성군 가로등 / Street lights in Onsong County
+
+- [온성읍](https://www.openstreetmap.org/node/10993149630), [굽은길 너머](https://www.openstreetmap.org/node/10998490572), [동쪽 들판](https://www.openstreetmap.org/node/10998490531)의 가로등 위치는 OpenStreetMap 기여자 자료를 따랐다. 차도 폭과 보도 턱이 지도와 달라 145곳의 기둥을 도로 가장자리에 맞춰 최대 약 6.5 m 옮겼다.
+- [청진의 버스와 전주](https://www.flickr.com/photos/32681890%40N06/24016673853/)에서 높고 가는 기둥, 아랫부분의 흰 칠, 위로 휘는 등팔과 전선을 살폈다. [청진의 주택가](https://www.flickr.com/photos/32681890%40N06/30573906740)에는 지붕 너머로 선이 이어진다. 온성의 기둥 높이와 색, 등갓, 접속함, 전선 115구간, 점등 시각과 밝기는 추정했다.
+- Lamp points come from OpenStreetMap contributors (ODbL). The three examples above cover the town, the bend and the fields. Posts move up to about 6.5 m to clear the game road and kerbs. Two Chongjin photographs show whitewashed feet, narrow curved arms and overhead lines. They are regional references. The height, paint, lenses, boxes, 115 short wire spans, hours and light levels in Onsong are estimates.
 
 <a id="chongjin-rail"></a>
 
@@ -2195,6 +2233,15 @@ The two 2019 pictures from [News1](https://www.news1.kr/photos/3861338) and [New
 The [rows of cut rice](https://www.flickr.com/photos/zaruka/15285375286) and [wooden carts](https://www.flickr.com/photos/zaruka/albums/72157624980972782/) are references from elsewhere in the country. The clothes, freight, timetable and stride are estimates. The 3 km/h speed follows the FAO table above. The time on the ground per stride, 67% for a fore hoof and 64% for a hind hoof, comes from a study of cattle on a treadmill. The movement of this particular ox is an interpretation.
 
 Copernicus Sentinel-2 L2A, tile `52SBG`, 10 m. 2019-05-03, 2019-05-23, 2020-09-04, 2020-09-19, 2021-05-02, 2021-05-22, 2022-05-02, 2022-05-27, 2022-09-19, 2022-09-24, 2025-09-10, 2026-05-01 and 2026-06-15. The field boundaries and the contrast between wet plots and standing crops are visible on clear dates. Several views have partial cloud. The satellite images do not resolve the cart or individual sheaves.
+
+<a id="jogang-row"></a>
+
+### 개성 판문구역 조강리 살림집 / Jogang-ri flats, Kaesong
+
+- OpenStreetMap 기여자가 그린 [서쪽 집](https://www.openstreetmap.org/way/442862815), [가운데 집](https://www.openstreetmap.org/way/503420818), [동쪽 집](https://www.openstreetmap.org/way/503420819)의 윤곽을 썼다. 2025년 5월 29일과 2026년 10월 1일의 Copernicus Sentinel-2 영상(S2B_52SBG_20250529_0_L2A, S2B_52SBG_20261001_0_L2A)에서는 논과 마을의 경계만 확인했다.
+- [38 North의 2026년 9월 18일 조강리 사진](https://www.38north.org/2026/10/across-the-border-an-area-awaiting-rural-development/)에서 세 동의 배열, 3층 창, 아래층 창살, 발코니 태양전지판, 박공과 지붕의 말리는 강냉이를 참고했다. 사진 속 집과 각 윤곽의 대응, 층고, 뒷면 창과 문, 빨래, 풀과 빗물 자국은 추정이다. [가정용 태양광 자료](https://www.38north.org/2023/05/north-koreas-energy-sector-civilian-solar-power/)도 참고했다. 사진은 게임에 넣지 않았다.
+
+The linked OpenStreetMap outlines set the dimensions and orientation. The two Copernicus Sentinel-2 views establish the field edge. The September 18 photographs in 38 North show a row of three, the storeys, window grilles, recessed balconies, solar panels, gables and maize on a roof. Matching this row to the three mapped outlines is an interpretation. The heights, rear walls and entrances, laundry, plants and weathering are estimates. The models contain no photograph pixels.
 
 <a id="rimhan-ri"></a>
 ### 개성 림한리 살림집 / Rimhan-ri Homes, Kaesong
