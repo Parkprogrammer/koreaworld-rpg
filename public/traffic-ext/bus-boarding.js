@@ -258,11 +258,9 @@ export function createBusBoarding(c) {
   let places = [], placesAt, placesN, service, terminals, opening, CR, disposed = false;
   // A coach choice belongs to the departure area, not a particular edge.
   // Keep the coordinates through a tile reload without retaining the route.
-  let departure = '', originX, originZ;
+  let departure = null;
   function rememberDeparture(S) {
-    departure = S.wish;
-    originX = P.x;
-    originZ = P.z;
+    departure = S.wish ? { name: S.wish, x: P.x, z: P.z } : null;
   }
   // The optional module and its data are visit-scoped. Keep the original
   // destinations available while alias search is loading or offline.
@@ -319,8 +317,7 @@ export function createBusBoarding(c) {
         if (S.target) armed = false;
         S.wish = '';
       }
-      // Reloading the list after each short walk must not move the origin.
-      if (S.wish && places.length && S.wish !== departure) rememberDeparture(S);
+      if (S.wish && places.length) rememberDeparture(S);
     }
     return places;
   }
@@ -615,9 +612,6 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
     if (!to || bus) picker.close();
     else if (picker.open) picker.tick(service.minute, passengerAge(), priced);
     if (bar && host && btn.parentNode !== host) { host.append(dest, btn); shown = ''; } else if (bar && !host && btn.parentNode !== row) { row.append(dest, btn); shown = ''; }
-    // A short walk across the stop may end before any notice is due.
-    // Build the hidden bar and its listeners only with the first message.
-    if (!bar && !bus && !act && !line) return;
     const key = head + '|' + line + '|' + act + skippable + to;
     if (key === shown) return;
     if (!bar) build();
@@ -629,15 +623,14 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
     if (act) { btn.textContent = tr(T[act]); if (act !== 'rung') { const k = document.createElement('kbd'); k.textContent = 'B'; if (host) btn.prepend(k); else btn.append(k); } }
   }
 
-  const hideRider = a => a === c.rider();
   let tick = 0;
   function frame(dt) {
     if (disposed) return;
     const bus = c.rider(), t = c.trip();
-    drawDoors(c.THREE, c.scene, fleet(), now(), G()?.camera?.position || P, c.uBusDoor, c.night(), bus && t?.cabinInside ? hideRider : undefined);
+    drawDoors(c.THREE, c.scene, fleet(), now(), G()?.camera?.position || P, c.uBusDoor, c.night(), a => a === bus && !!t?.cabinInside);
     if (step && st.seat !== control) step = null;
     if (bus) {
-      departure = '';
+      departure = null;
       armed = false; stop = null; clearPlaces();
       if (soon.length) soon = [];
       if (call) release();
@@ -665,12 +658,11 @@ body:is(.metro-inside,.ci-inside,.ui-modal) #bus-bar{display:none}`;
         scan = .4;
         const S = departure && !step && c.service?.();
         if (S) {
-          const dx = P.x - originX, dz = P.z - originZ;
-          if (S.wish !== departure) departure = '';
+          if (S.wish !== departure.name) departure = null;
           // Allow the 130 m opposite-bay search and both walking margins.
-          else if (dx * dx + dz * dz > (130 + 2 * NEAR) ** 2) {
+          else if (hypot(P.x - departure.x, P.z - departure.z) > 130 + 2 * NEAR) {
             S.wish = '';
-            departure = '';
+            departure = null;
             armed = false;
           }
         }
