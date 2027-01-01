@@ -258,7 +258,7 @@ export function createOnline(g) {
       let vt = '', xt = '', nt = '', qt = '', rt = ''; for (const t of o.look || []) { let m; if ((m = LOOK_C.exec(t))) { cx = +m[1] - 100; cz = +m[2] - 100; yb = +m[3]; } else if ((m = LOOK_M.exec(t))) { mode = m[1]; car = m[2]; } else if (LOOK_V.test(t)) vt = t; else if (EXTRA.test(t)) xt = t; else if (LOOK_N.test(t)) nt = t; else if (LOOK_R.test(t)) rt = t; else if (LOOK_Q.test(t)) qt = t; }
       // The 16 character extra slot carries one full pitch, never chat or pose.
       e.diamond = o.look?.find(t => /^k[0-9a-z]{15}$/.test(t)) || '';
-      if (e.diamond) vt = e.avTok;
+      if (e.diamond) { vt = e.avTok; e.fieldAction = o.speed; }
       if (qt) vt = e.avTok; e.race = qt;                                       // in a race together: racing/meet.js
       if (nt) { vt = e.avTok; e.crewTok = nt; e.crewAt = now; }             // officers stand round them: officers.js
       if (rt) { vt = e.avTok; e.riotTok = rt; e.riotNew = true; }
@@ -393,6 +393,7 @@ export function createOnline(g) {
       msg.speed = flightPose(st.car, st.airPilot.gear, st.airPilot.seats?.net.x);
       msg.yaw = Math.atan2(Math.sin(st.yaw), Math.cos(st.yaw));
     }
+    if (st.diamondRoom?.action && look[2] === st.diamondRoom.token) msg.speed = st.diamondRoom.action;
     const s = JSON.stringify(msg);
     if (force || s !== lastPose) { if (send(msg)) lastPose = s; }
   }
@@ -466,7 +467,7 @@ export function createOnline(g) {
         const first = retry === 0;
         st.diamondRoom = {
           id: m.id, token: '',
-          read: () => [...peers.values()].filter(e => e.diamond).map(e => ({ id: e.id, token: e.diamond })),
+          read: () => [...peers.values()].filter(e => e.diamond).map(e => ({ id: e.id, token: e.diamond, action: e.fieldAction })),
         };
         st.airCrew = aircrew(send, peers, m.id);
         st.airCrew.update(m.claims);
