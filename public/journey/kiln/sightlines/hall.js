@@ -103,7 +103,7 @@ export function profile(canvas, row, edge, sprites) {
     ctx.fillStyle = '#e8f4f6';
     ctx.font = 'bold 30px system-ui';
     ctx.textAlign = 'center';
-    ctx.fillText(heights[i] || '–', x, 284);
+    ctx.fillText(heights[i] || '-', x, 284);
     if (!heights[i]) continue;
     ctx.globalAlpha = lit[i] ? 1 : .38;
     ctx.drawImage(sprites[ids[i] % sprites.length], x - 81, y - 100, 162, 116);

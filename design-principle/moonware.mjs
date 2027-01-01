@@ -652,8 +652,12 @@ async function tradeRound(page, after, shot) {
     if (await log.isVisible()) throw Error('Preview paid out before commit');
     await commit.click();
     await log.locator('summary').click();
+    await log.locator('input:enabled').waitFor();
+    const progress = log.locator('output');
     await log.locator('input').press('Home');
+    if (!(await progress.innerText()).startsWith('0/')) throw Error('Ledger did not rewind');
     await log.locator('input').press('End');
+    if ((await progress.innerText()).startsWith('0/')) throw Error('Ledger did not play');
   }
   await shot('market-ledger', '.kc-trade-past canvas');
   if (after) {
@@ -1131,6 +1135,7 @@ export async function dailyTrial(page, after, shot) {
     await scores.locator(':scope > summary').click();
     await week.locator('summary').click();
     const cells = week.locator('button');
+    await cells.nth(20).waitFor();
     if (await cells.count() !== 21 || !(await cells.nth(19).innerText()).includes('★')) throw Error('Missing week');
   }
   await shot('rally-week', '.kc-week-grid');
@@ -1451,6 +1456,7 @@ export async function blendTrial(page, after, shot) {
     if (!await controls.last().isDisabled()) throw Error('Unexpected change after undo');
     await controls.nth(1).click();
     await lab.locator('.kc-blend-advice summary').click();
+    await lab.locator('.kc-blend-advice p').nth(3).waitFor();
     if (await lab.locator('.kc-blend-advice p').count() !== 4) throw Error('Budget breakdown missing');
   }
   await shot('blend-limits', '.kc-blend-advice');

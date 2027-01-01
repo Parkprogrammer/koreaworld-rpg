@@ -98,7 +98,7 @@ export function studio(root, t, book, saved) {
     const { row, state, plan } = game;
     choices.forEach((key, i) => key.setAttribute('aria-pressed', String(i === level)));
     cells.forEach((key, i) => {
-      key.textContent = row[i] || '–';
+      key.textContent = row[i] || '-';
       key.className = plan.start[i] ? 'kc-fixed' : 'kc-adjust';
       key.classList.toggle('kc-slice', rays[edge].includes(i));
       key.setAttribute('aria-pressed', String(i === focus));
@@ -125,7 +125,7 @@ export function studio(root, t, book, saved) {
       (state.blocked.size ? t(' / 불가능한 줄 ', ' / Impossible lines ') + state.blocked.size : '');
     const lit = profile(side, row, edge, sprites);
     caption.textContent = describe(edge) + t(' / 지금 보이는 칸 ', ' / Currently visible ') +
-      (rays[edge].filter((_, i) => lit[i]).map(cellName).join(', ') || '–');
+      (rays[edge].filter((_, i) => lit[i]).map(cellName).join(', ') || '-');
     side.setAttribute('aria-label', caption.textContent);
     renderHall(stage, row, sprites, rotation, state.done ? -1 : focus, state.done ? -1 : edge);
     stage.setAttribute('aria-label', t('전시장 ', 'Hall ') + (rotation * 90) + '° / ' + row.join(' '));

@@ -80,7 +80,7 @@ function play(panel, title, name, t) {
   }
   function inspect() {
     const time = Number(slider.value);
-    tick.textContent = clock(time) + ' – ' + clock(time + 1) +
+    tick.textContent = clock(time) + ' - ' + clock(time + 1) +
       (attempt.collisions.includes(time) ? t(' / 길이 겹칩니다', ' / Road conflict') : '');
     events.replaceChildren();
     attempt.carts.forEach((cart, i) => {
@@ -148,7 +148,7 @@ function play(panel, title, name, t) {
     rows = game.choices.map((options, i) => {
       const card = element('div', controls, null, 'kc-signal');
       element('strong', card, labels[i] + ' / ' + options[0][0].stops.map(n => '★' + n).join(' → '));
-      const route = select(card, options.map(([first], j) => [String(j), '0–' + first.route.replaceAll('x', '').split('').join('–')]));
+      const route = select(card, options.map(([first], j) => [String(j), '0-' + first.route.replaceAll('x', '').split('').join('-')]));
       const delay = select(card, options[0].map((_, j) => [String(j), clock(j)]));
       const inputs = [route, delay];
       inputs.forEach((control, j) => {

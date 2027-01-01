@@ -16,7 +16,7 @@ export function terms(t, text) {
   const place = i => i + ' ' + t(...places[i]);
   const item = i => 'ABC'[i] + ' ' + text.shape(i);
   const goods = gains => Object.keys(resources).filter(k => gains[k])
-    .map(k => t(...resources[k]) + ' +' + gains[k]).join(', ') || '–';
+    .map(k => t(...resources[k]) + ' +' + gains[k]).join(', ') || '-';
   const wait = count => count ? t(' / 대기 ', ' / Wait ') + count * 30 + t('분', ' min') : '';
   const failure = key => t(...failures[key]);
   function event(move, state) {
@@ -28,7 +28,7 @@ export function terms(t, text) {
     return road + ' ' + clock(move.depart) + ' → ' + clock(state.time) + ' / ' + place(move.link.to) + wait(move.wait);
   }
   function sign(stall) {
-    return place(stall.id) + ' / ' + clock(stall.open) + '–' + clock(stall.close) + ' / ' +
+    return place(stall.id) + ' / ' + clock(stall.open) + '-' + clock(stall.close) + ' / ' +
       item(stall.shape) + ' → ' + goods(stall.reward);
   }
   return { goods, place, item, wait, failure, event, sign };

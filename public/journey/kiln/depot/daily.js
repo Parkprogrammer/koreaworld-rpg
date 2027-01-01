@@ -26,7 +26,7 @@ function weekly(parent, t, league, tiers, open) {
         const star = record && record.pushes <= record.target;
         if (record) wins++;
         if (star) stars++;
-        const label = !record ? '—' : (star ? '★' : '✓') + record.pushes;
+        const label = !record ? '-' : (star ? '★' : '✓') + record.pushes;
         const key = button(table, label, () => {
           panel.open = false;
           open(day, i);

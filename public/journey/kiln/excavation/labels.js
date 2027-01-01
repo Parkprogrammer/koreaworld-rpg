@@ -122,7 +122,7 @@ export function labelOffice(parent, t, current) {
     } else {
       const slots = element('div', shift, null, 'kc-kiln-cards kc-label-slots');
       for (const [i, id] of row.entries()) {
-        const key = button(slots, (i + 1) + '. ' + (id == null ? '—' : t(...find(id).name)), () => {
+        const key = button(slots, (i + 1) + '. ' + (id == null ? '-' : t(...find(id).name)), () => {
           target = i;
           render();
         });

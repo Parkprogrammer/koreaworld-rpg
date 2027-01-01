@@ -154,7 +154,7 @@ export function square(root, t, name, storage) {
       element('th', tr, text.shape(i)).scope = 'row';
       for (const key of ['wet', 'dry', 'finished']) element('td', tr, state[key][i]);
       const count = request?.[i] || 0;
-      element('td', tr, count ? (state.finished[i] >= count ? '✓ ' : '') + count : '–');
+      element('td', tr, count ? (state.finished[i] >= count ? '✓ ' : '') + count : '-');
     }
     favourite.textContent = state.month === months ? '' :
       t('이달의 인기 그릇 ', 'Market favourite ') + text.shape((state.month + plan.offset) % 3);

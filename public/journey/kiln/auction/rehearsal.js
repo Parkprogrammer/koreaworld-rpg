@@ -141,7 +141,7 @@ function build(root, words, original, signal) {
       key.setAttribute('aria-label', words.name(book, lot.id) + t(' 연습 입찰', ' trial bid'));
       key.onchange = validate;
       element('small', card, t('원래 입찰 ', 'Original bid ') + original.bids[index][column]);
-      element('small', card, t('최고 상대 ', 'Best rival ') + (opponent === null ? '—' : curator(book, opponent) + ' ' + rivalBid));
+      element('small', card, t('최고 상대 ', 'Best rival ') + (opponent === null ? '-' : curator(book, opponent) + ' ' + rivalBid));
       element('small', card, t('최소 낙찰가 ', 'Winning threshold ') + amount + t(' / 결제 ', ' / Paid ') + price);
       return key;
     });

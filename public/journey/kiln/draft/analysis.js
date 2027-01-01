@@ -20,7 +20,7 @@ export function standings(parent, table, words, t) {
     const choices = [[[], t('전체 진열', 'Entire shelf')]];
     for (const group of [...entry.lines, ...entry.bonds]) {
       const reason = [group.colors && t('무늬', 'Pattern'), group.shapes && t('형태', 'Form')].filter(Boolean).join(' + ');
-      choices.push([group.cells, group.cells.map(words.cell).join('–') + ' ' + reason + ' +' + group.value]);
+      choices.push([group.cells, group.cells.map(words.cell).join('-') + ' ' + reason + ' +' + group.value]);
     }
     if (entry.featured.length) choices.push([entry.featured, '★ +' + entry.stars]);
     const picker = select(card, choices.map(([, label], i) => [String(i), label]));

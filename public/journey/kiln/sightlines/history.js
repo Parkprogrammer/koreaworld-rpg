@@ -31,7 +31,7 @@ export function timeline(root, t, jump) {
     const before = game.frame(i - 1);
     const id = i ? frame.findIndex((n, j) => n !== before[j]) : -1;
     const move = id < 0 ? '' : ' / ' + 'ABCD'[id % 4] + (1 + Math.floor(id / 4)) +
-      ' / ' + (before[id] || '–') + ' → ' + (frame[id] || '–');
+      ' / ' + (before[id] || '-') + ' → ' + (frame[id] || '-');
     readout.textContent = i + '/' + game.length + move;
     slider.setAttribute('aria-valuetext', readout.textContent);
     if (!preview.hidden) {

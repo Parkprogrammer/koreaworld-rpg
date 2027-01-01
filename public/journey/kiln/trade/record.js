@@ -15,6 +15,7 @@ export function record(root, t) {
   const slider = element('input', archive);
   slider.type = 'range';
   slider.min = '0';
+  slider.disabled = true;
   slider.setAttribute('aria-label', t('교역 경로 되짚기', 'Replay trade route'));
   const info = element('output', archive);
   const stations = element('div', archive, null, 'kc-merchant-stamps');
@@ -36,13 +37,18 @@ export function record(root, t) {
     details.textContent = trade.cargo.map(words.item).join(' → ') + ' / ' + words.goods(trade.gains);
     slider.max = String(trade.path.length);
     slider.value = slider.max;
+    slider.disabled = false;
     scrub();
   }
   choose.onchange = inspect;
-  archive.ontoggle = inspect;
+  archive.ontoggle = () => {
+    if (archive.open) inspect();
+    else slider.disabled = true;
+  };
   slider.oninput = scrub;
   return (log, captions, names) => {
     history = log.current().past;
+    slider.disabled = true;
     plan = log.plan;
     text = captions;
     words = names;

@@ -29,7 +29,7 @@ function tree(root, snapshot, words, watch) {
     tie.pair.forEach((id, i) => {
       const line = element('div', track);
       element('span', line, (id === tie.winner ? '★ ' : '') + team(id));
-      element('strong', line, tie.legs ? String(tie.totals[i]) : '–');
+      element('strong', line, tie.legs ? String(tie.totals[i]) : '-');
       if (id === tie.winner) line.className = 'kc-cup-winner';
     });
     for (const row of snapshot.played) {

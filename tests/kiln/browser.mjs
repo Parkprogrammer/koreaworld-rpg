@@ -11,7 +11,7 @@ export async function tour(en, mobile) {
     const page = await browser.newPage({ viewport: { width: mobile ? 320 : 1200, height: 640 }, isMobile: mobile, hasTouch: mobile });
     const errors = [], files = [];
     page.setDefaultTimeout(4000);
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', error => errors.push(error.stack || error.message));
     await page.route('**/*', route => {
       const { pathname } = new URL(route.request().url());
       if (pathname === '/') return route.fulfill({ contentType: 'text/html', body:

@@ -91,7 +91,7 @@ export function market(root, t, refresh) {
     const run = office.run;
     const state = run?.state ?? placeholder;
     chart(canvas, map, run?.frames ?? [placeholder], target);
-    sign.textContent = stall ? words.sign(stall) : words.place(0) + ' / ' + clock(0) + '–' + clock(closing);
+    sign.textContent = stall ? words.sign(stall) : words.place(0) + ' / ' + clock(0) + '-' + clock(closing);
     letter.textContent = stall ? ((map.closed | state.mask) & (1 << target) ? words.failure('served') : t(...stall.request)) :
       t('짐을 모두 비우고 여기로 돌아오세요.', 'Return here with an empty rack.');
     roads.replaceChildren();
