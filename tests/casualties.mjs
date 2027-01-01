@@ -94,6 +94,7 @@ C.claim(g.id, 2); log.length = 0; assert.ok(C.drop('c')); assert.deepEqual(log, 
     fall(() => away++); const before = rescue(); save('b');
     assert.equal(await before, false); assert.equal(away, 1); assert.equal(C.of('player'), null);
     assert.ok(await rescue({ arrive: async () => true })); assert.equal(C.hp('player'), 40);
+    assert.match(messages.at(-1), /의식을 잃은.*병원까지 옮겼습니다/);
   } finally {
     for (const [k, desc] of old) if (desc) Object.defineProperty(globalThis, k, desc); else delete globalThis[k];
   }
