@@ -1,7 +1,7 @@
-// Local guide to the existing skills. Reads paths and Markdown, never executes
+// Local guide to the existing skills. Reads paths, imports and Markdown, never executes
 // a command from a skill. Run from the repository root.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,6 +10,7 @@ const read = file => readFileSync(root + file, 'utf8').replaceAll('\r\n', '\n');
 const index = 'docs/GAME-SKILLS.md';
 const skills = [
   ['koop-playtest', /^(?:public\/(?:ui|phone|interact|visit|life|people)\/|src\/(?:main|walking|input)|tests\/(?:activity|save-activities|loose-things))/],
+  ['koop-visit-state', /^public\/lib\/visitor\.js$/],
   ['koop-collision', /^(?:src\/(?:walking|streamer|props\/)|public\/(?:carjack\/|app-ext\/rooftops|data\/rooftop-props|interact\/(?:loose|vault)|people\/treads|props-ext\/)|scripts\/lib\/(?:park-props|roof-props|facility-props|prop-kit)\/|tests\/(?:street-tops|walking|landmark-slopes|bollards|regress-push|loose-things|promote-local-assets|shade-trees))/],
   ['koop-webgl-performance', /^(?:src\/(?:streamer|chunk|render|props\/|traffic\/)|public\/(?:people|props-ext|app-ext)\/|scripts\/(?:vite|bench-stream-commits|render-benchmark|mobile-benchmark|perf-ab|perf-duel)|vite\.config|tests\/(?:perf|scene-cost|memory-growth|flight-waste|webgpu))/],
   ['real-world-reconstruction', /^(?:src\/landmarks\/|data\/ngii\/|public\/landmarks\/)/],
@@ -30,12 +31,24 @@ export function exampleFiles(command) {
   return /^(?:tests|scripts)\/[\w./-]+\.[cm]?js$/.test(path) && !path.includes('..') ? [path] : [];
 }
 
+// A cafe, a cave and a ride can all depend on the same visitor check.
+// Look only in the given source files. Do not follow links outside this
+// checkout, load the modules or assume that a sparse path exists locally.
+function usesVisitor(path) {
+  if (!/^(?:public\/.+\.js|tests\/.+\.mjs)$/.test(path)) return false;
+  const file = root + path;
+  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return false;
+  const local = realpathSync(file);
+  return local.startsWith(root) && /\b(?:from\s*|import\s*\(\s*)['"](?:(?:\.\.\/)+(?:public\/)?|\/)lib\/visitor\.js['"]/.test(readFileSync(local, 'utf8'));
+}
+
 export function suggest(files) {
   const home = root.replaceAll('\\', '/');
   const paths = new Set(files.map(f => {
     const path = posix.normalize(f.replaceAll('\\', '/'));
     return path.startsWith(home) ? path.slice(home.length) : path;
   }));
+  if ([...paths].some(usesVisitor)) paths.add('public/lib/visitor.js');
   return skills.filter(([name, pattern]) => {
     const file = fileOf(name);
     if (paths.has(file)) return true;

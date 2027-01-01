@@ -5,6 +5,7 @@
 | 증상 / Symptom | 먼저 읽을 파일 / Start here |
 | --- | --- |
 | 입력, 안내, 보상, 저장 / Input, prompts, rewards, saves | [플레이 검증 / Playtest](../.claude/skills/koop-playtest/SKILL.md) |
+| 중복 결제, 사라진 표, 시민 변경 / Double payment, lost tickets, player changes | [방문자와 결제 / Visits and payments](../.claude/skills/koop-visit-state/SKILL.md) |
 | 벽 통과, 낙하, 공중에 뜨는 발 / Clipping, falls, floating feet | [보행과 충돌 / Collision](../.claude/skills/koop-collision/SKILL.md) |
 | 화면 끊김, 로딩, 메모리 / Stutter, loading, memory | [WebGL 성능 / Performance](../.claude/skills/koop-webgl-performance/SKILL.md) |
 | 실측 지형과 건물 복원 / Real streets and buildings | [실측 복원 / Reconstruction](../.claude/skills/real-world-reconstruction/SKILL.md) |
@@ -14,6 +15,7 @@
 ```sh
 node scripts/game-skills.mjs --help
 node scripts/game-skills.mjs src/walking.js
+node scripts/game-skills.mjs public/sights/picnic.js
 node scripts/game-skills.mjs public/interact/loose.js
 node scripts/game-skills.mjs public/caves/walk.js
 node scripts/game-skills.mjs scripts/bench-street-decks.mjs
@@ -26,6 +28,8 @@ node scripts/game-skills.mjs --check
 저장소 루트에서 [공통 지침](../AGENTS.md)을 읽고 필요한 절차만 고른다. 파일을 직접 주거나 `--changed`로 현재 브랜치와 작업 중인 파일을 함께 본다. `origin/main`, 로컬 `main` 순으로 공통 이력을 찾고, 둘 다 없으면 작업 중인 파일만 표시한다. 이때 이미 커밋한 경로는 직접 지정한다. 추천기는 로컬에서 경로만 읽는다. 외부 코드를 설치하거나 게임과 검사를 실행하지 않는다.
 
 예를 들어 상자를 옮긴 뒤 예전 위치에 설 수 있으면 상호작용과 충돌 두 절차를 쓴다. 같은 상자를 들기 전, 든 동안, 내려놓은 뒤의 원래 자리와 새 자리를 확인한다. 보이지 않는 상자가 여전히 발을 받치면 배치 갱신을 먼저 조사한다.
+
+`public/sights/picnic.js`처럼 방문자 확인 모듈 `public/lib/visitor.js`를 불러오는 파일은 폴더가 달라도 방문자와 결제 절차를 추천한다. 지정한 게임 코드와 테스트의 가져오기 구문만 읽는다. 부분 체크아웃에 파일이 없으면 문서의 예제와 경로 규칙으로 찾는다.
 
 ### 절차를 고칠 때
 
@@ -42,6 +46,8 @@ node scripts/game-skills.mjs --check
 Read [the shared instructions](../AGENTS.md) at the repository root, then pick the relevant procedure. Pass paths directly or use `--changed` for the branch and working files. It looks for shared history with `origin/main`, then local `main`. If neither is available it reports only working changes. Pass committed paths explicitly in that case. The helper reads local paths. It does not install dependencies, start the game or run tests.
 
 For example, if an old parcel position still supports a walker, use both playtesting and collision. Probe the source and destination before pickup, during carry and after dropping the same parcel. If hidden geometry still supports the feet, check placement invalidation first.
+
+A file such as `public/sights/picnic.js` that imports `public/lib/visitor.js` leads to Visits and payments even outside the main activity folders. The guide checks imports in the supplied game and test files. For files absent from a sparse checkout it uses the path rules and documented examples.
 
 ### Improving a skill
 
@@ -63,4 +69,6 @@ Write a literal path such as `public/caves/walk.js` or a command such as `node t
 | [Three.js performance](https://github.com/CloudAI-X/threejs-skills/blob/9dd1234d3a3bbc23be6d0d46bce63c2962b940c6/skills/threejs-performance/SKILL.md) | 렌더 패스와 비용 분리 / Compare equivalent render passes | MIT |
 | [Three.js Octree](https://github.com/mrdoob/three.js/blob/a4b7d83da139eb98d1db64a93deef319751abfc4/examples/jsm/math/Octree.js), [Box2D collision](https://github.com/erincatto/box2d/blob/3fb7f9d72d4c0ac653cce9f184add2610074ebe3/docs/collision.md) | 주변 후보를 좁히고 실제 접촉 판정 / Filter candidates before exact contact tests | MIT |
 | [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh/blob/37ea8d772c9260e73df9f9731a4935d6b015836d/README.md) | 로컬 좌표와 변경된 범위 / Local coordinates and invalidation when geometry changes | MIT |
+| [Game Studio, Web Game Foundations](https://github.com/openai/plugins/blob/e9ae26d8afef9899c8e7cf6b3d50b1755d337cf3/plugins/game-studio/skills/web-game-foundations/SKILL.md), [Phaser Scene](https://github.com/phaserjs/phaser/blob/b53cd9cd86a1d30d99249bd3f7d4b7025af08d91/src/scene/Systems.js#L762-L803) | 표의 저장 시점과 화면 종료 구분 / Save a ticket independently of scene cleanup | MIT |
+| [XState promises](https://github.com/statelyai/xstate/blob/84348436e97f3ce09c041a64ad977ea6d7d1aa14/packages/core/src/actors/promise.ts#L536-L562) | 응답이 올 때도 활동이 유효한지 확인 / Check that the action is still active when a promise settles | MIT |
 | [Phaser Arcade Physics](https://github.com/phaserjs/phaser/blob/b53cd9cd86a1d30d99249bd3f7d4b7025af08d91/src/physics/arcade/World.js) | 시간 간격과 정적 물체 분리 / Compare simulation steps and separate static geometry | MIT |

@@ -9,13 +9,20 @@ assert.deepEqual(suggest(['public/interact/loose.js', 'public/interact/loose.js'
 assert.deepEqual(suggest(['.\\src\\streamer.js']), ['koop-collision', 'koop-webgl-performance']);
 // The benchmark appears in both skills. No special case for its name in the router.
 assert.deepEqual(suggest(['scripts/bench-street-decks.mjs']), ['koop-collision', 'koop-webgl-performance']);
-for (const test of ['visit-ikseon-pay.mjs', 'visit-namsangol.mjs', 'nearby-actions.mjs'])
+for (const test of ['visit-ikseon-pay.mjs', 'visit-namsangol.mjs'])
   assert.deepEqual(suggest(['tests/' + test]), ['koop-playtest']);
 assert.deepEqual(suggest(['src/ui/exploration.css']), ['koop-playtest']);
 for (const file of ['public/caves/walk.js', 'public/caves/trail.js', 'tests/caves-build.mjs'])
   assert.deepEqual(suggest([file]), ['koop-collision']);
-for (const file of ['public/caves/room.js', 'tests/activity-phone.mjs'])
-  assert.deepEqual(suggest([file]), ['koop-playtest', 'koop-collision']);
+assert.deepEqual(suggest(['tests/activity-phone.mjs']), ['koop-playtest', 'koop-collision']);
+assert.deepEqual(suggest(['public/caves/room.js']), ['koop-playtest', 'koop-visit-state', 'koop-collision']);
+assert.deepEqual(suggest(['tests/nearby-actions.mjs']), ['koop-playtest', 'koop-visit-state']);
+assert.deepEqual(suggest(['public/lib/visitor.js']), ['koop-visit-state']);
+assert.deepEqual(suggest(['public/visit/kit.js']), ['koop-playtest', 'koop-visit-state']);
+// These files import the helper without being named in any skill.
+assert.deepEqual(suggest(['tests/market-jungbu.mjs']), ['koop-visit-state']);
+assert.deepEqual(suggest(['tests/neungdong-houses.mjs']), ['koop-visit-state']);
+assert.deepEqual(suggest(['public/sights/nonexistent.js', 'tests/harbour-body-tickets.mjs']), []);
 assert.deepEqual(suggest(['scripts/boot-smoke.mjs']), ['koop-webgl-performance']);
 assert.deepEqual(suggest(['scripts/bench-stream-commits.mjs']), ['koop-webgl-performance']);
 assert.deepEqual(exampleFiles('node tests/new-motion.mjs --quick'), ['tests/new-motion.mjs']);
