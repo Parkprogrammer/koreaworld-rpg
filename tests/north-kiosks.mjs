@@ -33,6 +33,8 @@ import { fuelCourts } from '../public/app-ext/north-world.js';
 import { createScenery as loadCourt } from '../public/app-ext/north-fuel-court.js';
 import { jadeRow } from '../public/app-ext/north-world.js';
 import { createScenery as rajinShops } from '../public/app-ext/north-rajin-front.js';
+import { hoeryongTurn } from '../public/app-ext/north-world.js';
+import { createScenery as turnScene } from '../public/app-ext/north-hoeryong-walk-street.js';
 import { foodStreet } from '../public/app-ext/north-world.js';
 import { createScenery as noodleHouse } from '../public/app-ext/north-hoeryong-row.js';
 import { pasture } from '../public/app-ext/north-world.js';
@@ -287,6 +289,7 @@ try{
   points.push([paddyLane.x,paddyLane.z]);
   for(const {x,z} of fuelCourts)points.push([x,z],[x-55,z-63],[x+62,z+54]);
   points.push([jadeRow.x,jadeRow.z]);
+  points.push([hoeryongTurn.x,hoeryongTurn.z]);
   points.push([foodStreet.x,foodStreet.z],[foodStreet.x-89,foodStreet.z+165]);
   points.push([pasture.x,pasture.z],[pasture.x-92,pasture.z-159]);
   points.push([pukan.x,pukan.z],[pukan.x+34,pukan.z-12]);
@@ -4921,6 +4924,63 @@ try{
     }
   }
 
+  // The road and both public walks stay open between the piers.
+  {
+    const {x,y,z,angle}=hoeryongTurn,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    collider.warm(1701,x,z);
+    const options={T,scene,collider,terrain:world.north.terrain,sites:[hoeryongTurn]};
+    const early=turnScene(options);early.dispose();await early.ready;
+    assert.equal(scene.children.length,0);
+    const view=turnScene(options);
+    await view.ready;
+    assert.equal(collider.extra.length,base+18);
+    assert.equal(scene.children.length,2);
+    const [piers,trees]=scene.children;
+    assert.equal(trees.count,12);
+    assert.equal(piers.material.map,trees.material.map);
+    const {width,height}=piers.material.map.image;
+    let bytes=width*height*4*7/3+2*trees.instanceMatrix.array.byteLength,tris=0,out=0;
+    const gone=()=>out++;
+    for(const o of scene.children){
+      const g=o.geometry;
+      tris+=g.index.count/3*(o.count||1);
+      for(const b of [g.index,...Object.values(g.attributes)])bytes+=2*b.array.byteLength;
+      o.material.addEventListener('dispose',gone);g.addEventListener('dispose',gone);
+    }
+    piers.material.map.addEventListener('dispose',gone);trees.addEventListener('dispose',gone);
+    assert.ok(bytes<1850000&&tris>19000&&tris<24600);
+    const bump=(u,v)=>{
+      const [x,z]=at(u,v);
+      return collider.push({x,z},.29,(view.surface.floor(x,z)??surfaceAt(x,z))+.5);
+    };
+    for(const sign of [-1,1]){
+      assert.ok(bump(sign*21.57,18.51));
+      for(const u of [7,12,16,19.83]){
+        let last;
+        for(let i=0;i<=195;i++){
+          const v=13.3+i*.358;
+          assert.ok(!bump(sign*u,v),'blocked Hoeryong walk '+[sign*u,v]);
+          const q=view.surface.floor(...at(sign*u,v));
+          if(v>15.1&&v<81&&u>10){
+            assert.ok(Math.abs(y-q)<2.6);
+            if(last!=null)assert.ok(Math.abs(last-q)<.082);
+            last=q;
+          }
+        }
+      }
+      for(let i=0;i<6;i++)assert.ok(bump(sign*17.74,27.31+i*9.784));
+    }
+    assert.equal(view.surface.floor(...at(0,44)),undefined);
+    const full=trees.geometry.index.count;
+    view.watch(()=>({k:'bare'}));assert.ok(trees.geometry.drawRange.count<full*.59);
+    view.watch(()=>({k:'summer'}));assert.equal(trees.geometry.drawRange.count,full);
+    view.dispose();view.dispose();assert.equal(out,6);
+    assert.equal(view.surface.floor(...at(18,48)),undefined);
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    console.log('[PASS] Hoeryong walks, two piers and twelve willows',tris,Math.ceil(bytes));
+  }
   // Hoeryong. The three groups share one mesh. Verify the first
   // frame after binding as well as the indices hidden outside hours.
   {

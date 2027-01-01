@@ -1416,6 +1416,18 @@ A photograph in the train journey above shows a barbershop with four seats, mirr
 
 Copernicus Sentinel-2 L2A, tile `52TFM`, 10 m. 2025-09-18, 2026-05-11, 2026-06-02 and 2026-09-12. These images allow a comparison of street and block orientation.
 
+<a id="hoeryong-turn"></a>
+
+### 회령 광장 앞 네거리 / The junction at Hoeryong square
+
+- [거리의 두 기둥](https://www.flickr.com/photos/zaruka/9165867332) 사진에서 넓은 기단과 몸체의 폭, 별 장식, 흰 칠을 한 가로수를 살폈다.
+- [광장 계단에서 본 거리](https://theramblingwombat.com/wp-content/uploads/2019/07/118.jpg)와 [길 안쪽](https://theramblingwombat.com/wp-content/uploads/2019/07/317.jpg) 사진에서 키가 다른 나무와 아래로 처진 가지, 기둥 윗단을 확인했다.
+- [큰길](https://www.openstreetmap.org/way/125410087)과 [남서쪽 길](https://www.openstreetmap.org/way/203371205)이 만나는 곳을 기준으로 삼았다. [Sentinel-2, 2026년 10월 28일](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_52TEN_20261028_0_L2A) 가시광 영상에서 강과 큰길 방향을 대조했다. 해상도는 10 m이다.
+
+거리의 축은 OpenStreetMap 기여자 자료(ODbL)를 따랐다. 위치와 치수, 나무의 수종과 간격, 포장 무늬는 추정했다. 사진의 세로 글씨는 온전히 읽을 수 없어 게임용 지명 '함경북도 회령시'를 새로 그렸다.
+
+The OpenStreetMap junction sets the alignment. The Copernicus Sentinel-2 image shows the river and main avenue at 10 m per pixel. Street photographs show the two stepped bases, finials, pale trunks and hanging branches. Placement, dimensions, species, spacing and paving are estimates. The red lettering gives the city and province for this game. The original wording could not be read in full.
+
 <a id="hoeryong-food"></a>
 ### 회령 음식점거리 / Hoeryong Food Street
 

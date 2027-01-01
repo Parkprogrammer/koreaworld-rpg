@@ -597,6 +597,22 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-posang.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-oxen.js', './north-arm-poses.js', './north-pedestrian.js']);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-type.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-print.js') {
+    assert.deepEqual(imps, ['./north-hoeryong-walk-type.js']);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-steps.js') {
+    assert.deepEqual(imps, ['./north-hoeryong-walk-type.js']);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-stone.js') {
+    assert.deepEqual(imps, ['./north-hoeryong-walk-type.js']);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-willow.js') {
+    assert.deepEqual(imps, ['./north-hoeryong-walk-type.js']);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-pine.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-shade.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-hoeryong-walk-type.js', './north-hoeryong-walk-willow.js']);
+  } else if (f === 'public/app-ext/north-hoeryong-walk-street.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-hoeryong-walk-type.js', './north-hoeryong-walk-print.js', './north-hoeryong-walk-pine.js', './north-hoeryong-walk-stone.js', './north-hoeryong-walk-steps.js', './north-hoeryong-walk-shade.js']);
   } else if (f === 'public/app-ext/north-hoeryong-row.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-park-kit.js', './north-hoeryong-pavement.js', './north-hoeryong-paint.js', './north-hoeryong-form.js', './north-hoeryong-avenue.js', './north-hoeryong-details.js', './north-hoeryong-tables.js', './north-hoeryong-bowls.js', './north-hoeryong-kitchen.js', './north-hoeryong-room.js', './north-hoeryong-shift.js', './north-hoeryong-verge.js']);
   } else if (f === 'public/app-ext/north-hoeryong-pavement.js') {

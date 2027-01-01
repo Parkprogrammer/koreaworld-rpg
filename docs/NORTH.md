@@ -1102,6 +1102,14 @@ Search for **Turquoise Shops, Rajin**. Walk past the street trees and through th
 
 A cyclist with a blue bag passes in dry weather. The shop lights and street lamps come on at dusk. Turn the corner for a view of the balconies and green roof of the peach apartment block. The [map and photographs](NORTH_PHOTOS.md#rajin-jade) inform the outlines of two buildings and the appearance of the avenue. The match between the street photo and this block, signs, opening hours and interior layout are estimates.
 
+### 회령 광장 앞 네거리 / The junction at Hoeryong square
+
+[큰길에서 남서쪽으로 뻗은 거리](https://www.openstreetmap.org/way/203371205) 양쪽에 돌기둥이 서 있다. 기둥을 지나면 버드나무 사이로 포장한 길이 이어진다. 줄기에 흰 칠을 한 버드나무는 겨울에 가지가 드러난다. 기둥 뒤의 침엽수는 잎을 달고 있다.
+
+Two stone pillars frame the street leading south-west from the square. The paving dips towards the earth at each outer edge. In winter you can see the forks of the whitewashed willows, with four dark conifers beyond the pillars.
+
+[사진과 위치 / Photographs and location](NORTH_PHOTOS.md#hoeryong-turn)
+
 ### 회령 음식점거리 / Hoeryong Food Street
 
 **회령 음식점거리**를 검색하면 돌 벤치와 가로수 사이 넓은 보도에 선다. 둥근 창을 따라 걷다 보면 붉은 바탕에 노란 글씨로 **국수집**이라 적힌 간판이 나온다. 세 계단을 올라 안으로 들어가면 숟가락과 젓가락, 랭면과 반찬을 차려 놓은 둥근 상이 있다.

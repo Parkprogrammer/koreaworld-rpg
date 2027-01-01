@@ -427,6 +427,9 @@ export const songhak={x:223430.22,z:-534972.56,angle:29.69,lat:42.388,y:301};
 // Rimhan-ri. The houses and the lane share terraces fitted to the terrain.
 // Straight part of w239436384. The harvest scene and its marker are estimates.
 export const paddyLane={x:-29522.63,z:-25496.795,y:5,angle:13.995,lat:37.796304371};
+// From w125410087 along the first segment of w203371205.
+export const hoeryongTurn={x:244633.91,y:243.8,z:-540666.15,angle:52.76092};
+
 // Hoeryong. The pin is on the pavement beside w199577919.
 // The individual doors and interior are estimates.
 export const foodStreet={x:245516.23,z:-539600.61,y:251.5,angle:51.83634,lat:42.43003202,
@@ -2143,6 +2146,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const hotelSquare=streetDisplays([hotelSteps],'north-haeju-square.js',180,22);
   const hotelEntry=streetDisplays([hotelSteps],'north-haeju-steps.js',180,22);
   const oxLane=streetDisplays([paddyLane],'north-gaepung-lane.js',243,59);
+  const piers=streetDisplays([hoeryongTurn],'north-hoeryong-walk-street.js',218,43);
   const diners=streetDisplays([foodStreet],'north-hoeryong-row.js',409,73);
   const grazing=streetDisplays([pasture],'north-sepho-pasture.js',395,76);
   const tileAlley=streetDisplays([pukan],'north-pukan-lane.js',227,47);
@@ -2535,6 +2539,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(doormat)work.push(doormat);
     const fieldLane=oxLane.refresh(x,z,collider);
     if(fieldLane)work.push(fieldLane);
+    const turn=piers.refresh(x,z,collider);
+    if(turn)work.push(turn);
     const inHoeryong=diners.refresh(x,z,collider);
     if(inHoeryong)work.push(inHoeryong);
     const atSepho=grazing.refresh(x,z,collider);
@@ -2840,6 +2846,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       hotelSquare.release();
       hotelEntry.release();
       oxLane.release();
+      piers.release();
       diners.release();
       grazing.release();
       tileAlley.release();
@@ -3084,6 +3091,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       concourse.current?.watch(light,pos);
       hotelSquare.current?.watch(treeSeason,light);
       oxLane.current?.watch(treeSeason,light,pos);
+      piers.current?.watch(treeSeason);
       diners.current?.watch(treeSeason,light,pos);
       grazing.current?.watch(treeSeason);
       tileAlley.current?.watch(treeSeason);
