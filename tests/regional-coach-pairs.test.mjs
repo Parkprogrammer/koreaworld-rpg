@@ -66,10 +66,18 @@ test('one-change results match actual directed boards without loops or direct al
     shared[other] = id;
   }
   for (const [id, other] of shared.entries()) assert.equal(data.twins[id] ?? -1, other);
+  const hub = id => shared[id] < 0 ? id : Math.min(id, shared[id]);
   let recovered = 0;
   for (const [i, a] of data.places.entries()) {
     const b = data.places[(97 * i + 53) % data.places.length];
     const candidates = [];
+    const direct = new Set();
+    for (const [from, row] of edges.entries()) {
+      if (distance(a, data.places[from]) > 30000) continue;
+      for (const to of row) {
+        if (distance(b, data.places[to]) <= 30000) direct.add([hub(from), hub(to)].join());
+      }
+    }
     for (const [from, row] of edges.entries()) {
       const x = data.places[from], start = distance(a, x);
       if (start > 30000) continue;
@@ -78,6 +86,8 @@ test('one-change results match actual directed boards without loops or direct al
         const calls = other < 0 || row.has(other) ? edges[via] : new Set([...edges[via], ...edges[other]]);
         for (const to of calls) {
           if (from === to || row.has(to)) continue;
+          if (new Set([hub(from), hub(via), hub(to)]).size !== 3) continue;
+          if (direct.has([hub(from), hub(to)].join())) continue;
           const y = data.places[to], end = distance(y, b);
           if (end > 30000) continue;
           const mid = data.places[via];
@@ -91,7 +101,12 @@ test('one-change results match actual directed boards without loops or direct al
     });
     const { results, changes: options } = coachOptions(data, graph, place(a), place(b));
     assert.deepEqual(results, pairs(data, graph, place(a), place(b)));
-    assert.deepEqual(options.map(p => [p.total, p.span, p.start, p.from, p.to, p.via]), candidates.slice(0, 8));
+    const unique = new Map();
+    for (const candidate of candidates) {
+      const key = candidate.slice(3).map(hub).join();
+      if (!unique.has(key)) unique.set(key, candidate);
+    }
+    assert.deepEqual(options.map(p => [p.total, p.span, p.start, p.from, p.to, p.via]), [...unique.values()].slice(0, 8));
     if (options.length && !results.length) recovered++;
   }
   t.diagnostic(recovered + ' searches with transfers but no nearby direct service');
@@ -415,4 +430,33 @@ test('Suwon to Gimpo Airport via Ansan does not lose a usable kerb on a partial 
   const match = await changeDetails(data, route, context, stops, 0);
   assert.deepEqual(match, original);
   assert.equal(transferPins(data, route, match, stops, 0).all.length, 2);
+});
+
+test('shared departure and arrival boards block detours only inside the access radius', () => {
+  const places = [
+    ['A', 30000, 0, 1], ['A express', 30001, 0, 1], ['B', 50000, 0, 1],
+    ['C', 70000, 0, 0], ['C express', 69999, 0, 0],
+  ];
+  const data = { places, pages: [], twins: { 0: 1, 1: 0, 3: 4, 4: 3 } };
+  const row = (...gaps) => btoa(String.fromCharCode(...gaps));
+  const graph = { v: 1, pages: [], links: [row(3), row(5), row(4), '', ''] };
+  const find = (x, y) => coachOptions(data, graph, ['a', '', 'p', x, 0], ['c', '', 'p', y, 0]);
+  assert.equal(find(0, 99999).changes.length, 1);
+  assert.equal(find(1, 100000).changes.length, 1);
+  const both = find(1, 99999);
+  assert.deepEqual(both.changes, []);
+  assert.deepEqual(both.results.map(q => [q.from, q.to]), [[1, 4]]);
+});
+
+test('shared terminals cannot form loops or crowd out separate interchanges', () => {
+  const places = [['A', 0, 0, 1], ['A', 0, 0, 1], ['C', 100000, 0, 0]];
+  for (let i = 0; i < 9; i++) places.push(['B' + i, 50000, i, 1]);
+  const data = { places, pages: [], twins: { 0: 1, 1: 0, 3: 4, 4: 3 } };
+  const depart = btoa(String.fromCharCode(4, ...Array(8).fill(1)));
+  const onward = btoa(String.fromCharCode(1, 1, 1));
+  const graph = { v: 1, pages: [], links: [depart, depart, '', ...Array(9).fill(onward)] };
+  const options = transfers(data, graph, place(places[0]), place(places[2]));
+  assert.deepEqual(options.map(q => q.via), [3, 5, 6, 7, 8, 9, 10, 11]);
+  assert.ok(options.every(q => q.from === 0 && q.to === 2));
+  assert.deepEqual(transfers(data, graph, place(places[0]), place(places[1])), []);
 });

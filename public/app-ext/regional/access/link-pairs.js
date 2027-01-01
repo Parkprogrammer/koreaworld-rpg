@@ -69,7 +69,7 @@ export function coachOptions(data, graph, origin, destination) {
   const { places } = data;
   const a = copyStop(origin), b = copyStop(destination);
   const results = [], changes = [], starts = [];
-  const ends = new Array(places.length), onward = new Array(places.length), empty = [];
+  const ends = new Float64Array(places.length).fill(-1), onward = new Array(places.length), empty = [];
   let minEnd = Infinity;
   const chord = (p, q) => Math.hypot(p[1] - q[1], p[2] - q[2]);
   function distance(dx, dz) {
@@ -101,7 +101,7 @@ export function coachOptions(data, graph, origin, destination) {
     visitLinks(graph.links[from], from, places.length, to => {
       if (places[to][3] || twins?.[to] !== undefined) connections.push(to);
       const end = ends[to];
-      if (end === undefined) return;
+      if (end < 0) return;
       nearby.push(to);
       const total = start + end;
       if (results.length < LIMIT || total <= results[LIMIT - 1].total) {
@@ -115,31 +115,64 @@ export function coachOptions(data, graph, origin, destination) {
   const rank = (x, y) => x.total - y.total || x.span - y.span || compare(x, y) || x.via - y.via;
   for (const { from, start, connections } of starts) {
     if (changes.length === LIMIT && start + minEnd > changes[LIMIT - 1].total) break;
-    // Only calls near the destination can rule out a one-change option.
-    for (const to of onward[from]) direct[to] = from + 1;
+    // A direct ride can use either timetable of a shared terminal, but
+    // only when both actual ends of that ride are within the search radius.
+    direct[from] = from + 1;
+    markDirect(from, onward[from]);
+    const sibling = twins?.[from];
+    if (sibling !== undefined) direct[sibling] = from + 1;
+    if (sibling !== undefined && onward[sibling] && places[sibling][3] &&
+        Math.hypot(places[sibling][1] - ax, places[sibling][2] - az) <= RADIUS) {
+      markDirect(from, onward[sibling]);
+    }
     for (const via of connections) {
+      if (via === sibling) continue;
       const targets = nearEnd(via);
-      if (targets.length) consider(from, start, via, via, targets);
-      // Do not duplicate a transfer when both IDs were on the incoming board.
       const twin = twins?.[via];
+      if (targets.length) consider(from, start, via, via, targets, sibling, twin);
+      // Do not duplicate a transfer when both IDs were on the incoming board.
       if (twin !== undefined && !connections.includes(twin)) {
-        consider(from, start, via, twin, nearEnd(twin));
+        consider(from, start, via, twin, nearEnd(twin), sibling, twin);
       }
     }
   }
   return { results, changes };
 
-  function consider(from, start, via, boardAt, calls) {
+  function markDirect(from, calls) {
+    for (const to of calls) {
+      direct[to] = from + 1;
+      const sibling = twins?.[to];
+      if (sibling !== undefined) direct[sibling] = from + 1;
+    }
+  }
+
+  function sameHub(a, b) {
+    return a === b || twins?.[a] === b;
+  }
+
+  function consider(from, start, via, boardAt, calls, sibling, other) {
     let first;
     for (const to of calls) {
-      if (to === from || direct[to] === from + 1) continue;
+      if (direct[to] === from + 1 || to === other) continue;
       if (via !== boardAt && onward[via].includes(to)) continue;
       const end = ends[to], total = start + end;
       if (changes.length === LIMIT && total > changes[LIMIT - 1].total) continue;
       first ??= chord(places[from], places[via]);
       const span = first + chord(places[via], places[to]);
+      const last = changes[LIMIT - 1];
+      if (last && total === last.total && span > last.span) continue;
       const option = { from, via, to, start, end, total, span };
       if (via !== boardAt) option.boardAt = boardAt;
+      // Keep the best real pair of boards for each physical route.
+      // Deduplicate before truncation so another town can fill the slot.
+      if (sibling !== undefined || other !== undefined || twins?.[to] !== undefined) {
+        const index = changes.findIndex(q => sameHub(from, q.from) &&
+          sameHub(via, q.via) && sameHub(to, q.to));
+        if (index >= 0) {
+          if (rank(option, changes[index]) >= 0) continue;
+          changes.splice(index, 1);
+        }
+      }
       retain(changes, option, rank);
     }
   }
@@ -148,7 +181,7 @@ export function coachOptions(data, graph, origin, destination) {
     if (onward[id]) return onward[id];
     let targets;
     visitLinks(graph.links[id], id, places.length, to => {
-      if (ends[to] !== undefined) (targets ??= []).push(to);
+      if (ends[to] >= 0) (targets ??= []).push(to);
     });
     onward[id] = targets ?? empty;
     return onward[id];
