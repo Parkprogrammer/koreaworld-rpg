@@ -249,8 +249,14 @@ export function createMaterials(THREE) {
           #endif
           float alignment = max(0., dot(R, key));
           float detail = 1. - smoothstep(.12, .55, length(fwidth(iris)));
-          float highlight = .10 * smoothstep(.91, 1., alignment) + detail * smoothstep(.979, .999, alignment);
-          vec3 film = (irradiance + iblIrradiance) * (.037 * horizon * vec3(.80, .91, 1.) + .90 * highlight);
+          // Keep the small sky reflection smooth across the facets of the eyeball.
+          // Project the light into the plane of the iris and shift it as the eye turns.
+          vec3 offset = tu * (iris.x + .45 * vGaze.x) + tv * (iris.y + .45 * vGaze.y);
+          vec3 delta = offset - .30 * key - .12 * normalize(vViewPosition);
+          vec2 spot = vec2(delta.x, dot(delta, up) + .16 * dot(key, up) - .025) * vec2(6.5, 8.);
+          float core = 1. - smoothstep(.09, 1.4, dot(spot, spot));
+          float highlight = .075 * smoothstep(.91, 1., alignment) + detail * core * dome;
+          vec3 film = (irradiance + iblIrradiance) * (.037 * horizon * vec3(.80, .91, 1.) + .78 * highlight);
           reflectedLight.indirectSpecular = (reflectedLight.indirectSpecular * (1. - .82 * dome) + film * (.26 + .74 * dome)) * lid * vColor.r;
           reflectedLight.directSpecular *= lid * mix(1., horizon, dome); }`]]);
   });
