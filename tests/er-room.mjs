@@ -44,7 +44,7 @@ R.dispose();
   document.body.classList = { add() {}, remove() {}, toggle() {} };
   document.createElement = page.createElement; document.getElementById = () => box;
   const prior = globalThis.__koopCasualties;
-  for (const action of ['skip', 'unpaid', 'walk-in', 'owe', 'retry', 'desk', 'balance', 'handoff', 'storage', 'defer', 'delayed', 'forced', 'recover', 'escort', 'blocked-id', 'other-tab', 'both-tabs', 'early-exit']) {
+  for (const action of ['skip', 'unpaid', 'walk-in', 'owe', 'retry', 'desk', 'balance', 'handoff', 'storage', 'defer', 'delayed', 'forced', 'recover', 'escort', 'blocked-id', 'other-tab', 'both-tabs', 'early-exit', 'rejoin']) {
     const ev = new EventTarget(), db = new Map(), charges = [], wanted = [];
     globalThis.addEventListener = ev.addEventListener.bind(ev); globalThis.dispatchEvent = ev.dispatchEvent.bind(ev);
     globalThis.removeEventListener = ev.removeEventListener.bind(ev);
@@ -91,6 +91,17 @@ R.dispose();
     if (action !== 'skip') {
       hit('KeyE'); s.tick(3); s.near = x => x === DOOR[0]; s.tick(.1);
       assert.equal(spans[0].textContent, '내고 나가기'); assert.equal(buttons[1].hidden, false);
+      if (action === 'rejoin') {
+        db.set(ER_DEBT, '60000');
+        swap(ls, 'b', () => ({ [ER_DEBT]: 9000 }));
+        switchTo('b'); er.frame();
+        assert.ok(s.over && !st.seat);
+        assert.equal(db.get(ER_DEBT), '9000');
+        switchTo('a'); dispatchEvent(new Event('pagehide'));
+        assert.equal(db.get(ER_DEBT), '160000');
+        assert.equal(onSave().length, count);
+        continue;
+      }
       if (['escort','blocked-id','other-tab','both-tabs'].includes(action)) {
         db.set(ER_DEBT, '60000');
         hit('KeyE');

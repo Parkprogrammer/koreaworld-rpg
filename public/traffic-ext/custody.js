@@ -24,6 +24,7 @@ import { createDowned } from './custody-ambulance.js';
 import { wayIn } from './drive-in.js';
 import { sayAt } from '../npc/speech-bubble.js';
 import { RIGHTS, spoken } from '../life/rights.js';
+import { walletHolder } from '../god/body-selection.js';
 
 const { sin, cos, atan2, hypot, min, max, abs, ceil, PI } = Math;
 const ease = k => k * k * (3 - 2 * k);
@@ -352,7 +353,12 @@ export function createService(c) {
     }
   }
   /** 벌금은 어떤 끝이든 한 번만 */
-  function pay(j) { if (j.paid) return; j.paid = true; try { j.o.settle?.(); } catch (e) { console.warn('[custody]', e); } }
+  function pay(j) {
+    if (j.paid) return;
+    j.paid = true;
+    if (!j.holder || j.holder !== walletHolder()) return;
+    try { j.o.settle?.(); } catch (e) { console.warn('[custody]', e); }
+  }
   async function leave(j) {
     const { S } = j;
     const active = () => !j.end && S?.check();
@@ -424,6 +430,7 @@ export function createService(c) {
       if (job || st.metro || !['walk', 'drive'].includes(st.mode)) return false;
       const base = dispatch.nearest?.('police', st.pos.x, st.pos.z, FAR); if (!base) return false;
       job = { id: 'custody' + ++serial, lv, o: { ready: () => st.mode === 'walk', fine: 0, ...o }, base, title: `${base.name}로 이동 중`, crew: [], inside: [], also: [], dt: 0, end: null, car: null, skip: false, cuffs: 'cuffed', lie: 0 };
+      job.holder = walletHolder();
       globalThis.addEventListener?.('koop:body-save', beforeChange);
       globalThis.addEventListener?.('koop:body', changed);
       job.why = g()?.traffic?.wanted?.reason || ''; { const e = D.lying(); job.beaten = !!e && e.felled === 'police' && e.by == null; job.down = !!e && !job.beaten; } job.tale = job.down ? fallen(job) : story(job); return true;

@@ -22,7 +22,8 @@ import { selfTax, MONTHS as TAX_MONTHS } from '../lib/self-tax.js';
 import { netPay, takeHome, yearEnd, YEAR_END, hiSettle, holBonus, eitc, npOn, NP_AVG_MAN, workPension, oldPension, OLD_PEN_IDLE, OLD_PEN_NONE, propTax, resTax, childAllow, wageK, oldIncK, dispK } from '../lib/kr-paycheck.js';
 import { CTC, childCredit, creditAsset } from '../lib/kr-paycheck.js';
 import { creditMonth, creditsIn, halfYearly } from '../lib/credit-paydays.js';
-export const STORE = 'seoulworld-rpg.body.v1';
+import { STORE, selection, selectedBody } from './body-selection.js';
+export { STORE, selectedBody };
 export const ER_DEBT = 'seoulworld-rpg.er-debt.v1';
 const validDebt = v => Number.isSafeInteger(v) && v >= 0;
 // 몸에 붙는 저장 키: '*' 는 값 전체, 배열은 그 객체의 필드만 (나머지 필드는 신 것)
@@ -522,10 +523,6 @@ export function seedOf(n, ctx = {}, now = Date.now()) {
 }
 
 // ===== 브라우저 =====
-// A delayed receipt must match this tab's visitor as well as the live wallet.
-// Keep the last successful selection in memory, never in another save slot.
-const selection = new WeakMap();
-export const selectedBody = ls => selection.get(ls);
 export const billingBody = ls => writableIndex(ls.getItem(STORE), 'me').cur;
 
 /** 몸을 바꾼다. 같은 몸이면 이어하기 키만 맞춘다. n: 시민(또는 'me' 일 때 없음) */
@@ -533,7 +530,14 @@ export function switchTo(id, n = null, ctx = {}) {
   const ls = globalThis.localStorage;
   if (!ls) throw Error('Body storage unavailable');
   const index = ls.getItem(STORE);
-  const same = writableIndex(index, id).cur === id;
+  const live = writableIndex(index, id).cur, here = selectedBody(ls);
+  const same = live === id, rejoin = here && here !== live;
+  // Another tab already moved the wallet. This tab can join it without
+  // flushing the previous person's cash, room or unpaid receipt onto it.
+  if (rejoin) {
+    if (!same) throw Error('Body changed in another tab');
+    checkLiveBody(ls);
+  }
   if (!same) {
     // Check before modules flush their in-memory state over an unreadable
     // save. A mixed record must be able to retain player-owned fields.
@@ -561,12 +565,12 @@ export function switchTo(id, n = null, ctx = {}) {
   try {
     mark(ctx.lifeKey, id === 'me' ? null : id);
     if (id === 'me') mark(ctx.contKey, null);
-    if (same) {
+    if (same && !rejoin) {
       selection.set(ls, id);
       return { prev: id, fresh: false, away: 0, same: true };
     }
     now = Date.now();
-    r = swap(ls, id, () => n && seedOf(n, ctx, now), now, n && id !== 'me' ? (d, h) => {
+    r = rejoin ? { prev: here, fresh: false, away: 0 } : swap(ls, id, () => n && seedOf(n, ctx, now), now, n && id !== 'me' ? (d, h) => {
       if (nextMidnight(now, h) > now) return null;
       const q = d['seoulworld.quests.v1'] ||= {}, wg = d['seoulworld-rpg.wage.v1'];
       const x = settleWallet(n, q.won, h, now, wg?.adv || 0);

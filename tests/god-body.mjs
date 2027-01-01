@@ -434,6 +434,22 @@ console.log('god-body family and wallet: ok');
     assert.equal(db.getItem(ctx.contKey), null);
     assert.equal(load(db).cur, 'me');
 
+    // A second tab activated A while this tab still held the player's
+    // wallet. Never dispatch a checkpoint against that other wallet.
+    swap(db, A.uuid);
+    const otherTab = new Map(db.m), n = checkpoints.length;
+    assert.throws(() => switchTo('third'), /another tab/);
+    assert.deepEqual(db.m, otherTab);
+    assert.equal(checkpoints.length, n);
+    const joined = switchTo(A.uuid, A, ctx);
+    assert.equal(joined.prev, 'me');
+    assert.equal(!!joined.same, false);
+    assert.deepEqual(switches, [A.uuid, 'me', A.uuid]);
+    assert.equal(switchTo(A.uuid, A, ctx).same, true);
+    assert.equal(switches.length, 3);
+    assert.equal(checkpoints.length, n);
+    switchTo('me', null, ctx);
+
     const realNow = Date.now;
     const wage = 'seoulworld-rpg.wage.v1', midnight = Date.UTC(2026, 10, 25, -9);
     let now = midnight - 10 * 60000;
