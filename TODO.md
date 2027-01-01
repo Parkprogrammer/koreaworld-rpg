@@ -84,16 +84,6 @@ First version: one route, three departure times, five events in the car. Fit the
 
 ## 작은 일이 커지는 순간 / Small things that grow
 
-### 버스를 30초 붙잡으면 / Hold the bus for thirty seconds
-
-뛰어오는 사람을 위해 버스를 30초 붙잡을 수 있습니다. 잡으면 그 사람은 면접에 늦지 않지만, 안에 탄 누군가는 환승을 놓칩니다. 저녁에 두 갈래의 하루를 나란히 보여 줍니다. 정답은 없고, 내가 누구를 보고 결정했는지가 남습니다.
-
-첫 판: 정류장 하나, 영향받는 사람 셋. 두 갈래는 모형의 추정이라고 밝힙니다. 이어 쓸 것: `public/traffic-ext/bus-boarding.js`, `public/god/two-views.js`.
-
-You can hold a bus for thirty seconds for someone running to catch it. They make their interview, but somebody on board misses a transfer. In the evening you see both versions of the day side by side. There is no right answer, only whom you were looking at when you decided.
-
-First version: one stop, three people affected. Say that both branches are model estimates. Builds on `public/traffic-ext/bus-boarding.js` and `public/god/two-views.js`.
-
 ### 내가 도운 사람의 결혼식 / The wedding of someone you helped
 
 오래 도와준 시민이 청첩장을 보냅니다. 식장 자리는 그 사람의 실제 가족과 친구, 그리고 내가 도와 다시 이어진 사람들로 채워집니다. 내가 지나친 인연은 빈 의자로 남습니다. 축의금을 얼마 낼지, 늦은 신랑 친구를 어떻게 데려올지 같은 작은 일을 맡습니다.

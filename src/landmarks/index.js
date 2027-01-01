@@ -1328,7 +1328,8 @@ export function* landmarkSteps({
 
   if (coll && viewWalls.length) coll.viewWalls = viewWalls;
   if (coll && footprints.length) {
-    coll.addExtra(footprints);
+    // Only heights change when these outlines settle on terrain.
+    coll.addExtra(footprints, true);
   }
 
   // 원거리 실루엣(전부 farMat,비인덱스,같은 속성)을 멀티 드로우 메시 1개로: DC 17~21 → 1(보이는 실루엣 0이면 0).
