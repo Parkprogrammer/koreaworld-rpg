@@ -28,10 +28,10 @@ globalThis.Worker = class {
 const { createRides } = await import('../public/rides/index.js');
 const scene = new THREE.Scene(), pos = new THREE.Vector3();
 const st = { pos, mode: 'walk', camPitch: .1, camYaw: 0, camDist: 5 };
-const bills = []; // what the day passes cost
+const bills = [];
 const game = globalThis.__game = {
+  ensureQuests: async () => ({ stats: () => ({ won: 1e6 }), addWon: amount => bills.push(amount) }),
   st, manifest: JSON.parse(readFileSync('public/chunks/manifest.json')), keys: new Set(),
-  ensureQuests: async () => ({ stats: () => ({ won: 1e6 }), addWon: n => bills.push(n) }),
   clockH: 2, heightAt: () => 70, interact: { register: p => providers.push(p) },
   coll: { addExtra: a => a.forEach(p => solids.add(p)), removeExtra: a => a.forEach(p => solids.delete(p)) },
 };
@@ -69,12 +69,12 @@ for (const [name, n] of [['seoulland', 1], ['gyeongjuWorld', 2]]) {
   const gate = active.gates[0], out = [];
   pos.set(gate.x, gate.y, gate.z); manager.update(.02, pos);
   providers[0].near(pos.x, pos.z, out);
+  const before = bills.length;
   assert.equal(out.length, 1); await out[0].run();
+  assert.equal(bills.length, before + 1); assert.ok(bills[before] < 0);
   assert.ok(st.seat() && st.airView.inside);
-  assert.ok(bills.length === 1 && bills[0] < 0, 'the gate sells one day pass');
   move(); clear(); assert.ok(pos.equals(new THREE.Vector3()));
-  await out[0].run(); clear();
-  assert.equal(bills.length, 1, 'no charge after leaving'); bills.length = 0;
+  await out[0].run(); clear(); assert.equal(bills.length, before + 1);
   if (name === 'seoulland') assert.ok(!modules.has('regional/gyeongju.js'));
 }
 manager.dispose(); hooks.deregister();
