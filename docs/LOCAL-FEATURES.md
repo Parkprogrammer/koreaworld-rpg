@@ -32,6 +32,11 @@ When fitting an item again, keep the old boxes solid for everyone else. `ChunkCo
 - Keep the region's renderer out of the first download, including static imports of shared helpers. The [Gangnam entry](../public/app-ext/block-watch.js) provides the small shader probe used by cars throughout the country. Only the street clock near Gangnam Station requests the [building batches](../public/app-ext/block-draw.js). The sixteen matching blocks stand within about 430 m of the crossing and have 600 m detail ranges. The renderer starts within 1,200 m and leaves beyond 1,400 m or on entering the subway.
 - Release only private buffers after uploading. Retain the dynamic soil heights while the batch is live, and leave the individual landmark geometry available for ray casts and drawing after a return. Cancel partially prepared pages on a graphics context reset. Check a cold start elsewhere and a trip away during loading with `node tests/block-watch.mjs`, then run `node tests/block-draw-work.mjs` and `node tests/block-draw.mjs`.
 
+### Walks by Cheonggyecheon and Seongbukcheon
+
+- The player and the crowd use the same channel samples and 25 m index. Check the active sidewalk tiles when they change. Outside the banks, release the crowd's height lookup. Keep the player's collision data. If the crowd runs alone, cancel unfinished requests on departure.
+- The lanterns read the channel already in the scene. Load the module within 1,200 m of the festival centre and detach beyond 1,450 m. Use the festival dates and hours in the news calendar. Run `node tests/stream-walks.mjs` and `node tests/cheonggye-lanterns.mjs` after changing either path.
+
 ### Street activities
 
 For a single site, choose an existing list such as [historic Seoul](../public/visit/places.js), [Gangwon and Gyeongsang](../public/visit/east/list.js), [shopping streets](../public/places/sites.js) or [tourist sites](../public/sites/index.js). Keep only locations, approach distances and literal import functions in it.
@@ -118,6 +123,11 @@ Run `node tests/ride-regions.mjs` for a late return from the worker, `node tests
 
 - 공용 도구를 가져올 때 특정 지역의 렌더러까지 시작 목록에 들어오지 않게 합니다. [강남 진입 모듈](../public/app-ext/block-watch.js)은 전국의 차량도 쓰는 작은 셰이더 확인 도구를 제공합니다. [건물 일괄 그리기 모듈](../public/app-ext/block-draw.js)은 거리 갱신 시 강남역에 접근한 경우에만 불러옵니다. 대상 16개 동은 사거리에서 약 430m 안에 있고 상세 모델 표시 거리는 600m입니다. 1,200m 안에서 준비를 시작하고 1,400m 밖으로 나가거나 지하철에 들어가면 해제합니다.
 - 업로드 직후에는 그리기용 사본만 해제합니다. 나중에 측정하는 지면 높이는 구역을 떠날 때까지 유지하고 개별 건물의 원본은 광선 검사와 재방문에 쓸 수 있게 둡니다. 그래픽 장치 연결이 재설정되면 준비 중이던 자원도 해제합니다. 다른 도시에서 시작하고 로딩 중 이탈하는 검사는 `node tests/block-watch.mjs`로, 배열 소유권과 복귀는 `node tests/block-draw-work.mjs`와 `node tests/block-draw.mjs`로 확인합니다.
+
+### 청계천과 성북천 산책로
+
+- 플레이어와 행인은 하천 좌표와 25m 격자 색인을 공유합니다. 활성 보도 타일이 바뀔 때 범위를 확인합니다. 하천에서 멀어지면 행인의 높이 조회를 해제하고 플레이어의 충돌 자료는 유지합니다. 군중을 독립 실행하는 경우 떠날 때 진행 중인 요청을 취소합니다.
+- 빛초롱은 장면에 있는 하천 좌표를 씁니다. 행사 중심에서 1,200m 안에 들어오면 모듈을 불러오고 1,450m 밖으로 나가면 해제합니다. 뉴스 달력의 행사 날짜와 시간을 따릅니다. 두 기능을 수정한 뒤에는 `node tests/stream-walks.mjs`와 `node tests/cheonggye-lanterns.mjs`를 실행합니다.
 
 ### 거리에서 하는 활동
 
