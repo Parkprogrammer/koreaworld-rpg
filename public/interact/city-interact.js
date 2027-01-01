@@ -1874,6 +1874,8 @@ export async function createCityInteract(g) {
     function attachPeople(N) {
       if (!spm || !N?.ready || !N.pool || people) return;
       people = spm.shopPeople({ occupied: seatAt, diners, arrivalTime, G: window.__game || g, N, room, O: room.group.position, shop: c, admission, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) * eventMul(J.crowd?.event?.[c.sk] ? c.sk : kind, J.crowd, (window.__game || g).news?.crowd?.(at.x, at.z, 1)) });
+      const guests = N.guests;
+      if (people && guests?.length && !inside) N.nearAv?.arriving?.(guests, () => !closed && !inside && N.guests === guests && !gone());
     }
     room.assist = (x, z) => inside?.people?.crew?.assist(x, z);
     attachPeople(g.npc?.());
