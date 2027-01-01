@@ -153,6 +153,12 @@ export function arrive(g, id, name, at, shop, board = false) {
       if (target.walkOnly && d <= target.r) return clear();
       if (d <= target.r) return !shop && out.find(o => o.d <= o.r && (o.label === target.label || o.placeId === id));
       trip.waypoint = { x: target.x, z: target.z, kind: 'pin' };
+      // A suggested next game keeps its pin. At another playable spot,
+      // let the visitor play again until they step away.
+      if (target.suggestion) {
+        const ready = out.find(o => o.placeId === id && o.d <= o.r);
+        if (ready) return ready;
+      }
       if (target.walkOnly || !g.teleport || !target.label || d < 1) return;
       // A newly packed mat gets a shortcut back to its rack. Taking a
       // step leaves the marker and restores the normal spread action.

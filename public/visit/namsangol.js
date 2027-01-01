@@ -250,9 +250,9 @@ export function create(K) {
       }
       const done = K.kept.done || {};
       if (!open()) return { ...LINE, r: 1.7, label: K.L('놀이 도구를 거둬 두었어요. 화요일부터 일요일, 9시부터 {h}시까지 놀 수 있어요', { h: R.closing(K.kst().getUTCMonth() + 1) }) };
-      if (done.tuho && !done.jegi) return { ...JEGI, r: 1.7, label: K.L('제기차기') };
-      if (done.tuho && !done.neol) return { x: NEOL.x, z: NEOL.z + 1.1, r: 1.6, label: K.L('널뛰기') };
-      return { ...LINE, r: 1.7, label: K.L('투호 던지기') };
+      if (done.tuho && !done.jegi) return { ...JEGI, r: 1.7, suggestion: true, label: K.L('제기차기') };
+      if (done.tuho && !done.neol) return { x: NEOL.x, z: NEOL.z + 1.1, r: 1.6, suggestion: true, label: K.L('널뛰기') };
+      return { ...LINE, r: 1.7, suggestion: true, label: K.L('투호 던지기') };
     },
     get state() { return { game, kept: K.kept, tri, G, part, listed }; }, get mesh() { return mesh; }, tuho, throwIt, jegi, kick, neol, push, stop, rules,
     near(x, z, out) {
