@@ -217,13 +217,13 @@ const barn = ['clean', 'feed', 'water', 'check', 'process'];
 const bounded = (x, max) => count(x) && x <= max;
 const emptyPlot = () => ({ stage: 0, crates: 0, delivered: 0 });
 export function supportsFarm(region, crop) {
-  return typeof region === 'string' && Object.hasOwn(crops, region) && crops[region].includes(crop);
+  return typeof region === 'string' && Object.prototype.hasOwnProperty.call(crops, region) && crops[region].includes(crop);
 }
 
 function validFarm(farm, day, lot) {
   if (!object(farm) || !object(farm.plots) || !bounded(farm.day, day) ||
       !bounded(farm.energy, 20) || !bounded(farm.fuel, 4) ||
-      (farm.lease !== null && (typeof farm.lease !== 'string' || !Object.hasOwn(crops, farm.lease))) ||
+      (farm.lease !== null && (typeof farm.lease !== 'string' || !Object.prototype.hasOwnProperty.call(crops, farm.lease))) ||
       Boolean(farm.fuel) !== Boolean(farm.lease)) return false;
   for (const [key, p] of Object.entries(farm.plots)) {
     const [region, crop] = key.split('/');
@@ -233,7 +233,7 @@ function validFarm(farm, day, lot) {
   }
   if (farm.cargo === null) return true;
   if (!object(lot) || !supportsFarm(lot.region, lot.crop) || !bounded(lot.quantity, 12) || !lot.quantity ||
-      farm.cargo !== lot.region + '/' + lot.crop || !Object.hasOwn(farm.plots, farm.cargo)) return false;
+      farm.cargo !== lot.region + '/' + lot.crop || !Object.prototype.hasOwnProperty.call(farm.plots, farm.cargo)) return false;
   const p = farm.plots[farm.cargo];
   return p.crates + lot.quantity <= 12 && Number.isSafeInteger(p.delivered + lot.quantity);
 }
