@@ -68,16 +68,27 @@ try {
       while (pending().includes(6)) await fire(6);
       const s = m.shops[0]; pos.set(s.x,0,s.z); m.step(.6);
       assert.ok(g.streamer.collider.outdoorVisitors);
-      await m.snack(s)(); assert.equal(m.state.plate.left,3);
-      for (let bite=0; bite<3; bite++) {
-        const out=[]; m.near(pos.x,pos.z,out);
-        const job=out[0].run();
-        if (bite<2) { await fire(1500); await fire(1300); await job; continue; }
-        leave(); const before = cues.length;
-        for (const ms of [1500,1300]) if (pending().includes(ms)) await fire(ms);
-        await job; assert.equal(cues.length,before); empty();
-        assert.equal(g.streamer.collider.outdoorVisitors,undefined);
+      const acts = [];
+      g.life = { act:k => acts.push(k) };
+      for (const finish of [true,false]) {
+        await m.snack(s)(); assert.equal(m.state.plate.left,3);
+        for (let bite=0; bite<3; bite++) {
+          const out=[]; m.near(pos.x,pos.z,out);
+          const job=out[0].run();
+          await out[0].run(); // A duplicate press during the animation does nothing.
+          if (bite===2 && !finish) {
+            leave(); const before = cues.length;
+            for (const ms of [1500,1300]) if (pending().includes(ms)) await fire(ms);
+            await job; assert.equal(cues.length,before); empty();
+            assert.equal(g.streamer.collider.outdoorVisitors,undefined);
+          } else {
+            await fire(1500); await fire(1300); await job;
+          }
+          assert.deepEqual(acts, finish && bite===2 ? ['fun'] : []);
+        }
+        acts.length = 0;
       }
+      delete g.life;
     },
     async seochonCoins() {
       const before = debit;
