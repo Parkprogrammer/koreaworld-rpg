@@ -124,12 +124,21 @@ html body #npc-drawer .npc-switch { display: none; }
 
 /* The transcript is anchored at the latest reply. A translated choice can
    wrap a line later, after the browser has already placed the scroll box. */
-#npc-drawer .npc-pane:has(> #ni-st > [data-bond]) #ni-chat { overflow-anchor: none; }
+#npc-drawer .npc-pane:has(> #ni-st > [data-bond]) #ni-chat {
+  flex-direction: column-reverse;
+  overflow-anchor: none;
+}
 body:not(.kb-open) #npc-drawer:not(.at-table) #ni-st:has(> [data-bond=quiet], > [data-bond=askQuiet]) {
   container: npc-replies / inline-size;
 }
 @container npc-replies (min-width: 404px) {
-  #npc-drawer #ni-st > button { flex: 1 1 0; min-width: 0; min-height: 44px; text-align: center; }
+  #npc-drawer #ni-st > button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 7px;
+    text-align: center;
+  }
 }
 @media (min-height: 660px) {
   body:not(.kb-open) #npc-drawer:not(.at-table) #ni-st:has(> [data-bond=quiet], > [data-bond=askQuiet]) {
