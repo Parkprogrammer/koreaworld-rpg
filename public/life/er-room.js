@@ -75,20 +75,24 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     return [x, z];
   }
 
-  async function arrive({ base, at = null, by = 'ambulance', covered = null }) {
-    const g = G(), st = g?.st; if (busy || S || !st || !base) return false;
-    busy = true;
+  async function arrive({ base, at = null, by = 'ambulance', covered = null, signal }) {
+    const g = G(), st = g?.st;
+    if (signal?.aborted || !free() || st?.mode !== 'walk' || !base) return false;
+    const request = busy = signal || {};
     try {
       let [x, z] = at || front(base);
-      if (hypot(x - st.pos.x, z - st.pos.z) > 40) await g.teleport(x, z);
+      if (hypot(x - st.pos.x, z - st.pos.z) > 40 && await g.teleport(x, z, false, { signal }) === false) return false;
+      if (signal?.aborted || G() !== g || g.st !== st || st.mode !== 'walk') return false;
       [x, z] = kerb(x, z);
       { st.pos.x = x; st.pos.z = z; st.pos.y = g.surfaceAt?.(st.pos.x, st.pos.z, st.pos.y + 1) ?? st.pos.y; }
-      if (st.mode !== 'walk') return false;
-      return await room(base, by, covered);
-    } catch (e) { console.warn('[er]', e); return false; } finally { busy = false; }
+      return await room(base, by, covered, signal);
+    } catch (e) {
+      if (!signal?.aborted) console.warn('[er]', e);
+      return false;
+    } finally { if (busy === request) busy = false; }
   }
 
-  async function room(base, by, covered) {
+  async function room(base, by, covered, signal) {
     const g = G(), patients = here(base).slice(-3), taken = [4, 6, 2]; // 내 침대는 언제나 비어 있다
     const others = friends({ id: stayId('er', base.name, base), at: base }), mine = [1, 5, 3, 7, 0].find(i => !others.some(f => hypot(f.x - BEDS[i].x, f.z - BEDS[i].z) < 1.3)) ?? 1; // 친구가 누운 침대는 비켜 간다
     const seedOf = s => { let h = 7; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; }, seed = seedOf(base.name);
@@ -96,7 +100,7 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     const R = buildEr(g.THREE, { full: taken.slice(0, patients.length), mine, name: base.name, rank: rankOf(base.grade) });
     const bed = BEDS[mine], sick = by !== 'walk', lie = lying(bed);
     let J = null;
-    const s = await openStay({ kind: 'er', name: base.name, site: base, room: R, hemi: 3.1, sun: .9, start: sick ? { x: lie.x, z: lie.z, yaw: lie.yaw } : { x: DOOR[0], z: DOOR[1] - .3, yaw: PI }, lights: [], covered, onGone: () => done(), ready: setup });
+    const s = await openStay({ kind: 'er', signal, name: base.name, site: base, room: R, hemi: 3.1, sun: .9, start: sick ? { x: lie.x, z: lie.z, yaw: lie.yaw } : { x: DOOR[0], z: DOOR[1] - .3, yaw: PI }, lights: [], covered, onGone: () => done(), ready: setup });
     if (!s) R.dispose();
     return !!s;
     // 나가면 병원 건물의 문 앞이다: 구급차가 내려 준 길가가 아니라
@@ -134,6 +138,7 @@ export function createEr({ dispatch = null, toast = null } = {}) {
       if (J.busy) return; J.busy = true;
       try {
         const q = await g.ensureQuests?.(), has = q?.addWon ? q.stats?.().won ?? q.state?.won ?? 0 : Infinity, { pay: n, owe } = q?.addWon ? settle(has, J.due, debt()) : { pay: 0, owe: 0 };
+        if (s.over || signal?.aborted) return;
         if (n > 0 && q.addWon(-n) === false) return;
         if (n > 0) { logSpend('🏥', base.name, n); globalThis.__koopSfx?.cue?.('card_pay', .4); }
         debt(owe); J.paid = true;
@@ -186,10 +191,10 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     // 사람들이 옷을 입고 나타난 뒤에 화면을 연다
     for (let t = performance.now(); performance.now() - t < 3000 && !s.crew.list.every(m => m.ready);) await new Promise(ok => setTimeout(ok, 50));
     }
-    function done() { if (!J) return void (S = null); if (!J.cured && sick) heal(80); if (!J.paid) debt(debt() + J.due); S = null; }
+    function done() { if (!J || signal?.aborted) return void (S = null); if (!J.cured && sick) heal(80); if (!J.paid) debt(debt() + J.due); S = null; }
   }
   // stay-room이 스스로 닫힌 뒤(S.over)에도 다시 들어갈 수 있게
-  const free = () => { if (S?.over) S = null; return !S && !busy; };
+  const free = () => { if (S?.over) S = null; return !S && (!busy || busy.aborted); };
 
   // ---- 걸어서 들어가기: 응급의료기관 앞 ----
   function near(x, z, out) {

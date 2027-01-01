@@ -49,12 +49,19 @@ export const staying = () => open;
 
 export async function openStay(o) {
   const g = G(), st = g?.st; if (!st || st.mode !== 'walk' || open || st.metro) return null;
-  let S = null; await loadRoom(o.kind || 'custody', o.name, async () => { o.covered?.(); S = await enter(g, st, o); if (S) await o.ready?.(S); });
+  let S = null; await loadRoom(o.kind || 'custody', o.name, async visible => {
+    if (o.signal?.aborted) return;
+    o.covered?.(); S = await enter(g, st, o, visible); if (S) await o.ready?.(S);
+  }, o.signal).catch(error => {
+    // The seat may already be attached while the last occupants load.
+    if (S?.check()) S.close();
+    throw error;
+  });
   return S;
 }
 
 export const stayId = (kind, name, site) => roomId(kind, name, site.x, site.z);
-async function enter(g, st, { kind = 'custody', room, start, lights = [], at = null, site = at, hemi = 2.6, sun = .9, onGone, name = '' }) {
+async function enter(g, st, { kind = 'custody', signal, room, start, lights = [], at = null, site = at, hemi = 2.6, sun = .9, onGone, name = '' }, visible) {
   const { THREE, camera, renderer: R } = g, P = st.pos, from = { x: P.x, y: P.y, z: P.z }, D = globalThis.document, person = () => g.getPerson();
   if (at) P.set(at.x, g.heightAt(at.x, at.z), at.z);
   // 방은 지금 선 자리에 놓는다. 바닥은 그 둘레의 가장 높은 땅
@@ -68,8 +75,9 @@ async function enter(g, st, { kind = 'custody', room, start, lights = [], at = n
     ? await import('../people/stage.js').then(m => g.avatar?.realistic ? m.getStage() : null).catch(() => null)
     : null;
   // The street is still drawn behind the loading screen. The room takes over once its shaders are built
-  await roomShaders(R, scene, camera, { guests: [person()], quit: () => st.mode !== 'walk' }).catch(e => console.warn('[stay] shaders', e));
-  if (st.mode !== 'walk') { room.group.removeFromParent(); room.dispose?.(); return null; }
+  const quit = () => signal?.aborted || st.mode !== 'walk' || (visible && !visible());
+  await roomShaders(R, scene, camera, { guests: [person()], quit }).catch(e => console.warn('[stay] shaders', e));
+  if (quit()) { room.group.removeFromParent(); room.dispose?.(); return null; }
 
   let lx = start.x, lz = start.z, over = false, company = null, lead = null, led = false, asks = false, last = null, doing = null;
   const probe = { x: 0, z: 0 };
@@ -89,6 +97,7 @@ async function enter(g, st, { kind = 'custody', room, start, lights = [], at = n
 
   function seat(dt) {
     if (over) return false;
+    if (signal?.aborted) { gone('left'); return false; }
     if (last && hypot(P.x - last[0], P.z - last[1]) > 3) { gone('left'); return false; }
     try { S.tick?.(dt); } catch (e) { console.warn('[stay]', e); }
     if (over) return false;
@@ -140,7 +149,7 @@ async function enter(g, st, { kind = 'custody', room, start, lights = [], at = n
     offer(q) { asks = !!q?.alt; const k = q ? q.title + '|' + (q.button || '') : ''; if (q && k === shown) return card.text(q.title, q.line || ''); shown = k; q ? card.show({ title: q.title, line: q.line, button: q.button, onPress: q.run || null, alt: q.alt || null }) : card.hide(); },
     focus(h) { seat.focusY = h; },
     /** 매 프레임: 다른 것이 몸을 가져갔으면(비행, 순간이동, 차) 방을 닫는다 */
-    check() { if (!over && (st.mode !== 'walk' || st.seat !== seat)) gone('left'); return !over; },
+    check() { if (!over && (signal?.aborted || st.mode !== 'walk' || st.seat !== seat)) gone('left'); return !over; },
     close: out => leave(out || from),
   };
   if (st.mode !== 'walk') { leave(); return null; }
