@@ -66,8 +66,9 @@ export function upstreamRoute(route, e) {
   return tree;
 }
 
-export function coachRetryActive(clock, retry, stop) {
-  return !!retry && retry.stop === stop && clock < retry.until;
+export function coachRetryActive(clock, retries, stop, bus) {
+  return Array.isArray(retries) && retries.some(retry =>
+    retry.stop === stop && retry.bus === bus && clock < retry.until);
 }
 
 export function createBusBoarding(c) {
@@ -83,7 +84,7 @@ export function createBusBoarding(c) {
   let stop = null, call = null, step = null, armed = false, scan = 0, stay = 0, gap = 0, none = false, idle = 0, gone = 0, served = 0;
   // A stalled coach must not be selected again immediately at the same stop.
   // The next search remains free to choose another vehicle or retry after 90s.
-  let retry = null;
+  let retries = [];
 
   // ---- 정류장과 버스 부르기 ----
   function nearEdges(x, z, r) { const L = []; c.eachNear(x, z, e => { if (e.b && !e.dead) L.push(e); }, r); return L; }
@@ -162,7 +163,7 @@ export function createBusBoarding(c) {
     const T3 = trees(e, active);
     let best = null, bd = LOOK + 4 * RED;
     for (const [k, tree] of T3) for (const a of buses) {
-      if (k >= 0 && a.krt !== k || !usable(a) || guided(a) || !fits(a) || a.edge === e && a.servedStop || a === retry?.bus && coachRetryActive(now(), retry, e)) continue;
+      if (k >= 0 && a.krt !== k || !usable(a) || guided(a) || !fits(a) || a.edge === e && a.servedStop || coachRetryActive(now(), retries, e, a)) continue;
       const d = left(a, tree, e) + (tree.get(a.edge)?.q || 0) * RED;
       if (d >= 0 && d < bd && !(call?.bad === a)) { bd = d; best = [a, tree, k]; }
     }
@@ -234,7 +235,10 @@ export function createBusBoarding(c) {
     const d = left(bus, tree, e);
     if (Number.isNaN(d)) return;
     call.d = d;
-    if (abs(d - call.d0) > 3) { call.d0 = d; call.still = 0; } else if (!call.came && (call.still += dt) > 90) { const bad = bus; bad.way = null; retry = { bus: bad, stop: e, until: now() + 90 }; release(); gap = 1; }
+    if (abs(d - call.d0) > 3) { call.d0 = d; call.still = 0; } else if (!call.came && (call.still += dt) > 90) { const bad = bus; bad.way = null; const clock = now();
+      retries = retries.filter(retry => retry.stop !== e || retry.until > clock);
+      retries.push({ bus: bad, stop: e, until: clock + 90 });
+      release(); gap = 1; }
   }
   /** 시간표로 이 정류장에 올 다음 버스들 */
   let soon = [];
