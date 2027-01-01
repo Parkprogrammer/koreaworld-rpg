@@ -22,6 +22,9 @@ export const PLACES = [
   at('ikseon', 37.5741, 126.9896, 300, () => import('./ikseon.js')),        // Ikseon-dong lanes
   at('gwangjang', 37.5701, 126.9995, 300, () => import('./gwangjang.js')),     // Gwangjang Market
   at('seochon', 37.5806, 126.9702, 320, () => import('./seochon.js')),       // Tongin Market and Seochon
+  at('naksan', 37.5795, 127.0075, 520, () => import('./naksan.js')),        // Naksan Park, the city wall and Ihwa mural village
+  ...[['buam', 37.5936, 126.9641, 520], ['seongbuk', 37.5918, 126.9994, 620], ['eunpyeong', 37.6391, 126.9376, 420]] // shopkeepers at their doors
+    .map(([k, lat, lon, r]) => at('door-' + k, lat, lon, r, () => import('./hill-villages.js').then(m => m[k]))),
   ...MARKETS.map(p => at(...p)),          // the famous markets of Seoul
   ...CABLEWAYS.map(p => at(...p)),          // cable cars and rail bikes of the regions
   ...WEST.map(place => at(...place)),          // Jeolla and Chungcheong
@@ -31,5 +34,7 @@ export const PLACES = [
   ...LIGHTHOUSES.map(p => at(...p)),          // lighthouses of the headlands
   ...WATERWORKS.map(p => at(...p)),          // dams, weirs and estuary barrages, stamp booths of the cycle routes
   ...SKYWATCH.map(p => at(...p)),          // observatories that open at night
+  ...[['jamsil-baseball', 37.51221, 127.07193], ['daejeon-d-daejeon-hanwha-life-ballpark', 36.3161722, 127.4312268]]
+    .map(([id, lat, lon]) => at('ballpark-' + id, lat, lon, 228, () => import('../grounds/kbo/visit.js').then(m => ({ create: K => m.outside(K, id) })))),
   ...GROUNDS.map(p => at(...p)),       // matches and training at the stadiums, ballparks and velodromes outside Seoul
 ];

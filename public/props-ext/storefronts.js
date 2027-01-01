@@ -38,8 +38,10 @@ export const DISTRICTS = [
   { files: ['jeongja-cafe'], box: [11050, 11450, 21300, 22050], tiles: [22, 22, 42, 44] }, // 정자카페거리
   { files: ['seomyeon-youth', 'seomyeon-first', 'seomyeon-jeonpo', 'seomyeon-north'], box: [183270, 184300, 266900, 268100], tiles: [366, 368, 533, 536] }, // Seomyeon, Busan: scripts/seomyeon/README.md
   { place: 'yongin', files: ['yongin-bojeong'], box: [11530, 11820, 27070, 27340], tiles: [23, 23, 54, 54] }, // 보정동카페거리
+  { place: 'pyeongchon', files: ['pyeongchon-hagwon'], box: [-1900, -1080, 19975, 20670], tiles: [-4, -3, 39, 41] }, // 평촌학원가
   { files: ['dongseongno-north', 'dongseongno-middle', 'dongseongno-south'], box: [142540, 143115, 187690, 188705], tiles: [285, 286, 375, 377] }, // Dongseongno, Daegu: scripts/dongseongno/README.md
   { place: 'paldal', files: ['paldal-tongdak'], box: [3400, 3660, 31700, 31960], tiles: [6, 7, 63, 63] }, // 수원팔달문통닭거리
+  { place: 'sanbon', files: ['sanbon-rodeo'], box: [-4060, -4010, 22932, 22978], tiles: [-9, -9, 45, 45] }, // 군포산본로데오거리
   { files: ['ingye-nahye'], box: [4770, 5140, 33435, 33750], tiles: [9, 10, 66, 67] }, // 나혜석거리
   { place: 'daeheung', group: 'daejeon-centre', files: ['daeheung-culture'], box: [39285, 39495, 137510, 137685], tiles: [78, 78, 275, 275] }, // Daeheung-dong, Daejeon
   { place: 'eunhaeng', group: 'daejeon-centre', files: ['eunhaeng-skyroad'], box: [39520, 39890, 137180, 137575], tiles: [79, 79, 274, 275] }, // eunhaeng, Daejeon
@@ -137,7 +139,7 @@ function wallMap() {
 // and their retry timers. Only a file that leaves the set is cancelled.
 function streetFiles(publish) {
   const active = new Map(), pending = new Set();
-  let index = wallMap();
+  let index = wallMap(), people = null;
   async function load(file, delay = 5000) {
     const { name, controller: { signal } } = file;
     try {
@@ -147,7 +149,7 @@ function streetFiles(publish) {
       if (signal.aborted) return;
       if (!Array.isArray(data?.walls) || data.walls.some(w => !Array.isArray(w?.at) || !Array.isArray(w.bays))) throw Error(name);
       index.add(data, file.order);
-      file.data = data;
+      file.data = data; people = null;
     } catch {
       if (!signal.aborted) {
         file.at = performance.now() + delay;
@@ -160,7 +162,9 @@ function streetFiles(publish) {
   }
   return {
     loaded: name => !!active.get(name)?.data,
+    keepers() { return people ||= [...active.values()].flatMap(f => f.data?.keepers || []); },
     select(files) {
+      people = null;
       for (const [name, file] of active) if (!files.includes(name)) {
         active.delete(name);
         pending.delete(file);
@@ -310,6 +314,15 @@ export function createStorefronts({ THREE }, scene) {
       if (e?.group?.userData.shopGeo?.id !== geo || e?.signMesh?.id !== signs) return false;
     }
     return true;
+  }
+  // Shopkeepers beside the goods outside, only where a file of this street names them.
+  let folk = null, folkLoad = null, folkRetry = 0;
+  function keepers() {
+    const rows = district.keepers();
+    if (!rows.length) { folk?.set(rows); return; }
+    if (folk) { folk.set(rows); folk.step(); return; }
+    if (folkLoad || performance.now() < folkRetry) return;
+    folkLoad = import('./street-keepers.js').then(m => { if (!dead) folk = m.streetKeepers(); }).catch(() => { folkRetry = performance.now() + 5000; }).finally(() => { folkLoad = null; });
   }
   // Every bay with a front: [x, z, width, the quad, index of the bay, its front]. Worked out once for each loaded wall geometry.
   let read = new WeakMap();
@@ -508,7 +521,7 @@ export function createStorefronts({ THREE }, scene) {
     useUpper(null);
     useLane(null);
     here = null; spots = [];
-    district.select([]);
+    district.select([]); folk?.set([]);
     drop();
   }
   function tick(budget = 1.2) {
@@ -537,6 +550,7 @@ export function createStorefronts({ THREE }, scene) {
       return p.x > x0 - pad && p.x < x1 + pad && p.z > z0 - pad && p.z < z1 + pad;
     }) || null);
     district.retry();
+    keepers();
     if (!find && !detail) return;
     night.value = g.streamer.relief.night?.value ?? 0;
     // Keep the last drawing through a pending upload. Once all its walls
@@ -588,5 +602,5 @@ export function createStorefronts({ THREE }, scene) {
   stats.tick = tick;
   const loop = () => { if (dead) return; raf = nextTurn(loop); tick(); };
   if (typeof requestAnimationFrame === 'function') raf = nextTurn(loop);
-  return { tick, get mesh() { return mesh; }, dispose() { dead = true; dropTurn(raf); leave(); show.m?.dispose(); delete globalThis.__storefronts; } };
+  return { tick, get mesh() { return mesh; }, dispose() { dead = true; dropTurn(raf); leave(); folk?.dispose(); show.m?.dispose(); delete globalThis.__storefronts; } };
 }

@@ -35,6 +35,10 @@ export const STREETS = {
   songridan: [10700,11750,6250,7150],
   bangi: [11195,12050,5450,6250],
   jamsil: [10200,11195,5450,6250],
+  songpa: [11000,12050,7150,7850],
+  songpanaru: [11750,12450,6250,7150],
+  bangistn: [12450,13350,6250,6950],
+  bangieast: [12050,13350,5550,6250],
   saenae: [8850,9800,5850,6800],
   banpo: [1350,2350,6700,7950],
   sillim: [-4800,-3900,8600,9600],
@@ -58,11 +62,16 @@ export const STREETS = {
   wangsimni: [5050,6000,250,1200],
   sindang: [3095,4100,-455,650],
   changsin: [2795,3900,-1000,-455],
+  naksan: [2500,3100,-2255,-1300],
+  ihwa: [1750,2795,-1300,-900],
+  changsinup: [2795,3300,-1300,-1000],
   chungmuro: [740,2060,335,950],
   yaksu: [2450,3350,900,1750],
   sookdae: [-900,-100,2100,3000],
   gongdeok: [-3000,-2000,2150,3250],
   yeonhui: [-4380,-3600,-650,500],
+  mapodaeheung: [-3995,-3000,1480,2560],
+  yeomni: [-3000,-2400,1250,2150],
   noryangjin: [-3450,-2500,5600,6450],
   yeongdeungpo: [-6700,-5700,4840,5900],
   mullae: [-7750,-6750,5250,6150],
@@ -80,6 +89,9 @@ export const STREETS = {
   nowon: [7100,8000,-10350,-9450],
   sejongdae: [7900,8700,1750,2435],
   guui: [9000,10100,2650,3750],
+  neungdong: [9450,10350,1000,2100],
+  jayang: [7350,8340,3200,4000],
+  jayangeast: [8340,9000,2900,4200],
   gunja: [8550,9450,645,1550],
   cheonho: [12600,13600,2600,3550],
   munjeong: [12200,13300,8350,9400],
@@ -88,6 +100,9 @@ export const STREETS = {
   bangbae: [1100,1950,8850,9650],
   dogok: [5500,6400,8850,10100],
   bulgwang: [-4700,-3850,-5300,-4450],
+  myongji: [-4950,-4200,-1900,-850],
+  namgajwa: [-5300,-4950.01,-1700,-700],
+  moraenae: [-5850,-5200,-550,-150],
   eungam: [-5800,-4950,-2900,-1700],
   hongje: [-3450,-2600,-2900,-2050],
   chungjeong: [-1600,-700,-200,700],
@@ -117,6 +132,34 @@ export const STREETS = {
   godeok: [12800,15900,700,2300],
   macheon: [14300,15800,7150,8500],
   geumho: [3350,4500,1650,2900],
+  eonju: [4950,5850,7600,8450],
+  hakdong: [4255,4995,5300,6145],
+  sangwangsimni: [4105,4950,100,900],
+  bomun: [3500,4195,-2200,-1005],
+  seokchon: [10000,10695,6650,7550],
+  citizensforest: [5000,5950,10300,11100],
+  miayeok: [3850,4650,-7050,-6250],
+  hwagye: [2950,3749.99,-7950,-6800],
+  suyusouth: [3750,4250,-7499.99,-7050.01],
+  sailgu: [2350,3450,-9400,-8550],
+  banghwa: [-14950,-14150,-850,-50],
+  naebang: [851,1900,8150,8845],
+  namseong: [-1050,-155,8750,9450],
+  gusan: [-5800,-4700,-5400,-4450],
+  yeokchon: [-5600,-4600,-4450,-3650],
+  hyochang: [-2000,-905,2100,3005],
+  yongmun: [-2000,-955,3005,3750],
+  huam: [-645,345,1250,2100],
+  eonjuyeok: [4500,5650,6145,6600],
+  eonjusouth: [4500,4805,6600,6940],
+  eonjunorth: [5000,5650,5950,6145],
+  seonjeongneung: [5650,6000,5950,6450],
+  samseongjungang: [6000,6845,5450,6450],
+  huamsouth: [-100,345,2100,2800],
+  buam: [-1900,-750,-3560,-2650],
+  seongbuk: [800,2500,-3900,-2850],
+  seongbukro: [1950,2350,-2850,-2255],
+  eunpyeong: [-4000,-2900,-8750,-7750],
   // 비프광장
   busanbiff: [180800,181080,273670,273940],
   // 해운대 구남로
@@ -327,6 +370,16 @@ export const STREETS = {
   busangamport: [178587,179147,275473,276258],
   // 암남공원 진입로와 원양로 숙박가
   busanamnam: [179491,180296,277292,278006],
+  // 충남대 북측 연구단지
+  cnunorth: [31300,33119.99,131100,132000],
+  // 죽동
+  cnujuk: [31300,32000,132000,133050],
+  // 장대동
+  cnujang: [31300,32000,133050,133950],
+  // 충남대 정문과 대학로
+  cnugate: [32000,32550,132000,133950],
+  // 궁동 로데오거리
+  cnugung: [32550,33119.99,132000,133950],
   // 마린시티와 수영만
   busanmarinecity: [190490,191350,266640,268000],
   // 동백역과 우동
@@ -336,3 +389,5 @@ export const STREETS = {
   // 해운대해변로와 전통시장
   busanhaebeach: [192780,193400,266750,268000],
 };
+// Those with the colours of their signs
+export const BOARDS = ["songpa","songpanaru","bangistn","bangieast","neungdong","jayang","jayangeast","myongji","namgajwa","moraenae","eonju","hakdong","sangwangsimni","bomun","seokchon","citizensforest","miayeok","hwagye","suyusouth","sailgu","banghwa","naebang","namseong","gusan","yeokchon","eonjuyeok","eonjusouth","eonjunorth","seonjeongneung","samseongjungang"];
