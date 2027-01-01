@@ -422,6 +422,7 @@ COUNTRY['country/fair-errands-south.json'] = '../journey/errand-core.js';
 COUNTRY['country/crop-trail.json'] = '../journey/crops/view.js';
 COUNTRY['country/freight.json'] = 'freight/index.js';
 COUNTRY['country/workshops.json'] = 'workshops/index.js';
+COUNTRY['country/zoos.json'] = '../zoos/theme.js';
 COUNTRY['country/termini.json'] = 'termini/index.js';
 COUNTRY['country/relics.json'] = 'relics/index.js';
 COUNTRY['country/yard-records.json'] = 'town/yard-guide.js';
