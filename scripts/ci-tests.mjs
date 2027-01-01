@@ -239,6 +239,7 @@ const shared = new Map(Object.entries({
   'src/worker-tables.js': ['worker-geometry-check', 'worker-tree-clearance', 'worker-commercial-trim', 'pc-region-sources'],
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
   'src/chunk-decode.js': ['data-contracts', 'worker-geometry-check'],
+  'src/traffic/shadow-hulls.js': ['traffic-shadow-hulls', 'traffic-signals'],
   'src/traffic/index.js': ['parked-cars-lowspec', 'traffic-drive', 'traffic-signals', 'night-flash', 'traffic-snu', 'traffic-fork-clearance', 'traffic-box-yield', 'uturn-divided-road-end'],
   'src/fleet/models.js': ['fleet-lamps', 'car-exterior', 'fleet-wheels', 'fleet-light', 'traffic-vehicle-lod'],
   'src/props/streetlights.js': ['traffic-signals', 'korea-c3-lamps'],
