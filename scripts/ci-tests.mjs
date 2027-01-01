@@ -992,6 +992,8 @@ const owners = [
   [/^(?:public\/(?:heritage-kr|data\/heritage-kr)\/|scripts\/heritage-kr\/|data\/heritage\/|public\/nature\/(?:index|kit)\.js$)/, ['heritage-kr', 'heritage-kr-temple', 'heritage-kr-figures', 'heritage-kr-timber', 'heritage-kr-earth', 'heritage-kr-trees', 'data-contracts']],
   // Ground, planting and furniture of the new estates of Imun and Hwigyeong.
   [/^(?:public\/(?:nature\/(?:imun-[a-z]+|kit|surfaces|play-parks|forestpath-shapes)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/imun-ground\.bin|scripts\/imun-estates\/)/, ['imun-estates', 'park-range']],
+  // Haengdang 7, on a platform of its own, uses their modules and their build step.
+  [/^(?:public\/(?:nature\/(?:imun-[a-z]+|haengdang-[a-z]+|kit)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/haengdang-ground\.bin|scripts\/(?:imun-estates|haengdang-estate)\/|scripts\/lib\/seoul-new-estates\.json|public\/chunks\/(?:c_10_[12]|height_5_[01])\.bin)/, ['haengdang-estate', 'park-range']],
   [/^public\/(?:nature|data\/nature)\//, ['nature-details']],
   [/^public\/app-ext\/han-river\.js$/, ['banpo-fountain-season', 'sights-banpo']],
   [/^public\/lib\/aside(?:-worker)?\.js$/, ['aside', 'nature-details', 'hero-signs']],

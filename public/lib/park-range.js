@@ -38,6 +38,8 @@ export const scenery = {
 export const estates = {
   // 래미안라그란데, 이문아이파크자이, 휘경자이디센시아
   'imun-estates': [1700, () => import('../nature/imun-estates.js'), [37.59742, 127.06186]],
+  // 라체르보 푸르지오 써밋 (행당7구역)
+  'haengdang-estate': [1700, () => import('../nature/haengdang-estate.js'), [37.55708, 127.03706]],
 };
 
 // One shared file for the courts, plazas, parking and riverside furniture.
