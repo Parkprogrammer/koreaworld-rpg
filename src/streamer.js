@@ -1853,7 +1853,7 @@ export class ChunkCollider {
           continue;
         }
         if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1 || b.top > limit || b.walkableRoof === false || b.ridge || b.in || b.ledge) continue;
-        if (!i && !this.standable(b, ground)) continue;
+        if (!i && (b.underDeck && b.top < ground + .2 || !this.standable(b, ground))) continue;
         if (pointInPoly(x, z, b.pts)) best = b.top;
       }
     }
