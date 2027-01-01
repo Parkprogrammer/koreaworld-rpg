@@ -242,6 +242,13 @@ export const sindo={x:-242668,z:-250309.98,y:3,angle:-17.984,lat:39.823,
 };
 // A harvest scene off the farm track west of Posang-ri. No grading.
 export const taehongdan={x:165276.16157,z:-493340.51871,y:935,angle:-21.13348473};
+// Footpath near Ondaejin, farm track near Tosong and a yard in Chongsong.
+// Positions use two mapped points and the centre of the mapped circular wall.
+export const wellCourts=[
+  {x:236442.8705,y:11.576,z:-443728.3263,angle:29.475,kind:'path'},
+  {x:-94033.0059,y:27.953,z:-98960.9316,angle:180,kind:'field'},
+  {x:-189602.2158,y:51.649,z:-314397.6586,angle:-25,kind:'lane'}
+];
 export const posangField={x:-75159.31195,z:-389016.56662,y:186.46,angle:-40.1157};
 
 // The higher terrace follows the rose blocks. The lower, oblique
@@ -2211,6 +2218,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const intercity=streetDisplays([coachYard],'north-pyongsong-turn.js',235,58);
   const potatoField=streetDisplays([taehongdan],'north-taehongdan.js',214);
   const reeds=streetDisplays([sindo],'north-sindo.js',254);
+  const wellViews=streetDisplays(wellCourts,'north-well-courts.js',96,32);
   const posang=streetDisplays([posangField],'north-posang.js',178);
   const cargoTruck=streetDisplays([manpoCargo],'north-manpo-yard.js',106,36);
   const manpo=streetDisplays([manpoHomes],'north-manpo.js',485);
@@ -2638,6 +2646,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(potatoBeds)work.push(potatoBeds);
     const marsh=reeds.refresh(x,z,collider);
     if(marsh)work.push(marsh);
+    const well=wellViews.refresh(x,z,collider);
+    if(well)work.push(well);
     const oxCart=posang.refresh(x,z,collider);
     if(oxCart)work.push(oxCart);
     const cargo=cargoTruck.refresh(x,z,collider);
@@ -2963,6 +2973,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       farmBank.release();
       potatoField.release();
       reeds.release();
+      wellViews.release();
       posang.release();
       cargoTruck.release();
       manpo.release();
