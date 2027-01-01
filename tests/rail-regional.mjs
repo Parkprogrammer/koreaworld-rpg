@@ -180,12 +180,19 @@ for (const [id, from, to, seconds, skipped] of [
   ['dy', '동대구역', '동해', 17070, '신기'],
   ['dd', '동대구역', '강릉', 14940, '영해'],
   ['gm', '부전', '목포', 16890, '벌교'],
+  ['cy', '동대구역', '영주', 18660, '이원'],
+  ['gb', '부전', '목포', 20280, '예당'],
+  ['dj', '동대구역', '진주', 8850, '진례'],
+  ['jb', '청량리', '부전', 20850, '봉양'],
+  ['td', '청량리', '동해', 17070, '신기'],
 ]) {
   const line = core.lines.find(l => l.id === id);
   assert.equal(line.st[0].name, from);
   assert.equal(line.st.at(-1).name, to);
   assert.equal(line.seconds.at(-1), seconds);
   assert.ok(!line.st.some(s => s.name === skipped));
+  if (id === 'cy') assert.ok(line.st.includes(stations.get('대전역')));
+  if (id === 'gb') assert.ok(line.st.includes(stations.get('벌교')));
   if (id === 'db') assert.ok(line.st.includes(stations.get('신경주')));
   if (id === 'dd') assert.ok(line.st.includes(stations.get('서경주')));
   for (const [a, b] of [[from, to], [to, from]]) {

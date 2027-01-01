@@ -89,12 +89,12 @@ for (const fast of [false,true]) {
     }
   }
 }
-// Six through services reduce changes without moving any journey exits.
+// Eleven through services reduce changes without moving any journey exits.
 assert.equal(eligible,47156);
-assert.deepEqual(distribution,[5218,20998,17590,3326,24]);
-assert.equal(added,20940);
-assert.equal(cross,20116);
-assert.equal(regional,20410);
+assert.deepEqual(distribution,[5994,22598,16006,2534,24]);
+assert.equal(added,18564);
+assert.equal(cross,17868);
+assert.equal(regional,18082);
 assert.ok(faster>0);
 assert.deepEqual(saved,{rail:{}},'planning does not issue stamps');
 assert.equal(duration(3600),'1시간');
