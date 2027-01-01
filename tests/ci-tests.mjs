@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkoutPaths } from '../tools/review/fresh.mjs';
-import { extraQueue, shards, testsFor, splitChecks, browserChecks, executionPlan, leftToTrain, rides, overnight, plan as buildPlan, phaseFor, regressionGroups, flightGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
+import { extraQueue, shards, narrow, testsFor, splitChecks, browserChecks, executionPlan, leftToTrain, rides, overnight, plan as buildPlan, phaseFor, regressionGroups, flightGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
 import { representativeStations, sampled, spread } from './helpers/coverage.mjs';
 
 const pool = executionPlan(['traffic-drive.mjs', 'unknown.mjs', 'regional-late-taxis.mjs', 'fixture-writer.mjs']);
@@ -132,7 +132,11 @@ for (const path of ['README.md', 'public/npc/npc.js', 'public/phone/phone.js', '
 assert.deepEqual(splitChecks(plan(['README.md'])), []);
 assert.deepEqual(splitChecks(plan(['public/app-ext/street-ao.js'])), ['render']);
 assert.equal(plan(['scripts/ci-tests.mjs']).ui, false, 'a new mapping line needs no screen check');
-assert.ok(['render', 'flight', 'ui'].every(k => plan(['.github/workflows/ci.yml'])[k]));
+for (const workflow of ['.github/workflows/ci.yml', '.github/actions/verify/action.yml']) {
+  const checks = plan([workflow]);
+  assert.ok(['render', 'flight', 'ui'].every(k => checks[k]), workflow);
+}
+assert.deepEqual(browserChecks(['.github/actions/verify/fonts.sh']), { render: false, flight: false });
 const main = plan(['src/main.js']);
 assert.deepEqual(main, buildPlan(['src/main.js']), 'same selection as the default file reader');
 // The tests that read src/main.js grow as features land. Exercise the
@@ -174,7 +178,35 @@ assert.deepEqual(splitChecks({ selected: pick('regional-beach-nights') }), ['tes
   assert.deepEqual(testsFor('build', { selected }), [...fixed.keys()]);
   assert.deepEqual(testsFor('tests-1', { selected }).sort(), movable.sort());
 }
-// Every selected test runs in exactly one job, frame budgets stay on one runner, and only build has a dist.
+// A combined build can hit its deadline when a flight, scene and
+// memory checks and two people starts all wait for the same runner.
+{
+  const action = readFileSync('.github/actions/verify/action.yml', 'utf8');
+  const renderStep = action.split(/^ +- name: /m).find(step => step.includes("if: inputs.job == 'render'"));
+  assert.ok(renderStep?.includes('node scripts/ci-tests.mjs related HEAD^1 render'), 'run the shared checks on the render build');
+  const homeStep = action.split(/^ +- name: /m).find(step => step.includes("inputs.job == 'ui' && inputs.areas == 'home'"));
+  assert.ok(homeStep?.includes('node scripts/ci-tests.mjs related HEAD^1 ui'), 'run the sample on the home build');
+  const heavy = ['scene-cost', 'memory-growth', 'flight-waste', 'people-fallback'];
+  for (const areas of ['', 'home', 'home,screens', 'all']) for (const render of [false, true])
+  for (let bits = 0; bits < 16; bits++) for (const sharded of [false, true]) {
+    const selected = pick(...heavy.filter((_, i) => bits & (1 << i)), 'temple-bell', ...(sharded ? ['autopilot-drive'] : []));
+    const checks = { render, ui: !!areas, areas, selected };
+    const jobs = splitChecks(checks);
+    assert.deepEqual(jobs, [...(render ? ['render'] : []), ...(areas ? ['ui'] : []), ...(sharded ? ['tests-1'] : [])]);
+    const moved = render && (bits & 3) === 3
+      ? ['flight-waste.mjs', 'people-fallback.mjs'].filter(name => selected.has(name)) : [];
+    assert.deepEqual(testsFor('render', checks), moved);
+    const home = !render && areas === 'home' && bits === 15;
+    assert.deepEqual(testsFor('ui', checks), home ? ['flight-waste.mjs'] : []);
+    if (home && !sharded) {
+      const again = narrow(checks, 'Only: ' + JSON.stringify({ phases: [], tests: [...selected.keys()], build: true }));
+      assert.ok(testsFor('build', again).includes('flight-waste.mjs'), 'a narrowed run has no UI job');
+    }
+    const ran = ['build', ...jobs].flatMap(job => testsFor(job, checks));
+    assert.deepEqual(ran.sort(), [...selected.keys()].sort(), 'each selected check exactly once');
+  }
+}
+// Every selected test runs in exactly one job. Frame budgets stay on one runner.
 const everything = readdirSync('tests').filter(f => f.endsWith('.mjs') && !['asset-audit.mjs', 'perf-budget.mjs'].includes(f));
 for (const selected of [new Map(), pick('phone'), pick('public-loading', 'phone'), main.selected, new Map(everything.map(n => [n, 1]))]) {
   const jobs = ['build', ...splitChecks({ selected })];
