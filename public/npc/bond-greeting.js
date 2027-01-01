@@ -129,13 +129,15 @@ export function pendingVisit(b, now) {
 }
 // A relay has its own timestamp. It can't buy another week for the
 // interrupted question or change the answer the friend was waiting for.
-export function pendingRequest(b, now) {
+export function unfinishedRequest(b, now) {
   const q = b.unfinished || b;
-  return !b.plan && (b.unfinished || b.last === 'listen' || b.retry) &&
+  return (b.unfinished || b.last === 'listen' || b.retry) &&
     (q.need === 'quiet' || q.need === 'cheer' || q.need === 'joke') &&
     Number.isSafeInteger(q.at) && q.at > 0 && q.at <= b.at && b.at <= now &&
-    now-q.at < 7*DAY && seoulDay(now) > seoulDay(q.at);
+    now-q.at < 7*DAY && seoulDay(now) > seoulDay(q.at) ? q : null;
 }
+// Finish the invitation or friendship decision before inviting a reply.
+export const pendingRequest = (b, now) => !b.plan && !b.ask && !!unfinishedRequest(b,now);
 
 export function followUp(b, now, resume) {
   if (resume) return '지난번에 하던 얘기, 마저 해도 돼요?';

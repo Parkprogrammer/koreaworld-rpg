@@ -1,4 +1,4 @@
-import { answeredPlan, bondStatus, followUp, pendingRequest, walkInvitation, seoulDay as day } from './bond-greeting.js';
+import { answeredPlan, bondStatus, followUp, pendingRequest, unfinishedRequest, walkInvitation, seoulDay as day } from './bond-greeting.js';
 import { canStop } from './citizen-ties.js';
 
 // A local encounter. Both functions take the current body's bounded memory
@@ -157,11 +157,12 @@ function advance(old, at, action) {
     invited:today && !!old.invited};
   if (today && old.helped) b.helped = true;
   if (active(old.receipt,at)) b.receipt = old.receipt;
-  // Passing on someone else's greetings and asking for support are
-  // separate turns. Save just the outstanding question, never a chain.
-  if ((action === 'pass' || Object.hasOwn(support,action)) && pendingRequest(old,at)) {
-    const q = old.unfinished || old;
-    b.unfinished = {need:q.need,at:q.at,retry:!!q.retry};
+  // Neither side of a relay, a friendship decision nor asking for help
+  // answers a friend's question. Keep just that question, never a chain.
+  if (old.plan || old.ask || action === 'invite' || action === 'pass' ||
+      action === 'befriend' || Object.hasOwn(support,action)) {
+    const q = unfinishedRequest(old,at);
+    if (q) b.unfinished = {need:q.need,at:q.at,retry:!!q.retry};
   }
   const since = deferred(old);
   if (since && action !== 'befriend') b.laterAt = since;

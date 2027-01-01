@@ -258,6 +258,39 @@ for (const missed of [false,true]) {
     assert.equal(bondMenu(after,{...now,at:now.at+day}).resume,false);
   }
 }
+// Hosting a relay can postpone a friend's question, but must not replace it.
+// Even a friendship decision after the delivery is not an answer.
+for (const result of ['decline','keep','note','apology','accept','later']) {
+  const deciding = result === 'accept' || result === 'later';
+  const rainy = {...B,at:B.at-3*day,raining:true};
+  const held = {[B.id]:{bond:{at:rainy.at-day,trust:deciding ? 4 : 6,friends:!deciding}}};
+  choose(held,rainy,'listen');
+  const hint = choose(held,rainy,'joke').line;
+  if (!deciding) choose(held,{...B,support:true},'askCheer');
+  choose(held,B,'invite');
+  assert.equal(bondMenu(held,B).resume,false);
+  const now = {...B,at:B.at+(result === 'apology' ? day : 2000)};
+  if (result === 'decline' || result === 'apology') choose(held,now,result);
+  else {
+    choose(held,C,'pass');
+    if (result === 'note') choose(held,{...C,hostHere:false},'note');
+    else choose(held,now,'keep');
+    if (deciding) {
+      assert.equal(bondMenu(held,now).resume,false);
+      choose(held,now,result);
+    }
+  }
+  assert.equal(bondMenu(held,{...B,at:rainy.at+7*day}).resume,false);
+  const saved = reload(held);
+  assert.equal(saved[B.id].bond.unfinished?.at,rainy.at);
+  assert.equal(saved[B.id].bond.unfinished?.retry,true);
+  assert.equal(bondMenu(saved,now).resume,true);
+  assert.equal(choose(saved,now,'listen').line,hint);
+  const again = choose(saved,now,'joke');
+  assert.equal(again.bond.status,'cooling');
+  assert.equal(again.bond.trust,5);
+  assert.equal(again.affinity,-.03);
+}
 const note = choose(mailed,{...B,hostHere:false},'note');
 assert.ok(!actions(mailed,later).includes('keep'));
 assert.equal(note.note.trust,3);

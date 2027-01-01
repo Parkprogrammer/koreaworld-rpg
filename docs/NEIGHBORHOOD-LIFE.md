@@ -10,7 +10,7 @@
 
 - 혼자 플레이할 때는 휴식 중인 이웃이 대화를 마치는지 지켜본다. 처음 인사할 때 상대가 점심을 먹으러 나왔거나 장을 보는 중이면 그 일과가 화제가 되기도 한다. 다른 날 다시 만나면 인사와 화제가 달라질 수 있다. 각자 행선지가 달라도 보도가 잠시 겹치면 나란히 걷는다. 옆에서 인사를 받기만 한 사람은 아직 친구가 아니다.
 - [공유 서버](SHARED-WORLD.md#run)에서 길에 있는 대표 시민에게 “동네에 친구가 있어요?”, “누구랑 다퉜어요?”, “이직을 생각해요?”라고 물어본다. 그 시민이 겪은 일이 있을 때만 대답이 달라진다. 혼자 플레이할 때도 친구와 아직 풀지 못한 다툼에 관해 물을 수 있다.
-- ‘마음 나누기’에서 친구가 부탁을 다시 설명하면 답하기 전에 대화를 닫아 본다. 다음 날 ‘이야기 마저 듣기’를 누르면 그 설명에서 이어진다. 사이에 다른 이웃의 안부를 전하거나 내가 위로받아도 친구의 부탁과 남은 답변 기회는 그대로다. 이때 부탁을 기억하는 일주일도 늘어나지 않는다.
+- ‘마음 나누기’에서 친구가 부탁을 다시 설명하면 답하기 전에 대화를 닫아 본다. 다음 날 ‘이야기 마저 듣기’를 누르면 그 설명에서 이어진다. 그사이 내가 위로를 받거나 안부를 주고받아도 친구의 부탁과 남은 답변 기회는 그대로다. 친구가 되자는 제안을 받았다면 먼저 그 제안에 답하면 된다. 처음 부탁을 기억하는 기간은 일주일이다.
 - 이름을 소개하거나 이미 한 약속을 지킬 때는 그 대화가 우선이다. 공유 시민에게 근황을 물을 때는 대표 시민의 번호만 조회한다. 이 조회로 질문 내용이나 주제를 보내지 않는다.
 - 같은 번호가 다른 월드에서 다른 사람일 수 있다. 공유 시민과 플레이어 사이의 별명, 약속, 대화와 사고 기억은 현재 방문과 몸에만 남는다. 공유 시민으로 직접 살아갈 때는 월드와 시민 번호, 그 시민을 대표하는 개별 인물 번호로 이 기기의 몸을 구분한다. 이어하기는 같은 월드에 다시 연결해서 그 사람임을 확인할 수 있을 때만 가능하다. 예전 저장에 월드가 없으면 새 월드의 시민에게 그 돈이나 기억을 자동으로 옮기지 않는다. 서버가 바뀌면 창을 닫고 이전 답변이 늦게 도착해도 표시하지 않는다. 공유 시민끼리 쌓은 관계는 서버에서 이어진다. 개인 저장 파일의 기존 이웃과 약속도 그대로 남는다.
 
@@ -33,7 +33,7 @@ Two people may have reasons to return to the same place. Neither owes the other 
 
 **Try it.** Watch neighbours finish talking on breaks, then meet on another day. A first greeting can pick up on the listener's current lunch break, shopping trip, cafe stop or park visit. Where an open pavement and both plans permit it, they may walk together even when heading to different activities. Ask a nearby primary resident “Have you made any friends?”, “Did you have a fight?” or “Are you changing jobs?” The ordinary reply remains available without a matching experience. In solo play, ask about friends and unresolved arguments with them. Career advice requires a running [shared world](SHARED-WORLD.md#run).
 
-Try leaving a conversation just after a friend explains what they need a second time. Hear them out the next day. Even if you pass on a neighbour’s greetings or ask for support first, the friend picks up at the clarification. Neither detour resets your last chance to answer or extends the seven days they remember that question.
+Try leaving a conversation just after a friend explains what they need a second time. Hear them out the next day. You can ask for support, send or receive a greeting, or answer an offer of friendship first. You still have one chance to respond to the original request, within seven days of the question.
 
 | Decision | Evidence and limits |
 | --- | --- |
