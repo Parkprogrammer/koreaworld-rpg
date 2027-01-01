@@ -10,7 +10,7 @@ import { picture, troupe, indexCast } from '../public/grounds/kbo/scene.js';
 import { saveGame, resumeGame, totals } from '../public/grounds/kbo/book.js';
 import { Match } from '../public/grounds/kbo/session.js';
 import { encode, decode } from '../public/grounds/kbo/wire.js';
-import { checkArrival } from './lib/kbo-arrival.mjs';
+import { checkArrival, checkDomeWatch } from './lib/kbo-arrival.mjs';
 
 // A normal seam and the boundary between two bones can share a position.
 const mesh=new T.BufferGeometry();
@@ -43,6 +43,7 @@ const dome=buildDome(T,{low:true},()=>null,{});
 const park=dome.diamond();
 globalThis.document=doc;
 parks.set(park.id,park);
+checkDomeWatch(T,park);
 assert.equal(parks.size,9);
 assert.equal(teams.length,10);
 assert.equal(new Set(teams.map(t=>t.code)).size,10);

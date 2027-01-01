@@ -5,7 +5,7 @@ import { THINGS, goThing } from '../../public/ui/things-to-do.js';
 import { mountNearby } from '../../public/ui/nearby.js';
 import { createVisit } from '../../public/visit/index.js';
 import { PLACES, xz } from '../../public/visit/places.js';
-import { outside } from '../../public/grounds/kbo/visit.js';
+import { inside, outside } from '../../public/grounds/kbo/visit.js';
 import { frame, surfaceAt } from '../../src/landmarks/ballpark-plan.js';
 
 const activities=THINGS.flatMap(([,rows])=>rows);
@@ -27,6 +27,54 @@ function controls(){
     getElementById:key=>nodes[key],querySelector:key=>nodes[key]};
   globalThis.window={addEventListener:noop};
   return nodes;
+}
+
+export function checkDomeWatch(T,park){
+  const previous={document:globalThis.document,window:globalThis.window,__game:globalThis.__game};
+  const nodes=controls(),st={mode:'walk',pos:new T.Vector3(),seat:noop,camYaw:3.04,camPitch:.054,camDist:.045};
+  const camera=new T.PerspectiveCamera(57);
+  const g=globalThis.__game={st,scene:new T.Scene(),camera,env:{quality:'low'}};
+  const hall=st.home={posed:{seat:.455},plan:{group:new T.Group(),diamond:()=>park,tick:noop,dispose:noop}};
+  let key;
+  window.addEventListener=(type,cb)=>{if(type==='keydown')key=cb;};
+  try{
+    const session=inside({g,THREE:T},hall);
+    session.step(.016,true,true,5);
+    const view=()=>[st.camDist,st.camPitch,st.camYaw,camera.fov,camera.zoom];
+    session.open();
+    assert.ok(session.watching);
+    nodes['kb-book'].onclick({stopPropagation:noop});
+    let stopped=false;
+    key({code:'KeyW',target:{closest:()=>nodes['kbo-view']},stopImmediatePropagation(){stopped=true;},
+      preventDefault:()=>assert.fail('leave native button and select controls intact')});
+    assert.ok(stopped,'scoreboard focus cannot pass W to the room');
+    // A stick can still change poses while the match is in view.
+    hall.posed=null;
+    Object.assign(st,{camDist:3.6,camPitch:.21,camYaw:1.9});
+    camera.zoom=2;camera.fov=37;
+    st.airView.next();
+    assert.deepEqual(view(),[3.6,.21,1.9,57,1],'already standing');
+    session.open();
+    hall.posed={seat:.455};
+    Object.assign(st,{camDist:.045,camPitch:.054,camYaw:3.241});
+    st.airView.next();
+    assert.deepEqual(view(),[.045,.054,3.241,57,1],'another seat owns the camera');
+    session.open();
+    st.camYaw=1;
+    st.airView.next();
+    assert.deepEqual(view(),[.045,.054,3.241,57,1],'same seat recovers its camera');
+    session.open();
+    const previousView=st.airView, otherView={};
+    Object.assign(st,{camDist:8.45,camPitch:.48,camYaw:.75,seat:()=>true,airView:otherView});
+    camera.fov=63;camera.zoom=1.25;
+    session.step(.016,true,true,5);
+    assert.ok(!session.watching&&st.airView===otherView);
+    previousView.next();
+    assert.deepEqual(view(),[8.45,.48,.75,63,1.25],'a replacement view keeps its lens');
+    hall.plan.dispose();
+  }finally{
+    Object.assign(globalThis,previous);
+  }
 }
 
 export async function checkArrival(T,site,plan,match){

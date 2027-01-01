@@ -30,7 +30,7 @@ function range(park,[u,v,y]){
 function camera(g,park,hall,close){
   const st=g.st,from=st.tpFrom,body=g.getPerson?.(),visible=body?.visible;
   const before={yaw:st.camYaw,pitch:st.camPitch,dist:st.camDist,fov:g.camera.fov,zoom:g.camera.zoom};
-  const spot=st.pos.clone();
+  const spot=st.pos.clone(),pose=hall?.posed,control=st.seat;
   let eye,look,yaw=0,pitch=0;
   const seat=()=>{g.velVec?.set(0,0,0);return true;};
   const view={model:null,inside:true,dark:true,act:()=>true,next:close,dispose:close,step(){},
@@ -45,8 +45,8 @@ function camera(g,park,hall,close){
   if(!hall)st.seat=seat;
   st.airView=view;
   return {
-    valid:()=>st.tpFrom===from&&st.mode==='walk'&&(hall?!hall.closed&&st.home===hall:
-      st.seat===seat&&st.airView===view&&st.pos.distanceTo(spot)<3),
+    valid:()=>st.tpFrom===from&&st.mode==='walk'&&st.airView===view&&(hall?!hall.closed&&st.home===hall&&st.seat===control:
+      st.seat===seat&&st.pos.distanceTo(spot)<3),
     pan(x,y){yaw-=x*.004;pitch=clamp(pitch+y*.004,-1.06,1.06);},
     center(){yaw=pitch=0;},
     magnify(factor){
@@ -64,14 +64,18 @@ function camera(g,park,hall,close){
       if(hall){hall.shot=[eye,look];hall.hidePlayer=true;}
     },
     stop(){
-      g.keys?.clear();
       if(hall){hall.shot=null;hall.hidePlayer=false;}
       if(st.seat===seat)st.seat=null;
+      if(st.airView&&st.airView!==view)return;
+      g.keys?.clear();
       if(st.airView===view)st.airView=null;
       if(body)body.visible=visible;
       g.camera.zoom=before.zoom;g.camera.updateProjectionMatrix();
       if(st.tpFrom===from && (!hall||!hall.closed)){
-        st.camYaw=before.yaw;st.camPitch=before.pitch;st.camDist=before.dist;
+        // Standing up, changing chairs or handing off control chooses a new view.
+        if(hall?hall.posed===pose&&st.seat===control:!st.seat){
+          st.camYaw=before.yaw;st.camPitch=before.pitch;st.camDist=before.dist;
+        }
         g.camera.fov=before.fov;g.camera.updateProjectionMatrix();
       }
     },
