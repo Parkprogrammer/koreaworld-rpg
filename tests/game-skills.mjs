@@ -22,6 +22,14 @@ assert.equal(cave[0].text, readFileSync(new URL('../' + cave[0].file, import.met
 assert.ok(findExamples('I cannot jump onto the cave rails')[0]?.file.includes('koop-collision'));
 assert.equal(firstRail.matched, undefined, 'an exact match takes precedence');
 assert.deepEqual(findExamples('난간 난간을'), [], 'repeated clues count once');
+for (const [ko, en, test] of [
+  ['제기차기', 'jegi kicking', 'jegi-kicking.mjs'],
+  ['물수제비', 'stone skipping', 'stone-skipping.mjs'],
+  ['연날리기', 'kite flying', 'kite-flying.mjs'],
+  ['윷놀이', 'yut nori', 'yut-nori.mjs'],
+]) {
+  for (const name of [ko, en]) assert.ok(findExamples(name).some(h => h.text.includes(test)), name);
+}
 assert.deepEqual(findExamples('can you help with this'), []);
 assert.deepEqual(findExamples('난간.* 환선굴'), []);
 assert.deepEqual(findExamples('  '), []);

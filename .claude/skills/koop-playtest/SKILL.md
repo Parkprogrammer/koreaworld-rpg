@@ -38,7 +38,7 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 
 UI를 바꿨으면 [디자인 원칙](../../../design-principle/ui-ux/README.en.md)과 `AGENTS.md`의 검수를 따른다. 입력, 화면, 실제 상태, 저장값 중 처음 틀린 단계를 고친다. 화면만 갱신하고 보상 함수가 두 번 불리는 문제를 남기지 않는다.
 
-지역 놀이에서 재미가 그대로면 `node scripts/ci-tests.mjs only jegi-kicking.mjs stone-skipping.mjs kite-flying.mjs yut-nori.mjs`로 확인한다. 한 번 이상 찬 판이 끝날 때, 돌이 튈 때, 연을 목표 시간만큼 띄울 때, 승패가 갈릴 때 각각 한 번 오른다. 기록을 못 깬 재도전도 센다. 상대 차례나 다음 프레임 전에 몸을 바꾸면 이전 판의 결과가 따라오지 않아야 한다.
+제기차기, 물수제비, 연날리기, 윷놀이에서 재미가 그대로면 `node scripts/ci-tests.mjs only jegi-kicking.mjs stone-skipping.mjs kite-flying.mjs yut-nori.mjs`로 확인한다. 한 번 이상 찬 판이 끝날 때, 돌이 튈 때, 연을 목표 시간만큼 띄울 때, 승패가 갈릴 때 각각 한 번 오른다. 기록을 못 깬 재도전도 센다. 상대 차례나 다음 프레임 전에 몸을 바꾸면 이전 판의 결과가 따라오지 않아야 한다.
 
 환선굴 입구에서는 `public/ui/things-to-do.js`의 실제 이동을 거쳐 발판과 지형이 모두 로드된 뒤 거리와 발 높이를 확인한다. 지형 높이만 대입하면 매표소 발판 아래에 서서 입장 범위 밖으로 밀릴 수 있다.
 
@@ -75,7 +75,7 @@ Check the time between inputs and between the shutter and the captured frame.
 
 Follow [the design rules](../../../design-principle/ui-ux/README.en.md) and `AGENTS.md` for UI work. Isolate the first divergence among input, display, simulation and storage. Check that one interaction produces one effect.
 
-For missing fun in regional games run `node scripts/ci-tests.mjs only jegi-kicking.mjs stone-skipping.mjs kite-flying.mjs yut-nori.mjs`. Count one gain when a round ends with a kick, a stone skips, a kite reaches its hold time or either side wins at yut. Repeat below the record. Switch players before the AI turn or the next frame and check that the old result stays behind.
+For missing fun in regional games such as jegi kicking, stone skipping, kite flying and yut nori, run `node scripts/ci-tests.mjs only jegi-kicking.mjs stone-skipping.mjs kite-flying.mjs yut-nori.mjs`. Count one gain when a round ends with a kick, a stone skips, a kite reaches its hold time or either side wins at yut. Repeat below the record. Switch players before the AI turn or the next frame and check that the old result stays behind.
 
 At Hwanseongul, take the real trip from `public/ui/things-to-do.js`. Check distance and foot height once both the platform and terrain have loaded. Setting feet to terrain height alone can put the walker under the ticket deck and push them out of reach.
 

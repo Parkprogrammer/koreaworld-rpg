@@ -1,5 +1,5 @@
 import { ageMix } from './region-ages.js';
-import { acknowledgeHello, bondGreeting, finishFriendWalk, friendIds, inviteOnFoot, reunionWalk, tableCompanion, mealRoute, orderStop, atMealDoor, stepMealWait } from './bond-greeting.js';
+import { acknowledgeHello, bondGreeting, needsSpace, finishFriendWalk, friendIds, inviteOnFoot, reunionWalk, tableCompanion, mealRoute, orderStop, atMealDoor, stepMealWait } from './bond-greeting.js';
 import { footShade } from './foot-shade.js';
 import { streamArea, streamWalks, walkwayY } from './stream-walks.js';
 import { gate, parkArtist, songOffer, stepSong } from './step-song.js';
@@ -339,7 +339,8 @@ export function createNpcManager(
   const parked = () => abs(st.car.speed) < .3;
   const canBoard = a => !!a && !guestOnly && !st?.seat && !st?.bike && !st?.home?.active &&
     (roadDriver() && parked() || st?.mode === 'walk' && st.onGround !== false && !globalThis.__game?.traffic?.riding) &&
-    canStop(a) && sameLevel(a,st.pos) && d2(a.x,a.z,st.pos.x,st.pos.z) <= 10;
+    canStop(a) && sameLevel(a,st.pos) && d2(a.x,a.z,st.pos.x,st.pos.z) <= 10 &&
+    !needsSpace(a.npc?.sim?.nsim ? ux?.visitBond(a.npc.uuid) : saved[a.npc?.uuid]?.bond, Date.now());
   // Disembark on the last pavement even when the player cancels, changes body or warps.
   const releaseSeat = () => {
     if (!ride?.boarded) return;
@@ -3274,7 +3275,7 @@ export function createNpcManager(
         const dd = deeds.get(u), dl = dd && now - dd[2] < 2.6e9 &&
           (dd[0] === 'b' && dd[1] === 'sorry' ? apologyGreetings : ui.rc?.d?.[dd[0] === 'h' && !dd[1] ? 'j' : dd[0]]);
         const bond = guest ? ux?.visitBond(u) : saved[u]?.bond;
-        const hello = bond && bondGreeting(bond,now,curGu);
+        const hello = bond && bondGreeting(bond,now,curGu,a);
         const encounter = playerMeeting(a, now);
         if (!hello?.quiet && !encounter.seen) {
           encounter.seen = true;
