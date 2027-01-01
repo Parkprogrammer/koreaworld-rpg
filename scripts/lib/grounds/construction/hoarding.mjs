@@ -11,6 +11,8 @@ const INSETS = [.7, 3.5, 7]; // metres inside the outline that are tried in turn
 const BESIDE = 8;            // metres, and up to twice as many, from a run that stands already, where no second one is set
 const LONGEST = 30;          // metres of a piece
 const OPEN = 1e5;            // square metres from which only the sides at roads and houses are shut off
+const GAP = 40;              // metres between two runs that are joined
+const BENDS = [0, 2, -2, 4, -4]; // metres the middle of such a piece may stand aside
 const SIGHT = 25;            // metres to these
 export const DRIVE = 7;      // metres of a gate, two lorries wide
 const HOMES = new Set([1, 2, 3]); // flats, homes, shops
@@ -51,6 +53,29 @@ export function runsRound(ring, { size, room, around, twins, why }) {
     const found = runsOf({ points: [...inner, inner[0]] }, around, { why: reason, twins, lost }).map(r => r.points).filter(P => lengthOf(P) > 4);
     out.push(...found);
     found.forEach(shut.add);
+  }
+  return out;
+}
+
+/**
+ * Pieces across the gaps that runsRound leaves where a run gives way to a road, [[x, z] ...] each: from the end of a run to the nearest corner of another.
+ * None crosses a road, leaves the site, or stands beside a run.
+ */
+export function linksOf(runs, ring, { around, why }) {
+  const free = points => {
+    const left = runsOf({ points }, around, { why: (x, z) => (inside(x, z, ring) ? why(x, z) : 'outside'), twins: { has: () => false }, lost: {} });
+    return left.length === 1 && lengthOf(left[0].points) > lengthOf(points) - .1;
+  };
+  const out = [];
+  const ends = runs.flatMap(run => [run[0], run.at(-1)].map(from => {
+    const to = runs.filter(r => r !== run).flat().reduce((m, p) => (Math.hypot(p[0] - from[0], p[1] - from[1]) < Math.hypot(m[0] - from[0], m[1] - from[1]) ? p : m), [Infinity, 0]);
+    return [from, to, Math.hypot(to[0] - from[0], to[1] - from[1])];
+  }));
+  for (const [from, to, long] of ends.filter(e => e[2] > .5 && e[2] < GAP).sort((a, b) => a[2] - b[2])) {
+    const [x, z] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    if ([...runs, ...out].some(run => run.some((p, n) => n && fromSegment(x, z, run[n - 1], p) < long * .4))) continue;
+    const way = BENDS.map(d => (d ? [from, [x - (to[1] - from[1]) / long * d, z + (to[0] - from[0]) / long * d], to] : [from, to])).find(free);
+    if (way) out.push(way);
   }
   return out;
 }
