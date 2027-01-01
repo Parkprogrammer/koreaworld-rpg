@@ -138,22 +138,60 @@ export function createMaterials(THREE) {
         #if NUM_DIR_LIGHTS > 0
           form += .26 * dot(normal, directionalLights[0].direction);
         #endif
-          reflectedLight.indirectDiffuse *= a * mix(clamp(form, .6, 1.4), 1., scalp); reflectedLight.indirectSpecular *= open * open * mix(.95, 1., lip) * clamp(1. + fine.z * 1.1 * fineK, .35, 1.7); reflectedLight.directDiffuse *= mix(vec3(.86, .77, .72), vec3(1.), scalp); reflectedLight.directSpecular *= mix(.4, 1., open) * clamp(1. + fine.z * 1.1 * fineK, .35, 1.7); }`]]);
+          // Broad cheek and brow highlights fade in the sockets. Keep
+          // the lip and nail finish and never tint the scalp or a sock.
+          float skinMask = (1. - scalp) * (1. - max(lip, nail));
+          float pit = (1. - smoothstep(.43, .96, open)) * skinMask;
+          float soft = mix(1., .69 + .21 * near.g, skinMask * front);
+          float grain = clamp(1. + fine.z * .82 * fineK, .42, 1.55);
+          reflectedLight.indirectDiffuse *= a * mix(clamp(form, .6, 1.4), 1., scalp);
+          reflectedLight.indirectSpecular *= open * open * mix(.95, 1., lip) * grain * soft;
+          reflectedLight.directDiffuse *= mix(vec3(.86, .77, .72), vec3(1.), scalp)
+            * (1. - vec3(.25, .34, .36) * pit);
+          reflectedLight.directSpecular *= mix(.4, 1., open) * grain * soft * (1. - .6 * pit); }`]]);
   });
 
   // Vertex colour: light lost in the folds. Fibres catch light at the rim (fuzz).
-  const cloth = ({ map, normalMap, fine, tile, amount = 1, fuzz = 0, rough = .9, tint = [1, 1, 1], lift = 0 }) => std('cloth', { map, normalMap, roughness: rough, vertexColors: true, side: THREE.DoubleSide }, { uDet: { value: fine }, uTile: { value: tile }, uAmt: { value: amount }, uFuzz: { value: fuzz }, uLift: { value: lift }, uTint: vec(tint) }, sh => {
-    sh.vertexShader = 'uniform float uLift;\n' + sh.vertexShader.replace('#include <project_vertex>', NEARER('uLift'));
-    sh.fragmentShader = 'uniform sampler2D uDet; uniform float uTile, uAmt, uFuzz; uniform vec3 uTint;\n' + swap(sh.fragmentShader, [
-      ['#include <color_fragment>', `#include <color_fragment>\n${DETAIL} diffuseColor.rgb *= uTint * (1. + fine.z * .22 * uAmt * fineK);`],
-      ['#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP('.7 * uAmt')}`],
+  const cloth = ({ map, normalMap, fine, tile, robe = 0, amount = 1, fuzz = 0, rough = .9, tint = [1, 1, 1], lift = 0 }) => std('cloth', { map, normalMap, roughness: rough, vertexColors: true, side: THREE.DoubleSide }, { uDet: { value: fine }, uTile: { value: tile }, uAmt: { value: amount }, uFuzz: { value: fuzz }, uRobe: { value: robe }, uLift: { value: lift }, uTint: vec(tint) }, sh => {
+    sh.vertexShader = 'uniform float uLift; varying vec3 vClothRest;\n' + sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvClothRest = position;')
+      .replace('#include <project_vertex>', NEARER('uLift'));
+    sh.fragmentShader = 'uniform sampler2D uDet; uniform float uTile, uAmt, uFuzz, uRobe; uniform vec3 uTint; varying vec3 vClothRest;\n' + swap(sh.fragmentShader, [
+      ['#include <color_fragment>', `#include <color_fragment>\n${DETAIL} diffuseColor.rgb *= uTint * (1. + fine.z * .28 * uAmt * fineK);
+        // Use the draped garment before skinning. Folds follow the wearer
+        // through a turn, rather than sliding with a world projection.
+        float gather = 0., loft = 0.;
+        if (uRobe > .5) {
+          vec3 p = vClothRest;
+          float flare = 1. - smoothstep(.5, 1.07, p.y);
+          float phase = atan(p.x, p.z + .001) * 13. + .52 * sin(p.y * 6. + p.x * 9.);
+          float hem = sin(phase) + .36 * sin(phase * 2. + .8);
+          float tuck = sin((p.y - .96) * 65. + p.x * 15. + sin(p.z * 13.));
+          float waist = 1. - smoothstep(.015, .16, abs(p.y - 1.02));
+          gather = flare * (.5 - .44 * hem) + waist * (.4 + .32 * tuck);
+          loft = .009 * flare * hem + .0024 * waist * tuck;
+          diffuseColor.rgb *= 1. - .35 * clamp(gather, 0., 1.);
+        }`],
+      ['#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${BUMP('.7 * uAmt')}
+        // Derivatives are evaluated for the whole quad at garment edges.
+        vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
+        vec2 slope = vec2(dFdx(loft), dFdy(loft));
+        if (uRobe > .5) {
+          vec3 a = cross(dy, normal), b = cross(normal, dx);
+          float det = dot(dx, a);
+          vec3 tilt = (a * slope.x + b * slope.y) * sign(det) / max(abs(det), 1.e-10);
+          float closeFold = 1. - smoothstep(4., 15., length(vViewPosition));
+          normal = normalize(normal - tilt * inversesqrt(1. + 2.6 * dot(tilt, tilt)) * closeFold);
+        }`],
       ['#include <lights_fragment_end>', `#include <lights_fragment_end>
         { float rim = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.5); reflectedLight.indirectDiffuse *= 1. + rim * uFuzz * 1.6; reflectedLight.directDiffuse *= 1. + rim * uFuzz * .9; }
         // A fold or the seam between two padded tubes is shaded in the points (vColor, below one there). That shade only darkened the
         // cloth's own colour: the sheen of the sky and the glint of the sun stayed at full strength down in the seam, which lifted dark
         // cloth towards grey. They are closed off with the fold, faster than the colour is, because a seam hides more of the sky's
         // mirror image than of its light from all sides (how much faster is an estimate, 추정).
-        { float seam = smoothstep(.72, 1., vColor.g); reflectedLight.directSpecular *= seam; reflectedLight.indirectSpecular *= seam; }`]]);
+        { float seam = smoothstep(.72, 1., vColor.g);
+          seam *= 1. - .52 * clamp(gather, 0., 1.);
+          reflectedLight.indirectDiffuse *= .82 + .18 * seam; reflectedLight.directSpecular *= seam; reflectedLight.indirectSpecular *= seam; }`]]);
   });
 
   // forceSinglePass: three.js otherwise draws a blended two-sided surface twice, once with its normals turned inside out.
@@ -194,7 +232,10 @@ export function createMaterials(THREE) {
         #define RE_Direct RE_Hair
         #include <lights_fragment_begin>`],
       ['#include <lights_fragment_end>', `#include <lights_fragment_end>
-        { float o = mix(.92, 1., vColor.r) * mix(.5, 1., deep); reflectedLight.indirectDiffuse *= o * 1.55;          // light that has passed through other hairs
+        { // Hair near the part and underneath a fringe sees less sky.
+          float tip = smoothstep(.04, .55, vColor.r);
+          float o = mix(.69, 1., tip) * mix(.39, 1., deep);
+          reflectedLight.directSpecular *= mix(.48, 1., tip) * (.75 + .25 * deep); reflectedLight.indirectDiffuse *= o * 1.55;          // light that has passed through other hairs
           reflectedLight.indirectSpecular *= o * .5;
           // the sky as one soft light from above: a band of sheen across the strands, also in the shade
           vec3 sky = normalize(normalize((viewMatrix * vec4(0., 1., .25, 0.)).xyz) + normalize(vViewPosition)); float t = (tone - .6) * .5;
