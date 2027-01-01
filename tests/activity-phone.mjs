@@ -395,8 +395,15 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
       assert.ok(line && guide && line.y + line.height + 9 <= guide.y, 'leave the bus button touch area above the guide');
       await coach.locator('#uc-skip').tap();
       assert.equal(await coach.isVisible(), false);
-      await wait.locator('button').tap();
+      const phone = page.viewportSize();
+      await page.setViewportSize({ width: 320, height: 568 });
+      const board = wait.locator('button');
+      const left = await board.evaluate(el =>
+        el.getBoundingClientRect().left + parseFloat(getComputedStyle(el, '::after').left));
+      assert.ok(left >= 0, 'keep the entire wait button on the narrow screen');
+      await board.tap();
       assert.equal(await wait.isVisible(), false);
+      await page.setViewportSize(phone);
     }
     // On a quiet beach the folded heading is the only sign of the game.
     // Use a clean shoreline so that an earlier tour cannot supply any cards.

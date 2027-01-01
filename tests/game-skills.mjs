@@ -55,6 +55,7 @@ for (const [skill, test, ko, en] of [
   ['traffic', 'traffic-device-scale.mjs', '검사할 때마다 도로의 차가 줄어들어요', 'Traffic density drops during a test'],
   ['visit-state', 'arrival-cancel', '택시 취소했는데 요금이 빠져요', 'My wallet was charged for a cancelled taxi'],
   ['playtest', 'activity-phone', '낚시로 오른 재미가 저장이 안 돼요', 'The HUD showed fun after fishing but I lost it on reload'],
+  ['playtest', 'activity-phone', '버스 대기 중 가이드 건너뛰기가 안 눌려요', 'The guide skips the first bus tap'],
   ['game-input', 'ui:verify', '가로 화면에서 버스 단추가 주먹과 겹쳐요', 'Bus buttons overlap Punch in landscape'],
   ['game-input', 'mobile-gestures', '휴대폰에서 손가락을 떼면 카메라가 돌아요', 'Phone camera flips when I lift the other finger'],
   ['north-scenes', 'check_places.py', '평양에서 검색한 위치에 건물이 안 보여요', 'Pyongyang search pin is on the wrong building'],
@@ -141,7 +142,7 @@ for (const test of ['visit-ikseon-pay.mjs', 'visit-namsangol.mjs'])
 assert.deepEqual(suggest(['src/ui/exploration.css']), ['koop-playtest']);
 for (const file of ['public/caves/walk.js', 'public/caves/trail.js', 'tests/caves-build.mjs'])
   assert.deepEqual(suggest([file]), ['koop-collision']);
-assert.deepEqual(suggest(['tests/activity-phone.mjs']), ['koop-playtest', 'koop-collision']);
+assert.deepEqual(suggest(['tests/activity-phone.mjs']), ['koop-playtest', 'koop-collision', 'koop-game-input']);
 for (const report of ['도장대 위에 못 올라가', '한복 걸이 위에 못 올라가'])
   assert.ok(findExamples(report)[0]?.text.includes('node tests/journey-visit.mjs'), report);
 assert.ok(findExamples('드론쇼 안내판')[0]?.text.includes('node tests/visit-east.mjs'));
