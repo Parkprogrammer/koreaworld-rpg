@@ -9,11 +9,10 @@ import { orderShaders, roomStage, shadersReady } from '../public/interact/doorwa
 import { createRoomsAhead, FORGET, HURRY, LINGER, SLICE, SPOT } from '../public/interact/rooms-ahead.js';
 
 // Every canvas writes down what is painted on it, so that two pictures can be compared
-const canvases = [];
 globalThis.document = { createElement: () => {
   const log = [], x = new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'measureText' ? () => ({ width: 30 }) : k === 'createLinearGradient' ? () => ({ addColorStop: (...a) => { log.push('stop' + a.join()); } }) : (...a) => { log.push(k + a.map(v => typeof v === 'number' ? v.toFixed(3) : typeof v).join()); },
     set: (o, k, v) => { o[k] = v; log.push(k + '=' + v); return true; } }), c = { log, getContext: () => x };
-  canvases.push(c); return c;
+  return c;
 } };
 const J = JSON.parse(readFileSync(new URL('../public/data/city-interact.json', import.meta.url)));
 

@@ -1,6 +1,6 @@
-import { loopLen, MIN_STOPS, MAX_STOPS } from './tour-core.js';
+import { localDepartures, loopLen, MIN_STOPS, MAX_STOPS } from './tour-core.js';
 import { districtRows } from './district-tour-data.js';
-import { linkedRows, visitLinks, checkedStart, itinerary } from './district-links.js';
+import { crossingRows, linkedRows, visitLinks, checkedStart, itinerary } from './district-links.js';
 
 const icons = { p: '📸', f: '🍲', l: '📍', tree: '🌳', h: '🏛️' };
 
@@ -39,7 +39,8 @@ export function resolveDistrict(id, cities, toXZ, signal) {
     if (signal?.aborted) return null;
     const [a, b, extra] = id.slice('district:link:'.length).split(' ↔ ');
     if (!a || !b || extra !== undefined) return null;
-    const [pair] = linkedRows(districtRows(), (from, to) => from === a && to === b);
+    const read = a.split(' ')[0] === b.split(' ')[0] ? linkedRows : crossingRows;
+    const [pair] = read(districtRows(), (from, to) => from === a && to === b);
     if (!pair) return null;
     const row = pair[2];
     const city = linkCity(row, pair[3], pair[4], cities.find(c => c.id === a), cities.find(c => c.id === b));
@@ -84,9 +85,10 @@ export function circuitIndex(cities, position, toXZ, done) {
     };
   }
   const cards = rows.map(row => card(row, byId.get(row[0]), 'district:' + row[0]));
-  if (Object.keys(done).some(id => id.startsWith('district:walk:'))) {
+  const departures = localDepartures(done);
+  if (departures.size || Object.keys(done).some(id => id.startsWith('district:walk:'))) {
     for (const item of cards) byId.set(item.city.id, item);
-    visitLinks(done, link => {
+    visitLinks(done, departures, link => {
       const home = byId.get(link[0]), away = byId.get(link[1]);
       if (!home?.row || !away?.row) return;
       const start = checkedStart(home.row, away.row, link);
