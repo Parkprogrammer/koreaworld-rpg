@@ -41,6 +41,8 @@ import { foodStreet } from '../public/app-ext/north-world.js';
 import { createScenery as noodleHouse } from '../public/app-ext/north-hoeryong-row.js';
 import { pasture } from '../public/app-ext/north-world.js';
 import { createScenery as sheepFarm } from '../public/app-ext/north-sepho-pasture.js';
+import { namphoLane } from '../public/app-ext/north-world.js';
+import { createScenery as namphoPupils } from '../public/app-ext/north-nampho-gate.js';
 import { unjongPitch } from '../public/app-ext/north-world.js';
 import { tasting } from '../public/app-ext/north-unjong-table.js';
 import { pukan } from '../public/app-ext/north-world.js';
@@ -99,6 +101,7 @@ import { raksan } from '../public/app-ext/north-world.js';
 import { createScenery as raksanView } from '../public/app-ext/north-raksan-lane.js';
 import { songo } from '../public/app-ext/north-world.js';
 import { createScenery as songoView } from '../public/app-ext/north-songo-yard.js';
+import { createScenery as kujuYard } from '../public/app-ext/north-kuju-yard.js';
 import { jongju } from '../public/app-ext/north-world.js';
 import { createScenery as jongjuView } from '../public/app-ext/north-jongju-yard.js';
 import { restaurantRow } from '../public/app-ext/north-world.js';
@@ -319,6 +322,7 @@ try{
   points.push([hoeryongTurn.x,hoeryongTurn.z]);
   points.push([foodStreet.x,foodStreet.z],[foodStreet.x-89,foodStreet.z+165]);
   points.push([pasture.x,pasture.z],[pasture.x-92,pasture.z-159]);
+  points.push([namphoLane.x,namphoLane.z]);
   points.push([pukan.x,pukan.z],[pukan.x+34,pukan.z-12]);
   points.push([ragwon.x,ragwon.z],[ragwon.x-60,ragwon.z+355],[ragwon.x+225,ragwon.z+182]);
   points.push([pujon.x,pujon.z],[pujon.x-90,pujon.z-20],[pujon.x+80,pujon.z+60]);
@@ -5693,6 +5697,81 @@ try{
       if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
     }
   }
+  // Nampho. Walk the path beside the raised pavement. The two pupils
+  // have independent support at the turns and leave no resident records.
+  {
+    const site=namphoLane,{x,z}=site;
+    const prior=globalThis.__game,media=globalThis.matchMedia,pref={matches:false};
+    const weather={mode:'clear',feelsC:18};
+    globalThis.__game={weather};globalThis.matchMedia=()=>pref;
+    const before=collider.extra.length;
+    const opts={T,scene,sites:[site],terrain:world.north.terrain,collider};
+    const lane=namphoPupils(opts);
+    try{
+      await lane.ready;
+      const kerb=scene.getObjectByName('KP Nampho gateposts');
+      const team=scene.getObjectByName('KP Nampho schoolmates');
+      assert.ok(kerb&&team&&!team.visible);
+      const a=measure(kerb,false,false,true),b=measure(team,false,false,true);
+      const tris=a.tris+b.tris,bytes=2*(a.bytes+b.bytes);
+      assert.ok(tris>6000&&tris<7600&&bytes<530000);
+      const posts=collider.extra.slice(before);
+      assert.equal(posts.length,8);
+      const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);
+      kerb.updateMatrixWorld(true);
+      for(const post of posts){
+        const x=(post.x0+post.x1)/2,z=(post.z0+post.z1)/2;
+        ray.set(new T.Vector3(x,post.top+2,z),down);
+        assert.ok(Math.abs(ray.intersectObject(kerb)[0].point.y-post.top)<.002);
+        assert.equal(collider.footingAt({x,z},heightAt(x,z),post.top+.05),post.top);
+        assert.equal(collider.roofAt(x,z,Infinity),-Infinity);
+      }
+      const joint=name=>team.skeleton.bones.find(o=>o.name===name);
+      const feet=[0,1].flatMap(i=>[-1,1].map(s=>joint(i+'/shoe'+s)));
+      const centre=joint('0/body');
+      const p=new T.Vector3();
+      let near=0,far=0;
+      for(let i=0;i<334;i++){
+        lane.frame(i*100,site,9);
+        team.updateMatrixWorld(true);
+        assert.ok(team.visible);
+        for(const foot of feet){
+          p.setFromMatrixPosition(foot.matrixWorld).applyMatrix4(team.matrixWorld);
+          const h=p.y-surfaceAt(p.x,p.z);
+          assert.ok(h>-.018&&h<.155);
+          if(p.z<z-4)near++;
+          if(p.z>z+4)far++;
+        }
+      }
+      assert.ok(near>100&&far>100);
+      pref.matches=true;lane.frame(35100,site,11);
+      const held=centre.matrixWorld.clone();
+      lane.frame(35700,site,11);
+      assert.deepEqual(centre.matrixWorld,held);
+      pref.matches=false;
+      for(const [ms,hour,mode,feelsC] of [[36,18,'clear',14],[37,9,'rain',17],[38,9,'clear',6]]){
+        Object.assign(weather,{mode,feelsC});
+        lane.frame(ms*1000,site,hour);
+        assert.ok(!team.visible);
+      }
+      weather.feelsC=19;
+      lane.frame(39000,{x:x+84,z},12);
+      assert.ok(!team.visible);
+      lane.frame(39900,site,15);
+      assert.ok(team.visible);
+      lane.dispose();lane.dispose();
+      assert.equal(a.getReleased(),2);
+      assert.equal(b.getReleased(),2);
+      const pending=namphoPupils(opts);
+      pending.dispose();
+      await pending.ready;
+      assert.ok(!kerb.parent&&!team.parent&&collider.extra.length===before);
+      console.log('[PASS] Nampho gate, paving and school walk',tris,'triangles',bytes,'bytes');
+    }finally{
+      lane.dispose();globalThis.__game=prior;globalThis.matchMedia=media;
+    }
+  }
+
   // Pongsan. Use the same 179 contact rings as the built gallery.
   // The service apron and the pedestrian routes are in the site frame.
   {
@@ -7841,6 +7920,42 @@ try{
     assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
     console.log('[PASS] Songo threshing yard, ramp, rice and release',tris,'triangles',bytes,'bytes',count,'steps');
   }
+  // Only two low bases and two parts of the leaning stem are solid.
+  // Kuju already owns the stone wall, stairs and arch.
+  {
+    const gate=world.north.sites.find(p=>p.key==='kuju');
+    const {x,y,z,angle}=gate,t=angle*Math.PI/180;
+    const at=(u,v)=>({x:x+Math.cos(t)*u-Math.sin(t)*v,z:z+Math.sin(t)*u+Math.cos(t)*v});
+    const size=collider.extra.length;
+    const view=kujuYard({T,scene,sites:[gate],collider});
+    await view.ready;
+    const {tris,bytes,getReleased}=measure(scene);
+    const [mesh]=scene.children,{geometry:g}=mesh;
+    assert.equal(scene.children.length,1);
+    assert.equal(mesh.name,'KP Kuju stonework');
+    assert.ok(tris>=9900&&tris<11600&&bytes+4096<1.61e6);
+    assert.equal(collider.extra.length,size+4);
+    assert.equal(g.drawRange.count,g.index.count);
+    for(const k of ['bare','summer']){
+      view.watch(()=>({k}));
+      assert.equal(g.drawRange.count,g.index.count-(k==='bare'?864:0));
+      const hit=(a,b)=>!!collider.push(at(a,b),.35,y+.535);
+      for(const s of [-1,1]){
+        assert.ok(hit(s*6.185,9.712+s*.03));
+        for(let i=-84;i<=84;i++){
+          assert.ok(!hit(1.28*s,i*.28));
+          assert.ok(!hit(i*.09,8.42*s));
+        }
+      }
+      assert.ok(hit(-11.432,14.274));
+    }
+    releaseOwned(view,g);
+    assert.equal(getReleased(),3);
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,size);
+    console.log('[PASS] Kuju gate, arch, bases, winter canopy and release',tris,bytes);
+  }
+
   // Jongju. Keep the steps, end lines and east passage open.
   {
     const n=world.north,place=n.places.find(p=>p.name==='정주청년체육관');

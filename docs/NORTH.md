@@ -134,6 +134,12 @@ With detailed people enabled (`?people=1`), anonymous northern pedestrians borro
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
 
+### 남포 서쪽 소금밭 마을 살림집 / Two homes near the Nampho salt ponds
+
+남포 서쪽 주택가(38.724377, 125.322912)에서 옅은 모래색 지붕과 푸른 띠를 찾으세요. 골목 쪽 출입구 위로 창을 열고 빨래를 널었습니다. 따뜻하고 비가 오지 않는 낮에는 두 학생이 책가방을 메고 말뚝 안쪽을 나란히 걷습니다. 남동쪽으로 약 490m 내려가면 네 면으로 돌출된 발코니와 낮은 굴뚝이 보입니다. 건물 위치와 높이는 지도에서, 마감재와 생활 모습은 [남포의 다른 거리 사진](NORTH_PHOTOS.md#nampho-homes)에서 가져왔습니다.
+
+Find the pale blue upper floor at 38.724377, 125.322912. Look up from the lane for open casements, a drying rack and four vents along the shallow hip roof. On a warm dry day two pupils walk together along the dirt path behind the low stone caps. The longer building about 490 m to the southeast has balconies with quilts and planter boxes. The footprints and heights follow OpenStreetMap. The finishes are interpretations of [other streets in Nampho](NORTH_PHOTOS.md#nampho-homes).
+
 ### 봉산 은정휴계소의 바깥 매대 / Outdoor sales at Unjong Rest House
 
 **봉산 은정휴계소**를 검색해서 고속도로 위 회랑의 남쪽 계단으로 내려갑니다. 큰 창이 난 건물 동쪽에 천을 덮은 접이식 매대가 있습니다. 맑고 따뜻한 낮에는 두 판매원이 번갈아 선물갑과 음료를 들어 보입니다. [매점 사진과 위치 추정 근거](NORTH_PHOTOS.md#unjong-tasting)를 함께 볼 수 있습니다.
@@ -1466,6 +1472,12 @@ Look for the sack tied to a bicycle rack near Nampho and the two layers of sacks
 Search for **Songo-ri threshing yard, Sinchon**. Walk toward the sacks to find a timber grain measure. The blue trailer on the left has smaller front wheels and two ropes over the load. Wheel tracks lead west to the village road. A second yard fits between the short wings at the back of the north shed.
 
 On dry summer and autumn days grain dries on four mats. Three workers tend the sacks and inspect the grain between 7.30 am and 5.30 pm. Reduced motion holds their poses. The location and the use of the sheds are estimates. [Map and photographs](NORTH_PHOTOS.md#songo)
+
+### 구주성 남문 앞길 / The path under the Kuju gate
+
+**구성 구주성 남문**을 찾아 남쪽에서 들어가면 낮은 받침돌 두 개 사이로 흙길이 난다. 길은 홍예 아래의 돌바닥을 지나 북쪽으로 이어진다. 겨울에는 서쪽 나무의 잎이 져서 기울어진 줄기가 잘 보인다. 양옆 계단은 원래 누각으로 이어진다.
+
+Walk north between the low stones at **Kuju Fortress South Gate, Kusong**. The worn track meets the old stone floor under the arch and resumes on the other side. In winter the branches of the leaning tree stand out against the wall. Both stairways still lead to the tower.
 
 ### 정주청년체육관 / Jongju Youth Gymnasium
 
