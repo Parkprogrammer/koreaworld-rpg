@@ -19,7 +19,7 @@ const sites = readSeoulSites().map((s, i) => {
   const near = { flats: 9, high: (s.storeys - 2.5) * STOREY.tower, most: s.storeys + 2, homes: 9, shops: 9, works: 0, all: 99 };
   // what pictures show of this zone: height of the hoarding, its gates, heaps under sheets
   const [usual, ...parts] = s.fence || [];
-  const seen = s.fence && { fence: ([x, z]) => parts.find(([, x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1)?.[0] ?? usual, gates: s.gates, covered: s.covered || [] };
+  const seen = s.fence && { fence: ([x, z]) => parts.find(([, x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1)?.[0] ?? usual, gates: s.gates, leaves: s.leaves, covered: s.covered || [] };
   return { ...seen, id: s.key, ring: s.ring, size: Math.abs(area(s.ring)), kind: 'flats', near, box, seed: 7001 + 13 * i, share: s.share, said: true, dated: true, blocks: s.blocks, city: true };
 });
 const { rows, kept, count } = plan({ sites, count: { finished: 0, 'nothing free': 0 }, meta: {} });
