@@ -176,6 +176,7 @@ const courtWallCells=new Set([
 
 const tanchonHomes=new URL('./north-tanchon.js',import.meta.url).href;
 const pohangHomes=new URL('./north-pohang.js',import.meta.url).href;
+const suyang=new URL('./north-suyang-row.js',import.meta.url).href;
 const haejuHotel=new URL('./north-haeju-hotel.js',import.meta.url).href;
 const majonHomes=new URL('./north-majon.js',import.meta.url).href;
 const noodleHouse=new URL('./north-sinhung.js',import.meta.url).href;
@@ -3299,6 +3300,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if(shopCells.has(tx*65536+tz))return shops;
       if(tx===-243 && tz===-452)return sinanjuHomes;
       if(tx===97 && (tz===-496 || tz===-497))return ryonphoHomes;
+      if(tx===-225 && tz===-107)return suyang;
       if(tx===-225 && tz===-106)return haejuHotel;
       if(tx===124&&tz===-503)return majonHomes;
       if(tx===-130 && tz===-583)return huichonRooms;

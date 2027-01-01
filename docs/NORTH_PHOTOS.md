@@ -1418,6 +1418,16 @@ The construction view and the photograph across Boldung Island show the three-st
 Contains modified Copernicus Sentinel data (2023 to 2026).
 <a id="haeju-hotel"></a>
 
+<a id="suyang-row"></a>
+
+### 해주 리발점 골목 / A barber's shop in Haeju
+
+- [해주에서 촬영한 리발점](https://www.flickr.com/photos/kernbeisser/8532575494/)의 크림색 띠와 황갈색 타일, 1층 아치창, 철제 간판틀, 자전거, 아래를 하얗게 칠한 전주를 참고했다. 위쪽의 작은 글자는 수양으로 읽었다. [같은 시내의 정류장 사진](https://www.flickr.com/photos/kernbeisser/8535203196/)에서 길가의 창틀과 포장 폭을 더 살폈다.
+- OpenStreetMap 기여자의 [건물 윤곽](https://www.openstreetmap.org/way/117164703)과 [동쪽 길](https://www.openstreetmap.org/way/104675779)을 따랐다. 사진 속 점포의 주소는 확인되지 않았다. 이 건물에 가게가 있는지, 창 수와 지붕의 굴뚝, 전선의 연결과 건물 뒤편은 추정이다.
+- Copernicus Sentinel-2 L2A 장면 S2C_51SYC_20250623_0_L2A, S2A_51SYC_20261008_1_L2A에서 큰길과 시가지 가장자리를 살폈다. 10m 해상도에서는 개별 가게를 식별할 수 없다.
+
+The [Haeju shop photo](https://www.flickr.com/photos/kernbeisser/8532575494/) shows the alternating tile courses, fanlights, steel rack, bicycle and whitewashed pole. We read the small blue name as Suyang. A second [street view](https://www.flickr.com/photos/kernbeisser/8535203196/) shows typical windows and paving in the city. The game follows the mapped footprint and road above. The address is unknown. The placement, bay count, back wall, flues and wiring are estimates. The two 10 m satellite scenes give context for the street grid.
+
 ### 해주려관과 광장 / Haeju Hotel and the square
 
 [광장에서 본 사진](https://commons.wikimedia.org/wiki/File:Haeju_Hotel_%285063726586%29.jpg)에서 화단의 검고 흰 턱, 기둥 줄과 낮은 돌기둥, 길쭉한 게시대, 그 앞의 두 사람과 자전거를 확인했다. [비 오는 날 찍은 사진](https://koryogroup.com/travel-guide/haeju-hotel-north-korea-travel-guide)도 참고해 보도블록 모양과 가로등의 비례를 잡았다. 광장 폭과 각 물건의 위치, 조명이 켜지는 시간은 추정했다. 게시물의 그림과 소식란 제목은 게임용으로 직접 만들었다. 두 독자는 배경 인물로만 보이며 인구에는 들어가지 않는다.
