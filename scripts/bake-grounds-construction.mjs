@@ -25,11 +25,13 @@ import { lcAt } from './lib/korea-landcover.mjs';
 import { writeGroup } from './lib/grounds/pack.mjs';
 import { around as beside } from './lib/grounds/playgrounds/place.mjs';
 import { area, centroid, inside, smallestRect } from './lib/grounds/shapes.mjs';
+import { grow } from '../public/grounds/golf/surface.js';
 import { readGrounds } from './lib/grounds/source.mjs';
 import { cellOf } from './lib/korea-cells.mjs';
 
 // ids of the sites that the bake looked at and left out, for the ground: scripts/paint-construction-ground.mjs
 const LEFT = new URL('../data/grounds/construction-left-out.json', import.meta.url);
+const WALK = 2.5;          // metres outside the outline where the hoarding of a zone stands whose edge still holds empty houses
 const SQUARE = 4000;      // metres
 const LEAST = 120;        // square metres
 const CORNERS = 60;
@@ -192,7 +194,14 @@ export function plan({ sites, count, meta } = readSites()) {
       });
     };
     const ground = { room, around, twins, others, lines, parked, blocks, ok };
-    const own = [...edges(site, ground), ...things(site, ground)];
+    const whole = site.down && (area(ring) > 0 ? ring : [...ring].reverse());
+    // the hoarding of such a zone stands on the pavement, before the walls of the empty houses
+    const own = [...edges(site.down ? { ...site, ring: grow(whole, WALK) } : site, ground)];
+    // where only a part is pulled down, work goes on there and the hoarding goes round the houses that still stand
+    if (site.down) {
+      const spots = [...parked, ...own.filter(s => !LINES.has(s.kind)).map(s => [s.x, s.z, Math.hypot(s.long || 6, s.wide || 3) / 2])];
+      own.push(...things({ ...site, ring: site.down, size: Math.abs(area(site.down)) }, { ...ground, room: createRoom(site.down, { buildings, lines, spots }, size) }));
+    } else own.push(...things(site, ground));
     if (!own.length) {
       count['nothing free']++;
       left.push(site.id);
