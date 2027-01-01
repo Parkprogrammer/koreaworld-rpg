@@ -145,7 +145,14 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
     await press(action);
     await page.evaluate(() => step(5));
   }
-  assert.deepEqual((await snapshot()).slice(2), ['done', 100000, true]);
+  const lifting = await snapshot();
+  assert.deepEqual(lifting.slice(2), ['done', 100000, true]);
+  assert.match(lifting[1], lang === 'ko' ? /올리는 중/ : /Landing the trout/);
+  await press(action); // queued last pull while the fish is still in the hole
+  await page.evaluate(() => step(7));
+  const ready = await snapshot();
+  assert.deepEqual(ready.slice(2), ['done', 100000, true]);
+  assert.match(ready[1], lang === 'ko' ? /다시 미끼/ : /lure down again/);
   await press(action);
   await page.evaluate(() => step(7));
   assert.deepEqual((await snapshot()).slice(2), ['sink', 100000, true]);
