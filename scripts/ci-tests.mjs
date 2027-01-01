@@ -470,6 +470,8 @@ const owners = [
   [/^(?:(?:data|scripts)\/myeongdong\/|scripts\/jongno\/heights\.mjs$|public\/chunks\/c_[01]_[01]\.bin$|public\/data\/(?:building-colors|storefronts\/myeongdong)\.json$)/, ['myeongdong-walls', 'storefronts']],
   // Walls of real buildings: the registry, the pattern code in the worker data, the shader and the relief share one table.
   [/^(?:data\/real-walls\.json|scripts\/add-real-walls\.mjs|public\/data\/building-colors\.json|public\/props-ext\/facade-relief\.js|src\/worker-init-data\.js|data\/shaders\/streamer-shaders\/)/, ['real-walls', 'facade-relief']],
+  // Redevelopment zones of Seoul under construction: their list, what was cleared there and what the bake puts there.
+  [/^(?:data\/seoul-sites\/|scripts\/(?:(?:clear-building-sites|bake-seoul-sites|paint-yards-seoul|bake-grounds-construction)|lib\/(?:seoul-sites|clear-houses))\.mjs|public\/(?:grounds\/construction\/|data\/grounds\/seoulsites_|lib\/park-range\.js|chunks\/(?:c_|height_)))/, ['seoul-sites']],
   // New apartment estates: their registry, the columns in shader and relief, their roofs, and the towers they stand for.
   [/^(?:data\/new-estate-walls\.json|scripts\/add-estate-walls\.mjs|scripts\/lib\/regional-new-estates\.json|public\/chunks\/c_|public\/data\/building-colors\.json|public\/props-ext\/facade-relief\.js|public\/structs\/roof-gear\.js|src\/worker-init-data\.js|data\/shaders\/streamer-shaders\/)/, ['estate-walls']],
   [/^(?:public\/(?:structs\/house-types|props-ext\/facade-relief)\.js|src\/chunk-worker\.js|data\/shaders\/streamer-shaders\/wall\.[01]\.1\.glsl)$/, ['house-types', 'facade-relief', 'estate-walls']],
@@ -814,6 +816,7 @@ const owners = [
   [/^scripts\/bake-dem-patches\.mjs$/, ['regional-yeongju-ground', 'chogang', 'korea-dem-patches']],
   [/^(?:scripts\/lib\/r4-north\/yeongju-link\.mjs|public\/models\/heroes\/yeongju-station-link\.glb)$/, ['regional-yeongju-link', 'yeongju-lift']],
   [/^(?:public\/(?:lib\/paint-turns|sites\/(?:shape|myeongdong-(?:stalls|alley)(?:-art)?)|places\/hongdae-play(?:-art)?|props-ext\/(?:red-road(?:-plaza)?|myeongdong-s(?:igns|treet)))|src\/signs)\.js$/, ['paint-turns']],
+  [/^public\/places\/(?:dcc(?:-2|-inside)?|forum-[\w-]+)\.js$/, ['dcc-halls']],
   [/^public\/places\/(?:yeongju-station|sites|shapes)\.js$/, ['yeongju-lift', 'places']],
   [/^(?:scripts\/yeongju-tree-clear\.mjs|scripts\/lib\/(?:yeongju-houses\.mjs|yeongju-ground\.json|r4-north\/(?:seonbichon-outer|okgye|buseoksa|sosu-yard|sosu-museum|museom-houses)\.mjs)|public\/nature\/sosu-ground\.js|public\/models\/heroes\/(?:yeongju-(?:seonbichon-outer|seonbichon-okgye|buseoksa-halls|sosuseowon-yard|sosu-museum)|folk-yeongju-museom-houses)\.glb)$/, ['regional-yeongju-houses', 'nature-details']],
   [/^public\/nature\/mudeung-(?:ground|columns)\.js$/, ['regional-mudeung', 'nature-details']],
@@ -853,6 +856,7 @@ const owners = [
   [/^(?:public\/nature\/sea-farms(?:-\w+)?\.js|public\/data\/nature\/sea-farms\.json)$/, ['nature-sea-farms', 'data-contracts']],
   [/^(?:public\/nature\/(?:tides|tidal-flats|sea)\.js|public\/data\/nature\/tides\.json|scripts\/fit-tides\.mjs|data\/sea\/tide-tables\.json|data\/shaders\/streamer-shaders\/terrain\.[01]\.glsl)$/, ['nature-tides', 'nature-tidal-flats', 'sea-map', 'data-contracts']],
   [/^(?:data\/shaders\/streamer-shaders\/terrain\.1\.glsl|src\/chunk-format\.js)$/, ['farmland-soil']],
+  [/^(?:public\/(?:grounds\/|online\/univ-online\.js|places\/gocheok|visit\/places\.js)|src\/landmarks\/(?:ballpark-|parks\/))/, ['kbo-match', 'kbo-room']],
   [/^(?:public\/(?:grounds\/|data\/grounds\/|waterworks\/sound\.js|visit\/(?:kit|places|rig)\.js|data\/landmarks-meta\.json)|data\/grounds\.json|scripts\/(?:bake-grounds\.mjs|grounds\/)|public\/models\/heroes\/[\w-]*(?:stadium|baseball|ballpark|football|velodrome|suwon-sports-complex)[\w-]*\.glb)/, ['grounds-data', 'grounds-rules', 'grounds-site']],
   [/^(?:public\/(?:skywatch\/|data\/(?:skywatch\/|stars-bsc5\.json|landmarks-meta\.json)|lib\/(?:star-sky|kr-holidays)\.js|models\/heroes\/astro-|visit\/(?:places|kit|rig)\.js)|tests\/lib\/observatory-model\.mjs|src\/sun-pos\.js)/, ['skywatch-almanac', 'skywatch-hours', 'skywatch-site']],
   [/^(?:public\/(?:waterworks\/|data\/waterworks\/|industry\/(?:kit|pool)\.js|nature\/(?:kit|tides)\.js|visit\/(?:places|kit)\.js|traffic-ext\/moving-solids\.js)|scripts\/(?:lib\/)?waterworks(?:-list)?\.mjs|tests\/lib\/waterworks-valley\.mjs|public\/data\/energy\/power-plants\.json|public\/data\/landmark-tree-clear\.json)/, ['waterworks-data', 'waterworks-build', 'waterworks-rules', 'waterworks-site']],
@@ -973,6 +977,8 @@ const owners = [
   [/^(?:data\/heritage\/(?:protected-trees|tree-coordinate-repairs)\.csv|scripts\/journey\/tree-(?:directory|register)\.mjs|public\/data\/(?:tree-local\/|heritage-kr\/t_))/,
     ['tree-coordinate-repairs', 'tree-directory', 'district-walk-data']],
   [/^(?:public\/(?:heritage-kr|data\/heritage-kr)\/|scripts\/heritage-kr\/|data\/heritage\/|public\/nature\/(?:index|kit)\.js$)/, ['heritage-kr', 'heritage-kr-temple', 'heritage-kr-figures', 'heritage-kr-timber', 'heritage-kr-earth', 'heritage-kr-trees', 'data-contracts']],
+  // Ground, planting and furniture of the new estates of Imun and Hwigyeong.
+  [/^(?:public\/(?:nature\/(?:imun-[a-z]+|kit|surfaces|play-parks|forestpath-shapes)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/imun-ground\.bin|scripts\/imun-estates\/)/, ['imun-estates', 'park-range']],
   [/^public\/(?:nature|data\/nature)\//, ['nature-details']],
   [/^public\/app-ext\/han-river\.js$/, ['banpo-fountain-season', 'sights-banpo']],
   [/^public\/lib\/aside(?:-worker)?\.js$/, ['aside', 'nature-details', 'hero-signs']],
@@ -1017,6 +1023,7 @@ const owners = [
   // The PC version takes its trees and the wear of its street furniture from the browser's files.
   [/^(?:tools\/pc\/(?:unreal|ue-textures|world\/(?:tree-art|wear-art))\.mjs|public\/(?:app-ext\/(?:prop-wear|rooftops)\.js|props-ext\/(?:tree-grow|street-trees|street-tree-work)\.js|models\/street-trees\.bin|textures\/(?:street_twigs|prop_wear|bark_\w+)\.webp)|src\/season\.js)$/, ['pc-tree-art']],
   [/^(?:tools\/pc\/world\/(?:facade-finish|tile-geometry|windows)\.mjs|apps\/unreal\/(?:Source\/KOOPWorldEditor\/KoopMaterials\.h|BuildTools\/shaders\.py)|public\/props-ext\/facade-relief\.js|data\/shaders\/streamer-shaders\/wall\.0\.1\.glsl)$/, ['pc-facade']],
+  [/^public\/(?:sites\/jamsil(?:-football\/[^/]+)?|online\/univ-online)\.js$/, ['jamsil-football']],
   [/^(?:src\/landmarks\/jamsil-(?:seats|terraces)\.js|public\/sites\/jamsil(?:-plan|-hall)?\.js|scripts\/(?:blender\/(?:gen_hero_stadiums|jamsil(?:_paint)?)\.py|fit-jamsil-stadium\.mjs)|public\/(?:models\/heroes\/jamsil-stadium\.glb|chunks\/height_8_5\.bin))$/, ['hero-stadiums']],
   [/^tools\/pc\/(?:gltf|hero-images)\.mjs$/, ['pc-source','pc-reuse']],
   [/^public\/models\/heroes\/tex\//, ['pc-source']],
