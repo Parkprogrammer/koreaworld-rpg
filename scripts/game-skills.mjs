@@ -43,7 +43,8 @@ export function exampleFiles(command) {
 function sourceHints(path, hints) {
   if (!/^(?:public\/.+\.js|tests\/.+\.mjs)$/.test(path)) return;
   const place = path.startsWith('public/places/');
-  if (!place && hints.has('koop-visit-state')) return;
+  const visit = path.startsWith('public/visit/');
+  if (!place && hints.has('koop-visit-state') && (!visit || hints.has('koop-collision'))) return;
   const file = root + path;
   if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return;
   const local = realpathSync(file);
@@ -51,6 +52,7 @@ function sourceHints(path, hints) {
   const source = readFileSync(local, 'utf8');
   if (/\b(?:from\s*|import\s*\(\s*)['"](?:(?:\.\.\/)+(?:public\/)?|\/)lib\/visitor\.js['"]/.test(source))
     hints.add('koop-visit-state');
+  if (visit && /\b(?:stage\.wall|solids|addExtra|removeExtra)\s*\(/.test(source)) hints.add('koop-collision');
   if (!place) return;
   if (/\bK\.(?:ask|pay|reward|hold)\s*\(/.test(source)) {
     hints.add('koop-playtest');

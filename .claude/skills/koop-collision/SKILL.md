@@ -21,6 +21,10 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 
 발판 아래에 보이지 않는 벽이 있으면 `node tests/places.mjs`로 높이를 확인한다. `public/places/places.js`의 `K.solid`는 아랫면 `bottom`을 충돌에 쓰는 `low`로 옮긴다. 둘 다 월드 좌표다. 아랫면 3.5m, 윗면 4.2m인 발판 아래를 걸어서 통과하고 옆면에 닿아 멈추며, 위에서 내려오면 4.2m에 선다. 치운 뒤에는 같은 자리의 두 판정이 모두 사라진다.
 
+경암동 철길 옆 벤치는 걸어서 다가가면 멈추고 점프하면 좌판에 내려서야 한다. `public/visit/west/gyeongam/build.js`에서 철길과 탁자의 회전, 옆으로 떨어진 거리, 윗면 높이를 그릴 때와 같은 좌표계로 계산한다. `node tests/visit-west-gyeongam.mjs`로 양쪽 레일을 가로지른 뒤 달고나를 만들 자리가 의자와 겹치지 않는지 확인한다.
+
+그네 아래가 막히면 `public/visit/west/kit/stage.js`의 `stage.wall`에 가로대 아랫면 `low`가 있는지 본다. `node tests/visit-west-gwanghallu.mjs`로 아래 통과, 위 착지, 양옆 낙하를 나눠 확인한다. 장면을 나간 뒤에도 벽이 남으면 `public/visit/market-table.js`의 `solids`가 등록할 때의 충돌 관리자에서 한 번만 제거하는지 `node tests/visit-west-actions.mjs`로 확인한다.
+
 난간을 뚫고 지나가면 손으로 짚어 오르는 동작과 일반 점프를 따로 본다. `node tests/walking-bike-rail.mjs`에서 폭 8cm인 비스듬한 경계로 달려가며 점프한다. 일반 점프의 초기 속도 7m/s와 중력 20m/s²에서 발의 최고점은 1.225m다. 1.12m는 넘고 1.35m는 막혀야 한다. 떨어지는 중에는 땅에서 쓰는 26cm 턱 허용치를 더하지 않는다. 이동과 함께 검사해야 한 프레임에 반대편으로 넘어가는 오류를 잡을 수 있다.
 
 서강대교 진입로 경사는 차가 달리는 면에서 잰다. `node tests/yeouido-slopes.mjs`가 쓰는 `public/structs/seogang-walk.js`에서 다리 위 차도와 아래 지하차도를 구분한다. 다리 아래 지면을 따라가면 겹쳐 보이는 두 도로 사이의 높이 차까지 오르막에 잡힌다. 양 끝의 접속부와 옆길도 살핀 뒤 `node tests/seogang-deck.mjs`로 버스가 지나는 높이와 보행로 연결을 확인한다.
@@ -56,6 +60,10 @@ If you cannot jump onto street furniture, use `node tests/street-tops.mjs`. Chec
 5. Remove or fold the item, then revisit. A decorated shade carries a walker at the decoration height. Removing it leaves only the shade. Pass through a shelter between its solid posts. Check that a prop grants no building roof reward.
 
 For an invisible wall under a platform, run `node tests/places.mjs`. In `public/places/places.js`, `K.solid` passes the underside (`bottom`) to the collider as `low`. Both are world heights. A slab from 3.5 to 4.2 m allows walking underneath, blocks a side approach and supports a landing at 4.2 m. Remove the slab and check that the side and top are both gone.
+
+On the Gyeongam rails, walk up to a bench and jump onto the seat. In `public/visit/west/gyeongam/build.js` use the same rotation, lateral offset and top height as the rendered track and tables. Run `node tests/visit-west-gyeongam.mjs` to cross both rails and check that the dalgona hand position clears the stools.
+
+If a swing blocks the path below it, check the underside `low` on `stage.wall` in `public/visit/west/kit/stage.js`. Run `node tests/visit-west-gwanghallu.mjs` for clearance, a landing from above and a fall beside the beam. If a wall survives a scene change, use `node tests/visit-west-actions.mjs` to check that `solids` in `public/visit/market-table.js` removes its boxes once from the original collider.
 
 If someone passes through a railing, separate the handhold from an ordinary jump. In `node tests/walking-bike-rail.mjs`, sprint at an angled barrier 8 cm thick. A launch at 7 m/s with 20 m/s² gravity peaks at 1.225 m. Clear 1.12 m and stop at 1.35 m. Descending feet have no 26 cm ground step allowance. Check horizontal travel too, since the runner may cross the whole barrier in one frame.
 

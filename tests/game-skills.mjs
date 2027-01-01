@@ -80,6 +80,14 @@ assert.deepEqual(suggest(['public/caves/room.js']), ['koop-playtest', 'koop-visi
 assert.deepEqual(suggest(['tests/nearby-actions.mjs']), ['koop-playtest', 'koop-visit-state']);
 assert.deepEqual(suggest(['public/lib/visitor.js']), ['koop-visit-state']);
 assert.deepEqual(suggest(['public/visit/kit.js']), ['koop-playtest', 'koop-visit-state']);
+// Building a visit can add surfaces even when it never calls the place kit's K.solid.
+for (const path of ['public/visit/west/gyeongam/build.js', 'public/visit/west/kit/stage.js', 'public/visit/market-table.js']) {
+  assert.deepEqual(suggest([path]), ['koop-playtest', 'koop-collision']);
+  assert.deepEqual(suggest(['public/visit/kit.js', path]), ['koop-playtest', 'koop-visit-state', 'koop-collision']);
+}
+assert.deepEqual(suggest(['public/visit/west/gyeongam/rules.js']), ['koop-playtest']);
+for (const query of ['경암동 철길', 'Gyeongam rails'])
+  assert.ok(findExamples(query).some(h => h.file === firstRail.file && h.text.includes('node tests/visit-west-gyeongam.mjs')), query);
 // These files import the helper without being named in any skill.
 assert.deepEqual(suggest(['tests/market-jungbu.mjs']), ['koop-visit-state']);
 assert.deepEqual(suggest(['tests/neungdong-houses.mjs']), ['koop-visit-state']);
