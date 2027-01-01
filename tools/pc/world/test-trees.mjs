@@ -6,6 +6,7 @@ import { mkdtempSync,rmSync,writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { fineHeight } from '../../../src/chunk-decode.js';
 import { decodeSurfaceTile,sampleTri } from '../../../src/streamer.js';
 import { openLandscape } from './landscape.mjs';
 import { localWorker } from './local-worker.mjs';
@@ -13,6 +14,7 @@ import { manifest,locate,openMap } from './terrain.mjs';
 import { forest,treeAssets } from './trees.mjs';
 import { surfaceAt } from '../surface.mjs';
 import { propIds } from './landmarks.mjs';
+import { compile } from '../../../scripts/lib/cxx.mjs';
 
 const dir=mkdtempSync(join(tmpdir(),'koop-trees-'));
 const fixtures=[];
@@ -65,7 +67,7 @@ async function checkBank(map,send,lod) {
       const x=m[i+12],z=m[i+14];
       if (x>=-3960 && x<=-3780 && z>=3190 && z<=3450) {
         const {heights,n,x0,z0,cell,cover}=tile;
-        const y=sampleTri(heights,n,n,x0,z0,cell,x,z,cover);
+        const y=fineHeight(tile,x,z) ?? sampleTri(heights,n,n,x0,z0,cell,x,z,cover);
         const kind=cover[Math.round((z-z0)/cell)*n+Math.round((x-x0)/cell)];
         if(y<5.8 || kind===3) {removed++;continue;}
         if (m[i+13]-y>.1) lowered++;
@@ -150,7 +152,7 @@ try {
   const flags=process.argv.includes('--sanitize')?['-O1','-fsanitize=address,undefined',
     '-fno-sanitize-recover=all','-fno-omit-frame-pointer']:['-O3'];
   const bin=join(dir,process.platform==='win32'?'trees.exe':'trees');
-  execFileSync(process.env.CXX||'c++',['-std=c++17','-Wall','-Wextra','-Werror',...flags,cpp,'-o',bin],{stdio:'inherit'});
+  compile(['-std=c++17','-Wall','-Wextra','-Werror',...flags,cpp,'-o',bin],{stdio:'inherit'});
   execFileSync(bin,fixtures,{stdio:'inherit'});
 } finally {
   source.close();

@@ -1,16 +1,48 @@
 import { decode } from './line.js';
 
-async function load(file, signal) {
+// Older WebViews can cancel fetch but lack throwIfAborted and reason.
+export function checkAbort(signal) {
+  if (!signal?.aborted) return;
+  if ('reason' in signal) throw signal.reason;
+  throw new DOMException('Aborted', 'AbortError');
+}
+
+async function read(file, signal) {
   const response = await fetch(new URL('../../data/trails/' + file + '.json', import.meta.url), { signal });
-  signal?.throwIfAborted();
+  checkAbort(signal);
   if (!response.ok) throw new Error('Missing survey');
   const data = await response.json();
-  signal?.throwIfAborted();
+  checkAbort(signal);
   if (data.version !== 1) {
     globalThis.dispatchEvent?.(new Event('koop:skew'));
     throw new Error('Incompatible survey');
   }
   return data;
+}
+
+// Keep a single deadline through body delivery. A stalled pack must not
+// consume the whole approach to a stage boundary. Some WebViews ignore
+// abort during a read, so also release the caller and check late answers
+// inside read() before parsing or reporting a mismatched version.
+async function load(file, owner) {
+  checkAbort(owner);
+  const request = new AbortController();
+  let cancel, timer;
+  const interrupted = new Promise((_, reject) => {
+    function stop(reason) {
+      reject(reason);
+      request.abort();
+    }
+    cancel = () => stop(owner.reason ?? new DOMException('Aborted', 'AbortError'));
+    owner?.addEventListener('abort', cancel, { once: true });
+    timer = setTimeout(() => stop(new DOMException('Trail survey timed out', 'TimeoutError')), 5000);
+  });
+  try {
+    return await Promise.race([read(file, request.signal), interrupted]);
+  } finally {
+    clearTimeout(timer);
+    owner?.removeEventListener('abort', cancel);
+  }
 }
 export async function catalog(signal) {
   const { rows } = await load('catalog', signal);
@@ -38,12 +70,12 @@ export async function survey(row, signal) {
 export function surveyReader(signal) {
   let pack, id;
   return async row => {
-    signal?.throwIfAborted();
+    checkAbort(signal);
     if (!pack || id !== row.pack) {
       pack = await load('pack-' + row.pack, signal);
       id = row.pack;
     }
-    signal?.throwIfAborted();
+    checkAbort(signal);
     const raw = pack.paths?.[row.key];
     if (row.revision !== raw?.revision) {
       globalThis.dispatchEvent?.(new Event('koop:skew'));

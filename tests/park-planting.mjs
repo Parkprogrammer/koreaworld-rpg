@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createParkPlanting, BIG, T, plantSeason, sampler, stretches, treatOf, wayIndex, groveAt, planter, plantGeometry, viewPlanes, inWide, joined, readTrees, readGreen, greenAt, RIVER, TILE } from '../public/props-ext/park-planting.js';
 import { bench, bins, board, BENCH_BOXES } from '../public/props-ext/park-furniture.js';
+import { local as mulbitLocal, UP, LOW, FALL } from '../public/nature/mulbit.js';
 
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const ids = JSON.parse(read('public/data/seoul-park-boundaries.json')).parks.map(p => p.id);
@@ -71,6 +72,22 @@ for (const { i, j, trees } of made) {
   L.forEach(([x, y, z, k, h], n) => { nt++; assert.ok(Math.hypot(x - trees[n][0], z - trees[n][2]) < .02 && Math.abs(y - trees[n][1]) < .02 && y > 3.6 && y < 40 && k < 3 && h > 6 && h < 13 && Math.floor(x / TILE) === i && Math.floor(z / TILE) === j, [x, y, z].join()); });
 }
 assert.ok(nt > 8000 && nt < 25000, nt + ' trees');
+// Test the shipped, centimetre-quantized stems against the two basins,
+// the deck on the west side and the sloping seats on the east side.
+{
+  let nearby = 0;
+  for (const trees of stands.values()) for (const [x, , z] of trees) {
+    const [s, v] = mulbitLocal(x, z);
+    if (s < -44 || s > 200 || Math.abs(v) > 40) continue;
+    nearby++;
+    const upper = s >= UP.s0 && s <= UP.s1 && v >= UP.v0 - 9.5 && v <= UP.v1 + 8;
+    const rim = s >= -2.4 && s <= 124 && v >= UP.v0 - 9.5 && v <= UP.v1 + 1;
+    const lower = s >= LOW.s0 - 2 && s <= FALL.s + FALL.run * FALL.n && v >= LOW.v0 - 1 && v <= LOW.v1 + 1;
+    const steps = s >= -22 && s <= -12 && v >= UP.v0 && v <= UP.v1;
+    assert.ok(!(upper || rim || lower || steps), 'park tree in Mulbit Square at ' + [x, z]);
+  }
+  assert.ok(nearby > 0, 'retain the trees along the paths outside Mulbit Square');
+}
 // close by the given trees are checked against what stands there, and no other tree is planted
 const given = [[10, 0, -8, 1, 8, 0], [25, 0, 5, 0, 8, 0], [40, 0, -9, 0, 9, 0]], rv = planter({ free, H, river: true, trees: given }); for (const _ of rv.way(path.pts, path.w)); for (const _ of rv.groves(0, -60, 200, 14));
 assert.deepEqual(rv.out.trees, [given[0], given[2]], 'only the given trees that stand free'); assert.ok(rv.out.fol.length > 60 && !rv.out.fol.some(f => f[0] === T.hedge || f[0] === T.ball), 'no clipped beds by the river'); assert.ok(RIVER.hedge);
@@ -177,7 +194,40 @@ const own = planter({ free, H, river: true, trees: [], lit: () => true }); for (
       }
     }
   }
-  plants.dispose(); Object.assign(globalThis, { fetch: kept.fetch, document: kept.document, setInterval: kept.setInterval, requestAnimationFrame: kept.raf, cancelAnimationFrame: kept.caf, __game: kept.__game });
+  plants.dispose();
+  // Two tiles of a tree-lined KAIST approach. Leave the intersecting road,
+  // the bridge, a building and the water clear, including across tile edges.
+  const verges = await import('../public/props-ext/kaist-verges.js');
+  const roads = [
+    { c: 2, w: 14, pts: [[33860, 133190], [34160, 133190]] },
+    { c: 4, w: 5, pts: [[34000, 133130], [34000, 133250]] },
+    { c: 2, w: 14, bridge: true, pts: [[33860, 133150], [34160, 133150]] },
+  ];
+  const game = globalThis.__game, trees = new Set();
+  game.st.pos = { x: 34000, z: 133190 };
+  game.coverAt = x => x > 34100 ? 3 : 5;
+  game.streamer.collider.hits = p => p.x < 33900;
+  game.streamer.roadWaysAround = () => roads;
+  game.streamer.addTrees = (species, matrices) => {
+    trees.add(matrices);
+    return () => trees.delete(matrices);
+  };
+  const verge = createParkPlanting({ THREE }, scene, undefined, verges);
+  await run(45);
+  const positions = [...verge.done.values()].flatMap(d => Array.from(d.at));
+  assert.ok(positions.length > 12 && trees.size);
+  assert.ok([...verge.done.values()].some(d => d.f.length));
+  const unique = new Set();
+  for (let i = 0; i < positions.length; i += 2) {
+    const x = positions[i], z = positions[i + 1];
+    assert.ok(x >= 33900 && x <= 34100 && Math.abs(x - 34000) > 5);
+    assert.ok(Math.abs(z - 133190) > 9 && Math.abs(z - 133190) < 14);
+    unique.add(x + ',' + z);
+  }
+  assert.equal(unique.size * 2, positions.length);
+  verge.dispose();
+  assert.equal(trees.size, 0);
+  Object.assign(globalThis, { fetch: kept.fetch, document: kept.document, setInterval: kept.setInterval, requestAnimationFrame: kept.raf, cancelAnimationFrame: kept.caf, __game: kept.__game });
   console.log('plants drawn: ' + seen + ' of ' + all);
 }
 console.log('park-planting: PASS (' + tri + ' triangles a plant, ' + A.fol.length + ' plants and ' + A.trees.length + ' trees on 200 m of path, ' + nt + ' trees in the Han River parks)');

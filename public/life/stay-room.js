@@ -11,6 +11,7 @@
 //     site    { x, z } of the building on the map, the same for everybody: friends in the same building meet (default: at)
 //     lights  [{ x, y, z, color, power, reach }] a few point lights. hemi, sun: strength of the light from above
 //     ready(S)   async, before the loading screen fades: add people and set S.pose here
+//     signal    cancels entry while the street is covered, before the room takes over
 //     covered()  the loading screen hides the street: let go of whatever still held the player outside
 //     onGone(why)   the room is over without S.close(): 'left' (the player flew off, teleported or drove)
 //   S.crew.add({ id, dress, x, z, yaw })   people of the room, as in traffic-ext/emergency-crew.js, but every x, z is world:
@@ -23,6 +24,7 @@
 //   S.close({ x, z, yaw, cam })   out of the room, standing there in the street. Without a place: where they came in
 import { createCrew } from '../traffic-ext/emergency-crew.js';
 import { card, lock } from './carried.js';
+import { roomShaders } from '../lib/room-shaders.js';
 import { loadRoom } from '../ui/room-transition.js';
 import '../ui/indoor-map.js';
 import { open as openPlace, roomId } from '../online/place.js';
@@ -47,24 +49,44 @@ let open = null;
 export const staying = () => open;
 
 export async function openStay(o) {
-  const g = G(), st = g?.st; if (!st || st.mode !== 'walk' || open || st.metro) return null;
-  let S = null; await loadRoom(o.kind || 'custody', o.name, async () => { o.covered?.(); S = await enter(g, st, o); if (S) await o.ready?.(S); });
-  return S;
+  const g = G(), st = g?.st;
+  if (!st || st.mode !== 'walk' || open || st.metro || o.signal?.aborted) return null;
+  let S = null;
+  try {
+    await loadRoom(o.kind || 'custody', o.name, async (live = () => true) => {
+      o.covered?.();
+      const { seat, stay, tpFrom } = st;
+      // A cancelled dialog can finish before its shader work. Never take the camera back from a new trip.
+      const quit = () => o.signal?.aborted || !live() || G()?.st !== st || st.mode !== 'walk' || st.metro ||
+        st.tpFrom !== tpFrom || st.seat !== seat || st.stay !== stay || open;
+      if (quit()) return;
+      S = await enter(g, st, o, quit);
+      if (S && !S.over) await o.ready?.(S);
+    }, o.signal);
+    return S;
+  } catch (e) {
+    if (S && !S.over) S.close();
+    throw e;
+  }
 }
 
 export const stayId = (kind, name, site) => roomId(kind, name, site.x, site.z);
-async function enter(g, st, { kind = 'custody', room, start, lights = [], at = null, site = at, hemi = 2.6, sun = .9, onGone, name = '' }) {
+async function enter(g, st, { kind = 'custody', room, start, lights = [], at = null, site = at, hemi = 2.6, sun = .9, onGone, name = '' }, quit) {
   const { THREE, camera, renderer: R } = g, P = st.pos, from = { x: P.x, y: P.y, z: P.z }, D = globalThis.document, person = () => g.getPerson();
-  if (at) P.set(at.x, g.heightAt(at.x, at.z), at.z);
+  const center = at || from;
   // 방은 지금 선 자리에 놓는다. 바닥은 그 둘레의 가장 높은 땅
-  let y = -Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = max(y, g.heightAt(P.x + a * room.W / 2, P.z + b * room.D / 2)); if (!Number.isFinite(y)) y = P.y;
-  const ox = P.x - start.x, oz = P.z - start.z, scene = new THREE.Scene();
+  let y = -Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = max(y, g.heightAt(center.x + a * room.W / 2, center.z + b * room.D / 2)); if (!Number.isFinite(y)) y = P.y;
+  const ox = center.x - start.x, oz = center.z - start.z, scene = new THREE.Scene();
   const up = new THREE.HemisphereLight('#f7f9ff', '#bdb6aa', hemi), key = new THREE.DirectionalLight('#ffffff', sun);
   key.position.set(ox + 2, y + 7, oz + 3); key.target.position.set(ox, y, oz); scene.add(up, key, key.target);
   for (const l of lights) { const p = new THREE.PointLight(l.color || '#fff4e2', l.power ?? 6, l.reach ?? 8, 2); p.position.set(ox + l.x, y + l.y, oz + l.z); scene.add(p); }
   room.group.position.set(ox, y, oz); scene.add(room.group); room.group.updateMatrixWorld(true);
-  const stage = await import('../people/stage.js').then(m => g.avatar?.realistic ? m.getStage() : null).catch(() => null);
-  if (st.mode !== 'walk') return null;
+  const stage = g.avatar?.realistic
+    ? await import('../people/stage.js').then(m => g.avatar?.realistic ? m.getStage() : null).catch(() => null)
+    : null;
+  // The street is still drawn behind the loading screen. The room takes over once its shaders are built
+  if (!quit()) await roomShaders(R, scene, camera, { guests: [person()], quit }).catch(e => console.warn('[stay] shaders', e));
+  if (quit()) { room.group.removeFromParent(); return null; } // caller owns the room until entry
 
   let lx = start.x, lz = start.z, over = false, company = null, lead = null, led = false, asks = false, last = null, doing = null;
   const probe = { x: 0, z: 0 };
@@ -72,11 +94,17 @@ async function enter(g, st, { kind = 'custody', room, start, lights = [], at = n
   const coll = { push(p, r) { probe.x = p.x - ox; probe.z = p.z - oz; const hit = pushOut(room, probe, r); if (hit) { p.x = probe.x + ox; p.z = probe.z + oz; } return hit; } };
   const crew = createCrew({ THREE, scene, coll, surf: () => y, agents: [] });
   const old = { render: R.render, dist: st.camDist, yaw: st.camYaw, pitch: st.camPitch };
-  R.render = function (sc, cam) {
-    if (sc !== g.scene) return old.render.call(R, sc, cam);
+  const trip = st.tpFrom;
+  const owns = () => g.st === st && st.mode === 'walk' && st.stay === S && st.seat === seat && st.tpFrom === trip;
+  const render = R.render = function (sc, cam) {
+    if (over || sc !== g.scene) return old.render.call(R, sc, cam);
     const p = person(), par = p?.parent; if (p) scene.add(p);
-    if (stage && stage.levels.group.parent !== scene) stage.room(scene);
-    old.render.call(R, scene, cam); if (p && par) par.add(p);
+    try {
+      if (stage && stage.levels.group.parent !== scene) stage.room(scene);
+      old.render.call(R, scene, cam);
+    } finally {
+      if (p) { if (par) par.add(p); else p.removeFromParent(); }
+    }
   };
   if (stage) stage.guest = scene;
   D?.body?.classList.add('ci-inside', 'stay-inside'); lock('stay');
@@ -84,7 +112,7 @@ async function enter(g, st, { kind = 'custody', room, start, lights = [], at = n
 
   function seat(dt) {
     if (over) return false;
-    if (last && hypot(P.x - last[0], P.z - last[1]) > 3) { gone('left'); return false; }
+    if (!owns() || last && hypot(P.x - last[0], P.z - last[1]) > 3) { gone('left'); return false; }
     try { S.tick?.(dt); } catch (e) { console.warn('[stay]', e); }
     if (over) return false;
     crew.frame(dt);
@@ -114,11 +142,13 @@ async function enter(g, st, { kind = 'custody', room, start, lights = [], at = n
   }
   function leave(out) {
     if (over) return; over = true; open = null; company?.(); card.hide(); lock('stay', false); crew.dispose();
-    R.render = old.render; if (stage) { stage.guest = null; stage.room(g.scene); }
+    if (R.render === render) R.render = old.render;
+    if (stage?.guest === scene) { stage.guest = null; stage.room(g.scene); }
+    const restore = owns();
     D?.body?.classList.remove('ci-inside', 'stay-inside'); if (st.seat === seat) st.seat = null; if (st.stay === S) st.stay = null;
-    Object.assign(st, { camDist: old.dist, camPitch: old.pitch });
-    if (out) { P.set(out.x, g.surfaceAt?.(out.x, out.z, out.y ?? g.heightAt(out.x, out.z) + .5) ?? g.heightAt(out.x, out.z), out.z); g.streamer?.collider?.push?.(P, .35, P.y + .5); if (out.yaw != null) { st.yaw = out.yaw; st.camYaw = out.cam ?? out.yaw + PI; } }
-    st.vy = 0; const p = person(); if (p && st.mode === 'walk') { p.position.copy(P); p.rotation.set(0, st.yaw, 0); }
+    if (restore) Object.assign(st, { camDist: old.dist, camPitch: old.pitch });
+    if (restore && out) { P.set(out.x, g.surfaceAt?.(out.x, out.z, out.y ?? g.heightAt(out.x, out.z) + .5) ?? g.heightAt(out.x, out.z), out.z); g.streamer?.collider?.push?.(P, .35, P.y + .5); if (out.yaw != null) { st.yaw = out.yaw; st.camYaw = out.cam ?? out.yaw + PI; } }
+    if (restore) { st.vy = 0; const p = person(); if (p) { p.position.copy(P); p.rotation.set(0, st.yaw, 0); } }
     room.group.removeFromParent(); room.dispose?.(); D?.getElementById('mini')?.setAttribute('aria-label', globalThis.__i18n?.tr?.('전국 지도') ?? '전국 지도');
   }
   const gone = why => { if (!over) { leave(); onGone?.(why); } };
@@ -135,11 +165,9 @@ async function enter(g, st, { kind = 'custody', room, start, lights = [], at = n
     offer(q) { asks = !!q?.alt; const k = q ? q.title + '|' + (q.button || '') : ''; if (q && k === shown) return card.text(q.title, q.line || ''); shown = k; q ? card.show({ title: q.title, line: q.line, button: q.button, onPress: q.run || null, alt: q.alt || null }) : card.hide(); },
     focus(h) { seat.focusY = h; },
     /** 매 프레임: 다른 것이 몸을 가져갔으면(비행, 순간이동, 차) 방을 닫는다 */
-    check() { if (!over && (st.mode !== 'walk' || st.seat !== seat)) gone('left'); return !over; },
+    check() { if (!over && !owns()) gone('left'); return !over; },
     close: out => leave(out || from),
   };
-  // 셰이더를 미리 만든다: 화면은 아직 가려져 있다
-  if (R.compile) try { const ms = [...R.compile(scene, camera)], props = R.properties, t0 = performance.now(); while (performance.now() - t0 < 1500 && !ms.every(m => { const q = props.get(m)?.currentProgram; return !q?.isReady || q.isReady(); })) await new Promise(r => setTimeout(r, 16)); } catch {}
   if (st.mode !== 'walk') { leave(); return null; }
   P.set(ox + lx, y, oz + lz); last = null; st.seat = seat; st.stay = S; st.yaw = start.yaw ?? PI; st.camYaw = st.yaw + PI; st.camPitch = .22; open = S;
   if (site) company = openPlace({ id: stayId(kind, name, site), scene, o: { x: ox, y, z: oz }, at: { x: site.x, z: site.z } });

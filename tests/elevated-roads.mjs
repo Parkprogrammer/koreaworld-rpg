@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fineHeight, decodeTerrainTile, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
-import { getWorkerBridges, HAN_BRIDGE_PROFILES, offsetAt } from '../src/han-geo.js';
+import { deckYAt, getWorkerBridges, HAN_BRIDGE_PROFILES, offsetAt } from '../src/han-geo.js';
 import { setHanRiverData, deckHeightAt as hanDeckHeightAt } from '../src/hanriver.js';
 globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a); // [6c7b890f] 워커가 전역 postMessage 직접 호출
 
@@ -75,13 +75,14 @@ for (const i of [1,6,10,20]) {
     assert.ok(Math.abs(y-top) < .01, 'graded rail span ' + i + '/' + k + ' expected ' + top + ' got ' + y);
   }
 }
-const banpo = HAN_BRIDGE_PROFILES[13]; // Banpo (upper 17.6m) + Jamsu (lower 9.1m)
+const banpo = HAN_BRIDGE_PROFILES[13]; // Banpo above, Jamsu (7 m) below
 const bs = (banpo.decks[1].sa + banpo.decks[1].sb) * 0.5;
+const [upperY, lowerY] = banpo.decks.map(d => deckYAt(d, bs));
 const bx = banpo.x1 + banpo.ux * bs, bz = banpo.z1 + banpo.uz * bs;
-assert.ok(Math.abs(hanDeckHeightAt(bx, bz, Infinity) - banpo.decks[0].D) < 0.01, 'curY=Infinity must pick Banpo upper deck');
-assert.ok(Math.abs(hanDeckHeightAt(bx, bz, banpo.decks[0].D) - banpo.decks[0].D) < 0.01, 'On Banpo upper deck must stay on upper deck');
-assert.ok(Math.abs(hanDeckHeightAt(bx, bz, banpo.decks[1].D) - banpo.decks[1].D) < 0.01, 'On Jamsu lower deck must stay on Jamsu (NOT snap to Banpo)');
-assert.equal(hanDeckHeightAt(bx, bz, 4.5), -Infinity, 'Under Jamsu Bridge must NOT snap onto bridge deck');
+assert.ok(Math.abs(hanDeckHeightAt(bx, bz, Infinity) - upperY) < 0.01, 'curY=Infinity must pick Banpo upper deck');
+assert.ok(Math.abs(hanDeckHeightAt(bx, bz, upperY) - upperY) < 0.01, 'On Banpo upper deck must stay on upper deck');
+assert.ok(Math.abs(hanDeckHeightAt(bx, bz, lowerY) - lowerY) < 0.01, 'On Jamsu lower deck must stay on Jamsu (NOT snap to Banpo)');
+assert.equal(hanDeckHeightAt(bx, bz, 3.6), -Infinity, 'Under Jamsu Bridge must NOT snap onto bridge deck');
 console.log('[PASS] Han River 27 bridges / 29 decks + Banpo/Jamsu double-deck multi-level isolation');
 
 // 2) Boot real chunk-worker.js in Node
@@ -451,7 +452,8 @@ function checkForkDecks(name, rig) {
       assert.ok(gap > .03, `deck at ${pts[i]} hidden by terrain, clearance ${gap}`);
     }
   }
-  assert.equal(count, {'seongsu-dongho-ic':7,'olympic-3tier-ic':14,'jungnang-bridges':3}[name]);
+  // The junction south of Dongjak Bridge follows the survey instead (scripts/lib/viaduct-controls.mjs).
+  assert.equal(count, {'seongsu-dongho-ic':7,'olympic-3tier-ic':0,'jungnang-bridges':3}[name]);
   if (name === 'seongsu-dongho-ic') {
     for (const [x,z,run] of [[4369.3,2563.2,35], [4501.9,2628.6,85]]) {
       const arms = starts(x,z);
@@ -480,7 +482,7 @@ function checkForkDecks(name, rig) {
   } else if (name === 'olympic-3tier-ic') {
     // Dongjak south spans Olympic-daero, with both road directions
     // joining the same raised deck. Check both fallback and tagged builds.
-    for (const [x,z,j] of [[197.82,6794.58,0],[214,6997.8,-1]]) {
+    for (const [x,z,j] of [[198,6794.7,0],[214,6997.8,-1]]) {
       const [{pts,ys}] = starts(x,z);
       assert.ok(Math.abs(ys.at(j)-bridgeSurfaceAt(...pts.at(j),0)) < .03, 'Dongjak deck seam');
       for (let i=1;i<pts.length;i++) {
@@ -503,7 +505,9 @@ function checkForkDecks(name, rig) {
         const [u,v]=pts[i-1], dx=pts[i][0]-u, dz=pts[i][1]-v;
         if (u<135 || u>260 || v<6758 || v>6934) continue;
         const d=Math.hypot(dx,dz), n=Math.ceil(2*d);
-        for (const l of [-w/4,0,w/4]) for (let k=0;k<n;k++) {
+        // Include the outer lane centres on three-lane approaches.
+        const offsets=w>=10 ? [-w/3,-w/4,0,w/4,w/3] : [-w/4,0,w/4];
+        for (const l of offsets) for (let k=0;k<n;k++) {
           const x=u+dx*k/n-l*dz/d, z=v+dz*k/n+l*dx/d;
           if (x<139 || x>255 || z<6762 || z>6930) continue;
           const h=ys[i-1]+(ys[i]-ys[i-1])*k/n;
@@ -512,7 +516,38 @@ function checkForkDecks(name, rig) {
         }
       }
     }
+    // The survey replaces the last part of each ramp with the flared
+    // slab. Continue the half-metre sweep on that surface, through both
+    // merges. Three through lanes hold their spacing on each side.
+    const b=HAN_BRIDGE_PROFILES[12], d=b.decks[0];
+    const at = (s,offset) => {
+      const l=offsetAt(b.curve,s)+offset;
+      return {x:b.x1+b.ux*s-b.uz*l,z:b.z1+b.uz*s+b.ux*l};
+    };
     assert.ok(sweeps>7500);
+    let deckSweeps=0;
+    for (const sign of [-1,1]) {
+      const side=d.bays[+(sign>0)];
+      const inner=side.in[0][1], step=(side.out.at(-1)[1]-inner)/3;
+      for (let s=d.sA+4;s<=120;s+=.5) {
+        for (let lane=0;lane<4;lane++) {
+          const offset=inner+(lane+.5)*step;
+          if (lane===3 && Math.abs(offset)+1.25>Math.abs(offsetAt(side.out,s))) continue;
+          const {x,z}=at(s,offset), y=deckYAt(d,s);
+          assert.ok(Math.abs(bridgeSurfaceAt(x,z,0)-y)<.02 && !obstacle.push({x,z},1.7,y+.6),
+            'blocked Dongjak deck lane '+[s,sign,lane,x,z]);
+          deckSweeps++;
+        }
+      }
+      // Preserve both physical edges. The old fixed edge at the car
+      // park is now in the fourth lane, well inside the new parapet.
+      for (const s of [-10,120]) {
+        const p=at(s,sign*(offsetAt(side.edge,s)-.5));
+        assert.ok(obstacle.push(p,1.7,deckYAt(d,s)+.6)?.b===d,'Dongjak parapet '+[s,sign]);
+      }
+    }
+    assert.ok(deckSweeps>2200);
+    console.log('Dongjak lane samples',{sweeps,deckSweeps});
     // The terrain crest falls between the two road vertices. Test the
     // interpolated surface at the crest and on the adjacent wheel path.
     const lower = rig.allSegs.find(s => s.ys && key(s.pts[0])==='459,6874' && key(s.pts.at(-1))==='-27,6902');
@@ -525,13 +560,6 @@ function checkForkDecks(name, rig) {
       const h=ys[i-1]+t*(ys[i]-ys[i-1]);
       assert.ok(h>rig.H(x,z)+.08 && Math.abs(deck(x,z,h,2.8,1,0)-h)<.05, 'Olympic-daero crest through the asphalt');
     }
-    // The opening is local. Both edge barriers must still work on the span.
-    const b=HAN_BRIDGE_PROFILES[12], d=b.decks[0];
-    for (const sign of [-1,1]) {
-      const s=-10, l=offsetAt(b.curve,s)+sign*(d.w/2-.5);
-      const x=b.x1+b.ux*s-b.uz*l, z=b.z1+b.uz*s+b.ux*l;
-      assert.ok(obstacle.push({x,z},1.7,bridgeSurfaceAt(x,z,0)+.6)?.b===d);
-    }
     // All five east-west roads must pass UNDER both north-south roads.
     // Also sample the side ramps at their closest crossings and shoulders.
     for (const [x,z] of [[192.14,6821.67],[218.02,6822.2],[185.41,6854.26],[212.23,6854.45],
@@ -540,7 +568,7 @@ function checkForkDecks(name, rig) {
       [163.2,6854.1],[235.21,6854.61],[155.73,6866.22],[237.28,6866.9],[143.87,6871.82]]) {
       const low=deck(x,z,16.5,2.8,1,0), high=deck(x,z);
       const ceiling=rig.coll.roadCeilAt(x,z,low,low+20);
-      assert.ok(low>rig.H(x,z) && low<18 && high>22 &&
+      assert.ok(low>rig.H(x,z) && low<19.5 && high>22 &&
         Number.isFinite(ceiling) && ceiling-low>=4.5,
         `Dongjak crossing ${x},${z}: ${low}m, ceiling ${ceiling}m, upper deck ${high}m`);
     }
@@ -584,6 +612,10 @@ function checkForkDecks(name, rig) {
     let totalViaductSamples = 0, slopedPitchSamples = 0, tributaryWaterGuardSamples = 0, obstacleIsolationChecks = 0;
 
     for (const sc of scenarios) {
+      // The surveyed heights come with the road structures: drive with them, as in the game. The lanes are checked at the end of this file.
+      const shipped = {
+        structs: ab(path.join(ROOT, 'public/data/road-structures.bin')), sm: new URL('../public/structs/road-structs.js', import.meta.url).href };
+      await self.onmessage({ data: { type: 'init', grid: manifest.grid, overview: OV, hanBridges, roofPalette: ROOF_PALETTE, tables: WORKER_TABLES, ...shipped } });
       const rig = await buildRealWorldRig(sc.chunks);
       if (sc.name === 'olympic-3tier-ic') {
         const west = await buildRealWorldRig([[-1,13]]);

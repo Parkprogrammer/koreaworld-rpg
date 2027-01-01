@@ -14,13 +14,12 @@ const venue = {
 // Keep a single decoded loop per game. Nearest-tour hints need only its first point.
 export function tourCatalog(cities, toXZ) {
   let current;
-  const names = new Map(cities.map(c => [c.id, c.name]));
   class Route {
     #row;
-    constructor(row) {
+    constructor(row, city) {
       this.#row = row;
       this.id = row[0];
-      this.city = names.get(this.id);
+      this.city = city;
       [this.x, this.z] = toXZ(row[1] / 1e6, row[2] / 1e6);
     }
     get size() { return (this.#row.length - 1) / 4; }
@@ -67,7 +66,12 @@ export function tourCatalog(cities, toXZ) {
     }
     get len() { return loopLen(this.stops); }
   }
-  return ROUTES.map(row => new Route(row));
+  // Route instances must not keep the construction lookup alive.
+  const names = new Map();
+  for (const city of cities) names.set(city.id, city.name);
+  const routes = [];
+  for (const row of ROUTES) routes.push(new Route(row, names.get(row[0])));
+  return routes;
 }
 
 export const label = t => t.city === '고성' || t.city === '광주' ? t.id.replace(/^district:(?:walk:)?/, '') : t.city;
@@ -86,3 +90,5 @@ export function nearestUnfinished(tours, done, x, z, paused) {
   }
   return best;
 }
+
+export { tourMeals } from './food-data.js';

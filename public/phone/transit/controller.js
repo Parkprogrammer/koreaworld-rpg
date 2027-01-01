@@ -1,7 +1,7 @@
 import { nearbyDepartures, boardingIndex } from './nearby.js';
 import { checkpoint, pendingTransfer, restoreTransfer } from './resume.js';
 import { detach, joinAreas, linkedAreas } from './network.js';
-import { beginTransfer, departureContext, nextBoarding, platformStatus, serviceMinute } from './transfer.js';
+import { clockMinute, beginTransfer, departureContext, nextBoarding, platformStatus, serviceMinute } from './transfer.js';
 import { createSearch } from './async-plan.js';
 import { createPlanner } from '../../app-ext/regional-transit/planner.js';
 import { catalog, localBoards, preparePack } from './catalog.js';
@@ -15,15 +15,18 @@ export function createRegional(ui) {
   const { G, P, toXZ, toast, sv, save, redraw } = ui;
   const state = { screen: 'loading', page: 0 };
   let request, release, service, disposed = false;
-  const minute = () => Math.floor((G.clockH?.() ?? (Date.now() / 3600000 + 9)) * 60) % 1440;
+  const minute = () => clockMinute(G.clockH?.() ?? (Date.now() / 3600000 + 9));
   async function readArea(raw, id) {
-    const pack = preparePack(raw, id, toXZ);
+    const pack = preparePack(raw, id, toXZ, true);
     if (!pack.id.startsWith('kr-')) return pack;
     service ??= await import('./calendar.js');
     return service.withCalendar(pack);
   }
   function activate(pack) {
     const planner = createPlanner(pack);
+    // A direction filter belongs to visits in the old timetable. Do not
+    // apply its route identities to a new date or a joined area.
+    if (typeof state.boardLine === 'function') state.boardLine = null;
     state.search?.dispose();
     Object.assign(state, { pack, planner, search: createSearch(pack, planner) });
   }
@@ -65,13 +68,19 @@ export function createRegional(ui) {
       if (request === task) show('error');
     }
   }
-  // A ride keeps its timeline through the exit. A confirmed overnight
-  // arrival can be resumed on the new calendar just like a reopened phone.
-  const stale = () => state.pack?.serviceDate && !state.ride && (!state.transfer || sv.pendingRegional?.arrival >= 1440) &&
+  // Keep the original timetable only while aboard. A waiting passenger
+  // must revalidate the connection even if the first bus arrived before midnight.
+  const stale = () => state.pack?.serviceDate && !state.ride &&
     service && !service.currentService(state.pack);
   function refreshDay() {
     if (!stale()) return;
-    if (state.transfer) return resume();
+    if (state.transfer) {
+      // An ordinary same-day transfer cannot move to a different date.
+      // Avoid reloading municipal data just to discard the expired ticket.
+      const pending = sv.pendingRegional;
+      if (pending?.arrival < 1440 && pending.serviceDate !== service.calendar().date) return expireTransfer();
+      return resume();
+    }
     const saved = service.serviceSelection(state);
     const extended = state.extended;
     return fetchArea(async get => {
@@ -108,7 +117,16 @@ export function createRegional(ui) {
       };
     });
   }
+  // A different phone view can save a new confirmed exit while this view
+  // still displays the previous ticket or waits for a timetable.
+  function ticketChanged() {
+    const current = pendingTransfer(sv, state.regions);
+    const changed = current !== state.pending;
+    state.pending = current;
+    return changed;
+  }
   function forgetTransfer() {
+    if (ticketChanged()) return;
     state.pending = null;
     if (sv.pendingRegional) {
       delete sv.pendingRegional;
@@ -116,8 +134,15 @@ export function createRegional(ui) {
     }
   }
 
+  function expireTransfer() {
+    forgetTransfer();
+    toast(t('expired'));
+    return home();
+  }
+
   function resume() {
-    const p = pendingTransfer(sv, state.regions);
+    if (ticketChanged()) return home();
+    const p = state.pending;
     const extended = state.transfer && state.extended;
     if (!p) {
       forgetTransfer();
@@ -130,12 +155,9 @@ export function createRegional(ui) {
       }));
       return () => {
         const pack = parts.length === 1 ? parts[0] : joinAreas(...parts);
+        if (ticketChanged()) return home();
         const restored = restoreTransfer(pack, p, minute());
-        if (!restored) {
-          forgetTransfer();
-          toast(t('expired'));
-          return home();
-        }
+        if (!restored) return expireTransfer();
         activate(pack);
         Object.assign(state, restored, { extended: extended || restored.extended });
         replan();
@@ -221,7 +243,7 @@ export function createRegional(ui) {
     try {
       const { connections, nearbyConnections } = await import('./connections.js');
       if (state.pack?.stops[state.origin] !== stop || state.screen !== 'loading') return;
-      state.links = nearbyConnections(stop, connections(toXZ, state.pack.hubs));
+      state.links = nearbyConnections(stop, connections(toXZ, state.pack.hubs, stop));
       show('interchange');
     } catch {
       if (state.pack?.stops[state.origin] === stop) show('error');
@@ -239,7 +261,15 @@ export function createRegional(ui) {
     }
   }
   function extend() {
+    if (state.transfer && ticketChanged()) return home();
     state.extended = true;
+    // Keep the confirmed exit and ticket intact when the rider asks
+    // for more connections after missing the original bus.
+    const pending = state.pending;
+    if (state.transfer && pending && pending === sv.pendingRegional && !pending.extended) {
+      pending.extended = true;
+      save();
+    }
     return replan();
   }
   async function replan() {
@@ -272,6 +302,7 @@ export function createRegional(ui) {
     show('plan');
   }
   function start() {
+    if (state.transfer && ticketChanged()) return home();
     if (stale()) return refreshDay();
     const leg = nextBoarding(state.journey);
     if (!leg) return;
@@ -307,6 +338,7 @@ export function createRegional(ui) {
   async function exit() {
     const ride = state.ride;
     if (!ride || ride.busy) return;
+    if (ticketChanged()) return home();
     if (boarding(state.pack.stops[state.leg.from])) {
       toast(t('moved'));
       return cancel();
@@ -315,6 +347,9 @@ export function createRegional(ui) {
     redraw();
     const finished = await result.catch(() => null);
     if (disposed || state.ride !== ride) return;
+    // A scene change can yield to another confirmed ride. Writing the
+    // old history here would also invalidate the newer ticket's timestamp.
+    if (ticketChanged()) return home();
     if (!finished) {
       toast(t('retryMove'));
       return redraw();

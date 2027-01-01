@@ -54,6 +54,21 @@ for (const cycling of [false, true]) {
   }
 }
 
+// A return pin may still be in front of the player while already on
+// the wrong side of the bend. Test both banks and both lookahead lengths.
+for (const cycling of [false, true]) {
+  const lead = cycling ? 80 : 55;
+  for (const reverse of [false, true]) {
+    const track = createProgress([[0, 0], [120, 0], [120, 8], [0, 8]], { cycling, reverse });
+    const z = reverse ? 8 : 0;
+    assert.deepEqual(track.update(10, z, 0).next, [10 + lead, z]);
+    const approach = track.update(120 - lead + 18, z, 6000);
+    assert.deepEqual(approach.next, [120, z]);
+    assert.equal(approach.arrived, false);
+    assert.deepEqual(track.update(120, 8 - z, 13000).next, [120 - lead, 8 - z]);
+  }
+}
+
 // Half a lookahead before an exact turnaround the old pin was coincident
 // with the walker. The outgoing arm becomes current at the turnaround.
 const turnaround = createProgress([[0, 0], [100, 0], [0, 0]]);
@@ -173,6 +188,43 @@ for (const reverse of [false, true]) {
 const shortcut = walk(createProgress(spur, { cycling: true }),
   Array.from({ length: 41 }, (_, i) => [2 * i, 0]), 250);
 assert.ok(shortcut.every(s => !s.arrived));
+
+// A pause at the exact turnaround must not send us back along the first
+// arm, including when moving in reverse or stopping at a duplicated fix.
+for (const reverse of [false, true]) {
+  for (const cycling of [false, true]) {
+    for (const resting of [false, true]) {
+      const tracker = createProgress([[0, 0], [40, 0], [40, 20], [40, 20], [40, 0], [80, 0]],
+        { reverse, cycling });
+      for (let d = 0; d <= 120; d += 2) {
+        const x = d < 40 ? d : Math.max(40, d - 40);
+        const z = Math.max(0, 20 - Math.abs(60 - d));
+        const time = d * 125 + (d > 60 ? 15000 : 0);
+        const step = tracker.update(reverse ? 80 - x : x, z, time);
+        close(step.alongM, d);
+        close(step.traveledM, d);
+        if (d === 60) {
+          for (let n = 250; n <= 15000; n += 250) {
+            if (resting) assert.ok(tracker.hold(40, 20, time + n));
+            else tracker.update(40, 20, time + n);
+          }
+        }
+        if (d === 120) assert.ok(step.arrived);
+      }
+    }
+  }
+}
+
+const resting = createProgress(line);
+assert.equal(resting.hold(0, 0, 0), false);
+resting.update(0, 0, 0);
+assert.equal(resting.hold(0, 0, 10001), false);
+assert.equal(resting.hold(0, 0, 0), false);
+assert.equal(resting.hold(1, 0, 250), false);
+assert.ok(resting.hold(0, 0, 5000));
+close(resting.update(10, 0, 5250).traveledM, 0);
+resting.update(10, 50, 5500);
+assert.equal(resting.hold(10, 50, 5750), false);
 const speeding = walk(createProgress(line), [[0, 0], [4, 0], [8, 0]], 250);
 close(speeding.at(-1).traveledM, 0);
 
@@ -187,6 +239,34 @@ const landed = multi.update(2050, 0, 500, true);
 close(landed.alongM, 2050);
 close(landed.traveledM, 2);
 assert.ok(!landed.arrived);
+
+// Joining from outside the corridor must agree with an exhaustive scan,
+// including a crossing in a later block and ties on the way back.
+const ridge = Array.from({ length: 113 }, (_, i) => [i * 11, (i * 31) % 97]);
+ridge.push([0, 0], ...ridge.slice(1, 42));
+for (const reverse of [false, true]) {
+  const track = createProgress(ridge, { reverse });
+  const path = reverse ? ridge.slice().reverse() : ridge;
+  for (let i = 0; i < 200; i++) {
+    const x = i ? (i * 137) % 1500 - 100 : 5.5;
+    const z = i ? (i * 79) % 400 - 150 : 15.5;
+    let best = Infinity, index;
+    for (let j = 1; j < path.length; j++) {
+      const [u, v] = path[j - 1];
+      const dx = path[j][0] - u, dz = path[j][1] - v;
+      const t = Math.max(0, Math.min(1, ((x - u) * dx + (z - v) * dz) / (dx * dx + dz * dz)));
+      const gap = Math.hypot(x - u - dx * t, z - v - dz * t);
+      if (gap < best) {
+        best = gap;
+        index = reverse ? ridge.length - j - 1 : j - 1;
+      }
+    }
+    const fix = track.update(x, z, i * 250, true);
+    close(fix.offsetM, best);
+    if (best < 1e-8) assert.equal(fix.index, index);
+    assert.equal(fix.traveledM, 0);
+  }
+}
 
 // Exercise the mobile section budget without imposing host-specific timings.
 const long = createProgress(Array.from({ length: 2000 }, (_, i) => [i, 0]));

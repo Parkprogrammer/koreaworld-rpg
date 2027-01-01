@@ -7,18 +7,22 @@ export function airfields(THREE,scene,collider) {
   // Listed bus times and fares of this airport (traffic-ext/airport-bus.js), fetched on arrival and dropped on leaving.
   let buses, busesAsked;
   const followBuses=code=>{
-    if(!code&&!busesAsked)return;
-    busesAsked||=import('../traffic-ext/airport-bus.js').then(m=>{buses=m.createAirportBus(()=>globalThis.__game?.traffic?.busService);});
-    busesAsked.then(()=>buses.follow(current?.code),()=>{busesAsked=null;});
+    // Drop the old fares before this update can attach them to a new bus
+    // service. Only the first import needs to wait for the current visit.
+    if(buses)return buses.follow(code);
+    if(!code||busesAsked)return;
+    busesAsked=true;
+    import('../traffic-ext/airport-bus.js').then(m=>{
+      buses=m.createAirportBus(()=>globalThis.__game?.traffic?.busService);
+      buses.follow(current?.code);
+    },()=>{busesAsked=false;});
   };
-  async function populate(model) {
+  // Keep only the visit token across awaits. The shared jet request may
+  // still be pending long after a terminal and its buffers were disposed.
+  async function loadJet(visit) {
     const s=await import('./stands.js');
-    if(active!==model)return;
-    const pack=await s.loadParkedJets();
-    if(active===model) {
-      model.fill(THREE,pack,s.parkedJets);
-      aircraft=model;
-    }
+    if(pending!==visit)return;
+    return {pack:await s.loadParkedJets(),place:s.parkedJets};
   }
   // Start well outside the approach. Do not build a stale destination
   // if the player has already jumped to a different airfield.
@@ -48,10 +52,18 @@ export function airfields(THREE,scene,collider) {
       await Promise.all([m.loadTimetable(),hub&&m.loadAbroad()]);
       if(pending===visit)followTimetable(m.realFlight);
     }).catch(e=>console.warn('Airport timetable',e));
-    const load=active?populate(active):Promise.all([import('./render.js'),timetable]).then(([m])=>{
+    const hall=active?null:Promise.all([import('./render.js'),timetable]).then(([m])=>{
       if(pending!==visit)return;
       active=m.buildAirport(THREE,scene,collider,field);
-      return populate(active);
+    });
+    // Overlap the shared aircraft request with the timetable. Even if the
+    // jet fails first, finish opening the hall before scheduling its retry.
+    const jet=loadJet(visit).catch(error=>({error}));
+    const load=Promise.all([hall,jet]).then(([,model])=>{
+      if(pending!==visit)return;
+      if('error' in model)throw model.error;
+      active.fill(THREE,model.pack,model.place);
+      aircraft=active;
     });
     load.catch(e=>{
       if(pending!==visit)return;

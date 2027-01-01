@@ -6,7 +6,7 @@ import { assets,assetPath,assetChanges,siteChanges } from '../tools/pc/asset-ind
 import { addPhase,gamePath,recordLoader } from '../tools/pc/source-trace.mjs';
 import { heroImages } from '../tools/pc/hero-images.mjs';
 import { impact } from '../tools/pc/impact.mjs';
-import { discover,reviewed,sampleStorageNames,storageChanges } from '../tools/pc/storage-index.mjs';
+import { discover,reviewed,sampleStorageNames,storageChanges,storageIndex } from '../tools/pc/storage-index.mjs';
 import { slotKeys } from '../tools/pc/world/progress.mjs';
 import { sourceOptions } from '../tools/pc/world/source.mjs';
 import { resolveConfig } from 'vite';
@@ -204,6 +204,46 @@ try {
   terrain.tiles.shift();
   write('chunks/manifest.json',{origin:{lat:36,lon:127,kx:90000,kz:110000},terrain});
   assert.deepEqual(siteChanges(shifted,scan()).rows.map(r=>[r.id,r.change]),[['north','ground']]);
+  // Audit the names without expanding the handoff. The DB, tab bookmarks
+  // and actor-specific prefixes are source names, never stored values.
+  const stays={
+    device:['koop.desktop.1.6.13.until','koop.run.last','koop.sw.off','koop.sw.try'],
+    interface:['koopMessages'],
+    connection:['seoulworld-rpg.community','seoulworld-rpg.community.allow'],
+    private:['seoulworld-rpg.street-pairs.v1'],
+    session:['koop:rail-itinerary:1','seoulworld-rpg:day-trip:1',
+      'koreaworld.field-detectives.tab.v1','koreaworld.night-shifts.tab.v1','seoulworld-rpg.rural-preview.v1'],
+    localplay:[
+      'seoulworld-rpg.district-fair.v1','koop.thirty-seconds.v1','kw.railExpedition.v1.current',
+      'seoulworld-rpg.rural-tickets.v1',
+      'koop.sites','koreaworld.intermodal.visits.v1','seoulworld-rpg.ci.bowl','seoulworld-rpg.er-debt.v1',
+      'koop.neighbor-stories.v1','koreaworld.county-life.v1',
+      'seoulworld.journey.expeditions.v1','seoulworld-rpg.exhibitions.v1.',
+      'seoulworld-rpg.haebangchon.v1','seoulworld-rpg.places.v1','seoulworld-rpg.seongsu-shoes.v1',
+      'seoulworld-rpg.yeouido.ticket.v1','seoulworld.trail-plans.v1'],
+    localactor:['seoulworld-rpg.islands.v1','seoulworld-rpg.rural.v1','seoulworld-rpg.journey.active.v1.',
+      'seoulworld-rpg.journey.plan.v1.','seoulworld-rpg.journey.regional.v1.','seoulworld-rpg.journey.trails.v1.',
+      'seoulworld-rpg.postcard.v1.']
+  };
+  write('data/streamer-shaders.json',{ui:{npc:{id:['npc']}}});
+  for (const name of ['avatar-meta','quests-catalog','npc/templates']) write('data/'+name+'.json',{});
+  const unreviewed='seoulworld-rpg.journey.plan.v2.';
+  writeFileSync(fixture('src/main.js'),[...Object.values(stays).flat(),unreviewed]
+    .map(key=>'store.getItem('+JSON.stringify(key)+');').join('\n'));
+  const audit=storageIndex(testFolder,['src/main.js']);
+  const byKey=new Map(audit.rows.map(r=>[r.key,r.owner]));
+  for (const [owner,keys] of Object.entries(stays)) for (const key of keys) {
+    assert.equal(byKey.get(key),owner,key);
+    assert.ok(reviewed.includes(key) && !slotKeys.includes(key),key);
+  }
+  // The park pass now follows the player across devices.
+  const pass='seoulworld-rpg:neungdong-rides-pass';
+  assert.equal(byKey.get(pass),'player');
+  assert.ok(slotKeys.includes(pass));
+  assert.equal(byKey.get(unreviewed),'review');
+  assert.equal(audit.total.review,1);
+  assert.equal(audit.total.device,8);
+  for (const group of ['localplay','localactor','session']) assert.equal(audit.total[group],stays[group].length);
   if (process.platform!=='win32') {
     symlinkSync(fixture('index.html'),fixture(hero));
     assert.throws(scan,/linked/);
@@ -289,7 +329,7 @@ const npc=discover('public/npc/npc-ui.js',[
 assert.deepEqual([...npc.names].sort(),['seoulsim.nim.key.llm','ui.saved']);
 assert.equal(npc.unresolved,2);
 assert.equal(new Set(slotKeys).size,slotKeys.length);
-for (const key of ['nationsim','univ.passport.v1','seoulworld-rpg.ai-oracle.sec.v1','seoulworld-rpg.online.v1'])
+for (const key of ['nationsim','seoulworld-rpg.community.allow','seoulworld-rpg.street-pairs.v1','univ.passport.v1','seoulworld-rpg.ai-oracle.sec.v1','seoulworld-rpg.online.v1'])
   assert.ok(reviewed.includes(key) && !slotKeys.includes(key));
 const mock={length:2,key:i=>i?'private-test-key':slotKeys[0],getItem(){assert.fail('Storage contents read');}};
 const preserve=Object.getOwnPropertyDescriptors(globalThis);
@@ -298,6 +338,17 @@ try {
   Object.defineProperty(globalThis,'location',{configurable:true,value:new URL(origin)});
   const sample=sampleStorageNames({origin,keys:reviewed});
   assert.deepEqual(sample,{ids:[reviewed.indexOf(slotKeys[0])],unknown:1});
+  // A change to the desktop notice or the world format still needs review.
+  for (const key of ['koop.neighbor-stories.v1','koreaworld.county-life.v1','koop.desktop.1.6.13.until']) {
+    mock.key=i=>i?key+'.other':key;
+    assert.deepEqual(sampleStorageNames({origin,keys:reviewed}),{ids:[reviewed.indexOf(key)],unknown:1});
+  }
+  // Only the static stem was reviewed. A runtime actor ID must stay opaque.
+  mock.key=i=>i?'seoulworld-rpg.journey.plan.v1.private-actor':'koop.sites';
+  assert.deepEqual(sampleStorageNames({origin,keys:reviewed}),{ids:[reviewed.indexOf('koop.sites')],unknown:1});
+  // Only the static prefix of a regional ledger belongs in the index.
+  mock.key=i=>i?'seoulworld-rpg.exhibitions.v1.test-region':'seoulworld.journey.expeditions.v1';
+  assert.deepEqual(sampleStorageNames({origin,keys:reviewed}),{ids:[reviewed.indexOf('seoulworld.journey.expeditions.v1')],unknown:1});
   assert.throws(()=>sampleStorageNames({origin:'http://localhost',keys:reviewed}),/local game page/);
 } finally {
   for (const key of ['localStorage','location']) {

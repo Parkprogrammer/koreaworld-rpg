@@ -41,9 +41,111 @@ const dragon = run(SITES.find(q => q.k === 'yongduam').far()); let hi = 0; for (
 // falls: small, in front of the model's own water, down to the pool
 const { FALLS, shape } = await import('../public/nature/jeju-falls.js'); for (const f of FALLS) { const s = shape(f); assert(s.I.length / 3 < 700 && s.P.every(Number.isFinite)); assert(s.I.every(i => i < s.P.length / 3) && f.at(0, 0)[1] > f.at(0, 1)[1] + 17); }
 
+// Each Seogwipo stream follows its landmark and releases its geometry on departure.
+{
+  const THREE = await import('three');
+  const { createJejuFalls, seasonalFlow } = await import('../public/nature/jeju-falls.js');
+  const levels = Array.from({ length: 366 }, (_, i) => seasonalFlow(i));
+  assert(levels.every(x => x > .7 && x <= 1));
+  assert(Math.abs(levels[365] - levels[0]) < .002);
+  assert(levels[228] > levels[15] + .15);
+  const jungmun = FALLS.find(f => f.id === 'waterfall-seogwipo-cheonjeyeon');
+  assert(jungmun);
+  assert.equal(jungmun.at(0, 0)[1], 18.25);
+  assert(Math.abs(jungmun.at(0, 1)[1] - .15) < 1e-6);
+  for (const side of [-1, 0, 1]) {
+    const [x, , z] = jungmun.at(side, 1);
+    const [cx, , cz, rx, rz] = jungmun.foot;
+    assert(((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 < 1, 'water reaches foam');
+  }
+  const old = globalThis.__game;
+  const scene = new THREE.Scene();
+  const falls = createJejuFalls({ THREE }, scene);
+  const entries = FALLS.map(({ id, x, z }) => {
+    const nearObj = new THREE.Group();
+    nearObj.position.set(x, 20, z);
+    nearObj.add(new THREE.Group());
+    return { id, x, z, nearObj };
+  });
+  try {
+    globalThis.__game = { landmarks: { entries }, weather: { rain: 0 } };
+    for (const { id, x, z, nearObj } of entries) {
+      falls.tick(x, z);
+      const mesh = falls.live.get(id);
+      assert.equal(scene.children.length, 1);
+      assert(mesh.visible && mesh.matrix.equals(nearObj.matrixWorld));
+      const shader = { vertexShader: '', fragmentShader: '', uniforms: {} };
+      mesh.material.onBeforeCompile(shader);
+      const dry = shader.uniforms.uFalFlow.value;
+      globalThis.__game.weather.rain = 1;
+      falls.tick(x, z);
+      assert(Math.abs(shader.uniforms.uFalFlow.value - dry - .2) < 1e-8);
+      globalThis.__game.weather.rain = 0;
+      globalThis.__game.landmarks.entries = entries.filter(entry => entry.id !== id);
+      falls.tick(x, z);
+      assert(!mesh.visible);
+      globalThis.__game.landmarks.entries = entries;
+      nearObj.visible = false;
+      falls.tick(x, z);
+      assert(!mesh.visible);
+      nearObj.visible = true;
+      falls.tick(x + 440, z);
+      assert(!mesh.visible);
+      falls.tick(x, z);
+      assert.equal(falls.live.get(id), mesh);
+      assert(mesh.visible);
+      let freed = 0;
+      mesh.geometry.addEventListener('dispose', () => freed++);
+      falls.tick(0, 0);
+      assert.equal(freed, 1);
+      assert.equal(scene.children.length, 0);
+      assert.equal(falls.live.size, 0);
+    }
+  } finally {
+    falls.dispose();
+    if (old === undefined) delete globalThis.__game;
+    else globalThis.__game = old;
+  }
+}
+
 // palms: two rows along a wide road, only at the named places
 const { palmy, PALMS } = await import('../public/nature/jeju-places.js'), { along, shape: palm } = await import('../public/nature/jeju-palms.js'), A = along({ w: 14, pts: [[0, 0], [0, 50], [0, 140]] });
 assert.equal(A.length, 20); assert(A.every(p => Math.abs(Math.abs(p[0]) - 8.35) < 1e-6)); assert(palmy(...PALMS[0]) && !palmy(IL.x, IL.z) && !palmy(0, 0)); assert(palm().I.length / 3 * 80 <= 20000);
+
+// Palms use a crown of fixed size on an 8 to 13 metre trunk.
+{
+  const T = await import('three'), { createPalms } = await import('../public/nature/jeju-palms.js');
+  const scene = new T.Scene(), [x, z] = PALMS[0], saved = globalThis.__game;
+  const cam = new T.PerspectiveCamera(60, 1.6, .1, 1200), before = scene.onBeforeRender;
+  const gl = { isWebGLRenderer: true }, road = { c: 1, w: 14, pts: [[x, z - 295], [x, z + 295]] };
+  globalThis.__game = { camera: cam, streamer: { roadWaysAround: () => [road], collider: { kindAt: () => 0, hits: () => false } } };
+  const layer = createPalms({ THREE: T, cover: () => 0, H: () => 0, road: () => false }, scene);
+  try {
+    layer.tick(x, z, () => true);
+    const m = layer.mesh, full = m.instanceMatrix, n = m.count;
+    assert.equal(n, 80);
+    cam.position.set(x, 6, z);
+    let least = n;
+    for (let i = 0; i < 24; i++) {
+      cam.rotation.y = i * Math.PI / 12; cam.updateMatrixWorld();
+      scene.onBeforeRender(gl, scene, cam);
+      m.geometry.attributes._cull0?.onUploadCallback();
+      m.onBeforeRender(gl, scene, cam);
+      least = Math.min(least, m.count);
+      m.onAfterRender();
+      assert.equal(m.instanceMatrix, full);
+      assert.equal(m.count, n);
+    }
+    assert.ok(least < n);
+    layer.tick(0, 0, () => true);
+    assert.equal(m.parent, null);
+  } finally {
+    layer.dispose();
+    if (saved === undefined) delete globalThis.__game;
+    else globalThis.__game = saved;
+  }
+  assert.equal(scene.onBeforeRender, before);
+}
 
 // fields: the same wall is found from any side, pieces stay short, groves mostly in the south
 const F = await import('../public/nature/jeju-fields.js'), key = l => l.map(v => v.toFixed(2)).join(), near1 = new Set([...F.lines(100, 100, 200)].map(key)), near2 = [...F.lines(160, 60, 60)].map(key);

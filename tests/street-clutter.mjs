@@ -4,8 +4,67 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { clutterParts, clutterOf, designOf, bannerOf, PART, DESIGNS, BANNERS } from '../public/props-ext/street-clutter.js';
+import { shopSpace, bagsFit, scooterFits, motorbikeFits, clutterParts, clutterOf, designOf, bannerOf, PART, DESIGNS, BANNERS } from '../public/props-ext/street-clutter.js';
 import { cellPlan, CELLS, FACE_L, FACE_H } from '../public/props-ext/cabinet-wear.js';
+
+// At Hajung the retained B3 crossing is walkable. Neither a delivery
+// bike nor a board can use the striped pad or its approach as a kerb.
+{
+  const { keepClear } = await import('../public/app-ext/keep-clear.js');
+  const { inMouth } = await import('../public/npc/crosswalk.js');
+  const x = -4204.613, z = 2338.208;
+  const bars = [{ x: -4202.837, z: 2337.732, ux: .98715, uz: .15981, w: 3.1, depth: 1.5 }];
+  let live = false;
+  const coll = { kindAt: () => 2, sidewalkAt: () => 12.69,
+    inCrossingMouth: (a, b) => live && inMouth(bars, a, b) };
+  const clear = keepClear({ userData: {} }, coll), open = () => false;
+  const bike = () => motorbikeFits(coll, clear, x, z, 12.56, 1.973, open);
+  assert(bike());
+  live = true;
+  assert(!bike());
+  assert.equal(clear.back(x, z, 1, 0, .3, 0), null);
+  live = false;
+  assert(bike());
+  // A narrow lane clips a tyre but leaves the centre and the guide
+  // clear. Test both directions, including the small parked lean.
+  for (const yaw of [.16, -.17, 1.188, Math.PI, -2.8]) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    for (const sign of [-1, 1]) {
+      const deep = (a, b) => sign * (c * a - s * b) > .96;
+      coll.inTrafficLane = (a, b, y) => y === 5 && deep(a, b);
+      assert(!motorbikeFits(coll, clear, 0, 0, 5, yaw, open));
+      assert(motorbikeFits(coll, clear, 0, 0, 10, yaw, open));
+      // A diagonal curb clears the wheels and clips a handlebar.
+      coll.inTrafficLane = (a, b) => sign * (c * a - s * b + s * a + c * b) > 1.2;
+      assert(!motorbikeFits(coll, clear, 0, 0, 5, yaw, open));
+      coll.inTrafficLane = (a, b) => Math.abs(c * a - s * b) < .12;
+      assert(!motorbikeFits(coll, clear, 0, 0, 5, yaw, open));
+    }
+  }
+}
+
+// A handlebar can cross the yellow guide even when both tyres miss it.
+// A fallen scooter reaches across the path in its own +z direction.
+{
+  const { keepClear } = await import('../public/app-ext/keep-clear.js');
+  for (const yaw of [0, .57, Math.PI / 2, -2.2]) {
+    const s = Math.sin(yaw), c = Math.cos(yaw), depth = (x, z) => s * x + c * z;
+    const coll = { kindAt: () => 2, walkEdge: depth, inTrafficLane: (x, z, y) => y === 5 && depth(x, z) < 0 };
+    const scene = { userData: {} }, clear = keepClear(scene, coll);
+    const fits = (d, tipped = false, y = 5) => scooterFits(coll, clear, s*d, c*d, y, yaw, tipped);
+    assert(fits(1.5));
+    assert(!fits(2.02));
+    assert(!fits(1.5, true));
+    assert(fits(.75, true));
+    assert(!fits(.2));
+    assert(fits(.2, false, 9));
+    scene.userData.roadCoverRows = () => [[s*.75, 5, c*.75, yaw, 3, .3, .3]];
+    assert(!fits(.75), 'crossing');
+    scene.userData.roadCoverRows = () => [];
+    scene.userData.mxSeoul = () => [{ x: 0, z: 0, yaw }];
+    assert(!fits(.75), 'station exit');
+  }
+}
 
 // Entrance-relative positions at Gangnam Exit 11 and a rotated regional stop.
 {
@@ -32,6 +91,32 @@ import { cellPlan, CELLS, FACE_L, FACE_H } from '../public/props-ext/cabinet-wea
   }
   assert(entranceSpace(x,z,170)(x,z,y,PART.board));
   console.log('PASS shop and kerb displays clear both ends of the station stairs');
+}
+
+// A full opening and the last step back must survive a change of shop,
+// including either side of a street cell boundary and a lower pavement.
+{
+  const x = -8.01, z = 16.01, y = 61;
+  assert(shopSpace()(x, z, y, PART.board));
+  for (const yaw of [0, Math.PI / 2, -2.33]) {
+    const nx = Math.sin(yaw), nz = Math.cos(yaw);
+    const free = shopSpace([{x, y, z, nx, nz}]);
+    const at = (a, b, h, part, tipped) => free(x + a * nz + b * nx, z - a * nx + b * nz, y + h, part, tipped);
+    assert(!at(.6, .74, 0, PART.xbanner));
+    assert(!at(-.62, 1.12, .3, PART.board));
+    assert(at(.99, 1.12, .3, PART.board));
+    assert(at(.12, 1.12, 2.9, PART.board));
+    assert(at(0, 2.15, 0, PART.scooter, false));
+    assert(!at(0, 2.15, 0, PART.scooter, true));
+    assert(at(0, -.7, 0, PART.board));
+  }
+  // Crossfall can put only the cardboard side of the box into the road.
+  const street = { inTrafficLane: (x, z, h) => h === y && z > .55 };
+  assert(bagsFit(street, 0, 0, y, 0));
+  assert(!bagsFit(street, 0, 0, y, .26));
+  assert(bagsFit(street, 0, 0, y + 4, .26));
+  assert(bagsFit(street, 0, -.2, y, .26));
+  assert(!bagsFit({ inTrafficLane: (x, z) => x < -.45 }, 0, 0, y, -Math.PI / 2));
 }
 
 // board designs follow the shop name first, then the category

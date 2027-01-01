@@ -10,6 +10,9 @@ import { CHANNELS } from '../public/countryside/people/body.js';
 import { shapeOf } from '../public/countryside/people/figures.js';
 import { handAt } from '../public/countryside/people/skeleton.js';
 import { FIRE } from '../public/industry/air.js';
+import { BENCHES } from '../public/workshops-kr/benches.js';
+import { createLive } from '../public/workshops-kr/live/index.js';
+import { tourStops } from '../public/workshops-kr/studio/tour.js';
 import { clock } from '../public/workshops-kr/calendar.js';
 import { rowsOf } from '../public/workshops-kr/board.js';
 import { ANVIL } from '../public/workshops-kr/fire/forge.js';
@@ -43,6 +46,62 @@ for (const p of data.places.all) {
     const ahead = a.r + 1.5;
     assert(clear(a.x + ahead * Math.sin(a.yaw), a.z + ahead * Math.cos(a.yaw), 1), `${p.name}: ${a.role} faces a wall`);
     for (const b of p.pieces.slice(i + 1)) assert(Math.hypot(a.x - b.x, a.z - b.z) > a.r + b.r - 1, `${p.name}: ${a.role} on ${b.role}`);
+  }
+}
+
+// Check what a walker actually finds at the destination. Build each whole
+// yard so a neighbouring shed or an old hands-on task can also block it.
+{
+  const own = await testEnv({ cover: () => 1, THREE, low: true });
+  const { places } = await theme.load(own);
+  const scene = new THREE.Scene();
+  const pos = new THREE.Vector3();
+  const morning = clock(11, false, Date.UTC(2026, 9, 14, 3));
+  const late = clock(23, false, morning.now);
+  const previous = globalThis.__game;
+  let provider;
+  globalThis.__game = { scene, st: { mode: 'walk', pos }, interact: { register(p) { provider = p; } } };
+  const live = createLive(own, scene, places.all);
+  const offers = (place, t) => {
+    live.tick([place], pos.x, pos.z, own, t);
+    const out = [];
+    provider.near(pos.x, pos.z, out);
+    return out;
+  };
+  try {
+    for (const place of places.all) {
+      places.near(place.x, place.z, 1);
+      const solids = [];
+      for (const piece of place.pieces) {
+        piece.state = stateOf(piece, morning);
+        solids.push(...buildSite(theme, { piece, state: piece.state, moment: morning }, own).solids);
+      }
+      const [stop] = tourStops([place], place, place, morning, {});
+      assert(stop && !stop.blocked, place.name);
+      const benches = place.pieces.filter(p => BENCHES.has(p.role));
+      for (const p of benches) {
+        const [anchor, , label] = BENCHES.get(p.role);
+        const [x, z] = p.spot.point(anchor.u, anchor.v);
+        if (p === benches[0]) assert.deepEqual([stop.x, stop.z], [x, z], place.name);
+        for (const [sx, sz, r] of solids) {
+          assert(Math.hypot(x - sx, z - sz) > r + .5, place.name + ' needs room to stand at ' + p.role);
+        }
+        pos.set(x, own.H(x, z), z);
+        assert(offers(place, morning).some(a => a.label === label && a.d < .001), place.name);
+        assert(!offers(place, late).some(a => a.label === label), place.name);
+        if (p.role === 'forge') {
+          const hammer = spotOf(p, morning, true);
+          pos.set(hammer.x, hammer.y, hammer.z);
+          assert.deepEqual(offers(place, morning).map(a => a.label), [HANDS.forge.label]);
+        }
+      }
+      live.close();
+      assert(!provider.active && !scene.children.length, place.name);
+    }
+  } finally {
+    live.close();
+    if (previous === undefined) delete globalThis.__game;
+    else globalThis.__game = previous;
   }
 }
 
@@ -119,7 +178,36 @@ assert.match(rowsOf(kiln.place, stateOf(board, night)).at(-1)[0], /불을 때는
   assert.deepEqual([shed.x, shed.z], moved);
   const full = await testEnv({ cover: () => 1, free: () => false });
   const lines = all.find(p => p.role === 'lines');
-  assert.equal(buildSite(theme, { piece: lines, state: 'out', moment: night }, full).tris[0], 0, 'left out where there is no room');
+  const site = { piece: lines, state: 'out', moment: night };
+  let unfinished = theme.build(site, full, {});
+  assert.equal(unfinished.next().done, false);
+  unfinished = null;
+  assert.equal(buildSite(theme, site, full).tris[0], 0, 'left out where there is no room after return');
+}
+
+// A site job is discarded when the player moves beyond its retention band.
+// If its open-ground search yielded, returning must finish the search before building.
+{
+  const returning = await theme.load(env);
+  for (const place of returning.places.all.filter(p => p.crafts.includes('paper'))) {
+    returning.places.near(place.x, place.z, 1);
+    const vat = place.pieces.find(p => p.role === 'vat');
+    const [x, z] = [vat.x, vat.z];
+    const blocked = await testEnv({ cover: () => 1, free: (a, b, r) => Math.hypot(a - x, b - z) > r + 2 });
+    const site = { piece: vat, state: '', moment: night };
+    let job = theme.build(site, blocked, {});
+    assert.equal(job.next().done, false, place.name); // first search ring yielded
+    job = null; // trimJobs drops the unfinished generator without building the site
+    const built = buildSite(theme, site, blocked);
+    if (vat.nowhere) assert.equal(built.tris[0] + built.tris[1], 0, place.name);
+    else {
+      assert.ok(blocked.free(vat.x, vat.z, vat.r * .8), `${place.name}: built on the blocked spot after return`);
+      assert.ok(Math.hypot(vat.x - x, vat.z - z) > 4 && Math.hypot(vat.x - x, vat.z - z) <= 16, place.name);
+      const found = [vat.x, vat.z];
+      buildSite(theme, site, blocked);
+      assert.deepEqual([vat.x, vat.z], found, place.name);
+    }
+  }
 }
 
 // ---- bodies and tools ----
@@ -168,7 +256,9 @@ folk.dispose();
   globalThis.dispatchEvent = e => acts.push(e.detail.fx);
   const st = { mode: 'walk', yaw: 0, pos: Object.assign(new THREE.Vector3()) };
   const said = [];
-  const K = { G: () => ({ st }), kept: {}, save() {}, say: (text, slots) => said.push([text, slots]), ground: env.H, onFoot: () => !st.seat, L: s => s };
+  // The game stays alive across frames. A change of citizen ends an unfinished task.
+  const game = { st, npc: { life: { n: { uuid: 'worker' } } } };
+  const K = { G: () => game, kept: {}, save() {}, say: (text, slots) => said.push([text, slots]), ground: env.H, onFoot: () => !st.seat, L: s => s };
   const hands = createHands(K);
   for (const role of ['kiln', 'vat', 'dyevat', 'terrace', 'forge', 'weaver']) {
     const p = all.find(q => q.role === role);
@@ -178,6 +268,15 @@ folk.dispose();
     const { x, z } = spotOf(p, t, true);
     st.pos.set(x + 1, 0, z);
     const offer = () => { const out = []; hands.near([p], st.pos.x, st.pos.z, t, () => true, out); return out; };
+    if (role === 'kiln') {
+      offer()[0].run();
+      assert.ok(st.seat(.1));
+      game.npc.life.n.uuid = 'visitor';
+      assert.equal(st.seat(.1), false);
+      assert.ok(!st.seat && !hands.busy);
+      assert.deepEqual([said, acts, K.kept], [[], [], {}]);
+      game.npc.life.n.uuid = 'worker';
+    }
     for (const again of [false, true]) {
       const [act] = offer();
       assert.equal(act?.label, HANDS[role].label);

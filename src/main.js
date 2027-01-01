@@ -1,4 +1,5 @@
 // 서울 오픈월드 RPG, 500m 바이너리 청크, 2-Tier 타일형 DEM, Web Worker, 3-Tier LOD, S-Map 환경, 플릿
+import { createFrameBlock } from './frame-block.js';
 import * as THREE from './three-ns.js';
 import { placeSun, shadowSpan } from './sun-shadow.js';
 import { taskTravel } from './task-travel.js';
@@ -32,9 +33,11 @@ import { nightRoads } from './night-flight.js';
 import { landmarkModule, modelModule, modelTask } from './model-module.js';
 import { createAutoFly, FLY_MAX, createFlightStep } from './autofly.js';
 import { createSuitUp } from './suit-up.js';
+import { cityTime } from './motion-clock.js';
 import { Mn, Mx, Ma, Mr, Mh, Ms, Mc, Mat, PI } from './player-math.js';
 import { claimed } from './key-claims.js';
-import { frameLimit } from '../public/lib/frame-pacer.js';
+import { awayCap, frameLimit } from '../public/lib/frame-pacer.js';
+import { panelCover } from '../public/lib/panel-cover.js';
 import { weakChip } from '../public/lib/weak-chip.js';
 import './ui/ui.css';
 import './ui/exploration.css';
@@ -54,7 +57,9 @@ const qP = new URLSearchParams(location.search), forceLow = qP.get('lowspec') ==
 // The lowest preset (public/lib/lite.js, set in index.html): a cap on the pixels drawn, plainer shaders and no multisampling.
 const lite = !!globalThis.__koopLite;
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: !lite, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Mn(devicePixelRatio, forceLow ? .85 : 1.5)); renderer.setSize(innerWidth, innerHeight);
+if (renderer.isWebGLRenderer) { const b = renderer.frameBlock = createFrameBlock(renderer.getContext()); $('c').addEventListener('webglcontextrestored', b.reset); }
+// Lite chooses its pixel budget in begin(). Don't allocate a full 1.5x viewport just to discard it.
+if (!lite) { renderer.setPixelRatio(Mn(devicePixelRatio, forceLow ? .85 : 1.5)); renderer.setSize(innerWidth, innerHeight); }
 // Three asks the driver for these five upload settings at the first copy between textures, unless it has set them itself. Asked in play the answer
 // waits for everything the graphics card still has to do (1.5 s in the first frame on a busy Mac). They all start at 0: said once, never asked.
 for (const setting of [0xcf2, 0xcf3, 0xcf4, 0x806d, 0x806e]) renderer.state?.pixelStorei?.(setting, 0); // UNPACK_ROW_LENGTH, SKIP_ROWS, SKIP_PIXELS, SKIP_IMAGES, IMAGE_HEIGHT
@@ -64,6 +69,7 @@ for (const setting of [0xcf2, 0xcf3, 0xcf4, 0x806d, 0x806e]) renderer.state?.pix
   renderer.gpuName = String(gl.getParameter?.(gl.getExtension('WEBGL_debug_renderer_info') ? 0x9246 : 0x1f01) || ''); } // public/mobile/mobile.js
 // Before the first shader. Without the module (offline, an old copy) the page still runs, as Low.
 if (lite || renderer.isWebGLRenderer && weakChip(renderer)) await import(/* @vite-ignore */ new URL('lib/lite.js', D.baseURI).href).then(m => m.begin(renderer)).catch(console.warn);
+if (lite) renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .56;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoftShadowMap was removed in three r18x (it fell back to PCF with a warning)
 const CAMERA_NEAR = .3, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, CAMERA_NEAR, 24e3);
@@ -137,10 +143,11 @@ try {
   initTerrainOverview(manifest.grid, overviewBuf);
   farShadow = (await farMod)?.createFarShadow?.({ THREE, scene, sun, renderer, version: () => streamer?.committedCount });
   await step(UI.st[0], .5);
-  const terrainOverview = buildTerrainOverview(scene, renderer.isWebGLRenderer && renderer.getContext().getExtension('WEBGL_multi_draw'));
+  const multi = renderer.isWebGLRenderer && renderer.getContext().getExtension('WEBGL_multi_draw');
+  const terrainOverview = buildTerrainOverview(scene, multi);
   hanRiver = (await hanMod)?.default(hanRiverDeps()).buildHanRiverSystem(scene, manifest.origin, undefined, renderer, camera.position) ?? null; // without it the game runs with no river
   await step(UI.st[1], .6);
-  streamer = createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch, renderer.getContextAttributes().antialias);
+  streamer = createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch, renderer.getContextAttributes().antialias, multi);
   coll = streamer.collider;
   for (const z of manifest.zones || []) {
     coll.addExtra((z.b || []).map(a => {
@@ -182,9 +189,9 @@ try {
 const O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
 const B = bounds(), WB = KOREA_WORLD_BOUNDS, inCore = (x, z) => x >= B.x0 + 1500 && x <= B.x1 - 1500 && z >= B.z0 + 1500 && z <= B.z1 - 1500;
 const clampW = p => { p.x = Mn(WB.x1 - 50, Mx(WB.x0 + 50, p.x)); p.z = Mn(WB.z1 - 50, Mx(WB.z0 + 50, p.z)); };
-const surfaceAt = (x, z, c = Infinity, s = 2.8) => {
+const surfaceAt = (x, z, c = Infinity, s = 2.8, contact) => {
   const g = cgcUnder(x, z, c) ?? heightAt(x, z); // 청계천 다리 밑
-  return Mx(g, R.landmarks?.platformAt(x, z, c, s) ?? g, pickY(pickY(coll?.surfaceAt?.(x, z, c, s) ?? g, streamer?.deckHeightAt?.(x, z, c, s), c), hanRiver?.deckHeightAt?.(x, z, c, s), c));
+  return Mx(g, R.landmarks?.platformAt(x, z, c, s, false, contact) ?? g, pickY(pickY(coll?.surfaceAt?.(x, z, c, s) ?? g, streamer?.deckHeightAt?.(x, z, c, s), c), hanRiver?.deckHeightAt?.(x, z, c, s), c));
 };
 const tch = () => D.body.classList.contains('mb-touch'), T = UI.t, LSK = UI.lsK, HP = UI.hudP, upCam = () => camera.updateProjectionMatrix();
 
@@ -276,7 +283,7 @@ const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
   mergeSubwayStations, getRoofProgress, updateCamera, updateHud, fleet, traffic, avatar, weather, subway,
   quests, zones, landmarks, () => univOnline, ensureFleet, a => { streetProps = a; }, () => streetProps,
   assetUrl, () => getJ('data/subway-stations.json'), toXZ, WB, velVec, p => { photo = p; }, border,
-  () => !contextLost && !photo && !changingWorld, (dt, fdt) => piece('world', stepWorld, dt, fdt, 0),
+  () => !contextLost && !photo && !changingWorld, (dt, fdt, whole) => piece('world', stepWorld, dt, fdt, 0, !whole),
 ])));
 const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => {
   const load = () => getLazy().then(L => L[k]());
@@ -462,7 +469,7 @@ addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'KeyR' && R.racing?.handleKey(e.code)) return;
   if (e.code === 'KeyR' && !e.shiftKey && st.mode === 'walk' && !C.raceMode && !D.body.classList.contains('ui-modal')) return void ($('car-btn') ? $('car-btn').click() : toggleCar()); // 25차 비평: 근처 행동과 상관없이 내 차 (위 막대 차 단추와 같은 길)
-  if (e.code === 'Space' && st.mode === 'walk' && !st.onGround && walking.coyoteT <= 0 && !fleet.paraOpen && st.vy < -2) fleet.deployParachute(person);
+  if (e.code === 'Space' && st.mode === 'walk' && !st.onGround && !st.seat?.indoors && walking.coyoteT <= 0 && !fleet.paraOpen && st.vy < -2) fleet.deployParachute(person);
   if (e.code === 'KeyZ' && e.repeat) return;
   if (e.code === 'KeyZ' && !e.shiftKey && map.travelTarget()) return map.travel(map.travelTarget());
   if (e.code === 'KeyZ' && st.mode !== 'drive') toggleAutoFly(e.shiftKey); else keyActions[e.code]?.(e);
@@ -529,7 +536,9 @@ function toastNext(cut) {
   toastT = 0; toastCur = '';
   for (let i = toastQ.length; i--;) if (performance.now() - toastQ[i][1] > 15e3 || !suitCine.on && STALE.test(toastQ[i][0])) toastQ.splice(i, 1);
   if (!toastQ.length) return;
-  if (!ph && !toastQ[0][2] && !REWARD.test(toastQ[0][0]) && $('ui-coach')?.classList.contains('open'))
+  // A paused first walk keeps its step while a ride explains the controls.
+  const coach = $('ui-coach');
+  if (!ph && !toastQ[0][2] && !REWARD.test(toastQ[0][0]) && coach?.classList.contains('open') && coach.style.display !== 'none')
     return void (toastT = setTimeout(toastNext, 500));
   if (!ph && (ldEl.style.display !== 'none' || b.contains('ui-modal') && b.contains('mb-touch') || D.querySelector('#room-transition, #god-wake, #life-win.on, #npc-drawer.open, #quest-modal[style*="flex"], body.map-open'))) return void (toastT = setTimeout(toastNext, 500));
   toastEl = ph || $(HP[8]); if (!toastEl) return;
@@ -644,6 +653,12 @@ async function safeTeleport(x, z, label, lat, lon, options) {
   const covered = arrive && !options?.spawn && ldEl.style.display === 'none' && !D.hidden && !window.__loopHook && !st.metro && !photo
     && !streamer.signState(Math.floor(x / 500), Math.floor(z / 500)) && !border.needed(x, z);
   if (await (covered ? arrive.travel(G, label, go, { props: stage, signal: options?.signal, off() { if (!border.busy) { travelId++; changingWorld = false; } } }) : go()) === false || options?.signal?.aborted) return false;
+  // The named map and search pins use the same on-site action as Activities.
+  if (!options?.spawn && st.mode === 'walk' && /죽도|아리힐스|병방치|산천어/.test(label || '')) {
+    const from = st.tpFrom;
+    import(/* @vite-ignore */ new URL('ui/activity-arrival.js', D.baseURI).href)
+      .then(m => m.atLandmark(G, label, from, toXZ)).catch(e => console.warn('[activity]', e));
+  }
   toast(HP[3] + (label?.replace(/,(?=\S)/g, ', ') || $(HP[12])?.textContent || T[27])); // 📍로 시작해 줄 맨 앞에 선다. 좌표 숫자는 알림에 쓰지 않는다. 두 곳을 묶은 이름('A,B')은 쉼표 뒤를 띄운다 (23차)
 }
 async function land(x, z, label, options, onP) {
@@ -876,6 +891,7 @@ function updateCamera(dt) {
   const feel = st.mode === 'fly' && !suitCine.on && flightFx?.feel;
   if (feel) feel.view(camera, tgt, st, dt, coll);
   if (R.hw?.ride?.area) R.hw.ride.view(st,camera,tgt);
+  st.watchAnimal?.(camera, tgt, dt);
   camera.lookAt(tgt);
   if (feel) feel.lean(camera, st, dt);
   if (drv) fleet.view.apply(camera);
@@ -968,8 +984,7 @@ function updateHud(dt) {
 await step(UI.st[4], .96);
 await streamer.ensurePbrTextures();
 const cA = zones.sharedAssets?.(), M = streamer.mats;
-zeroHitch.prewarmShaders([M.wall, M.glass, M.shop, M.road, M.tree0, M.tree1, M.trunk, streamer.hlod?.mat, cA?.bldgMat],
-  [...labelAtlasTextures, ...streamer.getPbrTextures(), M.wall.map, M.wall.emissiveMap, M.glass.map, M.glass.emissiveMap, M.shop.map, M.shop.emissiveMap, cA?.bldgMat?.map, cA?.bldgMat?.emissiveMap]);
+zeroHitch.prewarmShaders([...labelAtlasTextures, ...streamer.getPbrTextures(), M.wall.map, M.wall.emissiveMap, M.glass.map, M.glass.emissiveMap, M.shop.map, M.shop.emissiveMap, cA?.bldgMat?.map, cA?.bldgMat?.emissiveMap]);
 if (!firstPin?.defer) { streamer.update(P, null, true, camera); zones.update(P); }
 updateHud(1);
 
@@ -1051,6 +1066,7 @@ function enterCity(pk, bs, named, loading) {
     catch (e) { console.warn('[shell]', e); }
     const fallback = hideStandIn(skins.casual, avatar);
     clock._t = performance.now();
+    zeroHitch.cover(true);
     requestAnimationFrame(loop);
     // 로딩 화면은 셰이더 준비로 빠진 물체 없이 두 번 그리면 걷는다.
     await zeroHitch.whenWhole();
@@ -1071,7 +1087,7 @@ function enterCity(pk, bs, named, loading) {
     }
     const fade = loading.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240, easing: 'ease-in' });
     const enter = () => {
-      frameWork.cover(0);
+      frameWork.cover(0); zeroHitch.cover(false);
       loading.style.display = 'none'; playBegins();
       if (fallback && !avatar.ready) setTimeout(fallback, 800);
     };
@@ -1109,7 +1125,8 @@ const propNames = [], keepBody = steadyBody({ st, vel: velVec, camera, car: C })
 function stepFlightFx(dt) {
   if (flightFx?.update(dt, st.mode === 'fly', P, st.flyVel, skimY, FLY_MAX, env.tod === 'night')) toast('💥 소닉붐! 베이퍼 콘 (마하 0.82)', 'tip');
 }
-function stepWorld(dt, fdt, live) {
+const cityT = cityTime();
+function stepWorld(dt, fdt, live, brief) {
   if (border.busy || changingWorld) return;
   const prevX=P.x, prevY=P.y, prevZ=P.z;
   syncTime();
@@ -1179,7 +1196,11 @@ function stepWorld(dt, fdt, live) {
     person.rotation.set(0,st.yaw,0);
   }
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) piece('walk', updateWalk, dt, palaceGuide?.forward(dt)); else if (st.mode === 'fly') piece('fly', updateFly, dt);
-  part('fleet', fleet, dt, keys, velVec); part('racing', R.racing, dt, env.tod); part('traffic', traffic, dt, P, C.pos, R.npc); if (st.seat?.late) piece('seat', st.seat.late, dt);
+  part('fleet', fleet, dt, keys, velVec); part('racing', R.racing, dt, env.tod);
+  // On the road the other cars move as finely as one's own. So does the car or helicopter that carries the player.
+  const carT = cityT.cars(dt, brief && st.mode !== 'drive' && !traffic.riding && !st.seat);
+  if (carT || !brief) part('traffic', traffic, carT, P, C.pos, R.npc);
+  if (st.seat?.late) piece('seat', st.seat.late, dt);
   if (border.needed(P.x,P.z,true)) {
     const target = P.clone();
     P.set(prevX,prevY,prevZ);
@@ -1200,13 +1221,20 @@ function stepWorld(dt, fdt, live) {
   part('avatar', avatar, dt, st, fleet, velVec);
   if (live && st.mode === 'drive') setReading($(HP[15]), String(Ma(Mr(C.speed * 3.6))));
   piece('flight', stepFlightFx, dt);
-  piece('camera', updateCamera, dt); st.window?.(1); flightFx?.shakeCam(camera); part('streamer', streamer, P, st.seat?.vel || velVec, false, camera); part('zones', zones, P); part('landmarks', landmarks, P, camera, clock.elapsedTime);
+  piece('camera', updateCamera, dt); st.window?.(1); flightFx?.shakeCam(camera); part('streamer', streamer, P, st.seat?.vel || velVec, false, camera);
+  // Turns that only move the player end here, with the next street on its way. The city catches up in one go: its people know long turns, everything else gets at most 100 ms.
+  const all = cityT.rest(dt, brief);
+  if (brief) return;
+  dt = Mn(.1, all);
+  part('zones', zones, P); part('landmarks', landmarks, P, camera, clock.elapsedTime);
   if (live) part('river', hanRiver, clock.elapsedTime, su.sunPosition.value, env.tod, isLow(), weather, env.sunShade);
   part('streetlights', R.streetlights, dt, P, env.tod); part('busStops', R.busStops, dt, P, env.tod); part('rooftops', R.rooftops, dt, P, env.tod);
   part('mountainDecks', R.mountainDecks, dt, P, env.tod); part('tunnels', R.tunnels, dt, P, env.tod);
   part('subway', subway, dt, P, env.tod); part('weather', weather, dt, P, env.tod); part('interact', R.interact, dt, P, env.tod); part('carjack', R.cj, dt, P, env.tod); st.window?.();
+  piece('snow crew', streamer.updateSnowCrew, dt, P, weather, R.streetlights);
   env.setOvercast(Mx(weather.wet || 0, (weather.snow || 0) * .95, weather.cloudO || 0), false, weather.dust || 0, weather.dustY, weather.air);
-  { const f = weather.flash || 0; if (hemi.intensity !== flashI) flashB = hemi.intensity; flashI = hemi.intensity = flashB * (1 + 3 * f); } // 번개: 환경이 바꾼 값(flashB)에 곱해 다시 둠 // 비,눈: 흐린 하늘,부드러운 빛. 비 없이 구름만 낀 날도 실황 전운량만큼 (app-ext/weather.js cloudO)
+  { const f = weather.flash || 0; if (hemi.intensity !== flashI) flashB = hemi.intensity; const snowBounce = Math.min(1,weather.snowCover || 0)*nightUniform.value;
+    flashI = hemi.intensity = flashB * (1 + 3 * f + .135 * snowBounce); } // 번개: 환경이 바꾼 값(flashB)에 곱해 다시 둠 // 비,눈: 흐린 하늘,부드러운 빛. 비 없이 구름만 낀 날도 실황 전운량만큼 (app-ext/weather.js cloudO)
   for (let i = 0; i < streetProps.length; i++) part(propNames[i] ||= 'props ' + i, streetProps[i], dt, P);
   if (palaceGuide) part('palace', palaceGuide, dt);
   else if (!palaceLoading && Math.abs(P.x-palaceX)<1750 && Math.abs(P.z-palaceZ)<1550 && performance.now()>palaceRetry) {
@@ -1219,11 +1247,19 @@ function stepWorld(dt, fdt, live) {
       palaceRetry = performance.now()+30000;
     });
   }
-  if (live) part('online', univOnline, dt); part('quests', quests, dt); part('npc', R.npc, dt, P, env.tod, weather.mode);
+  if (live) part('online', univOnline, dt); part('quests', quests, dt); part('npc', R.npc, all, P, env.tod, weather.mode);
 }
 
 // The loading overlay hands off to this loop once, after the citizen is ready.
 const frameDue = frameLimit();
+// Another window has the keyboard (public/lib/frame-pacer.js awayCap): 30 pictures a second until this one is used again.
+const focusCap = awayCap({ off: !!navigator.webdriver || qP.get('away') === '0' });
+addEventListener('blur', () => focusCap.blur(performance.now()));
+addEventListener('focus', focusCap.focus);
+if (!D.hasFocus()) focusCap.blur(performance.now());
+// The big map, once painted, is an opaque canvas. While it lies over the whole window the city cannot be seen (public/lib/panel-cover.js).
+let mapCanvas;
+const panelHides = panelCover(renderer.domElement, () => [map.bigPainted && (mapCanvas ||= D.getElementById('bigc')), R.search?.open && st.placeMap]);
 let worldFrames = 0, contextLost = false, unseen = false; // unseen: the loading screen hides the city, so the time goes into building it
 function resumeFrames(n) {
   clock._t = performance.now();
@@ -1287,7 +1323,10 @@ function requestPicture() { requested = true; }
 function resumeLoop() { loop(performance.now()); }
 function loop(now) {
   const { width, height } = renderer.domElement, blank = width !== drawnW || height !== drawnH;
-  const paced = !blank && !D.hidden && !contextLost && (!st.fpsCap || st.fpsCap >= 60) && !pacer && !window.__loopHook && draws >= 12;
+  // Not behind the loading screen: there the frames build the city, and people do switch windows while they wait.
+  const cap = unseen ? st.fpsCap : focusCap.cap(now, st.fpsCap);
+  st.away = cap !== st.fpsCap; // read by what learns from frame times: a held frame says nothing about the device
+  const paced = !blank && !D.hidden && !contextLost && (!cap || cap >= 60) && !pacer && !window.__loopHook && draws >= 12;
   if (paced && lead.later(resumeLoop)) return;
   requestAnimationFrame(loop);
   if (!paced) lead.reset(contextLost);
@@ -1296,8 +1335,8 @@ function loop(now) {
   // last picture is with the GPU. Never stack another picture on it.
   const ready = warmFrames.ready() || blank && drawnW > 0;
   if (!ready && !unseen) return;
-  if (pacer) { pacer.cap = st.fpsCap; if (!pacer.due(now) && !blank) return; }
-  else if (!frameDue(now, blank ? 0 : st.fpsCap)) return;
+  if (pacer) { pacer.cap = cap; if (!pacer.due(now) && !blank) return; }
+  else if (!frameDue(now, blank ? 0 : cap)) return;
   const t0 = performance.now();
   const raw = clock.getDelta(), slice = clock.frame?.(raw) ?? raw;
   const dt = Mn(slice, .05), fdt = Mn(slice, 1), frameTime = Mn(clock.span ?? raw, 1);
@@ -1306,8 +1345,10 @@ function loop(now) {
   if (ready) { lead.beforeDraw(); zeroHitch.beginFrame(); }
   piece('world', stepWorld, dt, fdt, 1); keepBody(); piece('hud', updateHud, dt); piece('minimap', stepMini);
   // Behind the loading screen a picture only shows what is still missing. It gets a quarter of the time on a slow graphics card, but one a second while tiles wait to go up with it.
+  // The same while the big map covers the whole window: the street goes on, the picture nobody sees waits.
   if (ready && !hidMs) hidMs = t0 - hidAt;
-  const show = ready && (blank || requested || !unseen || ldEl.style.display === 'none' || worldFrames > hidN + 2 && t0 - hidAt > Mn(Mx(750, hidMs * 4), streamer.pendingUploads ? 1200 : 4000));
+  st.covered = !unseen && panelHides(t0);
+  const show = ready && (blank || requested || !unseen && !st.covered || unseen && ldEl.style.display === 'none' || worldFrames > hidN + 2 && t0 - hidAt > Mn(Mx(750, hidMs * 4), streamer.pendingUploads ? 1200 : 4000));
   if (show) hidAt = t0, hidN = worldFrames, hidMs = 0, requested = false;
   if (show) try { drawWorld(); } catch (e) { fault('picture', e); plainPicture(); }
   if (G.phonePreview) piece('phone', G.phonePreview, renderer.domElement);

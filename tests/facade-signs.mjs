@@ -7,6 +7,7 @@
 //  5. 서울시 옥외광고물 조례 기준(높이 ≤0.80m, 폭 ≤칸폭 80%) 결정론적 생성 + createSignChunkTask 동등성
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { byCell } from '../src/sign-view.js';
 import { performance } from 'node:perf_hooks';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { planChunkSigns, buildSignChunkMesh, createSignChunkTask, countSignVerts, bakeGlyphSign, setSignBrands } from '../src/signs.js';
@@ -198,6 +199,7 @@ for (const c of builtChunks) {
   assert.ok(mesh && mesh.userData.isSign && !mesh.userData.ownMat && mesh.material.userData.shared, `${c.label}: invalid sign mesh metadata`);
   const pos = mesh.geometry.attributes.position.array;
   const norm = Array.from(mesh.geometry.attributes.normal.array, v => v / 127).filter((_, i) => i % 4 < 3);
+  byCell(placed); // the mesh keeps the signs of one square of ground together (sign-view.js)
   const [nvAll, niAll] = countSignVerts(placed);
   assert.equal(pos.length, nvAll * 3, `${c.label}: unexpected vertex count`);
   assert.equal(mesh.geometry.index.count, niAll, `${c.label}: unexpected index count`);
@@ -272,11 +274,18 @@ for (const c of builtChunks) {
     assert.equal(pharmacies, 3);
     assert.ok(finishes.size >= 3, 'clinic and pharmacy panels should not all match');
   }
-  const task = createSignChunkTask(shops, () => 0, 0.08, ctx);
+  let checks = 0, most = 0;
+  const task = createSignChunkTask(shops, () => 0, 0.08, { ...ctx, plain(b) { checks++; return ctx.plain(b); } });
   assert.ok(task && task.total === 0);
   // 계획도 시간 예산(deadline 0)으로 나뉘어 여러 step에 걸쳐 끝남
   let planSteps = 0;
-  while (!task.total && !task.done && planSteps < 20000) { task.step(0, 1, () => 0.5); planSteps++; }
+  while (!task.total && !task.done && planSteps < 20000) {
+    checks = 0;
+    task.step(0, 1, () => 0.5);
+    most = Math.max(most, checks);
+    planSteps++;
+  }
+  assert.ok(most > 0 && most <= 256, c.label + ': model checks in a single sign planning step ' + most);
   assert.ok(planSteps > 1, 'sign planning must be time-sliced');
   assert.equal(task.total, placed.length);
   let tMesh = null;
@@ -387,7 +396,7 @@ for (const c of builtChunks) {
   slot.splice(6, 3, 2, 4, '동양사진실');
   const plain = bake(), colors = bake(true);
   assert.deepEqual(colors, bake(true), 'the stripe colour must not depend on the last glyph');
-  assert.ok(colors[0] > .99 && colors[1] > .6 && colors[2] < .05, 'yellow stripe, linear RGB');
+  assert.ok(colors[0] > .85 && colors[1] > .83 && colors[2] > .75, 'warm white stripe, linear RGB');
   assert.equal(plain.length, 24, 'a flush window only needs the stripe and five letters');
   f[11].glassLobby = true;
   const decal = bake();

@@ -92,11 +92,16 @@ export function route(region, channel) {
   if (channel === 'fair') {
     const row = MARKET_DATA.markets.find(([name]) => name === market);
     if (!row) return [];
-    stops.push({ ...place(row[0], row[2], row[3]), digits: row[4] });
+    stops.push({ ...place(row[0], row[2], row[3]), digits: row[4].slice() });
   } else {
     stops.push(buyers[buyer]);
   }
   return stops;
+}
+
+export function routeEnd(region, channel) {
+  const stops = route(region, channel);
+  return stops[stops.length - 1];
 }
 
 export function distance(a, b) {
@@ -122,12 +127,13 @@ export function source(region, centre) {
 // The 90 km service area for mainland fairs starts at the receiving pier
 // for sea shipments, and at the depot for overland deliveries.
 function serviceArea(region) {
-  const hub = crossings[region]?.at(-1) || regions[region];
-  return { primary: regions[region].market, jeju: region === 'jeju', range: stop => distance(hub, stop) };
+  const passage = crossings[region];
+  const hub = passage?.[passage.length - 1] || regions[region];
+  return { region, hub, primary: regions[region].market, jeju: region === 'jeju', range: stop => distance(hub, stop) };
 }
 
 export function fairOptions(region) {
-  if (!Object.hasOwn(regions, region)) return [];
-  const stop = route(region, 'fair').at(-1);
+  if (!Object.prototype.hasOwnProperty.call(regions, region)) return [];
+  const stop = routeEnd(region, 'fair');
   return [{ channel: 'fair', stop }, ...localFairs(serviceArea(region))];
 }

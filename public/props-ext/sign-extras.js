@@ -1,6 +1,9 @@
 // 번들 밖 글자 소품(public/props-ext, vite 번들 예산 밖): 옥상 광고판 글자, 아파트 동 번호
 // rooftop-props.js가 처음 쓸 때 한 번 받아 옵니다. THREE, 공용 글리프 아틀라스, line, legendMesh는 번들에서 넘겨받습니다.
+import { followNearby } from '../lib/nearby.js';
 import { inSeoul } from './road-furniture-core.js';
+import { streetWalls } from './street-areas.js';
+import { dropTurn, nextTurn } from '../lib/build-turn.js';
 
 // 옥상 광고판(seoul-rooftop-sign, rooftop-props 슬롯 19, 위치 자체가 절차적 추정) 판면 글자: 그 건물 주변 25m 안 실제 상가 간판 상호 하나(입주 상호라는 근거 없음, 추정)
 //   상호가 없는 판은 빈 광고판에 흔한 안내 문구, 노을 그림판은 그림만. 판면(glb): 로컬 z = 0.49, x ±4.58, y 1.79~5.55.
@@ -61,11 +64,11 @@ export function createAptNumbers({ atlas, line, legendMesh }, scene, heightAt) {
       if (k == key) return;
       key = k;
       // 글자 만들기는 프레임마다 4 ms씩(rAF), 다 되면 옛 메시와 바꾼다(한 프레임에 몰면 10 ms 넘게 걸렸다)
-      const g = build(near); globalThis.cancelAnimationFrame?.(raf);
-      const run = () => { const t0 = performance.now(); let r; do r = g.next(); while (!r.done && performance.now() - t0 < 4); raf = r.done ? 0 : requestAnimationFrame(run); };
+      const g = build(near); dropTurn(raf);
+      const run = () => { const t0 = performance.now(); let r; do r = g.next(); while (!r.done && performance.now() - t0 < 4); raf = r.done ? 0 : nextTurn(run); };
       if (typeof requestAnimationFrame === 'function') run(); else for (const _ of g);
     },
-    dispose() { globalThis.cancelAnimationFrame?.(raf); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; D = []; },
+    dispose() { dropTurn(raf); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; D = []; },
   };
   function* build(near) {
     const P = [], U = [], I = [];
@@ -122,9 +125,68 @@ export function createBridgeNames({ atlas, line, legendMesh, THREE }, scene) {
   return { update() {}, dispose() { dead = 1; for (const m of meshes) { m.removeFromParent(); m.geometry.dispose(); } meshes = []; } };
 }
 
+// The planting and furniture timers share the same park footprints. Keep
+// them together, with room beyond the outermost trees for the distant view.
+export function watchSeoulParks(deps, scene) {
+  let visit, sp, ppl, campus;
+  function leave() {
+    visit?.abort();
+    sp?.dispose(); ppl?.dispose();
+    visit = sp = ppl = null;
+  }
+  const detach = followNearby(scene, { period: 1, scan(p, below) {
+    const distance = below ? Infinity : Math.max(Math.abs(p.x), Math.abs(p.z));
+    const gap = below ? Infinity : Math.max(33120 - p.x, p.x - 35200, 131500 - p.z, p.z - 133800);
+    if (visit && (campus ? gap > 550 : distance > 30000)) leave();
+    if (!visit && gap <= 260) {
+      campus = true;
+      visit = new AbortController();
+      const { signal } = visit;
+      Promise.all([import('./park-planting.js'), import('./kaist-verges.js')]).then(([parks, verges]) => {
+        if (!signal.aborted) ppl = parks.createParkPlanting(deps, scene, signal, verges);
+      }, () => { if (!signal.aborted) leave(); });
+    }
+    if (!visit && distance <= 25000) {
+      campus = false;
+      visit = new AbortController();
+      const { signal } = visit;
+      import('./small-parks-seoul.js').then(m => {
+        if (!signal.aborted) sp = m.createSmallParksSeoul(deps, scene, signal);
+      }, () => {});
+      import('./park-planting.js').then(m => {
+        if (!signal.aborted) ppl = m.createParkPlanting(deps, scene, signal);
+      }, () => {});
+    }
+    return !!visit;
+  } });
+  return () => { detach(); leave(); };
+}
+
 // 고층 건물 꼭대기 이름(public/data/tower-names.json, scripts/build-tower-names.mjs, OSM 건물 이름): 폭 14 m 넘는 벽마다 꼭대기 바로 아래 흰 글자(밤에 은은히 빛남)
 //   이름만 데이터, 글자 크기,위치,색은 추정(estimated). 플레이어 1.6 km 안, 250 m 움직일 때마다 다시 만듦, 메시 1개
 // 고층 이름과 함께 송전탑,송전선(power-lines.js), 버스정류장 글자(bus-boards.js), 지상 철도 선로(railways.js), 서울 밖 버스정류장 자리(korea-stops.js), 도시고속도로 출구 표지(exit-signs.js), 국도 노선 번호 표지(route-shields.js), 높이 제한 막대(height-bars.js), 정지,양보 표지(stop-signs.js), 주차 차단기(lift-gates.js), 주차장 입구 표지(parking-entrances.js)도 띄운다 (번들 쪽 호출 하나로 묶어 본 번들 크기를 늘리지 않는다)
+// The festival spans 774 m along Cheonggyecheon. Load just outside
+// the 1,037 m drawing radius, then leave some room on the way out.
+export function watchLanterns(deps, scene, load = () => import('./cheonggye-lanterns.js')) {
+  let visit, cgl;
+  function leave() { visit = null; cgl?.dispose(); cgl = null; }
+  const detach = followNearby(scene, { period: 1, scan(p, below) {
+    const d = below ? Infinity : Math.hypot(p.x - 452, p.z + 259);
+    if (visit && d > 1450) leave();
+    if (!visit && d < 1200) {
+      const channel = scene.getObjectByName('cheonggyecheon')?.userData.cgc?.D;
+      if (channel) {
+        const token = visit = {};
+        load().then(m => {
+          if (visit === token) cgl = m.createCheonggyeLanterns(deps, scene, channel);
+        }).catch(() => { if (visit === token) leave(); });
+      }
+    }
+    return !!visit;
+  } });
+  return { dispose() { detach(); leave(); } };
+}
+
 export function createTowerNames(deps, scene, heightAt) {
   const a = towerNames(deps, scene, heightAt);
   let pw = null, bb = null, rw = null, ks = null, ex = null, rs = null, hb = null, ss = null, lg = null, pe = null, me = null, kt = null, dead = 0;
@@ -200,7 +262,10 @@ export function createTowerNames(deps, scene, heightAt) {
   let hs = null;
   import('./hero-signs.js').then(m => { if (!dead) hs = m.createHeroSigns(scene, deps.THREE); }, () => {});
   // lit tenant signs on upper floors (floor-signs.js)
-  let fls = null;
+  // The first walk needs the shop under each sign even while the larger
+  // wall-parts import is still fetching museums, caves and other local scenes.
+  let fls = null, shops = null;
+  import('./storefronts.js').then(m => { if (!dead) shops = m.createStorefronts(deps, scene); }, () => {});
   import('./floor-signs.js').then(m => { if (!dead) fls = m.createFloorSigns(deps, scene); }, () => {});
   // recessed windows, shop window bars and tower mullions near the camera (wall-parts.js)
   let fr = null;
@@ -220,12 +285,7 @@ export function createTowerNames(deps, scene, heightAt) {
   // ribs, sign boards, cloth, goods and night light on the covered market streets of the street models (market-arcade-look.js)
   let mal = null;
   import('./market-arcade-look.js').then(m => { if (!dead) mal = m.createMarketArcadeLook(deps, scene); }, () => {});
-  // pergolas, exercise yards, benches and edge trees in Seoul's small parks (small-parks-seoul.js)
-  let sp = null;
-  import('./small-parks-seoul.js').then(m => { if (!dead) sp = m.createSmallParksSeoul(deps, scene); }, () => {});
-  // hedges, azalea beds, grasses, fences, benches, lamps and groves in Seoul's parks (park-planting.js)
-  let ppl = null;
-  import('./park-planting.js').then(m => { if (!dead) ppl = m.createParkPlanting(deps, scene); }, () => {});
+  const leaveParks = watchSeoulParks(deps, scene);
   // outdoor air conditioner units in front of real shops (shop-ac.js)
   let acu = null;
   import('./shop-ac.js').then(m => { if (!dead) acu = m.createShopAc(deps, scene); }, () => {});
@@ -269,9 +329,7 @@ export function createTowerNames(deps, scene, heightAt) {
   // Seoul Plaza winter skating rink on the lawn, in its season and opening hours (plaza-rink.js)
   let prk = null;
   import('./plaza-rink.js').then(m => { if (!dead) prk = m.createPlazaRink(deps, scene, heightAt); }, () => {});
-  // Cheonggyecheon lantern festival: lantern pieces in the stream in the festival window, lit in its hours (cheonggye-lanterns.js)
-  let cgl = null;
-  import('./cheonggye-lanterns.js').then(m => { if (!dead) cgl = m.createCheonggyeLanterns(deps, scene); }, () => {});
+  const lanterns = watchLanterns(deps, scene);
   // Cheonggyecheon walls, water, banks, stones, stairs and railings up close (cheonggye-stream.js)
   let cgs = null, sbs = null;
   import('./cheonggye-stream.js').then(m => { if (!dead) { cgs = m.createCheonggyeStream(deps, scene); sbs = m.createCheonggyeStream(deps, scene, 'seongbukcheon'); } }, () => {});
@@ -310,18 +368,19 @@ export function createTowerNames(deps, scene, heightAt) {
   }, 1000);
   // 소품 재배치 한 번에 다섯 모듈을 다 돌리면 한 프레임이 길어지므로 한 프레임에 하나씩 차례로 돌린다
   let q = [], raf = 0;
-  const step = () => { raf = 0; const f = q.shift(); if (dead) return; f?.(); if (q.length) raf = requestAnimationFrame(step); };
+  const step = () => { raf = 0; const f = q.shift(); if (dead) return; f?.(); if (q.length) raf = nextTurn(step); };
   return { get busy() { return !!(raf || a.busy || bb?.busy); }, update(px, pz) {
     a.update(px, pz);
     q = [() => pw?.update(px, pz), () => bb?.update(px, pz), () => rw?.update(px, pz), () => ks?.update(px, pz), () => ex?.update(px, pz), () => rs?.update(px, pz), () => hb?.update(px, pz), () => ss?.update(px, pz), () => lg?.update(px, pz), () => pe?.update(px, pz), () => me?.update(px, pz)];
-    if (!raf) raf = requestAnimationFrame(step);
-  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; nat?.dispose(); sgt?.dispose(); pzs?.dispose(); prk?.dispose(); cgl?.dispose(); cgs?.dispose(); sbs?.dispose(); rcy?.dispose(); stw?.dispose(); stc?.dispose(); bmp?.dispose(); sfl?.dispose(); a.dispose(); sh?.dispose(); sst?.dispose(); bus?.dispose(); bch?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); rpf?.dispose(); mp?.dispose(); hs?.dispose(); fls?.dispose(); nt?.dispose(); scl?.dispose(); ens?.dispose(); pst?.dispose(); flv?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); fr?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); egt?.dispose(); mal?.dispose(); sp?.dispose(); ppl?.dispose(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bdp?.dispose(); bnb?.dispose(); wst?.dispose(); tst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); stt?.dispose(); vdl?.dispose(); clearInterval(rfTick); rf?.dispose(); scene.userData.trainsApi = null; } };
+    if (!raf) raf = nextTurn(step);
+  }, dispose() { dropTurn(raf); q = []; dead = 1; nat?.dispose(); sgt?.dispose(); pzs?.dispose(); prk?.dispose(); lanterns.dispose(); cgs?.dispose(); sbs?.dispose(); rcy?.dispose(); stw?.dispose(); stc?.dispose(); bmp?.dispose(); sfl?.dispose(); a.dispose(); sh?.dispose(); sst?.dispose(); bus?.dispose(); bch?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); rpf?.dispose(); mp?.dispose(); hs?.dispose(); fls?.dispose(); shops?.dispose(); nt?.dispose(); scl?.dispose(); ens?.dispose(); pst?.dispose(); flv?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); fr?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); egt?.dispose(); mal?.dispose(); leaveParks(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bdp?.dispose(); bnb?.dispose(); wst?.dispose(); tst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); stt?.dispose(); vdl?.dispose(); clearInterval(rfTick); rf?.dispose(); scene.userData.trainsApi = null; } };
 }
 // is the wall behind a tower name solid at the letters' bottom edge (1.2 m in, at the middle and both ends of the line)?
 export const wallSolid = (coll, cx, cz, nx, nz, d, hw, yb) => [0, -.6, .6].every(f => !!coll.push({ x: cx + nx * (d - 1.2) - nz * hw * f, z: cz + nz * (d - 1.2) + nx * hw * f }, .05, yb));
+const paleHex = c => [1, 3, 5].reduce((s, i, k) => s + parseInt(c.slice(i, i + 2), 16) * [.2126, .7152, .0722][k], 0) > 165;
 // Places [x, z, radius] of the registered walls too pale for white letters. The first entry that covers a place decides, as for the walls.
 export function paleWalls({ buildings }) {
-  const at = buildings.map(b => [(b.lon - 126.978) * 88237.38, (37.5665 - b.lat) * 110950, b.r, b.style !== 'glass' && [1, 3, 5].reduce((s, i, k) => s + parseInt(b.wall.slice(i, i + 2), 16) * [.2126, .7152, .0722][k], 0) > 165]);
+  const at = buildings.map(b => [(b.lon - 126.978) * 88237.38, (37.5665 - b.lat) * 110950, b.r, b.style !== 'glass' && paleHex(b.wall)]);
   return (x, z) => !!at.find(a => (a[0] - x) ** 2 + (a[1] - z) ** 2 < a[2] ** 2)?.[3];
 }
 function towerNames({ atlas, line, legendMesh }, scene, heightAt) {
@@ -329,6 +388,8 @@ function towerNames({ atlas, line, legendMesh }, scene, heightAt) {
   const uv = [0, 0, 0, 0];
   fetch(new URL('data/tower-names.json', document.baseURI)).then(r => r.json()).then(a => { D = a.concat(D); key = ''; }, () => {});
   fetch(new URL('data/building-colors.json', document.baseURI)).then(r => r.json()).then(a => { pale = paleWalls(a); key = ''; }, () => {});
+  // walls of the shopping streets near the player come by area (street-areas.js)
+  const own = streetWalls(([x, z, wall, , , code]) => [x, z, code < 400 && paleHex(wall)]), paleAt = (x, z) => { const a = own.rows(x, z, 5).find(a => (a[0] - x) ** 2 + (a[1] - z) ** 2 < 4); return a ? a[2] : pale(x, z); };
   return {
     get busy() { return !!raf; },
     update(px, pz) {
@@ -339,12 +400,13 @@ function towerNames({ atlas, line, legendMesh }, scene, heightAt) {
       const k = D.length + ',' + Math.round(px / 250) + ',' + Math.round(pz / 250) + ',' + ((globalThis.__game?.streamer?.committedCount | 0) >> 3);
       if (k == key) return;
       key = k;
+      const n = own.rows(px, pz, 900).length; own.want(px, pz, 900)?.then(() => { if (own.rows(px, pz, 900).length > n) key = ''; });
       // 글자 만들기는 프레임마다 4 ms씩(rAF), 다 되면 옛 메시와 바꾼다
-      const g = build(px, pz); cancelAnimationFrame(raf);
-      const run = () => { const t0 = performance.now(); let r; do r = g.next(); while (!r.done && performance.now() - t0 < 4); raf = r.done ? 0 : requestAnimationFrame(run); };
+      const g = build(px, pz); dropTurn(raf);
+      const run = () => { const t0 = performance.now(); let r; do r = g.next(); while (!r.done && performance.now() - t0 < 4); raf = r.done ? 0 : nextTurn(run); };
       run();
     },
-    dispose() { cancelAnimationFrame(raf); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; D = []; },
+    dispose() { dropTurn(raf); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; D = []; },
   };
   function* build(px, pz) {
       const P = [], U = [], I = [], dark = [];
@@ -361,7 +423,7 @@ function towerNames({ atlas, line, legendMesh }, scene, heightAt) {
           if (coll?.push && !wallSolid(coll, cx, cz, nx, nz, d, hw, g + h - th - 1.6)) continue;
           line(atlas, uv, P, U, I, t, cx + nx * (d + .15), cz + nz * (d + .15), nx, nz, hw * .8, g + h - th - 1.6, th);
         }
-        if (P.length > from && pale(cx, cz)) dark.push(from, P.length);
+        if (P.length > from && paleAt(cx, cz)) dark.push(from, P.length);
       }
       mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null;
       if (!P.length) return;

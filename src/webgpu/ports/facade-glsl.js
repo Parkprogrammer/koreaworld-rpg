@@ -57,6 +57,7 @@ function builtin(name, a) {
   name = RENAME[name] || name;
   if (TEXTURE.has(name)) return sample(name, a);
   if (name === 'inverseSqrt') return { t: a[0].t, n: TSL.inverseSqrt(N(a[0])) };
+  if (name === 'floatBitsToInt') return { t: 'int', n: TSL.floatBitsToInt(N(a[0])) };
   if (LIKE_FIRST.has(name)) {
     const t = a.reduce((t, v) => SIZE[v.t] > SIZE[t] ? v.t : t, a[0].t);
     // WGSL rejects a constant range that runs backwards. GLSL drivers simply compute it.
@@ -224,7 +225,7 @@ export class Program {
     let v = g?.kind === 'global' ? null : this.names(n, g);
     if (!v && g) {
       if (g.kind === 'varying' && g.array) v = this.varyings(g);
-      else if (g.kind === 'varying') v = { t: g.t, n: varyingProperty(g.t === 'int' ? 'float' : g.t, 'kg_' + n), set: true };
+      else if (g.kind === 'varying') v = { t: g.t, n: varyingProperty(g.t, 'kg_' + n), set: true };
       else if (g.kind === 'attribute') v = { t: g.t, n: attribute(g.n, g.t) };
       else if (g.kind === 'global') v = { t: g.t, n: property(g.t, 'kgv_' + n), plain: true };
       else if (g.kind === 'const') v = g.array ? this.list(g) : as(this.value(g.init, this.root), g.t);
@@ -339,13 +340,14 @@ export class Program {
   }
 
   // ---- functions ----
-  // A function that reads a texture, writes a parameter or global, or returns a struct is expanded where it is called.
+  // A function that reads a texture, writes a parameter, global or varying, or returns a struct is expanded where it is called:
+  // what it uses travels as parameters, and WGSL lets none be written.
   inlined(n, busy = new Set()) {
     const all = this.tree.functions.get(n);
     if (!all || busy.has(n)) return false;
     if (this.table && NOISE.has(n)) return true;
     return all.some(f => f.inline ??= f.t === 'void' || this.tree.structs.has(f.t) || f.params.some(p => p.out || isSampler(p.t) || this.tree.structs.has(p.t))
-      || this.uses(f).some(g => g.size || isSampler(g.v.t) || g.v.plain && reassigned(f.body).has(g.n)) || this.calls(f).some(c => TEXTURE.has(RENAME[c] || c) || this.inlined(c, new Set([...busy, n]))));
+      || this.uses(f).some(g => g.size || isSampler(g.v.t) || g.v.plain && reassigned(f.body).has(g.n) || g.v.set && writes(f.body).has(g.n)) || this.calls(f).some(c => TEXTURE.has(RENAME[c] || c) || this.inlined(c, new Set([...busy, n]))));
   }
   calls(f) { const s = new Set(); walk(f.body, x => { if (x.k === 'call') s.add(x.n); }); return [...s]; }
   // Uniforms and varyings a function reads, also through the functions it calls.
@@ -497,6 +499,7 @@ export class Program {
 }
 // GLSL ES has no implicit conversion, but material code written for desktop drivers sometimes relies on it.
 const as2 = (v, t) => v.t === t || v.f ? v : SIZE[v.t] === 1 && SIZE[t] === 1 ? as(v, t) : SIZE[v.t] === 1 ? as(v, baseOf(t)) : v.t === 'one' ? lit(baseOf(t), 1) : v;
+const writes = list => { const s = new Set(); walk(list, x => { if (x.k === 'set') { let l = x.l; while (l.o) l = l.o; s.add(l.n); } }); return s; };
 function reassigned(list) {
   const s = new Set();
   walk(list, x => { if (x.k === 'set') { let l = x.l; while (l.o) l = l.o; s.add(l.n); } if (x.k === 'call' && !SIZE[x.n] && !/^(mat\d|sin$|cos$)/.test(x.n)) for (const a of x.args) if (a.k === 'id') s.add(a.n); });

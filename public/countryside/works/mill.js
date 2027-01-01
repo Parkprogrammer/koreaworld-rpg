@@ -15,7 +15,7 @@ const HUSK = [.76, .63, .36];
 const SKIN = .22; // metres the sheet stands before the wall of the map
 
 /** Upright ribs of corrugated sheet on one wall */
-function ribs(S, side, reach, long, y0, y1, col, seed) {
+export function ribs(S, side, reach, long, y0, y1, col, seed) {
   const n = min(26, ceil(long / 1.1));
   for (let k = 0; k < n; k++) panel(S, side, reach + .04, ((k + .5) / n - .5) * long, y0, .1, y1 - y0, tint(col, .84 + .08 * hash(seed, k, side)));
   for (let k = 0; k < 5; k++) panel(S, side, reach + .05, (hash(seed, k, 31 + side) - .5) * (long - 1.5), y0, .9, .5 + 1.1 * hash(seed, k, 35 + side), mix(col, RUST, .45));
@@ -145,8 +145,14 @@ export function* scales(h, _, env) {
 }
 
 /** The lorry of a farmer or a shop. It stands along the wall */
+export function lorryState(env, z, seed) {
+  if (season(env, z)) return 'harvest';
+  return env.hour < 8 || env.hour > 18 || hash(seed, 7) < .45 ? 'away' : 'parked';
+}
+
 export function* lorry(h, _, env) {
-  const many = season(env, h.f.z);
-  if (!many && (env.hour < 8 || env.hour > 18 || hash(h.seed, 7) < .45)) return;
+  const state = lorryState(env, h.f.z, h.seed);
+  if (state === 'away') return;
+  const many = state === 'harvest';
   truck(h.sub(0, 0, PI / 2), { load: many ? 'bags' : hash(h.seed, 8) < .5 ? 'rice' : null });
 }

@@ -1,5 +1,6 @@
 // 서울 보도 가로등 + 야간 발광, 상세 Near 간선도로 보도 스냅, 추가 Draw Call ≤ 2
 import { offCgcLane } from '../cheonggyecheon.js';
+import { uploadPrefix } from '../instance-prefix.js';
 import { stepPlacement } from '../street-props.js';
 import * as THREE from '../three-ns.js';
 import { pointInPoly, tracePass, treeLamps } from '../streamer.js';
@@ -10,6 +11,7 @@ import { typeAttribute } from './prop-kit.js';
 import { streetLight } from '../street-surfaces.js';
 import { warmHidden } from '../zero-hitch.js';
 import { modelModule } from '../model-module.js';
+import { underArcade } from '../../public/markets/namdaemun-line.js';
 
 export { placeStreetlights };
 
@@ -290,7 +292,7 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
       const e = pm.elements; e[4] *= .62; e[5] *= .62; e[6] *= .62;
       alPools.setMatrixAt(n++, pm);
     }
-    alPools.count = n; alPools.instanceMatrix.needsUpdate = true; alPools.computeBoundingSphere();
+    alPools.count = n; uploadPrefix(alPools.instanceMatrix, n); alPools.computeBoundingSphere();
   };
   scene.add(poles, pools); dressRoad(scene, poles, 'lamp');
 
@@ -300,7 +302,7 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   const offLimits = createPropBlocker({ manifest, streamer, coll, heightAt }), tiltPool = createTiltPool({ streamer, heightAt, coverAt });
   // A 10 m pole would pierce a building that stands over the road.
   // Only the foot can obstruct a crossing. The arm can light the stripe.
-  const isBlocked = (x, z, margin, lit, foot) => (foot && coll?.inCrossingMouth?.(x, z)) ||
+  const isBlocked = (x, z, margin, lit, foot) => (foot && (coll?.inCrossingMouth?.(x, z) || streamer.korea?.north?.lampRow?.(x, z))) || underArcade(x, z) ||
     coll?.roofAt?.(x, z, 1e9) > -1e8 || offLimits(x, z, margin, lit);
   // [BLDG-B] pavement at a lamp foot (collider kind 2), for c3 roads with no sidewalk ribbon (streetlight-placement.js pavedAt)
   const pavedAt = coll?.kindAt ? (x, z) => coll.kindAt(x, z) === 2 : null, asphaltAt = coll?.kindAt ? (x, z) => coll.kindAt(x, z) === 1 : null;
@@ -310,7 +312,7 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   // requestAnimationFrame이 없으면(node 시험) 바로 끝낸다
   function rebuild(x, z, sync) {
     scrI ^= 1;
-    job = { x, z, g: placeStreetlightsSteps({ roads: [...streamer.roadWaysAround(x, z, radius + 60), ...(zones?.litRoads?.() ?? [])], cx: x, cz: z, R: radius, maxCount, heightAt, coverAt, isBlocked, requireSidewalk: true, pavedAt, asphaltAt }, scratches[scrI]) };
+    job = { x, z, g: placeStreetlightsSteps({ roads: [...streamer.roadWaysAround(x, z, radius + 60), ...(zones?.litRoads?.() ?? [])], cx: x, cz: z, R: radius, maxCount, heightAt, coverAt, isBlocked, requireSidewalk: true, pavedAt, asphaltAt, warmAt: coll?.warmAt ? (x, z) => coll.warmAt(x, z, 1) : null }, scratches[scrI]) };
     stepJob(sync ? Infinity : 3);
   }
   function stepJob(ms) {
@@ -350,8 +352,10 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
       }
     });
     poles.count = poleCount; placedLamps = lamps; version++; pools.count = poolCount;
-    if (tees) { tees.count = teeCount; tees.visible = teeCount > 0; tees.instanceMatrix.needsUpdate = true; tees.computeBoundingSphere(); }
-    poles.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = head.needsUpdate = true;
+    if (tees) { tees.count = teeCount; tees.visible = teeCount > 0; uploadPrefix(tees.instanceMatrix, teeCount); tees.computeBoundingSphere(); }
+    uploadPrefix(poles.instanceMatrix, poleCount);
+    uploadPrefix(pools.instanceMatrix, poolCount);
+    uploadPrefix(head, poolCount);
     poles.computeBoundingSphere(); pools.computeBoundingSphere();
     bx = x; bz = z;
   }

@@ -482,10 +482,12 @@ function signTexture(THREE) {
 }
 import { boxPool } from './box-pool.js';
 import { onPlaza } from './red-road-line.js';
+import { underArcade } from '../markets/namdaemun-line.js';
 import { signsRev, wallSigns } from './wall-signs.js';
 import { onNursery } from './nursery-places.js';
 import { createHouseWalls } from './house-walls.js';
 import { roadModel, roadLevels } from '../app-ext/road-models.js';
+import { dropTurn, nextTurn } from '../lib/build-turn.js';
 // parked car spots of one chunk (+5 m) from the 2 km parking tiles ('ALPK', u16 x, u16 z at .05 m, u8 yaw, u8 kind): [x, z, fx, fz]
 const pkTiles = new Map();
 // bake-alley-parking emits exactly one tile per occupied 4x4 chunk group.
@@ -654,7 +656,7 @@ export function createAlleyLife({ THREE }, scene) {
     // The drawn carriageway can be wider than the road data (lanes moved onto the survey), so a post placed from the data width
     //   could stand on asphalt (judge, Mangwon-dong junction): also keep it off drawn road that has no pavement under it.
     const onRoad = (x, z) => coll.kindAt?.(x, z) === 1 && !(coll.sidewalkAt?.(x, z, 2) > -1e8);
-    const free = (x, z) => !inB(x, z, null) && !coll.hits?.({ x, z }, .3) && !onRoad(x, z);
+    const free = (x, z) => !underArcade(x, z) && !inB(x, z, null) && !coll.hits?.({ x, z }, .3) && !onRoad(x, z);
     const dense = (x, z) => { let n = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const q of BG.get((Math.floor(x / 20) + a) * 4099 + Math.floor(z / 20) + b) || []) if (Math.abs((q.x0 + q.x1) / 2 - x) < 30 && Math.abs((q.z0 + q.z1) / 2 - z) < 30 && ++n >= 8) return true; return false; };
     const C0 = [];
     for (const w of ways) {
@@ -812,7 +814,7 @@ export function createAlleyLife({ THREE }, scene) {
       for (const b of items.sides) { const d = (b[0] - px) ** 2 + (b[2] - pz) ** 2; if (d < rn * rn && !gates.some(q => Math.hypot(q.x - b[0], q.z - b[2]) < 1.6 && b[1] - b[4] / 2 < q.y + 2.7)) near.push([d, b]); }
       for (const q of items.mirrors) {
         const [x, z, yaw] = q;
-        if ((x - px) ** 2 + (z - pz) ** 2 > RM * RM || m >= MAXM || avoid.some(([ax, az, r]) => (ax - x) ** 2 + (az - z) ** 2 < r * r)) continue;
+        if ((x - px) ** 2 + (z - pz) ** 2 > RM * RM || m >= MAXM || globalThis.__marketFloor?.(x, z, 0) || avoid.some(([ax, az, r]) => (ax - x) ** 2 + (az - z) ** 2 < r * r)) continue;
         const y = H(x, z);
         o3.position.set(x, y - .03, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
         mirrors.setColorAt(m, col.setRGB(0, 0, 0)); mirrors.setMatrixAt(m++, o3.matrix);
@@ -883,7 +885,7 @@ export function createAlleyLife({ THREE }, scene) {
     }
   }
   function wake() {
-    if (!dead && !raf) raf = requestAnimationFrame(pump);
+    if (!dead && !raf) raf = nextTurn(pump);
   }
   function start(st, tx, tz, k, own) {
     const tile = { tx, tz, own };
@@ -953,7 +955,7 @@ export function createAlleyLife({ THREE }, scene) {
     get count() { return dead ? [0, 0] : [pipes?.count || 0, mirrors?.count || 0]; }, // pipes: the shared box pool total
     dispose() {
       if (dead) return;
-      dead = 1; clearInterval(tick); cancelAnimationFrame(raf);
+      dead = 1; clearInterval(tick); dropTurn(raf);
       tiles.clear();
       clearPosts();
       walls.dispose();

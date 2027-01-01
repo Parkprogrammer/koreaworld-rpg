@@ -1,6 +1,7 @@
 // Simulation work is independent of UE's graphics settings. These modules
 // live outside the production browser build, including the look-ahead grid.
 import { availableParallelism, totalmem } from 'node:os';
+import { STY } from '../../../public/npc/walk-style.js';
 import { installConversations,cues } from './conversations.mjs';
 
 export function profile(name='auto',threads=availableParallelism(),memory=totalmem()) {
@@ -29,18 +30,27 @@ export function installDetail({budget,origin}) {
   const history=new WeakMap(), cells=new Map(), bins=[];
   const span=12, key=(x,z)=>x*1048576+z;
   let used=0, epoch=0,west,east,north,south,reachPad;
-  // One recent fall during player contact. Read it on the existing
-  // pedestrian pass, even though the fallen person has no traffic track.
+  // Resolve the actual neighbour chosen by pedestrianFlow.steer. A
+  // stroller, street prop or far-crowd proxy has no speaking partner here.
+  const walkers=budget.level>=2 ? new WeakMap() : null;
+  let clock=0;
+  // Read even a fallen pedestrian who no longer has a traffic track.
   let fallen=null,contact=null;
   function frame(npc,dt,sample,offset) {
+    if (stepping?.size) stepping.clear();
+    if (aside?.size) aside.clear();
     fallen=contact=null;
     stats.ticks++;
     sampleEdge=sample;
     ownOffset=offset;
+    // An empty district must not retain old tracks (and the walker
+    // chains they point to) in bins we no longer visit.
+    for (let i=0;i<used;i++) bins[i].length=0;
     cells.clear();
     used=0;
     epoch++;
     if (!npc || !(dt>0 && dt<=.2)) return;
+    clock+=dt;
     west=north=Infinity;
     east=south=-Infinity;
     let tracks=0,fastest=0;
@@ -59,6 +69,16 @@ export function installDetail({budget,origin}) {
       const dx=a.x-t.x,dz=a.z-t.z;
       // Reject a teleport, a changed deck, a gap or a new track.
       const ok=t.epoch===epoch-1 && t.id===a.npc?.uuid && dx*dx+dz*dz<=36*dt*dt && Math.abs(a.y-t.y)<1;
+      if (walkers) {
+        if (!ok || t.walk!==a._walk) {
+          if (t.pass) t.pass.over=true;
+          t.behind=null;
+          t.nextPass=t.epoch ? clock+.35 : 0;
+          if (a._walk) walkers.set(a._walk,a);
+          t.walk=a._walk;
+        }
+        if (t.pass && (t.pass.over || clock-t.pass.start>1.3)) t.pass=null;
+      }
       t.id=a.npc?.uuid;
       // Use last tick's closest oncoming vehicle. Turning and relaxing
       // follow simulation time, even if several views read the same face.
@@ -76,12 +96,12 @@ export function installDetail({budget,origin}) {
       t.vx=ok?dx/dt:0;
       t.vz=ok?dz/dt:0;
       t.x=a.x; t.y=a.y; t.z=a.z; t.epoch=epoch;
+      if (walkers && ok && (a._rd===2 || a._rd===10)) atOpening(a,a._rd===2);
       const idx=key(Math.floor(a.x/span),Math.floor(a.z/span));
       let list=cells.get(idx);
       if (!list) {
         list=bins[used]??=[];
         used++;
-        list.length=0;
         cells.set(idx,list);
       }
       list.push(t);
@@ -252,6 +272,13 @@ export function installDetail({budget,origin}) {
   const pulse=(age,start,len)=>smooth(1-Math.abs((age-start)*2/len-1));
   const occupied=a=>a.ab || a.kdT>0 || a.sit || a.wv>0 || a.gaitMode<0 || a.grT>0 ||
     a.gesture && a.gesture!=='none' || a.wsPh || a.re || a._crossWalk || a.act;
+  // Posture has separate encodings for bending forward and back.
+  // Add a small lean in radians, leaving an untouched pose bit for bit.
+  function tiltPose(posture,amount) {
+    if (!amount) return posture;
+    const tilt=(posture<.5 ? -posture*.14 : (posture-.5)*.44)+amount;
+    return tilt<0 ? Math.min(.49,-tilt/.14) : Math.min(.99,.5+tilt/.44);
+  }
   function exchange(a,time,head,posture,smile,viewer,owner) {
     const id=a.npc?.uuid;
     const talking=a.talkT>0 && a.w;
@@ -270,6 +297,10 @@ export function installDetail({budget,origin}) {
       if (last) exchanges.delete(a);
       return;
     }
+    // The shader clock is wall time. Local playback and the walkers
+    // can advance several steps between renders, or pause together.
+    const now=globalThis.__seoulsim?.so?.t;
+    if (Number.isFinite(now)) time=now;
     // Identities may change in place during a body switch. A new session,
     // a time wrap or a gap in sampling must not replay a stranger's reply.
     if (last && (last.id!==id || last.owner!==owner || time<last.at || time-last.at>1)) {
@@ -339,13 +370,292 @@ export function installDetail({budget,origin}) {
       exchanges.delete(a);
       return;
     }
-    // Apply the small lean in radians. Posture has separate encodings
-    // for bending forward and back. Preserve authored nods and laughter.
+    // Preserve authored nods and laughter.
     if (a.nodWeight>0 || a.lauW>0 || Math.abs(head)>.95 || Math.abs(smile)>=.65) return;
-    const lean=posture<.5?-posture*.14:(posture-.5)*.44;
-    const tilt=lean+last.bend;
-    const q=last.bend===0?posture:tilt<0?Math.min(.49,-tilt/.14):Math.min(.99,.5+tilt/.44);
+    const q=tiltPose(posture,last.bend);
     return [head+last.yaw*(1-Math.abs(head)/.95),q,smile+last.joy*(1-Math.abs(smile)/.65)];
+  }
+  // Walkers have already chosen a passing side. Let the one making
+  // room look over first and the other acknowledge it a beat later.
+  // Only their local faces change. Durations and angles are estimates.
+  function ready(a,t,viewer,owner) {
+    return t?.epoch===epoch && t.id && t.id===a.npc?.uuid && t.id!==owner &&
+      t.walk && t.walk===a._walk && !t.walk.pair && !exchanges.has(a) &&
+      (a.x-viewer.x)**2+(a.z-viewer.z)**2<reach2 && Math.abs(a.y-viewer.y)<2 &&
+      !occupied(a) && !a.st && !a.stall && !a.xg && !a._cp && !a._rd && !a._rb && !a.shv && !a.hH &&
+      !(a.talkT>0 || a.lauW>0 || a.nodWeight>0) && !a.chat && !a.say && !a.hl &&
+      !a.strl && !a._escort && !a.snack && !a.task && !a.drunk && !a.cmp &&
+      (a.ntX||0)**2+(a.ntZ||0)**2<.01 && a.gaitMode===1 &&
+      Number.isFinite(a.yaw) && !risk(a);
+  }
+  const effort=w=>1-w.scale+Math.abs(w.lean)*.6;
+  // A faster walker sees the person ahead, not the other way round.
+  // Look for an actual sidestep from behind, then for a closing gap.
+  // Keep no extra references to either walker or the street's linked list.
+  function overtaking(t,u,bx,bz,x,z) {
+    const gap=x*bx+z*bz,side=x*bz-z*bx;
+    if (gap>.5 && gap<1.7 && Math.abs(t.walk.lean)>.12) {
+      t.behind=u.id;
+      t.approach=clock;
+    }
+    if (t.behind!==u.id || clock-t.approach>1.5 || !(gap>0 && Math.abs(side)>.58 && Math.abs(side)<1.06)) return;
+    const pace=u.vx*bx+u.vz*bz,closing=t.vx*bx+t.vz*bz-pace;
+    if (pace>.58 && closing>.4 && closing<1.6 && gap<closing*.32) return Math.sign(side);
+  }
+  // Feet can finish a sidestep in one tick. Give the head time to
+  // settle. Multiple views in a tick get the same turn.
+  function glanceTurn(t,wanted) {
+    const limit=1.7*(clock-t.turnAt);
+    t.turnAt=clock;
+    t.turn+=Math.max(-limit,Math.min(limit,wanted-t.turn));
+    return t.turn;
+  }
+  function acknowledge(a,viewer,owner,head,posture,smile) {
+    const t=history.get(a),w=a._walk;
+    if (!t || !t.pass && !w?.by) return;
+    let pass=t.pass;
+    if (!pass) {
+      if (w.by.by && w.by.by!==w || w.by.tick!==w.tick || t.nextPass>clock || !ready(a,t,viewer,owner)) return;
+      const b=walkers.get(w.by),u=b && history.get(b),q=b?._walk;
+      if (b===a || !u || u.pass || u.nextPass>clock || !ready(b,u,viewer,owner) ||
+          t.id===u.id || w.by!==q) return;
+      const x=b.x-a.x,z=b.z-a.z,d2=x*x+z*z;
+      const ax=w.intentX??w.headingX,az=w.intentZ??w.headingZ;
+      const bx=q.intentX??q.headingX,bz=q.intentZ??q.headingZ;
+      const seed=(Math.imul(a.hs0^b.hs0,2654435761)>>>0)/4294967296;
+      if (w.by.by!==w) {
+        if (!(ax*bx+az*bz>.94 && Math.abs(a.y-b.y)<.35)) return;
+        const side=overtaking(t,u,bx,bz,x,z);
+        if (!side) return;
+        t.pass=u.pass=pass={first:w,second:q,owner,start:clock,seed,side};
+      } else {
+        if (!(d2>.75 && d2<10 && Math.abs(a.y-b.y)<.65 &&
+              ax*x+az*z>.15 && bx*x+bz*z<-.15 && ax*bx+az*bz<.25)) return;
+        // A clear crossing or an oncoming walker, never just a queue.
+        const diff=effort(w)-effort(q);
+        if (!(Math.max(effort(w),effort(q))>.025)) return;
+        const first=diff>.04 || Math.abs(diff)<=.04 && t.id<u.id ? a : b;
+        const closing=(t.vx-u.vx)*x+(t.vz-u.vz)*z;
+        const duration=closing>.2 ? Math.max(.70,Math.min(1.1,d2/closing)) : 1;
+        t.pass=u.pass=pass={first:first._walk,second:first===a?q:w,owner,start:clock,seed,duration,
+          nod:Math.abs(diff)>.15 || seed<.3};
+      }
+      t.turn=u.turn=0;
+      t.turnAt=u.turnAt=clock;
+      t.behind=u.behind=null;
+      t.nextPass=u.nextPass=clock+5+seed*4;
+    }
+    if (pass.over) return;
+    const first=pass.first===w,b=walkers.get(first?pass.second:pass.first),u=history.get(b);
+    if (pass.owner!==owner || u?.pass!==pass || !ready(a,t,viewer,owner) ||
+        !ready(b,u,viewer,owner) || Math.abs(a.y-b.y)>.75) {
+      pass.over=true;
+      return;
+    }
+    const age=clock-pass.start,{duration,seed}=pass;
+    // The first walker's face can be turned away or absent from
+    // the view. Never answer before there was a glance to see.
+    if (!first && pass.seen==null) return;
+    if (pass.side) {
+      const p=pass.first,q=pass.second;
+      // Walk records still hold the positions before the step. Both
+      // people see the same gap from the new positions in this frame.
+      const x=first ? b.x-a.x : a.x-b.x,z=first ? b.z-a.z : a.z-b.z;
+      const gap=x*q.intentX+z*q.intentZ,side=x*q.intentZ-z*q.intentX;
+      if (p.tick!==q.tick || p.by && p.by!==q || q.by && q.by!==p || Math.abs(a.y-b.y)>.4 ||
+          !(p.intentX*q.intentX+p.intentZ*q.intentZ>.84 && side*pass.side>.4 && side*pass.side<1.22)) {
+        pass.over=true;
+        return;
+      }
+      // Wait until the passer comes abreast. Never answer someone who
+      // stopped behind, or look back over a shoulder to follow them.
+      if (!first && pass.reply==null) {
+        if (gap>0 || age>.61 || age-pass.seen<.1) return;
+        pass.reply=age;
+      }
+      const glance=first ? pulse(age,0,.5+.1*seed)*smooth((gap+.34)/.29) :
+        pulse(age,pass.reply,.46+.12*seed)*smooth((.05-gap)/.12);
+      // Keep an existing expression and yield to the walker's own gaze.
+      const weight=glance*smooth((.36-Math.abs(head))/.19)*smooth((.5-Math.abs(smile))/.2);
+      if (!weight && !t.turn) return;
+      if (first && weight>.03) pass.seen??=age;
+      const angle=pass.side*(first ? .18+.05*seed : -.17+.04*seed);
+      return [head+glanceTurn(t,(angle-head)*weight),posture,smile];
+    }
+    const beat=first ? 0 : Math.max(.14+seed*.13,pass.seen+.11);
+    const x=b.x-a.x,z=b.z-a.z,forward=x*Math.sin(a.yaw)+z*Math.cos(a.yaw);
+    const ahead=smooth((forward+.1)/.8);
+    const look=pulse(age,beat,duration*.87)*ahead;
+    if (!first && age<beat+.06 && effort(pass.first)>effort(w)+.12) pass.nod=true;
+    const nod=pass.nod && !first ? pulse(age,beat+.06,.52)*ahead : 0;
+    if (!(look || nod || t.turn) || Math.abs(head)>.75 || Math.abs(smile)>.55) return;
+    if (first && look>.025) pass.seen??=age;
+    const delta=Math.atan2(x,z)-a.yaw;
+    const angle=Math.max(-.76,Math.min(.76,Math.atan2(Math.sin(delta),Math.cos(delta))));
+    const yaw=head+glanceTurn(t,(angle-head)*look*(first ? .46 : .42));
+    const q=tiltPose(posture,nod*(.043+.022*seed));
+    return [yaw,q,smile+(smile<0?0:(first ? .065 : .13)*Math.max(nod,look))];
+  }
+  // A stop has its own small line, with one place per rider. A new
+  // arrival can acknowledge the neighbour who watches them settle in.
+  // Key the memory by the assigned place. Never retain a queue in a face.
+  const waits=walkers && new WeakMap();
+  function atRest(a,t,viewer,owner) {
+    return t?.epoch===epoch && t.id && t.id===a.npc?.uuid && t.id!==owner &&
+      a._rd===10 && !a._bus && a.gaitMode===0 && (a.st.x-a.x)**2+(a.st.z-a.z)**2<.04 &&
+      (a.x-viewer.x)**2+(a.z-viewer.z)**2<reach2 && Math.abs(a.y-viewer.y)<2 &&
+      Number.isFinite(a.yaw) && Math.cos(a.st.yaw-a.yaw)>.94 &&
+      !occupied(a) && !risk(a) && !exchanges.has(a) && !a.st.peer &&
+      !a.chat && !a.say && !a.shv && !a.hl && !a.task && !a.snack && !a._cp && !a.xg &&
+      !a.cmp && !a._escort && !a.hH && !a.stall && !a.strl &&
+      !(a.talkT>0 || a.nodWeight>0 || a.lauW>0);
+  }
+  function stopTurn(a,b) {
+    const angle=Math.atan2(b.x-a.x,b.z-a.z)-a.yaw;
+    return Math.atan2(Math.sin(angle),Math.cos(angle));
+  }
+  function atShelter(a,viewer,owner,head,posture,smile) {
+    const place=a.st,line=place?.qk?.line,t=history.get(a);
+    if (!line) return;
+    if (place.qk.serving || !t || t.epoch!==epoch || !t.id || t.id!==a.npc?.uuid || t.id===owner ||
+        !((a.x-viewer.x)**2+(a.z-viewer.z)**2<reach2) || Math.abs(a.y-viewer.y)>2) {
+      waits.delete(place);
+      return;
+    }
+    let s=waits.get(place);
+    if (!s || s.id!==t.id || s.owner!==owner || clock-s.at>.45) {
+      s={id:t.id,owner,met:-Infinity};
+      waits.set(place,s);
+    }
+    s.at=clock;
+    if (!s.still) {
+      const dx=place.x-a.x,dz=place.z-a.z,d2=dx*dx+dz*dz;
+      if (a.gaitMode===1 && d2<4 && d2>.04 && dx*t.vx+dz*t.vz>.12) s.walk=clock;
+      if (a.gaitMode!==0 || !(d2<.04)) return;
+      s.still=clock;
+    }
+    let pair=s.pair;
+    if (!pair) {
+      // Read the queue once on arrival. No polling or repeat greetings
+      // from people who have been standing here all along. Allow the
+      // four-second watch check on arrival to finish first.
+      if (!(s.still-s.walk<.8) || clock-s.still<.25 || clock-s.still>5.6 ||
+          !atRest(a,t,viewer,owner) || Math.abs(head)>.8) return;
+      s.walk=undefined;
+      const index=line.indexOf(a);
+      if (index<0) return;
+      let best=2.2*2.2,j=-1;
+      for (let i=0;i<line.length;i++) {
+        const b=line[i];
+        if (b._rd===11) return;
+        if (b===a || b.st?.qk!==place.qk || Math.abs(b.y-a.y)>.35) continue;
+        const r=waits.get(b.st),d=(b.x-a.x)**2+(b.z-a.z)**2;
+        if (!r || !(d>.55*.55 && d<best && clock-r.still>.6 && clock-r.at<.25 &&
+            clock-r.met>5 && r.owner===owner && r.id===b.npc?.uuid && r.id!==t.id &&
+            atRest(b,history.get(b),viewer,owner) && Math.abs(stopTurn(b,a))<2.12 && Math.abs(stopTurn(a,b))<2.25)) continue;
+        best=d;j=i;
+      }
+      if (j<0) return;
+      const b=line[j],r=waits.get(b.st);
+      r.walk=undefined;
+      s.met=r.met=clock;
+      const seed=((a.hs0^b.hs0)>>>0)%17/17;
+      pair=s.pair=r.pair={start:clock,lead:r.id,first:j,second:index,seed};
+    }
+    const first=pair.lead===t.id,b=line[first?pair.second:pair.first];
+    const r=b && waits.get(b.st),age=clock-pair.start;
+    if (age>1.28 || pair.over) { s.pair=null; return; }
+    if (line[first?pair.first:pair.second]!==a || b?.st?.qk!==place.qk || r?.pair!==pair ||
+        r.id!==b.npc?.uuid || Math.abs(b.y-a.y)>.35 || !atRest(a,t,viewer,owner) ||
+        !atRest(b,history.get(b),viewer,owner) || Math.abs(head)>.84 || Math.abs(smile)>.6) {
+      pair.over=true;
+      return;
+    }
+    if (!first && pair.seen==null) return;
+    const start=first ? 0 : Math.max(pair.seen+.1,.26+pair.seed*.12);
+    const weight=pulse(age,start,first ? .82 : .78);
+    if (!weight) return;
+    const angle=stopTurn(a,b);
+    const target=Math.max(-.87,Math.min(.87,angle));
+    const yaw=Math.max(-.38,Math.min(.38,target-head))*weight;
+    if (first && Math.abs(yaw)>.022) pair.seen??=age;
+    const nod=first ? 0 : pulse(age,start+.1,.5)*(.025+.018*pair.seed);
+    const pose=tiltPose(posture,nod);
+    return [head+yaw,pose,smile+(smile<0 ? 0 : weight*(first ? .04 : .08))];
+  }
+  // Only the current frame holds actor references. Match the waiter's
+  // actual detour to the passenger using the same opening, without a
+  // second walk over the crowd. One acknowledgement per stop and bus.
+  const stepping=walkers && new Map(),aside=walkers && new Map();
+  const thanks=walkers && new WeakMap();
+  function atOpening(a,leaving) {
+    const place=a.st,gate=leaving?a._rb?.exit:place?.avoid;
+    if (!gate || !a.npc?.uuid || !Number.isFinite(a.y) || !Number.isFinite(a.yaw) ||
+        occupied(a) || risk(a)) return;
+    const pair=thanks.get(gate);
+    if (pair && (clock-pair.start>1.12 || pair.done ||
+        a.npc.uuid!==(leaving?pair.lead:pair.reply))) return;
+    if (leaving) {
+      if (a.buskLift || a.pts!==a._rb.exitPath || a.vi!==1 && !(a.vi===2 && pair)) return;
+    } else if (!place.side || !place.qk?.serving || a.gaitMode!==0 ||
+        !((place.x-place.qx)**2+(place.z-place.qz)**2>.2**2) ||
+        !((place.x-a.x)**2+(place.z-a.z)**2<.04)) return;
+    if (pair) {
+      const turn=leaving?'off':'wait';
+      if (epoch-pair[turn]>1) { pair.done=true; return; }
+      pair[turn]=epoch;
+    }
+    const group=leaving?stepping:aside,other=group.get(gate);
+    if (other) {
+      const d=(a.x-gate.x)**2+(a.z-gate.z)**2,old=(other.x-gate.x)**2+(other.z-gate.z)**2;
+      if (d>old || d===old && a.npc.uuid>=other.npc.uuid) return;
+    }
+    group.set(gate,a);
+  }
+  function atDoor(a,viewer,owner,head,posture,smile) {
+    const lead=a._rd===2,gate=lead?a._rb?.exit:a.st?.avoid;
+    if (!gate) return;
+    const rider=stepping.get(gate),neighbour=aside.get(gate);
+    if (!rider || !neighbour || a!==(lead?rider:neighbour)) return;
+    let pair=thanks.get(gate);
+    const t=history.get(rider),u=history.get(neighbour);
+    const gap=(rider.x-neighbour.x)**2+(rider.z-neighbour.z)**2;
+    if (neighbour.st?.avoid!==gate || !neighbour.st.qk?.serving ||
+        !atRest(neighbour,u,viewer,owner) || !t?.id || t.id!==rider.npc?.uuid || t.id===owner || t.id===u.id ||
+        t.epoch!==epoch || rider.buskLift || rider._rd!==2 || rider._rb?.exit!==gate || rider.pts!==rider._rb.exitPath ||
+        occupied(rider) || risk(rider) || rider.st || rider.talkT>0 || rider.chat || rider.say ||
+        rider.shv || rider._cp || rider.xg || rider.nodWeight>0 || rider.task ||
+        rider.hl || rider.hH || rider._escort || rider.snack || exchanges.has(rider) ||
+        Math.abs(rider.y-neighbour.y)>.45 || gap<.45**2 || gap>2.6**2 ||
+        !((rider.x-viewer.x)**2+(rider.z-viewer.z)**2<reach2) ||
+        Math.abs(head)>.76 || Math.abs(smile)>.55) {
+      if (pair) pair.done=true;
+      return;
+    }
+    if (!pair) {
+      // Let them step down first. Keep looking ahead if either person
+      // would have to turn around to see the other.
+      if (gap>2.1**2 || Math.abs(stopTurn(rider,neighbour))>1.48 ||
+          Math.abs(stopTurn(neighbour,rider))>1.65) return;
+      const seed=((rider.hs0^neighbour.hs0)>>>0)%19/19;
+      pair={lead:t.id,reply:u.id,owner,start:clock,at:clock,off:epoch,wait:epoch,seed};
+      thanks.set(gate,pair);
+    }
+    if (pair.done || pair.owner!==owner || clock-pair.at>.24 || pair.lead!==t.id || pair.reply!==u.id) {
+      pair.done=true;
+      return;
+    }
+    pair.at=clock;
+    if (!lead && pair.seen==null) return;
+    const age=clock-pair.start;
+    const start=lead?0:Math.max(.28+.08*pair.seed,pair.seen+.11);
+    const turn=stopTurn(a,lead?neighbour:rider);
+    const weight=pulse(age,start,lead ? .68 : .63)*smooth((2.3-Math.abs(turn))/.72);
+    if (!weight) return;
+    if (lead && weight>.1) pair.seen??=age;
+    const yaw=head+Math.max(-.31,Math.min(.31,turn-head))*weight;
+    const tilt=tiltPose(posture,weight*(lead ? .038 : .024));
+    return [yaw,tilt,smile+(smile<0?0:weight*(lead ? .055 : .08))];
   }
   function risk(actor,holdingHands=false) {
     const t=history.get(actor);
@@ -358,9 +668,17 @@ export function installDetail({budget,origin}) {
     const id=actor.npc?.uuid,row=minds.get(id);
     const alert=risk(actor);
     if (budget.level>=2 && viewer && Number.isFinite(time) && !alert) {
-      const answer=exchange(actor,time,head,posture,smile,viewer,owner);
+      const answer=exchange(actor,time,head,posture,smile,viewer,owner) ||
+        (actor._rd===2 || actor._rd===10) && atDoor(actor,viewer,owner,head,posture,smile) ||
+        (actor._rd===10 ? atShelter(actor,viewer,owner,head,posture,smile) :
+          acknowledge(actor,viewer,owner,head,posture,smile));
       if (answer) { gestures.delete(actor); return answer; }
-    } else exchanges.delete(actor);
+    } else {
+      exchanges.delete(actor);
+      if (actor._rd===10) waits?.delete(actor.st);
+      const pass=history.get(actor)?.pass;
+      if (pass) pass.over=true;
+    }
     if (!Number.isFinite(time) || actor.ab || actor.kdT>0 || actor.sit ||
         actor.wv>0 || actor.say || actor.chat || actor.nodWeight>0 || actor.gaitMode<0 ||
         Math.abs(smile)>=.65 || Math.abs(head)>.32) {
@@ -423,5 +741,6 @@ export async function attachDetail(page,url,budget) {
   if (!/^http:\/\/127\.0\.0\.1:\d+\/$/.test(url)) throw Error('Expected loopback');
   const origin=new URL(url).origin;
   await page.addInitScript(installDetail,{origin,budget});
-  if (budget.level>=2) await page.addInitScript(installConversations,{origin,budget,cues});
+  if (budget.level>=2) await page.addInitScript(installConversations,{origin,budget,cues,
+    styles:{call:STY.call,screen:STY.screen}});
 }

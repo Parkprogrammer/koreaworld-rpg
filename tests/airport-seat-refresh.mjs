@@ -1,6 +1,7 @@
 // Run with --base HEAD to compare a working tree against a committed seat plan.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import {aircrew,attitude,flightPose} from '../public/online/aircrew.js';
 import {seatPlan} from '../public/airports/seats.js';
 import {seats} from '../public/airports/cabin.js';
 
@@ -23,6 +24,46 @@ const st={airCrew:crew};
 const plan=seatPlan(st,room,run,time);
 for(let i=0;i<100;i++)plan.refresh();
 for(const p of peers)assert.equal(plan.peer(p),seats[p.tx-1]);
+
+// The online renderer reads positions every frame, between room updates.
+{
+  const docked=seatPlan(st,room,run,time);
+  let positions=0;
+  const stand=x=>({
+    position(seat){positions++;return {x:x+seat.x,y:3.45,z:-seat.z,yaw:0};},
+    dispose(){}
+  });
+  docked.dock(stand(15));
+  const [first,second]=peers;
+  snapshot=[first,second];
+  docked.refresh();
+  const one=docked.peer(first),two=docked.peer(second);
+  for(let frame=0;frame<60;frame++){
+    if(frame%6===0)docked.refresh();
+    assert.equal(docked.peer(first),one);
+    assert.equal(docked.peer(second),two);
+  }
+  assert.equal(positions,2);
+  assert.equal(one.world.x,15+seats[0].x);
+  assert.equal(two.world.x,15+seats[1].x);
+  const winner={id:'new',tx:first.tx,stamp:1};
+  snapshot=[first,winner];
+  docked.refresh();
+  assert.equal(docked.peer(first),undefined);
+  assert.equal(docked.peer(winner),one);
+  assert.equal(docked.peer(second),undefined);
+  snapshot=[winner,second];
+  docked.refresh();
+  assert.notEqual(docked.peer(second),two,'the vacated seat was released');
+  docked.dock(stand(30));
+  assert.equal(docked.peer(winner).world.x,30+seats[0].x);
+  docked.depart();
+  assert.equal(docked.peer(winner),seats[0],'in flight, use model space');
+  docked.dock(stand(45));
+  assert.equal(docked.peer(winner).world.x,45+seats[0].x);
+  docked.close();
+  assert.equal(docked.peer(winner),undefined);
+}
 
 // A rider replacing the previous winner is allowed a later timestamp.
 const replacement={id:'a',tx:1,stamp:8};
@@ -54,7 +95,35 @@ st.airCrew=null;
 plan.refresh();
 for(const seat of seats)assert.equal(plan.busy(seat),false);
 plan.close();
-console.log('[PASS] Flight snapshots release departed peers and arbitrate only current bids');
+
+// A pilot on autopilot and a passenger can choose the same seat between
+// snapshots. Both clients must agree on the winner before the next bid.
+for(const lag of [-40,0,40]){
+  const captain={id:'b',has:true,flight:room}, rider={id:'a',has:true,room};
+  const driver={airCrew:aircrew(()=>true,[rider],captain.id)};
+  let ms=93000;
+  const clock={now:()=>ms};
+  const pilot=seatPlan(driver,room,run,clock);
+  driver.airPilot={seats:pilot};
+  const passenger=seatPlan({airCrew:aircrew(()=>true,[captain],rider.id)},room,run,clock);
+  const window=seats.find(s=>s.label==='18A');
+  for(const who of lag<0?[pilot,passenger]:[passenger,pilot]){
+    assert.ok(who.choose(window));
+    ms+=Math.abs(lag);
+  }
+  for(let i=0;i<6;i++){
+    ms+=100;
+    captain.attitude=attitude(flightPose({},0,pilot.net.x));
+    rider.tx=passenger.net.x;
+    rider.tz=passenger.net.z;
+    pilot.refresh();
+    passenger.refresh();
+    assert.equal(pilot.mine.label,'18A');
+    assert.equal(passenger.mine.label,'18F');
+  }
+}
+
+console.log('[PASS] Flight snapshots release departed peers and resolve pilot and passenger bids');
 
 const arg=process.argv.indexOf('--base');
 if(arg!==-1){

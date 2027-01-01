@@ -98,6 +98,22 @@ button('배편으로 돌아가기')();
 assert.ok(has('오늘 안에 돌아오는 배가 없을 수 있어요.'));
 unmodified();
 
+// The nearest pier by straight line at Jongdal is on Udo, across the water.
+// Use the same shore for a new departure, the return planner and navigation.
+pos = { lat: 37.5665 - 451472 / 110950, lon: 126.978 - 5893 / 88237.38064104556 };
+time = 360;
+show();
+const departure = () => root.all().find(c => c.attrs['aria-label'] === '출발 선착장')
+  .children.find(c => c.selected).textContent;
+assert.equal(departure(), piers.seong.name);
+assert.ok(!has('승선 후 빠른 이동'));
+button('육지로 가는 길')();
+assert.ok(has('제주 성산항 → 제주항 → 완도항'));
+assert.ok(!has('우도 하우목동항'));
+button('출발지 길 안내')();
+assert.deepEqual(nav.pop().slice(0, 2), [piers.seong.hall.lat, piers.seong.hall.lon]);
+unmodified();
+
 // In the island interior the panel offers walking navigation rather
 // than granting a boarding or a stamp.
 time = 360;
@@ -149,11 +165,19 @@ assert.ok(has('저장된 여정이 있어요.'));
 assert.ok(!has('귀항 경로 저장'));
 button('배편으로 돌아가기')();
 for (const to of ['seong', 'jeju', 'wando']) {
-  await button(to === 'jeju' ? '섬 안 빠른 이동' : '승선 후 빠른 이동')();
+  const land = to === 'jeju';
+  assert.ok(has(land ? '이동 후 섬과 항구를 다시 열어 도착을 확인하세요.' : '이동 후 섬과 항구를 다시 열어 하선하세요.'));
+  await button(land ? '섬 안 빠른 이동' : '승선 후 빠른 이동')();
   assert.equal(book().current().trip.to, to);
   show();
   assert.ok(!has('육지로 가는 길'));
-  button('하선하고 방문 기록')();
+  assert.equal(has('승선 취소'), !land);
+  assert.equal(has('하선하고 방문 기록'), !land);
+  button('섬 도감')();
+  assert.equal(has('먼저 현재 여정에서 하선하세요.'), !land);
+  assert.equal(has('도착 선착장 반경 180m 안에서 방문을 확인하세요.'), land);
+  button('배편으로 돌아가기')();
+  button(land ? '현재 선착장 방문 확인' : '하선하고 방문 기록')();
   assert.deepEqual(arrivals.at(-1), ['islands', to]);
 }
 assert.equal(book().current().plan, null);
@@ -465,6 +489,38 @@ for (const [from, to, via, departure] of [
   assert.equal(book().current().parcel, null);
 }
 
+// Reopen the saved journey after landing at Deokjeok. A return to
+// Deokjeok is still possible, but it misses the boat
+// to the starting pier at Daebu unless the visit is shortened.
+actor = 'day-return-transfer';
+pos = piers.daebu;
+time = 390;
+show({ from: 'daebu', to: 'incheon' });
+button('이 여정 저장')();
+await cross('deok');
+time = 515;
+show();
+const atTransfer = book().current();
+assert.ok(has('오늘 복귀할 수 있는 마지막 출발 11:30 → ' + piers.daebu.name));
+assert.ok(!has('오늘 돌아오는 마지막 배 추정'));
+button('당일치기 계산')();
+assert.ok(has('다음 날 이후 도착'));
+assert.ok(has('오늘 복귀할 수 있는 마지막 출발 11:30'));
+assert.ok(has('부족한 시간 15 분'));
+assert.ok(has([piers.incheon.name, piers.deok.name, piers.daebu.name].join(' → ')));
+const shorter = root.all().find(c => c.attrs['aria-label'] === '머무는 시간');
+shorter.value = '30';
+shorter.onchange();
+assert.ok(has('오늘 안에 복귀 가능'));
+assert.ok(!has('부족한 시간'));
+assert.deepEqual(book().current(), atTransfer);
+button('배편으로 돌아가기')();
+time = 556;
+button('위치와 시간 새로고침')();
+assert.ok(has('도착 후 오늘 안에 출발지로 돌아갈 연결편이 없어요.'));
+assert.ok(!has('오늘 돌아오는 마지막 배 추정'));
+assert.deepEqual(book().current(), atTransfer);
+
 // Board each new western crossing from the island and the road side.
 // No physical gate has to be loaded for the phone itinerary to work.
 for (const [a, b] of [
@@ -501,6 +557,72 @@ await button('승선 후 빠른 이동 → 제주항')();
 show();
 button('하선하고 방문 기록')();
 assert.deepEqual(book().current().plan, { ...onward, index: 1 });
+
+// A failed save replaces the panel with a way out, not permission to
+// cancel the delivery if the storage quota recovers during the crossing.
+const beforeRescue = book().current();
+assert.ok(beforeRescue.parcel?.crossed);
+localStorage.setItem = () => { throw new Error('full'); };
+try { button('짐 전달하기')(); }
+finally { localStorage.setItem = write; }
+assert.ok(has('섬 기록을 열거나 저장할 수 없어요.'));
+const fallback = button('육지로 긴급 복귀');
+await fallback();
+assert.deepEqual(pos, { lat: piers.mokpo.lat, lon: piers.mokpo.lon });
+assert.deepEqual(book().current(), beforeRescue);
+
+// A different panel can change the contract between opening the warning
+// and confirming it. Stay ashore until the player sees the current state.
+pos = piers.jeju;
+button('다시 읽기')();
+await fallback();
+assert.equal(pos, piers.jeju, 'the old storage fallback expired after retry');
+button('육지로 긴급 복귀')();
+const confirmReturn = button('복귀 확정');
+book().apply({ type: 'returnParcel', revision: beforeRescue.revision },
+  { at: ctx.now().getTime(), position: pos, mode: 'foot' });
+const revised = book().current();
+assert.equal(revised.parcel, null);
+await confirmReturn();
+assert.equal(pos, piers.jeju);
+assert.deepEqual(book().current(), revised);
+assert.ok(notices.at(-1).startsWith('배편 기록이 바뀌어'));
+await confirmReturn();
+assert.equal(pos, piers.jeju, 'the previous confirmation cannot approve a new contract');
+button('육지로 긴급 복귀')();
+await button('복귀 확정')();
+assert.equal(book().current().plan, null);
+assert.equal(book().current().home, 'wando');
+assert.deepEqual(book().current().visits, revised.visits);
+
+// A mainland shortcut cannot follow the mutable origin into an island.
+// A queued event from a retired selector must not change the current trip.
+actor = 'retired-port-controls';
+pos = piers.tong;
+show({ from: 'wando', to: 'jeju' });
+const quick = button('출발 항구로 빠른 이동');
+const guide = button('출발지 길 안내');
+const portChoice = () => root.all().find(c => c.attrs['aria-label'] === '출발 선착장');
+const previous = portChoice();
+previous.value = 'udo';
+previous.onchange();
+assert.ok(!has('출발 항구로 빠른 이동'));
+const navBefore = nav.length;
+await quick();
+assert.equal(pos, piers.tong);
+guide();
+assert.equal(nav.length, navBefore);
+assert.equal(book().current().plan, null);
+const current = portChoice();
+previous.value = 'wando';
+previous.onchange();
+assert.equal(portChoice(), current);
+assert.ok(!has('출발 항구로 빠른 이동'));
+current.value = 'wando';
+current.onchange();
+await button('출발 항구로 빠른 이동')();
+assert.deepEqual(pos, { lat: piers.wando.lat, lon: piers.wando.lon });
+assert.equal(book().current().plan.stops[0], 'wando');
 
 dispose();
 assert.deepEqual(root.children, []);
