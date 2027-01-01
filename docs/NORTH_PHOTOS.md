@@ -796,6 +796,18 @@ The Wonsan photograph shows a blue arch on an open steel frame, a diamond frieze
 
 The OpenStreetMap plots and approach lanes above anchor the models. The Wonsan photograph does not identify which plot it shows. The Sariwon store keeps its two mapped floors. A low office replaces one estimated residential height on the northeastern Wonsan plot. Four Sentinel-2 L2A views of each area from the [Earth Search catalogue](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a) were used to compare the roadside clearings. They include Wonsan tile 52SCJ on 7 November 2024 and Sariwon tile 51SYC on 16 October 2024. At 10 m they cannot resolve the pumps. The architecture, dimensions, grading and individual fittings are estimates. Contains modified Copernicus Sentinel data from 2024 to 2026.
 
+<a id="hamhung-broth"></a>
+
+### 함흥 생선국집과 배추 수레 / Hamhung fish soup shop and cabbage cart
+
+[에드 존스가 함흥에서 찍은 사진](https://www.ibtimes.co.uk/bleak-photos-daily-life-poverty-stricken-rural-villages-north-korea-1649778)에서 [수레 옆면](https://d.ibtimes.co.uk/en/full/1651374/rural-north-korea.jpg)의 두 갈래 손잡이, 겹쳐 보이는 가는 바퀴, 배추 밑동과 끈, 짙은 외투와 무늬 목도리를 살폈다. 뒤쪽 건물에는 ‘생선국집’ 글자와 녹색 타일, 철창과 붉은 베란다가 보인다. 간판 왼쪽 글씨는 확실히 읽지 못해 넣지 않았다. [큰길 전경](https://theramblingwombat.com/2020/08/22/hamhung-overview-part-b-sightseeing-incl-shots-from-the-window-of-a-bus/)과 [보도를 달리는 자전거](https://www.flickr.com/photos/kernbeisser/2494123272)에서 가로수 밑동의 흰 칠과 녹지 양쪽의 포장 차이를 참고했다.
+
+사진 설명에는 함흥시까지 나온다. 가게 주소는 확인할 수 없었다. [살림집 윤곽](https://www.openstreetmap.org/way/247891470)과 [보행로](https://www.openstreetmap.org/way/525599784), [두 차도 중 한쪽](https://www.openstreetmap.org/way/203414640)의 방향을 게임 안에서 대조했다. 코페르니쿠스 센티널 2호 52TCK 지표 반사도 영상 네 장에서 대로와 긴 건물 줄을 확인했다. 한 화소가 10 m라 가게 위치나 작은 창은 구분할 수 없다. 각 층의 구성과 색, 출입문 각도, 배추 수량과 묶는 법, 동선과 계절별 옷차림은 추정했다. 기하와 문양은 새로 만들었다.
+
+An Ed Jones photograph from Hamhung shows pale cut stalks, narrow spoked wheels, a forked drawbar and a patterned scarf. The shop behind the cart has green tiles, wirework and the words 생선국집 (fish soup shop). The small text to the left is unclear and was left out. Two other street views above show the planted verge, paving and whitewashed trunks.
+
+The caption identifies the city. The address is unknown. We chose a mapped block and a footpath parallel to the divided street, southwest of the station. Four Copernicus Sentinel-2 L2A views of tile 52TCK (13 October 2024, 26 May 2025, 28 September and 8 October 2026) help distinguish rows of roofs and roads at 10 m per pixel. Shop details are too small to resolve. The flats, colours, doors, number and arrangement of cabbages, daily route and seasonal clothing are estimates. The model, letters and patterns are original.
+
 <a id="hamhung-quarter"></a>
 ### 함흥의 살림집 세 곳 / Three Hamhung street scenes
 
