@@ -276,6 +276,41 @@ for (const name of ['bus-stops','speed-signs']) {
   levels.dispose(); assert.equal(source.parent,null); scene.remove(mesh);
 }
 
+// An earlier stop can retire while a newer one still needs the scene.
+// Check that the last departure leaves the original callback in place.
+{
+  const world = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), base = [], material = new THREE.MeshBasicMaterial();
+  const before = world.onBeforeRender = function (...args) { base.push([this, ...args]); };
+  function add(name) {
+    const mesh = new THREE.InstancedMesh(box(2), material, 1);
+    mesh.name = name;
+    mesh.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, 0, -12));
+    world.add(mesh);
+    const levels = attachLevels({ THREE, scene: world, mesh, split: true, far: box(1) });
+    return () => { levels.dispose(); world.remove(mesh); };
+  }
+  const leaveA = add('bus-stops'), leaveB = add('speed-signs');
+  await wait();
+  leaveA();
+  world.onBeforeRender(null, world, camera, 7);
+  assert.equal(base.length, 1);
+  assert.ok(base[0][0] === world && base[0][2] === world && base[0][3] === camera && base[0][4] === 7);
+  assert.ok(world.children.some(m => m.name.startsWith('speed-signs-') && m.count));
+  leaveB();
+  assert.equal(world.children.length, 0);
+  assert.equal(world.onBeforeRender, before, 'no disposed stop remains in the next frame');
+  const leaveC = add('street');
+  await wait();
+  const first = world.onBeforeRender, other = world.onBeforeRender = function () { first.apply(this, arguments); };
+  const leaveD = add('shelter');
+  await wait();
+  leaveC(); leaveD();
+  assert.equal(world.onBeforeRender, other);
+  other.call(world, null, world, camera);
+  assert.equal(base.length, 2, 'a later hook still reaches the original once');
+  assert.equal(world.children.length, 0);
+}
+
 // Morphing meshes are split over three instanced meshes that keep each instance's weight.
 {
   const m = make(), mesh = new THREE.InstancedMesh(box(2), m.material, 8);

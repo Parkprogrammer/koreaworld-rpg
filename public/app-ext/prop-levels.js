@@ -502,10 +502,29 @@ function warm(group, page, go) {
   return true;
 }
 
+// Split props can leave in any order. Chaining one scene callback per
+// mesh kept every earlier mesh alive behind the last one, even after
+// disposal. Keep consecutive registrations together without moving
+// anyone across another system's onBeforeRender hook.
+const splitPasses = new WeakMap();
+function splitPass(scene) {
+  const before = scene.onBeforeRender;
+  let pass = splitPasses.get(before);
+  if (pass?.scene === scene) return pass;
+  const rows = new Set();
+  function draw(renderer, world, camera) {
+    before.apply(this, arguments);
+    for (const row of rows) row(renderer, camera);
+  }
+  pass = { scene, before, draw, rows };
+  scene.onBeforeRender = draw;
+  splitPasses.set(draw, pass);
+  return pass;
+}
 function splitLevels({ THREE: given, scene, mesh, hi, far, get }) {
   let dispose = null, gone = false;
   Promise.resolve(given || three).then(THREE => { if (!gone) dispose = splitMesh({ THREE, scene, mesh, hi, far, get }); });
-  return { dispose() { gone = true; dispose?.(); } };
+  return { dispose() { gone = true; dispose?.(); dispose = null; } };
 }
 const MANY = 12; // fewer are not worth the test
 function splitMesh({ THREE, scene, mesh, hi, far, get }) {
@@ -626,15 +645,15 @@ function splitMesh({ THREE, scene, mesh, hi, far, get }) {
   };
   if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
   get(far).catch(() => null).then(g => { tier(STD, mesh.geometry); tier(FAR, g); });
-  const before = scene.onBeforeRender;
-  const hook = scene.onBeforeRender = function (r, world, camera, ...a) {
-    before.call(this, r, world, camera, ...a);
+  const pass = splitPass(scene);
+  function look(r, camera) {
     if (gone || !tiers[STD]) return;
     choose(camera);
     const on = r?.isWebGLRenderer && camera === globalThis.__game?.camera && mesh.parent && mesh.visible && mesh.count >= MANY && culls();
     for (const m of tiers) if (m) m.cropped = on;
     if (on) crop(camera);
-  };
+  }
+  pass.rows.add(look);
   function choose(camera) {
     for (const m of tiers) if (m) m.visible = !!mesh.parent && mesh.visible && m.count > 0;
     // Reflection captures (skyline-light.js) see the main view's levels. Binning
@@ -667,7 +686,8 @@ function splitMesh({ THREE, scene, mesh, hi, far, get }) {
   }
   return () => {
     gone = true; mesh.layers.mask = mask;
-    if (scene.onBeforeRender === hook) scene.onBeforeRender = before;
+    pass.rows.delete(look);
+    if (!pass.rows.size && scene.onBeforeRender === pass.draw) scene.onBeforeRender = pass.before;
     if (shade) { shade.removeFromParent(); shade.dispose(); }
     for (const m of tiers) if (m) { m.removeFromParent(); m.dispose(); }
   };
