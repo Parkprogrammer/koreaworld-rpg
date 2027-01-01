@@ -1000,6 +1000,7 @@ const owners = [
   [/^src\/(?:signs|sign-glyphs|sign-view)\.js$/, ['sign-letters', 'sign-parts']],
   [/^src\/landmarks\/(?:index|skyline)\.js$/, ['landmark-far-sleep']],
   [/^src\/landmarks\/(?:index|skyline|glass-paint)\.js$/, ['landmark-far-residency', 'landmark-skyline']],
+  [/^public\/lib\/corner-rows\.js$/, ['landmark-far-residency']],
   [/^src\/surface-highlights\.js$/, ['landmark-skyline']],
   [/^src\/(?:landmarks\/index|surface-highlights)\.js$/, ['dmc-mbc']],
   [/^public\/traffic-ext\/(?:nightlife|regional|school-runs)\.js$/, ['traffic-calendar']],

@@ -2,6 +2,7 @@ import * as THREE from '../three-ns.js';
 import { runAll, work } from '../frame-work.js';
 import { tex } from '../shell-pool.js';
 import { giveUp, spent } from '../spent.js';
+import { boundsOf } from '../../public/lib/corner-rows.js';
 
 // The shader and the roof lights address a building by its permanent catalog
 // index. Only the vertex ranges move when the player changes neighbourhoods.
@@ -70,6 +71,13 @@ export function* skylineBatch(fars, material, focus, builder) {
           if (focus) spent(src);
         }
         geometry.setAttribute(key, new THREE.BufferAttribute(array, size));
+      }
+      // Three also sorts uncullable meshes by their sphere. Reading the
+      // positions after upload gives up their private ownership. Compute
+      // the same sphere in slices while the page is still being prepared.
+      if (focus && vertices) {
+        const box = yield* boundsOf(geometry.attributes.position.array, vertices, 3);
+        geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(...box.center), box.radius);
       }
       page.rows = rows;
       page.geometry = giveUp(geometry);

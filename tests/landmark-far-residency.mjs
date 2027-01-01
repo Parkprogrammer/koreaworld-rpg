@@ -41,6 +41,16 @@ try {
   assert.ok(original.attributes.position.array.byteLength);
   live = make(songdo);
   const batch = live.root.getObjectByName('lm-far-batch');
+  function checkBounds() {
+    // Three sorts even a mesh with frustum culling disabled. If the sphere
+    // is missing after upload, the first draw borrows the position array.
+    const g = batch.geometry;
+    assert.ok(g.boundingSphere, 'prepare the sort centre before the card receives the positions');
+    const ref = new BufferGeometry().setAttribute('position', g.attributes.position);
+    ref.computeBoundingSphere();
+    assert.deepEqual(g.boundingSphere, ref.boundingSphere);
+  }
+  checkBounds();
   const full = bytes(catalog.root.getObjectByName('lm-far-batch'));
   const trim = live.root.getObjectByName('lm-roof-lights');
   assert.equal(trim.material.uniforms.anchors.value, batch._matricesTexture);
@@ -104,6 +114,7 @@ try {
   await live.prepareFar(3400, 0);
   check({ x: 3500, z: 0 });
   assert.notEqual(batch.geometry, center);
+  checkBounds();
   const metro = batch.geometry;
   check(catalog.get('lotte-tower'));
   assert.equal(batch.geometry, metro, 'reuse the city batch through Jamsil');

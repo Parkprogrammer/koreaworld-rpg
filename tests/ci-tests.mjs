@@ -425,6 +425,7 @@ for (const module of ['index', 'skyline', 'glass-paint']) {
   if (module !== 'glass-paint') assert.ok(checks.includes('landmark-far-sleep.mjs'));
   if (module === 'index') assert.ok(checks.includes('dmc-mbc.mjs'));
 }
+assert.ok(names(['public/lib/corner-rows.js']).includes('landmark-far-residency.mjs'));
 const highlights = names(['src/surface-highlights.js']);
 assert.ok(highlights.includes('landmark-skyline.mjs') && highlights.includes('evening-walls.mjs'));
 assert.ok(highlights.includes('dmc-mbc.mjs'));

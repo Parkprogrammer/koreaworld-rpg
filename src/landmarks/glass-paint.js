@@ -1,3 +1,5 @@
+import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from '../three-ns.js';
+
 // The four atlas rows run from the roof down. CanvasTexture flips Y, so
 // a one-storey wall at V = 0..0.25 samples the last row. Keep five lights.
 const lights = ['...W', 'C...', '..WW', '.W..'];
@@ -30,6 +32,17 @@ export function markSkylineGlass({ uv, nor, count }, start, finish, base, height
       uv[k + 1] = tag < 0 ? uv[k + 1] + base : height - uv[k + 1];
     }
   }
+}
+
+export function createGlassFacadeTextures() {
+  const tiles = paintGlass().map(canvas => {
+    const tex = new CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = RepeatWrapping;
+    tex.colorSpace = SRGBColorSpace;
+    return tex;
+  });
+  tiles[0].anisotropy = 4;
+  return tiles;
 }
 
 export function paintGlass() {

@@ -6,7 +6,7 @@ import {addBridgePlatforms, authoredFootprints, localPolyFootprint, schedulePala
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
 import { wetFrontage, streetIrradiance, eveningWall, prepareLandmarkMaterial, measurePanes, roofLights, skylineMaterial, landmarkMaterials } from '../surface-highlights.js';
-import { WATER_UV, paintGlass, clearGlassCaps, markSkylineGlass } from './glass-paint.js';
+import { WATER_UV, createGlassFacadeTextures, clearGlassCaps, markSkylineGlass } from './glass-paint.js';
 import { warmObj, registerCutaway } from '../zero-hitch.js';
 import { approachHeight, hasFixedGround } from './ground-reference.js';
 import { glowName, prepareGlow, skylineGain } from './glow.js';
@@ -56,17 +56,6 @@ export const GOCHEOK_DOME_OUTLINE = GOCHEOK_DOME_FOOTPRINT.map(([lat, lon]) => [
 
 // ── 공유 커튼월 PBR 텍스처 + 야간 오피스 발광 아틀라스 (단 2 텍스처) ──────────
 export { WATER_UV };
-
-function createGlassFacadeTextures() {
-  const tiles = paintGlass().map(canvas => {
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  });
-  tiles[0].anisotropy = 4;
-  return tiles;
-}
 
 // ── 단일 BufferGeometry 버킷 빌더 (선형 RGB 정점색 + 복합 조형 프리미티브) ──────
 const _tmpCol = new THREE.Color();
