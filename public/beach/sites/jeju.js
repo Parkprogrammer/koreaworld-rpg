@@ -20,7 +20,8 @@ const mapped = (id, name, sea, sand = 'pale', bed = .012, people = .55) => {
   const coast = mappedShore(id, sea), n = coast.length;
   return {
     id, name, at: coast.at, line: coast.line, r: Math.max(700, n / 2 + 160),
-    sand, bed, people, open: ['06-24', '09-06'], hours: [10, 19],
+    // Keep the two shared meshes within two draws, including shadow passes.
+    castShadow: false, sand, bed, people, open: ['06-24', '09-06'], hours: [10, 19],
     rows: [{ a: n * .24, b: n * .66, back: 12, ranks: 1,
       gap: 6.5, kind: 'mat', colors: SUN }],
     swim: [{ a: n * .20, b: n * .78, out: 58 }],

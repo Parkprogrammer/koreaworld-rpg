@@ -56,6 +56,7 @@ for (const site of SITES.slice(4)) {
   assert.ok(guards.length && guards.every(g => onSand(site.id, g.x, g.z)),
     site.id + ' lookout stands on sand');
   assert.ok(floats(site, line).length > 30, site.id + ' bathing rope');
+  assert.equal(site.castShadow, false, site.id + ' limits furniture to one colour pass');
   assert.ok(!site.extra, site.id + ' adds no unverified local asset');
   mapped[site.id] = { metres: Math.round(line.length), goods: goods.length, outside };
 }
