@@ -147,6 +147,30 @@ function changed() {
   return files;
 }
 
+// Two valid commands can still disagree after an edit to one translation.
+// Compare just the runnable examples in each language. A shared table under
+// its own heading is checked once by the ordinary path checks below.
+export function languageIssues(body) {
+  const examples = new Map(), errors = [];
+  for (const section of body.split(/^##[ \t]+/m).slice(1)) {
+    const [heading, ...lines] = section.split('\n');
+    const lang = heading.trim();
+    if (lang !== '한국어' && lang !== 'English') continue;
+    const text = lines.join('\n').trim();
+    if (text) examples.set(lang, new Set(commands(text).filter(cmd => /^(?:node|python3|npm run) /.test(cmd))));
+  }
+  for (const lang of ['한국어', 'English']) {
+    if (!examples.has(lang)) errors.push('Missing section / 빠진 절: ' + lang);
+    else if (examples.size === 2) {
+      const other = lang === 'English' ? '한국어' : 'English';
+      for (const cmd of examples.get(other)) {
+        if (!examples.get(lang).has(cmd)) errors.push(lang + ' missing example / 빠진 예제: ' + cmd);
+      }
+    }
+  }
+  return errors;
+}
+
 // In a sparse checkout a tracked path can be absent on disk.
 export function check() {
   const errors = [], guide = read(index), agents = read('AGENTS.md'), scripts = JSON.parse(read('package.json')).scripts;
@@ -180,6 +204,7 @@ export function check() {
     const body = read(file);
     if (!body.startsWith('---\nname: ' + name + '\ndescription: ') || !body.includes('\n---\n')) errors.push('Metadata in ' + file);
     links(file, body);
+    for (const issue of languageIssues(body)) errors.push(file + ' -> ' + issue);
     for (const command of commands(body)) {
       if (command.startsWith('npm run ') && !Object.hasOwn(scripts, command.split(' ')[2])) errors.push(file + ' -> ' + command);
       const path = command.split(' ')[0];

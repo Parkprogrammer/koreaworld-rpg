@@ -35,12 +35,19 @@ If the crowd returns but the player is missing, change the profile in `public/av
 
 For a timeout in `scripts/boot-smoke.mjs` identify the stage that stopped progressing. Check startup, W press, W release and mobile location recovery separately. Compare the loading percentage with `__game.worldFrames`. Keep the original timeout in the report even if a diagnostic run eventually finishes. Give the remote result for the same commit separately.
 
+## 검사 선택 / Choose checks
+
+비행 메모리 검사는 `dist`를 읽는다. `flight-waste.mjs`가 선택되면 브랜치를 바꾼 뒤 먼저 빌드한다. 이전 빌드로 검사했다면 새 빌드에서 해당 검사만 다시 실행한다.
+
+The flight memory test reads `dist`. When `flight-waste.mjs` is selected, build after switching branches. If a test read the previous build, rerun just that test on the current build.
+
 | Question / 확인 대상 | Run from the repository root / 저장소 루트에서 실행 |
 | --- | --- |
 | Scope / 영향 범위 | `npm run ci:plan -- origin/main` |
 | Build and compressed size / 빌드와 압축 크기 | `npm run perf:quick` |
 | Startup, controls and mobile resume / 시작, 키 입력과 모바일 저장 위치 복귀 | `npm run smoke` |
 | Walking contact cost before and after optimization / 보행 충돌 최적화 전후 비교 | `node scripts/bench-street-decks.mjs` |
+| Buffers left by flight / 비행 뒤 남는 버퍼 | `node scripts/ci-tests.mjs only flight-waste.mjs` |
 | Render budgets / 렌더링 예산 | `npm run perf -- --render-only` |
 | Flight and uploads / 비행과 업로드 | `npm run perf -- --flight-only` |
 | Prop contact cost / 소품 발판 비용 | `node scripts/bench-street-tops.mjs` |
