@@ -25,6 +25,11 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 2. `public/ui/nearby.js`가 고른 화면의 `#use-action`과 다른 행동 목록을 확인한다. 실제 게임 프레임을 진행시킨다. `__loopHook`에서 물리만 갱신하면 이 버튼이 갱신되지 않는다. 선택이 바뀌는 사례는 `node tests/nearby-actions.mjs`로 확인한다.
 3. 보이는 버튼 가운데의 `document.elementFromPoint`가 버튼이나 그 안의 요소인지 확인한다. 야외에서 F키와 휴대폰 손 모양 버튼을 시험한다. 실내로 들어가면 그곳의 안내와 나가기 버튼을 다시 찾는다.
 
+연속 입력과 촬영은 중간 상태까지 본다.
+
+- `node tests/visit-jegi-input.mjs`에서 제기를 집다 취소한 뒤 다시 시작한다. 한 번 찬 직후 가까운 행동을 강제로 다시 찾지 말고 F, 화면 버튼, E를 번갈아 누른다. 유효한 판에서는 다음 입력이 이어져야 하고, 실패하거나 이동한 뒤에는 이전 버튼이 새 판을 건드리지 않아야 한다.
+- `node tests/visit-pause.mjs`로 셔터와 다음 화면 사이에 포즈를 취소하거나 촬영 지점을 벗어난다. 사진, 도장, 재미가 모두 없어야 한다. 마지막 북촌 사진이 완성되면 곧장 떠나도 완주 경험치를 받고, 같은 사진을 다시 찍으면 재미만 한 번 오른다.
+
 UI를 바꿨으면 [디자인 원칙](../../../design-principle/ui-ux/README.en.md)과 `AGENTS.md`의 검수를 따른다. 입력, 화면, 실제 상태, 저장값 중 처음 틀린 단계를 고친다. 화면만 갱신하고 보상 함수가 두 번 불리는 문제를 남기지 않는다.
 
 환선굴 입구에서는 `public/ui/things-to-do.js`의 실제 이동을 거쳐 발판과 지형이 모두 로드된 뒤 거리와 발 높이를 확인한다. 지형 높이만 대입하면 매표소 발판 아래에 서서 입장 범위 밖으로 밀릴 수 있다.
@@ -48,6 +53,11 @@ For a missing street prompt, trace the following steps.
 1. Compare `__game.interact.current` from `public/interact/city-interact.js` with the source text of `button.ci-prompt`. Outdoors, `src/ui/exploration.css` hides that source button under `body.nearby-mode`.
 2. Check the visible `#use-action` chosen by `public/ui/nearby.js` and the other actions menu. Advance the normal game loop. A physics-only `__loopHook` skips the button update. Check changes of target with `node tests/nearby-actions.mjs`.
 3. Check that `document.elementFromPoint` at the visible button's center hits the button or a descendant. Try F and the phone's hand button outdoors. Locate the new prompt and exit button on entering an interior.
+
+Check the time between inputs and between the shutter and the captured frame.
+
+- Use `node tests/visit-jegi-input.mjs` to cancel a pickup and start again. After a kick, alternate F, the on-screen button and E without forcing a nearby scan. Keep accepting beats in the same round. A missed kick or trip must retire the old button before another round.
+- Use `node tests/visit-pause.mjs` to cancel a pose or leave the viewpoint before the next frame. Expect no photo, stamp or fun. Finishing the last Bukchon view grants completion XP even on immediate departure. Repeating the shot earns fun once without the XP.
 
 Follow [the design rules](../../../design-principle/ui-ux/README.en.md) and `AGENTS.md` for UI work. Isolate the first divergence among input, display, simulation and storage. Check that one interaction produces one effect.
 
