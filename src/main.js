@@ -30,7 +30,7 @@ import { getJ, loadSeoulBootData } from './seoul-boot.js';
 import { cgcFloorAt, cgcUnder } from './cheonggyecheon.js';
 import { createWalking } from './walking.js';
 import { nightRoads } from './night-flight.js';
-import { landmarkModule, modelModule, modelTask } from './model-module.js';
+import { bufferedDecoder, landmarkModule, modelModule, modelTask } from './model-module.js';
 import { createAutoFly, FLY_MAX, createFlightStep } from './autofly.js';
 import { createSuitUp } from './suit-up.js';
 import { cityTime } from './motion-clock.js';
@@ -310,7 +310,10 @@ const openCommunity = tab => ensureCommunity().then(c => c.openModal(tab));
 const anyOpen = () => !!(R.community?.open || R.search?.open || subway.modalOpen || map.bigOpen || quests?.open || R.npc?.open || R.racing?.modalOpen || fleet.garageOpen || avatar.wardrobeOpen);
 const ensureUi = once(() => import(/* @vite-ignore */ new URL('ui/menu.js', D.baseURI).href).then(m => (R.ui = m.createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad: (x, z, r) => streamer.nearestRoad(x, z, r), toLL, toXZ, anyOpen, openSearch, P, snap: () => (renderer.render(scene, camera), renderer.domElement), getPerson: () => person }))));
 // E 키 도시 상호작용: 번들 밖 모듈(public/interact), 시작 버튼 뒤 한 번 받음
-const ensureInteract = once(() => import(/* @vite-ignore */ new URL('interact/city-interact.js', D.baseURI).href).then(m => m.createCityInteract({
+const cityModule = modelModule('interact/city-interact.js');
+// The street and phone can ask together while the module is cooling down.
+// Share one retry instead of keeping their failed request for four seconds.
+const ensureInteract = bufferedDecoder(() => cityModule().then(m => m.createCityInteract({
   st, keys, scene, streamer, env, getPerson, coll, heightAt, avatar: () => avatar, THREE, camera, velVec, toLL, toast, teleport, toXZ, quests: ensureQuests, subway: () => R.subway, traffic: () => R.traffic, npc: () => R.npc, weather: () => R.weather,
   guAt: (x, z) => detectSeoulDistrictStrict(...toLL(x, z))?.name, phone: () => window.__game.phone?.(),
 })).then(i => (R.interact = i)));
@@ -1106,6 +1109,9 @@ function enterCity(pk, bs, named, loading) {
   void mayBuild.then(async () => {
     const rest = ms => new Promise(ok => setTimeout(ok, ms)), full = () => { const q = streamer.stats(); return !q.inFlight && !q.queued; };
     void ensureUi();
+    // Resolve the interaction imports while the fleet loads. Keep scene
+    // creation and input binding in their original turn below.
+    void cityModule().catch(noop);
     if (worldFrames) for (let i = 0; i < 8 && !full(); i++) await rest(150);
     for (const f of [later('body', 8e3, ensureTraffic) /* an empty street is what one sees first */, ensureFleet, ensureInteract, later('cars', 12e3, ensureRooftops), later('body', 9e3, ensureSubway), ensureCj, ensureNews, ensureSwim, ensureEcon, ensurePopulation, ensureLife, built]) {
       const hidden = loading.style.display !== 'none';

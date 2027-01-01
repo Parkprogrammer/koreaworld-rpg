@@ -316,6 +316,11 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
       const owner = sv.room;
       return await loadRoom('home', title, async visible => {
         const live = () => sv.room === owner && (!visible || visible());
+        // Phone entry can bypass the door prompt. Do not enter a room without furniture controls.
+        if (!G.interact && G.ensureInteract) {
+          await G.ensureInteract();
+          if (!live()) return false;
+        }
         if (hypot(h.x - st.pos.x, h.z - st.pos.z) > 30) {
           await G.teleport?.(h.x, h.z);
           await new Promise(r => setTimeout(r, 1500));
@@ -337,10 +342,13 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
       return false;
     }
   }
-  G.ensureInteract?.().then(ci => ci?.register?.({ near(x, z, out) {
+  // Preload once. The successful city instance looks up these doors, even
+  // when the first attempt failed and was retried after life started.
+  G.ensureInteract?.().catch(() => {});
+  function nearHomes(x, z, out) {
     if (!G.home?.active && st.mode === 'walk') for (const f of G.online?._live?.()?.atHome?.() || []) { const d = hypot(f.x - x, f.z - z); if (d < 25) out.push({ kind: 'home', d, r: 25, low: 1, icon: '🏠', label: fill(globalThis.__i18n?.tr?.('{n}님 집에 놀러 가기') ?? '{n}님 집에 놀러 가기', { n: f.name }), run: () => G.visitHome(f) }); }
     const h = home(); if (!h || G.home?.active || st.mode !== 'walk') return;
     const d = hypot(h.x - x, h.z - z); if (d < 30) out.push({ kind: 'home', d, r: 30, low: 1, icon: '🏠', label: T.homeIn, run: () => G.enterHome() });
-  } }), () => {});
-  return (G.life = { needStep, hush: (k, ms = 6e5) => { lastWarn[k] = performance.now() + ms; }, /* 29차: 시간 넘기기 요약에 이미 알린 욕구 */ open: show, close, toggle, act, apply, sang, enterHome: () => G.enterHome(), state: sv, save, hasFamily, mood: () => ({ score: moodScore(), label: (t => window.__i18n?.on ? window.__i18n.tr(t) : t)(moodOf(moodScore())[2]) }), get isOpen() { return !!ui?.isOpen; } });
+  }
+  return (G.life = { nearHomes, needStep, hush: (k, ms = 6e5) => { lastWarn[k] = performance.now() + ms; }, /* 29차: 시간 넘기기 요약에 이미 알린 욕구 */ open: show, close, toggle, act, apply, sang, enterHome: () => G.enterHome(), state: sv, save, hasFamily, mood: () => ({ score: moodScore(), label: (t => window.__i18n?.on ? window.__i18n.tr(t) : t)(moodOf(moodScore())[2]) }), get isOpen() { return !!ui?.isOpen; } });
 }

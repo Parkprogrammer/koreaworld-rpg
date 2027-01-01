@@ -126,7 +126,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   let AF = null, AGE = null, CIJ = null, SH = null;
   import(U('lib/age-fare.js')).then(m => { AF = m; }, () => {});
   import(U('lib/shop-hours.js')).then(m => { SH = m; }, () => {});
-  fetch(new URL('data/city-interact.json', D.baseURI)).then(r => r.json()).then(j => { CIJ = j; AGE = j.fare?.age || null; }, () => {});
+  import(/* @vite-ignore */ U('lib/city-rules.js')).then(m => m.cityRules()).then(j => { CIJ = j; AGE = j.fare?.age || null; }, () => {});
   // 배달 앱: 지금 문 연 가게만 (가게에 들어갈 때와 같은 분류와 영업시간, lib/shop-hours.js isOpenAt). 표를 아직 못 읽었으면 모두
   const openNow = x => { if (!SH || !CIJ) return true; const k = CIJ.shop.find(([, re]) => re && new RegExp(re, 'i').test(x.name))?.[0] || 'food'; return SH.isOpenAt(k, gameHour() ?? 12, CIJ, Date.now(), x.name + '@' + Math.round(x.x) + ',' + Math.round(x.z)); };
   const curReg = () => {
