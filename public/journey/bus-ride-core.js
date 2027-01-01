@@ -28,7 +28,7 @@ export const stopName = raw => placeName(raw) || STOP_KIND.find(([re]) => re.tes
 // Older ride snapshots only carry a set of stopping edges.
 function callsHere(calls, edge, index) {
   if (!calls) return true;
-  if (!calls.get) return calls.has(edge);
+  if (!calls || !calls.get) return calls.has(edge);
   let call = calls.get(edge);
   if (!Number.isInteger(call?.k)) return calls.has(edge);
   while (call && call.k < index) call = call.nextVisit;
