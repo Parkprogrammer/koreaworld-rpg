@@ -49,10 +49,10 @@
     "version": 2,
     "path": "data/arch-inst/{tx}_{tz}.bin",
     "files": 2624,
-    "records": 162619,
+    "records": 162539,
     "headerBytes": 48,
     "recordBytes": 28,
-    "bytes": 4679284
+    "bytes": 4677044
   },
   "safetyAudit": {
     "checked": 349263,
@@ -657,17 +657,17 @@
     }
   },
   "activation": {
-    "additional": 62002,
+    "additional": 61990,
     "shrunk": 89815,
     "additionalPercentagePoints": 9.42,
-    "combined": 162619,
-    "combinedPercent": 24.7
+    "combined": 162539,
+    "combinedPercent": 24.69
   },
   "tallCoverage": {
     "checked": 37535,
     "protected": 15671,
     "accepted": 13173,
-    "activated": 6565,
+    "activated": 6564,
     "additionalPercentagePoints": 1,
     "legacyTall": 11323
   },
@@ -3921,7 +3921,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 29491,
+      "activatedAdditional": 29489,
       "estimatedAdditional": 87965,
       "estimatedAdditionalPercentOfAll": 13.36,
       "estimatedAdditionalPercentOfResidual": 22.97
@@ -4065,7 +4065,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 10967,
+      "activatedAdditional": 10965,
       "estimatedAdditional": 33648,
       "estimatedAdditionalPercentOfAll": 5.11,
       "estimatedAdditionalPercentOfResidual": 8.79
@@ -4353,7 +4353,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 16386,
+      "activatedAdditional": 16384,
       "estimatedAdditional": 37467,
       "estimatedAdditionalPercentOfAll": 5.69,
       "estimatedAdditionalPercentOfResidual": 9.78
@@ -4641,7 +4641,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 2837,
+      "activatedAdditional": 2832,
       "estimatedAdditional": 6777,
       "estimatedAdditionalPercentOfAll": 1.03,
       "estimatedAdditionalPercentOfResidual": 1.77
@@ -4929,7 +4929,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 416,
+      "activatedAdditional": 415,
       "estimatedAdditional": 1599,
       "estimatedAdditionalPercentOfAll": 0.24,
       "estimatedAdditionalPercentOfResidual": 0.42
@@ -5285,8 +5285,8 @@
         ],
         "groundFloorRetail": false
       },
-      "activatedAdditional": 2179,
-      "safetyAccepted": 2179,
+      "activatedAdditional": 2178,
+      "safetyAccepted": 2178,
       "modelSpec": {
         "body": "rectangular",
         "bodySize": [

@@ -20,7 +20,7 @@ const rows = readdirSync(DIR).filter(f => /^seoulsites_/.test(f)).flatMap(f => {
   const [gx, gz] = f.match(/-?\d+/g).map(Number);
   return [...tileRows(new Uint8Array(readFileSync(new URL(f, DIR))))].map(r => decode(r, gx * TILE + r[0] / 10, gz * TILE + r[1] / 10));
 });
-assert.deepEqual(Object.keys(ZONES), sites.map(s => s.key));
+assert.deepEqual(Object.keys(ZONES), sites.filter(s => !s.with).map(s => s.key));
 for (const s of sites) {
   assert(s.ring.length > 8 && s.share >= 0 && s.share <= 1 && s.state, s.key);
   const own = rows.filter(r => inRing(r.x, r.z, s.ring));
@@ -33,8 +33,8 @@ for (const s of sites) {
   }
   // the modules of the zone start before the first thing of it can be seen
   for (const [id, pick] of [['seoul-site-', seoul.yard], ['seoul-site-far-', seoul.skyline]]) {
-    const [reach, load, { x, z }] = SEOUL_SITES[id + s.key], m = pick(s.key);
-    assert.equal(m.id, id + s.key);
+    const zone = s.with ?? s.key, [reach, load, { x, z }] = SEOUL_SITES[id + zone], m = pick(zone);
+    assert.equal(m.id, id + zone);
     assert(!scenery[m.id] && typeof load === 'function');
     const tall = new Set(['rig', 'tower', 'frame', 'hall', 'crane']);
     for (const r of own) if (tall.has(r.kind) === id.includes('far')) assert(Math.hypot(r.x - x, r.z - z) + r.r + m.R < reach, `${m.id} ${r.k} starts in time`);
