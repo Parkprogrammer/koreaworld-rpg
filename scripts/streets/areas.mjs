@@ -195,6 +195,8 @@ export const AREAS = {
   seongbuk: { box: [800, 2500, -3900, -2850], ko: '성북동, 길상사', gu: '성북구' },
   seongbukro: { box: [1950, 2350, -2850, -2255], ko: '성북로, 한양도성 아래', gu: '성북구' },
   eunpyeong: { box: [-4000, -2900, -8750, -7750], ko: '은평한옥마을, 진관사 입구', gu: '은평구' },
+  eungameast: { box: [-5600, -4650, -3649.99, -2900.01], ko: '응암역 동쪽, 응암동', gu: '은평구' },
+  eungamwest: { box: [-6000, -5600.01, -3800, -2900.01], ko: '응암역 서쪽, 신사동', gu: '은평구' },
   // Busan uses the regional tile packs, keyed by centre rather than a Seoul chunk index.
   busanbiff: { box: [180800,181080,273670,273940], ko: '비프광장', gu: '부산광역시', regional: true },
   busangunam: { box: [192220,192780,266526,268000], ko: '해운대 구남로', gu: '부산광역시', regional: true },

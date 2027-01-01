@@ -195,6 +195,8 @@ export const STREETS = {
   seongbuk: [800,2500,-3900,-2850],
   seongbukro: [1950,2350,-2850,-2255],
   eunpyeong: [-4000,-2900,-8750,-7750],
+  eungameast: [-5600,-4650,-3649.99,-2900.01],
+  eungamwest: [-6000,-5600.01,-3800,-2900.01],
   // 비프광장
   busanbiff: [180800,181080,273670,273940],
   // 해운대 구남로
@@ -428,4 +430,4 @@ export const STREETS = {
   inheon: [-1180,-740,9960,10800],
 };
 // Those with the colours of their signs
-export const BOARDS = ["mangwonstn","mapogu","seongsan","seongsannorth","songpa","songpanaru","bangistn","bangieast","neungdong","jayang","jayangeast","myongji","namgajwa","moraenae","dongnimmun","cheonyeon","bugahyeonup","bugahyeon","ahyeon","daebang","singil","sindaebangstn","sindaebangdong","boramae","sangdostn","sangdosouth","myeonmokwest","junghwa","sinseol","yongdu","yongdueast","gangdonggu","seongnae","eonju","hakdong","sangwangsimni","bomun","seokchon","citizensforest","miayeok","jongam","hawolgok","wolgok","jeongneung","hwagye","suyusouth","beon","beoneast","sailgu","banghwa","gonghang","songjeong","naebang","namseong","gusan","yeokchon","mokdongnorth","hwagoksw","eonjuyeok","eonjusouth","eonjunorth","seonjeongneung","samseongjungang","ichon","ichonwest","nakseongstn","nakseongsouth","inheon"];
+export const BOARDS = ["mangwonstn","mapogu","seongsan","seongsannorth","songpa","songpanaru","bangistn","bangieast","neungdong","jayang","jayangeast","myongji","namgajwa","moraenae","dongnimmun","cheonyeon","bugahyeonup","bugahyeon","ahyeon","daebang","singil","sindaebangstn","sindaebangdong","boramae","sangdostn","sangdosouth","myeonmokwest","junghwa","sinseol","yongdu","yongdueast","gangdonggu","seongnae","eonju","hakdong","sangwangsimni","bomun","seokchon","citizensforest","miayeok","jongam","hawolgok","wolgok","jeongneung","hwagye","suyusouth","beon","beoneast","sailgu","banghwa","gonghang","songjeong","naebang","namseong","gusan","yeokchon","mokdongnorth","hwagoksw","eonjuyeok","eonjusouth","eonjunorth","seonjeongneung","samseongjungang","ichon","ichonwest","eungameast","eungamwest","nakseongstn","nakseongsouth","inheon"];
