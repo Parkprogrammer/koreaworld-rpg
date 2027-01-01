@@ -82,6 +82,20 @@ function resume(t, active, saved) {
 
 const isLink = id => typeof id === 'string' && id.startsWith('district:link:');
 
+// A trip across a provincial boundary starts at either end of a completed
+// local link. Save validation also runs offline, without the district packs.
+export function localDepartures(done) {
+  const towns = new Map();
+  for (const id of Object.keys(done)) {
+    if (!isLink(id)) continue;
+    const pair = id.slice('district:link:'.length).split(' ↔ ');
+    if (pair.length !== 2 || pair[0] === pair[1] || !pair.every(s => /^[가-힣]+ [가-힣]+$/.test(s))) continue;
+    if (pair[0].split(' ')[0] !== pair[1].split(' ')[0]) continue;
+    for (const town of pair) towns.set(town, id);
+  }
+  return towns;
+}
+
 // Only a consecutive prefix survives a changed schedule or imported save.
 function arrivalOrder(id, got) {
   if (!isLink(id)) return got;
@@ -99,12 +113,21 @@ export function createTourCore(tours, saved, resolveDistrict) {
 
   // Extra walks unlock after the local circuit, whichever catalogue supplied
   // it. Unlike ordinary tours, these pay once per city, including on import.
-  let linkId, keys;
+  let linkId, keys, departure, prerequisite;
   function permitted(id) {
     if (isLink(id)) {
       if (linkId !== id) {
         linkId = id;
-        keys = id.slice('district:link:'.length).split(' ↔ ').map(city => 'district:walk:' + city);
+        const towns = id.slice('district:link:'.length).split(' ↔ ');
+        departure = towns.length === 2 && towns[0].split(' ')[0] !== towns[1].split(' ')[0] ? towns[0] : null;
+        prerequisite = null;
+        keys = towns.map(city => 'district:walk:' + city);
+      }
+      if (departure) {
+        if (Object.hasOwn(S.done, id)) return false;
+        // Arrival polls only need an own-property check after the first lookup.
+        if (!prerequisite || !Object.hasOwn(S.done, prerequisite)) prerequisite = localDepartures(S.done).get(departure);
+        return !!prerequisite;
       }
       return keys.length === 2 && !Object.hasOwn(S.done, id) &&
         (Object.hasOwn(S.done, keys[0]) || Object.hasOwn(S.done, keys[1]));
