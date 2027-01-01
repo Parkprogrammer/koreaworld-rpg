@@ -160,7 +160,15 @@ ${set.tone ? `  float dye = vRock.z, up = .5 * a.b + .5 * wide.b; // the islets 
   float wet = steep * clamp(a.r * (.6 + 1.3 * wide.b) + .85 * wide.r * wide.r, 0., 1.);
   c = mix(c, vec3(.09, .089, .085), .68 * wet);
   c *= 1. - .72 * a.g - .4 * b.g * near * (1. - a.g);
-  // soil, dry grass and shrubs hold on shoulders and in hollows
+${set === SEOUL ? `  // Insubong is the only dome with an exposed slab mask. Let runoff
+  // break up over the ledges instead of repeating vertical bands.
+  float slab = vRock.z;
+  vec3 granite = mix(vec3(.16,.149,.142),vec3(.47,.441,.39),clamp(.52 * a.b + .72 * wide.b + .52 * near * (b.b - .5),0.,1.));
+  float channels = smoothstep(.14,.79,a.r * (.6 + .78 * wide.r) + .32 * wide.r);
+  granite *= 1. - .58 * channels - .25 * a.g;
+  granite *= .71 + .29 * smoothstep(.46,.96,vRock.x);
+  c = mix(c, granite, slab);
+` : ''}  // soil, dry grass and shrubs hold on shoulders and in hollows
   float soil = smoothstep(.62, .86, n.y + .5 * (a.b - .5) + .35 * (wide.b - .5)) * .85;
   c = mix(c, mix(vec3(.07, .068, .04), vec3(.13, .11, .07), b.b), soil);
 ${set === SEOUL ? '' : '  c = mix(c, mix(vec3(.03, .05, .018), vec3(.075, .105, .04), b.b * .5 + a.b * .5), smoothstep(.3, .62, vRock.y + min(vRock.y, 1. - vRock.y) * ((a.b - .5) * 1.2 + near * (b.b - .5) * 1.4)));\n'}  c *= mix(.34, 1., vRock.x);
@@ -172,7 +180,7 @@ ${set === SEOUL ? '' : '  c = mix(c, mix(vec3(.03, .05, .018), vec3(.075, .105, 
 { vec3 n = normalize(vRockN); normal = normalize(normal - mat3(viewMatrix) * (rockG - n * dot(rockG, n))); } // relief of the picture`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uRockFill;');
     };
-    mat.customProgramCacheKey = () => 'rock-domes-5' + set.file;
+    mat.customProgramCacheKey = () => 'rock-domes-6' + set.file;
     mesh = new THREE.Mesh(geo, mat); mesh.name = set.file; mesh.castShadow = false; mesh.receiveShadow = true; mesh.visible = false; scene.add(mesh);
   }
   function show(x, z) {
