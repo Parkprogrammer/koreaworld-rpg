@@ -21,6 +21,8 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 
 동굴에서는 `public/caves/room.js`의 조작이 `public/caves/walk.js`로 이어진다. 환선굴에서 양쪽 난간으로 점프한 뒤 안쪽으로 0.1초만 눌렀다 놓고, 다음에는 길게 눌러 내려온다. 굽은 계단에서는 `public/caves/trail.js`가 그린 두 기둥 사이의 직선과 발의 세 좌표를 비교한다. 천곡동굴 입구처럼 천장이 낮으면 `public/caves/rock.js`에서 난간 바로 위의 머리 공간까지 확인한다.
 
+담장을 짚을 수 없다면 `node tests/street-tops.mjs`에서 캐릭터를 멈추고 담장 불러오기, 같은 개수로 교체, 울타리 설치와 해제, 구역 이탈을 비교한다. `public/carjack/street-tops.js`가 쓰는 주변 구역 배열은 재사용된다. 배열 길이가 같아도 안쪽 목록은 달라질 수 있다. 물체 48개부터는 구역 경계 밖에서 두세 걸음 다가갈 때도 확인한다.
+
 매표소에서 밀려나면 `src/arrival.js`의 `settleArrival` 전후에 도착 좌표와 발 높이를 잰다. `src/landmarks/palace-grounds.js`는 모형 좌표의 충돌 외곽을 회전한다. `plat`의 꼭짓점은 이미 월드 축에 맞춘 상대 좌표이므로 두 번 돌리지 않는다. 화암동굴처럼 마당이 높으면 `scripts/regional-landmarks/gangwon/r3-caves.json`의 원본과 `public/data/landmarks-meta.json`을 대조한다. 지형이 갱신된 뒤 입구, 인접 마당과 바깥 땅을 다시 확인한다.
 
 아래에서 해당하는 한 줄부터 실행한다. 모형을 바꿨다면 모형 표면을 수직으로 쏜 광선과 발 높이도 비교한다.
@@ -38,6 +40,8 @@ Probe the side and top on level ground first. Test the underside separately on a
 To reproduce in Yeouido, append `?lat=37.526013&lon=126.922064&touch=0&server=off` to the local game URL. After placement, walk parallel to the bench. Turn towards it and jump while walking forward. The seat is about 46 cm above the model origin. For a ceiling check, stand in the aisle and face along it or away from the seat. Facing the seat can trigger a climb even from rest. Compare the horizontal position before and after the jump as well as the peak head height and underside. Check for upward travel on the frame that ends at zero velocity.
 
 In caves trace the controls in `public/caves/room.js` to `public/caves/walk.js`. At Hwanseongul jump onto each rail. Tap inward for 0.1 s and release, then hold inward to step down. On a bend compare all three foot coordinates with the straight line between posts drawn in `public/caves/trail.js`. Under low arches like the Cheongok entrance, check the headroom above the pipe itself in `public/caves/rock.js`.
+
+For a missing wall grip, use `node tests/street-tops.mjs` to load a wall, replace it at equal count, add and remove pickets, then unload it with the walker still. The collider reuses its outer array in `public/carjack/street-tops.js`. Compare the lists inside it. At 48 boxes also approach from just beyond the tile bounds without leaving the cache radius.
 
 If a visitor gets pushed away from a ticket booth, measure position and foot height before and after `settleArrival` in `src/arrival.js`. The collision outlines in model coordinates are rotated by `src/landmarks/palace-grounds.js`. Vertices in `plat` are already offsets along world axes. Apply the rotation only once. For raised yards like Hwaam compare the source in `scripts/regional-landmarks/gangwon/r3-caves.json` with `public/data/landmarks-meta.json`. Recheck the entrance, neighbouring yard and outside ground after terrain updates.
 

@@ -61,24 +61,40 @@ export function boxTop(b, ground, taken = null, solid = false, foot) {
 // Those around the player, looked up again after a few steps or when the street has been laid out anew.
 export function createStreetTops({ P, st, coll, tops, dt, ground = () => 0, moving = null }) {
   let near = [], at = { x: NaN, z: 0 }, laid = null, version = -1, extra, count, down; const R = .3;
+  // The collider reuses one array for successive queries. Compare its owners,
+  // not the array itself. A tile can load, be replaced or leave between jumps.
+  const owners = [];
+  let blocked;
+  function sameOwners(lists) {
+    if (owners.length !== lists.length) return false;
+    for (let i = 0; i < lists.length; i++) if (lists[i] !== owners[i]) return false;
+    return true;
+  }
   function look(foot) {
     const C = coll(), all = C?.propObstacles || null, v = all?._v ?? all?.length ?? 0;
     // Recheck the exact takeoff height when reaching from a nearby prop.
     // While walking, keep the cache through small steps and gentle slopes.
-    const y = foot ?? P.y;
+    const y = foot ?? P.y, taken = globalThis.__koopWallsTaken;
+    const lists = C?._bc ? C._buildingLists(floor(P.x / 500), floor(P.z / 500)) : null;
     if (all === laid && v === version && extra === C?.extra && count === extra?.length && down === C?.hydrantsDown?.size
-        && (foot == null && !st.onGround || abs(y - at.y) <= (foot == null ? .5 : 1e-6)) && hypot(P.x - at.x, P.z - at.z) < 3) return near;
+        && (foot == null && !st.onGround || abs(y - at.y) <= (foot == null ? .5 : 1e-6)) && (P.x - at.x) ** 2 + (P.z - at.z) ** 2 < 9
+        && blocked === taken && (lists ? sameOwners(lists) : !owners.length)) return near;
+    blocked = taken;
+    owners.length = 0;
+    if (lists) for (const list of lists) owners.push(list);
     extra = C?.extra; count = extra?.length; down = C?.hydrantsDown?.size;
     laid = all; version = v; at = { x: P.x, y, z: P.z }; near = [];
     const by = (b, r) => P.x > b.x0 - r && P.x < b.x1 + r && P.z > b.z0 - r && P.z < b.z1 + r;
-    const add = (b, solid) => { const f = boxTop(b, ground, globalThis.__koopWallsTaken, solid, y); if (f) near.push(f); };
+    const add = (b, solid) => { const f = boxTop(b, ground, taken, solid, y); if (f) near.push(f); };
     for (const b of C?.nearbyProps?.(P) || []) {
       if (!by(b, 8) || b.hydrant && C.hydrantsDown?.has(b.hydrant)) continue;
       if (THINGS[b.kind]) near.push(...parts(b)); else add(b, true);
     }
     if (C?._bc) {
-      for (const b of C._bc(extra, P, 1)) if (by(b, 5) && (b.walkableRoof || C.standable?.(b, P.y))) add(b, true);
-      for (const l of C._buildingLists(floor(P.x / 500), floor(P.z / 500))) for (const b of C._bc(l, P, 1)) if (b.wall && by(b, 5)) add(b, false);
+      // The 5 m search includes the 3 m reuse distance. Query the same pad
+      // at the tile boundary. The collision grid already extends boxes by 8 m.
+      for (const b of C._bc(extra, P, 5, 8)) if (by(b, 5) && (b.walkableRoof || C.standable?.(b, P.y))) add(b, true);
+      for (const l of owners) for (const b of C._bc(l, P, 5, 8)) if (b.wall && by(b, 5)) add(b, false);
     }
     return near;
   }
