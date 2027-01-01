@@ -3,7 +3,6 @@
 // (public/data/seoul-*-real.json, 없으면 OSM 노선 번호와 배차 간격 예상치). 버스 도착 시간과 자전거 수는 예상치다.
 // Vite 번들 밖 모듈(public/llm, public/interact와 같은 방식): 처음 폰을 꺼낼 때 한 번 받는다. 따릉이는 main.js가 넘긴 Group과 __game.THREE로 그린다.
 // 화면 문구와 요금표는 public/data/phone.json.
-import { visitor } from '../lib/visitor.js';
 
 // Keep the optional analysis connector dormant, independent of citizen chat.
 const analysisEnabled = false;
@@ -107,9 +106,9 @@ const parseSTPT = ab => {
 export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport, toggleCar, ws = {} }) {
   const jobOf = n => { const o = n?.occupation || '', N = typeof G.npc === 'function' ? G.npc() : G.npc; return N?.occ?.(n) ?? (o === '무직' ? '동네 주민' : o); }; // 31차 비평: 직업 글을 사람 창, 프로필, 폰 목록이 같게 ('Local resident'와 'Unemployed'가 엇갈렸다)
   const style = new Promise((onload, onerror) => mkEl('link', { rel: 'stylesheet', href: U('phone/phone.css'), onload, onerror }, D.head));
-  const [J, { colors, art, extra }, { streetMap, portraits }, { phoneDestination }] = await Promise.all([
+  const [J, { colors, art, extra }, { streetMap, portraits }, { phoneDestination }, { visitor }] = await Promise.all([
     fetch(new URL('data/phone.json', D.baseURI)).then(r => r.json()),
-    import('./icons.js'), import('./views.js'), import('../nav/landmark-entrance.js'), style,
+    import('./icons.js'), import('./views.js'), import('../nav/landmark-entrance.js'), import('../lib/visitor.js'), style,
   ]);
   const T = J.t, FA = J.fare, f = (k, v) => fmt(T[k], v);
   // 31차 비평: 터치 화면에는 키보드가 없으니 '내 차 부르기 (F)'의 키 글자를 뺀다
