@@ -36,4 +36,47 @@ R.dispose();
   card.show({ title: 'b', button: 'pay', onPress: () => { L += 'E'; } }); hit('KeyQ'); assert.equal(L, 'EQ'); assert.equal(buttons[1].hidden, true); card.hide(); hit('KeyE'); hit('KeyQ'); assert.equal(L, 'EQ');
   delete globalThis.document; delete globalThis.addEventListener;
 }
+// Cancel while the renderer is still preparing its first frame. The delayed
+// room cannot take the camera and seat after the player has gone elsewhere.
+{
+  const { openStay, staying } = await import('../public/life/stay-room.js');
+  const st = { mode: 'walk', pos: new THREE.Vector3(3, 0, 0) }, button = { focus() {} };
+  const panel = { setAttribute() {}, querySelector: k => k === 'button' ? button : {}, addEventListener() {}, showModal() {}, close() {}, remove() {} };
+  const render = () => {}, renderer = { render, isWebGLRenderer: true, compile: () => [{}], properties: { get: () => ({ currentProgram: { isReady: () => false } }) } };
+  const tick = () => new Promise(ok => setImmediate(ok)); let show, finish, freed = 0;
+  const env = {
+    HTMLDialogElement: class {}, window: new EventTarget(),
+    __game: { THREE, st, renderer, camera: new THREE.PerspectiveCamera(), heightAt: () => 0, getPerson: () => null },
+    document: { hidden: true, body: { append() {}, classList: { add() {}, remove() {}, toggle() {} } }, createElement: () => panel, getElementById: () => ({ setAttribute() {} }) },
+    setTimeout(fn, ms) { if (!ms) queueMicrotask(fn); else if (ms > 1000) show = fn; else finish = fn; },
+  };
+  const old = Object.keys(env).map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  const enter = (ready, signal) => openStay({ ready, signal, kind: 'er', name: '병원', room: { group: new THREE.Mesh(), W: 2, D: 2, solid: [], dispose() { freed++; } }, start: { x: 0, z: 0 } });
+  try {
+    Object.assign(globalThis, env);
+    const late = enter(); await tick(); show(); assert.equal(button.hidden, false); button.onclick();
+    await assert.rejects(late, /called off/); st.pos.x = 800; finish(); await tick();
+    assert.equal(st.pos.x, 800); assert.ok(!staying()); assert.ok(!st.seat); assert.equal(renderer.render, render); assert.equal(freed, 1);
+    let ready;
+    const occupants = enter(() => new Promise(resolve => { ready = resolve; })); await tick();
+    show(); finish(); await tick(); assert.ok(st.seat); button.onclick();
+    await assert.rejects(occupants, /called off/); st.pos.x = 810; ready(); await tick();
+    assert.equal(st.pos.x, 810); assert.ok(!staying()); assert.ok(!st.seat); assert.equal(renderer.render, render); assert.equal(freed, 2);
+    // Switching patients must release the loading dialog too, before
+    // the old camera or shader callback has a chance to finish.
+    const controller = new AbortController();
+    const changing = enter(null, controller.signal);
+    await tick(); const wasPending = finish;
+    controller.abort();
+    assert.equal(await Promise.race([changing.then(()=>false, e=>e.message==='called off'), tick().then(()=>false)]), true);
+    st.pos.x = 820;
+    const next = enter(); await tick(); finish(); const admitted = await next;
+    wasPending(); await tick();
+    assert.equal(staying(), admitted);
+    assert.equal(st.pos.x, 820);
+    assert.ok(admitted && st.seat); admitted.close(); assert.equal(renderer.render, render); assert.equal(freed, 4);
+  } finally {
+    for (const [k, d] of old) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k];
+  }
+}
 console.log('emergency room ok: bill, way out, size, second button');

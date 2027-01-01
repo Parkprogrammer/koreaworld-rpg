@@ -90,6 +90,32 @@ const wall = (x, z) => Math.abs(x - 5) < .5 && z > -4 && z < 6;
   assert.ok(Math.hypot(near[0] - 10, near[1]) < 3.6 && !box(...near));
 }
 
+// Police radio a call in right away. Skip the walk to the van, keep the
+// actual dispatch, carry seat, handoff, and next call.
+for (const again of [false, true]) {
+  const { carry } = await import('../public/life/carried.js');
+  const C = globalThis.__koopCasualties = createCasualties(), st = { mode: 'walk', pos: new THREE.Vector3(), camDist: 5 };
+  globalThis.__game = { st };
+  const ag = { active: true, motion: new Float64Array(16) };
+  let active;
+  const dispatch = { custody: { job: { down: true } }, free: () => !active, call(o) {
+    return active = { state: 'drive', ag, left: 300, cancel() { active = null; this.state = 'end'; o.onEnd(this, 'cancel'); } };
+  } };
+  const S = createService({ THREE, st, dispatch, scene: new THREE.Scene(), agents: [ag], coll: { push: () => false }, ground: () => 0, surf: () => 0 });
+  const fall = () => C.collapse({ who: 'player', key: 'player', pos: st.pos }), e = fall();
+  S.frame(.01, 0); const job = S.jobs[0];
+  assert.ok(job && C.finish(e.id, job.id, { away: true }));
+  job.trip = carry({ ag, id: job.id, pose: () => ({ x: 0, y: 0, z: 0 }), onEnd: () => active?.cancel() });
+  S.frame(.01, 1); assert.equal(C.hp('player'), 40, '탑승한 환자');
+  if (!again) st.seat = null;
+  C.setHp('player', 94); const next = again ? fall() : null;
+  S.frame(.01, 2);
+  assert.equal(C.hp('player'), again ? 0 : 94, '이전 탑승객의 체력이 남지 않는다');
+  assert.equal(C.of('player'), next); assert.ok(job.trip.over && !st.seat && !active);
+  if (again) { S.frame(.2, 2.2); assert.equal(S.jobs[0]?.e, next, '같은 차가 새 환자에게 바로 출동한다'); }
+  S.dispose();
+}
+
 // ---- 뒷문: 실제 길거리 구급차 형상에서 ----
 globalThis.fetch = async u => { const b = fs.readFileSync(path.join(process.cwd(), 'public', String(u).replace(/^\.?\//, ''))); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; };
 const M = await import('../src/fleet/models.js'); await M.loadTrafficPack('models/traffic-pack.fmb');
