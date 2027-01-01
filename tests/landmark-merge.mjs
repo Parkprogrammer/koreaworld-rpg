@@ -57,8 +57,21 @@ picture.castShadow = picture.receiveShadow = true;
 picture.geometry.setAttribute('uv1', picture.geometry.attributes.uv.clone());
 trim.material.vertexColors = true;
 trim.geometry.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(24 * 3).fill(51), 3, true));
-assert.equal(mergeLandmarkGlb(group, surfaces), 3);
+// The merged short grid replaces a private copy, never a part's coordinates.
+const sourcePositions = group.children.map(o => o.geometry.attributes.position.array);
+const transfer = ArrayBuffer.prototype.transfer, returned = [];
+try {
+  if (transfer) ArrayBuffer.prototype.transfer = function (n) {
+    if (n === 0) returned.push(this.byteLength);
+    return transfer.call(this, n);
+  };
+  assert.equal(mergeLandmarkGlb(group, surfaces), 3);
+} finally {
+  if (transfer) ArrayBuffer.prototype.transfer = transfer;
+}
 const [all] = group.children, G = all.geometry, A = G.attributes, row = (a, i) => Array.from({ length: 3 }, (_, k) => a.getComponent(i, k));
+assert.ok(sourcePositions.every(a => a.byteLength > 0));
+if (transfer) assert.ok(returned.includes(A.position.count * 3 * Float32Array.BYTES_PER_ELEMENT), 'release the float grid after quantization');
 assert.equal(group.children.length, 1);
 assert.ok(all.castShadow && all.receiveShadow && all.material.map && all.material._em === 2);
 assert.deepEqual([all.userData.standardCount, all.userData.detailWithin, G.index.count], [24 + 36 * 3, 170, 36 * 4]);
