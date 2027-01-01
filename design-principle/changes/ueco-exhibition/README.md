@@ -36,21 +36,21 @@ Search Help for UECO, jump to the entrance and walk towards the glass doors. Exp
 
 The captures compare the same search in the existing Help menu with the field blurred. Both use Chrome at scale 1 and reduced motion. The game background and external fonts were excluded to isolate the menu. Percentages show changed pixels.
 
-- Before `e150688c932988fd9d9f2f93af34c17b385bc8d1`
-- After `1a83fdc139399a47fb11f809a14f3b68578463a1`
+- Before `540ca5c8cb73d50da423a378fd708a3456a48adc`
+- After `8918bf7c188b3e653ceb1ec1befed29792045907`
 
 ### 한국어
 
 | View | Before | After | Diff |
 | --- | --- | --- | --- |
-| 1280 x 720, 3.36% | ![pc before](ko/pc-before.png) | ![pc after](ko/pc-after.png) | ![pc diff](ko/pc-diff.png) |
-| 390 x 844, 22.34% | ![mobile before](ko/mobile-before.png) | ![mobile after](ko/mobile-after.png) | ![mobile diff](ko/mobile-diff.png) |
-| 844 x 390, 29.95% | ![landscape before](ko/landscape-before.png) | ![landscape after](ko/landscape-after.png) | ![landscape diff](ko/landscape-diff.png) |
+| 1280 x 720, 3.61% | ![pc before](ko/pc-before.png) | ![pc after](ko/pc-after.png) | ![pc diff](ko/pc-diff.png) |
+| 390 x 844, 22.36% | ![mobile before](ko/mobile-before.png) | ![mobile after](ko/mobile-after.png) | ![mobile diff](ko/mobile-diff.png) |
+| 844 x 390, 30.23% | ![landscape before](ko/landscape-before.png) | ![landscape after](ko/landscape-after.png) | ![landscape diff](ko/landscape-diff.png) |
 
 ### English
 
 | View | Before | After | Diff |
 | --- | --- | --- | --- |
-| 1280 x 720, 3.74% | ![pc before](en/pc-before.png) | ![pc after](en/pc-after.png) | ![pc diff](en/pc-diff.png) |
-| 390 x 844, 23.67% | ![mobile before](en/mobile-before.png) | ![mobile after](en/mobile-after.png) | ![mobile diff](en/mobile-diff.png) |
-| 844 x 390, 30.30% | ![landscape before](en/landscape-before.png) | ![landscape after](en/landscape-after.png) | ![landscape diff](en/landscape-diff.png) |
+| 1280 x 720, 4.54% | ![pc before](en/pc-before.png) | ![pc after](en/pc-after.png) | ![pc diff](en/pc-diff.png) |
+| 390 x 844, 24.12% | ![mobile before](en/mobile-before.png) | ![mobile after](en/mobile-after.png) | ![mobile diff](en/mobile-diff.png) |
+| 844 x 390, 31.25% | ![landscape before](en/landscape-before.png) | ![landscape after](en/landscape-after.png) | ![landscape diff](en/landscape-diff.png) |
