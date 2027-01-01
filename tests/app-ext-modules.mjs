@@ -494,6 +494,24 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-rice-work.js', './north-rice-ink.js', './north-rice-tread.js']);
   } else if (f === 'public/app-ext/north-rice-crop.js') {
     assert.deepEqual(imps, ['./north-rice-straw.js', './north-rice-mud.js', './north-rice-stacks.js', './north-rice-season.js', './north-display-kit.js', './north-park-kit.js', './north-rice-ink.js', './north-rice-sheet.js', './north-rice-tiles.js', './north-rice-banks.js', './north-rice-rows.js']);
+  } else if (f === 'public/app-ext/north-paddy-forge.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-paddy-wheels.js') {
+    assert.deepEqual(imps, ['./north-paddy-forge.js']);
+  } else if (f === 'public/app-ext/north-paddy-cab.js') {
+    assert.deepEqual(imps, ['./north-paddy-forge.js', './north-paddy-enamel.js', './north-paddy-wheels.js']);
+  } else if (f === 'public/app-ext/north-paddy-motor.js') {
+    assert.deepEqual(imps, ['./north-paddy-forge.js', './north-paddy-enamel.js']);
+  } else if (f === 'public/app-ext/north-paddy-teeth.js') {
+    assert.deepEqual(imps, ['./north-paddy-forge.js', './north-paddy-enamel.js']);
+  } else if (f === 'public/app-ext/north-paddy-enamel.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-paddy-tractor.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-paddy-forge.js', './north-paddy-enamel.js', './north-paddy-wheels.js', './north-paddy-cab.js', './north-paddy-motor.js', './north-paddy-teeth.js', './north-paddy-rows.js']);
+  } else if (f === 'public/app-ext/north-paddy-rows.js') {
+    assert.deepEqual(imps, ['./north-paddy-enamel.js']);
+  } else if (f === 'public/app-ext/north-paddy-road.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-paddy-tractor.js']);
   } else if (f === 'public/app-ext/north-rice-fields.js') {
     assert.deepEqual(imps, ['./north-rice-farmers.js', './north-rice-work.js', './north-rice-stacks.js', './north-rice-plots.js', './north-rice-crop.js', './north-rice-tread.js']);
   } else if (f === 'public/app-ext/north-rice-season.js') {

@@ -526,6 +526,9 @@ const rimhan={x:-30027.7,z:-26545.82,y:14.5,angle:-46.3,pads:[
   [169.5,53,49,22,13.62,9,4.3]
 ],clear:[[12.45,17.14,44,5.2,null,0,7.3]]};
 
+// The field inside the bend in the Chongchon. OSM w401717984.
+export const harrowSite={x:-77021.50876,z:-265725.99645,y:71.315,angle:45.64958};
+
 export const jungphyongGreen={x:232700,z:-443489};
 export const kosan={x:42184.368,z:-144346.483,angle:9.925};
 // The tank and fish pens are an estimated scene west of Samjigang-ri.
@@ -2285,6 +2288,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const wihwa=streetDisplays([wihwaFarm],'north-wihwa.js',670);
   const birches=streetDisplays([chongbongWalk],'north-chongbong.js',297);
   const pergola=streetDisplays([jungphyongGreen],'north-jungphyong-green.js',245);
+  const tiller=streetDisplays([harrowSite],'north-paddy-road.js',151,38);
   const riceWorks=streetDisplays(ricePaths,'north-rice-fields.js',257,51);
   const paddyFish=streetDisplays([samjigang],'north-samjigang.js',248);
   const harvest=streetDisplays([migok],'north-migok.js',382);
@@ -2781,6 +2785,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(streetLights)work.push(streetLights);
     const green=pergola.refresh(x,z,collider);
     if(green)work.push(green);
+    const plough=tiller.refresh(x,z,collider);
+    if(plough)work.push(plough);
     const wetFields=riceWorks.refresh(x,z,collider);
     if(wetFields)work.push(wetFields);
     const pond=paddyFish.refresh(x,z,collider);
@@ -3029,6 +3035,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       wihwa.release();
       birches.release();
       pergola.release();
+      tiller.release();
       riceWorks.release();
       paddyFish.release();
       harvest.release();

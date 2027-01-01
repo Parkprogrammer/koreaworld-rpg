@@ -1232,6 +1232,16 @@ The serving hatch photograph shows a white short-sleeved shirt, a black apron wi
 
 The photographs show different places and dates. The arrangement of the hatch and table on one porch, dimensions, position and sequence of play, hours and gestures are estimates. The three people appear only in this scene.
 
+<a id="chongchon-field"></a>
+
+### 청천강 굽이의 써레 / A harrow on the Chongchon floodplain
+
+- [옆에서 본 논바퀴와 써레](https://www.flickr.com/photos/mytripsmypics/5131645225)에서 붉은 깃발, 파란 운전실, 쇠살에 붙은 날, 뒤로 뻗은 연결대를 살폈다.
+- [앞에서 본 농기계](https://www.flickr.com/photos/mytripsmypics/38993284905)에서 작은 앞바퀴와 뒷바퀴의 폭을 가늠했다. [차체 옆면](https://www.flickr.com/photos/roman-harak/5536432557)에서는 배기관과 엔진 덮개, 운전실 창틀을 보았다.
+- [농경지](https://www.openstreetmap.org/way/401717984)와 [그 옆길](https://www.openstreetmap.org/way/401717983)의 방향은 OpenStreetMap, 강 굽이와 들판은 Copernicus Sentinel-2 장면 S2B_51TYE_20250529_0_L2A와 S2A_51TYE_20261028_1_L2A에서 확인했다. [농기계를 세운 곳](https://www.openstreetmap.org/?mlat=39.961507&mlon=126.105110#map=18/39.961507/126.105110)과 바퀴 자국, 쇠살의 수와 써레의 치수는 추정이다.
+
+The side and front photographs show the red flag, two-tone body, wheel blades and hitch. The third shows the exhaust and cab framing. OpenStreetMap and two Copernicus Sentinel-2 scenes locate the field and track. The parked machine and tyre marks are an interpretation. The blade count and harrow dimensions are estimates.
+
 <a id="rice-paths"></a>
 
 ### 안변과 철산의 논 / Paddies in Anbyon and Cholsan
