@@ -659,6 +659,14 @@ The two Hamhung views show both tall compact crowns and a lower, uneven line bey
 
 Of 194 source ways in the final set, four specify deciduous foliage, three specify broad leaves and the rest have neither tag. The mix of shapes, branch heights, seasons and roadside treatment is an interpretation. A mapped line records neither individual trees nor their present condition. See the [source and licence notes](NORTH.md).
 
+<a id="street-walls"></a>
+
+### 기와 담과 낮은 울타리 / Tiled walls and open railings
+
+[개성의 골목](https://www.flickr.com/photos/mytripsmypics/3561532257)과 [담이 꺾이는 자리](https://www.flickr.com/photos/mytripsmypics/25017789727/)에서 보이는 세로 벽돌과 붉은 가로 줄, [자전거 뒤편](https://www.flickr.com/photos/32681890%40N06/23259766334/)의 회색 벽돌을 참고했다. [아이들이 걷는 길](https://www.flickr.com/photos/32681890%40N06/23938671732/)에서는 모서리를 깎은 흰 면의 비례와 기와 색을 봤다. [물가 마을](https://kp.china-embassy.gov.cn/zxxx/202510/t20251031_11744935.htm)에서는 낮은 황토색 기단 위로 흰 울타리가 이어진다. 벽돌 줄눈과 빗물 자국은 게임에서 그린다. 각 길의 실제 벽돌 크기나 울타리 구멍 모양은 추정이다.
+
+The lane and courtyard corner in Kaesong show upright bricks below a red horizontal band. The cycling scene shows a grey variant. The children walking past a white wall give a sense of scale for the clipped corners and the green coping. A village photograph by the water shows white railings above an ochre base. The game draws its own mortar and rain marks. Brick dimensions and the shape of the openings at each site are estimates.
+
 <a id="farm-homes"></a>
 ### 청산리 살림집 / Chongsan-ri Farm Homes
 

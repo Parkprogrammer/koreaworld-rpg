@@ -557,6 +557,27 @@ Find **Jangchon Health Complex**. Each roundel on the south face holds one sylla
 
 Look for white posts with a black stripe where the road passes a field north of Hamhung or outside Hoeryong. In summer and autumn, pink, crimson and white cosmos grow in uneven groups among foxtails. Short dry grass remains around the posts during snow and outside the flowering season. The markers and flowers are estimates based on rural roads outside Pyongyang.
 
+### 지방 도시와 농촌의 길가 담 / Roadside walls in towns and villages
+
+[함흥 평수동 부근](https://www.openstreetmap.org/way/524909912)에서는 기와를 얹은 담의 흰 면이 짙은 테두리 안으로 들어간다. [남포](https://www.openstreetmap.org/way/1044329883)와 [명천 고참리 부근](https://www.openstreetmap.org/way/538759514)의 담은 벽돌을 세로로 세우고 그 위에 붉은 벽돌 세 줄을 눕혀 쌓았다. [황해도 도남리 부근](https://www.openstreetmap.org/way/1275269764)에서는 낮은 담 위에 마름모꼴로 뚫린 울타리 너머가 보인다.
+
+지도에 그려진 담과 울타리 143개에서 주택가 길과 맞닿는 부분을 골랐다. 대문과 샛길 앞을 비우고, 긴 담에도 통로를 두어 게임 안에 331개 구간이 남는다. 위치와 방향은 OpenStreetMap, 높이와 재료, 색은 [거리 사진](NORTH_PHOTOS.md#street-walls)을 바탕으로 한 추정이다. 사진 속 담이 이 구간에 있었다고 확인한 것은 아니다. 줄지어 선 기둥은 수직을 유지하고 기단과 지붕은 땅의 경사를 따른다.
+
+Near Pyongsu in Hamhung, white panels sit inside dark frames below a row of tiles. Around Nampho and Kocham in Myongchon, three horizontal courses of red brick top upright bricks. The open diamonds in the railing near Tonam in Hwanghae leave a view into the fields.
+
+The game uses 331 sections of 143 mapped barriers along residential roads. It leaves gaps at mapped gates and paths and adds passages along long runs. OpenStreetMap gives the lines and barrier classes. The dimensions and finishes are estimates drawn from [street photographs](NORTH_PHOTOS.md#street-walls). The photographed finishes have not been verified at the individual sites. The footings and caps follow the ground while the posts stay upright.
+
+#### 자료에서 다시 만들기 / Rebuild from source
+
+원본 자료가 있는 폴더에서 아래 두 명령을 실행한다. 첫 단계에서 `wall-frontages.json`을 쓴다. 둘째 단계는 게임 지형에서 도로, 나무와 집까지의 여유를 확인한다. `street-walls.bin`을 `public/north/`에 옮기고 `street-wall-cells.txt`의 목록을 `public/app-ext/north-world.js`에 반영한다. 둘째 명령에 `--check`를 붙이면 게임 파일과 대조한다.
+
+From the northern source cache, run the two commands below. The first writes `wall-frontages.json`. The second checks terrain and clearance from roads, trees and houses. Put `street-walls.bin` in `public/north/` and the list in `street-wall-cells.txt` in `public/app-ext/north-world.js`. To compare with the current game files, add `--check` to the second command.
+
+```sh
+python "$tools/street-walls.py"
+node "$tools/street-walls.mjs"
+```
+
 ### 장천리 농장마을 / Jangchon-ri Farm Village
 
 지도에서 **장천리 농장마을**을 고르면 평양 사동구역의 주택가에 도착한다. 길 서쪽으로 푸른 기와를 얹은 단층집이 세 줄로 서 있다. 낮은 옆문과 기둥 두 개가 받치는 현관, 줄눈을 낸 벽과 나무 창틀, 지붕 위의 흰 물통과 비스듬한 집열관이 보인다. 마을 양쪽과 남쪽 길 건너에는 주황색 지붕과 삼각 박공을 얹은 발코니가 있다.
