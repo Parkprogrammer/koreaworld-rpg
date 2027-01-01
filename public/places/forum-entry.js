@@ -6,7 +6,7 @@ export function gateway(x, z, yaw, half, y, bay, sign) {
   return { x, z, yaw, half, y, bay, sign, nx: Math.sin(yaw), nz: Math.cos(yaw) };
 }
 
-function markers(K, doors, color) {
+function markers(K, doors, color, [out, up] = [0, 0]) {
   const T = K.THREE,
     S = shapes(T);
   const map = sheet(T, 1024, 128 * doors.length, (g, w) => {
@@ -23,9 +23,9 @@ function markers(K, doors, color) {
       g.fillRect(8, y + 6, 10, 116);
     });
   });
-  doors.forEach(({ x, z, yaw, y, half }, i) => {
+  doors.forEach(({ x, z, yaw, y, half, nx, nz }, i) => {
     const width = Math.min(5.4, half * 1.8);
-    S.move(x, y, z, yaw);
+    S.move(x + nx * out, y + up, z + nz * out, yaw);
     S.box(0, 2.91, 0.32, width + 0.13, width / 8 + 0.1, 0.22, '#253744');
     S.face(0, 2.96, 0.439, width, width / 8, 0, [
       0.004,
@@ -35,7 +35,7 @@ function markers(K, doors, color) {
     ]);
     S.box(0, 2.9, 0.425, width - 0.08, 0.028, 0.065, '#fff4d6');
     for (const a of [-1, 1]) {
-      S.box(a * (width / 2 - 0.15), 2.89, 0.19, 0.055, 0.07, 0.4, '#849ba5');
+      S.box(a * (width / 2 - 0.15), 2.89, 0.19 - out / 2, 0.055, 0.07, 0.4 + out, '#849ba5');
       S.box(a * (width / 2 - 0.15), 2.89, 0.36, 0.07, 0.12, 0.04, '#a4c2c7');
     }
   });
@@ -112,7 +112,7 @@ export function arrivals(K, place, load) {
         if (signs) signs.visible = false;
         return;
       }
-      signs ??= markers(K, doors, color);
+      signs ??= markers(K, doors, color, place.mount);
       signs.visible = true;
       signs.position.set(m.x, m.y, m.z);
       if (hall || pending || !K.onFoot()) return;
