@@ -8,28 +8,9 @@ import { dateOf } from '../when.js';
 import { visitor } from '../../../lib/visitor.js';
 import { sound, heard } from '../sound.js';
 import { solidsOf } from '../../../traffic-ext/moving-solids.js';
+import { STOOL, SEAT_BACK, grip, holdRod, stool, rod, line } from './tackle.js';
 
 const FIELD = 0, ROD = 1, LINE = 2, FISH = 3, BUOY = 4, CHAIR = 5, CROWD = 6, { sin, cos, PI, hypot } = Math;
-
-// The regular rod gesture equips a full-length casting rod. The festival
-// already draws the ice rod, so aim an empty hand at its real handle.
-// Seat height and joint targets are expressed in the current rig's units.
-const STOOL = .18, SEAT_BACK = .90;
-function holdRod(o) {
-  if (!o.seat) return;
-  const scale = o.seat.height / STOOL, angle = Math.atan2(.08, .12) - o.arg.pitch;
-  const weight = o.w;
-  o.w = 1;
-  o.spine(.06);
-  o.head(.38);
-  for (const side of ['L', 'R']) {
-    const k = side === 'L' ? 1 : -1;
-    o.foot(side, [k * .18 * o.scale, o.floor + .067 * o.scale, .54 * o.leg], [Math.SQRT1_2, 0, 0, Math.SQRT1_2], 1, [k * .48, .8, 1], true);
-  }
-  o.hand('L', { at: 'knee', level: true, off: [-.025, .02, -.025], palm: [-.1, -1, 0], fingers: [-.35, -.1, 1], pole: [.45, -1, .1], hand: 'rest' });
-  o.hand('R', { point: [0, o.arg.height * scale, (SEAT_BACK - .5) * scale], palm: [0, cos(angle), -sin(angle)], fingers: [-1, 0, 0], pole: [.9, -.5, -.1], hand: 'shaft', via: 'grip' });
-  o.w = weight;
-}
 
 export function create(K) {
   const LANDING = .42;
@@ -78,15 +59,8 @@ export function create(K) {
         // strings of lamps for the night, with little paper fish
         T.lit = 1; for (let k = 0; k < 3; k++) for (let i = 0; i < 15; i++) { const x = -F.hw + 2 + i * 3.4, z = -18 + k * 14, y = 4.2 - .5 * sin(i / 14 * PI * 3) ** 2; T.skin(FIELD, [[x, y, z - .3, .02, .02, 0xffd890], [x, y, z, .07, .14, [0xff9a5a, 0xffe08a, 0x8fd0ff][i % 3]], [x, y, z + .22, .03, .05], [x, y, z + .36, .02, .1]], 5, false); } T.lit = 0; yield;
       }
-      // A folding stool travels with the angler in the same skinned mesh.
-      T.box(CHAIR, 0x315256, 0, STOOL - .018, 0, .37, .036, .29)
-        .box(CHAIR, 0x477477, 0, STOOL + .024, 0, .365, .05, .285);
-      for (const side of [-1, 1]) {
-        T.box(CHAIR, 0x1f333c, 0, .012, side * .118, .39, .024, .027);
-        for (const leg of [-1, 1]) T.box(CHAIR, 0xabb8b9, side * (.154 + leg * .011), .084, 0,
-          .02, .28, .02, { rx: leg * 1.04 });
-      }
-      T.skin(ROD, [[0, -.032, -.048, .016, .016, 0x23303d], [0, 0, 0, .014, .014, 0x2a5fa8], [0, .08, .12, .012], [0, .34, .5, .005, .005, 0xd9dde0]], 5, false).skin(LINE, [[0, 0, 0, .003, .003, 0xe8ecee], [0, -1, 0, .003]], 3, false);
+      // The stool travels with the angler in the same skinned mesh.
+      stool(T, CHAIR); rod(T, ROD); line(T, LINE);
       // Sancheoneo. The mouth touches the line and the tail ends 34 cm away.
       // Mark both flanks so the markings follow the fish as it turns.
       T.skin(FISH, [[0, 0, .17, .003, .004, 0x263e40], [0, 0, .134, .017, .023, 0x638083],
@@ -127,7 +101,7 @@ export function create(K) {
       const pull = hole.state === 'pull' ? .8 + .2 * Math.max(0, 1 - (hole.t - hole.last) * 4) : hole.lift;
       const target = hole.state === 'bite' ? .17 : -.21 * pull;
       pose.pitch += (target - pose.pitch) * Math.min(1, dt * 14);
-      pose.height = .46 - .18 * pose.pitch;
+      pose.height = grip(pose.pitch); seat.gear.lean = pose.pitch;
       const gy = seat.top + pose.height, sp = sin(pose.pitch), cp = cos(pose.pitch);
       S.R.put(ROD, hx - sin(a) * .5, gy, hz - cos(a) * .5, a, pose.pitch);
       const reach = .5 * cp + .34 * sp - .5, ty = gy + .34 * cp - .5 * sp;
@@ -249,11 +223,11 @@ export function create(K) {
     const hx = X(q[0]), hz = Z(q[1]), a = facing(hx, hz, Math.atan2(hx - p.x, hz - p.z), anglers);
     const x = hx - sin(a) * SEAT_BACK, z = hz - cos(a) * SEAT_BACK;
     const bank = S.quick() ? { x: p.x, z: p.z, trip: G().st.activityTrip } : null;
-    const pose = { height: .46, pitch: 0, poseRide(o) { if (S.ride?.act.arg === o.arg) holdRod(o); } };
+    const gear = { is: 'angler', lean: 0 }, pose = { height: grip(0), pitch: 0, poseRide(o) { if (S.ride?.act.arg === o.arg) holdRod(o); } };
     hole = R.createHole();
-    seat = { hole: q, yaw: a, pose, top, trial, current, day: S.day.n };
+    seat = { hole: q, yaw: a, pose, gear, top, trial, current, day: S.day.n };
     if (!startRide(S, {
-      sit: STOOL, doing: 'hands_lap', arg: pose,
+      sit: STOOL, doing: 'hands_lap', arg: pose, gear,
       place(dt, o) {
         if (!current()) return false;
         o.x = x; o.z = z; o.y = y0 + top; o.yaw = a;
