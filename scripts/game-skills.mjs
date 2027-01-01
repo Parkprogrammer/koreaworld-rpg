@@ -12,6 +12,7 @@ const skills = [
   ['koop-playtest', /^(?:public\/(?:ui|phone|interact|visit|life|people)\/|src\/(?:main|walking|input)|tests\/(?:activity|save-activities|loose-things))/],
   ['koop-collision', /^(?:src\/(?:walking|streamer|props\/)|public\/(?:carjack\/|app-ext\/rooftops|data\/rooftop-props|interact\/(?:loose|vault)|people\/treads|props-ext\/)|scripts\/lib\/(?:park-props|roof-props|facility-props|prop-kit)\/|tests\/(?:street-tops|walking|landmark-slopes|bollards|regress-push|loose-things|promote-local-assets|shade-trees))/],
   ['koop-webgl-performance', /^(?:src\/(?:streamer|chunk|render|props\/|traffic\/)|public\/(?:people|props-ext|app-ext)\/|scripts\/(?:vite|bench-stream-commits|render-benchmark|mobile-benchmark|perf-ab|perf-duel)|vite\.config|tests\/(?:perf|scene-cost|memory-growth|flight-waste|webgpu))/],
+  ['koop-north-scenes', /^(?:public\/(?:app-ext\/north-|north\/)|scripts\/north\/|tests\/north-|docs\/NORTH(?:[_.]|$))/],
   ['real-world-reconstruction', /^(?:src\/landmarks\/|data\/ngii\/|public\/landmarks\/)/],
   ['add-city-rpg', /^(?:public\/data\/.*directory\.json$|src\/districts\.js$|data\/cities\/)/],
   ['korea-game-media', /\.(?:glb|gltf|webp|png|wav|ogg|mp4|webm)$/i],
@@ -24,10 +25,12 @@ const commands = body => Array.from(body.matchAll(/`([^`\n]+)`/g), m => m[1]);
 export function exampleFiles(command) {
   if (/^(?:src|public|scripts|tests)\/[\w./-]+\.[\w-]+$/.test(command) && !command.includes('..')) return [command];
   const [tool, path, mode, ...args] = command.trim().split(/\s+/);
-  if (tool !== 'node' || !path) return [];
+  if (!path || path.includes('..')) return [];
+  if (tool === 'python3') return /^(?:scripts|\.claude\/skills\/koop-[\w-]+\/scripts)\/[\w./-]+\.py$/.test(path) ? [path] : [];
+  if (tool !== 'node') return [];
   if (path === 'scripts/ci-tests.mjs' && mode === 'only')
     return args.every(t => /^[\w.-]+\.mjs$/.test(t)) ? args.map(t => 'tests/' + t) : [];
-  return /^(?:tests|scripts)\/[\w./-]+\.[cm]?js$/.test(path) && !path.includes('..') ? [path] : [];
+  return /^(?:tests|scripts)\/[\w./-]+\.[cm]?js$/.test(path) ? [path] : [];
 }
 
 export function suggest(files) {
@@ -38,8 +41,8 @@ export function suggest(files) {
   }));
   return skills.filter(([name, pattern]) => {
     const file = fileOf(name);
-    if (paths.has(file)) return true;
-    for (const path of paths) if (pattern.test(path)) return true;
+    const dir = posix.dirname(file) + '/';
+    for (const path of paths) if (path.startsWith(dir) || pattern.test(path)) return true;
     return name.startsWith('koop-') && existsSync(root + file)
       && commands(read(file)).some(cmd => exampleFiles(cmd).some(path => paths.has(path)));
   }).map(([name]) => name);
@@ -100,7 +103,7 @@ export function check() {
       if (command.startsWith('npm run ') && !Object.hasOwn(scripts, command.split(' ')[2])) errors.push(file + ' -> ' + command);
       const path = command.split(' ')[0];
       if (/^(?:tests|scripts|public|src)\//.test(path)) verifyPath(file, path);
-      if (command.startsWith('node ')) {
+      if (/^(?:node|python3) /.test(command)) {
         const files = exampleFiles(command);
         if (!files.length) errors.push(file + ' -> ' + command);
         for (const target of files) verifyPath(file, target);

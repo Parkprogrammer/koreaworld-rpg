@@ -30,6 +30,13 @@ assert.deepEqual(suggest(['src/landmarks/palace-grounds.js']), ['koop-collision'
 for (const file of ['src/arrival.js', 'tests/landmark-raised-collision.mjs', 'scripts/regional-landmarks/gangwon/r3-caves.json'])
   assert.deepEqual(suggest([file]), ['koop-collision']);
 assert.deepEqual(suggest(['src/districts.js']), ['add-city-rpg']);
+for (const file of ['public/north/atlas.bin', 'public/data/peninsula.json', 'tests/north-kiosks.mjs',
+  'scripts/north/atlas.py', 'docs/NORTH_PHOTOS.md', '.claude/skills/koop-north-scenes/scripts/check_places.py'])
+  assert.deepEqual(suggest([file]), ['koop-north-scenes']);
+assert.deepEqual(suggest(['public/app-ext/north-world.js']), ['koop-webgl-performance', 'koop-north-scenes']);
+assert.deepEqual(exampleFiles('python3 scripts/north/atlas.py'), ['scripts/north/atlas.py']);
+for (const text of ['python3 scripts/../outside.py', 'python3 -c exit()', 'python3 scripts/*.py', 'python3 /tmp/test.py'])
+  assert.deepEqual(exampleFiles(text), []);
 assert.deepEqual(suggest(['docs/unrelated.md']), []);
 assert.deepEqual(check(), []);
 console.log('Game skill routes, links and commands OK');
