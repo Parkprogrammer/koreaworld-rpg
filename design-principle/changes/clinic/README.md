@@ -1,7 +1,7 @@
 # 내 진료비만 내기 / Paying for one patient
 
-- Before `439de23bd358a15c9b2a6b0cbf865dc1dde18849`
-- After `097e900c82dc4e40d2b6f242cfedf3f80a6c782f`
+- Before `881c3f5875c9c79404c0d8019e8c5788b7f247bd`
+- After `0fea9cc3461d5f3f8704223af78c2ba6de77d1fe`
 - Chromium 1280 x 720 keyboard, 390 x 844 touch, Korean and English. See `payment-ko`, `payment-en`, `payment-later-ko` and `payment-later-en` for the before, after and diff images.
 
 ## 한국어
