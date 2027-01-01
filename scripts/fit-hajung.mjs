@@ -138,12 +138,13 @@ function island(tile) {
 // approaches and every crossing then meet the same pedestrian surface.
 function abutment(tile) {
   const cells=[];
-  for(let z=3780;z<3874;z++)for(let x=-4999;x< -4900;x++){
+  // Ease the banks into the two turning lanes, including the path at the west tile boundary.
+  for(let z=3780;z<3900;z++)for(let x=-4999;x< -4875;x++){
     const dx=x-b.x1,dz=z-b.z1,s=dx*b.ux+dz*b.uz,l=dz*b.ux-dx*b.uz;
     // Signed distance along the bridge to the centre of OSM 475190608.
     const gap= -s-119.7+.133*l;
     const k=Math.min(1,(s+185)/12,(-s-126)/8,(gap-8)/6,
-      (l+38)/11,(48-l)/13,(x+5000)/6,(z-3780)/7,(3874-z)/7,(-4900-x)/8);
+      (l+40)/16,(65-l)/33,(x+5000)/12,(z-3780)/7,(3900-z)/11,(-4875-x)/10);
     if(k<=0)continue;
     const y=surface(tile,x,z);
     // A2 lanes climb gently across the junction, then more steeply
@@ -156,8 +157,8 @@ function abutment(tile) {
     cells.map(({x,z})=>Math.round(surface(tile,x,z)*100))
   )).digest('hex');
   const from=signature();
-  if(from==='ee0891d7188fce5f7fa534dbbe4f2bec9fe5ff0756de488f6cb01320ddf263ce')return;
-  assert.equal(from,'a139fbba8b0d12974056bd7a7767bd946470dcc771091a95db8105b06b943ba2','Recheck the Yeouido underpass');
+  if(from==='89912dc0e88de09c0bba35de09af9540cde94882b9a39cd82f78308919e2afa8')return;
+  assert.equal(from,'b536dc34c293190b784abbaf866dfc25dc4f7cc9032f3ce7e4d21b50b004b7eb','Recheck the Yeouido underpass');
   for (const {x,z,height} of cells) {
     const i=Math.floor(x/50),j=Math.floor(z/50);
     for(const a of x===i*50?[i-1,i]:[i])for(const c of z===j*50?[j-1,j]:[j]){
@@ -166,7 +167,7 @@ function abutment(tile) {
       g[(z-c*50)*51+x-a*50]=Math.round(height*100);
     }
   }
-  assert.equal(signature(),'ee0891d7188fce5f7fa534dbbe4f2bec9fe5ff0756de488f6cb01320ddf263ce');
+  assert.equal(signature(),'89912dc0e88de09c0bba35de09af9540cde94882b9a39cd82f78308919e2afa8');
 }
 
 const approach=new URL('../public/chunks/height_-5_3.bin',import.meta.url);

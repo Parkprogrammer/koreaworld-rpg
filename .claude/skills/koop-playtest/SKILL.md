@@ -20,7 +20,9 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 
 액티비티를 끝냈는데 재미가 오르지 않으면 `node scripts/ci-tests.mjs only visit-namsangol.mjs visit-ikseon-pay.mjs`로 판이 끝나는 순간을 확인한다. 제기차기는 3번으로 개인 기록 경험치를 받아도 재미는 그대로다. 10번과 12번을 연달아 성공하면 판마다 한 번씩 오른다. 인형 뽑기는 빈 집게, 첫 성공, 재성공 순으로 확인한다. 마지막 모금이 입에 닿기 직전에 일어나면 나가는 중에 보상이 생기지 않아야 한다.
 
-장소의 성공 처리가 한 번만 실행되는 지점에서 `K.fun()`을 호출한다. 일일 경험치 제한은 그 뒤에 확인한다. `K.reward()`는 기록 경신과 추가 보너스에도 쓰므로 각 지급을 따로 센다.
+재미가 안 오른다는 제보를 받으면 먼저 장소 코드를 찾는다. `public/places/places.js`에서는 `node tests/places.mjs`로 `K.reward`에 넘긴 `fx`가 `public/data/life.json`의 `acts`에 있는지 확인한다. 지갑이나 자리를 바꾼 뒤에도 보상이 나오면 [방문자와 결제](../koop-visit-state/SKILL.md#한국어)를 따른다.
+
+`public/visit/kit.js`를 쓰는 놀이에서는 성공 처리가 한 번만 실행되는 지점에서 `K.fun()`을 호출한다. 일일 경험치 제한은 그 뒤에 확인한다. `K.reward()`는 기록 경신과 추가 보너스에도 쓰므로 각 지급을 따로 센다.
 
 수집은 새 기록과 다시 보기를 나눈다. `node tests/visit-tickets.mjs`에서 궁궐 매표, 검표, 도장 찍기, 수첩 보기를 순서대로 한다. 새 도장이 찍힐 때만 재미가 한 번 오른다. 마지막 도장으로 한 쪽을 다 채워도 같다. 도장을 찍기 전에 캐릭터를 바꾸면 아무것도 남지 않고, 찍은 뒤에 바꾸면 다음 사람에게 수첩이 뜨지 않아야 한다.
 
@@ -38,7 +40,7 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 
 UI를 바꿨으면 [디자인 원칙](../../../design-principle/ui-ux/README.en.md)과 `AGENTS.md`의 검수를 따른다. 입력, 화면, 실제 상태, 저장값 중 처음 틀린 단계를 고친다. 화면만 갱신하고 보상 함수가 두 번 불리는 문제를 남기지 않는다.
 
-지역 놀이에서 재미가 그대로면 `node scripts/ci-tests.mjs only jegi-kicking.mjs stone-skipping.mjs kite-flying.mjs yut-nori.mjs`로 확인한다. 한 번 이상 찬 판이 끝날 때, 돌이 튈 때, 연을 목표 시간만큼 띄울 때, 승패가 갈릴 때 각각 한 번 오른다. 기록을 못 깬 재도전도 센다. 상대 차례나 다음 프레임 전에 몸을 바꾸면 이전 판의 결과가 따라오지 않아야 한다.
+제기차기, 물수제비, 연날리기, 윷놀이에서 재미가 그대로면 `node scripts/ci-tests.mjs only jegi-kicking.mjs stone-skipping.mjs kite-flying.mjs yut-nori.mjs`로 확인한다. 한 번 이상 찬 판이 끝날 때, 돌이 튈 때, 연을 목표 시간만큼 띄울 때, 승패가 갈릴 때 각각 한 번 오른다. 기록을 못 깬 재도전도 센다. 상대 차례나 다음 프레임 전에 몸을 바꾸면 이전 판의 결과가 따라오지 않아야 한다.
 
 환선굴 입구에서는 `public/ui/things-to-do.js`의 실제 이동을 거쳐 발판과 지형이 모두 로드된 뒤 거리와 발 높이를 확인한다. 지형 높이만 대입하면 매표소 발판 아래에 서서 입장 범위 밖으로 밀릴 수 있다.
 
@@ -57,7 +59,9 @@ UI를 바꿨으면 [디자인 원칙](../../../design-principle/ui-ux/README.en.
 
 Run `node scripts/ci-tests.mjs only visit-namsangol.mjs visit-ikseon-pay.mjs` to check the end of a round. A three-kick personal best earns XP alone. Ten kicks and then twelve each earn one fun boost. Try an empty claw, a win and a repeat win. Get up just before the last sip reaches the mouth and check that the exit animation cannot award it.
 
-For visit games, call `K.fun()` once at the transition to success, before any daily XP limit. Track `K.reward()` separately because it also pays for personal records and extra bonuses.
+When fun stays flat, identify the place code first. For `public/places/places.js`, run `node tests/places.mjs` and check the `fx` passed to `K.reward` against `acts` in `public/data/life.json`. Follow [Visits and payments](../koop-visit-state/SKILL.md#english) if a reward follows a change of wallet or seat.
+
+For games using `public/visit/kit.js`, call `K.fun()` once at the transition to success, before any daily XP limit. Track `K.reward()` separately because it also pays for personal records and extra bonuses.
 
 Separate collecting an item from viewing it. Use `node tests/visit-tickets.mjs` to buy a palace ticket, show it, stamp the book and reopen it. Only a new imprint grants fun, once even if it completes a page. Switch characters before contact to cancel. Switch after contact to check the delayed page stays with the original visitor.
 
@@ -75,7 +79,7 @@ Check the time between inputs and between the shutter and the captured frame.
 
 Follow [the design rules](../../../design-principle/ui-ux/README.en.md) and `AGENTS.md` for UI work. Isolate the first divergence among input, display, simulation and storage. Check that one interaction produces one effect.
 
-For missing fun in regional games run `node scripts/ci-tests.mjs only jegi-kicking.mjs stone-skipping.mjs kite-flying.mjs yut-nori.mjs`. Count one gain when a round ends with a kick, a stone skips, a kite reaches its hold time or either side wins at yut. Repeat below the record. Switch players before the AI turn or the next frame and check that the old result stays behind.
+For missing fun in regional games such as jegi kicking, stone skipping, kite flying and yut nori, run `node scripts/ci-tests.mjs only jegi-kicking.mjs stone-skipping.mjs kite-flying.mjs yut-nori.mjs`. Count one gain when a round ends with a kick, a stone skips, a kite reaches its hold time or either side wins at yut. Repeat below the record. Switch players before the AI turn or the next frame and check that the old result stays behind.
 
 At Hwanseongul, take the real trip from `public/ui/things-to-do.js`. Check distance and foot height once both the platform and terrain have loaded. Setting feet to terrain height alone can put the walker under the ticket deck and push them out of reach.
 

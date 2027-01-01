@@ -272,6 +272,16 @@ From 7 am until 6 pm four passengers wait and two people move a handcart. The wh
 
 Search for **Jongphyong Field Shelter (approximate location)**. Under a whitewashed tree, one person turns a spanner while another steadies the front wheel. Cross the road and follow the path between the rows up the bank. The ladder and shelter are scenery. The two local figures appear from 9 am until 5 pm in dry weather outside winter. Reduced motion holds the pose. Step out of the work area to let the pair appear. Neither figure has a population record. [Photographs and placement](NORTH_PHOTOS.md#jongphyong) explain the estimate.
 
+### 평원군 운봉리 김장마당 / Unbong Kimchi Yard, Phyongwon
+
+**평원군 운봉리 김장마당 (위치 추정)**을 찾으면 붉은 지붕 아래 흰 난간이 보인다. 담 사이로 들어가면 왼쪽에 장독대가 있고 오른쪽에는 배추밭이 있다. 가을에 비나 눈이 오지 않는 날 오전 8시부터 오후 4시 전까지 두 사람이 마당에서 배춧잎에 양념을 바른다. 동작 줄이기를 켜면 일하는 자세로 멈춘다. 그 자리에 서 있으면 자리를 비운 뒤에 상이 나온다.
+
+[사진에서 확인한 부분과 추정한 부분](NORTH_PHOTOS.md#unbong)은 구분해 적었다. 길 건너 녹색 건물의 앞계단은 정면과 양옆에서 오르내릴 수 있다. 김장하는 두 사람은 이 마당의 연출용 인물이며 인구 통계에 포함하지 않는다.
+
+Search for **Unbong Kimchi Yard, Phyongwon (approximate location)**. Walk through the fence towards the white balconies. Look left for the storage jars and right for the cabbage rows. On dry autumn days from 8 am until 4 pm two neighbours fold the seasoned leaves. Reduced motion holds a single pose. If you are standing in their spot, step away to let the board appear.
+
+Across the road the steps of the green building wrap around both sides of the entrance. [Photographs and location estimates](NORTH_PHOTOS.md#unbong) explain the interpretation. Both people belong to the scene and are excluded from population counts.
+
 ### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
 
 **계남리 물가놀이터**를 검색하면 황해남도 신원군 계남축산농장 입구 다리에서 개울을 따라 남쪽을 바라본다. 동쪽 둑으로 내려가 흰 난간을 따라가면 빨간 차양, 그네와 버드나무 사이로 바위 위의 문어 조형물이 보인다. [사진과 배치 근거](NORTH_PHOTOS.md#gyenam)
@@ -1592,6 +1602,14 @@ Search for **Kwangnyang Bay Salt Pans** to reach the dirt track south of Hwado S
 Choose **Huichon Hotel** to face the pink balconies across the forecourt. Look for the gold lettering on the blue glass. Walk up the centre steps or follow the slopes on either side of the potted plants. From the landing you can see the woven screen, door pulls and the folds of the curtains.
 
 The [front photograph](NORTH_PHOTOS.md#huichon) and building outline guide the exterior. Storey heights, side and rear walls, ramps, planting and summer flowers are estimates. The doors stay closed.
+
+### 개성 서쪽 강냉이 건조마당 / Maize drying yard west of Kaesong
+
+북한 지도에서 **개성 서쪽 강냉이 건조마당 (위치 추정)**을 찾으면 농로 옆에 선다. 뒤쪽 천막 안에는 포대와 나무 걸상이 있고, 곁에 짐칸을 단 뜨락또르가 서 있다. 가을에 비나 눈이 그치면 코스모스 옆에 강냉이를 널어 말린다. 낮에는 천막에 앉은 사람이 두 손으로 이삭을 돌려 본다. 가까이 다가가면 이삭 끝과 알갱이가 보이고, 그 위를 밟으면 발이 낟알 높이까지 올라간다.
+
+Search the northern map for **Maize drying yard west of Kaesong (approximate location)**. A tractor and trailer stand beside a canvas shelter all year. Walk between the sacks and the parked tractor. On dry autumn days, look past the cosmos flowers for yellow ears of maize. A seated worker turns one in the light. The foot surface follows the drying bed. The exact farm in the photograph remains unknown.
+
+[사진과 위치 근거 / Photographs and placement](NORTH_PHOTOS.md#kaesong-harvest)
 
 ### 청산리 청산상점 / Chongsan Store, Chongsan-ri
 
