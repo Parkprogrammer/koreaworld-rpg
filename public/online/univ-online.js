@@ -373,7 +373,7 @@ export function createOnline(g) {
     const m = aboard ? 'b' : taken() ? 't' : ride ? 'p' : st.mode === 'drive' ? (isAircraft?.() ? 'a' : 'd') : st.mode === 'fly' ? 'f' : 'w';
     const now = performance.now(), dash = meetKit?.token || st.diamondRoom?.token || '', crowd = dash ? '' : myGuards(p, now), riot = dash ? '' : myRiot(now), slot = crowd || riot ? crewTurn(now) : '';
     const av = globalThis.__game?.avatar, vt = av?.status === 'ready' && (av.onlineToken?.() || av.tok?.()) || '', more = av?.realistic && vt[0] === 'v' && (slot ? slot === 'x' : turnOf(now)) ? myExtra(av) : '';   // 세 번째 토큰: 내 꾸민 외형
-    return ['c' + (cx + 100) + 'x' + (cz + 100) + 'y' + yb, 'm' + m + (aboard ? aboard.token : m === 't' ? plainId(taken().id) : m === 'd' || m === 'a' ? plainId(st.airPilot?.net.room || st.car?.id) : ride ? tagOf(ride.id) : p.room || (m === 'w' && globalThis.__koopCasualties?.of('player') ? 'down' : m === 'w' && (globalThis.__koopMiles?.token || globalThis.__koopDuty?.token) || '')), ...(dash ? [dash] : slot === 'n' ? [riot && (!crowd || riotKit.turn(now)) ? riot : crowd] : more ? [more] : vt ? [vt] : [])];
+    return ['c' + (cx + 100) + 'x' + (cz + 100) + 'y' + yb, 'm' + m + (aboard ? aboard.token : m === 't' ? plainId(taken().id) : m === 'd' || m === 'a' ? plainId(st.airPilot?.net.room || st.car?.id) : ride ? tagOf(ride.id) : st.seat?.jamsilPlayer ? 'jfplayer' : p.room || (m === 'w' && globalThis.__koopCasualties?.of('player') ? 'down' : m === 'w' && (globalThis.__koopMiles?.token || globalThis.__koopDuty?.token) || '')), ...(dash ? [dash] : slot === 'n' ? [riot && (!crowd || riotKit.turn(now)) ? riot : crowd] : more ? [more] : vt ? [vt] : [])];
   }
   function publish(dt, force) {
     if (state !== 'online') return;
