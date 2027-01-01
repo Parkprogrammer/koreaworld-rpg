@@ -19,6 +19,8 @@ description: Follow a KO-OP visit through payment, interrupted input, seat relea
 6. 돗자리 보증금 문제는 `node tests/places.mjs`로 재현한다. `public/places/forest-park.js`에서 손동작 취소, 지갑 지연, 반납, 시민 교체를 시험한다. 20,000원에서 대여료와 보증금으로 8,000원이 빠지면 12,000원이다. `koop:body-save` 때 원래 지갑으로 5,000원을 돌려주고, 이전 반납 버튼을 다시 눌러도 두 지갑의 잔액이 그대로여야 한다.
 7. 실내에서 나갔는데도 사진이 찍히거나 오락기 요금이 빠진다면 `node tests/places-hall.mjs`를 실행한다. `public/places/hall.js`에서 입장 중 시민을 바꾸고 이전 안내를 다시 누른다. 별마당도서관은 화면을 그리기 전에 촬영을 취소하면 사진과 보상이 모두 0건이다. 해방촌 오락기(`public/places/haebangchon-market.js`)에서는 거절된 결제를 다시 시도할 수 있어야 한다. 500원 결제 중 일어나면 요금과 새 판 모두 0건이다.
 
+고속터미널 의자가 바뀌면 `node tests/places-hall.mjs`에서 `public/places/express-terminal-hall.js`의 이웃한 두 좌석을 고른다. 앞서 본 좌석이 바뀌거나 찼으면 이전 버튼은 무시한다. 새 안내로 앉은 좌표와 일어난 뒤의 위치도 확인한다.
+
 새 경계 사례를 찾으면 입력과 응답 순서, 청구 횟수, 남는 표나 조작을 해당 테스트에 고정한다. 이 절차에 바뀐 판단 기준과 재현 명령을 두 언어로 남기고 [안내서](../../../docs/GAME-SKILLS.md#한국어)를 점검한다.
 
 ## English
@@ -32,5 +34,7 @@ A player stands up while buying a Gyeongbokgung ticket. Check whether the card w
 5. Run `node tests/places.mjs` for place activities. Finish the performance in `public/places/starfield-library.js` twice in quick succession. In `public/places/places.js`, `K.reward` should send two need effects and one XP award. If fun stays flat, check the effect name against `acts` in `public/data/life.json`. Change the player, distance and opening status separately. Only a fresh prompt should still work. Order tea twice in `public/places/haebangchon-roof.js` before the wallet responds. Expect a single 6,000 won charge.
 6. Check the mat deposit with `node tests/places.mjs`. In `public/places/forest-park.js`, interrupt the handoff, delay the wallet, return the mat and switch bodies. Starting with 20,000 won, paying 8,000 leaves 12,000. On `koop:body-save` the outgoing wallet gets 5,000 back. Press the old return button again and check both balances stay unchanged.
 7. For late indoor actions run `node tests/places-hall.mjs`. Switch bodies during entry in `public/places/hall.js` and replay the old prompt. Cancel a Starfield Library photo before the next frame. Expect no print and no reward. Retry a declined payment at the arcade in `public/places/haebangchon-market.js`. Stand up while the 500 won charge is pending and check for zero charges and zero new rounds.
+
+For a changed terminal seat, use `node tests/places-hall.mjs` with two adjacent seats from `public/places/express-terminal-hall.js`. Ignore a stale prompt if the seat changed or is occupied. Verify the coordinates after sitting with a fresh prompt and after standing up.
 
 For a new boundary case, keep the input order, response order, charge count and surviving ticket or controls in the relevant test. Record the new decision and reproducer here in both languages and check the [guide](../../../docs/GAME-SKILLS.md#english).

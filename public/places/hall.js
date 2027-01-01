@@ -86,10 +86,13 @@ export async function openHall(K, o) {
   H.offer = (out, q) => {
     const d = hypot(q.x - x, q.z - z);
     if (!available(q, d) || !H.current()) return;
-    const previous = pose, run = q.run;
+    // A terminal can reuse q for a different seat or boarding gate on the next frame.
+    const previous = pose, target = q.s, run = q.run;
     const option = { ...q, kind: 'home', s: q, d, label: K.tr(q.label) };
     if (run) option.run = c => {
-      if (!H.current() || pose !== previous || !available(option, hypot(option.x - x, option.z - z))) return false;
+      if (!H.current() || pose !== previous || q.s !== target) return false;
+      if (q.x !== option.x || q.z !== option.z || q.y !== option.y) return false;
+      if (!available(q, hypot(q.x - x, q.z - z)) || q.ok && !q.ok()) return false;
       return run(c);
     };
     out.push(option);

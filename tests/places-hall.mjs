@@ -101,6 +101,13 @@ try {
   assert.equal(teaOrders, 1);
   shop.move(2, 3);
 
+  let openForOrders = true;
+  const teaOptions = [];
+  shop.offer(teaOptions, { ...offer, ok: () => openForOrders });
+  openForOrders = false;
+  teaOptions[0].run(teaOptions[0]);
+  assert.equal(teaOrders, 1);
+
   // The same stop key must not release the next activity.
   shop.pose({ x: 2, z: 3 });
   const stops = [];
@@ -184,6 +191,44 @@ try {
       assert.deepEqual(received, action === 'draw' ? [['photo', 'fun']] : [], action);
     }
     library.exit(); site.dispose();
+
+    // The real terminal uses one prompt for whichever seat is closest and vacant.
+    const terminal = await import('../public/places/express-terminal-hall.js');
+    const { BAYS } = await import('../public/places/express-terminal-plan.js');
+    const id = 'gyeongbu', bays = BAYS[id];
+    const cell = Object.fromEntries(bays.map(b => [id + b.n, [0, 0, 1, 1]]));
+    const enteringTerminal = terminal.enter(K, id, 1, { pic: { cell, map: new THREE.Texture() },
+      yards: [{ y: { id }, list: bays.map(() => ({ on: false })) }] });
+    await advance(360);
+    const hall = await enteringTerminal, { seats, V } = hall.plan.test;
+    const seatOffer = ([x, z]) => {
+      hall.move(x, z, 0);
+      const options = [];
+      hall.near(options);
+      return options.find(q => q.icon === '🪑');
+    };
+    V.list.length = 0;
+    const left = seats[0], right = seats.find(s => {
+      const d = Math.hypot(s[0] - left[0], s[1] - left[1]);
+      return d > .5 && d < 1.2;
+    });
+    assert.ok(right);
+    const stale = seatOffer(left);
+    const fresh = seatOffer(right);
+    stale.run(stale);
+    assert.equal(hall.posed, null, 'the old prompt must not choose the next chair');
+    V.list.push({ x: right[0], z: right[1] });
+    seatOffer(right);
+    fresh.run(fresh);
+    assert.equal(hall.posed, null, 'the seat has been taken');
+    V.list.pop();
+    const current = seatOffer(right);
+    current.run(current);
+    assert.deepEqual(hall.posed.at, { x: right[0], z: right[1], yaw: right[2] });
+    hall.stand();
+    assert.ok([hall.at.x, hall.at.z].every(Number.isFinite));
+    hall.exit();
+
 
     const { enter } = await import('../public/places/haebangchon-market.js');
     const arcade = enter(K, { coin: 1 }, noop);
