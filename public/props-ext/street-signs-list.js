@@ -35,5 +35,6 @@ export const SIGNED = {
   //
   seongsu: [6600,7284,2371,2877],
   //
-  // sinchon
+  'sinchon-north': [-3990,-3040,732,1089],
+  'sinchon-south': [-3989,-3046,1092,1479],
 };
