@@ -367,6 +367,10 @@ export function lookFrom(profile, { age, season, temp, wet, job, id, gear, dye, 
   const outfit = gear?.outfit; if (outfit) {
     const put = s => { const x = named(s); return x.colour ? piece(x.name, x.colour) : painted(x.name, null); };
     look.wear = outfit.wear.map(put); if (outfit.pattern) for (const w of look.wear) if (outfit.pattern[w.name]) w.pattern = outfit.pattern[w.name]; if (outfit.shoes) look.shoes = put(outfit.shoes); delete look.costume;
+    if (isHex(outfit.socks)) look.shoes.sock = linear(outfit.socks);
+    if (Number.isInteger(outfit.number) && outfit.number>=1 && outfit.number<=99 && look.wear.length) {
+      Object.assign(look.wear[0], { pattern: 'jersey', number: outfit.number });
+    }
     for (const x of (outfit.props || []).map(named)) props.set(x.name, x);
   }
 
