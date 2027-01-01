@@ -99,6 +99,10 @@ for (const phrase of ['재미가 안 오른다', '재미가 안오른다', '재�
 assert.deepEqual(suggest(['scripts/boot-smoke.mjs']), ['koop-webgl-performance']);
 assert.deepEqual(suggest(['scripts/bench-stream-commits.mjs']), ['koop-webgl-performance']);
 assert.deepEqual(exampleFiles('node tests/new-motion.mjs --quick'), ['tests/new-motion.mjs']);
+assert.deepEqual(exampleFiles('node --expose-gc scripts/north/profile-tiers.mjs'), ['scripts/north/profile-tiers.mjs']);
+assert.deepEqual(exampleFiles('node --expose-gc ../outside.mjs'), []);
+assert.deepEqual(exampleFiles('node --eval scripts/north/profile-tiers.mjs'), []);
+assert.deepEqual(suggest(['scripts/north/profile-tiers.mjs']), ['koop-webgl-performance', 'koop-north-scenes']);
 assert.deepEqual(exampleFiles('node scripts/ci-tests.mjs only floor.mjs top.mjs'), ['tests/floor.mjs', 'tests/top.mjs']);
 for (const text of ['public/../outside.js', 'src/*.js', 'node ../outside.mjs', 'node tests/../outside.mjs', 'node tests/*.mjs', 'node scripts/ci-tests.mjs only ok.mjs ../else.mjs', 'node https://example.org/test.mjs', 'npm run smoke'])
   assert.deepEqual(exampleFiles(text), []);
