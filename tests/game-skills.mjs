@@ -68,7 +68,7 @@ assert.deepEqual(suggest(['public/places/bongeunsa-yard.js']), ['koop-playtest',
 assert.deepEqual(suggest(['public/places/haebangchon-art.js', 'public/places/nonexistent.js']), []);
 assert.deepEqual(suggest(['public/places/haebangchon-stairs.js', 'public/places/haebangchon-market.js']),
   ['koop-playtest', 'koop-visit-state', 'koop-collision']);
-for (const phrase of ['재미가 안 오른다', '재미가 안오른다', '재미가안오른다', '홍대 미끄럼틀 재미가 안 올라요']) {
+for (const phrase of ['재미가 안 오른다', '재미가 안오른다', '재미가안오른다', '홍대 미끄럼틀 재미가 안 올라요', '홍대 인형뽑기', 'Hongdae claw machine']) {
   const [first] = findExamples(phrase);
   assert.ok(first?.file.includes('koop-playtest') && first.text.includes('places.mjs'), phrase);
 }

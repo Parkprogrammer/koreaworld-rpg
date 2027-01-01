@@ -24,6 +24,8 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 
 홍대 미끄럼틀에서 재미가 안 올라요. `node tests/places.mjs`로 착지 전에 일어설 때 0, 끝까지 탈 때 재미 15를 확인한다. `public/places/hongdae-play.js`와 버스킹의 `K.reward`를 볼 때는 효과 이름과 실제 수치를 함께 본다. `boost`는 커피 효과라서 재미가 오르지 않는다. 캡슐은 열기 전 퇴장, 재입장 후 두 번 누르기 순서로 동전 한 개와 보상 한 번을 확인한다.
 
+홍대 인형뽑기는 `public/places/hongdae-play-games.js`에서 인형이 구멍 바닥에 닿을 때 당첨된다. `node tests/places.mjs`로 당첨 직후와 재도전 답변 직전에 시민을 바꾼다. 처음 뽑은 시민의 재미만 오르고, 다음 시민은 이전 인형이나 요금을 넘겨받지 않아야 한다.
+
 도서관 추리와 박람회 신문 편집은 `node scripts/ci-tests.mjs only library-mystery.mjs fair-press.mjs`로 결말과 발행 때만 재미가 오르는지 본다. 이미 본 결말을 다시 열거나 중간에 닫으면 보상이 없다.
 
 `public/visit/kit.js`를 쓰는 놀이에서는 성공 처리가 한 번만 실행되는 지점에서 `K.fun()`을 호출한다. 일일 경험치 제한은 그 뒤에 확인한다. `K.reward()`는 기록 경신과 추가 보너스에도 쓰므로 각 지급을 따로 센다.
@@ -66,6 +68,8 @@ Run `node scripts/ci-tests.mjs only visit-namsangol.mjs visit-ikseon-pay.mjs` to
 When fun stays flat, identify the place code first. For `public/places/places.js`, run `node tests/places.mjs` and check the `fx` passed to `K.reward` against `acts` in `public/data/life.json`. Follow [Visits and payments](../koop-visit-state/SKILL.md#english) if a reward follows a change of wallet or seat.
 
 If fun stays flat on the Hongdae slide, run `node tests/places.mjs`. Getting up early earns nothing. Landing earns 15 fun. For `K.reward` in `public/places/hongdae-play.js` and for busking, check the amount as well as the effect name. The coffee effect `boost` adds no fun. Leave before opening a capsule, return and tap twice. Expect one coin spent and one reward.
+
+The Hongdae claw machine in `public/places/hongdae-play-games.js` counts a win when a doll hits the chute floor. In `node tests/places.mjs`, switch players after a win and before a retry answer. Only the winner gains fun. The next visitor should inherit neither the doll nor the charge.
 
 Run `node scripts/ci-tests.mjs only library-mystery.mjs fair-press.mjs` for the library mystery and fair newspaper. Only solving the mystery or publishing an issue earns fun. Browsing old endings or closing early pays nothing.
 

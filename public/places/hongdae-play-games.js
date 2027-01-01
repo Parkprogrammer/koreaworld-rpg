@@ -46,9 +46,40 @@ export function createClaw(K, { band, m, geometry, onWin }) {
     S.press = press; S.free = grabKeys(press); S.ui = panel(K.tr('집게를 인형 바로 위로 옮기고 내려요'), [[['◀', 'ArrowLeft'], ['▲', 'ArrowUp'], ['▼', 'ArrowDown'], ['▶', 'ArrowRight'], [K.tr('집게 내리기'), 'Space', 'on'], ['✕', () => S?.hold.stop()]]], press); claw.visible = true;
   }
   function end() { const s = S; if (!s) return; if (s.got) s.got.held = 0; s.free?.(); s.ui?.close(); s.back?.(); S = null; claw.visible = false; }
+  function current(s) {
+    if (S !== s) return false;
+    if (!K.closed && s.hold.on) return true;
+    s.hold.stop();
+    return false;
+  }
   async function result(s) {
-    const won = s.won; s.ph = 'done'; if (won) { band.ding(1); s.ui.text(K.tr('뽑았다! 밑에서 꺼내요')); B.splice(B.indexOf(won), 1); dress(); await new Promise(r => setTimeout(r, 900)); s.hold.stop(); onWin(won.c); K.reward('claw', 40, { fx: 'fun', icon: '🧸' }); fillBox(); dress(); return; }
-    band.ding(0); s.ui.text(K.tr(s.near ? '아, 거의 됐는데!' : '빈손이네요')); await new Promise(r => setTimeout(r, 900)); if (S !== s) return; const i = await K.ask('행운 인형뽑기', s.near ? '집게 힘이 풀렸어요. 한 번 더 할까요?' : '인형 머리 바로 위에서 내려야 잡혀요.', ['한 번 더 (1,000원)'], '그만하기'); if (S !== s) return; s.hold.stop(); if (i === 0 && !K.closed) play();
+    if (!current(s)) return;
+    const won = s.won;
+    s.ph = 'done';
+    if (won) {
+      band.ding(1);
+      s.ui.text(K.tr('뽑았다! 밑에서 꺼내요'));
+      B.splice(B.indexOf(won), 1);
+      dress();
+      // The win belongs to the player at the chute. A later visit owns its own hands.
+      K.reward('claw', 40, { fx: 'fun', icon: '🧸' });
+    } else {
+      band.ding(0);
+      s.ui.text(K.tr(s.near ? '아, 거의 됐는데!' : '빈손이네요'));
+    }
+    await new Promise(r => setTimeout(r, 900));
+    if (!current(s)) return;
+    if (won) {
+      s.hold.stop();
+      onWin(won.c);
+      fillBox();
+      dress();
+      return;
+    }
+    const i = await K.ask('행운 인형뽑기', s.near ? '집게 힘이 풀렸어요. 한 번 더 할까요?' : '인형 머리 바로 위에서 내려야 잡혀요.', ['한 번 더 (1,000원)'], '그만하기');
+    if (!current(s)) return;
+    s.hold.stop();
+    if (i === 0 && !K.closed) play();
   }
   return {
     get playing() { return !!S; }, get state() { return S; }, B, play, get dolls() { return dolls; }, get tries() { return tries; },

@@ -73,6 +73,96 @@ const { acts } = JSON.parse(src('../data/life.json'));
   assert.equal(st.coin, 0);
   assert.deepEqual(rewards, [['capsule', 25, 'fun']]);
 }
+{ // A prize hits the chute now. Its pickup animation must not act on a later visit.
+  const { createClaw, dollShape } = await import('../public/places/hongdae-play-games.js');
+  const restore = [];
+  function stub(obj, key, value) {
+    const old = obj[key];
+    restore.push(() => { if (old === undefined) delete obj[key]; else obj[key] = old; });
+    obj[key] = value;
+  }
+  const node = () => ({ append() {}, remove() {}, setAttribute() {} });
+  stub(document, 'createElement', node);
+  stub(document, 'body', node());
+  stub(document, 'getElementById', () => ({}));
+  stub(globalThis, 'addEventListener', () => {});
+  stub(globalThis, 'removeEventListener', () => {});
+  const prizes = [], effects = [], debits = [];
+  let owner = 0;
+  const K = {
+    THREE, g: { st: {} }, site: { id: 'hongdae-play' }, add: m => m, away: () => 0, ground: () => 0,
+    pay(won) { debits.push([owner, won]); return true; },
+    cue() {}, tr: s => s,
+    hold(at, opts) {
+      const who = owner;
+      let active = true;
+      return { get on() { return active && owner === who; }, stop() { if (active) { active = false; opts.onStop(); } } };
+    },
+    reward(id, xp, { fx }) { effects.push([owner, id, xp, fx]); },
+  };
+  const claw = createClaw(K, {
+    band: { ding() {} }, m: { x: 0, y: 0, z: 0, yaw: 0 },
+    geometry: dollShape(THREE), onWin: () => prizes.push(owner),
+  });
+  try {
+    claw.tick(.01);
+    function finish(won = true) {
+      // One real body reaches the chute, or the claw opens empty.
+      claw.B.length = won ? 1 : 0;
+      if (won) Object.assign(claw.B[0], { x: -.22, z: .2, y: .35, vx: 0, vy: 0, vz: 0 });
+      else Object.assign(claw.state, { ph: 'open', t: 1.51 });
+      let resume;
+      const wait = globalThis.setTimeout;
+      try {
+        globalThis.setTimeout = (fn, ms) => { assert.equal(ms, 900); resume = fn; };
+        claw.tick(.01);
+      } finally { globalThis.setTimeout = wait; }
+      assert.equal(claw.state.ph, 'done');
+      assert.equal(typeof resume, 'function');
+      return resume;
+    }
+    await claw.play();
+    const first = finish();
+    claw.state.hold.stop();
+    owner++;
+    await claw.play();
+    const second = claw.state;
+    first();
+    await Promise.resolve();
+    assert.equal(claw.state, second);
+    assert.deepEqual(prizes, []);
+    assert.deepEqual(effects, [[0, 'claw', 40, 'fun']]);
+    const pickup = finish();
+    owner++; // A replaced seat can lose its callback before the next frame.
+    pickup();
+    await Promise.resolve();
+    assert.deepEqual(prizes, []);
+    assert.deepEqual(effects.at(-1), [1, 'claw', 40, 'fun']);
+    assert.equal(claw.playing, false);
+    await claw.play();
+    const live = finish();
+    live();
+    await Promise.resolve();
+    assert.deepEqual(prizes, [2]);
+    assert.equal(effects.length, 3);
+    assert.equal(claw.playing, false);
+
+    // A new visitor must not buy the previous visitor's retry.
+    await claw.play();
+    K.ask = async () => { owner++; return 0; };
+    const retry = finish(false);
+    retry();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(claw.playing, false);
+    assert.equal(owner, 3);
+    assert.deepEqual(debits, [[0, 1000], [1, 1000], [2, 1000], [2, 1000]]);
+    assert.equal(effects.length, 3);
+  } finally {
+    claw.dispose();
+    for (const reset of restore.reverse()) reset();
+  }
+}
 { // A valid effect such as the coffee boost can still be wrong for a finished game.
   const games = {
     'hongdae-play-busk': ['busk'],
