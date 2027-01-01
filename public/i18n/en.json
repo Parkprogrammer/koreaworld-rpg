@@ -38962,6 +38962,17 @@
   "영동선": "Yeongdong Line",
   "태백선": "Taebaek Line",
   "장항선": "Janghang Line",
+  "충북선 호남선": "Chungbuk and Honam lines",
+  "충북선 전라선": "Chungbuk and Jeolla lines",
+  "대구선 부전 연결": "Daegu Line to Bujeon",
+  "대구선 영동선": "Daegu and Yeongdong lines",
+  "대구선 동해선": "Daegu and Donghae lines",
+  "경전선 부전 목포": "Gyeongjeon Line (Bujeon to Mokpo)",
+  "충북선 영주 연결": "Chungbuk Line to Yeongju",
+  "경전선 벌교 경유": "Gyeongjeon Line via Beolgyo",
+  "경전선 동대구 진주": "Gyeongjeon Line (Dongdaegu to Jinju)",
+  "ITX 중앙선 부전": "ITX Jungang Line to Bujeon",
+  "태백선 동해 연결": "Taebaek Line to Donghae",
   "경전선 동부": "Eastern Gyeongjeon Line",
   "경전선 서부": "Western Gyeongjeon Line",
   "경부선 일반열차": "Gyeongbu Line regional",
@@ -45179,5 +45190,6 @@
   "광주 힐스테이트 리버파크 103, 104동": "Gwangju Hillstate River Park 103, 104",
   "광주 힐스테이트 리버파크 105, 106동": "Gwangju Hillstate River Park 105, 106",
   "광주 힐스테이트 리버파크 108동": "Gwangju Hillstate River Park 108",
-  "함흥 생선국집과 배추 수레 (위치 추정)": "Hamhung Fish Soup Shop and Cabbage Cart (approximate location)"
+  "함흥 생선국집과 배추 수레 (위치 추정)": "Hamhung Fish Soup Shop and Cabbage Cart (approximate location)",
+  "정평군 밭머리 원두막 (위치 추정)": "Jongphyong Field Shelter (approximate location)"
 }

@@ -198,7 +198,7 @@ export function activityFields({ maxEntries, validKey, validString, invalid }) {
       merge: mergeCapsule,
     },
     passPlan, passTrip, passFavorites: routeIds(100),
-    passStamps: routeIds(500), passOutings: routeIds(500), passMail: routeIds(1000),
+    passStamps: routeIds(500), passOutings: routeIds(500), passMail: routeIds(1200),
     railKm: record({ km: best, n: count }),
     busFare: map(count), hop,
     review: stamp, stars: stamp,
