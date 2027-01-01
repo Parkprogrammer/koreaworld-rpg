@@ -112,7 +112,15 @@ export async function create(kit) {
     const put = (geo, p, sx, sy, sz, o, rx = 0, ry = 0) => s.add(geo, M.compose(V.set(...p), Q.setFromEuler(E.set(rx, ry, 0, 'YXZ')), S.set(sx, sy, sz)), o);
     const sack = (F, u, h, v, r) => put(ball, F.P(u, h + r * .62, v), r * (1 + R() * .3), r * .68, r, { cell: C.sack }, 0, R() * 3);
     const crate = (F, u, h, v, w, t, d, turn = 0) => box(F, u, h, v, w, t, d, { cell: C.carton, turn });
-    const tag = (F, u, h, v, i, k = 1) => { stick(F.P(u, h - .3, v - .01), F.P(u, h, v - .01), .01, 0x8a6b45); s.quad(F.P(u - .27 * k, h, v), F.P(u + .27 * k, h, v), F.P(u + .27 * k, h + .38 * k, v - .05), F.P(u - .27 * k, h + .38 * k, v - .05), { cell: C['c' + i] }); };
+    const tag = (F, u, h, v, i, k = 1, foot = h - .3) => {
+      stick(F.P(u, foot, v - .01), F.P(u, h + .06, v - .01), .01, 0x594837);
+      // The stall mesh is double sided. Separate the printed faces so a
+      // shopper approaching from either aisle reads the price left to right.
+      for (const side of [-1, 1]) {
+        const p = (e, t) => F.P(u + e * .27 * k * side, h + .38 * k * t, v - .05 * t + side * .007);
+        s.quad(p(-1, 0), p(1, 0), p(1, 1), p(-1, 1), { cell: C['c' + i], normal: [F.q * side, 0, F.c * side] });
+      }
+    };
 
     // ---- goods of a stall (w 2.6 along the front, d deep). back: a wall stands behind it
     const GOODS = {
@@ -153,14 +161,22 @@ export async function create(kit) {
       // Low raised dividers follow the slope of the two display trays.
       // They and their price clips are packed away under the night cover.
       if (!shop && kind !== 'rack' && kind !== 'snack') {
-        const v = d / 2 + .045, r = centre ? .98 : .9, rise = centre ? .2 : .32;
+        const v = d / 2 + .04, depth = centre ? .98 : .9, tilt = centre ? .2 : .32;
+        const r = depth * cos(tilt), rise = depth * sin(tilt);
         const wood = { cell: C.wood, color: no % 2 ? 0xc7bcae : 0xf0d4a2 };
         for (const u of [-1.29, 0, 1.29]) {
-          s.quad(F.P(u, high, v), F.P(u, high, v - r), F.P(u, high + rise + .066, v - r), F.P(u, high + .066, v), wood);
-          stick(F.P(u, high + .066, v), F.P(u, high + rise + .066, v - r), .014, 0xb4aca0);
+          s.quad(F.P(u, high, v), F.P(u, high, v - r), F.P(u, high + rise + .034, v - r), F.P(u, high + .034, v), wood);
+          stick(F.P(u, high + .034, v), F.P(u, high + rise + .034, v - r), .014, 0xb4aca0);
         }
         box(F, 0, high - .025, v, 2.6, .102, .028, { ...wood, skip: 'b' });
-        if (no % 3 !== 1) tag(F, no & 1 ? -.81 : .81, high + .26, v, CARD[kind] ?? 4, .66);
+        if (kind === 'glasses' || kind === 'camera') {
+          // Spectacles and lenses rest on shallow stepped display stands.
+          for (let j = 1; j < 4; j++) {
+            const y = high + rise * j / 4, z = v - r * j / 4;
+            box(F, 0, y, z, 2.56, .021, .022, { color: 0x7c6c54, skip: 'b' });
+          }
+        }
+        if (no % 3 !== 1) tag(F, no & 1 ? -.81 : .81, high + .24, v, CARD[kind] ?? 4, .66, high);
       } else if (!shop && no % 3 === 0) tag(F, no & 1 ? -.6 : .6, 1, d / 2 - .06, CARD[kind] ?? 4, .7);
       // boxes and sacks at the side
       if (no % 4 === 0) { const u = 1.62; crates.push([F.X(u, -.1), F.Z(u, -.1)]); crate(F, u, F.G(u, -.1) - F.y, -.1, .5, .4, .42, .2); if (R() < .6) crate(F, u, F.G(u, -.1) - F.y + .4, -.1, .44, .32, .36, -.3); }
