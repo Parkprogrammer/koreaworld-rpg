@@ -168,5 +168,19 @@ switchTo('b');
 assert.equal(manager.addWon(-50000), true);
 assert.equal(state.won, 700000, 're-read a wallet from an intervening round trip to another citizen');
 assert.equal(state.xp, 910);
+
+// The other tab can select a different person with exactly this balance.
+// Neither normal charges nor a saved receipt belong to that wallet.
+swap(ls, 'c', () => ({ [key]: { won: 700000 } }));
+const other = ls.getItem(key);
+assert.equal(JSON.parse(other).won, state.won);
+for (const options of [undefined, { requireSave: true }]) {
+  assert.equal(manager.addWon(-30000, options), false, 'matching balances do not prove ownership');
+  assert.equal(ls.getItem(key), other);
+  assert.equal(state.won, 700000);
+}
+switchTo('c');
+assert.equal(manager.addWon(-30000, { requireSave: true }), true);
+assert.equal(JSON.parse(ls.getItem(key)).won, 670000, 'rejoin before paying');
 manager.dispose();
 console.log('Orchard photo trip: range, teleport, beacon, reload, replay and seasonal XP passed');

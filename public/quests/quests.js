@@ -90,11 +90,10 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     // A round trip through another body can leave the same id but a new
     // balance. Check on a debit, never in the render or simulation loop.
     if (w < 0) {
+      // Another citizen may have exactly the same balance.
+      if (!walletHolder()) return false;
       const latest = ldJ(SKEY);
-      if (Number.isFinite(latest?.won) && latest.won !== savedWon) {
-        if (!walletHolder()) return false;
-        restore(latest);
-      }
+      if (Number.isFinite(latest?.won) && latest.won !== savedWon) restore(latest);
     }
     const old = state.won, next = old + w;
     if (!(next >= 0)) return false;
