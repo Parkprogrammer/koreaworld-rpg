@@ -11,6 +11,8 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 
 먼저 평지에서 같은 물체의 옆면과 윗면을 따로 확인한다. 지붕이 있으면 아랫면도 확인한다. 통과가 성공해도 이동 경로를 모형과 대조한다. 예를 들어 `scripts/lib/park-props/furniture.mjs`의 비가림막에서는 앞쪽 통로를 따라 걷고, 뒤쪽 긴 의자에 걸어가면 멈추며, 뛰면 좌판 위에 올라서야 한다.
 
+거리의 물체 위에 못 올라가면 `node tests/street-tops.mjs`로 고체 판정을 확인한다. `src/streamer.js`에서 옆면이 몸을 막는지, `public/carjack/street-tops.js`에서 착지한 발이 실제 윗면 높이에 머무는지 따로 본다. 벤치의 좌판과 등받이처럼 높이가 다른 곳도 짚는다.
+
 1. 실제 배치가 끝난 뒤 물체 이름, 인스턴스 행렬, 발 좌표, 수직 속도, 지면 접촉 상태를 기록한다. 멈춘 채로 몇 프레임 더 본다. 처음에만 밀리면 주변 물체와 몸 반경이 겹치는지, 나중에 떨어지면 소품의 위치나 표시 상태가 바뀌었는지 본다.
 2. `src/walking.js`에서 입력과 수직 이동을 따라간다. `src/streamer.js`에서 옆으로 미는 `push`, 바닥 후보, 머리 위의 `roadCeilAt`을 따로 살핀다. 기존 경기장, 실내, 도로, 터널, 경사로 진입 경로를 보존한다.
 3. 소품은 `public/app-ext/rooftops.js`의 배치와 `public/data/rooftop-props-meta.json`의 충돌 범위를 비교한다. 넓은 사각형은 주변 후보를 찾는 데 쓴다. 최종 판정은 물체의 실제 회전, 가로와 세로 배율, 높이를 반영한다. 등받이와 좌판, 기둥과 지붕, 서로 떨어진 돌을 구분한다.
@@ -27,7 +29,7 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 
 여의도에서 재현하려면 로컬 게임 주소 끝에 `?lat=37.526013&lon=126.922064&touch=0&server=off`를 붙인다. 소품이 다 나타나면 긴 의자와 평행하게 걸어 보고, 의자로 돌아서서 앞으로 걸으며 점프한다. 좌판은 모형 원점에서 약 46cm 높이다. 천장을 확인할 때는 빈 통로에 서서 의자를 등지거나 통로를 바라본다. 의자를 보면 제자리 점프도 올라서기로 이어질 수 있다. 점프 전후의 수평 위치, 정점의 머리 높이와 지붕 아랫면을 함께 비교한다. 속도가 0으로 바뀐 프레임에도 머리가 올라갔는지 확인한다.
 
-동굴에서는 `public/caves/room.js`의 조작이 `public/caves/walk.js`로 이어진다. 환선굴에서 양쪽 난간으로 점프한 뒤 안쪽으로 0.1초만 눌렀다 놓고, 다음에는 길게 눌러 내려온다. 굽은 계단에서는 `public/caves/trail.js`가 그린 두 기둥 사이의 직선과 발의 세 좌표를 비교한다. 천곡동굴 입구처럼 천장이 낮으면 `public/caves/rock.js`에서 난간 바로 위의 머리 공간까지 확인한다.
+동굴에서는 `public/caves/room.js`의 조작이 `public/caves/walk.js`로 이어진다. `node tests/caves-build.mjs`로 난간의 위치를 확인한다. 환선굴에서 양쪽 난간으로 점프한 뒤 안쪽으로 0.1초만 눌렀다 놓고, 다음에는 길게 눌러 내려온다. 굽은 계단에서는 `public/caves/trail.js`가 그린 두 기둥 사이의 직선과 발의 세 좌표를 비교한다. 천곡동굴 입구처럼 천장이 낮으면 `public/caves/rock.js`에서 난간 바로 위의 머리 공간까지 확인한다.
 
 담장을 짚을 수 없다면 `node tests/street-tops.mjs`에서 캐릭터를 멈추고 담장 불러오기, 같은 개수로 교체, 울타리 설치와 해제, 구역 이탈을 비교한다. `public/carjack/street-tops.js`가 쓰는 주변 구역 배열은 재사용된다. 배열 길이가 같아도 안쪽 목록은 달라질 수 있다. 물체 48개부터는 구역 경계 밖에서 두세 걸음 다가갈 때도 확인한다.
 
@@ -38,6 +40,8 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 ## English
 
 Probe the side and top on level ground first. Test the underside separately on a roof. Compare a successful route with the model. In the shelter from `scripts/lib/park-props/furniture.mjs`, walk along the front aisle, turn towards the back bench and stop against it, then jump onto the seat.
+
+If you cannot jump onto street furniture, use `node tests/street-tops.mjs`. Check side blocking in `src/streamer.js` and compare resting foot height in `public/carjack/street-tops.js` with the visible top. Check the bench seat and the taller back separately.
 
 1. Let placement settle. Record the instance transform, feet, vertical speed and grounded state, then watch several idle frames. An immediate horizontal correction can be a neighbouring collider. A delayed fall can be a replacement instance or visibility change.
 2. Trace input and vertical movement in `src/walking.js`. Separate lateral pushes, support selection and `roadCeilAt` in `src/streamer.js`. Preserve the stadium, interior, road, tunnel and bank routes.
@@ -55,7 +59,7 @@ For a terrain merge conflict, start with `node scripts/merge-main.mjs` on a clea
 
 To reproduce in Yeouido, append `?lat=37.526013&lon=126.922064&touch=0&server=off` to the local game URL. After placement, walk parallel to the bench. Turn towards it and jump while walking forward. The seat is about 46 cm above the model origin. For a ceiling check, stand in the aisle and face along it or away from the seat. Facing the seat can trigger a climb even from rest. Compare the horizontal position before and after the jump as well as the peak head height and underside. Check for upward travel on the frame that ends at zero velocity.
 
-In caves trace the controls in `public/caves/room.js` to `public/caves/walk.js`. At Hwanseongul jump onto each rail. Tap inward for 0.1 s and release, then hold inward to step down. On a bend compare all three foot coordinates with the straight line between posts drawn in `public/caves/trail.js`. Under low arches like the Cheongok entrance, check the headroom above the pipe itself in `public/caves/rock.js`.
+In caves trace the controls in `public/caves/room.js` to `public/caves/walk.js`. Check the rail positions with `node tests/caves-build.mjs`. At Hwanseongul jump onto each rail. Tap inward for 0.1 s and release, then hold inward to step down. On a bend compare all three foot coordinates with the straight line between posts drawn in `public/caves/trail.js`. Under low arches like the Cheongok entrance, check the headroom above the pipe itself in `public/caves/rock.js`.
 
 For a missing wall grip, use `node tests/street-tops.mjs` to load a wall, replace it at equal count, add and remove pickets, then unload it with the walker still. The collider reuses its outer array in `public/carjack/street-tops.js`. Compare the lists inside it. At 48 boxes also approach from just beyond the tile bounds without leaving the cache radius.
 

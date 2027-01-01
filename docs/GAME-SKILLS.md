@@ -5,6 +5,7 @@
 | 증상 / Symptom | 먼저 읽을 파일 / Start here |
 | --- | --- |
 | 입력, 안내, 보상, 저장 / Input, prompts, rewards, saves | [플레이 검증 / Playtest](../.claude/skills/koop-playtest/SKILL.md) |
+| 터치 누락, 시점 튐, 키 고정 / Missed taps, camera jumps, stuck keys | [조작과 카메라 / Input and camera](../.claude/skills/koop-game-input/SKILL.md) |
 | 중복 결제, 사라진 표, 시민 변경 / Double payment, lost tickets, player changes | [방문자와 결제 / Visits and payments](../.claude/skills/koop-visit-state/SKILL.md) |
 | 벽 통과, 낙하, 공중에 뜨는 발 / Clipping, falls, floating feet | [보행과 충돌 / Collision](../.claude/skills/koop-collision/SKILL.md) |
 | 화면 끊김, 로딩, 메모리 / Stutter, loading, memory | [WebGL 성능 / Performance](../.claude/skills/koop-webgl-performance/SKILL.md) |
@@ -23,10 +24,12 @@ node scripts/game-skills.mjs src/walking.js
 node scripts/game-skills.mjs public/sights/picnic.js
 node scripts/game-skills.mjs public/places/bongeunsa-yard.js
 node scripts/game-skills.mjs public/interact/loose.js
-node scripts/game-skills.mjs public/caves/walk.js
+node scripts/game-skills.mjs --find "모바일 비행 중 두 손가락"
+node scripts/game-skills.mjs --examples public/caves/walk.js
 node scripts/game-skills.mjs scripts/bench-street-decks.mjs
 node scripts/game-skills.mjs public/data/peninsula.json
 node scripts/game-skills.mjs --changed
+node scripts/game-skills.mjs --examples --changed
 node scripts/game-skills.mjs --check
 ```
 
@@ -41,6 +44,8 @@ node scripts/game-skills.mjs --check
 예를 들어 상자를 옮긴 뒤 예전 위치에 설 수 있으면 상호작용과 충돌 두 절차를 쓴다. 같은 상자를 들기 전, 든 동안, 내려놓은 뒤의 원래 자리와 새 자리를 확인한다. 보이지 않는 상자가 여전히 발을 받치면 배치 갱신을 먼저 조사한다.
 
 `public/sights/picnic.js`처럼 방문자 확인 모듈 `public/lib/visitor.js`를 불러오는 파일은 폴더가 달라도 방문자와 결제 절차를 추천한다. 지정한 파일에서 가져오기 구문을 읽고, `public/places/`에서는 호출도 찾는다. 봉은사 마당은 `K.reward`와 `K.pay` 때문에 플레이와 결제를, `K.solid` 때문에 충돌도 함께 확인한다. 부분 체크아웃에 파일이 없으면 문서의 예제와 경로 규칙으로 찾는다.
+
+`--examples`를 경로나 `--changed` 앞에 붙이면 추천 목록 아래에 파일이 직접 언급된 줄을 보여 준다. 한 줄에 코드 경로와 확인 명령을 함께 적으면 다음 작업자가 둘을 바로 찾을 수 있다. 폴더나 공용 모듈로만 연결된 경우에는 문서에서 전제 조건을 먼저 확인한다. 예제는 출력만 한다.
 
 ### 절차를 고칠 때
 
@@ -64,6 +69,8 @@ For example, if an old parcel position still supports a walker, use both playtes
 
 A file such as `public/sights/picnic.js` that imports `public/lib/visitor.js` leads to Visits and payments even outside the main activity folders. The guide reads imports from the supplied files and looks for calls in `public/places/`. At Bongeunsa, `K.reward` and `K.pay` lead to play and payment checks. `K.solid` adds collision. For files absent from a sparse checkout it uses the path rules and documented examples.
 
+Put `--examples` before paths or `--changed` to see the lines that name those files below the suggested guides. Put a source path and its check on the same line so the next contributor can find both. For a match based only on a directory or import, read the guide for prerequisites. Examples are only printed.
+
 ### Improving a skill
 
 Write a literal path such as `public/caves/walk.js` or a command such as `node tests/caves-build.mjs` in inline code in the relevant `koop-` skill. On the next run the helper connects that file to the skill. Reference a shared file in both skills when a check spans two areas. The helper also recognizes each file listed after `node scripts/ci-tests.mjs only`. Maintain directory patterns in `scripts/game-skills.mjs`.
@@ -86,5 +93,6 @@ Write a literal path such as `public/caves/walk.js` or a command such as `node t
 | [Three.js Octree](https://github.com/mrdoob/three.js/blob/a4b7d83da139eb98d1db64a93deef319751abfc4/examples/jsm/math/Octree.js), [Box2D collision](https://github.com/erincatto/box2d/blob/3fb7f9d72d4c0ac653cce9f184add2610074ebe3/docs/collision.md) | 주변 후보를 좁히고 실제 접촉 판정 / Filter candidates before exact contact tests | MIT |
 | [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh/blob/37ea8d772c9260e73df9f9731a4935d6b015836d/README.md) | 로컬 좌표와 변경된 범위 / Local coordinates and invalidation when geometry changes | MIT |
 | [Game Studio, Web Game Foundations](https://github.com/openai/plugins/blob/e9ae26d8afef9899c8e7cf6b3d50b1755d337cf3/plugins/game-studio/skills/web-game-foundations/SKILL.md), [Phaser Scene](https://github.com/phaserjs/phaser/blob/b53cd9cd86a1d30d99249bd3f7d4b7025af08d91/src/scene/Systems.js#L762-L803) | 표의 저장 시점과 화면 종료 구분 / Save a ticket independently of scene cleanup | MIT |
+| [PlayCanvas touch IDs](https://github.com/playcanvas/engine/blob/c76b6ff5c608484d46be0047803697ef97634b68/src/platform/input/touch-event.js), [device events](https://github.com/playcanvas/engine/blob/c76b6ff5c608484d46be0047803697ef97634b68/src/platform/input/touch-device.js) | 접점별 식별자와 취소 처리 / Track each contact by ID through cancellation | MIT |
 | [XState promises](https://github.com/statelyai/xstate/blob/84348436e97f3ce09c041a64ad977ea6d7d1aa14/packages/core/src/actors/promise.ts#L536-L562) | 응답이 올 때도 활동이 유효한지 확인 / Check that the action is still active when a promise settles | MIT |
 | [Phaser Arcade Physics](https://github.com/phaserjs/phaser/blob/b53cd9cd86a1d30d99249bd3f7d4b7025af08d91/src/physics/arcade/World.js) | 시간 간격과 정적 물체 분리 / Compare simulation steps and separate static geometry | MIT |

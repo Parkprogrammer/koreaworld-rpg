@@ -2,7 +2,21 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { check, languageIssues, exampleFiles, findExamples, suggest, needsGuideCheck } from '../scripts/game-skills.mjs';
+import { check, languageIssues, exampleFiles, pathExamples, findExamples, suggest, needsGuideCheck } from '../scripts/game-skills.mjs';
+
+// A pointer to a focused check must name the exact path, even in a group of tests.
+for (const [path, test] of [
+  ['public\\mobile\\mobile.js', 'mobile-gestures.mjs'],
+  ['./public/caves/walk.js', 'caves-build.mjs'],
+  [fileURLToPath(new URL('./visit-namsangol.mjs', import.meta.url)), 'visit-namsangol.mjs'],
+]) {
+  const matches = pathExamples([path, path]);
+  assert.ok(matches.some(hit => hit.text.includes(test)), path);
+  assert.deepEqual(matches, pathExamples([path]));
+  for (const hit of matches)
+    assert.equal(hit.text, readFileSync(new URL('../' + hit.file, import.meta.url), 'utf8').split(/\r?\n/)[hit.line - 1].trim());
+}
+assert.deepEqual(pathExamples(['public/mobile/mobile.js.old', 'tests/*', '../tests/caves-build.mjs']), []);
 
 // Find the checks from the symptom before there is a branch diff.
 const rails = findExamples('난간'.normalize('NFD'));
@@ -81,6 +95,23 @@ for (const text of ['public/../outside.js', 'src/*.js', 'node ../outside.mjs', '
   assert.deepEqual(exampleFiles(text), []);
 for (const path of ['scripts/lib/park-props/furniture.mjs', 'tests/promote-local-assets.mjs'])
   assert.deepEqual(suggest([path]), ['koop-collision']);
+for (const file of ['public/mobile/mobile.js', 'public/mobile/drive.js', 'src/mobile-touch.css',
+  'tests/mobile-gestures.mjs', 'public/pad/pad.js', 'tests/gamepad.mjs'])
+  assert.deepEqual(suggest([file]), ['koop-game-input']);
+for (const clue of ['모바일 비행 중 두 손가락', 'camera jump while two fingers'])
+  assert.ok(findExamples(clue)[0].file.includes('/koop-game-input/'), clue);
+for (const [test, ...reports] of [
+  ['caves-build', '물체 위에 못 올라가는데 환선굴 난간에서 그래', '환선굴뿐만 아니라 난간이랑 물체들도'],
+  ['activity-entrances', '액티비티 상호작용 아직 안떠'],
+  ['mobile-gestures', '버튼 누르고 손 떼도 계속 가속함', '손 떼도 계속 가속', 'boost stays on after release'],
+  ['street-tops', '물체 위에 못 올라가', '다른 물체들도 고체 판정 적용해서 위에 올라갈 수 있게', 'cannot jump onto street furniture'],
+  ['phone-memory', '휴대폰 메모리', '휴대폰메모리', 'mobile memory'],
+]) {
+  for (const report of reports) {
+    const first = findExamples(report)[0];
+    assert.ok(first?.text.includes('node tests/' + test + '.mjs'), report + ' -> ' + first?.text);
+  }
+}
 assert.deepEqual(suggest(['public/models/roof.glb']), ['korea-game-media']);
 assert.deepEqual(suggest(['data/ngii/README.md']), ['real-world-reconstruction']);
 assert.deepEqual(suggest(['src/landmarks/palace-grounds.js']), ['koop-collision', 'real-world-reconstruction']);

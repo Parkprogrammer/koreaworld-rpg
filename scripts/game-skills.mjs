@@ -15,6 +15,7 @@ const skills = [
   ['koop-collision', /^(?:src\/(?:walking|streamer|props\/)|public\/(?:carjack\/|app-ext\/rooftops|data\/rooftop-props|interact\/(?:loose|vault)|people\/treads|props-ext\/)|scripts\/lib\/(?:park-props|roof-props|facility-props|prop-kit)\/|tests\/(?:street-tops|walking|landmark-slopes|bollards|regress-push|loose-things|promote-local-assets|shade-trees))/],
   ['koop-webgl-performance', /^(?:src\/(?:streamer|chunk|render|props\/|traffic\/)|public\/(?:people|props-ext|app-ext)\/|scripts\/(?:vite|bench-stream-commits|render-benchmark|mobile-benchmark|perf-ab|perf-duel)|vite\.config|tests\/(?:perf|scene-cost|memory-growth|flight-waste|webgpu))/],
   ['koop-north-scenes', /^(?:public\/(?:app-ext\/north-|north\/)|scripts\/north\/|tests\/north-|docs\/NORTH(?:[_.]|$))/],
+  ['koop-game-input', /^(?:public\/(?:mobile|pad)\/|src\/mobile-touch\.css$|tests\/(?:mobile-gestures|gamepad|visit-jegi-input)\.mjs$)/],
   ['real-world-reconstruction', /^(?:src\/landmarks\/|data\/ngii\/|public\/landmarks\/)/],
   ['add-city-rpg', /^(?:public\/data\/.*directory\.json$|src\/districts\.js$|data\/cities\/)/],
   ['korea-game-media', /\.(?:glb|gltf|webp|png|wav|ogg|mp4|webm)$/i],
@@ -57,12 +58,33 @@ function sourceHints(path, hints) {
   if (/\b(?:K\.(?:un)?solid|solidsOf)\s*\(/.test(source)) hints.add('koop-collision');
 }
 
-export function suggest(files) {
+function projectPaths(files) {
   const home = root.replaceAll('\\', '/');
-  const paths = new Set(files.map(f => {
+  return new Set(files.map(f => {
     const path = posix.normalize(f.replaceAll('\\', '/'));
     return path.startsWith(home) ? path.slice(home.length) : path;
   }));
+}
+
+const mentions = (text, paths) => commands(text).some(cmd => exampleFiles(cmd).some(path => paths.has(path)));
+
+// Imports and directories lead to guides. Show an example only when it
+// names the file, either directly or through a test command.
+export function pathExamples(files) {
+  const paths = projectPaths(files), hits = [];
+  for (const [name] of skills) {
+    const file = fileOf(name);
+    if (!name.startsWith('koop-') || !existsSync(root + file)) continue;
+    for (const [i, text] of read(file).split('\n').entries()) {
+      if (mentions(text, paths))
+        hits.push({ file, line: i + 1, text: text.trim() });
+    }
+  }
+  return hits;
+}
+
+export function suggest(files) {
+  const paths = projectPaths(files);
   const hints = new Set();
   for (const path of paths) sourceHints(path, hints);
   return skills.filter(([name, pattern]) => {
@@ -71,7 +93,7 @@ export function suggest(files) {
     const dir = posix.dirname(file) + '/';
     for (const path of paths) if (path.startsWith(dir) || pattern.test(path)) return true;
     return name.startsWith('koop-') && existsSync(root + file)
-      && commands(read(file)).some(cmd => exampleFiles(cmd).some(path => paths.has(path)));
+      && mentions(read(file), paths);
   }).map(([name]) => name);
 }
 
@@ -90,7 +112,7 @@ export function findExamples(query) {
   const term = query.normalize().trim().toLowerCase();
   if (hits.length || !/\s/.test(term) || /[^\p{L}\p{N}\s.,?!'-]/u.test(term)) return hits;
   const clues = new Set(term.split(/[\s.,?!'-]+/).map(word =>
-    word.replace(/^([가-힣]{2,}?)(?:이랑|이나|에서|으로|은|는|이|가|을|를|와|과|에|도|의|만)$/, '$1')
+    word.replace(/^([가-힣]{2,}?)(?:뿐만|들도|들이|이랑|이나|에서|으로|은|는|이|가|을|를|와|과|에|도|의|만)$/, '$1')
   ).filter(word => /^[가-힣]{2,}$|^[a-z]{4,}$/.test(word)));
   if (clues.size < 2 || clues.size > 24) return [];
   const guides = new Map();
@@ -102,14 +124,18 @@ export function findExamples(query) {
       if (!guides.has(hit.file)) guides.set(hit.file, { words: new Set(), lines: new Map() });
       const { words, lines } = guides.get(hit.file);
       words.add(clue);
-      if (!lines.has(hit.line)) lines.set(hit.line, { ...hit, matches: 0 });
-      lines.get(hit.line).matches++;
+      if (!lines.has(hit.line)) lines.set(hit.line, { ...hit, matches: 0, letters: 0 });
+      const line = lines.get(hit.line);
+      line.matches++;
+      line.letters += clue.length;
     }
   }
   const best = Math.max(2, ...Array.from(guides.values(), g => g.words.size));
   for (const { words, lines } of guides.values()) if (words.size === best) {
+    // Break ties by specificity. A named site like 환선굴 beats a generic 위에.
     const ranked = [...lines.values()].sort((a, b) => Number(b.example) - Number(a.example) ||
-      b.matches - a.matches || a.line - b.line);
+      b.matches - a.matches || b.letters - a.letters ||
+      Number(a.text.startsWith('description:')) - Number(b.text.startsWith('description:')) || a.line - b.line);
     for (const hit of ranked.slice(0, 3)) hits.push({ ...hit, matched: [...words] });
   }
   return hits;
@@ -265,9 +291,10 @@ function reportCheck(verbose = false) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   if (args.length === 1 && args[0] === '--help') {
-    console.log('node scripts/game-skills.mjs [--find text | --changed | --check | path ...]');
+    console.log('node scripts/game-skills.mjs [--find text | --check | [--examples] (--changed | path ...)]');
     console.log('Search by symptom, check the guide, or pass changed paths.');
     console.log('증상이나 변경한 경로로 스킬을 찾고 안내를 점검합니다.');
+    console.log('--examples shows source lines for exact paths. / 지정한 파일이 예제에 나오면 그 줄을 보여 줍니다.');
     console.log(index);
   } else if (args[0] === '--find') {
     const term = args.slice(1).join(' ').trim();
@@ -284,10 +311,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   } else if (args.length === 1 && args[0] === '--check') {
     reportCheck(true);
   } else {
+    const details = args[0] === '--examples';
+    if (details) args.shift();
+    if (details && !args.length) {
+      console.error('Supply paths or --changed. / 경로나 --changed를 입력하세요.');
+      process.exit(1);
+    }
     const byDiff = args.length === 1 && args[0] === '--changed';
     const files = byDiff ? changed() : args;
     const names = args.length ? suggest(files) : skills.map(([name]) => name);
     console.log([index, ...names.map(fileOf)].join('\n'));
+    if (details) {
+      const hits = pathExamples(files);
+      if (!hits.length) console.log('No exact path in the examples. / 예제에 해당 경로가 없습니다.');
+      for (const hit of hits) console.log(hit.file + ':' + hit.line, hit.text);
+    }
     if (byDiff && needsGuideCheck(files)) reportCheck();
   }
 }
