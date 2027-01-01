@@ -78,7 +78,37 @@ function crownBeams(u, v, under) {
   if (abs(u - 1.05) <= .06 && v <= 4.1) return under ? 6.45 : 6.6;
 }
 
+// The open shade has two overlapping octagonal panels. The folded mesh
+// shares its mast but has no cloth beyond it (see prop-kit/road.mjs).
+function sunshade(u, v, under) {
+  v = abs(v);
+  const r = max(u, v, (u + v) * Math.SQRT1_2) / cos(Math.PI / 8);
+  if (r > 1.7) return;
+  if (under && r > 1.66) return 2.25;
+  if (r <= .62 && (!under || r < .5)) return r < .07 ? 3.09 : 3.07 - .35 * r;
+  return 3 - .6 * r / 1.7 - (under ? .04 : 0);
+}
+
 export const streetCovers = new Map([
+  ['seoul-crosswalk-shade', sunshade],
+  ['park-rain-shelter-illustrative-split-clamps-vc', (u, v, under) => {
+    // The four posts are in the prop grid. The gutter is lower than the roof.
+    if (u > 1.665 || v < -1.11 || v > .99) return;
+    if (v < -.99) return under ? 2.35 : 2.39;
+    const sheet = 2.60 + .128 * v;
+    if (!under) return sheet;
+    return sheet - (abs(abs(v) - .76) < .06 && u < 1.44 ? .175 : .095);
+  }],
+  ['market-stall-awning', (u, v, under) => {
+    if (u > 1.519 || v < -.744 || v > .824) return;
+    const cloth = 2.455 + (.04 - v) * (v < .04 ? .33 : .22);
+    return under ? (v > .79 ? 2.1 : cloth - .035) : cloth;
+  }],
+  ['seoul-market-canopy-illustrative', (u, v, under) => {
+    if (u > 1.2 || v < 0 || v > 1.14) return;
+    const cloth = 2.84 - .125 * v - .15 * v * v;
+    return under ? (v > 1.1 ? 2.35 : cloth - .035) : cloth;
+  }],
   ['apt-gable-crown', gable],
   ['roof-crown-frame', crown],
   ['hanok-gate', hanokGate],
@@ -175,7 +205,8 @@ export function createStreetDecks(cellAt, obstacles) {
       if (!sx || !sz || !(a[j+5] > 0)) return;
       // A roof attached to a building can start right at the base.
       const y = a[j+13], sy = a[j+5], low = sheet === gable || sheet === crown || sheet === hanokGate;
-      const b = { bus, code, sheet, x:a[j+12], y, z:a[j+14], sy, sx, floor:low ? y : y + 2.4 * sy,
+      // The front hem of a market stall drops as low as 2.1 m.
+      const b = { bus, code, sheet, x:a[j+12], y, z:a[j+14], sy, sx, floor:low ? y : y + 2.1 * sy,
         range2:(sheet === gable ? 100 : 64) * sx + 25 * sz, ux:a[j]/sx, uz:a[j+2]/sx, vx:a[j+8]/sz, vz:a[j+10]/sz };
       covers.push(b);
       if (sheet === gable || sheet === crown) covers.push({ ...b, sheet:sheet === gable ? gableBeams : crownBeams });

@@ -137,9 +137,24 @@ assert.ok(TOP.streetlights === 10 && BODY === .4, 'the posts of the street are a
   const apt = structure('apt-gable-crown',32,24,25);
   const tower = structure('roof-crown-frame',1,28,34);
   const gate = structure('hanok-gate',20,0,18);
+  const shade = structure('seoul-crosswalk-shade',12,0,32);
+  const stall = structure('market-stall-awning',18,0,32);
+  const awning = structure('seoul-market-canopy-illustrative',24,0,32);
+  const rain = structure('park-rain-shelter-illustrative-split-clamps-vc',30,0,32);
   metro.add(entrances); st.pos.set(20,0,0); cj.update(.5);
   const c = new ChunkCollider(); c.streetDecks = coll.streetDecks;
   const foot = (p, y = 8) => c.footingAt(p, 0, y);
+  // Samples from the roof cloth and steel sheet, clear of the frames.
+  const sheets = [[13.5,32,2.45],[13.06,33.12,2.44],[18,31.43,2.656],[18,32.7,2.309],
+    [24,32.8,2.644],[24,33.02,2.551],[30,31.24,2.504],[30,32.76,2.697]];
+  for (const [x,z,h] of sheets) {
+    const y = foot({x,z}), soffit = c.roadCeilAt(x,z,0,3.1);
+    assert.ok(Math.abs(y-h)<.04, 'roof height at '+[x,z,h,y]);
+    assert.ok(soffit>1.7 && soffit<=y, 'a walkable passage under the roof');
+    assert.equal(foot({x,z},1.8),-Infinity, 'do not snap up to a cover from below');
+  }
+  assert.equal(foot({x:13.3,z:33.3}),-Infinity,'cut corner of an octagonal shade');
+  assert.equal(foot({x:24,z:33.2}),-Infinity,'just past the cloth');
   assert.equal(foot({x:20,z:18}),3.58,'tiled ridge over the door');
   assert.equal(foot({x:22,z:18}),2.52,'lower wall cap');
   assert.equal(foot({x:22,z:18.5}),-Infinity,'outside the wall');
@@ -204,6 +219,12 @@ assert.ok(TOP.streetlights === 10 && BODY === .4, 'the posts of the street are a
   const walker = {pos:p, mode:'walk', walkPhase:0, yaw:0, camYaw:0, onWalk:()=>cj.pushProps(p,.36,p.y)};
   const {updateWalk} = createWalking([c,walker,{},{},keys,new THREE.Vector3()],
     [()=>0,()=>0,()=>{},()=>person],{t:[],lsK:[]});
+  for (const [x,z] of sheets) {
+    const y=foot({x,z});
+    p.set(x,y+.15,z); walker.vy=-10; walker.onGround=false;
+    for (let i=0;i<5;i++) updateWalk(.05);
+    assert.ok(walker.onGround && Math.abs(p.y-y)<.001, 'stay on the sheet at '+[x,z]);
+  }
   for (const [where,y] of [[{x:6,z:0},BOLLARD.top],[world(DOCKS[0][0],DOCKS[0][1]),DOCK_TOP],[front,top],[seat,.493],
     [lower,34.66],[lower,31.78],[{x:32,z:25},28.55],[{x:20,z:18},3.58]]) {
     p.set(where.x,y+.2,where.z); walker.onGround=false; walker.vy=-28;
@@ -224,7 +245,13 @@ assert.ok(TOP.streetlights === 10 && BODY === .4, 'the posts of the street are a
   }
   assert.ok(p.z>26.5,'walked down the pitch');
   keys.clear();
-  shop.streetBatch.visible=false; scene.remove(stop,metro,apt,tower,gate); st.pos.set(28,0,0); cj.update(.5);
+  shade.visible=false;
+  shop.streetBatch.visible=false; scene.remove(stop,metro,apt,tower,gate,stall,awning,rain); st.pos.set(28,0,0); cj.update(.5);
+  for (const [x,z] of sheets) {
+    assert.equal(foot({x,z}),-Infinity,'folding or unloading removes the roof');
+    assert.equal(c.roadCeilAt(x,z,0,4),Infinity,'no ceiling after removal');
+  }
+  scene.remove(shade);
   assert.equal(foot(lower,36),-Infinity,'removed frame and lower room');
   assert.equal(foot(glass), -Infinity, 'no invisible support when the batch is hidden');
   assert.equal(foot(front), -Infinity, 'removed shelter');
