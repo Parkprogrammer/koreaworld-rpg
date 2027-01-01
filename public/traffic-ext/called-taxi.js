@@ -252,6 +252,7 @@ export function createService(c) {
     },
     frame(dt) {
       const j = job; if (!j || !dt) return; j.dt = dt;
+      if (!j.rode && j.o.here && !j.o.here()) { over(j, 'left'); return; }
       if ((j.state === 'boarding' || j.state === 'leaving') && j.seat && !held(j)) { over(j, j.rode ? 'exit' : 'left'); return; } // 날아올랐거나 다른 일이 몸을 가져갔다
       try { j.tale.next(); } catch (e) { console.warn('[taxi]', e); over(j, j.rode ? 'skip' : 'none'); }
       if (j.end) return;

@@ -1,6 +1,11 @@
 // No browser or GPU required. Use the game's trimmed Three namespace.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as T from '../src/three-ns.js';
+import { ChunkCollider } from '../src/streamer.js';
+import { arrivalLevels, canLeave, settleArrival } from '../src/arrival.js';
+import { THINGS, goThing } from '../public/ui/things-to-do.js';
+import { mountNearby } from '../public/ui/nearby.js';
 import { threshold } from '../public/places/gocheok.js';
 import { buildDome } from '../public/places/gocheok-hall.js';
 import { layout, seat } from '../public/places/gocheok-seats.js';
@@ -139,4 +144,88 @@ try {
 } finally {
   globalThis.document = doc;
 }
-console.log('[PASS] Gocheok six entrances, 16601 seats, aisle access, lifts, field, sitting and standing');
+// Follow the activity pin onto the actual landing. A prompt must survive a
+// scan between touch-down and release, but only at the same door on this trip.
+const { fetch, window } = globalThis;
+let landmarks;
+try {
+  const el = () => ({ classList: { toggle() {}, contains: () => true }, style: { setProperty() {} }, dataset: {},
+    append() {}, matches: () => false, querySelector: () => ({}), setAttribute() {},
+    getContext: () => ({ fillRect() {}, createLinearGradient: () => ({ addColorStop() {} }) }) });
+  const nodes = { 'use-action': el(), 'use-more': el(), 'use-list': el() }, button = nodes['use-action'];
+  let taps = 0, provider;
+  const sign = { style: { display: 'block' }, click() { taps++; } };
+  const base = new URL('../public/', import.meta.url);
+  globalThis.document = { baseURI: base.href, body: el(), createElement: el, addEventListener() {},
+    getElementById: k => nodes[k], querySelector: k => k === '.ci-prompt' ? sign : null };
+  await import('../scripts/lib/world-static.mjs');
+  const pack = JSON.parse(readFileSync(new URL('data/landmarks-meta.json', base)));
+  pack.meta = pack.meta.filter(m => m.id === 'gocheok-dome');
+  globalThis.fetch = async url => { assert.equal(url, 'data/landmarks-meta.json'); return Response.json(pack); };
+  const { createLandmarkManager } = await import('../src/landmarks/index.js');
+  const coll = new ChunkCollider(), p = new T.Vector3(), st = { mode: 'walk', pos: p };
+  landmarks = createLandmarkManager({ scene: new T.Scene(), coll, heightAt: () => 12 });
+  const dome = landmarks.get('gocheok-dome');
+  dome.nearLoaded = true;
+  const surface = (x, z, y) => Math.max(12, landmarks.platformAt(x, z, y));
+  const g = { st, map: {}, landmarks, interact: { register(q) { provider = q; } },
+    ensureSearch: async () => ({ visit(row) {
+      st.tpFrom = [];
+      p.set(row[3], 0, row[4]);
+      settleArrival(coll, p, surface);
+      const [floor, roof] = arrivalLevels(coll, p, surface);
+      assert.ok(roof <= floor + .5 && canLeave(coll, p, surface), 'no diversion to the nearest road');
+      return true;
+    } }) };
+  globalThis.window = { __game: g, addEventListener() {} };
+  const { start } = await import('../public/places/places.js');
+  assert.ok(start());
+  const [what, , [pin]] = THINGS.flatMap(row => row[1]).find(([s]) => s === '고척돔 구장 투어');
+  await goThing(g, what, pin);
+  assert.ok(threshold(dome, p), 'arrive at the door without having to find the stairs');
+  g.places.look(p.x, p.z);
+  await new Promise(resolve => setImmediate(resolve));
+  const scan = () => {
+    const out = [];
+    provider.near(p.x, p.z, out);
+    assert.equal(out[0]?.placeId, 'gocheok');
+    const selected = st.activityTrip?.select(out);
+    if (st.activityTrip) assert.equal(selected, out[0], 'live entrance takes priority over the loading message');
+    g.interact.current = out[0];
+    sign.childNodes = [{ textContent: out[0].label }];
+  };
+  assert.equal(st.activityTrip?.id, 'gocheok');
+  scan();
+  const hud = mountNearby(g);
+  assert.equal(button.title, '고척스카이돔 들어가기');
+  const tap = move => {
+    button.onpointerdown({ button: 0 });
+    move();
+    scan();
+    hud.update(.16);
+    button.onpointerup();
+    button.onclick({ detail: 1 });
+  };
+  tap(() => {});
+  assert.equal(taps, 1, 'same landing through a scan');
+  const bay = threshold(dome, p).bay, oldDoor = g.interact.current;
+  tap(() => { p.x += 6; });
+  assert.notEqual(threshold(dome, p).bay, bay);
+  assert.equal(taps, 1, 'other bay has the same label but is a different door');
+  const stale = oldDoor.run();
+  scan(); // A stale city action cannot start loading the hall at the next door.
+  await stale;
+  const firstVisit = g.interact.current;
+  tap(() => { st.tpFrom = []; });
+  assert.equal(taps, 1, 'a later trip to the same door cannot receive a delayed tap');
+  assert.equal(firstVisit.run(), false, 'a delayed action cannot start opening the hall after travel');
+  const other = g.interact.current;
+  tap(() => { g.npc = { life: { n: { uuid: 'another' } } }; });
+  assert.equal(taps, 1);
+  assert.equal(other.run(), false, 'check the original visitor even when the bay and caption still match');
+  g.places.below();
+} finally {
+  landmarks?.dispose();
+  Object.assign(globalThis, { document: doc, fetch, window });
+}
+console.log('[PASS] Gocheok activity arrival, touch across scans, six entrances, 16601 seats, aisle access, lifts, field, sitting and standing');

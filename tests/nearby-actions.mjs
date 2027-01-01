@@ -248,6 +248,32 @@ assert.deepEqual(read().map(a => a.id), ['npc']);
     assert.equal(button.title, 'Car');
     press();
     assert.equal(log.pop(), 'car');
+    // Walking up without an app pin, the 150 ms city scan can publish a
+    // ticket before the 100 ms action button catches up. F must neither
+    // take the old car nor purchase the unseen offer on that first press.
+    for (const offer of [{kind:'ride'}, {kind:'gate', rideGate:true}, {kind:'place', placeId:'gate'}, {kind:'visit', board:{}}]) {
+      clear();
+      hud.update(.2);
+      assert.equal(button.title, 'Car');
+      sign.style.display = 'block';
+      sign.childNodes = [{ textContent: 'Ticket' }];
+      g.interact.current = { ...offer, label:'Ticket', d:1, x:0, z:0 };
+      press();
+      assert.equal(log.length, 2, offer.kind + ': old car and unseen price are off limits');
+      assert.equal(button.title, 'Ticket');
+      press();
+      assert.equal(log.pop(), 'door');
+      clear();
+      sign.style.display = nodes['cj-prompt'].style.display = 'none';
+      hud.update(.1);
+      sign.style.display = 'block';
+      g.interact.current = { ...offer, label:'Ticket', d:1, x:0, z:0 };
+      assert.ok(hud.use(), offer.kind + ': a scan between keypresses cannot summon a car');
+      assert.equal(log.length, 2);
+      nodes['cj-prompt'].style.display = 'block';
+    }
+    clear();
+    hud.update(.2);
     R.cj.nearest = () => ({ ...car });
     press(); // the vehicle changed before the next prompt scan
     R.cj.nearest = () => car;

@@ -173,6 +173,94 @@ const files = ['tickets.js', 'tickets-core.js'].map(f => 'public/visit/' + f).fi
     player.age = 32; await press(free); assert.equal(spent,total,'a stale free offer must not charge');
     player.age = 20; await press(pick()); assert.equal(spent,total);
     assert.equal(K.kept.day.gyeongbokgung,'2027-02-04');
+
+    // The combined ticket covers each palace once. Go through the real
+    // attendant on free visits, then use that same ticket on a paying day.
+    await tick();
+    C.buyCombi(K.kept, '2027-02-18');
+    for (const [day, age, hanbok, label] of [
+      ['2027-02-19', 24, false, '신분증 보여 주기'],
+      ['2027-02-20', 65, false, '신분증 보여 주기'],
+      ['2027-02-21', 32, true, '한복 입고 들어가기'],
+      ['2027-02-24', 32, false, '무료로 들어가기'],
+    ]) {
+      Date.now = () => at(day);
+      player.age = age;
+      globalThis.__god.s.visit.hanbok = { on: hanbok ? at(day, 13) : 0 };
+      await jump(pins[0]);
+      const gate = await follow();
+      assert.equal(gate.label, label, day);
+      await press(gate);
+      assert.equal(K.kept.shown.gyeongbokgung, day);
+      assert.deepEqual(K.kept.combi.used, [], day);
+    }
+    Date.now = () => at('2027-02-25');
+    globalThis.__god.s.visit.hanbok.on = Date.now() + 1000;
+    await jump(pins[0]);
+    const inHanbok = await follow();
+    assert.equal(inHanbok.label, '한복 입고 들어가기');
+    Date.now = () => at('2027-02-25', 12.01);
+    await press(inHanbok);
+    assert.deepEqual(K.kept.combi.used, [], 'a stale free prompt must not redeem a ticket');
+    const paid = pick();
+    assert.equal(paid.label, '표 보여 주기');
+    await press(paid);
+    assert.equal(K.kept.shown.gyeongbokgung, '2027-02-25');
+    assert.deepEqual(K.kept.combi.used, ['gyeongbokgung']);
+    assert.equal(spent, total);
+
+    // Losing the attendant's model must not strand a visitor who just paid.
+    await tick();
+    let loads = 0;
+    const gestures = [];
+    K.person = async p => ++loads === 1 ? null : { ...p, y:0, step() {}, leave() {},
+      d:{ acts:{ start: name => gestures.push(name) } } };
+    Date.now = () => at('2027-02-26');
+    await press(await jump(pins[0]));
+    await tick();
+    const post = await follow();
+    assert.equal(post.label, '표 보여 주기');
+    player.uuid = 'other'; await press(post); player.uuid = 'one';
+    clock = 8; await press(post); clock = 12;
+    assert.equal(K.kept.shown.gyeongbokgung, '2027-02-25');
+    await press(post);
+    assert.equal(K.kept.shown.gyeongbokgung, '2027-02-26');
+    assert.equal(spent, total + 3000);
+    site.step(1);
+    assert.equal(loads, 1, 'no retry every frame');
+    await tick();
+    assert.equal(loads, 2);
+    Date.now = () => at('2027-02-27');
+    C.buyDay(K.kept, 'gyeongbokgung', '2027-02-27');
+    await press(pick());
+    assert.deepEqual(gestures, ['nod', 'take'], 'recovered attendant receives the ticket by hand');
+    assert.equal(K.kept.shown.gyeongbokgung, '2027-02-27');
+    await tick();
+
+    // A lasting failure is bounded. Neither leaving nor disposal may let
+    // a late model take the place of a new attendant at the same gate.
+    loads = 0;
+    K.person = async () => { loads++; throw Error('model unavailable'); };
+    Date.now = () => at('2027-02-28');
+    C.buyDay(K.kept, 'gyeongbokgung', '2027-02-28');
+    await jump(pins[0]); await follow();
+    for (let i = 0; i < 5; i++) await tick();
+    assert.equal(loads, 3);
+    assert.equal(pick().label, '표 보여 주기');
+    let released = 0;
+    for (const dispose of [false, true]) {
+      const pending = Promise.withResolvers();
+      loads = 0;
+      K.person = () => { loads++; return pending.promise; };
+      await jump(pins[0]); await follow();
+      await tick();
+      assert.equal(loads, 1, 'only one load in progress');
+      if (dispose) { site.dispose(); site = null; }
+      else { move(0, 0); await tick(); }
+      pending.resolve({ leave: () => released++ });
+      await Promise.resolve();
+      assert.equal(released, dispose ? 2 : 1);
+    }
   } finally {
     site?.dispose(); Date.now=real; env.forEach((key,i)=>{ globalThis[key]=old[i]; });
   }

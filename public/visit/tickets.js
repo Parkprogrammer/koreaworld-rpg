@@ -148,38 +148,83 @@ export function create(K) {
 
   // ---- the gate
   const into = p => [sin(p.in), cos(p.in)], postOf = p => { const [a, b] = into(p); return { x: p.x - a * 1.2 + b * p.post, z: p.z - b * 1.2 - a * p.post }; };
-  function staffStep(p, d, dt) {
-    if (p && d < STAFF && !p.person && K.onFoot()) {
-      const me = p.person = { p, home: postOf(p), A: null, go: 0, goT: 0 }, m = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1, cold = m > 10 || m < 4, f = p.id.length % 2;
-      K.person({ id: 'palace-gate-' + p.id, age: 34 + p.id.length, body: f ? 'f' : 'm', outfit: { wear: ['slacks #23262c', cold ? 'puffer #27364a' : 'shirt #dfe6ea'], shoes: 'sneakers #1d1e21' }, x: me.home.x, z: me.home.z, yaw: p.in + PI })
-        .then(A => { if (me.off || dead) A?.leave(); else if (A) { me.A = A; me.home.yaw = A.yaw; } }).catch(() => {});
+  const staffDelays = [2, 6]; // seconds on foot near this gate, no background timers
+  function releaseStaff(p) {
+    const me = p.person;
+    if (!me) return;
+    p.person = null;
+    me.A?.el?.remove();
+    if (me.A) me.A.leave(); else me.leave?.(); // the kit can cancel a pending body
+  }
+  async function loadStaff(me) {
+    me.wait = Infinity;
+    const { p, home } = me, m = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1, cold = m > 10 || m < 4, f = p.id.length % 2;
+    let A;
+    try {
+      A = await K.person({ id: 'palace-gate-' + p.id, age: 34 + p.id.length, body: f ? 'f' : 'm', outfit: { wear: ['slacks #23262c', cold ? 'puffer #27364a' : 'shirt #dfe6ea'], shoes: 'sneakers #1d1e21' }, x: home.x, z: home.z, yaw: p.in + PI }, me);
+    } catch { me.leave?.(); }
+    if (dead || p.person !== me) {
+      if (A && A.leave !== me.leave) A.leave();
+      return;
     }
-    for (const q of palaces) { const me = q.person; if (!me) continue; if (q !== p || d > STAFF * 1.35) { me.off = true; me.A?.el?.remove(); me.A?.leave(); q.person = null; continue; } if (me.A) walk(me, dt); }
+    if (!A) {
+      me.leave = null;
+      me.wait = staffDelays[me.retries++] ?? Infinity;
+      return;
+    }
+    me.A = A;
+    home.yaw = A.yaw;
+  }
+  function staffStep(p, d, dt) {
+    if (p && d < STAFF && !p.person?.A && K.onFoot()) {
+      const me = p.person ||= { p, home: postOf(p), A: null, goT: 0, wait: 0, retries: 0 };
+      if ((me.wait -= dt) <= 0) loadStaff(me);
+    }
+    for (const q of palaces) { const me = q.person; if (!me) continue; if (q !== p || d > STAFF * 1.35) releaseStaff(q); else if (me.A) walk(me, dt); }
   }
   function walk(me, dt) {          // stands at the post, or takes a few steps after somebody and goes back
     const A = me.A, at = P(), to = me.goT > 0 ? at : me.home, dx = to.x - A.x, dz = to.z - A.z, d = hypot(dx, dz), far = hypot(A.x - me.home.x, A.z - me.home.z); me.goT -= dt;
     let v = 0, yaw = A.yaw; if (me.goT > 0) { yaw = atan2(dx, dz); if (d > 1.9 && far < 5) v = 1.5; } else if (d > .15) { yaw = atan2(dx, dz); v = min(1.1, d * 2); } else { const e = hypot(at.x - A.x, at.z - A.z); yaw = e < 4.5 ? atan2(at.x - A.x, at.z - A.z) : me.home.yaw; }
     const w = atan2(sin(yaw - A.yaw), cos(yaw - A.yaw)); A.yaw += w * min(1, dt * 6); if (v) { A.x += sin(yaw) * v * dt; A.z += cos(yaw) * v * dt; A.y = K.ground(A.x, A.z, A.y); } A.step(dt, v); bubble(A, dt);
   }
-  const can = p => { const s = state(p.id), f = fare(s), how = C.holds(K.kept, p.id, today()); return { s, f, how: how || (f.won ? '' : 'free') }; };
+  const can = p => {
+    const s = state(p.id), f = fare(s);
+    // A free visit leaves this palace available on the combined ticket.
+    return { s, f, how: f.won ? C.holds(K.kept, p.id, today()) : 'free' };
+  };
   function gateLabel(p) {
     const { s, f, how } = can(p); if (K.kept.shown?.[p.id] === today() && s.canEnter) return ''; if (!s.canEnter) return K.L('오늘 여는지 묻기');
     return how === 'free' ? K.L(f.why === 'hanbok' ? '한복 입고 들어가기' : f.why === 'young' || f.why === 'old' ? '신분증 보여 주기' : '무료로 들어가기') : how ? K.L('표 보여 주기') : K.L('입장하는 법 묻기');
   }
-  const gate = p => one(async () => {
-    const A = p.person?.A, current = checkVisitor(K), day = today(), k = K.kept;
-    if (!A || !K.onFoot() || !gateLabel(p) || hypot(P().x - A.x, P().z - A.z) > 2.9) return;
-    const { s, f, how } = can(p); A.d?.acts?.start('nod', { side: 'R' });
-    if (!s.canEnter) { speak(A, shutWords(s), 7); return; }
-    if (!how) { speak(A, K.L('어른은 {w}원이에요. 매표소에서 표를 끊어 오세요.', { w: s.won.toLocaleString() }) + ' ' + K.L('한복을 입으면 무료예요.'), 7); return; }
-    let hit = false; const front = () => ({ x: A.x + sin(A.yaw) * .42, y: A.y + 1.12, z: A.z + cos(A.yaw) * .42 }), h = G().hands;
-    const done = () => { hit = true; A.d?.acts?.start('take', { side: 'R' }); cue('note', .35); };
-    if (h?.do) await h.do('use_at', front, { away: .55, facing: { x: A.x, z: A.z }, hand: 'pinch', palm: [-.5, -.7, .2], hold: .6, touch: done }); else done(); if (!hit || dead) return;
-    if (!current() || today() !== day || k !== K.kept || !state(p.id).canEnter || how !== can(p).how) return;
-    const got = C.show(k, p.id, day, how === 'free'); if (!got || got === 'again') return;
-    K.save(); if (got !== 'free') showTicket(p.id, { torn: true, s: 2.6, how: got }); K.reward(15);
-    speak(A, (got === 'free' ? K.L(WHY[f.why]) : K.L('확인했습니다. 즐거운 관람 되세요!')) + (s.guided ? ' ' + K.L('오늘은 안내원과 함께 걷는 날이에요.') : ' ' + K.L('{t}까지 보실 수 있어요.', { t: C.clock(s.close) })), 6);
-  });
+  function gate(me, offer) {
+    const { p } = me, current = checkVisitor(K), day = today(), k = K.kept;
+    const here = () => {
+      const point = me.A || me.home;
+      return current() && p.person === me && today() === day && k === K.kept &&
+        hypot(P().x - point.x, P().z - point.z) <= 2.9;
+    };
+    return one(async () => {
+      if (!here() || !K.onFoot() || gateLabel(p) !== offer) return;
+      // The post accepts the same ticket while its attendant is loading.
+      const A = me.A, { s, f, how } = can(p);
+      const tell = (text, seconds) => A ? speak(A, text, seconds) : K.say(text);
+      A?.d?.acts?.start('nod', { side: 'R' });
+      if (!s.canEnter) return tell(shutWords(s), 7);
+      if (!how) return tell(K.L('어른은 {w}원이에요. 매표소에서 표를 끊어 오세요.', { w: s.won.toLocaleString() }) + ' ' + K.L('한복을 입으면 무료예요.'), 7);
+      const h = G().hands;
+      if (A && h?.do) {
+        let hit = false;
+        const front = () => ({ x: A.x + sin(A.yaw) * .42, y: A.y + 1.12, z: A.z + cos(A.yaw) * .42 });
+        await h.do('use_at', front, { away: .55, facing: { x: A.x, z: A.z }, hand: 'pinch', palm: [-.5, -.7, .2], hold: .6,
+          touch() { hit = true; A.d?.acts?.start('take', { side: 'R' }); cue('note', .35); } });
+        if (!hit) return;
+      } else cue('note', .35);
+      if (dead || !here() || !state(p.id).canEnter || how !== can(p).how) return;
+      const got = C.show(k, p.id, day, how === 'free'); if (!got || got === 'again') return;
+      K.save(); if (got !== 'free') showTicket(p.id, { torn: true, s: 2.6, how: got }); K.reward(15);
+      tell((got === 'free' ? K.L(WHY[f.why]) : K.L('확인했습니다. 즐거운 관람 되세요!')) + (s.guided ? ' ' + K.L('오늘은 안내원과 함께 걷는 날이에요.') : ' ' + K.L('{t}까지 보실 수 있어요.', { t: C.clock(s.close) })), 6);
+    });
+  }
   /** walked in without showing anything: a call, a few steps, and a word on how it really is */
   function crossed(p) {
     const now = performance.now(); if (now - saidT < 60000) return; const { s, how } = can(p); if (s.canEnter && K.kept.shown?.[p.id] === today()) return; saidT = now;
@@ -287,13 +332,18 @@ export function create(K) {
 
   // ---- E key and frame
   function near(x, z, out) {
-    if (busy || card || !K.onFoot()) return; const y = P().y;          // no offer under an open page
+    if (dead || busy || card || !K.onFoot()) return; const y = P().y;          // no offer under an open page
     if (desk?.mesh) { const s = desk, q = local(s, 0, 0, .6), d = hypot(x - q.x, z - q.z); if (d < 1.5 && abs(y - s.H) < 1.2) { const has = K.kept.stamps?.[s.id]; out.push({ kind: 'visit', s, x: q.x, z: q.z, d, r: 1.4, low: -1, icon: has ? '📖' : '🔖', label: K.L(has ? '도장 수첩 보기' : '기념 도장 찍기'), run: has ? look(s) : stampIt(s) }); } }
     const p = close; if (!p) return;
     for (const w of windowsOf(p)) { const d = hypot(x - w.x, z - w.z); if (d > 1.5 || abs(y - w.y) > 1.6) continue; const label = windowLabel(w); if (label) out.push({ kind: 'visit', s: w, x: w.x, z: w.z, d, r: 1.35, low: -1, icon: w.combi ? '🎫' : '🎟️', label, run: buy(w, label) }); }
-    const A = p.person?.A; if (A) { const d = hypot(x - A.x, z - A.z), label = d < 3 && gateLabel(p); if (label) out.push({ kind: 'visit', s: p.person, x: A.x, z: A.z, d, r: 2.9, low: -1, icon: '🎟️', label, run: gate(p) }); }
+    const me = p.person, point = me?.A || me?.home;
+    if (point) {
+      const d = hypot(x - point.x, z - point.z), label = d < 3 && gateLabel(p);
+      if (label) out.push({ kind: 'visit', s: me, x: point.x, z: point.z, d, r: 2.9, low: -1, icon: '🎟️', label, run: gate(me, label) });
+    }
   }
   function step(dt) {
+    if (dead) return;
     const at = P(); if (cardT > 0 && (cardT -= dt) <= 0 && card) { const c = card; c.classList.add('off'); setTimeout(() => { c.remove(); if (card === c) card = null; }, 360); }
     if ((clockT -= dt) <= 0) {
       clockT = .3; let bd = 1e9, pd = 1e9, b = null; close = null; for (const s of desks) { const d = hypot((s.X ?? s.x) - at.x, (s.Z ?? s.z) - at.z); if (d < bd) { bd = d; b = s; } if (s.mesh) { s.mesh.visible = d < 60; s.mesh.castShadow = d < 12; } }          // a chest of 1.4 m: beyond that a few pixels
@@ -309,6 +359,6 @@ export function create(K) {
   }
   return {
     near, step, destination, desks, palaces, state, showPage, showTicket, show: { get card() { return card; } }, get booth() { return booth; },          // the rest is for tests and pictures
-    dispose() { dead = true; card?.remove(); if (desk) unbuild(desk); for (const p of palaces) { p.person && (p.person.off = true); p.person?.A?.el?.remove(); for (const w of p.windows || []) w.voice.el?.remove(); } if (booth?.box) coll()?.removeExtra?.([booth.box]); K.clear(); D.getElementById('vt-css')?.remove(); },
+    dispose() { dead = true; card?.remove(); if (desk) unbuild(desk); for (const p of palaces) { releaseStaff(p); for (const w of p.windows || []) w.voice.el?.remove(); } if (booth?.box) coll()?.removeExtra?.([booth.box]); K.clear(); D.getElementById('vt-css')?.remove(); },
   };
 }

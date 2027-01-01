@@ -1,6 +1,6 @@
 // Outdoor action picker. Each system still decides whether its action is in range
 // and handles activation. Never forward a delayed tap to a different target.
-import { visitor } from '../lib/visitor.js';
+import { visitOffer, visitor } from '../lib/visitor.js';
 
 const $ = id => document.getElementById(id);
 const local = s => globalThis.__i18n?.tr?.(s) ?? s;
@@ -188,7 +188,14 @@ export function mountNearby(game) {
       if (game.streamer?.collider?.airport?.inside) refresh();
       // Only accept the offer already shown. When the site loads between
       // scans, show it first instead of acting on the earlier passer-by.
-      if (game.interact?.current?.activity && actions[0]?.id !== 'city') { refresh(); return true; }
+      const offer = game.interact?.current;
+      if (visitOffer(offer) && actions[0]?.id !== 'city') {
+        const shown = actions[0];
+        refresh();
+        // A genuinely closer action can still win on foot. If anything
+        // changed, let the player see the new price before accepting it.
+        if (!shown || shown !== actions[0] || offer.activity) return true;
+      }
       // While riding, even an empty prompt between reel-in taps belongs
       // to the ride. Returning false binds the same F to call a vehicle.
       if (!actions.length) return game.st.seat?.jump === true || !!game.visit?.reservesKey || !!game.st.activityTrip?.preparing?.();

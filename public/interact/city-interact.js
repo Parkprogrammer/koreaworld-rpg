@@ -2,7 +2,7 @@ import { open as openPlace, roomId, friends, seatedAt } from '../online/place.js
 import { createFriendsTable } from './friends-table.js';
 import { loadRoom } from '../ui/room-transition.js';
 import { hypot } from '../lib/hyp.js';
-import { visitor } from '../lib/visitor.js';
+import { visitOffer, visitor } from '../lib/visitor.js';
 import * as shopHours from '../lib/shop-hours.js';
 import { isMeal, mealBoard, mealPrice } from '../lib/meal-options.js';
 import { REGIONS, transitAt } from '../lib/kr-life-economy.js';
@@ -2065,7 +2065,7 @@ export async function createCityInteract(g) {
     if (!cur) return !!inside || !!st.home?.active || !!globalThis.__game?.visit?.reservesKey;
     if (cur.kind === 'till') { till?.press(); return true; } // the prompt stays: a press only hurries or answers
     const c = cur; cur = null; prompt.style.display = 'none'; lastPh = null;
-    if (c.activity || c.placeId || c.board) holdOffer();
+    if (visitOffer(c)) holdOffer();
     if (c.kind === 'taxi' && !canHail(st.pos)) return true;
     if (!inside && !c.run && byHand(c)) return true;
     (c.run || act[c.kind])?.(c);

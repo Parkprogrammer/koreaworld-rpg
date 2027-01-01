@@ -3,6 +3,8 @@
 // (public/data/seoul-*-real.json, 없으면 OSM 노선 번호와 배차 간격 예상치). 버스 도착 시간과 자전거 수는 예상치다.
 // Vite 번들 밖 모듈(public/llm, public/interact와 같은 방식): 처음 폰을 꺼낼 때 한 번 받는다. 따릉이는 main.js가 넘긴 Group과 __game.THREE로 그린다.
 // 화면 문구와 요금표는 public/data/phone.json.
+import { visitor } from '../lib/visitor.js';
+
 // Keep the optional analysis connector dormant, independent of citizen chat.
 const analysisEnabled = false;
 const unavailable = id => id === 'ai' && !analysisEnabled;
@@ -524,7 +526,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     // 걸리는 분: 잡는 데 4분 + 도로 거리(직선 x 1.3) / 그 시각 도로 속도(city-interact.json taxiSpeed, 서울시 2024 통행속도). 개찰구 쪽 택시와 같은 셈
     const S = CIJ?.taxiSpeed, h = gameHour() ?? 12, kmh = !S ? 22 : SH?.roadKmh ? SH.roadKmh(S, h, Date.now(), !!SH.inCore && (SH.inCore(S, O.lat - p.z / O.kz, O.lon + p.x / O.kx) || SH.inCore(S, ...llNow().map(Number)))) : S.peak.find(([a, b]) => a <= h && h < b)?.[2] ?? S.wd;
     destination = null;
-    trip = { p, fare, base: N(fare, info.base || FA.taxi), plate, min: given?.min ?? Math.round(4 + dd(p) * 1.3 / 1e3 / kmh * 60) }; close(); toast(f('taxiOk', { p: plate })); // 폰을 닫고 배차 답은 화면 알림으로
+    trip = { p, fare, here: visitor({ G: () => G }), base: N(fare, info.base || FA.taxi), plate, min: given?.min ?? Math.round(4 + dd(p) * 1.3 / 1e3 / kmh * 60) }; close(); toast(f('taxiOk', { p: plate })); // 폰을 닫고 배차 답은 화면 알림으로
     ride(trip); return true;
   };
   // 내릴 때 낸다. 도중에 내리면 온 만큼(기본요금부터), 그사이 돈을 써서 모자라면 있는 만큼만
@@ -536,7 +538,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   // Cancelling only the wait lets a late terrain tile move the next citizen.
   const arrive = async (tp, onMove) => {
     const { p } = tp, move = tp.move = new AbortController();
-    const beforeMove = () => trip === tp && !st.seat && st.parkBike?.() !== false;
+    const beforeMove = () => trip === tp && tp.here() && !st.seat && st.parkBike?.() !== false;
     const cancelled = new Promise(r => move.signal.addEventListener('abort', () => r(false), { once: true }));
     const timer = setTimeout(() => move.abort(), 20000);
     try {
@@ -551,7 +553,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (hop) { tp.fading = true; fl.style.background = '#000'; fl.style.opacity = 1; close(); }
     try {
       if (hop) await new Promise(r => setTimeout(r, 450));
-      if (trip !== tp) return;
+      if (trip !== tp || hop && !tp.here()) return;
       // The rider can already be at the destination while its buildings are loading.
       // Ending that wait must neither undo the trip nor bill the next citizen.
       let paid;
@@ -564,7 +566,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (hop || (result === 'arrived' && left > 150)) {
         const ok = await arrive(tp, settleFare);
         if (ok === false && paid === undefined) {
-          if (trip === tp) {
+          if (trip === tp && tp.here()) {
             if (tp.retryBike && tp.retryBike === sv.bikeParked) setPass(sv.bike, 0);
             toast(T.taxiCancelled);
           }
@@ -581,10 +583,18 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (trip === tp) { if (hop) fl.style.opacity = 0; trip = null; }
     }
   };
+  // The rider may choose another destination before dispatch or car
+  // loading finishes. Never use this check after our own teleport moves.
+  const waiting = tp => {
+    if (trip !== tp) return false;
+    if (tp.here()) return true;
+    trip = null; refresh();
+    return false;
+  };
   const ride = async tp => {
-    const T0 = await G.ensureTraffic?.().catch(() => null); let left = 100; while (trip === tp && T0 && !T0.dispatch?.taxi && left--) await new Promise(r => setTimeout(r, 100)); // 출동 모듈을 받는 동안
-    if (trip !== tp) return;
-    tp.job = T0?.dispatch?.taxi?.call({ to: p2(tp.p), plate: tp.plate, onEnd: (why, share) => {
+    const T0 = await G.ensureTraffic?.().catch(() => null); let left = 100; while (waiting(tp) && T0 && !T0.dispatch?.taxi && left--) await new Promise(r => setTimeout(r, 100)); // 출동 모듈을 받는 동안
+    if (!waiting(tp)) return;
+    tp.job = T0?.dispatch?.taxi?.call({ here: tp.here, to: p2(tp.p), plate: tp.plate, onEnd: (why, share) => {
       if (trip !== tp) return;
       if (why === 'none') return void oldRide(tp);
       if (why === 'left') { trip = null; refresh(); return; } // 타지 않았다: 요금이 없다
@@ -594,21 +604,22 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
   const p2 = p => ({ x: p.x, z: p.z });
   const oldRide = async tp => {
+    if (!waiting(tp)) return;
     tp.job = null;
     if (st.seat) { trip = null; toast(T.taxiCancelled); refresh(); return; }
     close();
     if (G.online?.hour != null) {
       const taxi = await import(/* @vite-ignore */ U('phone/taxi.js')).catch(() => null);
-      if (trip !== tp) return;
+      if (!waiting(tp)) return;
       // An unavailable driver can still fall back to a jump. Undo only
       // this automatic pause if neither way of leaving succeeds.
-      const boarded = await taxi?.boardPhoneTaxi(G, tp.p, toggleCar, () => trip === tp,
+      const boarded = await taxi?.boardPhoneTaxi(G, tp.p, toggleCar, () => trip === tp && tp.here(),
         () => { tp.retryBike = sv.bikeParked; });
       if (boarded === false) { if (trip === tp) trip = null; return; } // refused, not a reason to teleport
       tp.live = boarded;
       if (trip !== tp) { tp.live?.(true); return; }
     }
-    if (!tp.live) await finishTaxi(tp, 'hop');
+    if (!tp.live && waiting(tp)) await finishTaxi(tp, 'hop');
   };
 
   // 카메라: 지금 화면을 찍어 폰 앨범(최대 12장)에 저장한다.

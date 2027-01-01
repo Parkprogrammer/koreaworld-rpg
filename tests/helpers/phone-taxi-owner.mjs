@@ -39,6 +39,7 @@ try {
     if (wait) await new Promise(r => { land = r; });
     if (options?.signal?.aborted) return false;
     if (options?.beforeMove?.() === false) return false;
+    st.tpFrom = [st.pos.x, st.pos.z]; // the taxi's own teleport changes the marker before onMove
     moves.push(active);
     options?.onMove?.(); // first position sync, before onTeleport and the wait for buildings
     if (building) return new Promise(r => { settle = r; });
@@ -68,6 +69,22 @@ try {
     assert.equal(typeof fade, 'function');
   };
   assert.deepEqual([fares, clock, tripCount], [[], [], 0]);
+  // The same player can start another outing while the app still owns
+  // its request. Even a return to these coordinates is a different trip.
+  const travel = () => { st.tpFrom = [st.pos.x, st.pos.z]; };
+  await call(); travel(); await connect();
+  assert.ok(!phone.trip && !taxi.busy, 'a later teleport wins before dispatch');
+  await call(); await connect(); taxi.frame(.1);
+  travel(); taxi.frame(.1);
+  assert.ok(!phone.trip && !taxi.busy, 'a later teleport releases an active search');
+  await noRoad(); travel(); fade(); await tick();
+  assert.ok(!phone.trip, 'a stale fade cannot move the rider');
+  wait = true;
+  await noRoad(); fade(); await tick();
+  travel(); land(); await tick();
+  wait = false;
+  assert.ok(!phone.trip);
+  assert.deepEqual([fares, clock, tripCount, moves, cancelled], [[], [], 0, [], []]);
   await noRoad(); change('d'); fade(); await tick();
   assert.deepEqual([charges, moves], [[], []], 'the old ride cannot charge or move d');
   await noRoad(); fade(); await tick();
@@ -155,6 +172,23 @@ try {
   const traffic = { apm: { AP: {} }, prepareAutopilot: noop, autopilot(on) { this.autopiloting = on; return true; } };
   const fleet = { prepareTaxi: noop, boardTaxi() { boarded++; return this.phoneTaxi = true; }, returnTaxi() { this.phoneTaxi = false; } };
   Object.assign(G, { online: { hour: 0 }, ensureTraffic: async () => traffic, ensureFleet: async () => fleet, setMode: mode => { st.mode = mode; } });
+  // Exercise the actual fallback import, with online car loading delayed.
+  // Returning null from the boarding helper must not start another hop.
+  const absent = document.baseURI;
+  document.baseURI = new URL('../../public/', import.meta.url).href;
+  traffic.dispatch = { taxi: { call: () => null } };
+  let release;
+  fleet.prepareTaxi = () => new Promise(r => { release = r; });
+  fade = null;
+  const before = [moves.length, fares.length, tripCount];
+  await call();
+  for (let i = 0; !release && i < 20; i++) await tick();
+  assert.equal(typeof release, 'function');
+  travel(); release(); await tick();
+  assert.deepEqual([boarded, st.mode, fade, !!phone.trip], [0, 'walk', null, false]);
+  assert.deepEqual([moves.length, fares.length, tripCount], before);
+  document.baseURI = absent;
+  fleet.prepareTaxi = noop;
   const board = () => boardPhoneTaxi(G, { x: 750, z: 8 }, () => G.setMode('drive'), () => ready);
   ready = true;
   const pending = board(); ready = false;
