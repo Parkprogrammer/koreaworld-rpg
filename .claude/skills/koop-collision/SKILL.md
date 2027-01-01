@@ -29,7 +29,7 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 
 매표소에서 밀려나면 `src/arrival.js`의 `settleArrival` 전후에 도착 좌표와 발 높이를 잰다. `src/landmarks/palace-grounds.js`는 모형 좌표의 충돌 외곽을 회전한다. `plat`의 꼭짓점은 이미 월드 축에 맞춘 상대 좌표이므로 두 번 돌리지 않는다. 화암동굴처럼 마당이 높으면 `scripts/regional-landmarks/gangwon/r3-caves.json`의 원본과 `public/data/landmarks-meta.json`을 대조한다. 지형이 갱신된 뒤 입구, 인접 마당과 바깥 땅을 다시 확인한다.
 
-관광지 도장대나 한복 걸이에 올라갈 때는 `public/journey/visit/props.js`에서 모델의 회전과 윗면을 그대로 쓴다. 발자국과 출발선은 비워 둔다. 자기 자리나 손이 닿는지 다시 검사할 때는 도장대 하나의 도형만 `hits`의 네 번째 인자로 건너뛴다. 같은 위치에 다른 장애물을 겹치면 도장이 거절돼야 한다. 지형 보정과 충돌 목록 교체 뒤에 이전 발판이 남지 않아야 한다. `public/journey/visit/stones.js`에서 돌탑이 만료되거나 새로 쌓을 때도 같은 검사를 한다.
+도장대나 한복 걸이 위에 못 올라가면 `node tests/journey-visit.mjs`로 회전한 소품의 옆면과 윗면을 확인한다. `public/journey/visit/props.js`에서 모델의 회전과 윗면을 그대로 쓴다. 발자국과 출발선은 비워 둔다. 자기 자리나 손이 닿는지 다시 검사할 때는 도장대 하나의 도형만 `hits`의 네 번째 인자로 건너뛴다. 같은 위치에 다른 장애물을 겹치면 도장이 거절돼야 한다. 지형 보정과 충돌 목록 교체 뒤에 이전 발판이 남지 않아야 한다. `public/journey/visit/stones.js`에서 돌탑이 만료되거나 새로 쌓을 때도 같은 검사를 한다.
 
 아래에서 해당하는 한 줄부터 실행한다. 모형을 바꿨다면 모형 표면을 수직으로 쏜 광선과 발 높이도 비교한다.
 
@@ -55,7 +55,7 @@ For a missing wall grip, use `node tests/street-tops.mjs` to load a wall, replac
 
 If a visitor gets pushed away from a ticket booth, measure position and foot height before and after `settleArrival` in `src/arrival.js`. The collision outlines in model coordinates are rotated by `src/landmarks/palace-grounds.js`. Vertices in `plat` are already offsets along world axes. Apply the rotation only once. For raised yards like Hwaam compare the source in `scripts/regional-landmarks/gangwon/r3-caves.json` with `public/data/landmarks-meta.json`. Recheck the entrance, neighbouring yard and outside ground after terrain updates.
 
-For a stamp desk or hanbok rack, match the yaw and top in `public/journey/visit/props.js`. Leave footprint marks and shooting lines clear. On placement and hand contact, pass just that stand's shapes as the fourth argument to `hits`. A second obstacle on the same spot must still prevent a stamp. Check that the old supports disappear on terrain correction and collider replacement. Repeat for expiry and restart in `public/journey/visit/stones.js`.
+If a stamp desk or hanbok rack will not support the player, run `node tests/journey-visit.mjs` to check the side and top of a rotated stand. Match the yaw and top in `public/journey/visit/props.js`. Leave footprint marks and shooting lines clear. On placement and hand contact, pass just that stand's shapes as the fourth argument to `hits`. A second obstacle on the same spot must still prevent a stamp. Check that the old supports disappear on terrain correction and collider replacement. Repeat for expiry and restart in `public/journey/visit/stones.js`.
 
 Start with the closest row. When changing geometry, compare the predicted height with vertical ray hits on the actual model.
 

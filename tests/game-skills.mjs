@@ -53,6 +53,8 @@ assert.deepEqual(suggest(['src/ui/exploration.css']), ['koop-playtest']);
 for (const file of ['public/caves/walk.js', 'public/caves/trail.js', 'tests/caves-build.mjs'])
   assert.deepEqual(suggest([file]), ['koop-collision']);
 assert.deepEqual(suggest(['tests/activity-phone.mjs']), ['koop-playtest', 'koop-collision']);
+for (const report of ['도장대 위에 못 올라가', '한복 걸이 위에 못 올라가'])
+  assert.ok(findExamples(report)[0]?.text.includes('node tests/journey-visit.mjs'), report);
 assert.deepEqual(suggest(['public/journey/visit/props.js']), ['koop-playtest', 'koop-collision']);
 assert.deepEqual(suggest(['public/journey/visit/stones.js']), ['koop-playtest', 'koop-visit-state', 'koop-collision']);
 assert.deepEqual(suggest(['public/journey/visit/core.js']), ['koop-playtest']);

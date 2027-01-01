@@ -109,9 +109,10 @@ export function createTour(kit, site, id) {
         const x = P.x - s.x, z = P.z - s.z, yaw = G.st.yaw;
         const atPad = d <= 1.27 && x * Math.sin(s.yaw) + z * Math.cos(s.yaw) > .5 * d &&
           x * Math.sin(yaw) + z * Math.cos(yaw) < -.65 * d;
-        const low = atPad ? -.5 : kit.has(`${id}:${s.id}`) ? 1.2 : 0;
+        const stamped = kit.has(`${id}:${s.id}`);
+        const low = atPad ? -.5 : stamped ? 1.2 : 0;
         out.push({ kind: 'visit', x: s.x, z: s.z, d, r: 3, low,
-          icon: '🔖', label: '도장 찍기', run: () => current() && press(s, true) });
+          icon: '🔖', label: stamped ? '도장 수첩 보기' : '도장 찍기', run: () => current() && press(s, true) });
       }
     },
     info: () => ({ ...tourState(stops, got()), placed: stops.filter(s => s.y != null).map(s => s.id) }), dispose() { closed = true; clear(); },

@@ -435,6 +435,9 @@ test('a solid desk lets hands stamp and pins arrive, but still respects other ob
     assert.ok(collider.hits(s, .12));
   };
   approach(desk);
+  const first = [];
+  tour.near(first);
+  assert.equal(first[0].label, '도장 찍기');
   const wall = collider.extra.filter(b => b.x0 <= desk.x && b.x1 >= desk.x).map(b => ({ ...b }));
   await press(tour, desk, () => collider.addExtra(wall));
   assert.equal(fun.mock.callCount(), 0);
@@ -448,6 +451,7 @@ test('a solid desk lets hands stamp and pins arrive, but still respects other ob
     const out = [];
     tour.near(out);
     assert.equal(out.length, 1);
+    assert.equal(out[0].label, '도장 수첩 보기');
     return out[0].low;
   };
   const { st } = kit.G;
