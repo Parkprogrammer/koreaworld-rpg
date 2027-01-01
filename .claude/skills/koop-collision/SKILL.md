@@ -45,6 +45,12 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 
 매표소에서 밀려나면 `src/arrival.js`의 `settleArrival` 전후에 도착 좌표와 발 높이를 잰다. `src/landmarks/palace-grounds.js`는 모형 좌표의 충돌 외곽을 회전한다. `plat`의 꼭짓점은 이미 월드 축에 맞춘 상대 좌표이므로 두 번 돌리지 않는다. 화암동굴처럼 마당이 높으면 `scripts/regional-landmarks/gangwon/r3-caves.json`의 원본과 `public/data/landmarks-meta.json`을 대조한다. 지형이 갱신된 뒤 입구, 인접 마당과 바깥 땅을 다시 확인한다.
 
+도장대나 한복 걸이 위에 못 올라가면 `node tests/journey-visit.mjs`로 회전한 소품의 옆면과 윗면을 확인한다. `public/journey/visit/props.js`에서 모델의 회전과 윗면을 그대로 쓴다. 발자국과 출발선은 비워 둔다. 자기 자리나 손이 닿는지 다시 검사할 때는 도장대 하나의 도형만 `hits`의 네 번째 인자로 건너뛴다. 같은 위치에 다른 장애물을 겹치면 도장이 거절돼야 한다. 지형 보정과 충돌 목록 교체 뒤에 이전 발판이 남지 않아야 한다. `public/journey/visit/stones.js`에서 돌탑이 만료되거나 새로 쌓을 때도 같은 검사를 한다.
+
+강릉단오제 천막은 `public/visit/east/danoje/index.js`에서 기둥과 지붕을 나눠 등록한다. `node tests/visit-east2.mjs`로 지붕 삼각형과 발 높이를 양쪽 경사에서 비교한다. 아래로 걸어 보고 겨울에 안내판만 남는지 확인한다.
+
+월영교 선착장을 고칠 때는 `public/visit/east/moonbridge/index.js`에서 배의 진입 방향과 말뚝 위치를 맞춘다. `node tests/visit-east2.mjs`로 수면과 발판 높이, 하선 자리, 다음 배의 출항을 확인한다. 광안리 드론쇼 안내판은 `public/visit/east/drones/index.js`와 `node tests/visit-east.mjs`로 확인한다. 앞에 서면 시간표가 보여야 한다.
+
 아래에서 해당하는 한 줄부터 실행한다. 모형을 바꿨다면 모형 표면을 수직으로 쏜 광선과 발 높이도 비교한다.
 
 ## English
@@ -85,12 +91,19 @@ If feet float over paving or a test says `lost paving before`, walk both ways on
 
 If a visitor gets pushed away from a ticket booth, measure position and foot height before and after `settleArrival` in `src/arrival.js`. The collision outlines in model coordinates are rotated by `src/landmarks/palace-grounds.js`. Vertices in `plat` are already offsets along world axes. Apply the rotation only once. For raised yards like Hwaam compare the source in `scripts/regional-landmarks/gangwon/r3-caves.json` with `public/data/landmarks-meta.json`. Recheck the entrance, neighbouring yard and outside ground after terrain updates.
 
+If a stamp desk or hanbok rack will not support the player, run `node tests/journey-visit.mjs` to check the side and top of a rotated stand. Match the yaw and top in `public/journey/visit/props.js`. Leave footprint marks and shooting lines clear. On placement and hand contact, pass just that stand's shapes as the fourth argument to `hits`. A second obstacle on the same spot must still prevent a stamp. Check that the old supports disappear on terrain correction and collider replacement. Repeat for expiry and restart in `public/journey/visit/stones.js`.
+
+Register the posts and roof of each Dano tent separately in `public/visit/east/danoje/index.js`. Use `node tests/visit-east2.mjs` to compare foot height with the roof triangles on both slopes. Walk underneath and check that only the sign stays in winter.
+
+At the Woryeonggyo landing, align the boat approach and mooring posts in `public/visit/east/moonbridge/index.js`. Check water and deck heights, the disembarkation point and the next departure with `node tests/visit-east2.mjs`. For the Gwangalli drone show board, check `public/visit/east/drones/index.js` and `node tests/visit-east.mjs`. The schedule must be available in front of the sign.
+
 Start with the closest row. When changing geometry, compare the predicted height with vertical ray hits on the actual model.
 
 ## 검사 선택 / Choose checks
 
 | Symptom / 증상 | Focused check / 검사 |
 | --- | --- |
+| Regional stands and stamp reach / 관광지 소품과 도장 찍기 | `node tests/journey-visit.mjs` and `node tests/visit-tour-pins.mjs` |
 | Tunnelling, falling, stairs / 통과, 낙하, 계단 | `node tests/walking-bike-rail.mjs` |
 | Cave rails, curves and clearance / 환선굴 등 동굴 난간, 굽이와 천장 | `node tests/caves-build.mjs` |
 | Touch jump onto a rail / 터치로 난간 오르기 | `node tests/activity-phone.mjs` |

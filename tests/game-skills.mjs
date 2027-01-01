@@ -48,6 +48,10 @@ for (const [skill, test, ko, en] of [
   ['playtest', 'activity-phone', '환선굴 입구에서 E를 눌러도 안내가 안 떠요', 'At Hwanseon Cave I see no entrance prompt'],
   ['visit-state', 'visit-day-sales', '환선굴에서 입장권이 사라져 돈을 두 번 냈어요', 'Hwanseon ticket payment happened twice'],
   ['collision', 'caves-build', '환선굴에서 점프하면 난간 아래로 떨어져요', 'I slid off a railing inside Hwanseon Cave'],
+  ['traffic', 'riot-bus.mjs --crossings', '기동대 버스가 교차로에서 우회만 반복해요', 'The riot bus keeps taking detours at a crossing'],
+  ['traffic', 'emergency-bypass.mjs', '구급차가 길이 막혀요', 'An ambulance gets stuck at a roadblock'],
+  ['traffic', 'bullet-taxi.mjs', '택시가 다른 차와 겹쳐요', 'Taxi clips through another car'],
+  ['traffic', 'traffic-device-scale.mjs', '검사할 때마다 도로의 차가 줄어들어요', 'Traffic density drops during a test'],
   ['visit-state', 'arrival-cancel', '택시 취소했는데 요금이 빠져요', 'My wallet was charged for a cancelled taxi'],
   ['playtest', 'activity-phone', '낚시로 오른 재미가 저장이 안 돼요', 'The HUD showed fun after fishing but I lost it on reload'],
   ['game-input', 'mobile-gestures', '휴대폰에서 손가락을 떼면 카메라가 돌아요', 'Phone camera flips when I lift the other finger'],
@@ -60,7 +64,7 @@ for (const [skill, test, ko, en] of [
     assert.ok(first.example && first.text.includes(test), report + ' -> ' + first.text);
   }
 }
-for (const unrelated of ['give me the phone number for this place', 'what time is the next train',
+for (const unrelated of ['give me the phone number for this place', 'what time is the next train', 'What time is the taxi due',
   'is this a good place to buy a ticket', '게임 만들 때 쓰는 자료 추천'])
   assert.deepEqual(findExamples(unrelated), [], unrelated);
 
@@ -101,6 +105,9 @@ assert.deepEqual(suggest(['src/walking.js']), ['koop-playtest', 'koop-collision'
 assert.deepEqual(suggest([fileURLToPath(new URL('../src/walking.js', import.meta.url))]), ['koop-playtest', 'koop-collision']);
 assert.deepEqual(suggest(['public/interact/loose.js', 'public/interact/loose.js']), ['koop-playtest', 'koop-collision']);
 assert.deepEqual(suggest(['.\\src\\streamer.js']), ['koop-collision', 'koop-webgl-performance']);
+for (const file of ['public/traffic-ext/bypass.js', 'public/traffic-ext/rush.js', 'tests/bullet-taxi.mjs', 'tests/riot-bus.mjs'])
+  assert.deepEqual(suggest([file]), ['koop-traffic'], file);
+assert.ok(pathExamples(['public/traffic-ext/bypass.js']).some(hit => hit.text.includes('node tests/riot-bus.mjs --crossings')));
 // The benchmark appears in both skills. No special case for its name in the router.
 assert.deepEqual(suggest(['scripts/bench-street-decks.mjs']), ['koop-collision', 'koop-webgl-performance']);
 for (const test of ['visit-ikseon-pay.mjs', 'visit-namsangol.mjs'])
@@ -109,6 +116,15 @@ assert.deepEqual(suggest(['src/ui/exploration.css']), ['koop-playtest']);
 for (const file of ['public/caves/walk.js', 'public/caves/trail.js', 'tests/caves-build.mjs'])
   assert.deepEqual(suggest([file]), ['koop-collision']);
 assert.deepEqual(suggest(['tests/activity-phone.mjs']), ['koop-playtest', 'koop-collision']);
+for (const report of ['도장대 위에 못 올라가', '한복 걸이 위에 못 올라가'])
+  assert.ok(findExamples(report)[0]?.text.includes('node tests/journey-visit.mjs'), report);
+assert.ok(findExamples('드론쇼 안내판')[0]?.text.includes('node tests/visit-east.mjs'));
+for (const report of ['수리취떡', '단오제 천막', '월영교 선착장'])
+  assert.ok(findExamples(report)[0]?.text.includes('node tests/visit-east2.mjs'), report);
+assert.deepEqual(suggest(['public/visit/east/danoje/index.js']), ['koop-playtest', 'koop-visit-state', 'koop-collision']);
+assert.deepEqual(suggest(['public/journey/visit/props.js']), ['koop-playtest', 'koop-collision']);
+assert.deepEqual(suggest(['public/journey/visit/stones.js']), ['koop-playtest', 'koop-visit-state', 'koop-collision']);
+assert.deepEqual(suggest(['public/journey/visit/core.js']), ['koop-playtest']);
 assert.deepEqual(suggest(['public/caves/room.js']), ['koop-playtest', 'koop-visit-state', 'koop-collision']);
 assert.deepEqual(suggest(['tests/nearby-actions.mjs']), ['koop-playtest', 'koop-visit-state']);
 assert.deepEqual(suggest(['public/lib/visitor.js']), ['koop-visit-state']);

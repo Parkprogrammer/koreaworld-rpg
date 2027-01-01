@@ -10,12 +10,13 @@ const read = file => readFileSync(root + file, 'utf8').replaceAll('\r\n', '\n');
 const index = 'docs/GAME-SKILLS.md';
 const catalog = '.agents/skills/koop';
 const skills = [
-  ['koop-playtest', /^(?:public\/(?:ui|phone|interact|visit|life|people)\/|src\/(?:main|walking|input)|tests\/(?:activity|save-activities|loose-things))/],
+  ['koop-playtest', /^(?:public\/(?:ui|phone|interact|visit|journey\/visit|life|people)\/|src\/(?:main|walking|input)|tests\/(?:activity|save-activities|loose-things))/],
   ['koop-visit-state', /^public\/lib\/visitor\.js$/],
   ['koop-collision', /^(?:src\/(?:walking|streamer|props\/)|public\/(?:carjack\/|app-ext\/rooftops|data\/rooftop-props|interact\/(?:loose|vault)|people\/treads|props-ext\/)|scripts\/lib\/(?:park-props|roof-props|facility-props|prop-kit)\/|tests\/(?:street-tops|walking|landmark-slopes|bollards|regress-push|loose-things|promote-local-assets|shade-trees))/],
   ['koop-webgl-performance', /^(?:src\/(?:streamer|chunk|render|props\/|traffic\/)|public\/(?:people|props-ext|app-ext)\/|scripts\/(?:vite|bench-stream-commits|render-benchmark|mobile-benchmark|perf-ab|perf-duel)|vite\.config|tests\/(?:perf|scene-cost|memory-growth|flight-waste|webgpu))/],
   ['koop-north-scenes', /^(?:public\/(?:app-ext\/north-|north\/)|scripts\/north\/|tests\/north-|docs\/NORTH(?:[_.]|$))/],
   ['koop-game-input', /^(?:public\/(?:mobile|pad)\/|src\/mobile-touch\.css$|tests\/(?:mobile-gestures|gamepad|visit-jegi-input)\.mjs$)/],
+  ['koop-traffic', /^(?:public\/traffic-ext\/(?:dispatch|bypass|rush|riot-bus|make-way|turn-round|called-taxi)\.js$|tests\/(?:emergency-[\w-]+|helpers\/real-traffic)\.mjs$)/],
   ['real-world-reconstruction', /^(?:src\/landmarks\/|data\/ngii\/|public\/landmarks\/)/],
   ['add-city-rpg', /^(?:public\/data\/.*directory\.json$|src\/districts\.js$|data\/cities\/)/],
   ['korea-game-media', /\.(?:glb|gltf|webp|png|wav|ogg|mp4|webm)$/i],

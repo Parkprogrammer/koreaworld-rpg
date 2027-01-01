@@ -6,6 +6,7 @@
 | --- | --- |
 | 입력, 안내, 보상, 저장 / Input, prompts, rewards, saves | [플레이 검증 / Playtest](../.claude/skills/koop-playtest/SKILL.md) |
 | 터치 누락, 시점 튐, 키 고정 / Missed taps, camera jumps, stuck keys | [조작과 카메라 / Input and camera](../.claude/skills/koop-game-input/SKILL.md) |
+| 차량 겹침, 막힌 교차로, 출동 지연 / Car overlap, blocked crossings, delayed dispatch | [차량과 배차 / Traffic and dispatch](../.claude/skills/koop-traffic/SKILL.md) |
 | 중복 결제, 사라진 표, 시민 변경 / Double payment, lost tickets, player changes | [방문자와 결제 / Visits and payments](../.claude/skills/koop-visit-state/SKILL.md) |
 | 벽 통과, 낙하, 공중에 뜨는 발 / Clipping, falls, floating feet | [보행과 충돌 / Collision](../.claude/skills/koop-collision/SKILL.md) |
 | 화면 끊김, 로딩, 메모리 / Stutter, loading, memory | [WebGL 성능 / Performance](../.claude/skills/koop-webgl-performance/SKILL.md) |
@@ -28,6 +29,8 @@ node scripts/game-skills.mjs --find "모바일 비행 중 두 손가락"
 node scripts/game-skills.mjs --find "환선굴 입구에서 안내가 안 떠요"
 node scripts/game-skills.mjs --find "환선굴에서 입장권을 두 번 샀어요"
 node scripts/game-skills.mjs --find "I fell off a railing inside Hwanseon Cave"
+node scripts/game-skills.mjs --find "기동대 버스가 교차로에서 우회만 반복해요"
+node scripts/game-skills.mjs --find "taxi clips through another car"
 node scripts/game-skills.mjs --examples public/caves/walk.js
 node scripts/game-skills.mjs scripts/bench-street-decks.mjs
 node scripts/game-skills.mjs public/data/peninsula.json
@@ -107,6 +110,8 @@ Write a literal path such as `public/caves/walk.js` or a command such as `node t
 | [Three.js Octree](https://github.com/mrdoob/three.js/blob/a4b7d83da139eb98d1db64a93deef319751abfc4/examples/jsm/math/Octree.js), [Box2D collision](https://github.com/erincatto/box2d/blob/3fb7f9d72d4c0ac653cce9f184add2610074ebe3/docs/collision.md) | 주변 후보를 좁히고 실제 접촉 판정 / Filter candidates before exact contact tests | MIT |
 | [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh/blob/37ea8d772c9260e73df9f9731a4935d6b015836d/README.md) | 로컬 좌표와 변경된 범위 / Local coordinates and invalidation when geometry changes | MIT |
 | [Game Studio, Web Game Foundations](https://github.com/openai/plugins/blob/e9ae26d8afef9899c8e7cf6b3d50b1755d337cf3/plugins/game-studio/skills/web-game-foundations/SKILL.md), [Phaser Scene](https://github.com/phaserjs/phaser/blob/b53cd9cd86a1d30d99249bd3f7d4b7025af08d91/src/scene/Systems.js#L762-L803) | 표의 저장 시점과 화면 종료 구분 / Save a ticket independently of scene cleanup | MIT |
+| [CARLA synchrony](https://github.com/carla-simulator/carla/blob/807ca1b99a245c7b6fda2a4c395e86ea5233a07c/Docs/adv_synchrony_timestep.md#L201-L212), [traffic manager](https://github.com/carla-simulator/carla/blob/807ca1b99a245c7b6fda2a4c395e86ea5233a07c/Docs/adv_traffic_manager.md#L368-L382) | 차량 간격, 순서와 시간 단위를 고정해 교차로 재현 / Hold spacing, order and step size constant at a crossing | [MIT](https://github.com/carla-simulator/carla/blob/807ca1b99a245c7b6fda2a4c395e86ea5233a07c/LICENSE) |
+| [SUMO reproducibility](https://github.com/eclipse-sumo/sumo/blob/2ac1d98aa85849372f8effbffe276379ef910604/docs/web/docs/Simulation/Randomness.md#L9-L27) | 교통량과 실행 환경을 함께 기록하고 반복 조건 비교 / Record fleet and runtime conditions when comparing runs | [EPL-2.0](https://github.com/eclipse-sumo/sumo/blob/2ac1d98aa85849372f8effbffe276379ef910604/LICENSE) |
 | [PlayCanvas touch IDs](https://github.com/playcanvas/engine/blob/c76b6ff5c608484d46be0047803697ef97634b68/src/platform/input/touch-event.js), [device events](https://github.com/playcanvas/engine/blob/c76b6ff5c608484d46be0047803697ef97634b68/src/platform/input/touch-device.js) | 접점별 식별자와 취소 처리 / Track each contact by ID through cancellation | MIT |
 | [XState promises](https://github.com/statelyai/xstate/blob/84348436e97f3ce09c041a64ad977ea6d7d1aa14/packages/core/src/actors/promise.ts#L536-L562) | 응답이 올 때도 활동이 유효한지 확인 / Check that the action is still active when a promise settles | MIT |
 | [Godot CharacterBody3D](https://github.com/godotengine/godot/blob/b729a56c899680fdc5093270d727c5c8f31479a9/scene/3d/physics/character_body_3d.cpp#L56-L110) | 발밑 한 지점의 움직임을 한 번만 반영하고 발판이 사라지면 영향도 해제 / Apply the motion of one support at the foot position and release it on removal. | MIT |

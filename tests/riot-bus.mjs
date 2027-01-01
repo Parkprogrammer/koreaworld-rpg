@@ -5,6 +5,7 @@
 //  4. 버스 모델: 흰 번호판, 파란 띠, 노선 표시 없음
 //  5. 함께하기: 다른 기기에도 버스와 대원 모두가 보인다 (public/online/riot-share.js)
 // Run: node tests/riot-bus.mjs
+// Isolated crossing checks: node tests/riot-bus.mjs --crossings
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
@@ -16,6 +17,16 @@ import * as S from '../public/online/riot-share.js';
 import { FORMS } from '../public/traffic-ext/bus-forms.js';
 import { GESTURES } from '../public/people/gestures.js';
 import '../public/people/fight-moves.js';
+
+const DT = 1 / 20;
+// Run the same dispatch cases without waiting for the Seoul road network.
+// The default command also runs these after the round trip.
+if (process.argv.includes('--crossings')) {
+  const game = globalThis.__game = {};
+  await checkCrossings(game);
+  console.log('ok riot-bus crossings');
+  process.exit(0);
+}
 
 for (const n of [8, 20]) {
   const L = ringOf(n, 1).map(([a, r, s]) => [Math.sin(a) * r, Math.cos(a) * r, s]);
@@ -49,7 +60,7 @@ const st = G.st = { pos: new THREE.Vector3(), mode: 'walk', yaw: 0, vy: 0, onGro
 const coll = { hasRoad: () => true, roadAt: () => 0, sidewalkAt: () => 0, kindAt: () => 1, push: () => null, roofAt: () => -Infinity };
 const T = G.traffic = createTrafficManager({ scene: new THREE.Scene(), manifest: json('public/chunks/manifest.json'), heightAt: () => 0, coverAt: () => 0, coll, st, streamer: null, onToast: s => said.push(s), isLowSpec: () => false });
 await T.readySignals;
-const tick = ms => new Promise(r => setTimeout(r, ms)), DT = 1 / 20;
+const tick = ms => new Promise(r => setTimeout(r, ms));
 const run = async (sec, until, each) => { for (let i = 0; i < sec / DT && !until?.(); i++) { T.update(DT, st.pos, null, null); each?.(); if (i % 5 === 0) await new Promise(r => setImmediate(r)); } return !until || until(); };
 st.pos.set(-4513, 0, 8504); T.onTeleport(st.pos); await run(1);
 for (let k = 0; k < 200 && !(T.dispatch?.bases('police').length && T.dispatch.custody); k++) { await tick(20); await run(.05); }
@@ -98,9 +109,12 @@ W.clear(); let early = false; assert.ok(await run(140, () => !PU().riot.length &
 assert.equal(R().phase, ''); assert.equal(buses().length, 0); assert.ok(b.ag.home || !b.ag.active || b.ag.off, '돌아간다'); assert.equal(most, 1);
 st.pos.x += 4000; T.onTeleport(st.pos); assert.ok(await run(120, () => !T.agents.some(a => a.kind === 'policecoach')), '예비 칸으로'); assert.ok(T.agents.length <= rest + 1);
 W.tick = tickW;
+await checkCrossings(G);
+console.log('ok riot-bus'); process.exit(0);
+
 // 6. 교차 차량은 우회로 탐색 때 움직여 비어 보이지만, 첫 30cm를 갈 때 다시 앞을 가로막는다.
 // 새 우회마다 정차 시간이 그대로라, 예전에는 150초가 지나도 현장 55m 앞에서 내리지 못했다.
-{
+async function checkCrossings(G) {
   const { createDispatch } = await import('../public/traffic-ext/dispatch.js');
   const old = G.traffic;
   function crossing(test, x = 85) {
@@ -180,6 +194,26 @@ W.tick = tickW;
       assert.equal(d.stats.arrived,1);
     }
   }, 93);
+  // A second crossing blocks the coach after its tail has cleared the
+  // start of the bypass. It is aligned again, but still too far to walk.
+  crossing(({ d, r, ag, cars, bus, step }) => {
+    for (const a of cars) a.motion[4] = 44.7;
+    const m = ag.motion;
+    let stopped = 0;
+    for (let i = 0; i < 300 && !d.by.stats.back && d.by.stats.tries < 2; i++) {
+      step();
+      if (m[4] > 36 && !m[1]) stopped ||= m[4];
+      assert.ok(m[4] + ag.len / 2 <= 44.7 - cars[0].wid / 2, 'cross traffic retains its lane');
+    }
+    assert.ok(stopped && !m[1] && Math.abs(m[4] - stopped) < .01, 'return without jumping forward');
+    assert.equal(d.by.stats.back, 1, 'let ordinary traffic handle the next signal');
+    assert.equal(d.by.stats.tries, 1);
+    assert.equal(ag.yard, null);
+    assert.equal(r.search, null);
+    assert.equal(bus.phase, 'come');
+    assert.equal(d.stats.arrived, 0, 'still outside walking distance');
+  }, 152);
+
   // The nose stops 12 mm short of a fast crossing. Looking only 200 ms
   // ahead sees an empty lane while the rear bumper is still passing us.
   const { gap } = await import('../public/traffic-ext/bypass.js');
@@ -298,4 +332,3 @@ W.tick = tickW;
     assert.equal(ctx.d.by.stats.tries, 1, name + '이면 우회를 시도한다');
   });
 }
-console.log('ok riot-bus'); process.exit(0);

@@ -340,11 +340,14 @@ export function createBypass(c, turnBack = null) {
     if (Y.stop && Y.wait > 3.5) { back(run, Y); return; }
     if (!Y.stop && !Y.retry && Y.wait > 2 + (ag.order || 0) % 5 * .3) {
       // A short bypass can bring the crew within walking distance.
-      // Return to normal dispatch only from a standstill in a matching lane.
-      // It checks the stop again and waits before opening the doors.
+      // Further out, a second crossing can block the last few metres of
+      // the bypass. Once the rear has passed its start, a stopped coach
+      // aligned with the lane can request signal priority again.
       if (!v && !P.home && !run.turn && !run.carry && run.state === 'drive' &&
-          run.waitOnFoot && aligned(m,lane) && run.waitOnFoot(run)) {
-        back(run, Y); return;
+          run.waitOnFoot && aligned(m, lane)) {
+        const rejoined = dir > 0 && ag.ru && ag._who === 0 && ag._wr?.active &&
+          lane.p > ag.len / 2 && hypot(m[4] - run.x, m[6] - run.z) >= run.walk;
+        if (rejoined || run.waitOnFoot(run)) { back(run, Y); return; }
       }
       begin(run);
       if (!v && ag._who === 0 && ag._wr?.active && ag.ru && !P.home && !run.turn && !run.carry && run.state === 'drive') Y.retry = run.search;
