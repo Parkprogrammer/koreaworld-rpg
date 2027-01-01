@@ -62,11 +62,12 @@ test('unused fares follow the original passenger at every actual port', async t 
   change('resident', true);
   assert.equal(api.ticket, null);
   assert.ok(api.ports.every(p => p.ticket === null));
+  globalThis.__game.weekday = 3; // Weekday return tariff from Yeokpo to Yeosu.
   const selected = api.ports.find(p => p.id === 'yeondo');
   seek(selected, OUT + 5);
   await api.buy(selected);
   const local = api.ticket;
-  assert.deepEqual(charges.at(-1), ['resident', -selected.l.fare]);
+  assert.deepEqual(charges.at(-1), ['resident', -21200]);
   assert.ok(api.ports.every(p => p === selected || !p.ticket));
   change('me');
   assert.equal(api.ticket, last);
