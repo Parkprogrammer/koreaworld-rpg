@@ -2357,6 +2357,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const tongchonYard=streetDisplays([tongchon],'north-tongchon-lane.js',207,34);
   const raksanYard=streetDisplays([raksan],'north-raksan-lane.js',246,41);
   const songoYard=streetDisplays([songo],'north-songo-yard.js',235,48);
+  const kujuYard=streetDisplays(sites.filter(p=>p.key==='kuju'),'north-kuju-yard.js',195,52);
   const jongjuYard=streetDisplays([jongju],'north-jongju-yard.js',269,64);
   const restaurantRowYard=streetDisplays([restaurantRow],'north-changgwang-yard.js',328,52);
   const phungdokYard=streetDisplays([phungdok],'north-phungdok-yard.js',485,63);
@@ -2830,6 +2831,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(atRaksan)work.push(atRaksan);
     const atSongo=songoYard.refresh(x,z,collider);
     if(atSongo)work.push(atSongo);
+    const atKuju=kujuYard.refresh(x,z,collider);
+    if(atKuju)work.push(atKuju);
     const atJongju=jongjuYard.refresh(x,z,collider);
     if(atJongju)work.push(atJongju);
     const atRow=restaurantRowYard.refresh(x,z,collider);
@@ -3122,6 +3125,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       tongchonYard.release();
       raksanYard.release();
       songoYard.release();
+      kujuYard.release();
       jongjuYard.release();
       restaurantRowYard.release();
       phungdokYard.release();
@@ -3375,6 +3379,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       tongchonYard.current?.watch(treeSeason,light,pos);
       raksanYard.current?.watch(treeSeason);
       songoYard.current?.watch(treeSeason,light,pos);
+      kujuYard.current?.watch(treeSeason);
       jongjuYard.current?.watch(treeSeason,light,pos);
       restaurantRowYard.current?.watch(treeSeason,light,pos);
       phungdokYard.current?.watch(treeSeason,light,pos);

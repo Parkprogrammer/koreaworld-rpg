@@ -1967,6 +1967,18 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-jongju-stone.js']);
   } else if (f === 'public/app-ext/north-jongju-stone.js') {
     assert.deepEqual(imps, ['./north-kimchaek-kit.js']);
+  } else if (f === 'public/app-ext/north-kuju-yard.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-kuju-grit.js', './north-kuju-face.js', './north-kuju-stones.js', './north-kuju-hedge.js', './north-kuju-grove.js']);
+  } else if (f === 'public/app-ext/north-kuju-grit.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js']);
+  } else if (f === 'public/app-ext/north-kuju-face.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-kuju-grit.js']);
+  } else if (f === 'public/app-ext/north-kuju-stones.js') {
+    assert.deepEqual(imps, ['./north-kuju-grit.js']);
+  } else if (f === 'public/app-ext/north-kuju-grove.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-moorings.js', './north-kuju-grit.js']);
+  } else if (f === 'public/app-ext/north-kuju-hedge.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-kuju-grit.js']);
   } else if (f === 'public/app-ext/north-jongju-yard.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-park-kit.js', './north-jongju-trees.js', './north-jongju-stone.js', './north-jongju-floor.js', './north-jongju-net.js', './north-jongju-seats.js', './north-jongju-planters.js', './north-jongju-drains.js', './north-jongju-lines.js', './north-jongju-match.js']);
   } else if (f === 'public/app-ext/north-jongju-trees.js') {
