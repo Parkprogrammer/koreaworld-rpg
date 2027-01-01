@@ -82,7 +82,7 @@ export function create(K) {
     }
     // Walls whose real signs are recorded (data/street-signs/ikseon) get no made up words: wait for the list, at most 12 s
     const real = (x, z, nx, nz) => globalThis.__realWall?.(x, z, nx, nz);
-    { let late = false; const stop = defer(K.signal, 12000, () => { late = true; }); while (!late && !real(1018.66, -786.2, -1, .04)) yield 1; stop?.(); }
+    { let late = false; const stop = defer(K.signal, 12000, () => { late = true; }); while (!late && globalThis.__realWall && !real(1018.66, -786.2, -1, .04)) yield 1; stop?.(); }
     const Pl = (w, h) => new THREE.PlaneGeometry(w, h), pic = (k, x, y, z, w, h, o) => B.add(Pl(w, h), o?.tint ?? 0xffffff, x, y + h / 2, z, { ...o, uv: uv(k) }), S = (hex, x, y, z, w, h, d) => B.box(hex, x, y, z, w, h, d, { uv: uv('white') });
     // a free face: four corners, counterclockwise as it is seen
     const face = (p, k) => { const g = new THREE.BufferGeometry(), i = [0, 1, 2, 0, 2, 3], T = [[0, 0], [1, 0], [1, 1], [0, 1]]; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(i.flatMap(j => p[j])), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(i.flatMap(j => T[j])), 2)); g.computeVertexNormals(); B.at(0, 0, 0).add(g, 0xffffff, 0, 0, 0, { uv: uv(k) }); };
