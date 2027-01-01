@@ -416,7 +416,7 @@ export function lowerFace(s) {
 function beard(F, s, c, kind) {
   const l = s.layers.skin[0], { ix, pt, no } = l, { mouth, chin, nose } = lowerFace(s), k = s.k, col = lin(c).map(x => x * .8 + .006), H = s.H; let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const ceremonial = kind === 'ceremonial';
-  const lip = (x, y) => hypot(x / (.0275 * k), (y - mouth[1]) / (.0125 * k)); // 1 at the edge of the lips
+  const lip = (x, y) => hypot(x / (.0275 * k), (y - mouth[1]) / ((ceremonial ? .010 : .0125) * k)); // 1 at the edge of the lips
   const grows = (x, y, z) => { const ax = abs(x), under = nose[1] - .013 * k; if (lip(x, y) < 1.12) return 0;
     const up = y > mouth[1] && y < under && ax < .027 * k ? smooth(.026 * k, .015 * k, ax) * smooth(1.1, 1.4, lip(x, y)) * smooth(0, .003, under - y) * (ax < .0018 ? .6 : 1) : 0, low = y <= mouth[1] - .004 && ax < .021 * k && y > chin[1] - .030 * k ? smooth(1.1, 1.5, lip(x, y)) * smooth(.021 * k, .013 * k, ax) * smooth(chin[2] - .040 * k, chin[2] - .016 * k, z) : 0; if (kind === 'moustache') return up; if (kind === 'chin') return max(low, up * .0);
     const cheek = mouth[1] + .012 * k + (ax - .03 * k) * .75, jaw = y < cheek && y > chin[1] - .042 * k && z > H[2] - .010 && ax < .09 ? smooth(cheek, cheek - .014 * k, y) * smooth(H[2] - .010, H[2] + .022, z) * smooth(.028, .036, ax / k + (y < mouth[1] ? .02 : 0)) * smooth(chin[1] - .034 * k, chin[1] - .004 * k, y - max(0, chin[2] - z - .030 * k) * .55) * (ax < .02 * k ? smooth(chin[2] - .055 * k, chin[2] - .022 * k, z) : 1) : 0; return max(up * .8, low, jaw * .8); };
@@ -438,16 +438,19 @@ function beard(F, s, c, kind) {
         // Part the moustache over the lip, gather the jaw hair into a taper.
         // The same three rows and facial weights as the short beard let
         // the eyelash batch and its lower detail levels carry both.
-        const x = p[0] / k, side = Math.sign(x), chinHair = smooth(.055, .018, abs(x)) * smooth(.060, .025, (p[1] - chin[1]) / k);
-        const length = up ? .016 : .009 + .055 * chinHair;
+        const x = p[0] / k, side = x < 0 ? -1 : 1, chinHair = smooth(.055, .018, abs(x)) * smooth(.060, .025, (p[1] - chin[1]) / k);
+        // Shorter, broad locks beneath the fine hairs give the hanging
+        // part volume even when viewed edge-on.
+        const inner = !up && r() < .29;
+        const length = up ? .015 : .007 + (inner ? .042 : .049) * chinHair;
         const reach = k * length * (.78 + .38 * r()), curl = (r() - .5) * .008 * k;
-        const width = k * (.00042 + .00069 * r()), shade = .57 + 1.33 * r(), at = F.p.length / 3;
-        for (const [f, w] of [[0, 1], [.52, .8], [1, .06]]) {
-          const dx = up ? side * reach * f : -.55 * p[0] * chinHair * f * f + f * curl;
+        const width = k * ((inner ? .0022 : up ? .0008 : .00034) + .00068 * r()), shade = .68 + 1.36 * r(), at = F.p.length / 3;
+        for (const [f, w] of [[0, .85], [.52, 1], [1, inner ? .46 : .07]]) {
+          const dx = up ? side * reach * f : -.61 * p[0] * chinHair * f * f + f * curl;
           const dy = -reach * f * (up ? .23 + .56 * f : 1);
-          const dz = k * (.001 + f * (up ? .002 : .016 * (1 - .53 * f))) - (up ? .19 * reach * f * f : 0);
+          const dz = k * (.001 + f * (up ? .002 : (inner ? .007 : .016) * (1 - .53 * f))) - (up ? .19 * reach * f * f : 0);
           for (const sign of [-1, 1]) {
-            F.p.push(p[0] + dx + sign * w * width, p[1] + dy + (up ? side * sign * width * w : 0), p[2] + dz);
+            F.p.push(p[0] + dx + sign * w * width, p[1] + dy + (up ? side * sign * width * w : 0), p[2] + dz + (inner ? sign * w * width * .65 : 0));
             F.n.push(...N); F.c.push(...col.map(x => x * shade * (.64 + .48 * f)), 1); F.from.push(v);
           }
         }
