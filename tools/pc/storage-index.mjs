@@ -39,14 +39,18 @@ const unported={
     // One shared expedition book, one exhibition ledger per region.
     // Record only the static prefix of the latter. Neither travels with a save.
     'seoulworld.journey.expeditions.v1','seoulworld-rpg.exhibitions.v1.',
+    // These books and the chosen rail journey are shared across bodies.
+    // Individual station stamps have computed keys and stay unresolved.
+    'koop.thirty-seconds.v1','kw.railExpedition.v1.current',
+    'seoulworld-rpg.district-fair.v1','seoulworld-rpg.rural-tickets.v1',
     'seoulworld-rpg.seongsu-shoes.v1','seoulworld-rpg.yeouido.ticket.v1',
     'seoulworld.trail-plans.v1','koreaworld.intermodal.visits.v1'],
   // Island and rural books nest entries by actor. The other four append an
   // encoded actor ID. Only the literal prefixes belong in a source report.
   localactor:['seoulworld-rpg.islands.v1','seoulworld-rpg.rural.v1','seoulworld-rpg.journey.active.v1.',
     'seoulworld-rpg.journey.plan.v1.','seoulworld-rpg.journey.regional.v1.','seoulworld-rpg.journey.trails.v1.','seoulworld-rpg.postcard.v1.'],
-  // Tab-scoped navigation pins. Neither pin proves completion.
-  session:['koop:rail-itinerary:1','seoulworld-rpg:day-trip:1']
+  // Navigation pins and the route preview are tab-local and cannot prove completion.
+  session:['koop:rail-itinerary:1','seoulworld-rpg:day-trip:1','seoulworld-rpg.rural-preview.v1']
 };
 const local=new Map(Object.entries({...settings,...unported}).flatMap(([reason,names])=>names.map(key=>[key,reason])));
 export const reviewed=Object.freeze([...new Set([...slotKeys,...local.keys()])].sort());
