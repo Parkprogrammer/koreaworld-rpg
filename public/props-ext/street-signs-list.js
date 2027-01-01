@@ -15,7 +15,9 @@ export const SIGNED = {
   'gangnam-yeoksam-4': [4421,4794,7475,7771],
   'gangnam-yeoksam-5': [4493,4799,7697,7999],
   //
-  // hongdae
+  'hongdae-red-road': [-5300,-4400,1330,1610],
+  'hongdae-sangsu': [-5300,-4401,1610,2250],
+  'hongdae-station': [-5297,-4402,851,1328],
   //
   ikseon: [897,1175,-888,-680],
   //
