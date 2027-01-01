@@ -147,6 +147,14 @@ export function replacesBuilding(ch,P,n,h){
       [4,-3454.4,4592.4],[4,-3423.9,4625.1]
     ].some(([count,x,z])=>n===count && abs(P[0]-x)<.1 && abs(P[1]-z)<.1)) return true;
 }
+// One predicate per surveyed tile. Keep the HD station override and
+// the worker's procedural road markings on the same side of the boundary.
+export function streetMask(ch,hd,structures,surveyed){
+  if(hd && structures?.stationPaint?.(ch,hd))return;
+  const inside=([x,z])=>surveyed(x,z);
+  return {hd:clipPaint(hd,surveyed),covers:path=>path.every(inside)};
+}
+
 export function clipPaint(hd,surveyed){
   // The survey overlay clips ground paint to mapped carriageways and
   // crosswalk outlines. Preserve elevated/deck paint and unrelated HD layers.

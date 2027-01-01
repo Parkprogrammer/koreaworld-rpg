@@ -688,8 +688,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
       if (g[9] || i===wi) continue;
       // An access zebra interrupts only the facing kerb line. Beyond
       // either end the through lanes and opposite kerb must continue.
-      if (c>4 && !(edge && ways[i].entrance && (x-g[0])*g[5]+(z-g[1])*g[6]>=0 &&
-          (x-g[2])*g[5]+(z-g[3])*g[6]<=0)) continue;
+      if (c>4 && !(edge && SM?.entrance(ways[i],g,x,z))) continue;
       const dt=abs(ux*g[5]+uz*g[6]), o=ways[i],w=g[4];
       const over=o.y>me.y || o.y===me.y && i>wi;
       if (dt>=.85 && !over) continue;
@@ -779,8 +778,8 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
   }
   const extPt = (a, b, e) => { const t = e / (dst(a, b) || 1); return [...lp(a, b, -t), t]; };
   // 입체 도로 구조물(public/structs/road-structs.js, 번들 밖): 육교,계단,터널 입구를 그리고, 걸을 수 있는 상판,계단 길은 아래 roadSegs의 ways.filter에 더한다
-  const streetPaint = !survey || hd && SM?.stationPaint?.(ch, hd);
-  if (!streetPaint) hd = survey.clipPaint(hd, surveyed);
+  const coverage = survey?.streetMask(ch, hd, SM, surveyed);
+  if (coverage) hd = coverage.hd;
   SM?.(ch, roadB, isNear && ways, hd, nbHit.at, segDist, gAt, crossing);
   const node = {};
   // Complete portal cuts and ramp inserts before ranking overlaps.
@@ -806,7 +805,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
     // Use the dedicated survey markings on ground streets inside the mapped area.
     // Bridges and tunnels still need their own lane markings above or below it.
     const rCode = c <= 4 && w >= 5 ?
-      (r.b || r.t || streetPaint || !P.every(([x, z]) => surveyed(x, z)) ?
+      (r.b || r.t || !coverage?.covers(P) ?
         min(round(w * 5), 200) * 16 + (r.o | r.u | (r.t ? 4 : 0) | (!(c + r.u) || r.b) * 8) : 0) :
       c == 6 && r.u ? w / 50 : 0; // 비트: 버스 2 = 중앙, 2|4 = 가로변(회전교차로와 겹치지 않음). 등급 6의 버스 비트 = 초가 마을 흙길 (korea-stream.js folkLanes): 산책로처럼 가장자리가 녹는 길
     const rCol = lin(c == 6 && rCode ? [.8, .7, .6] : TB[4][c != 7 ? c : atCh(TR0) && pts.every(([x, z]) => overlaps(x, z, 0, TR0[2], TR0[4], TR0[3], TR0[5])) ? 6 : pts.every(([x, z]) => ht(x, z, 1) % 6 != 1 || ht(x, z) < 15) ? 5 : c]); // 숲(cover 1, 7) 밖 보행로(도시, DDP,여의도공원 같은 도심 공원)와 강변 둔치(해발 15m 미만)는 흙색 대신 포장색, 산길만 흙

@@ -548,6 +548,10 @@ export function mk(I, b, h) {
     umyeonNorth=ways && ch.tx===6 && ch.tz===18;
     if(ways && ch.traces)fieldMarks=ch.traces(ways);
   };
+  // A driveway interrupts the facing line between its two endpoints.
+  // Use the same inclusive projection as the pedestrian crossing.
+  f.entrance = (r,g,x,z) => r.entrance && (x-g[0])*g[5]+(z-g[1])*g[6]>=0 &&
+    (x-g[2])*g[5]+(z-g[3])*g[6]<=0;
   f.curve = (r,pts,near) => {
     if (isBored(r.flags)) { if (near) bored.push({ r, pts }); return []; }
     if(r.c===1 && pts[0]?.[0]<-4910 && pts[0][0]>-4980 && han[7]){
