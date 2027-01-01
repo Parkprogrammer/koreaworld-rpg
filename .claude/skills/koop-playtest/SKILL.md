@@ -21,7 +21,9 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 
 액티비티를 끝냈는데 재미가 오르지 않으면 `node scripts/ci-tests.mjs only visit-namsangol.mjs visit-ikseon-pay.mjs`로 판이 끝나는 순간을 확인한다. 제기차기는 3번으로 개인 기록 경험치를 받아도 재미는 그대로다. 10번과 12번을 연달아 성공하면 판마다 한 번씩 오른다. 인형 뽑기는 빈 집게, 첫 성공, 재성공 순으로 확인한다. 마지막 모금이 입에 닿기 직전에 일어나면 나가는 중에 보상이 생기지 않아야 한다.
 
-재미가 안 오른다는 제보를 받으면 먼저 장소 코드를 찾는다. `public/places/places.js`에서는 `node tests/places.mjs`로 `K.reward`에 넘긴 `fx`가 `public/data/life.json`의 `acts`에 있는지 확인한다. 지갑이나 자리를 바꾼 뒤에도 보상이 나오면 [방문자와 결제](../koop-visit-state/SKILL.md#한국어)를 따른다.
+장소가 겹치면 안내가 사라져요. `public/places/places.js`에서 여러 장소의 `near`가 같은 목록에 행동을 보탠다. `node tests/places.mjs`로 한 장소가 안내를 넣고 오류를 낼 때 거리와 옆 장소의 행동, 양쪽 발판이 남는지 본다. 오류가 사라진 다음 검사에서 이동 없이 두 안내가 모두 돌아와야 한다.
+
+“게임 재미 안 올라요”처럼 재미가 안 오른다는 제보가 오면 먼저 장소 코드를 찾는다. `public/places/places.js`에서는 `node tests/places.mjs`로 `K.reward`에 넘긴 `fx`가 `public/data/life.json`의 `acts`에 있는지 확인한다. 지갑이나 자리를 바꾼 뒤에도 보상이 나오면 [방문자와 결제](../koop-visit-state/SKILL.md#한국어)를 따른다.
 
 홍대 미끄럼틀에서 재미가 안 올라요. `node tests/places.mjs`로 착지 전에 일어설 때 0, 끝까지 탈 때 재미 15를 확인한다. `public/places/hongdae-play.js`와 버스킹의 `K.reward`를 볼 때는 효과 이름과 실제 수치를 함께 본다. `boost`는 커피 효과라서 재미가 오르지 않는다. 캡슐은 열기 전 퇴장, 재입장 후 두 번 누르기 순서로 동전 한 개와 보상 한 번을 확인한다.
 
@@ -76,6 +78,8 @@ UI를 바꿨으면 [디자인 원칙](../../../design-principle/ui-ux/README.en.
 5. Close the menu and move again. Observe a frame after key or touch release. For persistent effects, open another session with the same test save. Keep personal saves untouched.
 
 Run `node scripts/ci-tests.mjs only visit-namsangol.mjs visit-ikseon-pay.mjs` to check the end of a round. A three-kick personal best earns XP alone. Ten kicks and then twelve each earn one fun boost. Try an empty claw, a win and a repeat win. Get up just before the last sip reaches the mouth and check that the exit animation cannot award it.
+
+If one broken place hides nearby prompts, run `node tests/places.mjs`. In `public/places/places.js`, several `near` handlers append to a shared list. Fail one after it appends. Keep the street action, the prompts from the other site and both solid surfaces. Fix the error in place and check that both prompts appear on the next scan.
 
 When fun stays flat, identify the place code first. For `public/places/places.js`, run `node tests/places.mjs` and check the `fx` passed to `K.reward` against `acts` in `public/data/life.json`. Follow [Visits and payments](../koop-visit-state/SKILL.md#english) if a reward follows a change of wallet or seat.
 

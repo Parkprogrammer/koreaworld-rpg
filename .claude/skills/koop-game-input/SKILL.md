@@ -7,7 +7,7 @@ description: Reproduce KO-OP missed taps, stuck movement and sudden camera turns
 
 ## 한국어
 
-가로 화면에서 버스 단추가 주먹 단추와 겹치면 `npm run ui:verify -- --vp sport --lang en`으로 667x375와 844x390에서 정류장을 확인한다. `public/ui/messages.js`의 글자 밖으로 좌우 7px, 위아래 9px 더 뻗는 터치 영역도 비교한다. 사람이 다가와 인사가 나타나면 단추 줄이 돌아간다. 인사가 있을 때와 없을 때 각각 탑승과 주먹을 한 번씩 누른다. 320x568 세로 화면에서는 왼쪽 여백이 5px로 줄어든다. `node tests/activity-phone.mjs`로 정류장 단추의 왼쪽 터치 영역도 화면 안에 있는지 본다.
+“가로 모드에서 버튼이 가려짐”이라는 제보가 오면 화면을 돌리기 전후를 비교한다. 가로 화면에서 버스 단추가 주먹 단추와 겹치면 `npm run ui:verify -- --vp sport --lang en`으로 667x375와 844x390에서 정류장을 확인한다. `public/ui/messages.js`의 글자 밖으로 좌우 7px, 위아래 9px 더 뻗는 터치 영역도 비교한다. 사람이 다가와 인사가 나타나면 단추 줄이 돌아간다. 인사가 있을 때와 없을 때 각각 탑승과 주먹을 한 번씩 누른다. 320x568 세로 화면에서는 왼쪽 여백이 5px로 줄어든다. `node tests/activity-phone.mjs`로 정류장 단추의 왼쪽 터치 영역도 화면 안에 있는지 본다.
 
 휴대폰에서 손가락 하나를 뗄 때 카메라가 돌아가면 떼는 순서를 바꿔 본다. 모바일 비행 중 두 손가락으로 가속 버튼을 누르면 시점이 튄다. `public/mobile/mobile.js`의 이 동작은 `node tests/mobile-gestures.mjs`에서 먼저 재현한다. 버튼이 눌린 표시와 실제 이동, 회전, 액션 실행 횟수를 따로 본다.
 

@@ -47,6 +47,7 @@ assert.deepEqual(findExamples('난간 난간을'), [], 'repeated clues count onc
 // the reproduction, even when another skill also mentions the destination.
 for (const [skill, test, ko, en] of [
   ['playtest', 'activity-phone', '환선굴 입구에서 E를 눌러도 안내가 안 떠요', 'At Hwanseon Cave I see no entrance prompt'],
+  ['playtest', 'places.mjs', '장소가 겹치면 안내가 사라져요', 'One broken place hides nearby prompts'],
   ['visit-state', 'visit-day-sales', '환선굴에서 입장권이 사라져 돈을 두 번 냈어요', 'Hwanseon ticket payment happened twice'],
   ['collision', 'caves-build', '환선굴에서 점프하면 난간 아래로 떨어져요', 'I slid off a railing inside Hwanseon Cave'],
   ['traffic', 'riot-bus.mjs --crossings', '기동대 버스가 교차로에서 우회만 반복해요', 'The riot bus keeps taking detours at a crossing'],
@@ -55,6 +56,7 @@ for (const [skill, test, ko, en] of [
   ['traffic', 'traffic-device-scale.mjs', '검사할 때마다 도로의 차가 줄어들어요', 'Traffic density drops during a test'],
   ['visit-state', 'arrival-cancel', '택시 취소했는데 요금이 빠져요', 'My wallet was charged for a cancelled taxi'],
   ['playtest', 'activity-phone', '낚시로 오른 재미가 저장이 안 돼요', 'The HUD showed fun after fishing but I lost it on reload'],
+  ['game-input', 'ui:verify -- --vp sport', '가로모드에서 버튼이 가려짐', 'Bus buttons overlap Punch in landscape'],
   ['playtest', 'activity-phone', '버스 대기 중 가이드 건너뛰기가 안 눌려요', 'The guide skips the first bus tap'],
   ['game-input', 'ui:verify', '가로 화면에서 버스 단추가 주먹과 겹쳐요', 'Bus buttons overlap Punch in landscape'],
   ['game-input', 'mobile-gestures', '휴대폰에서 손가락을 떼면 카메라가 돌아요', 'Phone camera flips when I lift the other finger'],
@@ -183,7 +185,7 @@ assert.deepEqual(suggest(['public/places/bongeunsa-yard.js']), ['koop-playtest',
 assert.deepEqual(suggest(['public/places/haebangchon-art.js', 'public/places/nonexistent.js']), []);
 assert.deepEqual(suggest(['public/places/haebangchon-stairs.js', 'public/places/haebangchon-market.js']),
   ['koop-playtest', 'koop-visit-state', 'koop-collision']);
-for (const phrase of ['재미가 안 오른다', '재미가 안오른다', '재미가안오른다', '홍대 미끄럼틀 재미가 안 올라요', '홍대 인형뽑기', 'Hongdae claw machine']) {
+for (const phrase of ['재미가 안 오른다', '재미가 안오른다', '재미가안오른다', '게임 재미 안올라요', '홍대 미끄럼틀 재미가 안 올라요', '홍대 인형뽑기', 'Hongdae claw machine']) {
   const [first] = findExamples(phrase);
   assert.ok(first?.file.includes('koop-playtest') && first.text.includes('places.mjs'), phrase);
 }
