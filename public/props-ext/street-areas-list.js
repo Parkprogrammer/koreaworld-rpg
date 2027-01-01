@@ -19,6 +19,10 @@ export const STREETS = {
   yeonnam: [-5300,-4380,-50,845],
   hapjeong: [-6005,-5305,1300,2300],
   mangwon: [-6750,-6005,750,1750],
+  mangwonstn: [-6005,-5300,700,1300],
+  mapogu: [-6950,-6005,-150,750],
+  seongsan: [-6005,-5300,-150,700],
+  seongsannorth: [-6750,-5850,-400,-150],
   ewha: [-3035,-2500,550,1250],
   seogang: [-4395,-3995,845,1750],
   yongridan: [-950,-150,3350,4350],
@@ -145,12 +149,16 @@ export const STREETS = {
   jeongneung: [2400,3299.99,-5200,-3900.01],
   hwagye: [2950,3749.99,-7950,-6800],
   suyusouth: [3750,4250,-7499.99,-7050.01],
+  beon: [4650.01,5250,-8504.99,-7400],
+  beoneast: [5250.01,5850,-8504.99,-7400],
   sailgu: [2350,3450,-9400,-8550],
   banghwa: [-14950,-14150,-850,-50],
   naebang: [851,1900,8150,8845],
   namseong: [-1050,-155,8750,9450],
   gusan: [-5800,-4700,-5400,-4450],
   yeokchon: [-5600,-4600,-4450,-3650],
+  mokdongnorth: [-10700,-9400,2950,4100],
+  hwagoksw: [-13500,-12450.01,2750,4250],
   hyochang: [-2000,-905,2100,3005],
   yongmun: [-2000,-955,3005,3750],
   huam: [-645,345,1250,2100],
@@ -392,6 +400,9 @@ export const STREETS = {
   busanjungdong: [192780,193400,264250,266750],
   // 해운대해변로와 전통시장
   busanhaebeach: [192780,193400,266750,268000],
+  nakseongstn: [-1480,-740,9640,9960],
+  nakseongsouth: [-1860,-1180,9960,10560],
+  inheon: [-1180,-740,9960,10800],
 };
 // Those with the colours of their signs
-export const BOARDS = ["songpa","songpanaru","bangistn","bangieast","neungdong","jayang","jayangeast","myongji","namgajwa","moraenae","eonju","hakdong","sangwangsimni","bomun","seokchon","citizensforest","miayeok","jongam","hawolgok","wolgok","jeongneung","hwagye","suyusouth","sailgu","banghwa","naebang","namseong","gusan","yeokchon","eonjuyeok","eonjusouth","eonjunorth","seonjeongneung","samseongjungang"];
+export const BOARDS = ["mangwonstn","mapogu","seongsan","seongsannorth","songpa","songpanaru","bangistn","bangieast","neungdong","jayang","jayangeast","myongji","namgajwa","moraenae","eonju","hakdong","sangwangsimni","bomun","seokchon","citizensforest","miayeok","jongam","hawolgok","wolgok","jeongneung","hwagye","suyusouth","beon","beoneast","sailgu","banghwa","naebang","namseong","gusan","yeokchon","mokdongnorth","hwagoksw","eonjuyeok","eonjusouth","eonjunorth","seonjeongneung","samseongjungang","nakseongstn","nakseongsouth","inheon"];
