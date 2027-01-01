@@ -197,7 +197,7 @@ export function citizenMemory(snapshot, changed = () => {}, claim) {
         if (row.outing) {
           const a = t.sent, b = t.detour?.ref;
           if (a) sent.set(a,(sent.get(a) || 0)+1);
-          if (b) picked.set(b,(picked.get(b) || 0)+1);
+          if (b) picked.set(b,picked.has(b) ? null : t.detour);
           referral = Math.max(referral,a || 0,b || 0);
         }
       }
@@ -206,7 +206,10 @@ export function citizenMemory(snapshot, changed = () => {}, claim) {
     }
     // Truncated or inconsistent saves must not link the wrong two guides.
     for (const {outing:o} of people.values()) {
-      if (o?.sent && (sent.get(o.sent) !== 1 || picked.get(o.sent) !== 1)) delete o.sent;
+      if (!o?.sent) continue;
+      const detour = picked.get(o.sent);
+      // An older second referral could block retracing a favorite forever.
+      if (sent.get(o.sent) !== 1 || !detour || o[detour.kind+'Shared'] === detour.pin) delete o.sent;
     }
   }
   function save(id, patch) {
@@ -288,7 +291,8 @@ export function citizenMemory(snapshot, changed = () => {}, claim) {
         const other = people.get(to)?.outing;
         if (to === id || !branch(kind) || !stopKey(pin) || !stopKey(start) ||
             !other || other.origin !== origin || other.favorite !== kind || other[kind] !== start ||
-            at < other.at || prior?.fresh || pin === origin || pin === start || prior?.detour?.pin === pin) return null;
+            other[kind+'Shared'] === pin || at < other.at || prior?.fresh ||
+            pin === origin || pin === start || prior?.detour?.pin === pin) return null;
         // Two friends may recommend the same place. Match the introduction
         // across a reload without copying a name, contact ID or chat line.
         if (!Number.isSafeInteger(referral + 1)) return null;

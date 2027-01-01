@@ -374,6 +374,43 @@ for (const here of [true,false]) {
   assert.deepEqual(j.snapshot().arrivals,[origin]);
 }
 
+// A second friend may know the same stop. A finished introduction must
+// leave the reverse walk and the next day's favorite available.
+for (const name of ['황희건','최순덕']) {
+  const n = [...named.values()].find(a=>a.displayName===name), r = destinations(n);
+  const j = citizenMemory(), event = {type:'outing',id:n.uuid,origin:r.first.key,at:200,
+    kind:'street',pin:r.street.key,place:r.street.label};
+  assert.ok(j.apply({...event,action:'arrive'}));
+  assert.ok(j.apply({...event,action:'prefer'}));
+  const first = friendWalk(n,j,get,true), id = first.friend.uuid;
+  const visit = {...event,...askFriend(first.request,first)};
+  assert.ok(j.apply({...visit,id}));
+  assert.ok(j.apply({...event,id,action:'arrive',kind:'detour',place:first.end.label,pin:first.end.key}));
+  const story = walkStory(first.friend,j,get);
+  assert.ok(j.apply({...event,...askFriend(story.request,story)}));
+
+  const saved = reload(j), o = saved.recall(n.uuid).outing;
+  const peer = [...named.values()].find(a=>a.uuid !== id &&
+    n.rel.some(([u,k])=>u===a.uuid && k==='f') && a.rel?.some(([u,k])=>u===n.uuid && k==='f') &&
+    destinations(a).first?.key===r.first.key);
+  assert.equal(friendWalk(n,saved,get,true),undefined);
+  assert.equal(friendWalk(peer,saved,get),undefined);
+  assert.equal(saved.apply({...visit,id:peer.uuid}),null,'ignore the earlier button');
+  assert.equal(saved.recall(n.uuid).outing.sent,undefined);
+  const again = {...event,action:'retrace',at:event.at+86400000,ref:o.at};
+  assert.ok(saved.apply(again));
+
+  // Older saves can have a pending introduction for an already shared pin.
+  const legacy = structuredClone(j.snapshot());
+  const past = legacy.people.find(p=>p.id===id).outing;
+  legacy.people.find(p=>p.id===n.uuid).outing.sent = past.detour.ref;
+  const repaired = citizenMemory(legacy), route = repaired.recall(n.uuid).outing;
+  assert.equal(route.sent,undefined);
+  assert.ok(reverseStart(r,route));
+  assert.ok(repaired.apply(again));
+  assert.deepEqual(repaired.snapshot().arrivals,legacy.arrivals);
+}
+
 // Two DDP guides know the same neighbor. Only the introducer hears back.
 {
   const byName = s => [...named.values()].find(p => p.displayName === s && p.anchors.leisure.label.includes('DDP'));
