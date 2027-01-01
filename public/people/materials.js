@@ -97,7 +97,11 @@ export function createMaterials(THREE) {
           nail = inHand * smoothstep(.34, .50, vLid.w); float root = inHand * smoothstep(.04, .22, vLid.w) * smoothstep(.46, .30, vLid.w), end = smoothstep(.93, .97, vLid.w), moon = smoothstep(.60, .54, vLid.w) * .35;
           diffuseColor.rgb *= 1. - root * .34; diffuseColor.rgb = mix(diffuseColor.rgb, mix(mix(uTone * vec3(.50, .285, .225), vec3(.52, .39, .32), max(end * .75, moon)), uNail.rgb, uNail.w * step(.5, vLid.w)), nail * .85);
         }
-        oil = vColor.g * .5 + mid.z - .5;
+        // Reuse the pore and colour channels at face scale. Keep wet lips, lids and nails separate.
+        float faceSkin = front * fineK * (1. - inHand) * (1. - scalp) * (1. - lip);
+        float flush = clamp(.34 + .56 * vColor.g + .25 * uneven + .17 * patchy, 0., 1.);
+        diffuseColor.rgb *= 1. + faceSkin * (1. - .55 * made) * (flush - .35) * vec3(.15, -.052, -.086);
+        oil = vColor.g * .5 + mid.z - .5 + faceSkin * (.4 - near.g);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uLips * (1. + uneven * .8), lip); diffuseColor.rgb *= 1. - vec3(.8, 1.05, 1.1) * clamp(.57 - near.r, 0., .5) * front * mix(.5 + .7 * uAge, 1., lip);          // creases hold a little shadow
         // the eye: dark line where the lashes grow, fold of the lid, pink wet rim
         { // Korean make-up: colour strongest where the lips meet and blurred towards the rim
@@ -117,7 +121,8 @@ export function createMaterials(THREE) {
         if (uSock > .5) { // a sock or the foot of tights (packSock): knitted, matt, and no light bleeds through it as through skin
           float top = floor(uSock / 262144.) * .01, edge = max(fwidth(vFoot), 1e-4), sock = smoothstep(top + edge, top - edge, vFoot); vec3 dye = mod(floor(uSock / vec3(4096., 64., 1.)), 64.) / 63.;
           diffuseColor.rgb = mix(diffuseColor.rgb, dye * dye * (1. + .4 * fine.z * fineK), sock); scalp = max(scalp, sock); }`],
-      ['#include <roughnessmap_fragment>', `float roughnessFactor = roughness + .16 * fine.z * fineK - .09 * oil + .10 * aged - .05 * made; roughnessFactor = mix(roughnessFactor, .46 - .10 * fine.z * fineK, lip); roughnessFactor = mix(roughnessFactor, .16, wet); roughnessFactor = mix(roughnessFactor, mix(.34, .14, uNail.w), nail); roughnessFactor = mix(roughnessFactor, .95, scalp);`],
+      ['#include <roughnessmap_fragment>', `float roughnessFactor = roughness + .16 * fine.z * fineK - .09 * oil + .10 * aged - .05 * made; roughnessFactor += faceSkin * (.095 * (near.g - .4) + .05 * (1. - open));
+        roughnessFactor = mix(roughnessFactor, .46 - .10 * fine.z * fineK, lip); roughnessFactor = mix(roughnessFactor, .16, wet); roughnessFactor = mix(roughnessFactor, mix(.34, .14, uNail.w), nail); roughnessFactor = mix(roughnessFactor, .95, scalp);`],
       ['#include <normal_fragment_maps>', `fine.xy *= mix(1., 1.8, aged);
         if (front * fineK > .01) { vec2 e = vec2(1. / 1536., 0.); fine.xy += front * mix(.7 + .35 * uAge, 1.7, lip) * 12. * vec2(near.r - texture2D(uClose, fu + e).r, near.r - texture2D(uClose, fu + e.yx).r); }
         if (aged > .01) { vec2 e = vec2(.0012, 0.); float h0 = dot(was.rgb, vec3(1.)); fine.xy += aged * 9. * vec2(h0 - dot(texture2D(uOld, hu + e).rgb, vec3(1.)), h0 - dot(texture2D(uOld, hu + e.yx).rgb, vec3(1.))) / max(fineK, .3); }
@@ -134,6 +139,13 @@ export function createMaterials(THREE) {
         #define RE_Direct RE_Skin
         #include <lights_fragment_begin>`],
       ['#include <lights_fragment_end>', `#include <lights_fragment_end>
+        // Approximate short-range scatter with the soft lighting already available here.
+        // Shift some of the contrast from the hard shadow map to the hemisphere, more for red.
+        { vec3 scatter = faceSkin * (.72 + .28 * flush) * vec3(.32, .23, .18);
+          reflectedLight.directDiffuse *= 1. - scatter;
+          reflectedLight.indirectDiffuse *= 1. + scatter * (1.65 + .42 * (1. - open));
+          reflectedLight.directSpecular *= 1. - .26 * faceSkin;
+        }
         { vec3 a = pow(vec3(clamp(open * 1.12, 0., 1.)), vec3(1.15, 1.27, 1.32)); float form = .96 + .22 * dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz);          // in shade the sky still comes mostly from above and from the side of the sun
         #if NUM_DIR_LIGHTS > 0
           form += .26 * dot(normal, directionalLights[0].direction);
@@ -208,16 +220,39 @@ export function createMaterials(THREE) {
     sh.fragmentShader = 'uniform vec3 uIris; uniform float uIrisR; varying vec2 vGaze; vec2 iris; vec3 tu, tv; float dome;\n' + swap(sh.fragmentShader, [
       ['#include <map_fragment>', `{ vec3 N = normalize(vNormal), V = normalize(vViewPosition), dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition); vec2 ux = dFdx(vMapUv), uy = dFdy(vMapUv); vec3 p1 = cross(dy, N), p2 = cross(N, dx);
           tu = p1 * ux.x + p2 * uy.x; tv = p1 * ux.y + p2 * uy.y; float k = inversesqrt(max(max(dot(tu, tu), dot(tv, tv)), 1e-20)); tu *= k; tv *= k;
-          iris = ((vMapUv - .5) * 2. - vGaze) / uIrisR; float r = length(iris); dome = smoothstep(1.06, .86, r);
+          iris = ((vMapUv - .5) * 2. - vGaze) / uIrisR; float r = length(iris); dome = 1. - smoothstep(.86, 1.06, r);
           vec2 q = iris - vec2(dot(V, tu), dot(V, tv)) / max(dot(V, N), .4) * .30 * sqrt(max(0., 1. - r * r));
-          vec4 t = texture2D(map, q * .22 + .5); float l = t.g, in_ = smoothstep(.94, .86, length(q)), far = clamp(-dot(tu * q.x + tv * q.y, (viewMatrix * vec4(0., 1., 0., 0.)).xyz), -1., 1.);
-          vec3 white = texture2D(map, iris * .22 + .5).rgb * vec3(.96, .90, .865), ir = uIris * (l * l * 1.7 + .26) * (.80 + .50 * smoothstep(-.7, .9, far)) * mix(.45, 1., in_);
-          diffuseColor.rgb = mix(white * mix(vec3(.90, .72, .67), vec3(1.), smoothstep(2.25, 1.35, r)), ir, smoothstep(1.06, .86, r)); }`],
+          float radius = length(q), px = max(.015, length(fwidth(iris)) * .55);
+          float pupil = 1. - smoothstep(.35 - px, .39 + px, radius);
+          float ring = smoothstep(.74 - px, .92 + px, radius);
+          float far = clamp(-dot(tu * q.x + tv * q.y, (viewMatrix * vec4(0., 1., 0., 0.)).xyz), -1., 1.);
+          float l = texture2D(map, q * .22 + .5).g;
+          vec3 ir = uIris * (.20 + l * l * 2.15) * (.76 + .74 * smoothstep(-.65, .85, far));
+          ir *= 1. - .64 * ring;
+          ir = mix(ir, vec3(.0035, .0022, .0019), pupil);
+          // The pink corners stay on the globe as the iris turns. The upper lid shades both.
+          vec3 white = texture2D(map, iris * .22 + .5).rgb * vec3(.96, .90, .865);
+          float edge = smoothstep(.23, .49, abs(vMapUv.x - .5));
+          white *= mix(vec3(1.), vec3(.91, .66, .61), edge);
+          diffuseColor.rgb = mix(white, ir, dome) * (1. - .27 * smoothstep(.49, .65, vMapUv.y)); }`],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .12, dome);'],
       ['#include <normal_fragment_maps>', 'normal = normalize(normal + (tu * iris.x + tv * iris.y) * .34 * dome);'],
       ['#include <lights_fragment_end>', `#include <lights_fragment_end>
-        { vec3 R = reflect(-normalize(vViewPosition), normal), up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz); float sky = .75 * smoothstep(.50, .95, dot(R, normalize(up * .9 + vec3(-.35, 0., .75)))) ; // a soft window of sky in every eye
-          reflectedLight.indirectSpecular *= 1. - dome; vec3 P = tu * iris.x + tv * iris.y; vec2 at = vec2(P.x, dot(P, up)), spot = (at - vec2(-.26, .25)) / vec2(.20, .17); reflectedLight.indirectSpecular += (sky * .30 * dome + 24. * smoothstep(1.4, .3, length(spot)) + .5 * smoothstep(1.1, .3, length(spot + vec2(-2.4, 3.6)) * 1.5)) * sqrt(vColor.r) * (irradiance + iblIrradiance) * .045; reflectedLight.indirectSpecular *= vColor.r; reflectedLight.directSpecular *= smoothstep(.2, .7, vColor.r) * mix(1., smoothstep(-.3, .3, at.y), dome); }`]]);
+        { vec3 R = reflect(-normalize(vViewPosition), normal);
+          vec3 up = (viewMatrix * vec4(0., 1., 0., 0.)).xyz;
+          float horizon = smoothstep(.02, .60, dot(R, up)), lid = smoothstep(.08, .68, vColor.r);
+          // Reflect a broad patch of sky and a small, brighter core towards the key light.
+          // Use incident irradiance so the glint fades with the room or at night.
+          vec3 key = up;
+          #if NUM_DIR_LIGHTS > 0
+            key = normalize(directionalLights[0].direction + .24 * up);
+          #endif
+          float alignment = max(0., dot(R, key));
+          float detail = 1. - smoothstep(.12, .55, length(fwidth(iris)));
+          float highlight = .10 * smoothstep(.91, 1., alignment) + detail * smoothstep(.979, .999, alignment);
+          vec3 film = (irradiance + iblIrradiance) * (.037 * horizon * vec3(.80, .91, 1.) + .90 * highlight);
+          reflectedLight.indirectSpecular = (reflectedLight.indirectSpecular * (1. - .82 * dome) + film * (.26 + .74 * dome)) * lid * vColor.r;
+          reflectedLight.directSpecular *= lid * mix(1., horizon, dome); }`]]);
   });
 
   // Teeth and tongue: uv.x runs from the middle to the back (lower row from .5), uv.y from the gum to the edge, the tongue lies above .8.
