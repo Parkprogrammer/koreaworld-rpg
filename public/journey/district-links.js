@@ -1,3 +1,5 @@
+import { crossings } from './district-crossings.js';
+
 // The outbound and return stops belong to the first district. The three
 // stops in between form a visit to the second. Bind by name, not by the
 // order of the generated rows, so a rebake cannot redirect a saved trip.
@@ -73,8 +75,16 @@ function lookup(rows, name) {
 // Filter before looking up landmarks. Restoring one active trip must
 // not assemble the other routes or keep the directory in memory.
 export function linkedRows(rows, include) {
+  return bind(links, rows, include);
+}
+
+export function crossingRows(rows, include) {
+  return bind(crossings, rows, include);
+}
+
+function bind(routes, rows, include) {
   const result = [];
-  for (const [a, b, start, first, second, third, finish] of links) {
+  for (const [a, b, start, first, second, third, finish] of routes) {
     if (include && !include(a, b)) continue;
     const home = district(rows, a), away = district(rows, b);
     if (!home || !away) continue;

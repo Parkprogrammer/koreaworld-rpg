@@ -10,8 +10,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { hash } from '../public/nature/kit.js';
 import { packPoints } from '../public/grounds/format.js';
-import { LINES, encode } from '../public/grounds/construction/format.js';
-import { HOARDING } from '../public/grounds/construction/rules.js';
+import { LINES, SIZE, encode } from '../public/grounds/construction/format.js';
+import { HOARDING, LUFFING, craneHeight, standing } from '../public/grounds/construction/rules.js';
 import { createAround } from './lib/grounds/barriers/around.mjs';
 import { createTwins } from './lib/grounds/barriers/clip.mjs';
 import { bodiesOn } from './lib/grounds/construction/bodies.mjs';
@@ -25,11 +25,13 @@ import { lcAt } from './lib/korea-landcover.mjs';
 import { writeGroup } from './lib/grounds/pack.mjs';
 import { around as beside } from './lib/grounds/playgrounds/place.mjs';
 import { area, centroid, inside, smallestRect } from './lib/grounds/shapes.mjs';
+import { grow } from '../public/grounds/golf/surface.js';
 import { readGrounds } from './lib/grounds/source.mjs';
 import { cellOf } from './lib/korea-cells.mjs';
 
 // ids of the sites that the bake looked at and left out, for the ground: scripts/paint-construction-ground.mjs
 const LEFT = new URL('../data/grounds/construction-left-out.json', import.meta.url);
+const WALK = 2.5;          // metres outside the outline where the hoarding of a zone stands whose edge still holds empty houses
 const SQUARE = 4000;      // metres
 const LEAST = 120;        // square metres
 const CORNERS = 60;
@@ -100,6 +102,14 @@ function* things(site, ground) {
     yield* alongStrip(ring, strip(ring, size).wide, { room, seed, parked: [], ok });
     return;
   }
+  // the finished frames are buildings of the city, and only their cranes are drawn here
+  for (const [i, [x, z]] of (site.cranes || []).entries()) {
+    const [long, wide] = SIZE.crane;
+    const mast = { x, z, yaw: 0, long, wide };
+    if (!room.fits(mast, .6, 1.5)) throw Error(`no room for the crane at ${x}, ${z}`);
+    room.take(mast, .6);
+    yield { kind: 'crane', x, z, type: LUFFING, yaw: 2 * Math.PI * hash(seed, i, 68), reach: 45, high: craneHeight(standing({ kind: 'tower', floors: near.most, built: near.most }), i % 2), look: Math.floor(hash(seed, i, 69) * 16) };
+  }
   let n = 0;
   for (const part of partsOf(rect, size)) {
     const own = seed + 101 * n++;
@@ -108,7 +118,7 @@ function* things(site, ground) {
     const use = useOf(kind, own);
     const at = kind === 'town' ? Math.min(.97, Math.max(.02, share + .5 * (hash(own, 2, 64) - .5))) : share;
     const here = parked.filter(([x, z]) => Math.hypot(x - part.x, z - part.z) < Math.hypot(part.long, part.wide) / 2).map(p => p[3]);
-    if (use !== 'earth') yield* bodiesOn(part, { kind: use, room, near, area: land, share: at, seed: own, most: use === 'flats' ? most : 3, blocks, ok });
+    if (use !== 'earth' && !site.stands) yield* bodiesOn(part, { kind: use, room, near, area: land, share: at, seed: own, most: use === 'flats' ? most : 3, blocks, ok });
     yield* aboutYard(part, { room, stage: use === 'earth' ? 'earth' : stageOf(at), area: land, seed: own, parked: here, most: kind === 'town' && use === 'earth' ? FEW : Infinity, ok });
   }
 }
@@ -202,7 +212,7 @@ export function plan({ sites, count, meta } = readSites()) {
     const parked = [...others.parked(x0, z0, x1, z1)];
     const room = createRoom(ring, { buildings: [...buildings, ...smaller(sites, site)], lines, spots: parked }, size);
     const { under, close } = room.covered(FINISHED.near);
-    if (kind !== 'road' && (under > FINISHED.under || (!site.city && close > FINISHED.close)) || others.course(ring, site.box)) {
+    if (kind !== 'road' && !site.stands && (under > FINISHED.under || (!site.city && close > FINISHED.close)) || others.course(ring, site.box)) {
       count.finished++;
       left.push(site.id);
       continue;
@@ -216,7 +226,14 @@ export function plan({ sites, count, meta } = readSites()) {
       });
     };
     const ground = { room, around, twins, others, lines, parked, blocks, ok };
-    const own = [...edges(site, ground), ...things(site, ground)];
+    const whole = site.down && (area(ring) > 0 ? ring : [...ring].reverse());
+    // the hoarding of such a zone stands on the pavement, before the walls of the empty houses
+    const own = [...edges(site.down ? { ...site, ring: grow(whole, WALK) } : site, ground)];
+    // where only a part is pulled down, work goes on there and the hoarding goes round the houses that still stand
+    if (site.down) {
+      const spots = [...parked, ...own.filter(s => !LINES.has(s.kind)).map(s => [s.x, s.z, Math.hypot(s.long || 6, s.wide || 3) / 2])];
+      own.push(...things({ ...site, ring: site.down, size: Math.abs(area(site.down)) }, { ...ground, room: createRoom(site.down, { buildings, lines, spots }, size) }));
+    } else own.push(...things(site, ground));
     if (!own.length) {
       count['nothing free']++;
       left.push(site.id);

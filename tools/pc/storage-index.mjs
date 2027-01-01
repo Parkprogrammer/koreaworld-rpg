@@ -32,7 +32,13 @@ const settings={
 const unported={
   // Shared by this player's characters. Includes one-time rewards, scores,
   // bills, entitlements, route plans and the timed stop visit journal.
-  localplay:['koop.sites','seoulworld-rpg.places.v1','seoulworld-rpg.haebangchon.v1','seoulworld-rpg.ci.bowl',
+  localplay:['seoulworld-rpg.kiln.v1.','seoulworld-rpg.kiln.v1.album',
+    'moonware.auction.v1','moonware.auction.shared.v1','moonware.comebacks.v1','moonware.sponsors.v1',
+    'moonware.depot.v1','moonware.rally.v1','moonware.excavation.v1','moonware.rim.v1',
+    'seoulworld-rpg.district-fair.v1',
+    // Shared books and the last selected expedition, independent of the avatar.
+    'koop.thirty-seconds.v1','kw.railExpedition.v1.current','seoulworld-rpg.rural-tickets.v1',
+    'koop.sites','seoulworld-rpg.places.v1','seoulworld-rpg.haebangchon.v1','seoulworld-rpg.ci.bowl',
     // Street relationships, households and county visits belong to
     // the shared local world across changes of the active body.
     'koop.neighbor-stories.v1','koreaworld.county-life.v1',
@@ -45,8 +51,9 @@ const unported={
   // encoded actor ID. Only the literal prefixes belong in a source report.
   localactor:['seoulworld-rpg.islands.v1','seoulworld-rpg.rural.v1','seoulworld-rpg.journey.active.v1.',
     'seoulworld-rpg.journey.plan.v1.','seoulworld-rpg.journey.regional.v1.','seoulworld-rpg.journey.trails.v1.','seoulworld-rpg.postcard.v1.'],
-  // Tab-scoped navigation pins. Neither pin proves completion.
-  session:['koop:rail-itinerary:1','seoulworld-rpg:day-trip:1']
+  // Tab-scoped pins and optional detective notes. No transferable rewards.
+  session:['koreaworld.field-detectives.tab.v1','koreaworld.night-shifts.tab.v1','seoulworld-rpg.rural-preview.v1',
+    'koop:rail-itinerary:1','seoulworld-rpg:day-trip:1']
 };
 const local=new Map(Object.entries({...settings,...unported}).flatMap(([reason,names])=>names.map(key=>[key,reason])));
 export const reviewed=Object.freeze([...new Set([...slotKeys,...local.keys()])].sort());
