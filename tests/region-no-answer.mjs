@@ -1,6 +1,7 @@
 // A jump across the northern line whose files never answer gives the world back and can be tried again (src/region-travel.js).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { mock } from 'node:test';
 import { firstBoundary, possible, regionTravel } from '../src/region-travel.js';
 import * as module from '../public/app-ext/crossing.js';
 
@@ -63,14 +64,38 @@ try {
   const retry = await module.crossing(world, () => {}, possible);
   assert.ok(retry.needed(x, z));
   assert.equal(requests, 3, 'a failed warm-up is not cached');
-  mode = 'hang';
-  await firstBoundary(x, z, files);
-  const back = regionTravel(world, () => {}, () => {}, files, 50);
-  assert.equal(await back.travel(x, z, true), false);
-  assert.equal(back.busy, false);
-  mode = 'ok';
-  assert.equal(await back.travel(x, z, true), true);
-  assert.equal(requests, 5, 'a timed-out warm-up is never reused');
+  // Test the short deadline and the real one at the exact boundary. A
+  // successful retry still decodes the real file, off the travel clock.
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    for (const wait of [50, undefined]) {
+      const before = requests, notices = [];
+      events.length = 0;
+      mode = 'hang';
+      await firstBoundary(x, z, files);
+      const back = regionTravel(world, () => {}, message => notices.push(message), files, wait);
+      const stalled = back.travel(x, z, true);
+      await new Promise(resolve => setImmediate(resolve));
+      mock.timers.tick((wait ?? 15000) - 1);
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(back.busy, true);
+      assert.equal(requests, before + 1);
+      assert.equal(notices.length, 0);
+      mock.timers.tick(1);
+      assert.equal(await stalled, false);
+      assert.equal(back.busy, false);
+      assert.equal(notices.length, 1);
+      assert.deepEqual(events, [], 'a stalled lookup must not load terrain');
+      mode = 'ok';
+      assert.equal(await back.travel(x, z, true), true);
+      assert.equal(requests, before + 2, 'a timed-out warm-up is never reused');
+      assert.deepEqual(events, ['Korea', 'north', 'warm', 'ground']);
+      assert.equal(back.busy, false);
+      assert.equal(notices.length, 1);
+    }
+  } finally {
+    mock.timers.reset();
+  }
 } finally {
   globalThis.fetch = original;
 }
