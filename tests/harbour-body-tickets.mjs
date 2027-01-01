@@ -19,7 +19,7 @@ function client(t) {
     addWon: n => { charges.push([id, n]); return true; },
   };
   const game = globalThis.__game = {
-    st: { pos, mode: 'walk', yaw: 0, camYaw: 0 }, hour: 12, weekday: 2,
+    st: { pos, mode: 'walk', yaw: 0, camYaw: 0 }, hour: 12, weekday: 3, // no weekend or holiday surcharge, whatever day the test runs
     cruise: { pose() {}, hide() {} },
     streamer: { hasTerrainAt: () => true },
     npc: { advClock: minutes => advances.push(minutes) },
@@ -86,6 +86,7 @@ test('unused fares follow the original passenger at every actual port', async t 
 test('a Yeondo ticket keeps its purchase fare when the passenger or weekday changes', async t => {
   const { api, game, charges, change, seek } = client(t);
   const p = api.ports.find(p => p.id === 'yeondo');
+  game.weekday = 2;
   seek(p, OUT + 5);
   await api.buy(p);
   const first = p.ticket;

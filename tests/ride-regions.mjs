@@ -28,11 +28,10 @@ globalThis.Worker = class {
 const { createRides } = await import('../public/rides/index.js');
 const scene = new THREE.Scene(), pos = new THREE.Vector3();
 const st = { pos, mode: 'walk', camPitch: .1, camYaw: 0, camDist: 5 };
-const charges = [];
-const wallet = { stats: () => ({ won: 1e6 }), addWon(n) { charges.push(n); return true; } };
+const bills = [];
 const game = globalThis.__game = {
+  ensureQuests: async () => ({ stats: () => ({ won: 1e6 }), addWon: amount => bills.push(amount) }),
   st, manifest: JSON.parse(readFileSync('public/chunks/manifest.json')), keys: new Set(),
-  ensureQuests: async () => wallet,
   clockH: 2, heightAt: () => 70, interact: { register: p => providers.push(p) },
   coll: { addExtra: a => a.forEach(p => solids.add(p)), removeExtra: a => a.forEach(p => solids.delete(p)) },
 };
@@ -70,16 +69,16 @@ for (const [name, n] of [['seoulland', 1], ['gyeongjuWorld', 2]]) {
   const gate = active.gates[0], out = [];
   pos.set(gate.x, gate.y, gate.z); manager.update(.02, pos);
   providers[0].near(pos.x, pos.z, out);
+  const before = bills.length;
   assert.equal(out.length, 1);
   await Promise.all([out[0].run(), out[0].run()]);
+  assert.equal(bills.length, before + 1); assert.equal(bills[before], name === 'seoulland' ? -52000 : -54000);
   assert.ok(st.seat() && st.airView.inside);
-  assert.deepEqual(charges, name === 'seoulland' ? [-52000] : [-52000, -54000], 'one adult pass per park');
   move(); clear(); assert.ok(pos.equals(new THREE.Vector3()));
-  await out[0].run(); clear();
+  await out[0].run(); clear(); assert.equal(bills.length, before + 1);
   if (name === 'seoulland') assert.ok(!modules.has('regional/gyeongju.js'));
 }
 manager.dispose(); hooks.deregister();
-assert.deepEqual(charges, [-52000, -54000], 'a stale prompt never buys another pass');
 for (const m of ['magic-island.js', 'boat-way.js', 'rail-way.js', 'everland/index.js', 'everland/park.js']) {
   assert.ok(!modules.has(m), 'distant park import ' + m);
 }

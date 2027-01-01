@@ -32,15 +32,8 @@ assert.equal(P.packGear({ do: 'ski' }), 0); assert.equal(P.packGear(null), 0);
 assert.ok(P.BODY.length < 256); assert.ok(!P.unpack(P.packBody({ do: P.BODY.at(-1), turn: 31, side: 'L', need: P.NEEDS.at(-1) })).gear); assert.ok(P.STILL.has('ski'));
 { const a = { lean: 0, seat: 1 }; ease(a, { lean: 1, seat: 2 }, .05); assert.ok(a.lean > .2 && a.lean < .8); assert.equal(a.seat, 2); }
 
-// Ice fishing sends a seated pose. Its short rod is part of the festival mesh.
-for (const d of readdirSync('public/visit/east', { withFileTypes: true })) {
-  if (!d.isDirectory()) continue;
-  const source = readFileSync(`public/visit/east/${d.name}/index.js`, 'utf8');
-  for (const [, options] of source.matchAll(/startRide\(S, \{([\s\S]{0,120})/g)) {
-    if (d.name === 'icefish') assert.match(options, /doing: 'hands_lap'/);
-    else assert.match(options, /\bgear\b/, `${d.name}: ride without gear`);
-  }
-}
+// every ride of a sight says what the others see
+for (const d of readdirSync('public/visit/east', { withFileTypes: true })) if (d.isDirectory()) for (const m of readFileSync(`public/visit/east/${d.name}/index.js`, 'utf8').matchAll(/startRide\(S, \{([\s\S]{0,120})/g)) assert.ok(/gear|doing: 'rod'/.test(m[1]), `${d.name}: ride without gear`);
 
 for (let a = -84; a <= 84; a++) assert.ok(Math.abs(boomFrom(boomCode(a)) - a) <= 6.01, 'the boom to 6 degrees'); assert.equal(boomFrom(boomCode(0)), 0);
 { const v = P.unpack(P.packGear({ do: 'hands_lap', gear: { is: 'dinghy', lean: .4, down: boomCode(-48) } })); assert.ok(Math.abs(boomFrom(v.arg.down) + 48) < 1e-9); }
@@ -55,6 +48,16 @@ for (const g of GEAR.slice(1)) {
   const bones = e.gear.R.mesh.skeleton.boneMatrices;
   assert.ok(bones.every(Number.isFinite) && bones.some(Boolean), g.is);
   if (g.is === 'moonboat') assert.ok(Math.abs(Math.hypot(bones[12], bones[14]) - .25) < 1e-5 && Math.abs(bones[13] + .12) < 1e-5, 'the floor is at the feet of the passenger');
+  if (g.is === 'angler') {
+    assert.equal(typeof e.gearArg.poseRide, 'function');
+    for (const lean of [-.21, 0, .17]) {
+      e.gearArg.lean = lean; gear.step(e, .05, false); gear.draw(e);
+      const line = new THREE.Matrix4().fromArray(bones, 32), ring = new THREE.Vector3(0, .34, .5).applyMatrix4(new THREE.Matrix4().fromArray(bones, 16));
+      assert.ok(new THREE.Vector3().applyMatrix4(line).distanceTo(ring) < 1e-5, 'the line starts at the last ring of the rod');
+      const end = new THREE.Vector3(0, -1, 0).applyMatrix4(line);
+      assert.ok(Math.hypot(end.x - .9 * Math.sin(.4), end.y, end.z - .9 * Math.cos(.4)) < 1e-5, 'the line ends in the hole');
+    }
+  }
   if (['ski', 'snowboard', 'surfboard', 'fall', 'moonboat'].includes(g.is)) assert.equal(typeof e.gearArg.poseRide, 'function', g.is);
   if (g.is === 'surfboard') for (const [move] of g.poses) {
     e.act.do = move; e.gearArg = { lean: 0 }; gear.step(e, .05, false); gear.draw(e);
@@ -94,9 +97,10 @@ assert.ok(Math.abs(SKI.seatAt(four, 1).side - SKI.seatAt(four, 2).side) > .5); f
   await w.offers().find(p => p.quick).run();
   const act = w.G.st.seat.doing;
   assert.equal(typeof act.arg.poseRide, 'function');
-  assert.equal(P.packGear(act), 0, 'no second rod');
-  const remote = P.unpack(JSON.parse(JSON.stringify(P.pack(act))));
-  assert.deepEqual([remote.do, remote.sit], ['hands_lap', .18]);
+  const speed = P.packGear(act);
+  assert.ok(speed < 0);
+  const remote = P.unpack(JSON.parse(JSON.stringify(speed)));
+  assert.deepEqual([remote.gear, remote.do, remote.sit], ['angler', 'hands_lap', .18]);
   w.P.dispose();
 }
 console.log('ride gear ok, up to', most, 'triangles');
