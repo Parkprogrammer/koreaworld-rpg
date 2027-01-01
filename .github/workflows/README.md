@@ -32,6 +32,8 @@
 
 한 번에 두 묶음까지만 검사해 러너를 남겨 둡니다. 두 묶음은 서로 기다리지 않습니다. 앞 묶음이 도는 동안 세 개 이상이 준비되면 앞 묶음 위에 이어 붙여 바로 검사합니다. 앞 묶음이 실패하면 뒤 묶음의 결과는 버리고 다시 합치며, 누구 탓도 하지 않습니다. 먼저 탄 PR과 같은 줄을 고친 PR은 다음 열차를 기다립니다. 포크에서 온 PR은 라벨을 붙인 뒤 새 커밋이 올라오면 내립니다. `.github/`를 바꾸는 PR은 태우지 않습니다. `node scripts/merge-train.mjs list`는 기다리는 PR을, `node scripts/merge-train.mjs remove PR번호`는 내리기입니다. 검사 중에 내리면 1분 안에 그 검사를 멈추고 나머지끼리 다시 시작합니다. 쓰기 권한이 있는 작업은 `main`의 스크립트만 실행하고 PR 코드는 읽기 권한만 있는 검사에서 실행합니다.
 
+병합 뒤 코드가 예전 상태로 돌아갔다는 안내를 받으면 표시된 두 커밋 사이의 변경과 PR을 비교합니다. 오래된 메인을 첫 부모로 삼고 더 최신 메인을 이미 포함한 브랜치를 합치면 충돌 없이도 기능이 사라질 수 있습니다. `git diff --stat origin/main...HEAD`에서 의도하지 않은 삭제를 확인합니다. 빠진 동작과 검사만 복원하고 양쪽의 기능을 확인한 뒤 다시 합류합니다.
+
 ### main이 움직였을 때
 
 직접 병합하는 PR에만 해당합니다.
@@ -108,6 +110,8 @@ Join with `node scripts/merge-train.mjs add PR_NUMBER` (or the label `ready to m
 4. If something else was merged into `main` meanwhile, the group that passed stays together and repeats only the checks that see both sides, on the new `main`. If none do, it lands at once.
 
 At most two groups are checked at once to leave runners free. They do not wait for each other. When three or more PRs become ready while a group is checked, they are joined onto that group and checked at once. If the group ahead fails, the result behind it is thrown away, blamed on nobody, and those PRs are joined again. A PR that edits the same lines as an earlier one waits for the next train. A PR from a fork leaves when new commits arrive after the label. PRs that change `.github/` do not board. `node scripts/merge-train.mjs list` shows who is waiting and `node scripts/merge-train.mjs remove PR_NUMBER` leaves. If one leaves during a check, that check stops within a minute and the others start again. The job that can write runs scripts from `main` only. Code from PRs runs in the checks, which can only read.
+
+If the train reports that a merge restored old versions of files, compare the range it gives with your PR. Merging a topic that already contains newer main into an older first parent can lose features without a conflict. Check `git diff --stat origin/main...HEAD` for unexpected removals. Restore the missing behaviour and tests, exercise both features and join again.
 
 ### When main moves
 

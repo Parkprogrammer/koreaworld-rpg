@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { judge, lastGood } from '../scripts/live-check.mjs';
 import { stalledCheckout } from '../scripts/merge-train.mjs';
-import { admit, answered, assemble, blame, failedTests, left, missing, nextTrials, onward, publishing, rank, repeatTests, settled, shuttle, split, tooCostly, withdrawn, within, sayOnce, reserve, clashes } from '../scripts/merge-train.mjs';
+import { admit, answered, assemble, lostUpdates, blame, failedTests, left, missing, nextTrials, onward, publishing, rank, repeatTests, settled, shuttle, split, tooCostly, withdrawn, within, sayOnce, reserve, clashes } from '../scripts/merge-train.mjs';
 import { narrow, plan, splitChecks } from '../scripts/ci-tests.mjs';
 
 const home = { full_name: 'a/b' };
@@ -324,6 +324,22 @@ try {
   assert.equal(git('rev-parse', t.tip + '~2'), base, 'main only moves forward');
   assert.deepEqual([within(p1.head.sha, t.tip), within(p3.head.sha, t.tip)], [true, false], 'a landed PR does not ride again');
   assert.match(git('log', '-1', '--format=%s', t.tip), /^Merge pull request #2 from o\/b2$/);
+  { // A feature integrated newer main, then someone merged that result
+    // onto an older main and used the old tree. Git sees no conflict.
+    const wrong = git('commit-tree', p1.head.sha + '^{tree}', '-p', old, '-p', t.tip, '-m', 'stale');
+    const child = (parent, tree) => git('commit-tree', tree + '^{tree}', '-p', parent, '-m', 'follow-up');
+    const loss = { merge: wrong, old, shared: base, count: 1 };
+    assert.deepEqual(lostUpdates(base, wrong), loss);
+    assert.deepEqual(lostUpdates(base, child(wrong, p2.head.sha)), loss, 'one further commit still lost c');
+    assert.equal(lostUpdates(base, child(wrong, t.tip)), undefined, 'the author restored c');
+    assert.equal(lostUpdates(base, p1.head.sha), undefined, 'a branch behind main');
+    assert.equal(lostUpdates(base, t.tip), undefined, 'a normal merge');
+    const good = git('commit-tree', t.tip + '^{tree}', '-p', old, '-p', t.tip, '-m', 'correct');
+    assert.equal(lostUpdates(base, child(good, p1.head.sha)), undefined, 'a separate revert');
+    const intentional = child(t.tip, p1.head.sha);
+    const explicit = git('commit-tree', p1.head.sha + '^{tree}', '-p', old, '-p', intentional, '-m', 'keep topic');
+    assert.equal(lostUpdates(base, explicit), undefined, 'the topic itself changed c');
+  }
   // A PR that git cannot join in the partial clone (two merge bases) stays behind alone. Any other failure still stops the train.
   // A shell script named git on PATH does not intercept git.exe on Windows.
   // Fail only the specified merge-tree call. All other git commands run normally.
