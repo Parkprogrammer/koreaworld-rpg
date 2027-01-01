@@ -10,6 +10,26 @@ const catalog = JSON.parse(readFileSync(new URL('../public/data/life-ui.json', i
 const ITEMS = Object.fromEntries(catalog.items.map(row => [row[0], row]));
 const { build, fabrics } = homeGeometry(THREE, ITEMS, () => new THREE.MeshBasicMaterial());
 
+// A street prompt can still be cached between opening the home and its first indoor scan.
+{
+  let room = {}, uses = 0;
+  const interact = { current: null, use() { uses++; return true; } };
+  const input = homeControls({ interact }, () => room);
+  assert(!input.useHere());
+  interact.current = { kind: 'taxi' };
+  assert(!input.useHere());
+  interact.current = { kind: 'home' }; // outside my home or a friend's
+  assert(!input.useHere());
+  interact.current = { kind: 'home', inRoom: true };
+  interact.open = true;
+  assert(!input.useHere());
+  interact.open = false;
+  assert(input.useHere());
+  room = null;
+  assert(!input.useHere());
+  assert.equal(uses, 1);
+}
+
 // Movement pressed before picking a nap is not a new request to get up.
 // Releasing, walking again, or cancelling the activity must still work immediately.
 for (const stick of [false, true]) {

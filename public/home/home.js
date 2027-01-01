@@ -952,6 +952,11 @@ export function homeControls(G, current) {
       return move && !a.lock && !a.waitRelease;
     },
     valid(c, a = null) { return current() === c && c.act === a; },
+    useHere() {
+      const ci = G.interact;
+      const target = ci?.current;
+      return !!current() && target?.kind === 'home' && !!target.inRoom && !ci.open && ci.use();
+    },
   };
 }
 
@@ -1215,7 +1220,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   });
   // 집 안 전용 화면(public/interact/indoor-ui.js 공용): 바깥 전용 버튼과 키를 숨기고 막고, 아래 줄에 밖으로 나가기
   const IU = await import(U('interact/indoor-ui.js'));
-  const ind = IU.indoorUi({ D, cls: 'hm-in', id: 'hm-ui', active: () => !!cur, isBusy: () => !!menuActs, toast: m => G.toast?.(m), noOut: T.ui.noOut });
+  const ind = IU.indoorUi({ D, cls: 'hm-in', id: 'hm-ui', active: () => !!cur, isBusy: () => !!menuActs, useHere: input.useHere, toast: m => G.toast?.(m), noOut: T.ui.noOut });
   const lightState = () => ind.el.querySelector('[data-u="1"]')?.setAttribute('aria-pressed', String(cur.lightsOn));
   function drawUi() {
     ind.draw(cur?.visit ? fill(tr('{n}님 집'), { n: cur.visit.name }) : cur ? fill(T.ui.here, { f: cur.pl.fl }) : '', [['x', T.ui.out, () => exit()], ['', T.ui.lights, () => cur && (setLights(!cur.lightsOn), envMap())], ['', T.ui.dress, () => G.avatar?.toggleWardrobe?.(true)], ['', T.ui.phone, () => { for (const t of ['keydown', 'keyup']) D.body.dispatchEvent(new KeyboardEvent(t, { code: 'KeyI', key: 'i', bubbles: true })); }]]);
@@ -1951,11 +1956,11 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   function near(out) {
     const c = cur; if (!c || menuActs) return;
     const a = c.act;
-    if (a) { out.push({ kind: 'home', d: 0, r: 1, icon: '⏹️', label: stopLabel(a.label), run: () => input.valid(c, a) && endAct(false) }); return; }
+    if (a) { out.push({ kind: 'home', inRoom: true, d: 0, r: 1, icon: '⏹️', label: stopLabel(a.label), run: () => input.valid(c, a) && endAct(false) }); return; }
     let best = null, bd = 9;
     for (const sp of c.built.spots) { if (sp.seat && (c.fam || []).some(f => f.seat === sp || f.goal?.sp === sp)) continue; /* 가족이 앉은 자리 */ const d = hypot(c.lx - sp.x, c.lz - sp.z); if (d < sp.r && d < bd) { bd = d; best = sp; } }
     for (const f of c.fam || []) { const d = hypot(c.lx - f.x, c.lz - f.z); if (d < 0.95 && d < bd) { bd = d; best = { id: 'fam', fam: f, r: 0.95 }; } }
-    if (best?.fam) { const f = best.fam; out.push({ kind: 'home', d: bd, r: 0.95, icon: '👪', label: fill(tr(T.famTalk), { l: `${tr(f.m.l)} ${tr(f.m.name || '')}`.trim() }), run: () => input.valid(c) && talkFamily(f) }); return; }
+    if (best?.fam) { const f = best.fam; out.push({ kind: 'home', inRoom: true, d: bd, r: 0.95, icon: '👪', label: fill(tr(T.famTalk), { l: `${tr(f.m.l)} ${tr(f.m.name || '')}`.trim() }), run: () => input.valid(c) && talkFamily(f) }); return; }
     if (c.cat) { const d = hypot(c.lx - c.cat.x, c.lz - c.cat.z); if (d < 0.8 && d < bd) { bd = d; best = { id: 'cat', x: c.cat.x, z: c.cat.z, r: 0.8, icon: '🐈', acts: ['pet'] }; } }
     if (!best) return;
     const sp = best, acts = sp.acts.filter(k => k !== 'eatHome' || c.meal || !sp.acts.includes('sit'));
@@ -1964,7 +1969,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       acts.push('trash');
     }
     const label = acts.length === 1 ? T.acts[acts[0]][1] : fill(T.many, { s: tr(T.spot[sp.id.replace(/\d+$/, '')] || ''), n: acts.length });
-    out.push({ kind: 'home', d: bd, r: sp.r, icon: acts.length === 1 ? T.acts[acts[0]][0] : sp.icon, label, run: () => input.valid(c) && (acts.length === 1 ? doAct(acts[0], sp) : openMenu({ ...sp, acts })) });
+    out.push({ kind: 'home', inRoom: true, d: bd, r: sp.r, icon: acts.length === 1 ? T.acts[acts[0]][0] : sp.icon, label, run: () => input.valid(c) && (acts.length === 1 ? doAct(acts[0], sp) : openMenu({ ...sp, acts })) });
   }
   function exit(silent, keepPos) {
     const c = cur; if (!c) return; stopAuto(); if (c.act) { const a = c.act; c.act = null; if (a.fx === 'sleep') { fade.classList.remove('on'); fade.textContent = ''; } }
