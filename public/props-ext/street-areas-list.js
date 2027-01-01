@@ -35,6 +35,10 @@ export const STREETS = {
   songridan: [10700,11750,6250,7150],
   bangi: [11195,12050,5450,6250],
   jamsil: [10200,11195,5450,6250],
+  songpa: [11000,12050,7150,7850],
+  songpanaru: [11750,12450,6250,7150],
+  bangistn: [12450,13350,6250,6950],
+  bangieast: [12050,13350,5550,6250],
   saenae: [8850,9800,5850,6800],
   banpo: [1350,2350,6700,7950],
   sillim: [-4800,-3900,8600,9600],
@@ -386,4 +390,4 @@ export const STREETS = {
   busanhaebeach: [192780,193400,266750,268000],
 };
 // Those with the colours of their signs
-export const BOARDS = ["neungdong","jayang","jayangeast","myongji","namgajwa","moraenae","eonju","hakdong","sangwangsimni","bomun","seokchon","citizensforest","miayeok","hwagye","suyusouth","sailgu","banghwa","naebang","namseong","gusan","yeokchon","eonjuyeok","eonjusouth","eonjunorth","seonjeongneung","samseongjungang"];
+export const BOARDS = ["songpa","songpanaru","bangistn","bangieast","neungdong","jayang","jayangeast","myongji","namgajwa","moraenae","eonju","hakdong","sangwangsimni","bomun","seokchon","citizensforest","miayeok","hwagye","suyusouth","sailgu","banghwa","naebang","namseong","gusan","yeokchon","eonjuyeok","eonjusouth","eonjunorth","seonjeongneung","samseongjungang"];
