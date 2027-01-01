@@ -87,19 +87,21 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     return ok;
   }
   function addWon(w, options) {
-    // A round trip through another body can leave the same id but a new
-    // balance. Check on a debit, never in the render or simulation loop.
-    if (w < 0) {
-      // Another citizen may have exactly the same balance.
-      if (!walletHolder()) return false;
+    // A different tab can spend money or change bodies during a ride.
+    // Check only at debit or refund, never during a frame.
+    const refund = options?.refundTo;
+    if (w < 0 || refund) {
+      const holder = walletHolder();
+      if (!holder || refund && holder !== refund) return false;
       const latest = ldJ(SKEY);
-      if (Number.isFinite(latest?.won) && latest.won !== savedWon) restore(latest);
+      if (refund && !Number.isFinite(latest?.won)) return false;
+      if (Number.isFinite(latest?.won) && (refund || latest.won !== savedWon)) restore(latest);
     }
     const old = state.won, next = old + w;
     if (!(next >= 0)) return false;
     if (options?.requireSave) {
-      // The clinic updates its own receipt and needs a definite answer.
-      // A late HUD error cannot reverse a debit that has reached storage.
+      // Issue a receipt only once the charge is stored. A late HUD error
+      // cannot reverse a payment or a refund that has reached storage.
       if (save({ ...state, won: next }) === false) return false;
       state.won = next;
       try { upHud(true); } catch (e) { console.warn('[quests] wallet HUD', e); }

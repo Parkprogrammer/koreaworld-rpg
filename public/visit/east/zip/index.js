@@ -9,6 +9,7 @@ import { createSite } from '../site.js';
 import { startRide } from '../ride.js';
 import { sound } from '../sound.js';
 import { samePlayer, visitor } from '../../../lib/visitor.js';
+import { walletHolder } from '../../../god/body-selection.js';
 
 const BOARD = 0, BOARD2 = 1, TOWER = 2, DECK = 3, PULLEY = 4, SEGS = 5, NS = 20, COUNT = SEGS + NS;
 const { sin, cos, PI, hypot, atan2, min, round } = Math, P = R.LINE;
@@ -140,14 +141,17 @@ export async function create(K) {
   }
   // Once the ride has failed the fare belongs to the payer, even if
   // they leave the tower. A different body must never receive it.
-  async function refund() {
+  async function refund(holder) {
     const payer = samePlayer(K), g = G();
     try {
       const wallet = g.made?.('quests') ? g.quests : await g.ensureQuests?.();
-      if (payer()) wallet?.addWon?.(R.PRICE);
+      if (!payer()) return;
+      if (!holder || !wallet?.addWon || wallet.addWon(R.PRICE, { refundTo: holder, requireSave: true }) === false)
+        console.warn('[visit] zip refund could not be saved for the original holder');
     } catch (e) { console.warn('[visit] zip refund', e); }
   }
   function launch(current) {
+    const holder = walletHolder();
     const st = G().st, startY = st.pos.y, r = R.createRide(() => line); let off = false;
     const h = startRide(S, {
       sit: .4, doing: 'parachute', gear: { is: 'pulley' }, free: Infinity,
@@ -170,7 +174,7 @@ export async function create(K) {
         // New terrain or a blocked landing must not strand a passenger or award a completed ride.
         if (!line || r.done && !landing) {
           const { x, z } = spot.top, y = S.ground(x, z);
-          refund();
+          refund(holder);
           S.P.set(x, Number.isFinite(y) ? y : startY, z); about();
           return;
         }

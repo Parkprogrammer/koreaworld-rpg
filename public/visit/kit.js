@@ -71,7 +71,7 @@ export function makeKit({ THREE, scene, place }) {
         // A boarding check can park a rental. Only run it for a payable fare.
         if (valid && !valid()) return false;
         // Do not yield to a save or citizen switch between debit and delivery.
-        if (q.addWon(-won) !== false) { issue?.(); return true; }
+        if (q.addWon(-won, { requireSave: won > 0 }) !== false) { issue?.(); return true; }
       }
       decline?.(null);
       return false;

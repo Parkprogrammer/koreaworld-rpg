@@ -12,7 +12,7 @@ const q = Array.from({ length: 28 }, (_, i) => 'quest-' + i);
 q[17] = 'photo';
 q[21] = 'photos';
 q[22] = 'jobs';
-let hud;
+let hud, full = false;
 function element() {
   const nodes = new Map();
   return {
@@ -49,7 +49,7 @@ globalThis.__koopLib = {
     return el;
   },
   ldJ: key => JSON.parse(saves.get(key) ?? 'null'),
-  svJ: (key, value) => saves.set(key, JSON.stringify(value)),
+  svJ: (key, value) => full ? false : saves.set(key, JSON.stringify(value)),
 };
 
 const { loadQuestMeta, createQuestManager, setPhotoSpots } = await import('../public/quests/quests.js');
@@ -182,5 +182,25 @@ for (const options of [undefined, { requireSave: true }]) {
 switchTo('c');
 assert.equal(manager.addWon(-30000, { requireSave: true }), true);
 assert.equal(JSON.parse(ls.getItem(key)).won, 670000, 'rejoin before paying');
+// This tab pays at the zipline. Another tab spends money while the
+// cable is loaded. A failed landing owes exactly one fare to the payer.
+const fare = 35000, refund = { refundTo: 'c', requireSave: true };
+assert.equal(manager.addWon(-fare, { requireSave: true }), true);
+const away = { ...JSON.parse(ls.getItem(key)), won: 625000, xp: 911 };
+ls.setItem(key, JSON.stringify(away));
+assert.equal(manager.addWon(fare, refund), true);
+assert.deepEqual([state.won, state.xp], [660000, 911]);
+assert.deepEqual(JSON.parse(ls.getItem(key)), { ...away, won: 660000 });
+full = true;
+assert.equal(manager.addWon(-fare, { requireSave: true }), false);
+assert.equal(manager.addWon(fare, refund), false);
+full = false;
+assert.equal(state.won, 660000);
+swap(ls, 'b');
+const someoneElse = ls.getItem(key);
+assert.equal(manager.addWon(fare, refund), false);
+switchTo('b');
+assert.equal(manager.addWon(fare, refund), false, 'a late credit does not belong to the new holder');
+assert.equal(ls.getItem(key), someoneElse);
 manager.dispose();
 console.log('Orchard photo trip: range, teleport, beacon, reload, replay and seasonal XP passed');
