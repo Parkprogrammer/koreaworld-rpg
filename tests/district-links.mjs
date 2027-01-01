@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { districtRows } from '../public/journey/district-tour-data.js';
 import { walkRows } from '../public/journey/district-walk-data.js';
 import { linkedRows } from '../public/journey/district-links.js';
-import { circuitIndex, districtQuery, projectCircuit, resolveDistrict } from '../public/journey/district-tour-core.js';
+import { circuitIndex, districtQuery, filterCircuits, projectCircuit, resolveDistrict } from '../public/journey/district-tour-core.js';
 import { createTourCore, REACH_M } from '../public/journey/tour-core.js';
 
 const rows = districtRows();
@@ -140,6 +140,20 @@ for (const [,,row] of shared) {
   assert.ok(stamps[key]);
 }
 assert.equal(runs.saved.paused,undefined);
+
+// Province filters work from both ends before a player opens a card.
+{
+  const all = index(Object.fromEntries([...seen].map(city => ['district:walk:' + city, 1])));
+  for (const province of Object.keys(provinces)) {
+    const group = filterCircuits(all, { province, query: '' });
+    const expected = rows.filter(([id]) => id.startsWith(province + ' ')).length +
+      links.filter(([a,b]) => [a,b].some(id => id.startsWith(province + ' '))).length;
+    assert.equal(group.length, expected);
+  }
+  const result = filterCircuits(all, { province: '충북', query: '강원도영월' });
+  assert.ok(result.some(item => item.city.id.includes('제천시')));
+  assert.deepEqual(filterCircuits(all, { status: 'done', query: '' }), []);
+}
 
 // Loading a single route must not read landmarks of any locked district.
 const [from, to, firstRow] = links[0];

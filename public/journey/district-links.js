@@ -189,16 +189,37 @@ function lookup(rows, name) {
   }
 }
 
+// Cards hold just the two original district cards and this itinerary
+// until the user searches for stops or opens a route.
+export function visitLinks(done, visit) {
+  for (const link of links) {
+    if (Object.hasOwn(done, 'district:walk:' + link[0]) ||
+        Object.hasOwn(done, 'district:walk:' + link[1])) visit(link);
+  }
+}
+
+export function checkedStart(home, away, link) {
+  // A stale catalogue must never expose a half-resolved circuit.
+  if (!lookup(home, link[6]) || !lookup(away, link[3]) ||
+      !lookup(away, link[4]) || !lookup(away, link[5])) return null;
+  return lookup(home, link[2]);
+}
+
+export function itinerary(link, home, away) {
+  return [link[0] + ' ↔ ' + link[1], lookup(home, link[2]), lookup(away, link[3]),
+    lookup(away, link[4]), lookup(away, link[5]), lookup(home, link[6])];
+}
+
 // Filter before looking up landmarks. Restoring one active trip must
 // not assemble the other routes or keep the directory in memory.
 export function linkedRows(rows, include) {
   const result = [];
-  for (const [a, b, start, first, second, third, finish] of links) {
+  for (const link of links) {
+    const [a, b] = link;
     if (include && !include(a, b)) continue;
     const home = district(rows, a), away = district(rows, b);
     if (!home || !away) continue;
-    const row = [a + ' ↔ ' + b, lookup(home, start), lookup(away, first),
-      lookup(away, second), lookup(away, third), lookup(home, finish)];
+    const row = itinerary(link, home, away);
     if (row.every(Boolean)) result.push([a, b, row, home, away]);
   }
   return result;
