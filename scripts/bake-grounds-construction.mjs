@@ -122,7 +122,7 @@ function* edges(site, { room, around, twins, others, lines, ok }) {
   for (const P of runs) twins.add(P);
   const low = kind === 'road' || (kind === 'earth' && size > 20000);
   const gate = low ? null : gateOf(runs, lines, ring, entry);
-  const look = Math.floor(hash(seed, 4, 65) * 16);
+  const look = site.look ?? Math.floor(hash(seed, 4, 65) * 16);
   const links = city ? linksOf(runs, ring, { around, why: others.why }) : [];
   for (const points of piecesRound([...runs, ...links], gate)) {
     for (let i = 1; i < points.length; i++) {
