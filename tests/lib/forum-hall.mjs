@@ -9,7 +9,7 @@ const ctx = new Proxy({}, { get: (o, k) => o[k] ?? noop });
 globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
 const world = JSON.parse(readFileSync('public/data/world-static.json'));
 
-export async function inspect(id, create, venue, build, counts, seats, dimensions, draws = 1) {
+export async function inspect(id, create, venue, build, counts, seats, dimensions) {
   const site = SITES.find((s) => s.id === id);
   const hero = world.heroLandmarks.find((m) => m.id === venue.id);
   assert.equal(site.lat, hero.lat);
@@ -35,7 +35,7 @@ export async function inspect(id, create, venue, build, counts, seats, dimension
   };
   const visit = create(K);
   visit.tick();
-  assert.equal(group.children.length, draws);
+  assert.equal(group.children.length, 1, 'one exterior batch per site');
   const triangles = group.children.reduce((n, m) => n + m.geometry.index.count / 3, 0);
   const [, , lon, lat, yaw] = world.jumpSpots.find(([name]) => name === venue.name + ' 정문');
   assert.ok(
