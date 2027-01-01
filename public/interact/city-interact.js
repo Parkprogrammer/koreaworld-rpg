@@ -2076,8 +2076,8 @@ export async function createCityInteract(g) {
     if (!cur) return !!inside || !!st.home?.active || !!globalThis.__game?.visit?.reservesKey;
     if (cur.kind === 'till') { till?.press(); return true; } // the prompt stays: a press only hurries or answers
     const c = cur; cur = null; prompt.style.display = 'none'; lastPh = null;
-    if (visitOffer(c)) holdOffer();
     if (c.kind === 'taxi' && !canHail(st.pos)) return true;
+    if (visitOffer(c)) holdOffer();
     if (!inside && !c.run && byHand(c)) return true;
     (c.run || act[c.kind])?.(c);
     return true;

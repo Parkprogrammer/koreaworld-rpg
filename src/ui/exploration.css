@@ -755,10 +755,10 @@ html body.explore.mb-land #god-vg.folded .vg-copy > span { -webkit-line-clamp: 1
 /* Home dock. Preserve dragging, folding, reset and furniture submenus. */
 body.hm-in #hm-ui {
   color: var(--ink); border: 1px solid var(--line-hi); background: rgba(10,13,20,.9);
-  box-shadow: 0 6px 22px #0004; padding: 5px; border-radius: 15px; gap: 4px;
+  box-shadow: 0 6px 22px #0004; padding: 5px; border-radius: 15px; gap: 6px;
 }
 body.hm-in #hm-ui button {
-  font: 650 13px/1.35 "Pretendard Variable",system-ui,sans-serif;
+  font: 650 14px/1.35 "Pretendard Variable",system-ui,sans-serif;
   border-radius: 9px; background: transparent; color: var(--ink-2);
 }
 body.hm-in #hm-ui button:hover, body.hm-in #hm-ui button:active { color: white; background: #ffffff19; }
@@ -771,7 +771,7 @@ body.hm-in #hm-ui:not(.compact,.mini,.choosing) button[data-u] {
   display: flex; align-items: center; gap: 6px; padding: 6px 9px;
 }
 body.hm-in #hm-ui:not(.compact) button[data-u] span { display: none; }
-body.hm-in #hm-ui:not(.compact) button[data-u] :is(svg,small) { display: block; font-size: 13px; }
+body.hm-in #hm-ui:not(.compact) button[data-u] :is(svg,small) { display: block; font-size: inherit; }
 body.hm-in #hm-ui button[data-tool] { color: #aebdd0; }
 body.hm-in #hm-ui #hm-menu button { background: #ffffff0d; }
 body.hm-in #hm-ui #hm-menu button:hover { background: #ffffff1f; }

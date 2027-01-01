@@ -1209,25 +1209,25 @@ export async function createHome(G) {
   const fade = D.createElement('div'); fade.id = 'hm-fade'; D.body.appendChild(fade);
   const css = D.createElement('style'); css.textContent = `#hm-fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s;z-index:60;display:flex;align-items:center;justify-content:center;color:#fff;font:600 28px system-ui}#hm-fade.on{opacity:1}
 /* 작은 화면은 스틱 옆에 맞춘다. 가구 선택은 같은 조작판 안에서 한 장씩. */
-body.hm-in #hm-ui.compact:not(.mini){grid-template-columns:50px 50px 44px;padding:4px}
+body.hm-in #hm-ui.compact:not(.mini){grid-template-columns:56px 48px 44px;padding:4px}
 #hm-ui button[data-u] :is(svg,small),#hm-ui.compact button[data-u] span{display:none}
 #hm-ui.compact button[data-u]{min-height:44px;min-width:0;padding:2px 0}
 #hm-ui.compact button[data-u] svg{display:block;margin:0 auto 2px}
-#hm-ui.compact button[data-u] small{display:block;font-size:11px;line-height:1.25}
+#hm-ui.compact button[data-u] small{display:block;font-size:inherit;font-weight:600;letter-spacing:-.3px;line-height:1.25}
 #hm-ui.compact button[data-tool]{width:44px;height:44px}
 #hm-ui button[aria-pressed=true]{background:#ffdf9c;color:#392405}
 #hm-ui button:active,#hm-up:active{filter:brightness(1.4)}
 #hm-ui button:focus-visible,#hm-up:focus-visible{outline:2px solid #ffdf9c}
 body.hm-in #hm-ui.choosing{display:flex;padding:5px;border-radius:14px;background:#111827ef}
 body.hm-in #hm-ui.choosing>button,body.hm-in #hm-ui.choosing>b{display:none}
-body.hm-in #hm-ui.compact.choosing{display:grid;grid-template-columns:152px;padding:4px}
-#hm-menu{display:none;gap:4px}#hm-menu.on{display:flex;flex-wrap:wrap}
+body.hm-in #hm-ui.compact.choosing{display:grid;grid-template-columns:160px;padding:4px}
+#hm-menu{display:none;gap:6px}#hm-menu.on{display:flex;flex-wrap:wrap}
 #hm-menu button{flex:1;min-width:82px;padding:7px 6px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
-#hm-menu button span{display:block;font-size:19px}#hm-menu button small{display:block;opacity:.7}
+#hm-menu button span{display:block;font-size:19px}#hm-menu button small{display:block;font-size:inherit;opacity:.85}
 #hm-ui #hm-menu button span.hm-price{font:inherit;color:#ffdc8e;display:block}
 #hm-menu [data-cancel]{background:#ffffff0c;color:#cbd5e1}
 #hm-ui.compact #hm-menu.on{display:grid;grid-template-columns:1fr 1fr}
-#hm-ui.compact #hm-menu button{min-width:0;min-height:44px;padding:4px 2px;font-size:12px;line-height:1.2}
+#hm-ui.compact #hm-menu button{min-width:0;min-height:44px;padding:4px 2px;line-height:1.2}
 #hm-ui.compact #hm-menu button span{font-size:16px}
 #hm-ui.compact #hm-menu [data-cancel]:nth-child(odd){grid-column:1/-1}
 body.mb-touch #hm-menu small{display:none}

@@ -238,6 +238,17 @@ export async function checkHome(page, touch, sample) {
   await exit.waitFor({ timeout: 30000 });
   await page.locator('#mini').waitFor({ timeout: 10000 });
   await sample('home');
+  // A button can fit while a single letter of "Clothes" wraps underneath.
+  const split = await page.locator('#hm-ui button[data-u] small').evaluateAll(labels => {
+    const range = document.createRange();
+    return labels.filter(label => {
+      if (/\s/.test(label.textContent.trim())) return false;
+      range.selectNodeContents(label);
+      const lines = range.getClientRects();
+      return lines.length > 1 && lines[lines.length - 1].top >= lines[0].bottom - 1;
+    }).map(label => label.textContent);
+  });
+  assert.deepEqual(split, [], 'home control splits a single word across lines');
   // Indoors the radar opens an enlarged local map, never the travel map that teleports.
   if (touch) await page.locator('#mini').tap({ timeout: 45000 });
   else await page.locator('#mini').click({ timeout: 45000 });
