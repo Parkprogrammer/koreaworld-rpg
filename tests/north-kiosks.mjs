@@ -163,6 +163,8 @@ import { createScenery as gardenWalls, plots as gardens, lanes, rows } from '../
 import { createScenery as fanSquare } from '../public/app-ext/north-hyesan-fans-square.js';
 import { angle as fanAngle } from '../public/app-ext/north-hyesan-fans-fold.js';
 import { createScenery as stationCarts } from '../public/app-ext/north-hyesan-handcarts.js';
+import { practicePark } from '../public/app-ext/north-world.js';
+import { createScenery as practiceScene } from '../public/app-ext/north-onsong-park.js';
 import { createScenery as majonBeach } from '../public/app-ext/north-majon-beach.js';
 import { createScenery as farmPort } from '../public/app-ext/north-sinpho.js';
 import { createScenery as boatPier } from '../public/app-ext/north-bipa-pier.js';
@@ -364,6 +366,7 @@ try{
   points.push([294032,-514039],[293998,-514072]);
   for(const p of wellCourts)points.push([p.x,p.z]);
   points.push([taehongdan.x,taehongdan.z]);
+  points.push([practicePark.x,practicePark.z],[practicePark.x+7,practicePark.z-41]);
   points.push([majon.x,majon.z]);
   points.push([phungo.x,phungo.z],[phungo.x-153,phungo.z+145]);
   points.push([sinanju.x,sinanju.z]);
@@ -1774,6 +1777,67 @@ try{
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
     console.log('[PASS] Rajin landing and skiff,',tris,'triangles,',bytes,'bytes');
+  }
+  // Follow the model street into the practice circle. The kart
+  // must wait without adding a new copy of the solid each frame.
+  {
+    const {x,y,z,angle}=practicePark,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    const pt=(u,v)=>({x:x+c*u-s*v,z:z+s*u+c*v});
+    const bump=(u,v)=>{
+      const p=pt(u,v);
+      return !!collider.push(p,.295,surfaceAt(p.x,p.z)+.47);
+    };
+    const config={T,scene,sites:[practicePark],collider,terrain:world.north.terrain};
+    const early=practiceScene(config);
+    early.dispose();await early.ready;
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    const view=practiceScene(config);
+    await view.ready;
+    collider.warm(2714,x,z);
+    const count=collider.extra.length;
+    assert.equal(count,base+23);
+    assert.ok(Math.abs(surfaceAt(x,z)-y)<.07);
+    assert.equal(scene.children.length,2);
+    const [road,kart]=scene.children;
+    assert.equal(road.name,'KP practice streets');
+    assert.equal(kart.name,'KP practice kart');
+    const img=road.material.map.image;
+    let bytes=img.width*img.height*4*7/3,tri=0;
+    for(const {geometry:g} of [road,kart]){
+      tri+=g.index.count/3;
+      for(const a of [g.index,...Object.values(g.attributes)]){
+        assert.ok(a.array.every(Number.isFinite));
+        bytes+=2*a.array.byteLength;
+      }
+    }
+    assert.ok(bytes<1950000&&tri<13000);
+    for(const u of [.71,2.69,4.67])for(let v=-42;v<-6;v+=.24)assert.ok(!bump(u,v));
+    for(const side of [-1,1])assert.ok(bump(2.69+side*3.91,-37.36));
+    for(let a=0;a<6.28;a+=.055)assert.ok(!bump(2.69+3.6*Math.cos(a),-2.53+3.6*Math.sin(a)));
+    assert.ok(bump(2.69,-2.53)&&bump(17.67,2.13)&&bump(22.21,2.13));
+    const far=pt(0,-9);
+    view.frame(0,far,11);
+    assert.ok(kart.visible);
+    const p=kart.position.clone();
+    view.frame(108,far,11);
+    assert.ok(p.distanceTo(kart.position)>.004);
+    p.copy(kart.position);
+    const near={x:p.x+.92,z:p.z+.37};
+    for(let j=0;j<12;j++)view.frame(206+j*93,near,11);
+    assert.equal(count+1,collider.extra.length);
+    assert.ok(p.equals(kart.position));
+    view.frame(1423,far,11);
+    assert.equal(count,collider.extra.length);
+    view.frame(1500,far,20);
+    assert.ok(!kart.visible);
+    view.frame(1575,near,11);
+    assert.equal(count+1,collider.extra.length);
+    view.dispose();view.dispose();
+    assert.equal(collider.extra.length,base);
+    assert.equal(scene.children.length,0);
+    assert.ok(!bump(2.69,-2.53));
+    console.log('[PASS] Onsong traffic park, footpaths and yielding',tri,Math.ceil(bytes));
   }
   // Majon. Walk in from the sand, cross the mapped lane and step
   // onto the entrance apron. Approach the lower terrace under its rim.
