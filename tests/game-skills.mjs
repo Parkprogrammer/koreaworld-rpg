@@ -13,6 +13,17 @@ assert.equal(firstRail.text, readFileSync(new URL('../' + firstRail.file, import
 assert.ok(findExamples('WEBGL').some(hit => hit.file.includes('koop-webgl-performance')));
 assert.ok(findExamples('sTuTtEr').some(hit => hit.file.includes('koop-webgl-performance')));
 assert.ok(findExamples('모바일').some(hit => hit.text.includes('node tests/activity-phone.mjs')));
+// A new agent may have a whole report, including particles, before any file paths.
+const play = findExamples('액티비티 할때 재미가 안오른다'.normalize('NFD'));
+assert.ok(play[0]?.file.includes('koop-playtest') && play[0].text.includes('visit-namsangol.mjs'));
+const cave = findExamples('난간이나 환선굴 등 물체 위에 못올라가더라');
+assert.ok(cave[0]?.file.includes('koop-collision') && cave[0].text.includes('caves-build.mjs'));
+assert.equal(cave[0].text, readFileSync(new URL('../' + cave[0].file, import.meta.url), 'utf8').split(/\r?\n/)[cave[0].line - 1].trim());
+assert.ok(findExamples('I cannot jump onto the cave rails')[0]?.file.includes('koop-collision'));
+assert.equal(firstRail.matched, undefined, 'an exact match takes precedence');
+assert.deepEqual(findExamples('난간 난간을'), [], 'repeated clues count once');
+assert.deepEqual(findExamples('can you help with this'), []);
+assert.deepEqual(findExamples('난간.* 환선굴'), []);
 assert.deepEqual(findExamples('  '), []);
 assert.deepEqual(findExamples('.*[never-match]'), []);
 for (const file of ['AGENTS.md', 'CLAUDE.md', 'docs/GAME-SKILLS.md', 'package.json', 'scripts/game-skills.mjs', '.claude/skills/koop-playtest/SKILL.md'])

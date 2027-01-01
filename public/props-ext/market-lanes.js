@@ -29,6 +29,9 @@ export const LOOKS = {
   ribs: { arch: 1, side: [.3, .32, .33], crown: CLEAR, steel: [.2, .21, .22] },
   film: { arch: 1, side: [.74, .75, .73], crown: [.8, .82, .82], steel: [.5, .51, .5] },
   mint: { arch: 1, side: [.60, .74, .62], crown: [.80, .84, .76], steel: [.10, .42, .27], slats: [GREY, GREY, GREY] },
+  // Sinchang market in Beon-dong and Changdong alley market, road view under the roof 2026-06 and 2025-06
+  flag: { side: [.66, .61, .5], wing: [.66, .61, .5], crown: CLEAR, steel: [.6, .58, .52] },
+  rose: { arch: 1, side: [.68, .71, .72], crown: CLEAR, steel: [.56, .36, .36] },
   amber: { arch: 1, side: [.80, .66, .36], crown: [.86, .40, .07], steel: [.3, .32, .32] },
 };
 export const LANES = [
@@ -65,6 +68,9 @@ export const LANES = [
   { id: 'yongmun-side', look: 'mint', w: 4.4, eave: 4.6, line: [[-1636.6, 3283.6], [-1623.6, 3277.4]] },
   { id: 'yongmun-open', sky: 1, whole: 1, w: 8.4, eave: 5, line: OPEN },
   { id: 'inheon', sky: 1, w: 7, eave: 5, was: [[-1092.3, 10104], [-1092.2, 10114.1], [-1091.9, 10122.7], [-1090.3, 10169.7], [-1088.2, 10258]], line: INHEON },
+  { id: 'sinchang', look: 'flag', w: 6, eave: 5.4, line: [[5127.0, -8193.4], [5147.3, -8178.8], [5167, -8164.6], [5188.2, -8149.3], [5208.4, -8133.9], [5229.1, -8118.1], [5271.4, -8085.7], [5302.3, -8062.6], [5318.3, -8050.6]] },
+  { id: 'changdong', look: 'rose', w: 6, eave: 5.2, line: [[5341.9, -8033.6], [5349.1, -8028.2], [5362.5, -8018.2], [5374.2, -8009.5], [5388, -7999.2], [5407.3, -7985.6], [5429.6, -7969.9], [5450.2, -7955.3]] },
+  { id: 'changdong-ns', look: 'rose', w: 6, eave: 5.2, line: [[5457.4, -7965.4], [5450.2, -7955.3], [5436.1, -7935.7], [5431.6, -7929.1]] },
 ];
 // Raised roofs over the crossings of those streets: [x, z, radius, 1 = blue sheets, top of the dome in metres where it is higher than the shared roof (wires below it are left out, street-poles.js)]. Seen on satellite pictures, heights estimated.
 export const CROSSINGS = [
@@ -73,6 +79,7 @@ export const CROSSINGS = [
   [5326.8, -387.5, 8, 1], [5443, -361.8, 6, 1], [5604.8, -371.2, 6, 1], [5563.5, -299, 8, 1],
   [1968.3, 30.5, 7], [1971.3, 78, 7], [1973.9, 122, 7], [1976.6, 168.5, 7],
   [-6243.4, 5156.7, 7],
+  [5188.2, -8149.3, 6.5], [5229.1, -8118.1, 6.5], [5271.4, -8085.7, 6.5], [5407.3, -7985.6, 6.5],
 ];
 // The two covered alleys of Gwangjang market. Their roof and stalls belong to the street model (gwangjang-street.glb), and no road is stored
 //   there, so scripts/bake-real-shops.mjs names every wall along them that opens as a shop. Lines: Overture, as ARCADES in src/districts.js. That the shops stand wall to wall is an estimate (추정).
