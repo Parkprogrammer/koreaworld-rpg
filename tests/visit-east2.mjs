@@ -276,6 +276,17 @@ for (const edge of ['closing', 'weather', 'day', 'opening', 'paid']) {
   for (let i = 0; i < Ice.PULL; ++i) {
     w.sit(.2);
     assert.ok(w.offers()[0].label.includes((Ice.PULL - i) + '번 남음'));
+    // A move can beat the next seat tick. The last pull must no longer count.
+    if (edge === 'paid' && i === Ice.PULL - 1) {
+      const last = w.offers()[0], x = w.pos.x;
+      w.pos.x += 800;
+      assert(w.P.ride.seated && !w.P.ride.active);
+      last.run();
+      assert.equal(w.K.kept.fish || 0, 0);
+      assert.equal(w.xp || 0, 0);
+      assert.equal(w.offers().length, 0);
+      w.pos.x = x;
+    }
     tap();
   }
   assert.equal(w.P.hole.state, 'done', edge);
@@ -311,6 +322,49 @@ async function tripTo(id, ...at) {
   assert.ok(w.first()?.quick, id + ' starts at the app pin');
   assert.equal(w.won, 1e6);
   return w;
+}
+// The game date can be ahead of Korea's clock. A return online must
+// not reset XP for either day. Leave the day between them unclaimed.
+{
+  const w = await open('icefish', 2027, 1, 10, 12), real = Date.now;
+  try {
+    Date.now = () => Date.UTC(2027, 0, 10, 3);
+    w.K.kept.day = { fish: '2027-01-10' };
+    for (const [date, first] of [[12,true], [10,false], [12,false], [11,true], [10,false]]) {
+      w.P.day = W.dateOf(W.dayNumber(2027, 1, date));
+      assert.equal(w.P.once('fish', 45), first, 'reward follows the visit on Jan ' + date);
+      w.K.kept = structuredClone(w.K.kept);
+    }
+    assert.equal(w.xp, 90);
+    assert.equal(w.K.kept.n.fish, 5);
+    assert.equal(w.K.kept.day.fish, '2027-01-11');
+  } finally { Date.now = real; w.P.dispose(); }
+}
+// The same body can load another save while a fare is pending. If the
+// debit has gone through, hand over the pass before another save can run.
+{
+  const { makeKit } = await import('../public/visit/kit.js');
+  const w = await tripTo('icefish', 2027, 1, 10, 12);
+  const payer = w.K.kept, other = {};
+  w.K.pay = makeKit(w.K).pay;
+  const q = { stats: () => ({ won: w.won }), addWon(n) {
+    w.won += n;
+    queueMicrotask(() => { w.K.kept = other; });
+    return true;
+  } };
+  w.G.ensureQuests = async () => { w.K.kept = other; return q; };
+  await w.first().run();
+  assert.equal(w.won, 1e6);
+  assert.deepEqual(other, {});
+  w.K.kept = payer;
+  w.G.ensureQuests = async () => q;
+  await w.first().run();
+  assert.equal(w.won, 1e6 - Ice.FEE);
+  assert.equal(payer.ticket, w.P.day.n);
+  assert.equal(payer.voucher, Ice.BACK);
+  assert.equal(w.K.kept, other);
+  assert.deepEqual(other, {});
+  w.P.dispose();
 }
 {
   const w = await tripTo('snowfest', 2027, 1, 30, 12), first = w.first(), pin = w.pos.clone();

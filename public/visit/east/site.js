@@ -7,6 +7,7 @@
 import { visitor } from '../../lib/visitor.js';
 import { shapes, puppet } from '../rig.js';
 import { createVisitDay } from '../visit-day.js';
+import { hasDay, rememberDay } from '../day-sale.js';
 import { openGround } from './crowd.js';
 
 export function createSite(K, site) {
@@ -89,8 +90,9 @@ export function createSite(K, site) {
     buy(counter, radius, won, available, issue, boarding = false) {
       const trip = S.quick() && G().st.activityTrip;
       return S.act(async live => {
-        const current = visitor(K), day = S.day.n;
-        const valid = () => live() && current() && K.onFoot() && S.day.n === day && counter &&
+        const current = visitor(K), day = S.day.n, receipt = K.kept;
+        const owns = () => live() && current() && receipt === K.kept && S.day.n === day;
+        const valid = () => owns() && K.onFoot() && counter &&
           (trip ? trip === G().st.activityTrip && S.quick() : Math.hypot(S.P.x - counter.x, S.P.z - counter.z) < radius) && available();
         if (!valid()) return;
         // Day passes can be used later. For immediate departures, a failed
@@ -99,10 +101,15 @@ export function createSite(K, site) {
         const ready = () => {
           if (!valid()) return false;
           if (boarding) blocked = !!S.ride || G().st.parkBike?.() === false;
-          return !blocked;
+          return !blocked && owns();
         };
-        if (await K.pay(won, ready, short => { gap = short; })) issue();
-        else if (!blocked && valid()) {
+        // Issue in the debit's own turn. A wallet returning only a boolean
+        // can finish later, so recheck the offer before handing it over.
+        let issued = false;
+        const handOver = () => { issued = true; issue(); };
+        if (await K.pay(won, ready, short => { gap = short; }, handOver)) {
+          if (!issued && valid()) handOver();
+        } else if (!blocked && valid()) {
           if (gap > 0) K.say('💸 {gap}원이 더 필요해요. 휴대폰 생활 폴더에서 일을 찾아보세요.', { gap: gap.toLocaleString('en-US') });
           else K.say(gap === null ? '결제가 안 됐어요. 잠시 후 다시 시도해 주세요.' : '💸 돈이 모자랍니다');
         }
@@ -113,10 +120,12 @@ export function createSite(K, site) {
     wait: s => new Promise(r => setTimeout(r, s * 1000)),
     /** once a day for each thing: true and the reward the first time */
     once(what, xp) {
-      const k = K.kept, d = K.kst().toISOString().slice(0, 10);
+      // Use the same date as the admission, including the local midnight
+      // rollover. Keep the date string in saves made by earlier clients.
+      const k = K.kept, d = new Date(S.day.n * 864e5).toISOString().slice(0, 10);
       k.n = { ...k.n, [what]: (k.n?.[what] || 0) + 1 };
-      const first = k.day?.[what] !== d;
-      if (first) { k.day = { ...k.day, [what]: d }; K.reward(xp); }
+      const first = !k.day || !hasDay(k.day, what, d);
+      if (first) { rememberDay(k.day ||= {}, what, d); K.reward(xp); }
       K.save(); K.fun?.();
       return first;
     },
@@ -163,7 +172,7 @@ export function createSite(K, site) {
     if (!owner?.()) owner = visitor(K);
     const current = owner, ride = S.ride;
     return () => {
-      if (owner === current && current() && S.on && ride === S.ride && (ride ? ride.seated : K.onFoot())) return run();
+      if (owner === current && current() && S.on && ride === S.ride && (ride ? ride.active : K.onFoot())) return run();
     };
   }
   function collect(x, z, out) {
@@ -201,7 +210,7 @@ export function createSite(K, site) {
   }
   return Object.assign(S, {
     near(x, z, out) {
-      if (!S.on || !(S.ride ? S.ride.seated : K.onFoot())) return;
+      if (!S.on || !(S.ride ? S.ride.active : K.onFoot())) return;
       nearby.length = 0;
       collect(x, z, nearby);
       if (nearby.length > 1 && !S.ride && G().interact?.show) {
