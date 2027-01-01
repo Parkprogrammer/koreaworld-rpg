@@ -418,7 +418,10 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
       else out.push({ t, x, y, z, yaw, s: [big * 1.2, big, big * 1.2], col: TUFT[c], r: TUFT_R });
       // Keep small groups on the lee side of high, bare outcrops.
       // The original point already passed the footprint and trail checks.
-      if (seoul && cv === 6 && t === 1 && y > 350 && sl > .32) {
+      // The north face of Baegundae crosses the streamed city boundary.
+      // Outside it, check the extra rim against the regional path mask.
+      if (cv === 6 && t === 1 && y > 350 && sl > .32 &&
+          (seoul || !rd(x, z, PATH_CLR + big + .65, 7))) {
         const rock = out[out.length - 1];
         rock.tilt *= .6;
         rock.y -= big * .048;
@@ -479,7 +482,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
         return yield* placeGen({ ...ctx, campuses, clear: o.streamer.treeClear, cover, seoul: inSeoul(o, ctx.tx, ctx.tz) });
       }, write: () => {},
       onRebuild: (placed, px, pz) => {
-        let patches = 0, leaves = 0;
+        let patches = 0, leaves = 0, ledges = 0;
         const H = o.heightAt;
         const tint = o.streamer.mats?.tree1?.color;
         if (tint) {
@@ -524,9 +527,10 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.145,.1),.55*smoothstep(.62,.78,r
         };
         for (const it of placed) {
           fill(it);
-          if (dense && it.ledge && (it.x - px) ** 2 + (it.z - pz) ** 2 < 62 ** 2) {
+          if (dense && it.ledge && ledges < 48 && (it.x - px) ** 2 + (it.z - pz) ** 2 < 62 ** 2) {
             // A split slab and a small tuft, both inside the cleared radius.
             // Use the existing rock and grass pools and their hard caps.
+            ledges++;
             const rad = it.s[2] * .53;
             for (const sign of [-1, 1]) {
               const angle = it.yaw + sign * .56;

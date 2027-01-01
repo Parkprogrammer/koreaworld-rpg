@@ -450,12 +450,13 @@ if(max(gM,tRk)>0.&&gFar<1.){
   if(uTrace>1.5){
     // Long dipping sheets cross the shorter splits. Use the existing
     // mineral field to weather their edges without repeated horizontal lines.
-    float shelf=fract(vTrW.y*.091+gEx*1.36+.11*split+.024*mineral)-.5;
+    vec2 dip=r03(vTrL.xz,.016,1024.);
+    float shelf=fract(vTrW.y*.091+dip.x+dip.y+.31*gEx+.046*split+.011*mineral)-.5;
     float span=S(.24,.57,.6*split+.4*gEx);
     float rim=1.-S(.008,.04+.033*gPx,abs(shelf));
     float edge=S(-.09,-.014,shelf)*(1.-S(-.014,.016,shelf));
-    float joint=1.-S(.007,.035+.026*gPx,abs(split+.088*mineral-.54));
-    fissure=max(rim*span,joint*S(.29,.63,vein))*(1.-S(.26,1.25,gPx));
+    float joint=1.-S(.005,.024+.018*gPx,abs(split+.035*mineral-.54));
+    fissure=max(rim*span,.52*joint*S(.39,.69,vein))*(1.-S(.26,1.25,gPx));
     jointLip=edge*span*(1.-S(.18,1.18,gPx));
     basin=S(.4,.78,.44*split+.34*gEx+.22*vein+.24*fissure+.12*gRn);
     float detail=1.-S(.012,.068,gPx);
@@ -484,7 +485,7 @@ if(uSnow>.001&&uSnowAge!=0.){
 }
 // A wind-polished face sheds snow before a sheltered ledge does.
 float exposed=max(gM,tRk)*(1.-w0)*step(1.5,uTrace);
-trSn*=1.-exposed*clamp(.52*(1.-S(.58,.92,tN.y))+.59*fissure+.3*basin-.32*jointLip,0.,.94);
+trSn*=1.-exposed*clamp(.52*(1.-S(.58,.92,tN.y))+.46*fissure+.3*basin-.32*jointLip,0.,.94);
 vec3 gCol=mix(vec3(.16,.164,.162),vec3(.345,.322,.288),clamp(gBn*.48+gEx*.26+gGr*.26,0.,1.));\
 gCol*=(.74+.48*gGr)*mix(1.,.44,gRn*.85)*(1.-.52*gJn)*(1.-.36*gFr)*(1.-.22*gCr2);\
 gCol+=vec3(.045,.042,.036)*S(.52,.62,gJf)*(1.-S(.62,.76,gJf))*(1.-gRn*.7);\
@@ -521,7 +522,7 @@ if(exposed>.001){
   float ledge=S(.5,.84,tN.y)*basin*S(.32,.8,basin+.36*gGr);
   vec3 face=tL*crystal*(.89+.58*(gGr-.5)+.84*feldspar);
   face=mix(face,vec3(.078,.087,.047)*(.58+.73*tMi),.76*ledge);
-  tL=mix(tL,face*(1.-.76*fissure)*(1.+.3*jointLip),exposed);
+  tL=mix(tL,face*(1.-.63*fissure)*(1.+.24*jointLip),exposed);
 }
 tL=mix(tL,mix(vec3(.038,.048,.034),vec3(.062,.072,.052),tMc)*(.82+.34*tMi),S(0.,.65,w0));\
 // Feet pack the snow on the paved ground of the city as they do on a pavement (road.1.1): wide trodden stretches turn grey and
