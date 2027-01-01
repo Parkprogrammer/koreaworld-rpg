@@ -120,6 +120,17 @@ Photographs on the drive from Hamhung towards Pujon show black bands on white ro
 
 The road centre lines and cropland cover guide the placement. The size and spacing of markers, flowering season, seed heads and use of this pattern along other provincial roads are estimates. No individual marker or flower is a surveyed point.
 
+<a id="jongphyong"></a>
+#### 정평군 밭머리 원두막 / Jongphyong Field Shelter
+
+레이먼드 커닝엄이 2010년 8월 10일 찍은 [원산과 함흥 사이의 농로](https://www.flickr.com/photos/zaruka/4949219028/)에서 높은 네 기둥, 비스듬한 사다리, 짚을 이은 지붕과 주름진 가림막, 흙이 드러난 비탈과 밭을 확인했다. 같은 날의 [정평 오토바이 수리 사진](https://www.flickr.com/photos/zaruka/9479448470/)에서 푸른 띠, 앞뒤 짐받이, 나무 밑동의 흰 칠과 밀짚모자를 참고했다.
+
+첫 사진의 설명은 정평 근처라고 하지만 사진에 붙은 지도 좌표는 함흥 쪽이다. 두 장의 촬영 지점이 같다고 볼 근거는 없다. [정평읍](https://www.openstreetmap.org/node/2928081280) 북쪽 [굽은 길](https://www.openstreetmap.org/way/551293549)과 [큰길](https://www.openstreetmap.org/way/551293541)을 보고 게임의 자리를 골랐다. 물건을 둔 위치, 밭의 작물과 계절별 상태, 수리 도구와 동작은 추정이다. 원래 도로의 포장과 통행은 유지했다.
+
+Raymond Cunningham photographed the two scenes on 10 August 2010. His caption places the farm near Jongpyong, but the map tag lies closer to Hamhung. The photographs do not establish a common location. The game combines the shelter and the roadside repair at a bend north of town. The crop, tree species, hours and gestures are interpretations. The road follows the existing map.
+
+OpenStreetMap contributors supply the road and town references. Contains modified Copernicus Sentinel data (2024, 2025, 2026). The 10 m visible bands of S2A_52TCK_20241013_0_L2A, S2B_52TCK_20250526_0_L2A, S2B_52TCK_20261008_0_L2A and S2B_52TCK_20260928_0_L2A help distinguish broad fields from buildings. They cannot locate a small wooden shade shelter. No photographs or satellite pixels ship with the game.
+
 <a id="gyenam"></a>
 #### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
 
