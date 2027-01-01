@@ -67,3 +67,44 @@ for (const site of SITES) {
   }
 }
 console.log('raceways: data ok');
+
+// The runtime uses local coordinates and one draw, including the start stripe.
+import * as THREE from 'three';
+import { buildTrack, lapClock, openTrack } from '../public/raceways/track.js';
+import { sites } from '../public/raceways/list.js';
+for (const [id,x,z] of sites) {
+  const site = readSite(JSON.parse(readFileSync('public/data/raceways/'+id+'.json')));
+  assert.deepEqual([site.x,site.z],[x,z]);
+  const flat = () => 10;
+  const m = buildTrack(THREE,site,flat);
+  const {position,normal} = m.geometry.attributes;
+  assert.ok(position.array.every(Number.isFinite));
+  assert.ok(normal.getY(0) > .9, 'road faces up');
+  const bytes = Object.values(m.geometry.attributes).reduce((n,a)=>n+a.array.byteLength,0);
+  assert.ok(bytes < 2000000 && !m.castShadow);
+  console.log(id,position.count/3,'triangles',bytes,'bytes');
+  m.geometry.dispose(); m.material.dispose();
+  for (const t of site.tracks) {
+    const clock = lapClock(t);
+    const {X,Z,n} = t.T;
+    const hit = i => clock(X[i%n],Z[i%n],i*100);
+    hit(n-1);
+    assert.equal(hit(n).elapsed,null);
+    for(let i=n+1;i<2*n;i++) assert.equal(hit(i),undefined);
+    assert.equal(hit(2*n).elapsed,100*n);
+    hit(Math.floor(n/2));
+    hit(n-1);
+    assert.equal(hit(n).elapsed,null);
+    clock(1e5,1e5,1);
+    assert.equal(hit(n),undefined);
+  }
+  const scene = new THREE.Scene();
+  const previous = globalThis.__game;
+  globalThis.__game = { st:{mode:'walk'},heightAt:flat };
+  const view = openTrack(THREE,scene,site);
+  view.step(.1,{x,z});
+  assert.equal(scene.children.length,1);
+  view.dispose();
+  assert.equal(scene.children.length,0);
+  globalThis.__game = previous;
+}

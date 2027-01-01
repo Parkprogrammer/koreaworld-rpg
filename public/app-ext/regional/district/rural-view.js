@@ -7,7 +7,11 @@ const kinds = ['터미널','기차역','전통시장'];
 const nav = html=>'<nav class=kr>'+html+'</nav>';
 function button(action,name,selected) {
   const flag = selected===undefined?'':' aria-pressed="'+selected+'"';
-  return '<button data-region="district:rural:'+action+'"'+flag+'>'+(selected?'✓ ':'')+name+'</button>';
+  // Keep a translated place, its Korean name and its direction in one flow.
+  // Each span otherwise competes with the arrow as a separate flex item.
+  const wide = globalThis.__i18n?.on && (action.startsWith('name') || action.startsWith('target'));
+  const layout = wide?' style="grid-column:1/-1;display:block;overflow-wrap:anywhere"':'';
+  return '<button data-region="district:rural:'+action+'"'+flag+layout+'>'+(selected?'✓ ':'')+name+'</button>';
 }
 const tag = text=>'<b>'+text+'</b>';
 const pin = ([name,x,z],label)=>[name,label,'p',x,z];
@@ -18,7 +22,8 @@ function filters(s) {
     button('day4',tr('일요일과 공휴일'),s.day===4)+button('pairs',tr('양방향만'),s.pairs)+
     button('strict',tr('시각과 횟수 추정 제외'),s.strict))+
     nav(button('all',tr('전체'),s.kind===null)+
-      kinds.map((k,i)=>button('kind'+i,tr(k),s.kind===i)).join(''));
+      button('kind0',tr(kinds[0]),s.kind===0)+button('kind1',tr(kinds[1]),s.kind===1)+
+      button('kind2',tr(kinds[2]),s.kind===2));
 }
 
 function pages(i,n,step) {
@@ -31,8 +36,11 @@ function pages(i,n,step) {
 function list(s,name) {
   const choices = localities(s);
   if (!choices.length) return filters(s)+empty();
-  const buttons = choices.slice(s.at,s.at+6).map(({id,both})=>
-    button('name'+id,name(s.pack.names[id][0])+(both?' ↔':''))).join('');
+  let buttons = '';
+  for (let i=s.at;i<choices.length && i<s.at+6;i++) {
+    const {id,both} = choices[i];
+    buttons += button('name'+id,name(s.pack.names[id][0])+(both?' ↔':''));
+  }
   return filters(s)+nav(buttons)+pages(s.at,choices.length,6)+
     '<p>↔ '+tr('같은 목적지를 오가는 노선이 있습니다. 당일 귀가를 보장하지 않습니다.')+'</p>';
 }
@@ -57,7 +65,7 @@ function detail(s,name) {
   const target = name(hub[0]), village = name(pack.names[s.index][0]);
   const route = (out?village:target)+' → '+(out?target:village);
   const heading = nav(tag(route+'<small>'+name(hub[4])+' / '+tr(kinds[hub[3]])+'</small>'));
-  const notes = tr('승차')+' '+name(start[0])+' → '+tr('하차')+' '+name(end[0])+
+  const notes = tr('승차 정류장')+' '+name(start[0])+' → '+tr('하차 정류장')+' '+name(end[0])+
     '<br>'+tr('다음 정류장')+' '+name(pack.stops[next][0])+' / '+tr('정류장 수')+' '+count+
     (est?'<br>'+tr('시각이나 운행 횟수 추정'):'');
   const stops = nav(tag(escape(no)+'<br>'+notes));
@@ -65,7 +73,7 @@ function detail(s,name) {
   const options = s.target!==undefined || trips.some(t=>t.leg[0]!==h)
     ? button('choose',tr('목적지 고르기')) : '';
   const targetRow = pin(hub,kinds[hub[3]]+', '+gap+' m');
-  const rows = [pin(start,'승차'),pin(end,'하차')];
+  const rows = [pin(start,'승차 정류장'),pin(end,'하차 정류장')];
   if (out) rows.push(targetRow);
   else rows.unshift(targetRow);
   return {head:heading+stops+nav(direction+options)+pages(s.at,trips.length,1),rows};
@@ -73,17 +81,23 @@ function detail(s,name) {
 
 export const provinces = [...new Set(regions.map(([area])=>area.split(' ')[0]))];
 export function render(s,name=escape) {
-  const up = button('up',tr('뒤로'));
-  const head = label=>nav(up+tag(label));
   if (!s.province) return {
     head:nav('<button data-region="district:open">'+tr('뒤로')+'</button>'+tag(tr('읍면 버스 찾기')))+
+      nav(button('ticketbook',tr('역과 마을 왕복 수첩')))+
       nav(provinces.map((p,i)=>button('province'+i,name(p))).join(''))+
       '<p>'+tr('마을 이름이 붙은 정류장과 전통시장, 터미널, 기차역 사이의 직행편을 찾습니다.')+'</p>'
   };
-  if (!s.region) return {
-    head:head(name(s.province))+nav(regions.map(([area],i)=>
-      area.split(' ')[0]===s.province?button('area'+i,name(area)):'').join(''))
-  };
+  const up = button('up',tr('뒤로'));
+  const head = label=>nav(up+tag(label));
+  if (!s.region) {
+    const prefix = s.province+' ';
+    let buttons = '';
+    for (let i=0;i<regions.length;i++) {
+      const area = regions[i][0];
+      if (area===s.province || area.startsWith(prefix)) buttons += button('area'+i,name(area));
+    }
+    return {head:head(name(s.province))+nav(buttons)};
+  }
   const [area,towns] = s.region;
   if (!s.pack) return {head:head(name(area))+nav(towns.map(([t],i)=>button('town'+i,name(t))).join(''))};
   const body = s.index===null?{head:list(s,name)}:s.picking?choose(s,name):detail(s,name);

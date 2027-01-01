@@ -11,7 +11,7 @@ import { mkdtempSync, mkdirSync, readFileSync, statSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchUnreal,unrealClient } from './unreal-client.mjs';
+import { launchUnreal,liveCommands,unrealClient } from './unreal-client.mjs';
 import { parseArgs } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { playGame } from './session.mjs';
@@ -263,7 +263,7 @@ export function connect(page, folder, queue, budget, records,model) {
     if (installed && !tried && layers.canFit) {
       tried=true;
       const setup=closeups(folder,session,budget?.name,undefined,layers.stance?'stance':layers.social);
-      if (setup && await page.evaluate(enableCloseups).catch(()=>false)) residents=setup;
+      if (setup && await page.evaluate(enableCloseups,{stance:layers.stance,bags:layers.bags,screen:layers.screen}).catch(()=>false)) residents=setup;
     }
     const nearby=frame && residents && await residents.advance(frame,performance.now(),
       token=>page.evaluate(t=>window.__game.residentBody.street.read(t),token),!outfits.busy);
@@ -322,12 +322,13 @@ export function connect(page, folder, queue, budget, records,model) {
 }
 
 export async function run(args=process.argv.slice(2)) {
-  const { values: { pack, built, editor, client, radius, web, slot, exchange, profile:quality, model } } = parseArgs({ args,options: { pack: { type:'string' },
-    model:{type:'string'},
+  const { values: { pack, built, editor, client, radius, web, slot, exchange, profile:quality, model, graphics } } = parseArgs({ args,options: { pack: { type:'string' },
+    model:{type:'string'},graphics:{type:'string'},
     profile:{ type:'string' },web:{type:'boolean'},built:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'},
     client:{type:'string'},
     editor: { type:'string' }, radius: { type:'string', default:'1' } } });
-  if (web && (quality!==undefined || model!==undefined)) throw Error('The browser uses its original settings');
+  if (web && (quality!==undefined || model!==undefined || graphics!==undefined)) throw Error('The browser uses its original settings');
+  liveCommands(null,graphics);
   const budget=profile(web?'shared':quality);
   const target=unrealClient({editor,client,web});
   if (pack!==undefined && slot!==undefined) throw Error('Slots require the local build');
@@ -361,7 +362,7 @@ export async function run(args=process.argv.slice(2)) {
     if (!web) stream = connect(page,folder,queue,budget,save?.rows,model);
     if (target) {
       if (budget.level>0) await stream.layers.prepare();
-      native = launchUnreal(target,folder,radius,budget);
+      native = launchUnreal(target,folder,radius,budget,graphics);
       native.once('error',e => { fault = e; stop(); });
       native.once('exit',(code,signal) => {
         if (!done && (signal || code!==0)) fault = Error('Unreal exited ' + (signal||code));

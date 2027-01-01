@@ -2,7 +2,7 @@
 // fast travel clock and the physical harbour ships are independent.
 import { piers } from './piers.js';
 import { onShore } from './southern-shores.js';
-import { distance, edges, itineraries, leg, nearest, lastDeparture } from './network.js';
+import { meetingDistance, edges, itineraries, leg, nearest, lastDeparture } from './network.js';
 import { prepare, remaining } from './connections.js';
 
 const DAY = 1440;
@@ -15,57 +15,81 @@ export function before(line, deadline) {
   return lastDeparture(line, deadline - line.minutes);
 }
 
-// A last boat in isolation can be useless if the onward sailing left
-// earlier. A later feasible exit at a transfer always dominates an earlier
-// one. Keep the latest feasible route, even when it differs from the
-// fastest route starting now. Land links need the same change allowance.
-export function lastConnection(from, to, deadline = DAY - 1, exitOnly = false) {
+// Search in order of increasing transfer count, as in the forward
+// planner. A route with fewer changes may leave a transfer pier earlier
+// but still catch exactly the same first sailing from the origin.
+function lastChain(from, to, deadline = DAY - 1, exitOnly = false, earliest = 0) {
   if (!Object.hasOwn(piers, from) || !Object.hasOwn(piers, to) ||
       !validMinute(deadline) || from === to) return null;
-  const final = new Set();
-  const best = new Map([[to, { start: deadline, legs: [] }]]);
-  while (true) {
-    let pier, route;
-    for (const [id, candidate] of best) {
-      if (final.has(id) || (route && candidate.start <= route.start)) continue;
-      pier = id;
-      route = candidate;
-    }
-    if (!route) return null;
-    if (pier === from) return { from, to, ...route };
-    final.add(pier);
-    const limit = route.start - (route.legs.length ? CHANGE : 0);
-    for (const edge of edges(pier)) {
-      if (final.has(edge.to) || (exitOnly && !piers[edge.to].island)) continue;
-      const inbound = leg(edge.to, pier);
-      const slot = before(inbound, limit);
-      if (!slot) continue;
+  const destination = { from: to, start: deadline, depth: 0 };
+  const best = new Map([[to, destination]]);
+  const queue = [destination];
+  let latest = earliest - 1;
+  for (let i = 0; i < queue.length; i++) {
+    const route = queue[i];
+    const limit = route.start - (route === destination ? 0 : CHANGE);
+    if (limit <= latest) continue;
+    for (const edge of edges(route.from)) {
+      if (exitOnly && !piers[edge.to].island) continue;
       const prior = best.get(edge.to);
-      if (prior && prior.start >= slot.start) continue;
-      best.set(edge.to, {
-        start: slot.start, end: route.end ?? slot.end,
-        legs: [{ ...inbound, ...slot }, ...route.legs],
-      });
+      // Both directions have the same duration but different timetables.
+      if (prior && prior.start >= limit - edge.minutes) continue;
+      const inbound = leg(edge.to, route.from);
+      const slot = before(inbound, limit);
+      if (!slot || slot.start <= latest || (prior && prior.start >= slot.start)) continue;
+      if (edge.to === from) latest = slot.start;
+      const depth = route.depth + 1;
+      // A layer is complete before any of its entries are expanded.
+      // Never mutate a shorter chain already referenced by another pier.
+      if (prior && prior.depth === depth) {
+        prior.start = slot.start;
+        prior.end = slot.end;
+        prior.line = inbound;
+        prior.onward = route;
+      } else {
+        const next = { from: edge.to, depth, start: slot.start, end: slot.end, line: inbound, onward: route };
+        best.set(edge.to, next);
+        queue.push(next);
+      }
     }
   }
+  return best.get(from);
+}
+
+function describeChain(chosen, from, to) {
+  if (!chosen) return null;
+  const legs = [];
+  for (let step = chosen; step.line; step = step.onward) {
+    legs.push({ ...step.line, start: step.start, end: step.end });
+  }
+  return { from, to, start: chosen.start, end: legs.at(-1).end, legs };
+}
+
+export function lastConnection(from, to, deadline = DAY - 1, exitOnly = false) {
+  return describeChain(lastChain(from, to, deadline, exitOnly), from, to);
+}
+
+function visitChain(outbound, origin) {
+  const earliest = outbound.end + CHANGE;
+  return earliest < DAY ? lastChain(outbound.to, origin, DAY - 1, false, earliest) : null;
+}
+
+export function lastVisitStart(outbound, origin) {
+  return visitChain(outbound, origin)?.start;
 }
 
 // Suggestions for a day out never change the player's clock or book.
 // Include the exact reverse of the saved route if that is the only path,
 // and allow other known connections when they save a night on the island.
-export function visitWindow(outbound, stay) {
+export function visitWindow(outbound, stay, origin) {
   if (!outbound?.legs?.length || !Number.isInteger(stay) || stay < CHANGE ||
       !Number.isInteger(outbound.end) || outbound.end < 0) return null;
-  const from = outbound.to, to = outbound.legs[0].from;
+  const from = outbound.to, to = origin ?? outbound.legs[0].from;
   if (!Object.hasOwn(piers, to)) return null;
   const ready = outbound.end + stay;
   const [back] = itineraries(from, ready, { target: to });
   if (!back) return null;
-  // Shortening a long stay can still rescue a day trip, but the last
-  // departure must leave room for even the shortest selectable visit.
-  const earliest = outbound.end + CHANGE;
-  const candidate = earliest < DAY ? lastConnection(from, to) : null;
-  const last = candidate && candidate.start >= earliest ? candidate : null;
+  const last = describeChain(visitChain(outbound, to), from, to);
   const spare = last ? last.start - ready : null;
   return { ready, back, last, spare, sameDay: back.end < DAY };
 }
@@ -83,13 +107,14 @@ const recoveryBounds = {
 
 // Departure from the nearest local meeting point. Recovery radii can
 // overlap. Prefer the physically nearest eligible pier, as rescue does.
-export function localPier(pos) {
-  const here = nearest(pos);
-  if (here && !piers[here.id].island) return null;
+export function localPier(pos, here = nearest(pos)) {
+  if (here) return piers[here.id].island ? here : null;
   let chosen = null;
-  for (const [id, p] of Object.entries(piers)) {
+  for (const id in piers) {
+    if (!Object.hasOwn(piers, id)) continue;
+    const p = piers[id];
     if (!p.island) continue;
-    const metres = distance(pos, p);
+    const metres = meetingDistance(pos, p, p.radius);
     if (metres > p.radius || (chosen && chosen.metres <= metres)) continue;
     const bounds = recoveryBounds[id];
     if (!onShore(id, pos)) continue;

@@ -1,3 +1,4 @@
+import { seeGuest } from './citizen-ties.js';
 import { bikeKey, dressScooter, scooterPaint, scooterStub, parkingPose, takenBikes } from '../props/parked-scooter.js';
 import { hypot } from '../lib/hyp.js';
 import { uploadTransforms } from './instance-uploads.js';
@@ -24,7 +25,9 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
     const behind = max(0,min(1,(-gz-.14)*7));
     g.tx = Math.sign(gx) * max(.42*behind,min(reach,Math.abs(gx)));
     const clear = .34-.67*max(0,Math.abs(g.tx)-.27), dx = 2*gx-g.tx;
-    g.tz = min(2*gz + Math.sqrt(max(0,.83*.83-dx*dx)),max(clear,min(.21,gz)));
+    g.beside = shared === a._wt?.canopy;
+    const radius = shared.radius ?? .83;
+    g.tz = min(2*gz + Math.sqrt(max(0,radius*radius-dx*dx)),max(clear,min(.21,gz)));
     g.ty = h+.3 + (shared.y-a.y-h-.3)/w;
   }
   // A pause can end sharing in one step. Return from the current pose,
@@ -44,7 +47,7 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
   g.y += (a.y+g.ty-g.y)*k;
   const span = 1+.55*k, m = matrix.elements;
   m[0]*=span; m[2]*=span; m[8]*=span; m[10]*=span;
-  if (held(a)) {
+  if (held(a) && !g.beside) {
     const lower = k * min(.19,max(0,g.y-a.y-.77-h*.74));
     m[5] += lower/.56;
     g.y -= lower;
@@ -56,7 +59,65 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
     g.x -= m[4] * .56;
     g.z -= m[6] * .56;
   }
-  if (!t && !shared) a.passGrip = null;
+  // On a dry frame the ordinary fold must pick up this same grip.
+  if (!t && !shared) { a.passGrip = null; g.solo = true; }
+}
+
+// The rim sits 32 cm below the umbrella's reference point. A taller
+// companion can be under it before the reach, or still there when a
+// crossing ends the gesture. Leave room for hair and the walking bob.
+function clearRim(a,g,b,dt) {
+  const prev = a.rimLift || 0;
+  let rise = 0;
+  if (b && a.gaitMode === 1 && b.gaitMode === 1 &&
+      !a.sharedCanopy && !b.sit && !b.ab && !(b.kdT > 0) && Math.abs(a.y-b.y) < .15) {
+    const gap = (b._gy ?? b.y) + (b.hM || 1.6) + .415 - g.y;
+    if (gap > 0) {
+      const near = (1.03 - hypot(g.x-b.x,g.z-b.z)) * 4;
+      if (near > 0) rise = min(.24,gap) * min(1,near);
+    }
+  }
+  a.rimLift = min(prev + dt*1.3,max(prev - dt*.94,rise));
+  g.y += a.rimLift;
+}
+
+// Only companions already walking side by side can share a single
+// umbrella. The social clock binds this walk to both original people.
+const beside = a => a.gaitMode === 1 && a.npc?.age >= 19 && (!a._cid || a._cid.startsWith('cr:')) && !a.xg &&
+  !a._crossWalk && !a.sit && !a.st && !a.ab && !(a.kdT > 0) && !a.re &&
+  !a.hH && !a.hih && !a.strl && !a.trl && !a.sharedCanopy && !a._dog;
+function walkingPeer(a) {
+  const b = a._cp, w = a._wt;
+  if (!w || w !== b._wt || b._cp !== a ||
+      !(w.a === a && w.b === b || w.a === b && w.b === a) ||
+      w.a.npc !== w.na || w.b.npc !== w.nb || !w.na || !w.nb || w.ua !== w.na.uuid || w.ub !== w.nb.uuid) return;
+  return b;
+}
+function shelter(a, b, share, cy, sy) {
+  const w = a._wt;
+  if (!beside(a) || !beside(b) || a.sbg || a.smk || a.snack || a.goods || a.activity === 'dog_walk' ||
+      b.soloCanopy || b.liftGrip || b.passGrip || (hs(b._cid || b.npc.uuid) >>> 5) % 100 < share ||
+      !(Math.abs(a.y - b.y) < .15) || Math.cos(b.yaw - a.yaw) < .86) return;
+  const dx = b.x - a.x, dz = b.z - a.z, x = cy*dx - sy*dz, z = sy*dx + cy*dz;
+  // The right hand can be fixed by the walking model even without
+  // a visible bag. Only reach on the side of the existing free hand.
+  if (held(a) && x <= 0) return;
+  const h = a.y + (a.hM || 1.6), k = b.y + (b.hM || 1.6);
+  // If the companion has changed sides, settle the first handover
+  // before reaching across the body again. Distances in m (estimates).
+  if (!(Math.abs(x) >= .5 && Math.abs(x) < 1.12 && Math.abs(z) < .31 && k - h < .2) ||
+      a.passGrip && a.passGrip.tx*x < 0) return;
+  // The hand-held canopy is smaller than the distant baked model.
+  // Keep the second head within its inner edge, including on a bend.
+  // Pairs normally aim one metre apart. Ask for closer targets once
+  // on the same pavement, then let each walker take their own steps.
+  // Do not clear a detour, a crossing approach or a trip to a door.
+  if (!w.canopy && a.pts && a.pts === b.pts && a.ch === b.ch && a.pts === a.ch?.p && a.vi === b.vi && a.d === b.d &&
+      !a._arc && !b._arc && !a._np && !b._np) a._tv = b._tv = -1;
+  const top = w.canopy ||= {weight:1, radius:.58};
+  if (Math.abs(x) >= 1) return;
+  top.x = a.x + dx * .5; top.z = a.z + dz * .5; top.y = max(h,k) + .39;
+  return top;
 }
 
 // 가방을 든 오른손 대신 우산은 늘 다른 손으로
@@ -346,6 +407,157 @@ function skyStep(a,x,z,project) {
     (p[i]+p[k-i])*.5,(p[i+1]+p[k-i+1])*.5)[3] <= 1;
 }
 
+// A post or a narrow pavement can force just one person to a mirrored
+// mark. Keep the group on the same side and let them face each other.
+// Work only on this site's newly accepted marks, never on live people.
+function regroup(out, first, ok) {
+  for (let i=first,j; i<out.length; i=j) {
+    const a = out[i];
+    j = i+1;
+    while (j < out.length && out[j].circle.key === a.circle.key) j++;
+    if (j === i+1) continue;
+    let close = true;
+    for (let k=i+1; k<j; k++) {
+      const b = out[k];
+      if ((a.x-b.x)**2 + (a.z-b.z)**2 < 2.3**2) continue;
+      // Try the space in front, then either side, then behind.
+      let found = false;
+      for (const turn of [0,1,-1,2,-2,3,-3,4]) {
+        const angle = a.y + turn * PI/4;
+        const x = a.x + sin(angle)*.98, z = a.z + cos(angle)*.98;
+        let clear = true;
+        for (let h=first; h<out.length; h++) if (h!==k && (out[h].x-x)**2 + (out[h].z-z)**2 <= .75**2) { clear = false; break; }
+        if (clear && ok(x,z)) { b.x = x; b.z = z; found = true; break; }
+      }
+      if (!found) close = false;
+    }
+    if (!close) continue;
+    let x = 0, z = 0;
+    for (let k=i; k<j; k++) { x+=out[k].x; z+=out[k].z; }
+    x /= j-i; z /= j-i;
+    for (let k=i; k<j; k++) {
+      const b = out[k], dx = x-b.x, dz = z-b.z;
+      if (dx*dx + dz*dz > .01) b.y = atan2(dx,dz);
+    }
+  }
+}
+
+// Presentation only, in simulation seconds. Index just the existing circles on
+// a new crowd list. No proximity search or partner links in the citizen data.
+function placeTalk() {
+  let last;
+  const groups = [];
+  function clear(g) {
+    if (!g.active) return;
+    g.active = false;
+    for (const a of g.people) if (a?.circle) {
+      const c = a.circle;
+      c.peer = null; c.speaking = c.wave = false; c.nod = 0; c.wait = false;
+      a.murmur = '';
+    }
+  }
+  function ready(a, t, x, z, selected) {
+    return a.wt > 99 && (!a.gaitMode || a.gaitMode === -3 && a.circle.hello != null) &&
+      a.y != null && (a.x-x)**2 + (a.z-z)**2 < 24**2 &&
+      !a.ab && !a.sit && !a.st && !a.act && !a.re && !a.shv && !a.fell && !a.hl &&
+      !a._cp && !a.ph && !a.wsPh && !a.task && !a.snack && !a.chatGaze &&
+      !(a.kdT > 0 || a.dgT > 0 || a.specT > 0 || a.wv > 0 || a.grT > 0 || a.talkT > 0 ||
+        a.gm > t || a.ntT > t || a.snT > t || a.ang > t || a.gesture && a.gesture !== 'none') &&
+      a.npc?.uuid && a.npc.uuid !== selected;
+  }
+  // A blocked pavement can move a guest behind the others, or to a different level.
+  function facing(a,b) {
+    const x = b.x - a.x, z = b.z - a.z, d = x*x + z*z;
+    return d >= .49 && d < 2.3**2 && Math.abs(a.y - b.y) < .55 && a.npc.uuid !== b.npc.uuid &&
+      x*sin(a.yaw) + z*cos(a.yaw) > .45 && x*sin(b.yaw) + z*cos(b.yaw) < -.45;
+  }
+  return (crowd, t, x, z, selected, coll) => {
+    if (last !== crowd) {
+      for (const g of groups) {
+        clear(g);
+        for (const a of g.people) if (a?.circle) a.circle.pause = undefined;
+      }
+      last = crowd; groups.length = 0;
+      let index;
+      for (const a of crowd) if (a.circle) {
+        const { key, slot, size } = a.circle;
+        let g = index?.get(key);
+        if (!g) {
+          g = { seed: hs(key), people: new Array(size), count: 0 };
+          (index ||= new Map()).set(key,g);
+        }
+        if (++g.count === 2) groups.push(g);
+        g.people[slot] = a;
+      }
+    }
+    for (const g of groups) {
+      clear(g);
+      const { seed, people } = g, n = people.length;
+      // One exchange and then a longer break for ordinary idle gestures.
+      // Keep each seat's turn even if somebody is busy. On return nobody
+      // steals a line halfway through a conversation.
+      const span = 2.25 + seed % 13 * .075, tick = (t + seed % 103) / span;
+      const beat = floor(tick), cycle = floor(beat / (n+3)), turn = beat % (n+3);
+      if (turn >= n) {
+        // A new idle cue lasts four seconds. Leave space for the next
+        // reply without cutting short the action already being played.
+        const pause = ((cycle+1)*(n+3) - tick) * span;
+        for (const a of people) if (a) {
+          a.circle.pause = pause;
+          if (pause < 4.1 && !(a.restIn > 0) && ready(a,t,x,z,selected))
+            g.active = a.circle.wait = true;
+        }
+        g.paused = true;
+        continue;
+      }
+      if (g.paused !== false) {
+        for (const a of people) if (a) a.circle.pause = 0;
+        g.paused = false;
+      }
+      const order = Math.imul(seed ^ cycle, 2654435761) >>> 8;
+      const dir = order & 1 ? n-1 : 1, at = ((order >>> 1) + turn * dir) % n, a = people[at];
+      if (!a || a.circle.skip === beat) continue;
+      const c = a.circle;
+      // Finishing a phone call or an idle gesture in the middle of a
+      // turn is not a cue to start speaking half a sentence.
+      if (!ready(a,t,x,z,selected)) { c.skip = beat; continue; }
+      const age = (tick - beat) * span, length = span - .42 - (a.hs0 >>> 4) % 5 * .07;
+      for (let j = 1; j < n; j++) {
+        const b = people[(at + j*dir) % n];
+        if (!b || b.circle.skip === beat) continue;
+        const r = b.circle;
+        if (!ready(b,t,x,z,selected) || !facing(a,b)) { r.skip = beat; continue; }
+        // Check once per turn, even when a barrier streams in or out
+        // between two people who haven't moved.
+        if (r.checked !== beat) {
+          if (!seeGuest(b,a,coll,true)) { r.skip = beat; continue; }
+          r.checked = beat;
+          // If a new listener enters late, allow time to hear the speaker.
+          r.delay = max(age+.12, .28 + (b.hs0 >>> 5) % 4 * .07 + (j-1)*.21);
+        }
+        r.peer = a; r.age = age; r.length = length;
+        const nod = (age - r.delay) / .64;
+        if (nod > 0 && nod < 1 && r.delay + .64 <= span) r.nod = .58 * sin(nod*PI)**2;
+        if (!c.peer) c.peer = b;
+      }
+      if (!c.peer) c.skip = beat;
+      else {
+        // Hold eye contact across a brief gap, without filling it with
+        // another gesture or starting the next line early.
+        g.active = true;
+        c.age = age; c.length = length;
+        if (age >= length) continue;
+        c.speaking = true; c.emphasis = !((order + turn) % 3);
+        // At school pickup some children wave once when their turn starts.
+        // Later replies use the ordinary gestures, even after a crowd refresh.
+        if (c.greet && age < .15) { c.hello = beat; c.greet = false; }
+        if (c.hello === beat && age < 1.44) c.wave = true;
+        a.murmur = '.'; // The existing street model drives hands and jaw, without a bubble.
+      }
+    }
+  };
+}
+
 export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = () => new Date(), pg: pgF = () => null, wx = () => '', bl = () => null }) {
   const [P, HR, SW, CI] = await Promise.all([getJ('data/npc/places.json'), getJ('data/hanriver-parks.json').catch(() => []), getJ('data/subway-stations.json').catch(() => ({})), getJ('data/city-interact.json').catch(() => null)]), K = P.k, G = 300, grid = new Map();
   const han = HR.map(p => [toX(p.c[1]), toZ(p.c[0])]), nts = (P.nt || []).map(([la, lo]) => [toX(lo), toZ(la)]);
@@ -415,23 +627,145 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     for (const grp of globalThis.__game?.streamer?.root?.children || []) for (const o of grp.children || []) for (const g of o.userData?.signInfo || []) if (/주유소/.test(g[3] || '')) { const d = hypot(g[0] - q.x, g[1] - q.z); if (d < bd) { bd = d; b = g[3]; } }
     fNames.set(q.key, { n: b, t }); return b;
   };
-  const around = (g, px, pz, r, cb) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of g.get(floor(px / G + i) + ',' + floor(pz / G + j)) || []) if (hypot(p[0] - px, p[1] - pz) < r) cb(p); };
+  const around = (g, px, pz, r, cb, cell = G) => {
+    const n = Math.ceil(r / cell), x = floor(px / cell), z = floor(pz / cell);
+    for (let i = x - n; i <= x + n; i++) for (let j = z - n; j <= z + n; j++)
+      for (const p of g.get(i + ',' + j) || []) {
+        const d = hypot(p[0] - px, p[1] - pz);
+        if (d < r) cb(p, d);
+      }
+  };
+  // Once per request, use the same places and station entrances the
+  // street already knows. These are bearings, not walking routes.
+  function directions(x, z) {
+    const choices = [];
+    function closest(kind, grid, range, cell) {
+      let best;
+      around(grid, x, z, range, (p, d) => {
+        if (d < range) { range = d; best = p; }
+      }, cell);
+      if (best) choices.push({ kind, x: best[0], z: best[1] });
+    }
+    closest('cv', SG.cv, K.cvR);
+    closest('exit', exG, 150, 50);
+    closest('mk', SG.mk, K.mkR);
+    return choices;
+  }
   // 장면 하나: 자리(가장 가까운 보도) 둘레 후보 오프셋 중 보도이고 남과 0.75m 떨어진 곳에 한 명씩. f(k, u) -> [모습 번호, 로컬 x(옆), 로컬 z(앞, 가게 쪽 +), 바라보는 방향 더하기, 덧붙일 값]
   const grp = (out, id, p, n, f) => {
+    const first = out.length;
+    let moved = false;
     const g = gate(p[0], p[1], K.scGate); if (!g) return;
     const fy = atan2(p[0] - g[0], p[1] - g[1]), used = [], c = cos(fy), sn = sin(fy);
     for (let k = 0; k < n; k++) {
       const u = hs(id + k), [ai, lx, lz, dy, o] = f(k, u);
       for (const [mx, mz] of [[1, 1], [1, -1], [-1, 1], [.5, .5], [1.6, 1], [-1.6, 1], [0, 0]]) {
         const ax = lx * mx, az = lz * mz, x = g[0] + c * ax + sn * az, z = g[1] - sn * ax + c * az;
-        if (ok(x, z) && used.every(([a, b]) => hypot(a - x, b - z) > .75)) { used.push([x, z]); out.push({ i: id + ':' + k, a: ar[ai], x, z, y: fy + (mz < 0 ? PI : 0) + (mx * mz < 0 ? -dy : dy), ac: 'social_chat', ...o }); break; }
+        if (ok(x, z) && used.every(([a, b]) => hypot(a - x, b - z) > .75)) {
+          if (o?.circle && (mx !== 1 || mz !== 1)) moved = true;
+          used.push([x, z]); out.push({ i: id + ':' + k, a: ar[ai], x, z, y: fy + (mz < 0 ? PI : 0) + (mx * mz < 0 ? -dy : dy), ac: 'social_chat', ...o }); break; }
       }
     }
+    if (moved) regroup(out,first,ok);
   };
   const seats = new Map(), m4 = new THREE.Matrix4(), m5 = new THREE.Matrix4(), col = new THREE.Color();
   let pr = null, dry = false;
   const grips = [], tilt = new THREE.Matrix4(), phases = new Float32Array(96);
   const mo = { morphTargetInfluences:[0,0,0,0] };
+  const canopies = [], folded = new Float32Array(96), extras = [], couriers = [];
+  let propTime, playerBreath;
+  function show(mesh, count) {
+    mesh.count = count;
+    mesh.visible = count > 0;
+    if (count) uploadTransforms(mesh, count);
+  }
+  // The current pose decides which props need a fallback. Compact the
+  // matrices in place and move the fold and colour with each canopy.
+  // Keep no references to the crowd after the draw list is ready.
+  function drawProps() {
+    let nu = 0, nt = 0, nl = 0, ng = 0, nd = 0;
+    const u = pr.u, data = u.instanceMatrix.array;
+    for (let i = 0; i < canopies.length; i++) {
+      const a = canopies[i];
+      if (a._held & 1) continue;
+      if (nu !== i) data.copyWithin(nu*16, i*16, i*16+16);
+      const fold = folded[i];
+      if (fold !== phases[nu]) {
+        phases[nu] = fold;
+        for (let j = 0; j < 4; j++) mo.morphTargetInfluences[j] = max(0, 1-Math.abs(4*fold-j-1));
+        u.setMorphAt(nu, mo);
+        u.morphTexture.needsUpdate = true;
+      }
+      u.setColorAt(nu++, col.setHex(a._umb));
+    }
+    const bK = pr.br.material.uniforms.uK.value, bT = propTime;
+    let nb = 0, nm = 0, nr = 0;
+    for (const a of couriers) {
+      // The scooter stays parked even when its rider has not loaded.
+      if (a._held & 32) continue;
+      const q = hs(a._cid);
+      m4.makeRotationY(a.yaw).setPosition(a.x, a.y + (a.hM || 1.7) * .97, a.z);
+      pr.rk.setMatrixAt(nr, m4);
+      pr.rk.setColorAt(nr++, col.setHex(K.dlC[q % K.dlC.length]));
+    }
+    for (const a of extras) {
+      const h = a._held;
+      if (h & 32) continue; // citizen-avatar.js NOBODY
+      const hand = a.sbH;
+      const stroller = a.strl && !(h & 2) && nt < 16, trolley = a.trl && !(h & 4) && nl < 16;
+      const bag = !(h & 8) && ng < 48 && (hand || a.sit && a.sbg && a.sbg < 4);
+      const dog = a.activity === 'dog_walk' && !(h & 16) && nd < 24;
+      if (!stroller && !trolley && !bag && !dog && a.smP == null && !(bK > 0 || K.mask > 0)) continue;
+      const sy = sin(a.yaw), cy = cos(a.yaw), gy = a._gy ?? a.y;
+      const q = hs(a._cid || a.npc?.uuid || 'x');
+      // 마스크는 끔 (2026-12-11 사용자: 걷는 동작에서 얼굴에 안 붙고 떠 보임, 아이는 눈을 가림). 머리 본을 따라가게 만들기 전까지 0
+      if (nm < 120 && q % 100 < K.mask) { const hy = a.y + (a.hM || 1.6) * (a.sit ? .675 : .868), f = (a.hM || 1.6) * .06; m4.makeRotationY(a.yaw).setPosition(a.x + sy * f, hy, a.z + cy * f); pr.ms.setMatrixAt(nm, m4); pr.ms.setColorAt(nm++, col.setHex([0xf4f4f5, 0x18181b, 0xf4f4f5, 0x93c5fd][q % 4])); }
+      if (bK > 0 && nb < 96) { const per = /run|jog/.test(a.activity || '') ? 2 : 4, ph = (bT / per + (q & 1023) / 1024) % 1 / BR_EX; // 입김 (마스크 쓴 사람도 위로 새어 나오는 것으로 같이 둠)
+        if (ph < 1) { const hh = a.hM || 1.6, f = hh * .07 + ph * .3; m4.makeScale(.12 + ph * .3, .1 + ph * .22, .12 + ph * .3).setPosition(a.x + sy * f, a.y + hh * (a.sit ? .66 : .86) + ph * .08, a.z + cy * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, 0, 0)); } }
+      if (a.smP != null && nb < 96) { const ph = a.smP, hh = a.hM || 1.6, f = hh * .08 + ph * .35; m4.makeScale(.08 + ph * .32, .07 + ph * .22, .08 + ph * .32).setPosition(a.x + sy * f, (a._gy ?? a.y) + hh * .87 + ph * .12, a.z + cy * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, .95, 0)); } // 담배 연기 한 모금
+      // 앉아 쉴 때는 유모차를 앞 왼쪽에, 끌개와 봉지는 왼발 옆에 둔다.
+      if (stroller) {
+        if (a.sit) m4.makeRotationY(a.yaw + PI / 2).setPosition(a.x + sy * .75 + cy * .45, gy, a.z + cy * .75 - sy * .45);
+        else m4.makeRotationY(a.yaw).setPosition(a.x + sy * .7, a.y, a.z + cy * .7);
+        pr.st.setMatrixAt(nt, m4);
+        pr.st.setColorAt(nt++, col.setHex([0x1e3a5f, 0x52525b, 0xd6c7a1, 0x27272a, 0x6b7a5a, 0x9f1239][(q >>> 4) % 6]));
+      }
+      if (trolley) {
+        if (a.sit) m4.makeRotationY(a.yaw).multiply(m5.makeRotationX(-.443)).setPosition(a.x + sy * .25 + cy * .5, gy, a.z + cy * .25 - sy * .5);
+        else m4.makeRotationY(a.yaw).setPosition(a.x + cy * .22 - sy * .58, a.y, a.z - sy * .22 - cy * .58);
+        pr.tl.setMatrixAt(nl, m4);
+        pr.tl.setColorAt(nl++, col.setHex([0x1f2a44, 0x5b2333, 0x2f4f3a, 0x4b4b52, 0x1c1c1e, 0x7a4b6b][(q >>> 6) % 6]));
+      }
+      if (bag) {
+        let tint;
+        m4.makeRotationY(a.yaw);
+        if (a.sbg >= 4) {
+          // 아이스는 커피가 비치는 갈색, 따뜻한 컵은 종이 흰색.
+          m4.multiply(m5.makeScale(.62, .5, .34)).setPosition(hand.x, hand.y + .12, hand.z);
+          tint = a.sbg === 4 ? 0x9a7652 : 0xefe9de;
+        } else {
+          if (hand) m4.multiply(m5.makeRotationX(a.sbS || 0)).setPosition(hand.x, hand.y, hand.z);
+          else m4.setPosition(a.x + sy * .3 + cy * .34, gy + .45, a.z + cy * .3 - sy * .34);
+          tint = a.sbg === 1 ? 0x1b1b1d : a.sbg === 2 ? 0xe9e8e2 : [0x2f4f3a, 0x8a7b5c, 0x1f2a44, 0x7a2e2e, 0x5b6770][(q >>> 9) % 5];
+        }
+        pr.sb.setMatrixAt(ng, m4);
+        pr.sb.setColorAt(ng++, col.setHex(tint));
+      }
+      if (dog) {
+        const bob = Math.abs(sin((a.p || 0) * PI * 4)) * .03;
+        m4.makeRotationY(a.yaw).setPosition(a.x + cy * .55 + sy * .6, a.y + bob, a.z - sy * .55 + cy * .6);
+        pr.d.setMatrixAt(nd, m4);
+        pr.d.setColorAt(nd++, col.setHex(K.dog[q % K.dog.length]));
+      }
+    }
+    // 플레이어 아바타도 걸을 때 같은 입김 (__game.st: pos = 발, yaw = 바라보는 방향)
+    const me = globalThis.__game?.st;
+    if (bK > 0 && nb < 96 && me?.mode === 'walk' && me.pos && playerBreath) { const ph = (bT / 4 + .5) % 1 / BR_EX, f = .12 + ph * .3;
+      if (ph < 1) { m4.makeScale(.12 + ph * .3, .1 + ph * .22, .12 + ph * .3).setPosition(me.pos.x + sin(me.yaw) * f, me.pos.y + 1.47 + ph * .08, me.pos.z + cos(me.yaw) * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, 0, 0)); } }
+    canopies.length = extras.length = couriers.length = 0;
+    show(pr.rk, nr); show(pr.ms, nm); show(pr.br, nb);
+    show(u, nu); show(pr.d, nd); show(pr.st, nt); show(pr.tl, nl); show(pr.sb, ng);
+  }
   const parked = new WeakMap(); // keep the parking pose while the rider walks to the door
   const sg = new Uint16Array(128 * 128), sgNext = [0]; // One-based positions in all. 0 ends the cell list.
   // 부품 상자,원기둥을 정점 색과 함께 하나의 지오메트리로 합친다 (인덱스 없이)
@@ -512,7 +846,8 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     br.name = 'npc-breath'; br.count = 0; br.frustumCulled = false; br.renderOrder = 2; for (let i = 0; i < 96; i++) br.setColorAt(i, col.setRGB(0, 0, 0)); scene.add(br);
     return { u, d, kt, ms, sm, rk, sc, br, st, tl, sb };
   };
-  return {
+  const api = {
+    placeTalk: placeTalk(), directions,
     // far crowd (ambient-crowd.js): nightlife district weight at x, z (1 inside .7 ntR, 0 past 1.3 ntR) and the umbrella kit
     nightW(x, z) { let w = 0; for (const [a, b] of nts) w = max(w, min(1, max(0, (1.3 * K.ntR - hypot(a - x, b - z)) / (.6 * K.ntR)))); return w; },
     umbKit: () => ({ mesh: K.umbrellaMesh, stride: K.umbrellaStride, colors: K.umb, share: () => umbShare() / 100 }),
@@ -631,7 +966,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         const fx = e[o + 8], fz = e[o + 10], n = 2 + (q >>> 3) % 2, cx = e[o + 12] + fx * 2.3, cz = e[o + 14] + fz * 2.3;
         for (let k = 0; k < n; k++) {
           const a = (q % 628) / 100 + k * 2 * PI / n, x = cx + sin(a) * .8, z = cz + cos(a) * .8;
-          out.push({ i: id + ':' + k, a: ar[7 + ((q >> k) & 1)], x, z, y: atan2(cx - x, cz - z), ac: 'social_chat', ph: 0 });
+          out.push({ i: id + ':' + k, a: ar[7 + ((q >> k) & 1)], x, z, y: atan2(cx - x, cz - z), ac: 'social_chat', ph: 0, circle: { key: id, slot: k, size: n, kind: 'park' } });
         }
       });
       // 버스 정류장 대기줄: 쉘터(InstancedMesh 'bus-stops', 도로 쪽 열린 면이 -z) 앞에 출퇴근 시간 3~6명, 낮 1~2명, 밤 0~1명이 도로 쪽을 보고 선다
@@ -657,8 +992,16 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           let x, z, f = 0;
           for (const [da, rm] of [[0, 1], [PI / 2, 1], [-PI / 2, 1], [0, .5], [PI, .6], [PI / 2, 1.8], [-PI / 2, 1.8]]) { x = g[0] + sin(a0 + da) * r0 * rm; z = g[1] + cos(a0 + da) * r0 * rm; if (free(x, z)) { f = 1; break; } }
           if (!f) continue;
-          out.push({ i: id + ':' + k, a: ar[[1, 3, 0, 8, 7, 1, 4, 3][u % 8]], x, z, y: fy + ((u >>> 4) % 5 - 2) * .2, ac: 'social_chat', ph: u % 3 === 0 });
-          if ((u >>> 9) % 100 < fr * 130 && free(x + sin(fy) * .7 + cos(fy) * .35, z + cos(fy) * .7 - sin(fy) * .35)) { const kx = x + sin(fy) * .7 + cos(fy) * .35, kz = z + cos(fy) * .7 - sin(fy) * .35; out.push({ i: id + ':c' + k, a: ar[5 + ((u >>> 3) & 1)], x: kx, z: kz, y: fy + PI, ac: 'social_chat', wv: (u >>> 12) % 3 ? 0 : 1e9 }); }
+          const key = id + ':' + k;
+          const guardian = { i: key, a: ar[[1, 3, 0, 8, 7, 1, 4, 3][u % 8]], x, z, y: fy + ((u >>> 4) % 5 - 2) * .2, ac: 'social_chat', ph: u % 3 === 0 };
+          out.push(guardian);
+          if ((u >>> 9) % 100 >= fr * 130) continue;
+          const kx = x + sin(fy) * .7 + cos(fy) * .35, kz = z + cos(fy) * .7 - sin(fy) * .35;
+          if (!free(kx,kz)) continue;
+          guardian.ph = false;
+          guardian.circle = { key, slot: 0, size: 2, kind: 'guardian' };
+          out.push({ i: id + ':c' + k, a: ar[5 + ((u >>> 3) & 1)], x: kx, z: kz, y: fy + PI, ac: 'social_chat',
+            circle: { key, slot: 1, size: 2, kind: 'pupil', greet: (u >>> 12) % 3 === 0 } });
         }
       }
       // 점심시간 직장인: 평일 식당 밀집 거리의 식당 세 곳 중 한 곳 앞에 11:40~12:25 2~5명 줄(가게 쪽을 보고 일부는 휴대폰),
@@ -667,7 +1010,16 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         const id = 'lu:' + (p[0] | 0) + ',' + (p[1] | 0), q = hs(id); if (q % 3) return;
         const ar0 = u => [0, 1, 0, 1, 2, 3, 4][u % 7];
         if (h < K.lunch[0] + .75) grp(out, id, p, 2 + q % 4, (k, u) => [ar0(u), (k - .5) * .85, .5 + (u % 3) * .1, ((u >>> 5) % 3 - 1) * .3, { ac: 'lunch_local', ph: u % 3 === 0 }]);
-        else { const n = 2 + q % 3; grp(out, id + 'c', p, n, (k, u) => { const a = k * 2 * PI / n; return [ar0(u), -2 + sin(a) * .75, -1.2 + cos(a) * .75, PI + a, { ac: 'lunch_local', wv: u % 4 ? 0 : 1e9 }]; }); }
+        else {
+          // q % 3 already chose this site. Use different bits for the group size.
+          // Low spec draws only the first pair, in the same places as high.
+          const n = 2 + (q >>> 12) % 3;
+          grp(out, id + 'c', p, low ? 2 : n, (k,u) => {
+            const a = k * 2 * PI / n;
+            return [ar0(u), -2 + sin(a) * .75, -1.2 + cos(a) * .75, PI + a,
+              { ac: 'lunch_local', circle: { key: id + 'c', slot: k, size: n, kind: 'meal' } }];
+          });
+        }
       });
       // 심야 편의점: 22시~새벽 3시 반, 편의점 두 곳 중 한 곳 앞에 1~3명 (청년, 일 끝난 사람). 대부분 휴대폰을 보거나 마주 보고 이야기
       if (inW(h, K.late)) around(SG.cv, px, pz, K.cvR, p => {
@@ -680,7 +1032,12 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       const mkEve = lunarEve(+now()) ? 2 : globalThis.__game?.weather?.kimjang?.()?.on ? 1 : 0;
       if (!lunarOff && inW(h, [K.mkH])) around(SG.mk, px, pz, K.mkR, p => {
         const id = 'mk:' + (p[0] | 0) + ',' + (p[1] | 0), q = hs(id), n = (rain ? 1 : 2 + q % 3) + mkEve;
-        grp(out, id, p, n * 2, (k, u) => { const j = k >> 1, sx = (j - (n - 1) / 2) * 2.6, v = k & 1; return v ? [[1, 8, 7, 3, 1][u % 5], sx, -.75, 0, { ac: 'errand_shop', wv: u % 3 ? 1e9 : 0 }] : [[4, 8, 4, 7][u % 4], sx, .25, PI, { ac: 'work_focus', wv: u % 2 ? 1e9 : 0 }]; });
+        grp(out, id, p, n * 2, (k, u) => {
+          const j = k >> 1, sx = (j - (n - 1) / 2) * 2.6, v = k & 1;
+          const circle = { key: id + ':' + j, slot: v, size: 2, kind: v ? 'customer' : 'vendor' };
+          return v ? [[1, 8, 7, 3, 1][u % 5], sx, -.75, 0, { ac: 'errand_shop', circle }] :
+            [[4, 8, 4, 7][u % 4], sx, .25, PI, { ac: 'work_focus', circle }];
+        });
       });
       // 주말 교회와 성당(10:30~13:30 예배 뒤), 절(9~16시): 세 곳 중 두 곳 앞에 2~3명씩 작은 무리로 서서 인사하고 이야기한다. 어르신이 많다
       // 종교 명절(holyDay)엔 그 종교의 모든 곳 앞에 한 무리 더, 그날 시간대에 (평일이어도, 추정)
@@ -693,7 +1050,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         const id = 'ch:' + (p[0] | 0) + ',' + (p[1] | 0), q = hs(id); if (!hk && q % 3 > 1) return;
         const m = 2 + q % 2 + !!hk; grp(out, id, p, m * 3 - (q >>> 4) % 2, (k, u) => {
           const gi = k / 3 | 0, a = (k % 3) * 2 * PI / 3 + gi, cx = (gi - (m - 1) / 2) * 3;
-          return [p[2] ? [7, 8, 8, 7, 1][u % 5] : [8, 7, 0, 1, 8, 5, 6, 1][u % 8], cx + sin(a) * .7, -1.2 + cos(a) * .7, PI + a, { ac: 'social_chat', wv: u % 5 ? 0 : 1e9 }];
+          return [p[2] ? [7, 8, 8, 7, 1][u % 5] : [8, 7, 0, 1, 8, 5, 6, 1][u % 8], cx + sin(a) * .7, -1.2 + cos(a) * .7, PI + a, { ac: 'social_chat', circle: { key: id + ':' + gi, slot: k % 3, size: 3, kind: 'gather' } }];
         });
       });
       // 학교 운동장 축구 (manifest.playgrounds [중심 x, z, 주축 각, 반길이, 조회대 쪽 반폭]): 평일 방과 후, 주말 낮에 비 오지 않으면
@@ -798,8 +1155,9 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       // 사건 사람을 앞에 두어 자리 한도에 먼저 든다 (정류장 대기줄 같은 평소 사람은 뒤)
       return nw.concat(out);
     },
-    // 소품: 비 올 때 우산(모든 시민), 반려견 산책 중인 사람 옆의 강아지. InstancedMesh 2개 (draw call 2)
-    props(all, rain, bT = performance.now() / 1e3) {
+    // Standalone scenes can settle and draw the props in one call.
+    props(all, rain, bT) { api.prepareProps(all, rain, bT)(); },
+    prepareProps(all, rain, bT = performance.now() / 1e3) {
       if (!pr) pr = mkProps();
       // 서로 비켜 걷기: 0.6m 안으로 겹친 두 사람(앉은 사람, 넘어진 사람, 보호자와 아이 짝 제외)을 서로 옆으로 조금씩 밀어낸다 (프레임마다 겹친 거리의 30%)
       if (all?.length > 1) {
@@ -832,38 +1190,47 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           }
         }
       }
-      const w = wx(), sn = w === 'snow', ps = parasolOn(K.psol, w), PS = K.psol, ub = umbShare(); let nt = 0, nl = 0, ng = 0, nu = 0, nd = 0, nk = 0, nm = 0, ns = 0, nr = 0, nb = 0;
+      const w = wx(), sn = w === 'snow', ps = parasolOn(K.psol, w), PS = K.psol, ub = umbShare(); let nu = 0, nk = 0, ns = 0, nr = 0;
       const bK = breathK(globalThis.__game?.weather?.liveData?.tempC); pr.br.material.uniforms.uK.value = bK;
       const onset=dry && rain;
       dry=!!(!rain && all?.length);
-      let lastHolder;
-      const gear = rain || ps || sn || bK > 0 || K.mask > 0;
+      let lastSolo = -1;
+      canopies.length = extras.length = couriers.length = 0;
+      const gear = rain || ps || sn, air = bK > 0 || K.mask > 0;
       for (const a of all || []) {
         const was=a.soloCanopy, solo=was?.solo, prep=a.liftGrip;
         if (prep) a.liftGrip=null;
         a.soloCanopy = null;
-        if (a.passGrip && (!rain || a.y == null || a.kdT > 0 || a.ab || a.sit)) a.passGrip = null;
+        // The first shared sample only reserves a grip. If the rain
+        // stops before the reach begins, only an existing owner has
+        // a canopy to put away.
+        if (a.passGrip && (a.y == null || a.kdT > 0 || a.ab || a.sit ||
+            !rain && !a.passGrip.t && !a.passGrip.fromSolo)) a.passGrip = null;
         if (a.y == null || a.kdT > 0 || a.ab) continue;
         // In mild weather most pedestrians have no props or breath to draw.
-        if (!gear && !solo && a.activity !== 'dog_walk' && !a.strl && !a.trl && !a.sbH && !a.sbg && !a.smP && !a._cid?.startsWith('dl:') &&
-            !a._cid?.startsWith('sn:') && !a._cid?.startsWith('sa:')) continue;
-        const sy = Math.sin(a.yaw), cy = Math.cos(a.yaw), q = hs(a._cid || a.npc?.uuid || 'x'), seen = !(a._held & 32); // citizen-avatar.js NOBODY
+        const extra = air || a.smP != null || a.strl || a.trl || a.sbH || a.sbg || a.activity === 'dog_walk';
+        if (!gear && !solo && !a.passGrip && !a._cid?.startsWith('dl:') &&
+            !a._cid?.startsWith('sn:') && !a._cid?.startsWith('sa:')) {
+          if (extra) extras.push(a);
+          continue;
+        }
+        const sy = Math.sin(a.yaw), cy = Math.cos(a.yaw), q = hs(a._cid || a.npc?.uuid || 'x');
         if (nr < 8 && a._cid?.startsWith('dl:') && a.pts?.length === 4) {
           const c = K.dlC[q % K.dlC.length], P = a.pts;
-          m4.makeRotationY(a.yaw); if (!seen) m4.makeScale(0, 0, 0); m4.setPosition(a.x, a.y + (a.hM || 1.7) * .97, a.z); pr.rk.setMatrixAt(nr, m4); pr.rk.setColorAt(nr, col.setHex(c));
+          couriers.push(a);
           if (!parked.has(P)) parked.set(P, parkingPose(THREE, P, a.y, globalThis.__game?.surfaceAt));
           { const e = parked.get(P).elements; if (e[0] || e[8]) if (takenBikes(scene).has(bikeKey(e[12], e[14]))) parked.get(P).makeScale(0, 0, 0).setPosition(0, -9999, 0); } // the player rode off on it
           pr.sc.setMatrixAt(nr, parked.get(P)); pr.sc.setColorAt(nr++, col.setHex(c));
           continue;
         }
-        // 마스크는 끔 (2026-12-11 사용자: 걷는 동작에서 얼굴에 안 붙고 떠 보임, 아이는 눈을 가림). 머리 본을 따라가게 만들기 전까지 0
-        if (seen && nm < 120 && q % 100 < K.mask) { const hy = a.y + (a.hM || 1.6) * (a.sit ? .675 : .868), f = (a.hM || 1.6) * .06; m4.makeRotationY(a.yaw).setPosition(a.x + sy * f, hy, a.z + cy * f); pr.ms.setMatrixAt(nm, m4); pr.ms.setColorAt(nm++, col.setHex([0xf4f4f5, 0x18181b, 0xf4f4f5, 0x93c5fd][q % 4])); }
-        if (seen && bK > 0 && nb < 96) { const per = /run|jog/.test(a.activity || '') ? 2 : 4, ph = (bT / per + (q & 1023) / 1024) % 1 / BR_EX; // 입김 (마스크 쓴 사람도 위로 새어 나오는 것으로 같이 둠)
-          if (ph < 1) { const hh = a.hM || 1.6, f = hh * .07 + ph * .3; m4.makeScale(.12 + ph * .3, .1 + ph * .22, .12 + ph * .3).setPosition(a.x + sy * f, a.y + hh * (a.sit ? .66 : .86) + ph * .08, a.z + cy * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, 0, 0)); } }
-        if (seen && a.smP != null && nb < 96) { const ph = a.smP, hh = a.hM || 1.6, f = hh * .08 + ph * .35; m4.makeScale(.08 + ph * .32, .07 + ph * .22, .08 + ph * .32).setPosition(a.x + sy * f, (a._gy ?? a.y) + hh * .87 + ph * .12, a.z + cy * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, .95, 0)); } // 담배 연기 한 모금
+        if (extra) extras.push(a);
         if (ns < 8 && a._cid?.startsWith('sn:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw + PI).setPosition(a.x + sy * 1.1, a.y, a.z + cy * 1.1); pr.sm.setMatrixAt(ns, m4); pr.sm.setColorAt(ns++, col.setHex(0xf8fafc)); }
         const sun = !rain && ps && !a.strl && !a.trl && !a.sit && !a.stall && (q >>> 3) % 100 < PS.p; // 양산 (K.psol, 추정)
-        const shared = rain && a.sharedCanopy?.weight > 0 && a.sharedCanopy;
+        if (a.passGrip && (a.coverOwner !== q || bT < a.coverAt)) a.passGrip = null;
+        const peer = rain && a._cp && walkingPeer(a);
+        const companion = peer && ub < 100 && (q >>> 5) % 100 < ub && nu < 96 &&
+          (a.passGrip || solo && !(a.coverPhase > 0)) && shelter(a, peer, ub, cy, sy);
+        const shared = companion || rain && a.sharedCanopy?.weight > 0 && a.sharedCanopy;
         const underAwning = a.stall && a._cid === a.stall;
         const underRoof = rain && underBusRoof(a, scene.userData?.xsS);
         const open=shared || a.passGrip || !underRoof && (rain && (q >>> 5) % 100 < ub || sun || sn && q % 100 < SNOW_UMB && !a._cid?.startsWith('sn:'));
@@ -879,8 +1246,8 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (lifting && !prep) t=2.2+(7-(q&7))*.04;
         else if (lifting && prep.blocked) t=2.2;
         else if (lifting || tuck) t=a.coverPhase+(bT-a.coverAt)*(open ? -1.4 : 1);
-        if (!underAwning && a._gy !== null && (open || tuck && t<1.46) && (nu < 96 || shared)) {
-          const grip = t>1.46 ? prep || {solo:true} : shared ? (a.passGrip ||= { weight:1 }) : a.passGrip || (grips[nu] ||= {weight:1, solo:true});
+        if (!underAwning && a._gy !== null && (open || tuck && t<1.46) && (nu < 96 || shared && lastSolo >= 0)) {
+          const grip = t>1.46 ? prep || {solo:true} : shared ? (a.passGrip ||= { weight:1, fromSolo:!!solo && retained }) : a.passGrip || (grips[nu] ||= {weight:1, solo:true});
           const beat = K.umbrellaStride[(a.p * 48 | 0) % 48] || K.umbrellaStride[0];
           // A short walker cannot reach an adult's forward offset. Keep
           // the shaft lateral enough to pass the brim and clear the face.
@@ -898,12 +1265,14 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           grip.z = a.z - sy * side + cy * forward;
           grip.y = (a._gy ?? a.y) + h + sit * ((a.st?.seatHeight ?? .462) - h * .52) + .77 + (beat[1]-.38)*span;
           m4.makeRotationY(a.yaw);
+          const elapsed = retained ? bT-a.coverAt : 1;
           a.coverAt=bT; a.coverOwner=q;
           a.coverPhase=open && !(t>0) ? -(q&7)*.043 : t;
           if (open) a.shade=sun;
           grip.drop=grip.tilt=grip.pitch=0;
           let fold=0;
           if (t>0) {
+            grip.opening=!!open;
             // Tip away from the face first. Lower only after the rim clears
             // the shoulder; turn about the grip, not the top of the pole.
             const sign=Math.sign(side), u=min(1,t*2.9), v=max(0,min(1,(t-.15)*1.79));
@@ -929,49 +1298,37 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
             continue;
           }
           if (a.passGrip) { passUmbrella(a,grip,shared,side,forward,cy,sy,h,bT,m4); if (a._av) (grip.lean ||= [0,1,0]).splice(0,3,m4.elements[4],m4.elements[5],m4.elements[6]); }
+          if (peer || a.rimLift) clearRim(a,grip,!(t>0) && peer,elapsed);
           m4.setPosition(grip.x+.77*m4.elements[4],grip.y+.77*(m4.elements[5]-1),grip.z+.77*m4.elements[6]);
-          if (!shared) { a.soloCanopy = grip; lastHolder = a; }
-          // Keep the shared umbrella visible even when the instance pool is full.
-          if (nu === 96 && lastHolder) {
-            lastHolder.passGrip = lastHolder.soloCanopy = null;
+          // Lower the companion's shielding arm only once the cloth
+          // actually covers them. npc.js checks for rain each frame.
+          if (companion && grip.mix > .85 && hypot(grip.x-a._cp.x,grip.z-a._cp.z) < .59) {
+            a._cp.wet = false;
+            // A single acknowledgment per walk, timed from actual cover.
+            companion.since ??= bT;
+            companion.now = bT;
+          }
+          // Slots for the grips belong to people, even if the detailed
+          // hand will supply the model. Only displace a solo canopy.
+          const slot = nu < 96 ? nu++ : lastSolo;
+          if (!shared) { a.soloCanopy = grip; lastSolo = slot; }
+          else if (slot === lastSolo) {
+            const prev = canopies[slot];
+            prev.passGrip = prev.soloCanopy = null;
+            while (--lastSolo >= 0 && !canopies[lastSolo].soloCanopy) {}
           }
           a._umb = a.shade ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length];
-          if (a._held & 1) m4.makeScale(0, 0, 0); // the people hold their own (people/habits.js DRAWN)
-          const slot = nu < 96 ? nu++ : 95;
+          canopies[slot] = a;
+          folded[slot] = fold;
           pr.u.setMatrixAt(slot, m4);
-          if (fold!==phases[slot]) {
-            phases[slot]=fold;
-            for(let j=0;j<4;j++) mo.morphTargetInfluences[j]=max(0,1-Math.abs(4*fold-j-1));
-            pr.u.setMorphAt(slot,mo);
-            pr.u.morphTexture.needsUpdate=true;
-          }
-          pr.u.setColorAt(slot, col.setHex(a.shade ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length]));
         } else if (a.passGrip) a.passGrip = null;
         if (nk < 8 && a._cid?.startsWith('sa:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .65, a.y, a.z + cy * .65); pr.kt.setMatrixAt(nk, m4); pr.kt.setColorAt(nk++, col.setHex(0xc8102e)); }
-        // 앉아 쉴 때는 유모차를 앞 왼쪽에 옆으로 세워 두고, 끌개와 봉지는 왼발 옆 바닥에 둔다
-        const gy = a._gy ?? a.y;
-        if (a.strl && !(a._held & 2) && a.sit && nt < 16) { m4.makeRotationY(a.yaw + PI / 2).setPosition(a.x + sy * .75 + cy * .45, gy, a.z + cy * .75 - sy * .45); pr.st.setMatrixAt(nt, m4); pr.st.setColorAt(nt++, col.setHex([0x1e3a5f, 0x52525b, 0xd6c7a1, 0x27272a, 0x6b7a5a, 0x9f1239][(q >>> 4) % 6])); }
-        if (a.trl && !(a._held & 4) && a.sit && nl < 16) { m4.makeRotationY(a.yaw).multiply(m5.makeRotationX(-.443)).setPosition(a.x + sy * .25 + cy * .5, gy, a.z + cy * .25 - sy * .5); pr.tl.setMatrixAt(nl, m4); pr.tl.setColorAt(nl++, col.setHex([0x1f2a44, 0x5b2333, 0x2f4f3a, 0x4b4b52, 0x1c1c1e, 0x7a4b6b][(q >>> 6) % 6])); }
-        if (a.sbg && !(a._held & 8) && a.sbg < 4 && a.sit && !a.sbH && ng < 48) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .3 + cy * .34, gy + .45, a.z + cy * .3 - sy * .34); pr.sb.setMatrixAt(ng, m4); pr.sb.setColorAt(ng++, col.setHex(a.sbg === 1 ? 0x1b1b1d : a.sbg === 2 ? 0xe9e8e2 : [0x2f4f3a, 0x8a7b5c, 0x1f2a44, 0x7a2e2e, 0x5b6770][(q >>> 9) % 5])); }
-        if (a.strl && !(a._held & 2) && !a.sit && nt < 16) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .7, a.y, a.z + cy * .7); pr.st.setMatrixAt(nt, m4); pr.st.setColorAt(nt++, col.setHex([0x1e3a5f, 0x52525b, 0xd6c7a1, 0x27272a, 0x6b7a5a, 0x9f1239][(q >>> 4) % 6])); }
-        if (a.trl && !(a._held & 4) && !a.sit && nl < 16) { m4.makeRotationY(a.yaw).setPosition(a.x + cy * .22 - sy * .58, a.y, a.z - sy * .22 - cy * .58); pr.tl.setMatrixAt(nl, m4); pr.tl.setColorAt(nl++, col.setHex([0x1f2a44, 0x5b2333, 0x2f4f3a, 0x4b4b52, 0x1c1c1e, 0x7a4b6b][(q >>> 6) % 6])); }
-        if (a.sbH && a._held & 8) {} else if (a.sbH && a.sbg >= 4 && ng < 48) { const H = a.sbH; m4.makeRotationY(a.yaw).multiply(m5.makeScale(.62, .5, .34)).setPosition(H.x, H.y + .12, H.z); pr.sb.setMatrixAt(ng, m4); pr.sb.setColorAt(ng++, col.setHex(a.sbg === 4 ? 0x9a7652 : 0xefe9de)); } // 테이크아웃 컵: 봉지 모양을 줄여 손에 쥔 컵으로 (아이스는 커피 비치는 갈색, 따뜻한 컵은 종이 흰색)
-        else if (a.sbH && ng < 48) { const H = a.sbH; m4.makeRotationY(a.yaw).multiply(m5.makeRotationX(a.sbS || 0)).setPosition(H.x, H.y, H.z); pr.sb.setMatrixAt(ng, m4); pr.sb.setColorAt(ng++, col.setHex(a.sbg === 1 ? 0x1b1b1d : a.sbg === 2 ? 0xe9e8e2 : [0x2f4f3a, 0x8a7b5c, 0x1f2a44, 0x7a2e2e, 0x5b6770][(q >>> 9) % 5])); }
-        if (a.activity === 'dog_walk' && !(a._held & 16) && nd < 24) {
-          const bob = Math.abs(Math.sin((a.p || 0) * PI * 4)) * .03;
-          m4.makeRotationY(a.yaw).setPosition(a.x + cy * .55 + sy * .6, a.y + bob, a.z - sy * .55 + cy * .6); pr.d.setMatrixAt(nd, m4); pr.d.setColorAt(nd++, col.setHex(K.dog[q % K.dog.length]));
-        }
       }
-      // 플레이어 아바타도 걸을 때 같은 입김 (__game.st: pos = 발, yaw = 바라보는 방향)
-      const me = globalThis.__game?.st;
-      if (bK > 0 && nb < 96 && me?.mode === 'walk' && me.pos && all) { const ph = (bT / 4 + .5) % 1 / BR_EX, f = .12 + ph * .3;
-        if (ph < 1) { m4.makeScale(.12 + ph * .3, .1 + ph * .22, .12 + ph * .3).setPosition(me.pos.x + sin(me.yaw) * f, me.pos.y + 1.47 + ph * .08, me.pos.z + cos(me.yaw) * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, 0, 0)); } }
-      for (const [m, n] of [[pr.u, nu], [pr.d, nd], [pr.kt, nk], [pr.ms, nm], [pr.sm, ns], [pr.rk, nr], [pr.sc, nr], [pr.br, nb], [pr.st, nt], [pr.tl, nl], [pr.sb, ng]]) {
-        m.count = n; m.visible = n > 0;
-        if (!n) continue;
-        uploadTransforms(m, n);
-      }
+      propTime = bT; playerBreath = !!all;
+      show(pr.kt, nk); show(pr.sm, ns); show(pr.sc, nr);
+      return drawProps;
     },
-    dispose() { dry=false; pr?.u.dispose(); pr?.sc.userData.dress.dispose(); if (pr) for (const m of [pr.u, pr.d, pr.kt, pr.ms, pr.sm, pr.rk, pr.sc, pr.br, pr.st, pr.tl, pr.sb]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } pr = null; },
+    dispose() { canopies.length = extras.length = couriers.length = 0; dry=false; pr?.u.dispose(); pr?.sc.userData.dress.dispose(); if (pr) for (const m of [pr.u, pr.d, pr.kt, pr.ms, pr.sm, pr.rk, pr.sc, pr.br, pr.st, pr.tl, pr.sb]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } pr = null; },
   };
+  return api;
 }

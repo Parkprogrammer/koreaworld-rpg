@@ -8,6 +8,7 @@
 //   and of the workshop, the pull and price of the knot lesson. People live here: nobody is named, no door leads inside.
 //   Drawing: one mesh (paving, things at the walls, foot marks), no shadow pass, hidden beyond SHOW metres of the nearest part.
 import { defer, pause } from './pause.js';
+import { visitor } from '../lib/visitor.js';
 import { lin, newPart, shaper, smooth, solid, vert } from '../props-ext/red-road.js';
 import { rows } from '../props-ext/sharosu-gil.js';
 import { speak, bubble } from '../street/encounters.js';
@@ -218,20 +219,31 @@ else totalEmissiveRadiance+=diffuseColor.rgb*uGlow*(sK>1.5&&sK<2.5?.22:.06);`).r
   let cam = null;          // { v, el, fp, busy }
   const SAY = { left: '조금 더 왼쪽이에요', right: '조금 더 오른쪽이에요', up: '조금 더 위를 보세요', down: '조금 더 아래를 보세요', ok: '좋아요, 지금 찍으세요' };
   async function stand(v) {
-    if (cam) return; const g = K.G(); css(); cam = { v, busy: true }; const c = cam; g.hands?.stop?.();
+    if (cam) return; const g = K.G(); css(); cam = { v, busy: true, current: visitor(K) }; const c = cam; g.hands?.stop?.();
     const cj = g.cj; if (cj?.setFp && !cj.fp) { cj.setFp(true, true); c.fp = 1; }
     c.el = D.createElement('div'); c.el.className = 'bk-vf'; c.b = D.createElement('b'); c.b.setAttribute('role', 'status'); c.b.translate = false; c.el.append(c.b); D.body.append(c.el); c.busy = false; look(); K.say('{n}경 {name}. 어느 쪽 풍경일까요?', { n: v.n, name: K.L(v.name) }); cue('switch', .2);
   }
-  function look() { const c = cam, p = P(), st = K.G().st, r = R.aim(c.v, p.x, p.z, st.camYaw, st.camPitch); if (r === 'far' || !K.onFoot()) { shut(); return r; } if (r !== c.r) { c.r = r; c.b.textContent = K.L(SAY[r]); c.el.classList.toggle('ok', r === 'ok'); } return r; }
+  function aim(c) { const p = P(), st = K.G().st; return R.aim(c.v, p.x, p.z, st.camYaw, st.camPitch); }
+  function look() { const c = cam, r = aim(c); if (r === 'far' || !K.onFoot() || !c.current()) { shut(); return r; } if (r !== c.r) { c.r = r; c.b.textContent = K.L(SAY[r]); c.el.classList.toggle('ok', r === 'ok'); } return r; }
   function shut() { const c = cam; cam = null; if (!c) return; c.el?.remove(); const cj = K.G()?.cj; if (c.fp && cj?.fp) cj.setFp(false, true); }
   async function shoot() {
     const c = cam; if (!c || c.busy) return; const r = look(); if (!cam) return; if (r !== 'ok') { cue('switch', .15); K.say(SAY[r]); return; }
-    c.busy = true; cue('shutter', .5); const f = D.createElement('div'); f.className = 'bk-fl'; D.body.append(f); defer(K.signal, 320, () => f.remove()); await print(); if (dead) return;
-    const s = R.stamp(K.kept, c.v.n); K.save(); if (s.first) K.reward(20); K.say(s.first ? '북촌 {n}경을 담았어요. {see} ({k}/8)' : '{n}경을 다시 담았어요. {see}', { n: c.v.n, see: K.L(c.v.see), k: s.n });
-    dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'photo' } })); defer(K.signal, 1600, active => { if (!active) return; if (cam === c) shut(); if (s.all && !dead) { K.reward(150); K.say('북촌 여덟 곳을 모두 담았어요. 조용히 걸어 주셔서 고맙습니다'); } });
+    c.busy = true; cue('shutter', .5); const f = D.createElement('div'); f.className = 'bk-fl'; D.body.append(f); defer(K.signal, 320, () => f.remove());
+    const current = () => cam === c && c.current() && K.onFoot() && aim(c) === 'ok';
+    await print(current);
+    if (dead || !current()) { if (cam === c) shut(); return; }
+    const s = R.stamp(K.kept, c.v.n); K.save(); K.fun();
+    if (s.first) K.reward(20 + (s.all ? 150 : 0));
+    K.say(s.first ? '북촌 {n}경을 담았어요. {see} ({k}/8)' : '{n}경을 다시 담았어요. {see}', { n: c.v.n, see: K.L(c.v.see), k: s.n });
+    dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'photo' } }));
+    defer(K.signal, 1600, active => {
+      if (!active) return;
+      if (cam === c) shut();
+      if (s.all && !dead && c.current()) K.say('북촌 여덟 곳을 모두 담았어요. 조용히 걸어 주셔서 고맙습니다');
+    });
   }
-  async function print() {
-    if (!await pause(K.signal) || !await pause(K.signal, 'frame') || dead) return;
+  async function print(current) {
+    if (!await pause(K.signal) || !await pause(K.signal, 'frame') || dead || !current()) return;
     try {          // the picture is only shown, never stored
       const src = K.G().renderer.domElement, h = src.height * .78, w = min(src.width * .94, h * 4 / 3), k = 360 / max(w, h), c = D.createElement('canvas'); c.width = w * k | 0; c.height = h * k | 0; const x = c.getContext('2d'); x.drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, c.width, c.height);
       const px = x.getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 0; i < px.length; i += 4004) lit = max(lit, px[i]); if (lit < 8) return; c.className = 'bk-pic'; c.setAttribute('aria-hidden', 'true'); D.body.append(c); defer(K.signal, 4200, () => c.remove());
@@ -303,12 +315,31 @@ else totalEmissiveRadiance+=diffuseColor.rgb*uGlow*(sK>1.5&&sK<2.5?.22:.06);`).r
     const say = r === 'loop' ? TIP.loop[s.knot.step - 1] : TIP[r]; if (say) speak(s.A, K.L(say), 5); if (r === 'done') finish(s);
   }
   function finish(s) {
-    const n = s.knot.stars(), first = !K.kept.knot; K.kept.knot = max(K.kept.knot || 0, n); K.kept.knots = (K.kept.knots || 0) + 1; K.save(); K.reward([0, 25, 40, 60][n]); s.A.d?.acts?.start?.(n > 1 ? 'clap' : 'nod', { side: 'R' });
+    const n = s.knot.stars(), first = !K.kept.knot; K.kept.knot = max(K.kept.knot || 0, n); K.kept.knots = (K.kept.knots || 0) + 1; K.save(); K.fun(); K.reward([0, 25, 40, 60][n]); s.A.d?.acts?.start?.(n > 1 ? 'clap' : 'nod', { side: 'R' });
     speak(s.A, K.L(['', '조금 비뚤어도 손맛이 있어요. 다음엔 더 천천히 해 봐요.', '단단하게 잘 지었어요. 조금만 더 고르면 되겠어요.', '좌우가 꼭 같네요. 처음 하는 솜씨가 아니에요.'][n]), 8); K.say(first ? '첫 매듭을 지었어요. {c} 매듭을 가져가세요' : '{c} 매듭을 하나 더 지었어요', { c: K.L(s.col[0]) }); s.end = 9;
   }
   function closeShop() { const s = shop; if (!s) return; shop = null; unwatch(s); s.A?.el?.remove(); s.A?.leave(); if (s.mesh) K.drop(s.mesh); cue('door_close', .3, SHOP.x, SHOP.z); }
 
-  return {
+  const api = {
+    destination() {
+      if (dead || !mesh || calling || cam?.busy || shop?.busy) return null;
+      const p = P(), h = K.hour();
+      if (cam) return { x: cam.v.x, z: cam.v.z, r: R.FOOT, label: K.L('사진 찍기') };
+      if (home?.A && !home.ok && hypot(home.A.x - p.x, home.A.z - p.z) < 7) return { x: p.x, z: p.z, r: 1, label: K.L('죄송하다고 인사하기') };
+      if (shop && !shop.knot?.done) {
+        if (!shop.A) return null;
+        const [bx, z] = SHOP.bench, x = bx + .85, out = [];
+        api.near(x, z, out);
+        return out.length ? { x, z, r: 1, label: out[0].label } : null;
+      }
+      const allowed = R.VIEWS.filter(v => !v.red || R.visitors(h)), got = K.kept.views;
+      const fresh = allowed.filter(v => !got?.[v.n]);
+      if (!shop && open() && !K.kept.knots && (!fresh.length || hypot(p.x - SHOP.x, p.z - SHOP.z) < 10)) {
+        return { x: SHOP.x + 1.2, z: SHOP.z, r: 1, label: K.L('공방 문 두드리기') };
+      }
+      const v = (fresh.length ? fresh : allowed).reduce((a, b) => hypot(p.x - a.x, p.z - a.z) <= hypot(p.x - b.x, p.z - b.z) ? a : b);
+      return { x: v.x, z: v.z, r: R.FOOT, label: K.L('북촌 {n}경, 발자국에 서기', { n: v.n }) + (got?.[v.n] ? ' ✓' : '') };
+    },
     get mesh() { return mesh; }, get built() { return B; }, knock, learn, pull, neighbour: g => neighbour(g || nearestGate(P())?.g), stand: n => stand(R.VIEWS[n - 1]), shoot, get shop() { return shop; }, get home() { return home; }, get cam() { return cam; },
     near(x, z, out) {
       if (!mesh || !K.onFoot()) return; const h = K.hour();
@@ -340,6 +371,7 @@ else totalEmissiveRadiance+=diffuseColor.rgb*uGlow*(sK>1.5&&sK<2.5?.22:.06);`).r
     },
     dispose() { dead = true; job = null; D.removeEventListener('click', onShout, true); shut(); away(); closeShop(); warden?.el?.remove(); warden?.leave?.(); if (listed.length) K.G()?.streamer?.collider?.removeExtra?.(listed); tex?.dispose(); K.clear(); }
   };
+  return api;
   function hush() { const A = warden, t = A.height * .905; K.keepDoing(A, 'touch', { arg: { point: [-.01, t, .125], palm: [.6, 0, -.8], fingers: [0, 1, .1], hand: 'point', via: 'index' } }); defer(K.signal, 2600, active => { if (active && warden === A) K.keepDoing(A, 'polite'); }); speak(A, K.L('쉿. 주민분들이 계세요. 천천히 걸어 주세요.'), 5); }
 }
 const VEST = { wear: ['chinos #3a3f47', 'jacket-work #55606b', 'work-vest'], shoes: 'sneakers #e9e9e6' };          // a yellow vest over a winter jacket

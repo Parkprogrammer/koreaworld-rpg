@@ -7,13 +7,19 @@
 //   collected between 00:30 and 05:30. Most districts ask for rubbish out after sunset and collect overnight; the exact hours vary by
 //   district and are not modelled. General waste goes in the white printed bag (no district name or logo), recycling in a clear one.
 //   Where: the pavement point nearest the shop (collider sidewalk, outside buildings), piles at least 1.6 m apart.
-//   Drawing: 3 instanced meshes (bags, cardboard, food bins), only within 230 m and only while some pile is out (+0 draw calls by day).
+//   Drawing: 4 instanced meshes (bags near and far, cardboard, food bins), only within 230 m and only while some pile is out (+0 draw calls by day).
 //   Households put theirs out too, at gates and poles: house-goods.js.
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js), it follows the player and the game clock by itself.
 import { drawBagPrint } from './street-clutter.js';
 import { restCanvas } from '../lib/canvas-rest.js';
 import { streetLit } from '../app-ext/prop-wear.js';
 const R = 230, MAX = { bag: 900, box: 260, bin: 260 };
+// A bag keeps its full shape (368 triangles) only near the player. Beyond NEAR it is at most a dozen pixels wide (45 cm at 45 m on a
+// 1080p screen) and gets the coarse lump that household bags have at a distance (54 triangles, house-goods.js). A shop street at
+// night had 270 bags in range: 99,000 triangles in every frame, most of them smaller than a pixel.
+// The two are dealt out again after every STEP metres walked, so a coarse bag is never closer than NEAR - STEP.
+export const NEAR = 45, STEP = 8, FAR_BAG = [6, 4];
+export const fine = (x, z, px, pz, near = NEAR) => (x - px) ** 2 + (z - pz) ** 2 < near * near;
 
 // deterministic 0..1
 export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -118,19 +124,84 @@ function binGeometry(THREE) {
 
 export function createNightTrash({ THREE }, scene) {
   const G = () => globalThis.__game, shops = new Map(), meshes = {}, o3 = new THREE.Object3D(), col = new THREE.Color();
+  // Stable across instance reordering and chunk revisits. Only a completed
+  // handoff removes a bag for the night. An interrupted lift restores it.
+  const curb = scene.userData.curbBags = {
+    available: new Map(), collected: new Set(), held: new Set(),
+    homes: [],
+    bagSource() { ensure(); return meshes.bag; },
+    resetLayout() { this.available.clear(); this.personal?.restore(); },
+    setHomes(rows) {
+      if (rows.length || this.homes.length) key = '';
+      this.homes = rows;
+    },
+    take(b) {
+      if (b.player) return this.personal?.take(b);
+      if (this.available.get(b.id) !== b) return false;
+      this.held.add(b.id); this.available.delete(b.id);
+      b.mesh.setMatrixAt(b.index, o3.matrix.makeScale(0, 0, 0));
+      b.mesh.instanceMatrix.needsUpdate = true;
+      return true;
+    },
+    release(b, loaded) {
+      if (b.player) return this.personal?.release(b, loaded);
+      if (!this.held.delete(b.id)) return;
+      if (loaded) this.collected.add(b.id);
+      else key = '';
+    }
+  };
   let key = '', dead = 0, built = false, print = null;
-  const mk = (name, geo, rough, mat = new THREE.MeshStandardMaterial({ roughness: rough, metalness: 0 })) => {
-    const m = new THREE.InstancedMesh(geo, streetLit(mat), MAX[name]);
+  // The bags of the last rebuild in the order they were placed: matrix and colour by row, and the record the collection crew holds.
+  const rowM = new Float32Array(MAX.bag * 16), rowC = new Float32Array(MAX.bag * 3), rows = [], dealt = { x: 0, z: 0 };
+  const mk = (name, geo, rough, mat = new THREE.MeshStandardMaterial({ roughness: rough, metalness: 0 }), cap = MAX[name]) => {
+    const m = new THREE.InstancedMesh(geo, streetLit(mat), cap);
     m.name = 'night-trash-' + name; m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true;
     return m;
   };
+  const show = m => {
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    if (m.count && !m.parent) scene.add(m); else if (!m.count && m.parent) m.removeFromParent();
+  };
+  // Deal the bags out to the full and the coarse mesh by their distance from (px, pz). A bag taken since the rebuild stays away.
+  function split(px, pz) {
+    const { bag, far } = meshes;
+    bag.count = far.count = 0;
+    for (let k = 0; k < rows.length; k++) {
+      const b = rows[k];
+      if (curb.available.get(b.id) !== b) continue;
+      const m = fine(b.x, b.z, px, pz) ? bag : far, i = m.count++;
+      m.setMatrixAt(i, o3.matrix.fromArray(rowM, k * 16)); m.setColorAt(i, col.fromArray(rowC, k * 3));
+      b.mesh = m; b.index = i;
+    }
+    dealt.x = px; dealt.z = pz;
+    show(bag); show(far);
+  }
   const ensure = () => {
     if (built) return;
     built = true;
     meshes.bag = mk('bag', bagGeometry(THREE), .42, bagMaterial(THREE, print = printTexture(THREE)));
+    meshes.far = mk('bag-far', bagGeometry(THREE, ...FAR_BAG), .42, meshes.bag.material, MAX.bag);
+    curb.source = meshes.bag;
     meshes.box = mk('box', boxGeometry(THREE), .9);
     meshes.bin = mk('bin', binGeometry(THREE), .55);
   };
+  let trips, loading = false, failed = false;
+  function evening(h) {
+    if (h < 18 || h >= 24) {
+      if (trips) { trips.dispose(); delete scene.userData.bagSetout; trips = null; }
+      return;
+    }
+    if (trips) return trips.reset(dayNo());
+    if (loading || failed || typeof window === 'undefined') return;
+    loading = true;
+    import('./bag-setout.js').then(({ createSetout }) => {
+      if (dead || hourNow() < 18) return;
+      ensure();
+      trips = scene.userData.bagSetout = createSetout(THREE, scene, meshes.bag, () => { key = ''; });
+      trips.reset(dayNo());
+    }).catch(() => { failed = true; }).finally(() => { loading = false; });
+  }
   const hourNow = () => { const g = G(), o = +g?.hour; if (o >= 0) return o % 24; const c = g?.clockH?.(); return Number.isFinite(c) ? c : 12; };
   const dayNo = () => Math.floor((Date.now() + 9 * 36e5) / 864e5);
   // shop list of a chunk, fetched once
@@ -152,6 +223,22 @@ export function createNightTrash({ THREE }, scene) {
     const g = G(), coll = g?.streamer?.collider;
     if (!coll?.sidewalkAt) return false;
     const day = nightOf(dayNo(), h), piles = [], n = { bag: 0, box: 0, bin: 0 };
+    curb.resetLayout(); rows.length = 0;
+    if (day !== curb.day) { curb.day = day; curb.collected.clear(); curb.held.clear(); }
+    function write(name, x, y, z, yaw, s, sy, rgb, id) {
+      const index = n[name];
+      if (index >= MAX[name] || (id && (curb.collected.has(id) || curb.held.has(id)))) return;
+      o3.position.set(x, y, z); o3.rotation.set(0, yaw, 0); o3.scale.set(s, sy, s); o3.updateMatrix();
+      col.setRGB(...rgb);
+      if (name === 'bag') { // which of the two bag meshes it goes to is for split()
+        o3.matrix.toArray(rowM, index * 16); col.toArray(rowC, index * 3);
+        curb.available.set(id, rows[index] = { id, index, mesh: null, x, y, z, s, sy, color: col.clone() });
+      } else { meshes[name].setMatrixAt(index, o3.matrix); meshes[name].setColorAt(index, col); }
+      n[name]++;
+    }
+    for (const [, tint, x, y, z, yaw, s] of curb.homes) {
+      write('bag', x, y - .005, z, yaw, s, s, tint ? [.55, .61, .68] : [.87, .85, .8], day + '/home/' + x + '/' + z);
+    }
     let cold = false;
     const tx0 = Math.floor((px - R) / 500), tx1 = Math.floor((px + R) / 500), tz0 = Math.floor((pz - R) / 500), tz1 = Math.floor((pz + R) / 500);
     for (let tx = tx0; tx <= tx1; tx++) for (let tz = tz0; tz <= tz1; tz++) {
@@ -166,29 +253,28 @@ export function createNightTrash({ THREE }, scene) {
         if (!at || piles.some(q => (q[0] - at[0]) ** 2 + (q[2] - at[2]) ** 2 < 2.56)) continue;
         piles.push(at);
         const { bags, box, bin } = pileOf(cat, seed), yaw = hash(seed, 5) * 6.2832, c = Math.cos(yaw), si = Math.sin(yaw);
-        const put = (name, dx, dz, sc, sy, rot, rgb) => {
-          const m = meshes[name];
-          if (n[name] >= MAX[name]) return;
+        const put = (name, dx, dz, sc, sy, rot, rgb, id) => {
           const x2 = at[0] + dx * c - dz * si, z2 = at[2] + dx * si + dz * c, y = coll.sidewalkAt(x2, z2);
-          o3.position.set(x2, (y > -1e8 ? y : at[1]) - .01, z2); o3.rotation.set(0, yaw + rot, 0); o3.scale.set(sc, sc * sy, sc); o3.updateMatrix();
-          m.setMatrixAt(n[name], o3.matrix); m.setColorAt(n[name], col.setRGB(...rgb)); n[name]++;
+          write(name, x2, (y > -1e8 ? y : at[1]) - .01, z2, yaw + rot, sc, sc * sy, rgb, id);
         };
         bags.forEach(([dx, dz, sc, clear], i) => {
           const t = hash(seed, 40 + i);
+          if (trips && (at[0] - px) ** 2 + (at[2] - pz) ** 2 < 110 ** 2) {
+            const bx = at[0] + dx * c - dz * si, bz = at[2] + dx * si + dz * c;
+            const by = coll.sidewalkAt(bx, bz);
+            if (trips.shop({ id: x + '/' + z + '/' + i, x: bx, z: bz, y: (by > -1e8 ? by : at[1]) - .01,
+              yaw: yaw + t * 6, s: sc, sy: sc * (.85 + .3 * hash(seed, 50 + i)), clear })) return;
+          }
           // volume-rate bags: off-white to pale tint; recycling: clear, blue-grey from what is inside
           const rgb = clear ? [.5 + .1 * t, .56 + .1 * t, .62 + .08 * t] : [.82 + .1 * t, .8 + .1 * t, .74 + .12 * (1 - t)];
-          put('bag', dx, dz, sc, .85 + .3 * hash(seed, 50 + i), t * 6, rgb);
+          put('bag', dx, dz, sc, .85 + .3 * hash(seed, 50 + i), t * 6, rgb, day + '/' + x + '/' + z + '/' + i);
         });
         if (box) put('box', 0, -.55, 1, 1, .2 * hash(seed, 61), [.48, .36, .23]);
         if (bin) put('bin', .55, -.2, 1, 1, hash(seed, 62) * 6, hash(seed, 63) < .5 ? [.85, .62, .12] : [.28, .45, .32]);
       }
     }
-    for (const [name, m] of Object.entries(meshes)) {
-      m.count = n[name];
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-      if (m.count && !m.parent) scene.add(m); else if (!m.count && m.parent) m.removeFromParent();
-    }
+    for (const name of ['box', 'bin']) { meshes[name].count = n[name]; show(meshes[name]); }
+    split(px, pz);
     return !cold;
   }
   const tick = setInterval(() => {
@@ -196,10 +282,12 @@ export function createNightTrash({ THREE }, scene) {
     const g = G(), P = g?.st?.pos;
     if (!P) return;
     const h = hourNow();
+    evening(h);
+    if (loading) return;
     // by day nothing is out: skip all work (the first evening tick builds the meshes)
-    if (h >= 6 && h < 19.9) { if (key !== 'day') { key = 'day'; for (const m of Object.values(meshes)) m.removeFromParent(); } return; }
-    const k = Math.round(P.x / 60) + ',' + Math.round(P.z / 60) + ',' + Math.round(h * 10) + ',' + (g.streamer?.committedCount >> 3);
-    if (k === key) return;
+    if (h >= 6 && h < 18) { if (key !== 'day') { key = 'day'; curb.resetLayout(); rows.length = 0; curb.route?.dispose(); for (const m of Object.values(meshes)) m.removeFromParent(); } return; }
+    const k = nightOf(dayNo(), h) + ',' + Math.round(P.x / 60) + ',' + Math.round(P.z / 60) + ',' + Math.round(h * 10) + ',' + (g.streamer?.committedCount >> 3);
+    if (k === key) { if (rows.length && !fine(P.x, P.z, dealt.x, dealt.z, STEP)) split(P.x, P.z); return; }
     key = k;
     ensure();
     if (!rebuild(P.x, P.z, h)) key = '';
@@ -207,8 +295,10 @@ export function createNightTrash({ THREE }, scene) {
   return {
     update() {},
     dispose() {
+      curb.route?.dispose(); curb.personal?.dispose(); delete scene.userData.curbBags;
       dead = 1; clearInterval(tick);
       for (const m of Object.values(meshes)) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
+      trips?.dispose(); delete scene.userData.bagSetout;
       print?.dispose();
     },
   };

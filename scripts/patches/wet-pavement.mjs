@@ -18,6 +18,9 @@ const edit = (part, code) => {
 const color = data.road.find(([key]) => key === 'color_fragment');
 color[1] = color[1].replace('textureGrad(tStreetWear,uv,stDx*flip*.19375,stDy*flip*.19375).rg',
   'roadProjection(tStreetWear,uv,stDx,stDy,flip*.19375)');
+// Do not apply a second full-strength grain over scanned asphalt. Leave
+// stGrain itself alone: it also locates paint chips and worn edges.
+color[1] = color[1].replaceAll('stGrain*1.85)', 'stGrain*1.85*(1.-.85*uScans*stRoad))');
 edit('common', `
 uniform float uRain,uTime;
 uniform sampler2D uFrontage;
@@ -175,10 +178,12 @@ vec2 walkSlope=vec2(0.);
 vec2 sight=groundView(cameraPosition-vR01W,normalize(vR01N));
 float grainMix=uScans*stRoad*rdAsp*(1.-rdSn)*(1.-S(.023,.12,rdFw));
 if(grainMix>.001){
-  SurfaceSample aggregate=groundScan(vec2(0.),stPos*.25,stDx*.25,stDy*.25,sight,.72*(1.-rdPud));
+  // Finer aggregate. Match both gradients to the new repeat distance so
+  // that subpixel chips fade smoothly at a grazing angle.
+  SurfaceSample aggregate=groundScan(vec2(0.),stPos*.55,stDx*.55,stDy*.55,sight,.58*(1.-rdPud));
   float grit=dot(aggregate.tint,vec3(.25,.6,.15))-1.;
   roadScan=vec3(aggregate.slope,aggregate.rough-.35*grit)*grainMix;
-  diffuseColor.rgb*=mix(vec3(1.),clamp(aggregate.tint+.78*grit,.53,1.58),grainMix);
+  diffuseColor.rgb*=mix(vec3(1.),clamp(aggregate.tint-.12*grit,.68,1.36),grainMix);
 }
 // Concrete aggregate sits under the existing herringbone and tactile ribs.
 float poreMix=uScans*stPaved*(1.-rdSn)*(1.-.8*walkSeal)*(1.-S(.017,.085,rdFw));
@@ -258,11 +263,19 @@ if(wetHere>.001&&rdAsp>.1&&vR01N.y>.8){
     float ridges=clamp(.77+.65*(worn-.5)+.33*fill-.43*roadScan.z,.38,1.);
     pool=mix(pool,max(standing,S(.22,.87,pool)*(.54+.46*fill))*ridges,rim*.94);
     diffuseColor.rgb*=1.-rim*(.19*pool+.14*(1.-worn));
+    // Worn wheel paths displace the shallow film onto the shoulders.
+    // Keep full pools in deep hollows and the continuous gutter below.
+    float path=clamp(rdWt,0.,1.)*(1.-isWalk)*rim;
+    float drain=(1.-S(.46,.94,standing))*path;
+    float islands=S(.28,.72,worn+.27*roadScan.z-.14*fill);
+    pool*=1.-drain*(.32+.52*islands);
+    pool*=1.-.28*islands*rim*(1.-standing);
     rdPud=mix(rdPud,pool,rim*.69);
   }
   // The gutter sheet is one body of water, not hollows between stones.
   pool=max(pool,rdGut);rdPud=max(rdPud,rdGut);
   float film=.16+.19*S(-.21,.19,edge);
+  if(uTrace>1.5)film*=1.-.48*clamp(rdWt,0.,1.)*(1.-isWalk)*(1.-S(.026,.13,rdFw));
   rdWater=wetHere*rdAsp*(1.-rdSn)*mix(film,1.,pool)*(1.-S(.14,.65,rdFw));
   // Rained-on paving blocks carry a film of water over the whole face and more in the joints and low blocks, so the pavement
   // has a sheen toward the sky and the lit fronts and rain rings like the road, and reads darker (with road.4 about .44 of dry,

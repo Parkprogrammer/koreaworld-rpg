@@ -161,6 +161,33 @@ const {
     // Match the English name and romanized district in either order, even
     // when the nationwide directory arrives after the first query.
     const names = async q => (await mgr.suggest(q)).map(row => row[0]);
+    // Search aliases must select the existing public door, not an apron,
+    // a runway, or the other terminal at Gimhae.
+    const { airports } = await import('../public/airports/layout.js');
+    for (const field of airports) {
+      const terminals = field.terminals.filter(t => !t.big);
+      if (!terminals.length) continue;
+      const rows = await mgr.suggest(field.name.replace('국제','') + '터미널');
+      for (const t of terminals) {
+        const row = rows.find(r => r[0] === field.name + ' 여객청사 ' + t.label);
+        assert.ok(row, field.code + ' ' + t.label);
+        assert.deepEqual(row.slice(3,5), t.entry);
+        assert.deepEqual(row[6], [t.ry,-.07]);
+      }
+    }
+    for (const q of ['김해공항 국내선', '김해국제공항국내선터미널', '김해공항 국내선청사', 'PUS DOM',
+      'Gimhae Domestic Terminal', 'PUS domestic terminal']) {
+      assert.deepEqual(await names(q), ['김해국제공항 여객청사 DOM'], q);
+    }
+    const gimhae = airports.find(a => a.code === 'PUS');
+    const intl = gimhae.terminals.find(t => t.label === 'PUS');
+    for (const q of ['김해공항 국제선', '김해국제공항국제선터미널', '김해공항 국제선청사',
+      'Gimhae International Terminal', 'PUS international terminal', 'PUS INTL']) {
+      const rows = await mgr.suggest(q);
+      assert.deepEqual(rows.map(r => r[0]), ['김해국제공항 여객청사 PUS'], q);
+      assert.deepEqual(rows[0].slice(3, 5), intl.entry);
+      assert.deepEqual(rows[0][6], [intl.ry, -.07]);
+    }
     // Explicit challenge terms work from Seoul without replacing ordinary places.
     assert.equal((await names('명산 가야산'))[0], '가야산 칠불봉');
     assert.equal((await names('summit Gayasan'))[0], '가야산 칠불봉');
@@ -615,8 +642,23 @@ const {
     inp.value = 'rsu trip';
     inp.oninput();
     assert.ok(!ls.innerHTML.includes(yeosu[0]));
-    station.dataset.t = 'a';
+    // Reopening alone must not undo a deliberate station filter.
+    mgr.close();
+    mgr.openModal();
+    assert.equal(station.className, 'on');
+    assert.ok(!ls.innerHTML.includes(yeosu[0]));
+    inp.value = 'RSU 여행';
+    inp.oninput();
+    assert.equal(t0.className, 'on');
+    for (const label of yeosu) assert.ok(ls.innerHTML.includes(label));
+    // Switching back to stations explicitly still filters the same trip.
     rt.onclick({ target: station });
+    assert.ok(!ls.innerHTML.includes(yeosu[0]));
+    mgr.close();
+    mgr.openModal();
+    inp.value = 'Yeosu Airport trip';
+    inp.oninput({inputType:'insertFromPaste'});
+    assert.equal(t0.className, 'on');
     for (const label of yeosu) assert.ok(ls.innerHTML.includes(label));
     assert.equal(teleports.length, visits);
     await mgr.teleportByInput('RSU 여행');
@@ -675,13 +717,22 @@ const {
       manifest, st, bridges: [], map: { pool: [] }, onToast() {},
       teleport: async (x, z, label, a, o, options) => { teleports.push({ x, z, label, options }); },
     });
-    const { regionalMeals } = await import('../public/journey/food-data.js');
+    const { regionalMeals, tourMeals } = await import('../public/journey/food-data.js');
     for (const [, market, la, lo, dish] of regionalMeals()) {
       const result = await meals.teleportByInput(dish);
       assert.ok(result.ok, dish);
       const dest = teleports.at(-1);
       assert.equal(dest.label, dish);
       assert.ok(dest.options.search);
+      assert.deepEqual([dest.x, dest.z], [(lo - lon) * kx, (lat - la) * kz], market);
+    }
+    // A dish can have two tasting stops in different counties. Search
+    // with the market to select the second one, without moving the first.
+    for (const [, market, la, lo, dish] of tourMeals([])) {
+      const result = await meals.teleportByInput(dish + ' ' + market);
+      assert.ok(result.ok, dish);
+      const dest = teleports.at(-1);
+      assert.equal(dest.label, dish);
       assert.deepEqual([dest.x, dest.z], [(lo - lon) * kx, (lat - la) * kz], market);
     }
     const previousWindow = globalThis.window;

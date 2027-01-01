@@ -28,6 +28,8 @@ function courseText(site) {
   return site.rows.map(c => c.start + ' - ' + c.end + ' ' + (c.len / 1000).toFixed(1) + 'km').join(', ');
 }
 
+const markerRange = (m, x, y, z) => Math.abs(m.y - y) < 6 ? hypot(m.x - x, m.z - z) : Infinity;
+
 export function createLife({ THREE, env, scene }) {
   const K = makeKit({ THREE, scene, place: { id: 'peaks' } }), G = K.G, clouds = createClouds(THREE, scene); let here = null, reached = null, hiker = null, valley = 0, fog = 0, stood = 0;
   /** the summit within r of the player, on its ground of now */
@@ -41,17 +43,22 @@ export function createLife({ THREE, env, scene }) {
     }
     return t;
   }
-  const leave = () => { reached = null; stood = 0; hiker?.dispose(); hiker = here = null; };
+  // A summit can stay in range through a body change or a round trip.
+  // Only consecutive samples from the same visitor count towards the stay.
+  let staying = null, startedDay;
+  const leave = () => { staying = reached = null; stood = 0; hiker?.dispose(); hiker = here = null; };
   const name = p => p.mountain === p.top ? p.top : `${p.mountain} ${p.top}`;
-  async function reach(p) {
-    reached = visitor(K);
-    const r = climb(K.kept, p.id, today().no); if (!r) return; K.save(); if (!r.first) { K.say('{name}에 다시 올랐어요. {n}번째예요.', { name: name(p), n: r.times }); return; }
+  function reach(p, day) {
+    reached = staying;
+    const r = climb(K.kept, p.id, day); if (!r) return; K.save(); K.fun(); if (!r.first) { K.say('{name}에 다시 올랐어요. {n}번째예요.', { name: name(p), n: r.times }); return; }
     K.say(p.listed ? '{name} {m} 정상! 100대 명산 가운데 {k}곳째예요. ({k}/{all})' : '{name} {m} 정상!', { name: name(p), m: metres(p), k: r.got, all: LISTED }); K.reward(p.ele > 1000 ? 60 : 40);
     if (r.all) { K.say('섬과 서울 밖의 100대 명산을 모두 올랐어요!'); K.reward(500); }
   }
   function read(p) {
-    const f = told(p), q = next(K.kept, p.x, p.z), first = `${name(p)} ${metres(p)}`; K.say(first);
-    if (f) K.say(f); else if (q) K.say('다음 산은 직선으로 {d}km예요. 지도에서 “명산 {name}”을 검색해 보세요.', { name: name(q), d: (hypot(q.x - p.x, q.z - p.z) / 1000).toFixed(1) });
+    const f = told(p), first = `${name(p)} ${metres(p)}`; K.say(first);
+    if (f) return K.say(f);
+    const q = next(K.kept, p.x, p.z);
+    if (q) K.say('다음 산은 직선으로 {d}km예요. 지도에서 “명산 {name}”을 검색해 보세요.', { name: name(q), d: (hypot(q.x - p.x, q.z - p.z) / 1000).toFixed(1) });
   }
   return {
     get here() { return here; }, clouds, get hiker() { return hiker; }, get fog() { return fog; },
@@ -61,7 +68,19 @@ export function createLife({ THREE, env, scene }) {
       else if (t) here = t; if (!here) { fog = 0; return; }
       const d = today(), h = hour(), W = G().weather, far = hypot(here.x - P.x, here.z - P.z), rest = resting({ hour: h, month: d.m, weekend: d.week % 6 === 0, mode: W?.mode, temp: tempAt(here.y), fame: FAMOUS.has(here.id) ? 1.2 : .7 });
       hiker?.want(rest && !env.low, d.no, far); // on low settings one person is half a millisecond a frame: the top stays empty
-      stood = K.onFoot() && onTop(P, stoneAt(here)) ? stood + 1 : 0; if (stood === 4) reach(here.p); // two seconds on the top
+      if (!K.onFoot() || !onTop(P, stoneAt(here))) {
+        staying = null;
+        stood = 0;
+      } else {
+        // Restart an unfinished stay across midnight. Once credited, waiting
+        // in place through a clock change must not grant another climb.
+        if (!staying?.() || (stood < 4 && startedDay !== d.no)) {
+          staying = visitor(K);
+          startedDay = d.no;
+          stood = 0;
+        }
+        if (stood < 4 && ++stood === 4) reach(here.p, d.no);
+      }
       fog = P.y > here.y - 150 && cloudMorning(d.no, here.i, d.m) ? cloudSea({ hour: h, month: d.m, clear: (W?.mode || 'clear') === 'clear', wind: wind().ms, wet: W?.wet || 0, top: here.y }) : 0;
     },
     /** every frame while something here moves */
@@ -82,11 +101,16 @@ export function createLife({ THREE, env, scene }) {
             guideAction(K, t.p, () => !reached?.() && here?.p === t.p && stoneAt(here)));
         }
       }
-      if (env.markers) for (const m of env.markers.values()) {
-        if (Math.abs(m.y - G().st.pos.y) >= 6) continue;
-        const d = hypot(m.x - x, m.z - z);
+      if (env.markers) for (const [key, m] of env.markers) {
+        const y = G().st.pos.y;
+        let at = m, d = markerRange(m, x, y, z);
         if (m.gate && d < 9) put(m, d, 9, '📋', '입산 안내판 보기', () => K.say(...reading(today(), hour())));
-        if (m.course && d < 6) put(m, d, 6, '🪧', '안내판 읽기', () => K.say(courseText(m.course)));
+        if (!m.course) continue;
+        if (d >= 6 && m.start) { at = m.start; d = markerRange(at, x, y, z); }
+        if (d < 6) put(at, d, 6, at.trailMap ? '🗺️' : '🪧', at.trailMap ? '등산로 안내도' : '안내판 읽기', () => {
+          const p = G().st.pos;
+          if (K.onFoot() && env.markers.get(key) === m && markerRange(at, p.x, p.y, p.z) < 6) K.say(courseText(m.course));
+        });
       }
     },
     dispose() { leave(); clouds.dispose(); K.clear(); },

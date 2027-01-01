@@ -32,13 +32,13 @@ function polyBB(P, ax = 1, az = 0) {
 }
 // Local map generators invoke the worker synchronously after initialization.
 // Browser workers fetch survey geometry only when the first Han tile arrives.
-let survey;
+let riverModule, survey;
 // Node map tools need synchronous decoding. Keep the browser module graph
 // free of top-level await and fetch the survey only when the tile needs it.
 if (!import.meta.env?.PROD && globalThis.process?.getBuiltinModule && import.meta.url.startsWith('file:')) {
-  survey = process.getBuiltinModule('node:module').createRequire(import.meta.url)('./survey-surface.js');
+  riverModule = process.getBuiltinModule('node:module').createRequire(import.meta.url)('./survey-surface.js');
 }
-const surveyed=(x,z)=>survey?.has(activeTiles,x,z,1);
+const surveyed = (x, z) => survey?.has(activeTiles, x, z, 1);
 function sampleT(t, x, z, cov, cl) {
   let fx = (x - t.x0) / t.cell, fz = (z - t.z0) / t.cell, nx = t.n || t.nx, nz = t.n || t.nz;
   if (cov) { fx = round(fx); fz = round(fz); return fx < 0 || fz < 0 || fx >= nx || fz >= nz ? null : t.cover[fz * nx + fx]; }
@@ -62,7 +62,7 @@ function ht(x, z, cov) {
 }
 
 function geo(d) {
-  // Only p is read outside. The rest grow as typed arrays: as lists of numbers one dense tile left up to 60 MB behind.
+  // Only p is exposed directly. Pass live arrays to the wall fitter. The rest grow as typed arrays: as lists of numbers one dense tile left up to 60 MB behind.
   const p = [];
   // A sparse tile can have no walls, glazing, shop fronts or details. Wait
   // for the first vertex and triangle before committing 60 KiB per batch.
@@ -81,6 +81,7 @@ function geo(d) {
   };
   return {
     p, t,
+    floors: (...a) => SM?.floors?.(p, u, e, c, ...a),
     v: (x, y, z, nx, ny, nz, col, D = d, s = .06, w = .06) => {
       if (!N || N == e.length) { n = wide(n, 3); c = wide(c, 3); u = wide(u, 2); e = wide(e, 1); }
       const k = N * 3; p.push(x, y, z); n[k] = nx; n[k + 1] = ny; n[k + 2] = nz;
@@ -178,14 +179,15 @@ function segN(P, i) {
 }
 const rect4 = (x, z, a, b, ux, uz) => PROFILE[9].flatMap(([s, t]) => [x + s * a * ux - t * b * uz, z + s * a * uz + t * b * ux]);
 
-function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip, nbBufs, xw, hd, walls, crossing},maskHan) {
+function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip, nbBufs, xw, hd, walls, crossing}, hanHit) {
   const isNear = lod == 'near', noWallDetail = 1e4;
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
+  let shopTrim;
   const dbox = (...a) => box(detB, ...a);
   const yAt=(Y,i,x,z)=>Y[i]??((survey?.apron(x,z,surveyed,ht)??ht(x,z))+Y);
   const ribbon = (P, w, dy, col, det, jFn, off = 0, uvS = .2, u0 = 0) => {
     const hw = w * .5, cols = dy[0] != null ? 1 : w>16?4:w>7?2:1;
-    SM?.r(roadB.p.length/3,P.length*(cols+1),dy);
+    SM?.r(roadB.p.length/3,P.length*(cols+1),dy,P);
     let arc = P.arc || 0;
     for (let i = 0; i < P.length; i++) {
       if (i) arc += sl(P, i);
@@ -235,15 +237,12 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
   const nbHit = segHits(nbS, 15);
   if (isNear) nbHit.outside = SM?.outside?.(nbBufs, decodeChunk, inPoly, polyBB, grid25);
   const fromCenter = ([x,z]) => max(abs(x-hcx0-250),abs(z-hcz0-250));
-  const hanHit = maskHan && survey.bridgeHit(I,overlaps);
   const ways = [], [gAdd, gAt] = grid25();
   for (const r of ch.roads) {
     const pts = [], f = r.flags;
     eachPt(r.pts, (x,z) => pts.push([x,z]));
     let parts = SM?.curve(r, pts, isNear) || [pts];
-    if (maskHan && r.c != 8 && pts.length > 1 && !SM?.x(pts)) {
-      parts=survey.clipDeck(r,pts,hanHit,ht,sdir,lp);
-    }
+    if (hanHit) parts = survey.clipDeck(r, pts, hanHit, ht, sdir, lp, SM, parts);
     // Han deck clipping resamples even untouched roads every 8 m.
     // Retain the source for the paint key, including both outside cuts.
     for (const p of parts) ways.push({ paintPath: p !== pts && pts, c: r.c, w: r.w, f, b: !!(f & RFLAG_BRIDGE), o: f >> 1 & 1, u: f >> 1 & 2 || f < 128 && f & 8 && 6, pts: p });
@@ -338,7 +337,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
     const bay = (dm >> 12 & 255) / 10 || (glass || k == 6 && h >= 12 ? 1.6 : b0w < 0 ? -b0w : b0w * (.8 + .35 * hr(13, 13)));
     const floor = glass ? 3.8 : PROFILE[3][k], h9 = h >= 9 && h < 20;
     // 단층(3 m 이상, 30 m2 넘는) 길가 건물도 1층 가게 앞면: 위층 창 한 줄만 있으면 반쯤 묻힌 건물처럼 보였다 (왕십리동, 2026-12-12)
-    const open = RS?.includes(bIdx);
+    // A surveyed entrance across a broad pavement may be outside the road search.
+    const trim = TB[20]?.[dm >>> 20], entrance = trim?.shopEdge;
+    const open = RS?.includes(bIdx) || entrance >= 0;
     const shopOK = !walls && !palaceGate && isNear && (h >= 6.5 || h >= 3 && abs(s) > 30 || k == 3 && abs(s) > 60) && ((k & 3) > 1 || open);
     const detailFacade = isNear && !isFill && !roofIsGiwa && h >= 6 && top - base > 6, dfN = detailFacade && !glass;
     const facadeTop = detailFacade ? top - .9 : top, facadeH = facadeTop - gc;
@@ -367,6 +368,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
     let proceduralFacade = hipRise ? gable ? FACADE_GABLE : FACADE_HIP : 0;
 
     const lightV = windowUvOffset(windowBuildingSeed(cx, cz), k != 1 && k != 2 && (glass || k == 3 || k == 7));
+    const wallStart = wallB.p.length;
     let per = 0, win = 0, sh = 0, q0 = DQ.length, PG, SG, tops;
     for (let i = 0; i < n; i++) {
       let j = (i + 1) % n, xi = P[i * 2], zi = P[i * 2 + 1], xj = P[j * 2], zj = P[j * 2 + 1];
@@ -388,15 +390,18 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
       const eq = (B, y0, y1, c, ...r) => wq(B, xi, zi, xj, zj, y0, y1, nx, nz, c, ...r);
       let lo = base;
       const pw = k == 2 && [2, 4].some(o => inB(...ep(.25, o)) && inB(...ep(.75, o)));
-      if (shopOK && !rc.home && L >= 3 && !pw) {
-        const mx = (xi + xj) * .5, mz = (zi + zj) * .5;
+      // A short wall needs a unique tenant and a walkable landing, checked by add-street-shops.
+      const pieces = trim?.[i];
+      const compact = L < 2.6 && open && k == 3 && !fitted && TB[23]?.[[xi, zi, xj, zj]];
+      if (shopOK && !rc.home && (L >= 3 || compact) && !pw) {
+        const [mx, mz] = ep(.5, 0);
         // The road may belong to the next chunk (nbHit: classes up to 4), as on Itaewon-ro.
-        const fr = (d, c = open ? 7 : k == 3 ? 6 : 4) => onRoad(mx + nx * d, mz + nz * d, 2, c) || c > 3 && nbHit(mx + nx * d, mz + nz * d, 2);
-        if ((k != 2 || open || fr(4, 3) || fr(10, 3) || !RS && hr(11, 11) < .22) && (RS?.includes(bIdx - ~i / 1e3) || fr(4) || fr(10) || fr(15, 4) ||
+        const fr = (d, c = open ? 7 : k == 3 ? 6 : 4) => onRoad(...ep(.5, d), 2, c) || c > 3 && nbHit(...ep(.5, d), 2);
+        if ((k != 2 || open || fr(4, 3) || fr(10, 3) || !RS && hr(11, 11) < .22) && (compact || entrance === i || RS?.includes(bIdx - ~i / 1e3) || fr(4) || fr(10) || fr(15, 4) ||
           // Beyond a wide pavement keep the road and obstruction tests.
           // On fitted podiums only open edges with measured shop mounts.
           h < 20 && (!fitted || fitted.shopEdges?.[i]) && fr(22, 4) &&
-          ![4, 9, 14].some(d => inB(mx + nx * d, mz + nz * d)))) {
+          ![4, 9, 14].some(d => inB(...ep(.5, d))))) {
           // Anchor the door to the street-facing wall. A large building's
           // centre can sit a storey above or below its downhill shops.
           // Keep up to 2.6 m of clearance under low roofs. Compress the
@@ -411,6 +416,10 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
             eq(wallB, base, st - 1.1, PALETTE[7]); eq(wallB, st - 1.1, st, PALETTE[8]);
             for (let f = 1; f < sb; f++) edgeQuad(wallB, f / sb - .18 / L, f / sb + .18 / L, .03, base, st - 1.1, PALETTE[9]);
           } else {
+            // The sign planner reads this same quad. Keep just the wall index
+            // and datum, not another copy of its window frames and ledges.
+            if (detailFacade && pieces)
+              (shopTrim ||= {})[shopB.p.length / 3] = [gc, dm >>> 20, i];
             eq(shopB, b0, st, lin(TB[1][fl(rR(mx, mz) * 7)]), undefined, u0 + sb, u0, lightV, 1 + lightV, L / sb / 500);
             const sa = max(1.6 / L, .5 - 6 / L);
             // 지방 벽돌 상가(scripts/patches/regional-walls.mjs r12Rg: 서울 상자 밖, 회청색 rb < −.075, 씨앗 해시 t45Sample(sd,−29,−31) < .6 = 씨앗 비트표 0x6578bc8,
@@ -510,7 +519,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
         if (dm) {
           const ac = mul(ac0, shade), ew = (a, b, o, y0, y1) => edgeQuad(wallB, a, b, o, y0, y1, ac, plainDet);
           // Registered near-only entrance trim, baked in worker-tables. No shop signs or extra colliders.
-          if (dm >>> 20) for (const [t, o, y, w, h, d, c] of TB[20]?.[dm >>> 20]?.[i] || []) {
+          if (pieces) for (const [t, o, y, w, h, d, c] of pieces) {
             if (d) {
               const [x, z] = ep(t, o);
               dbox(x, gc + y, z, w, h, d, c, ux, uz, undefined, 1);
@@ -598,6 +607,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
     }
 
     coll.push(mkC(P, x0, z0, x1, z1, top + hipRise, { ridge, k, est, gw, win: win * rows, proceduralFacade, sg: SG, tops, open, fl: !glass && rows, pil: piloti }));
+    if (tops && k == 3 && !(ov || fitted)) wallB.floors(wallStart, gc, coll.at(-1));
     if (isNear && fitted) structures.mark(coll.at(-1), fitted);
   }
 
@@ -729,7 +739,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
     const endC = ends.map((idx, e) => {
       const p=P[idx], k=sk(p), cap=grade?.[e], joint=brE[k];
       let hy=null;
-      if(maskHan) {
+      if(hanHit) {
         const [nx,nz]=segN(P,idx);
         hy=hanHit(p[0],p[1],nz,-nx,1);
       }
@@ -740,9 +750,9 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
     if (c0 || c1 || tot >= (exp ? isLow ? 6 : 4 : 22)) {
       // 서울 개략 지형은 경계 밖의 전국 지형과 수십 m 다를 수 있다.
       // 전국 교량도 차량과 같이 소유 타일의 지표를 기준으로 삼는다.
-      const g = P.map(p => ht(...p)), d0 = exp || maskHan ? P.map(p => datumAt(...p)) : g, dy = RY[isLow ? c : 0], wf = isLow ? 5.05 : 8.05;
+      const g = P.map(p => ht(...p)), d0 = exp || hanHit ? P.map(p => datumAt(...p)) : g, dy = RY[isLow ? c : 0], wf = isLow ? 5.05 : 8.05;
       // 램프 끝 높이 상한(public/data/deck-ends.json, scripts/build-deck-ends.mjs): 땅 끝에서 다리 줄기를 따라 잰 거리 x 기울기
-      const deckH = isLow ? .45 : min(r.dh || .45, SM?.cap(E,tot,maskHan) ?? 99);
+      const deckH = isLow ? .45 : min(r.dh || .45, SM?.cap(E,tot,hanHit) ?? 99);
       const eh = endC.map(([on, hy, height], e) => !on || isLow ? 0 : hy != null ?
         max(0, hy - d0[ends[e]] - dy) : E[e] ?? height ?? deckH);
       const rampL = min(140, tot * (c0 != c1 ? .95 : .48)) || 1, minCl = min(deckH, 4.5);
@@ -758,7 +768,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
         const on = endC[e][0];
         ys[i] = max((on && !isLow ? d0[i] : g[i]) + dy + eh[e], on && ht(...P[i], 1) == 3 ? wf : -INF);
       });
-      if (!isLow) SM?.g(ys,dist,g,maskHan && P);
+      if (!isLow) SM?.g(ys,dist,g,hanHit && P);
       // 갈라지기 전 차로 폭이 겹친 곳은 같은 높이 표본을 차량과 충돌 면에 함께 쓴다.
       if (tot) smoothDeck(ys, dist, tot, isLow, PROFILE[17]?.[sk(P[0], 1) + '/' + sk(P[last], 1)]);
       survey?.fitRiverApproach(surveyed,P,ys,dist,g,dy);
@@ -769,8 +779,8 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
   }
   const extPt = (a, b, e) => { const t = e / (dst(a, b) || 1); return [...lp(a, b, -t), t]; };
   // 입체 도로 구조물(public/structs/road-structs.js, 번들 밖): 육교,계단,터널 입구를 그리고, 걸을 수 있는 상판,계단 길은 아래 roadSegs의 ways.filter에 더한다
-  const stationPaint=survey && hd && SM?.stationPaint?.(ch,hd);
-  if(survey && !stationPaint)hd=survey.clipPaint(hd,surveyed);
+  const streetPaint = !survey || hd && SM?.stationPaint?.(ch, hd);
+  if (!streetPaint) hd = survey.clipPaint(hd, surveyed);
   SM?.(ch, roadB, isNear && ways, hd, nbHit.at, segDist, gAt, crossing);
   const node = {};
   // Complete portal cuts and ramp inserts before ranking overlaps.
@@ -796,7 +806,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
     // Use the dedicated survey markings on ground streets inside the mapped area.
     // Bridges and tunnels still need their own lane markings above or below it.
     const rCode = c <= 4 && w >= 5 ?
-      (r.b || r.t || stationPaint || !P.every(([x, z]) => surveyed(x, z)) ?
+      (r.b || r.t || streetPaint || !P.every(([x, z]) => surveyed(x, z)) ?
         min(round(w * 5), 200) * 16 + (r.o | r.u | (r.t ? 4 : 0) | (!(c + r.u) || r.b) * 8) : 0) :
       c == 6 && r.u ? w / 50 : 0; // 비트: 버스 2 = 중앙, 2|4 = 가로변(회전교차로와 겹치지 않음). 등급 6의 버스 비트 = 초가 마을 흙길 (korea-stream.js folkLanes): 산책로처럼 가장자리가 녹는 길
     const rCol = lin(c == 6 && rCode ? [.8, .7, .6] : TB[4][c != 7 ? c : atCh(TR0) && pts.every(([x, z]) => overlaps(x, z, 0, TR0[2], TR0[4], TR0[3], TR0[5])) ? 6 : pts.every(([x, z]) => ht(x, z, 1) % 6 != 1 || ht(x, z) < 15) ? 5 : c]); // 숲(cover 1, 7) 밖 보행로(도시, DDP,여의도공원 같은 도심 공원)와 강변 둔치(해발 15m 미만)는 흙색 대신 포장색, 산길만 흙
@@ -906,7 +916,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
     // 난간,방음벽은 그리지 않는다 (차로를 막거나 꼬이는 버그가 잦아 빼기로 함)
     // 바다를 건너는 긴 다리(public/structs/sea-decks.js)는 상판이 높아 중간 거리에서도 교각을 그린다
     if (lowBr || ways[wi].piers) continue;
-    SM?.piers(roadB, P, ys, w, wi, isNear && eAt, maskHan && hanHit, street); // 교각: 입체 구조물 모듈(public/structs)
+    SM?.piers(roadB, P, ys, w, wi, isNear && eAt, hanHit, street); // 교각: 입체 구조물 모듈(public/structs)
   }
 
   // 횡단보도,정지선 노면 판(det 2): 교차로 팔마다, 그리고 길 중간 실제 횡단보도(xw: 판 시작점 x, z, 방향 ux, uz, 반폭, 등급)
@@ -971,9 +981,11 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
           y > 560 && (u + j) % 3) continue;
       // Jitter can cross the 5 m half-cell. Check the trunk at its rendered
       // Float32 position, not just the wooded seed. Keep water clearance too.
+      // Cover is an unsigned byte. Exclude 3, 4, 8, 9, 11, 13, 14 and
+      // 16 through 31. Check 33 separately to avoid wrapping to bit 1.
+      const treeExclusions = 0xffff6b18;
       const ground = ht(Math.fround(x), Math.fround(z), 1);
-      if (ground === 3 || ground === 4 || ground === 8 || ground === 9 || ground === 11 || ground === 13 || ground === 14 ||
-          ground >= 16 && ground <= 31 || ground === 33 ||
+      if (ground < 32 && (treeExclusions >>> ground & 1) || ground === 33 ||
           ht(x - 4, z, 1) === 3 || ht(x + 4, z, 1) === 3 || ht(x, z - 4, 1) === 3 || ht(x, z + 4, 1) === 3) continue;
       const rot = rnd(u + 7, j) * 99, c = Mcos(rot) * th, sn = Msin(rot) * th;
       trees[+!pine].push(c, 0, -sn, 0, 0, th, 0, 0, sn, 0, c, 0, x, y, z, 1);
@@ -995,7 +1007,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
 
   const road = pk(roadB);
   // Finalise road surfaces even when no HD tile is available.
-  SM?.hd(road,hd,transfers,activeTiles,quadFlip);
+  SM?.hd(road,hd,transfers,activeTiles,quadFlip,onRoad,hitsBldg);
   const roadSegs = isNear ? ways.filter(w => w.c <= 7).map(({ c, w, f, b: bridge, pts, ys, s: sidewalkRuns, so, o }) => ({
     c, w, f, o, bridge, pts, ys, sidewalkRuns, sidewalkSide: 1,
     sidewalkSurfaces: so?.map((start, i) => road.pos.subarray(start, start + sidewalkRuns[i].length * 6)),
@@ -1003,7 +1015,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
 
   return [{
     tx: ch.tx, tz: ch.tz, lod,
-    wall: pk(wallB), det: pk(detB), glass: pk(glassB), shop: pk(shopB), road,
+    wall: pk(wallB), det: pk(detB), glass: pk(glassB), shop: pk(shopB), shopTrim, road,
     archVeto: nz(veto), archRoof: nz(aroof), trees0Mats, trees1Mats, treeBs, coll: isNear ? coll : null, roadSegs,
   }, transfers];
 }
@@ -1029,13 +1041,17 @@ self.onmessage = async ({ data: m }) => {
     // Only KP chunks carry this URL. Await before binding the job's DEM.
     if (m.walls) m.walls = (await import(/* @vite-ignore */ m.walls)).default;
     const { tx, tz } = m.ch = decodeChunk(m.buffer), [x,z] = PROFILE[6][0];
+    const near = SM?.near?.(tx, tz, m); if (near) await near; // walls of a shopping street on their way (public/props-ext/street-areas.js)
     if (m.roofParts || tx === x && tz === z) m.structures = await import(/* @vite-ignore */ new URL('./station-spans.js', import.meta.url));
     const buffers=[m.demBuf, ...(m.extraDemBufs || [])].filter(Boolean);
     const maskHan=I.hanBridges?.some(b=>overlaps(tx*500+250,tz*500+250,370,b.x0,b.z0,b.x1b,b.z1b));
-    if(!survey && (maskHan || buffers.some(b=>b.byteLength>33091)))survey=await import(/* @vite-ignore */ new URL('./survey-surface.js', import.meta.url));
-    activeTiles=buffers.map(b=>survey?survey.tile(b,decodeBaseTile):decodeBaseTile(b,1));
-    activeTiles.low = m.low;
-    const [res, tr] = buildChunkMesh(m,maskHan);
+    // Keep the import cached, and enable river work only for this job.
+    survey = maskHan || buffers.some(b => b.byteLength > 33091)
+      ? riverModule ??= await import(/* @vite-ignore */ new URL('./survey-surface.js', import.meta.url))
+      : null;
+    activeTiles=buffers.map(b=>survey?survey.tile(b,decodeBaseTile,m.low):decodeBaseTile(b,1));
+    ht.low = activeTiles.low = m.low; // the river banks as drawn
+    const [res, tr] = buildChunkMesh(m, maskHan && survey.bridgeHit(I, overlaps));
     if (I.ready) finish?.(res, tr);
     self.postMessage({ type: 'built', id, key, ...res }, tr);
   } catch ({ message }) {

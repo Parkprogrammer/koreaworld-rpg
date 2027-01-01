@@ -29,6 +29,29 @@ assert.ok(!horizon.box(-3, 0, -60, 3, 60, -50), 'stands out above it');
 assert.ok(!horizon.box(-3, 0, -15, 3, 5, -12), 'in front of it');
 assert.ok(!horizon.box(-80, 0, -60, 3, 5, -50), 'sticks out at the side');
 assert.ok(!horizon.box(-3, 0, 50, 3, 5, 60), 'on the other side of the eye');
+{
+  const original = lists;
+  const range = { runs: Float32Array.of(-3,0,-60,0,3,5,-50,0, -3,0,-60,0,3,60,-50,0) };
+  const compare = () => {
+    horizon.update(camera);
+    for (const i of [0, 8]) assert.equal(horizon.shellRun(range, i), horizon.run(range.runs, i));
+  };
+  compare();
+  assert.equal(horizon.shellRun(range, 0), true);
+  assert.equal(horizon.shellRun(range, 8), false);
+  look(0, 1.7, 0, Math.PI); compare();
+  look(0, 40, 0); compare(); compare();
+  assert.equal(horizon.shellRun(range, 0), false);
+  look(0, 1.7, 0); settle(); compare();
+  assert.equal(horizon.shellRun(range, 0), true);
+  lists = []; compare(); compare();
+  assert.equal(horizon.shellRun(range, 0), false);
+  lists = original; settle(); compare();
+  assert.equal(horizon.shellRun(range, 0), true);
+  range.runs = range.runs.slice(); range.runs[5] = 60;
+  compare();
+  assert.equal(horizon.shellRun(range, 0), false);
+}
 // People (public/people/behind.js): asked with the eye of this frame, while the skyline is that of the last one.
 assert.ok(behind(0, 0, -60, 1, 0, 0), 'somebody behind the block'); assert.ok(!behind(0, 0, -14, 1, 0, 0) && !behind(60, 0, -60, 1, 0, 0), 'in front of it, or beside it');
 assert.ok(!behind(0, 0, -60, 1, 5, 0), 'nothing is hidden right after the eye has jumped'); assert.ok(!behind(0, -9, -60, 1, 0, 0), 'halls run under the block');
@@ -47,13 +70,30 @@ assert.ok(!behind(0, 0, -60, 1, 5, 0), 'nothing is hidden right after the eye ha
   mesh.userData.reach = 50; assert.ok(horizon.hides(mesh, camera), 'beyond its stated reach');
 }
 // What cannot be trusted hides nothing: stilts, pitched roofs, and any view from below the ground.
-for (const extra of [{ pil: true }, { gw: 1 }, { proceduralFacade: 2 }]) {
+for (const extra of [{ pil: true }, { gw: 1 }, { proceduralFacade: 2 }, { ridge: [1, 2, 3, 4, 5, 6, 7] }]) {
   lists = [[block(0, -30, 20, 10, 0, 20, extra)]]; settle();
   assert.ok(!horizon.box(-3, 0, -60, 3, 5, -50));
 }
 lists = [[block(0, -30, 20, 10, 0, 20)]];
 look(0, -8, 0); settle();
 assert.ok(!horizon.box(-3, -12, -60, 3, -8, -50), 'metro halls run under the buildings');
+
+// A tall block on the far bank. Both windings, including a wall
+// straddling direction zero. A nearer row or an exposed roof stays visible.
+for (const reverse of [false, true]) {
+  const b = { x0: 488, x1: 512, z0: -35, z1: 35, top: 70, ridge: undefined,
+    pts: Float32Array.of(488, -35, 512, -35, 512, 35, 488, 35) };
+  if (reverse) b.pts = Float32Array.from([3, 2, 1, 0].flatMap(k => [b.pts[2 * k], b.pts[2 * k + 1]]));
+  look(0, 2, 0);
+  lists = [[b]]; settle();
+  assert.ok(horizon.box(630, 0, -5, 685, 12, 5));
+  assert.ok(!horizon.box(435, 0, -5, 465, 12, 5), 'before the wall');
+  assert.ok(!horizon.box(630, 0, -5, 685, 115, 5), 'above the wall');
+  assert.ok(!horizon.box(630, 0, -5, 685, 12, 70), 'past the corner');
+  lists = [[]];
+  horizon.update(camera);
+  assert.ok(!horizon.box(630, 0, -5, 685, 12, 5), 'the departed tile no longer hides the bank');
+}
 
 // The eye comes straight down, as at the start or after a landing: the walls it could not see over from above count again.
 lists = [[block(0, -30, 20, 10, 0, 20)]];

@@ -2,6 +2,8 @@
 // room usable even if the new sign classifier is not in that module yet.
 import * as shopHours from '../lib/shop-hours.js';
 import { keeps } from './room-kit.js';
+import { guestRoom } from '../journey/lodging/guest-room.js';
+export { createRoomsAhead } from './rooms-ahead.js';
 import { bank } from './rooms/bank.js';
 import { hosp } from './rooms/hosp.js';
 import { laundry } from './rooms/laundry.js';
@@ -407,6 +409,7 @@ function signSheet(THREE) {
 
 // opt.real: 손님과 직원을 여기서 그리지 않고 cast 목록으로 넘긴다 (거리 시민과 같은 모델로 그리는 public/interact/shop-people.js).
 // opt.board: 식당 메뉴판 [[이름, 가격], ...] (city-interact.json board, specialties와 지역 물가로 추정).
+// opt.later: the slow part is left to `steps` of the room (advance() in room-kit.js), and `dress` comes before the first picture.
 export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const real = !!opt.real;
   // 종류별 [폭, 깊이, 바닥색, 천장색, 벽색, 기본 색1, 기본 색2]
@@ -521,7 +524,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   }
   if (kind === 'conv') ST[5] = ['#276354', '#275978', '#9d432a'][variant];
   const old = (kind === 'rest' || kind === 'cafe') && isOld(kind, sk, name, opt.shop, fit.seed);
-  const built = (old ? kind === 'rest' ? oldRest : dabang : ROOMS[kind])?.({ THREE, name, sk, fit, variant, opt, menu });
+  const built = (old ? kind === 'rest' ? oldRest : dabang : kind === 'guestroom' ? (opt.shop?.guestRoom || guestRoom) : ROOMS[kind])?.({ THREE, name, sk, fit, variant, opt, menu });
   if (built) { ST[0] = built.W; ST[1] = built.D; ST[5] = built.c1; }
   const W = ST[0], Dp = ST[1], H = built ? built.H : kind === 'kara' ? 2.8 : 3.2;
   // 실제 체인 상호가 같아도 그 브랜드 색과 실내 디자인(트레이드 드레스)은 흉내 내지 않고 업종 기본 색만 씁니다.
@@ -1767,7 +1770,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     m.name = 'lyric'; m.position.set(tv.x, tv.y - tv.h * .2266, tv.z + .004); m.layers.set(LAYER); g.add(m); lyric = t => { if (tv.strip(x, 640, 96, t)) map.needsUpdate = true; }; lyric(0);
   }
   sign.layers.set(LAYER); if (!built || tv) g.add(sign); else { sign.geometry.dispose(); sign.material.dispose(); tex.dispose(); }
-  const shell = built?.kit.finish(LAYER, built.art); if (shell) g.add(shell.group);
+  const shell = built?.kit.finish(LAYER, built.art, !!opt.later); if (shell) g.add(shell.group);
   // 판 하나 (캔버스 글자): 메뉴판, 원산지 표시판. 조명을 받는 재질
   const board = (w, h, cw, ch, draw, x, y, z, ry) => {
     const c = document.createElement('canvas'); c.width = cw; c.height = ch; draw(c.getContext('2d'), cw, ch);
@@ -1918,7 +1921,8 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   }
   return {
     group: g, W, D: Dp, H, update, serve, trays, kind, door: [0, Dp / 2 - 0.6], counter, seats, seatTables, spots, solid, cast, c1,
-    old, till: built?.till, eats, bench: built?.bench, spare: built?.spare, desks: built?.desks, stove: built?.stove, machine: built?.machine, shelves: built?.shelves, mirror: built?.kit.mirror, openFront: shell?.openFront, light: shell?.light,
+    old, till: built?.till, eats, bench: built?.bench, spare: built?.spare, desks: built?.desks, stove: built?.stove, machine: built?.machine, shelves: built?.shelves, mirror: built?.kit.mirror, get openFront() { return shell?.openFront; }, light: shell?.light,
+    steps: shell?.steps, dress: shell?.dress,
     dispose() {
       if (closed) return;
       closed = true;

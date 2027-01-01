@@ -7,6 +7,8 @@
 // 지형 타일이 받아진 곳(streamer.hasTerrainAt)만. 장비는 밤낮(yardShare), 길마다 한 대(종류는 길 번호로), 1.2 km 안 가까운 길 28대. 더미는 밤낮, 900 m 안 띠.
 import { lunarPhase } from '../lib/kr-holidays.js';
 import { iba, box } from './vehicle-geometry.js';
+import { cullToView } from '../props-ext/view-cull.js';
+import { uploadTransforms } from '../npc/instance-uploads.js';
 import { workDetail } from './work-models.js';
 const { hypot, sin, atan2, floor, min, max, PI } = Math;
 // 컨테이너 부두는 밤낮 없이 24시간 돌아간다(선석 일정에 맞춰 교대 근무): 밤에도 장비가 다니고, 밤 몫은 YARD_NIGHT(0.8, 추정).
@@ -46,15 +48,64 @@ function forklift(G) {
   for (const sx of [-1, 1]) { box(G, sx * 0.8, 0.3, 2.8, 0.25, 6.2, 0.3, DK, 2); box(G, sx * 0.6, 0.15, 3.9, 0.25, 0.15, 2.0, DK, 2); for (const z of [1.7, -1.9]) box(G, sx * 1.3, 0, z, 0.5, 1.3, 1.3, TY, 2); }
 }
 
+// Keep the HYRD bytes rather than expanding every lane and stack band
+// into long-lived objects. Runs follow file order, including tied distances.
+export function yardSegments(buffer) {
+  const v = new DataView(buffer);
+  if (v.byteLength < 12 || v.getUint32(0, true) !== 0x44525948) return null;
+  const lanes = v.getUint32(4, true), bands = v.getUint32(8, true);
+  if (v.byteLength !== 12 + (lanes + bands) * 20) return null;
+  const runs = [];
+  for (let i = 0; i < lanes + bands; i++) {
+    const o = 12 + i * 20, yard = v.getUint16(o + 16, true);
+    let r = runs[runs.length - 1];
+    if (!r || r.yard !== yard || i === lanes) {
+      r = { yard, first: i, end: i, x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
+      runs.push(r);
+    }
+    r.end++;
+    for (let j = o; j < o + 16; j += 8) {
+      const x = v.getFloat32(j, true), z = v.getFloat32(j + 4, true);
+      r.x0 = min(r.x0, x); r.z0 = min(r.z0, z);
+      r.x1 = max(r.x1, x); r.z1 = max(r.z1, z);
+    }
+  }
+
+  function nearby(x, z, band) {
+    const radius = band ? 900 : 1200;
+    let found;
+    for (const r of runs) {
+      if ((r.first >= lanes) !== band || x < r.x0 - radius || x > r.x1 + radius ||
+          z < r.z0 - radius || z > r.z1 + radius) continue;
+      for (let row = r.first; row < r.end; row++) {
+        const o = 12 + row * 20;
+        const ax = v.getFloat32(o, true), bx = v.getFloat32(o + 8, true);
+        if (x < min(ax, bx) - radius || x > max(ax, bx) + radius) continue;
+        const az = v.getFloat32(o + 4, true), bz = v.getFloat32(o + 12, true);
+        if (z < min(az, bz) - radius || z > max(az, bz) + radius) continue;
+        const dx = bx - ax, dz = bz - az, len = hypot(dx, dz);
+        const t = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / (len * len || 1)));
+        const d = hypot(ax + dx * t - x, az + dz * t - z);
+        if (band ? d <= radius : d < radius) {
+          (found ??= []).push({ ax, az, bx, bz, len, i: band ? row - lanes : row, d });
+        }
+      }
+    }
+    return found?.sort((a, b) => a.d - b.d) ?? EMPTY;
+  }
+  return {lanes, bands, nearby};
+}
+const EMPTY = Object.freeze([]);
+
 export function createHarbourYards({ THREE, scene, assetUrl }) {
   const api = { lanes: 0, bands: 0, shown: [0, 0, 0], stacks: 0, update() {}, dispose() {} };
-  let disposed = false, L = null, B = null, yards = [];
+  let disposed = false, segments = null;
   fetch(assetUrl('data/harbour-yards.bin')).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => {
-    if (disposed || !b) return; const v = new DataView(b); if (v.getUint32(0, true) !== 0x44525948) return;
-    const nl = v.getUint32(4, true), nb = v.getUint32(8, true), rd = (n, o0) => Array.from({ length: n }, (_, i) => { const o = o0 + i * 20, ax = v.getFloat32(o, true), az = v.getFloat32(o + 4, true), bx = v.getFloat32(o + 8, true), bz = v.getFloat32(o + 12, true); return { ax, az, bx, bz, len: hypot(bx - ax, bz - az), y: v.getUint16(o + 16, true), i }; });
-    L = rd(nl, 12); B = rd(nb, 12 + nl * 20); api.lanes = nl; api.bands = nb;
-    const Y = new Map(); for (const s of [...L, ...B]) { const r = Y.get(s.y) || { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; r.x0 = min(r.x0, s.ax, s.bx); r.x1 = max(r.x1, s.ax, s.bx); r.z0 = min(r.z0, s.az, s.bz); r.z1 = max(r.z1, s.az, s.bz); Y.set(s.y, r); }
-    yards = [...Y.values()];
+    if (disposed || !b) return;
+    segments = yardSegments(b);
+    if (!segments) return;
+    api.lanes = segments.lanes;
+    api.bands = segments.bands;
   }).catch(e => console.warn('[harbour-yards]', e));
 
   const G = { p: [], c: [], k: [] }; straddle(G); yardTruck(G); forklift(G);
@@ -83,14 +134,29 @@ export function createHarbourYards({ THREE, scene, assetUrl }) {
   const stacks = new THREE.InstancedMesh(sgeo, smat, SCAP);
   stacks.name = 'harbour-container-stacks'; stacks.count = 0; stacks.frustumCulled = false; stacks.instanceColor = iba(THREE, new Float32Array(SCAP * 3).fill(1), 3);
   scene.add(stacks);
+  // A container can face either way along a band. Include the entire rotated box.
+  sgeo.computeBoundingSphere();
+  const reach = sgeo.boundingSphere.radius + sgeo.boundingSphere.center.length() + .1;
+  const view = cullToView(scene, stacks, { count: () => stacks.count, boxOf(i, box) {
+    const a = stacks.instanceMatrix.array, p = i * 16 + 12;
+    for (let j = 0; j < 3; j++) {
+      box[j] = a[p + j] - reach;
+      box[j + 3] = a[p + j] + reach;
+    }
+  } });
+  function sameStack(i, matrix, color) {
+    const a = stacks.instanceMatrix.array, b = stacks.instanceColor.array;
+    for (let j = 0; j < 16; j++) if (a[i * 16 + j] !== Math.fround(matrix.elements[j])) return false;
+    for (let j = 0; j < 3; j++) if (b[i * 3 + j] !== Math.fround(color[j])) return false;
+    return true;
+  }
   // 컨테이너 색(선형, 일반 색): 빨강, 짙은 파랑, 초록, 회색, 주황, 흰색, 갈색
   const CC = [[0.45, 0.06, 0.04], [0.04, 0.12, 0.38], [0.08, 0.3, 0.12], [0.45, 0.47, 0.5], [0.7, 0.28, 0.04], [0.82, 0.82, 0.8], [0.3, 0.13, 0.06]];
   // 장비 차체 색: 스트래들 흰색,옅은 회색 / 야드 트럭 노랑, 주황, 흰색 / 지게차 노랑, 주황
   const VC = [[[0.85, 0.85, 0.85], [0.66, 0.68, 0.7]], [[0.8, 0.55, 0.04], [0.75, 0.25, 0.03], [0.85, 0.85, 0.85]], [[0.8, 0.55, 0.04], [0.75, 0.3, 0.03]]];
   const SPD = [4.5, 7, 3], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
-  let movers = [], t0 = 0, lx = NaN, lz = NaN, tSel = 0, near = false;
+  let movers = [], t0 = 0, lx = NaN, lz = NaN, tSel = 0, active = false;
   const ground = (x, z) => { const Gm = globalThis.__game; return Gm?.streamer?.hasTerrainAt?.(x, z) && Gm.heightAt ? Gm.heightAt(x, z) : null; };
-  const segDist = (s, x, z) => { const dx = s.bx - s.ax, dz = s.bz - s.az, t = max(0, min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (s.len * s.len || 1))); return hypot(s.ax + dx * t - x, s.az + dz * t - z); };
   // 길 위 위치: 갔다가(끝에서 12초 쉼) 돌아옴, [x, z, 방향]
   api.along = (s, t) => {
     const sp = SPD[s.i % 3], run = s.len / sp, cyc = 2 * (run + 12); let u = (t + (s.i * 37 % 97) * 3) % cyc, back = false;
@@ -99,27 +165,45 @@ export function createHarbourYards({ THREE, scene, assetUrl }) {
     return [s.ax + dx * u, s.az + dz * u, atan2(dx, dz) + (back ? PI : 0)];
   };
   api.update = (dt, P, tod) => {
-    if (!L || !P) return;
+    if (!segments || !P) return;
     t0 += dt; tSel -= dt;
     if (tSel <= 0 || hypot(P.x - lx, P.z - lz) > 30) {
       tSel = 0.7; lx = P.x; lz = P.z;
-      near = yards.some(r => P.x > r.x0 - 2000 && P.x < r.x1 + 2000 && P.z > r.z0 - 2000 && P.z < r.z1 + 2000);
-      movers = near ? L.map(s => [segDist(s, P.x, P.z), s]).filter(c => c[0] < 1200).sort((a, b) => a[0] - b[0]).slice(0, CAP).map(c => c[1]) : [];
+      movers = segments.nearby(P.x, P.z, false);
+      if (movers.length > CAP) movers.length = CAP;
+      const bands = segments.nearby(P.x, P.z, true);
       // 더미: 900 m 안 띠, 13 m 간격 칸 두 줄, 단수 1~4
-      let n = 0;
+      let n = 0, changed = false;
       // 가까운 띠부터(상한 SCAP에 걸리면 먼 띠가 빠짐)
-      if (near) for (const [, s] of B.map(s => [segDist(s, P.x, P.z), s]).filter(c => c[0] <= 900).sort((p, q) => p[0] - q[0])) {
+      for (const s of bands) {
+        if (n >= SCAP) break;
         const ux = (s.bx - s.ax) / s.len, uz = (s.bz - s.az) / s.len, yaw = atan2(ux, uz);
+        Q.setFromAxisAngle(Y, yaw);
         for (let a = 6.5; a + 6.5 <= s.len && n < SCAP; a += 13) for (const w of [-1.4, 1.4]) {
           const x = s.ax + ux * a + uz * w, z = s.az + uz * a - ux * w; if (hypot(x - P.x, z - P.z) > 900) continue; const y = ground(x, z); if (y === null) continue;
           const h = (s.i * 131 + floor(a) * 17 + (w > 0 ? 7 : 0)) % 97, tiers = 1 + h % 4;
           for (let k = 0; k < tiers && n < SCAP; k++) {
-            Q.setFromAxisAngle(Y, yaw); V.set(x, y + k * 2.59, z); M.compose(V, Q, Sc); stacks.setMatrixAt(n, M); const c = CC[(h + k * 3) % CC.length]; stacks.instanceColor.setXYZ(n, c[0], c[1], c[2]); n++;
+            V.set(x, y + k * 2.59, z); M.compose(V, Q, Sc);
+            const c = CC[(h + k * 3) % CC.length];
+            changed ||= n >= stacks.count || !sameStack(n, M, c);
+            if (changed) {
+              stacks.setMatrixAt(n, M);
+              stacks.instanceColor.setXYZ(n, c[0], c[1], c[2]);
+            }
+            n++;
           }
         }
       }
-      stacks.count = n; api.stacks = n; stacks.instanceMatrix.needsUpdate = true; stacks.instanceColor.needsUpdate = true;
+      if (changed || n !== stacks.count) {
+        stacks.count = n; api.stacks = n;
+        if (n) uploadTransforms(stacks, n);
+        view.changed();
+      }
     }
+    // Clear the last visible vehicles once on departure. No empty uploads
+    // or model updates while travelling elsewhere. The clock still runs.
+    if (!movers.length && !active) return;
+    active = movers.length > 0;
     let n = 0; const sh = [0, 0, 0]; detail.begin();
     const ys = yardShare(tod);
     if (ys > 0) for (const s of movers) {
@@ -128,13 +212,17 @@ export function createHarbourYards({ THREE, scene, assetUrl }) {
       const k = s.i % 3, c = VC[k][(s.i >> 2) % VC[k].length];
       Q.setFromAxisAngle(Y, yaw); V.set(x, y + sin(t0 * 7 + s.i) * 0.01, z); M.compose(V, Q, Sc); mesh.setMatrixAt(n, M); kindA.setX(n, detail.put(k, M, c, hypot(x - P.x, z - P.z)) ? -1 : k); mesh.instanceColor.setXYZ(n, c[0], c[1], c[2]); n++; sh[k]++;
     }
-    detail.end(); api.shown = sh; mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; kindA.needsUpdate = true;
+    detail.end(mesh, n); api.shown = sh;
   };
   api.mesh = mesh; api.stackMesh = stacks; api.detail = detail;
   api.dispose = () => {
     if (disposed) return;
     disposed = true;
+    segments = null;
+    movers = [];
+    if (globalThis.__game?.harbourYards === api) delete globalThis.__game.harbourYards;
     scene.remove(mesh);
+    view.dispose();
     scene.remove(stacks);
     detail.dispose();
     mesh.dispose();

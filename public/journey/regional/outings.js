@@ -1,5 +1,5 @@
 // Only ferry edges and successive sections of the same run imply a connection.
-import { offset, maxStops } from './plan.js';
+import { offset, maxStops, normalize, placeLabel } from './plan.js';
 import { piers } from '../islands/piers.js';
 import { sailings, leg, next, minute, hold } from '../islands/network.js';
 import { islandRuns, regions } from '../rural/places.js';
@@ -9,7 +9,7 @@ const portKeys = new Map(Object.entries(piers).map(([key, port]) => [port, key])
 const portId = key => 'islands:' + key;
 
 export function cargoLeg(region) {
-  const stops = Object.hasOwn(islandRuns, region) && islandRuns[region];
+  const stops = Object.prototype.hasOwnProperty.call(islandRuns, region) && islandRuns[region];
   if (!stops || stops.length !== 2) return;
   const [start, end] = stops.map(stop => portKeys.get(stop));
   const edge = leg(start, end);
@@ -20,7 +20,7 @@ function* deliveries(time, blocked) {
   const { day } = clock(time);
   for (const key of Object.keys(islandRuns)) {
     const edge = cargoLeg(key);
-    if (!edge || !Object.hasOwn(regions, key)) continue;
+    if (!edge || !Object.prototype.hasOwnProperty.call(regions, key)) continue;
     const items = regions[key].crops.map(crop => daily(key, crop, day))
       .filter(item => item.allocation > 0);
     if (!items.length) continue;
@@ -55,8 +55,8 @@ function* sail(time, blocked) {
 // No geometry here. The tracker still checks the actual endpoint before
 // handing off automatically. A relation may have several disjoint runs.
 function* rambles(rows, slots) {
-  if (slots < 1) return;
-  const byKey = slots === 1 ? null : new Map(rows.map(row => [row.key, row]));
+  const byKey = slots === 1 ? null : new Map();
+  if (byKey) for (const row of rows) if (row.parts > 1) byKey.set(row.key, row);
   for (const row of rows) {
     // A single-stage run cannot seed a pair. With just one slot left,
     // offer every valid stage once, without implying a connection.
@@ -88,31 +88,61 @@ function* rambles(rows, slots) {
 }
 
 export function outingOptions({ rows, time, weather, slots = maxStops }) {
+  if (slots < 1) return [];
   const blocked = hold(weather);
+  // A delivery can reuse its origin but always needs two more ports.
+  if (slots === 1) return [...sail(time, blocked), ...rambles(rows, slots)];
   return [...deliveries(time, blocked), ...sail(time, blocked), ...rambles(rows, slots)];
 }
 
-const normalized = text => text.toLowerCase().replace(/\s/g, '');
+function outingMatcher(t, needle) {
+  const translations = new Map();
+  return (name, suffix) => {
+    const { display, local } = placeLabel(name, t, translations);
+    const part = suffix ? normalize(suffix) : '';
+    return (display + part).includes(needle) || (local !== '' && (local + part).includes(needle));
+  };
+}
+
 export function searchOutings(options, { index, ids, origin, recent, t, mode, query = '', fresh = false }) {
-  const seen = new Set(recent?.filter(row => row.key).map(row => row.kind + ':' + row.key));
-  const needle = normalized(query);
-  const start = index.get(ids.at(-1)) || origin;
-  const labels = new Map();
-  const chosen = new Set(ids);
+  const excluded = new Set(ids);
+  if (fresh && recent) {
+    for (const row of recent) if (typeof row.key === 'string' && row.key) excluded.add(row.kind + ':' + row.key);
+  }
+  const needle = normalize(query);
+  const last = ids[ids.length - 1];
+  const start = index.get(last) || origin;
+  const matches = needle ? outingMatcher(t, needle) : null;
   const results = [];
-  const addedStages = new Set();
-  for (const option of options) {
+  // Only a continuation can shorten one unique catalogue sequence into another.
+  const addedStages = last?.startsWith('trails:') ? new Set() : null;
+  nextOption: for (const option of options) {
     if (mode && mode !== option.kind) continue;
     // Allow continuing from the last stop, never duplicate a visited port.
-    const skip = Number(option.ids[0] === ids.at(-1));
+    const skip = Number(option.ids[0] === last);
     if (ids.length + option.ids.length - skip > maxStops) continue;
+    if (option.ids.length === skip) continue;
+    for (let i = skip; i < option.ids.length; i++) {
+      if (excluded.has(option.ids[i])) continue nextOption;
+    }
+    // Search the catalogue in place. Most options will not match typed
+    // text, so defer copying the itinerary and its points until they do.
+    const begin = option.first ? skip : 0;
+    if (matches) {
+      let found = false;
+      for (let i = begin; i < option.ids.length; i++) {
+        const point = index.get(option.ids[i]);
+        if (!point) continue nextOption;
+        if (matches(point.name, point.suffix)) { found = true; break; }
+      }
+      if (!found && !option.goods?.some(item => matches(item))) continue;
+    }
     const append = option.ids.slice(skip);
-    if (!append.length || append.some(id => chosen.has(id) || (fresh && seen.has(id)))) continue;
     // A stage represents travel, whereas a port is a shared transfer point.
     // Both A-B-C and B-C may extend an itinerary ending at A. Only count
     // the distance and ascent of the new sections, and show them once.
     let trip = option;
-    if (option.first) {
+    if (option.first && addedStages) {
       const sequence = append.join('/');
       if (addedStages.has(sequence)) continue;
       addedStages.add(sequence);
@@ -122,16 +152,11 @@ export function searchOutings(options, { index, ids, origin, recent, t, mode, qu
           gain:gain - first.gain, views:views - first.views };
       }
     }
-    const points = trip.ids.map(id => index.get(id));
-    if (!points.every(Boolean)) continue;
-    if (needle) {
-      const matches = points.some(point => {
-        if (!labels.has(point.id)) {
-          labels.set(point.id, normalized(point.name + ' ' + t(point.name) + point.suffix));
-        }
-        return labels.get(point.id).includes(needle);
-      });
-      if (!matches && !option.goods?.some(item => normalized(item + t(item)).includes(needle))) continue;
+    const points = new Array(trip.ids.length);
+    for (let i = 0; i < trip.ids.length; i++) {
+      const point = index.get(trip.ids[i]);
+      if (!point) continue nextOption;
+      points[i] = point;
     }
     const distance = offset(start, points[0])?.distance ?? Infinity;
     results.push({ ...trip, points, append, distance });

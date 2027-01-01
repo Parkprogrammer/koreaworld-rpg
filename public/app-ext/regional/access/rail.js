@@ -1,5 +1,6 @@
+import { checkAbort } from '../abort.js';
 import { clock, departures, destinations, timetable, trainStop, types } from './rail-data.js';
-import { appendStop, MAX_STOPS } from './plan.js';
+import { appendStop, MAX_STOPS, sameStation } from './plan.js';
 import { button, itinerary } from './view.js';
 
 const SIZE = 8;
@@ -29,7 +30,7 @@ export async function railGuide(command, value, state, context) {
     try {
       rail = await timetable(anchor, context);
     } catch {
-      context.signal.throwIfAborted();
+      checkAbort(context.signal);
       const head = '<nav class=kr>' + button('back', '뒤로') +
         '<b role=alert>시간표를 불러오지 못했습니다.</b>' + button('rail', '다시 시도') + '</nav>';
       return { head, rows: [], access: { base, stops } };
@@ -37,7 +38,7 @@ export async function railGuide(command, value, state, context) {
   } else if (!rail) throw Error('No station timetable');
   else if (command.startsWith('railx') && to === undefined) {
     const { changeGuide } = await import('./rail-transfer.js');
-    context.signal.throwIfAborted();
+    checkAbort(context.signal);
     return changeGuide(command, value, state, context);
   } else if (command === 'railday') {
     day = number(value, days.length);
@@ -70,7 +71,7 @@ export async function railGuide(command, value, state, context) {
     html += '<b>환승 없이 가는 역과 열차 편수</b>';
   } else if (options.length) {
     const [, x, z] = rail.places[to];
-    if (stops.length < MAX_STOPS && !stops.some(row => row[3] === x && row[4] === z)) html += button('railadd', '도착역을 일정에 추가');
+    if (stops.length < MAX_STOPS && !stops.some(row => (row[3] === x && row[4] === z) || sameStation(rail.places[to], row))) html += button('railadd', '도착역을 일정에 추가');
     html += '<b>출발 → 도착, (+1)은 다음 날</b>';
   }
   html += pageNav(page, options.length);

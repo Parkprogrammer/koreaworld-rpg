@@ -1,21 +1,28 @@
-import { DAYS, fetchPage, pick, nav, describe, stationGroups } from './rail-transfer.js';
-import { trainStop, validate, timetable } from './rail-data.js';
+import { checkAbort } from '../abort.js';
+import { fetchPage, pick, nav, describe, stationGroups } from './rail-transfer.js';
+import { trainStop, validate, timetable, weekdayLabel } from './rail-data.js';
 import { connections } from './rail-change.js';
-import { appendStop, units } from './plan.js';
+import { appendStop, units, sameStation } from './plan.js';
 import { button, itinerary } from './view.js';
 
 const key = p => p[1] + '_' + p[2];
-const distance = (p, stop) => Math.hypot(p[1] - stop[3], p[2] - stop[4]);
-const nearby = (places, stop) => places.filter(p => distance(p, stop) <= 30000)
-  .sort((a, b) => distance(a, stop) - distance(b, stop));
+// Math.hypot can round an exact 30 km offset (8400, 28800) out of range.
+// Keep metres squared until we format a visible station's distance.
+function squared(p, stop) {
+  const x = p[1] - stop[3], z = p[2] - stop[4];
+  const d2 = x * x + z * z;
+  return d2 && d2 <= 4 && sameStation(p, stop) ? 0 : d2;
+}
+const nearby = (places, stop) => places.filter(p => squared(p, stop) <= 30000 ** 2)
+  .sort((a, b) => squared(a, stop) - squared(b, stop));
 
 // Keep both original pins (including any landing metadata). Only the
 // boarding and alighting stations may coincide with their respective pins.
 function insert(stops, leg, from, via, to) {
   const route = stops.slice(0, leg + 1);
-  if (distance(from, stops[leg])) route.push(trainStop(from));
+  if (squared(from, stops[leg])) route.push(trainStop(from));
   route.push(trainStop(via));
-  if (distance(to, stops[leg + 1])) route.push(trainStop(to));
+  if (squared(to, stops[leg + 1])) route.push(trainStop(to));
   return route.concat(stops.slice(leg + 1)).reduce(appendStop, []);
 }
 
@@ -28,11 +35,11 @@ export async function segmentGuide(command, value, state, context) {
   const common = { base, stops, leg, data, day };
   const show = (body, extra) => ({
     head: '<nav class=kr>' + button('trainlist', '직행과 요일 선택') +
-      '<b>' + enN(a[0]) + ' → ' + enN(b[0]) + ' (' + DAYS[day] + ')</b>' + body + '</nav>',
+      '<b>' + enN(a[0]) + ' → ' + enN(b[0]) + ' (' + weekdayLabel(day) + ')</b>' + body + '</nav>',
     rows: [], access: { ...common, ...extra }
   });
   const retry = extra => {
-    signal.throwIfAborted();
+    checkAbort(signal);
     return show('<b role=alert>시간표를 불러오지 못했습니다.</b>' +
       button(command + ':' + value, '다시 시도'), extra);
   };
@@ -40,7 +47,7 @@ export async function segmentGuide(command, value, state, context) {
     const size = 8, start = page * size;
     return nav(action + 'page', page, list.length, size) +
       list.slice(start, start + size).map((p, i) => button(action + ':' + (start + i),
-        enN(p[0]) + ', ' + units(distance(p, stop)))).join('');
+        enN(p[0]) + ', ' + units(Math.sqrt(squared(p, stop))))).join('');
   }
   let { from, targets, to, options, startPage = 0, endPage = 0 } = state;
   if (command === 'trainx' || command === 'trainxfrompage' || command === 'trainxfrom') {
@@ -60,7 +67,7 @@ export async function segmentGuide(command, value, state, context) {
   const back = button('trainxfrompage:' + startPage, '승차역 선택');
   if (command === 'trainxfrom' || command === 'trainxtopage') {
     if (command === 'trainxtopage') endPage = pick(value, Math.ceil(targets.length / 8));
-    return show(back + '<b>' + enN(from[0]) + '에서 한 번 환승</b>' + (targets.length
+    return show(back + '<b>출발역 ' + enN(from[0]) + ' (환승 1회)</b>' + (targets.length
       ? '<b>도착지에서 직선 30 km 이내의 하차역 선택</b>' + picker(targets, b, 'trainxto', endPage)
       : '<b>이 요일에는 도착지 주변으로 가는 환승편이 없습니다.</b>'), { ...selection, endPage });
   }

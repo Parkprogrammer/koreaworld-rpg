@@ -2,6 +2,7 @@
 // npm run build && npm run build:webgpu, then npm run preview:webgpu.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { plainCore } from './three-plain-rows.mjs';
 import { lazyRooms, restingCore, skipStillMatrices } from './vite-three-lean.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,7 +32,7 @@ const EDITS = {
     // src/sign-glyphs.js reads all four there (below). Before, they ended the picture a few seconds after the start.
     ["geo.setAttribute('aSgAge', new InterleavedBufferAttribute(b, 1, 3, true));", "geo.setAttribute('aSgTurn', new InterleavedBufferAttribute(b, 4, 0, true));"],
     ["geo.setAttribute('aSgEm', new Half(shared, 1, 3));", "geo.setAttribute('aSgTint', new InterleavedBufferAttribute(shared, 4, 0));"],
-    ["signNames.push(name);", "signNames.push(name); const lit = signLamp(it, signStyle(it), BRAND_STYLE[name]?.[0] || V_BG[hashStr(name) % V_BG.length]); if (lit) (signNames.lamps ||= []).push(lit);"],
+    ["signNames.push(name);", "signNames.push(name); const lit = signLamp(it, signStyle(it), BRAND_STYLE[name]?.[0] || boardOf(hashStr(name) >>> 3, 7)[0]); if (lit) (signNames.lamps ||= []).push(lit);"],
   ],
   // Other makers of signs still bring a glow of their own (aSgEm). What a shape does not have reads 0.
   'src/sign-glyphs.js': [
@@ -114,7 +115,7 @@ export function webgpuPlugin() {
     transform(code, id) {
       // Objects that stand still keep their matrices, and large rooms for copies stay untouched, as in the normal build. Up to
       // 1,024 copies Three reads the matrices as a block of values, which src/webgpu/memory.js does not see.
-      if (/three[\\/]build[\\/]three\.core\.js$/.test(id)) return { code: restingCore(lazyRooms(skipStillMatrices(code), 1025)), map: null };
+      if (/three[\\/]build[\\/]three\.core\.js$/.test(id)) return { code: plainCore(restingCore(lazyRooms(skipStillMatrices(code), 1025))), map: null };
       if (/three[\\/]build[\\/]three\.webgpu\.js$/.test(id)) return { code: askKinds(code), map: null };
       const three = /three[\\/]build[\\/]three\.tsl\.js$/.test(id);
       if (three) {

@@ -1,9 +1,10 @@
 import { motionClock } from './motion-clock.js';
+import { cgcWalks } from './cheonggyecheon.js';
 import { FLEET_ORDER, setFleetSpecs, FleetSpecs } from './fleet/specs.js';
 import * as FleetModels from './fleet/models.js';
 import { fleetBrake, fleetNight } from './fleet/exterior.js';
 import { createRooftopProps, loadRooftopProps } from './props/rooftop-props.js';
-import { streetPropsSteps } from './street-props-bundle.js';
+import { streetPropsSteps, shopLayer } from './street-props-bundle.js';
 import { createSubwaySystem, loadSubwayMeta } from './subway.js';
 import './npc/npc.css';
 import { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } from 'three';
@@ -59,6 +60,15 @@ export function createLazy(A) {
   motionClock(clock, () => canMove() && !document.hidden && !window.__loopHook &&
     (st.mode !== 'walk' || keys.size || R.mobile?.moveVector?.mag), move);
   const base = { scene, manifest, heightAt, coverAt, streamer, coll, isLowSpec: isLow, renderer };
+  // The first walk can start long before the road graph is ready. The camera
+  // reads streamed walls immediately and gets stops from main as they arrive.
+  modelModule('structs/walk-camera.js')().then(m => { R.walkCam = m.createWalkCamera(coll, getPerson); })
+    .catch(e => console.warn('[walk camera]', e.message));
+
+  // Glass, shutters and their hit targets only need the street underfoot.
+  // The same doors join the full street when the road graph is ready.
+  const shopFronts = shopLayer(base);
+  setStreetProps([shopFronts]);
 
   // Camera shots and GPU samples both wait for the props and chunk queues.
   const settle = async (timeout = 8e3) => {
@@ -124,7 +134,7 @@ export function createLazy(A) {
       } }));
       // The rest one at a time too. R.traffic is set last: main.js starts to update everything here from that frame on.
       await work.turn(); const lamps = createStreetlights({ ...base, zones, getPoles: () => window.__game.streetPoles?.items });
-      const props = await work.run(streetPropsSteps(base, window.__game));
+      const props = await work.run(streetPropsSteps({ ...base, shopFronts }, window.__game));
       FleetModels.trimTraffic();
       await work.turn(); R.traffic = manager; R.streetlights = lamps; setStreetProps(props);
       if (Mh(st.pos.x - x0, st.pos.z - z0) > 300) manager.onTeleport(st.pos, 1); // moved on while it was being made
@@ -132,8 +142,6 @@ export function createLazy(A) {
       R.traffic.setBreakableLayers([window.__game.alleyPots, window.__game.boards]);
       await work.turn();
       R.busStops = createBusStops({ ...base, graph: R.traffic.graph, streetlights: R.streetlights });
-      // 보행 카메라 보정은 주변 정류장과 건물이 준비된 뒤에만 적용한다.
-      import(/* @vite-ignore */ new URL('structs/walk-camera.js', document.baseURI).href).then(m => { R.walkCam = m.createWalkCamera(coll, getPerson); }).catch(() => {});
       // 터널,지하차도 통과와 이름판, 진입로 땅 파기: 번들 밖 모듈(public/structs)
       import(/* @vite-ignore */ new URL('structs/tunnels.js', document.baseURI).href).then(m => (R.tunnels = m.createTunnels({ assetUrl, st, streamer, surfaceAt, traffic: R.traffic, teleport, velVec, toast, THREE, scene }))).catch(() => {});
       // 한강 선착장 부잔교와 한강버스,유람선 운항: 번들 밖 모듈(public/hanriver)
@@ -189,7 +197,7 @@ export function createLazy(A) {
     npc: async current => {
       const { createNpcManager } = await extMod('npc');
       if (!current()) return null;
-      const npc = R.npc = createNpcManager(scene, camera, detectSeoulDistrictStrict, manifest, heightAt, coverAt, streamer, coll, st, env, weather, isLow, toast);
+      const npc = R.npc = createNpcManager(scene, camera, detectSeoulDistrictStrict, manifest, heightAt, coverAt, streamer, coll, st, env, weather, isLow, toast, null, cgcWalks());
       await npc.readyPromise;
       return current() ? npc : null;
     },

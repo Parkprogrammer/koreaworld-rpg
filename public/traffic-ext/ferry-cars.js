@@ -17,6 +17,14 @@ const TRUCK = [0xf4f6f8, 0xe9edf1, 0x2c5ea8, 0xf4f6f8, 0x9aa3ad];
 export const kindOf = seed => KINDS[(seed * 7 + (seed >> 4)) % KINDS.length];
 const PARKED = 24, TAU = 2 * Math.PI, LEVELS = ['', '-std', '-far'];
 
+// Every model reserves room for the whole ferry. Only the first count
+// rows are live, and end() rewrites all of them even after a missed draw.
+function upload(attr, count) {
+  attr.clearUpdateRanges();
+  attr.addUpdateRange(0, count * attr.itemSize);
+  attr.needsUpdate = true;
+}
+
 export function createFerryCars({ THREE, scene }) {
   let root = null, sets = null, n = 0;
   const list = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0), Q2 = new THREE.Quaternion();
@@ -24,7 +32,20 @@ export function createFerryCars({ THREE, scene }) {
   const meshes = [];
   const dyn = (a, size) => { const b = iba(THREE, a, size); b.setUsage?.(THREE.DynamicDrawUsage); return b; };
   // the instance buffers are ours, the rest belongs to the street batch: its geometry and material are never disposed here
-  const clear = () => { for (const m of meshes) { scene.remove(m); m.dispose?.(); } meshes.length = 0; sets = null; };
+  const clear = () => {
+    for (const m of meshes) {
+      scene.remove(m);
+      m.dispose();
+      // Geometry disposal releases every attached buffer. Detach the street
+      // model first, leaving just this batch's signal and pool attributes.
+      const g = m.geometry;
+      g.setIndex(null);
+      for (const key in g.attributes) if (key !== 'aSig' && key !== 'aPool') g.deleteAttribute(key);
+      g.dispose();
+    }
+    meshes.length = 0;
+    sets = root = null;
+  };
   const batch = (src, name) => {
     const g = new THREE.BufferGeometry();
     for (const [k, a] of Object.entries(src.geometry.attributes)) if (!a.isInstancedBufferAttribute) g.setAttribute(k, a);
@@ -81,9 +102,12 @@ export function createFerryCars({ THREE, scene }) {
       }
       for (const m of meshes) {
         m.visible = m.count > 0;
-        if (m.visible) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.geometry.attributes.aSig.needsUpdate = true;
+        if (!m.visible) continue;
+        upload(m.instanceMatrix, m.count);
+        upload(m.instanceColor, m.count);
+        upload(m.geometry.attributes.aSig, m.count);
       }
     },
-    dispose() { clear(); root = null; list.length = 0; },
+    dispose() { clear(); n = list.length = 0; },
   };
 }
