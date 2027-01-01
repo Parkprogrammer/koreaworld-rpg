@@ -634,7 +634,7 @@ export async function createCityInteract(g) {
     cur = gs || out.find(c => c.d <= c.r) || null;
     // 붙는 안내: 보던 대상(같은 종류, 같은 문구)이 아직 닿는 거리면 더 가까운 같은 급 대상이 잠깐 끼어도 바꾸지 않는다.
     //   가게 표지 목록이 한 번 비어 택시 안내로 바뀌던 깜빡임도, 1.5m 안에 서 있으면 1.5초 동안은 보던 가게를 지킨다.
-    const now = performance.now(), keep = held && out.find(c => c.kind === held.c.kind && c.label === held.c.label && c.d <= c.r * 1.25);
+    const now = performance.now(), keep = held && out.find(c => c.kind === held.c.kind && c.label === held.c.label && c.homeId === held.c.homeId && c.d <= c.r * 1.25);
     // A fixed 55 cm dead band can make another floor permanently
     // unreachable when the two signs project less than 55 cm apart.
     const nearer = keep && cur && (inside
@@ -2069,7 +2069,7 @@ export async function createCityInteract(g) {
     if (entering || leaving || stopSong || inside && g.npc?.()?.open) return true;
     if (open) { close(); return true; }
     if (scannedHome !== activeHome()) return true;
-    if (checking?.() || st.activityTrip?.pending?.() || globalThis.__game?.visit?.settling) return true;
+    if (!scannedHome && !inside && (checking?.() || st.activityTrip?.pending?.() || globalThis.__game?.visit?.settling)) return true;
     if (seatAt && lostSeat(seatAt)) { stand(); return true; }
     if (seatAt?.waitScan) return true; // retry between sitting and the first order prompt
     if (seatAt && !cur) { if (seatAt.path) seatAt.leave ||= Math.max(.05, seatAt.t); else stand(); return true; }
@@ -2164,7 +2164,7 @@ export async function createCityInteract(g) {
     // Recheck a previously offered branch without re-scanning signs or storing a callback on it.
     isShopOpen: shop => isOpen(shop.sk, shop),
     get open() { return open || infoWin.classList.contains('on'); }, get current() { return scannedHome === activeHome() ? cur : null; },
-    get checkingOffer() { return !!checking?.(); },
+    get checkingOffer() { return scannedHome !== activeHome() || !!checking?.(); },
     use, close, beforeBody, run: c => (c.run || act[c.kind])?.(c), exitRoom: () => { stand(); exit(); }, get inside() { return !!inside; }, get floor() { return inside?.room; }, room: () => inside && { name: inside.c.name, sk: inside.c.sk, counter: inside.cw }, people: () => inside?.people?.info(), peopleNear: (x, z) => { const o = []; inside?.people?.near(x, z, o); return o; },
     critic: async () => (await indoor()).critic(['.ci-prompt', '#ci-prompt', '#life-pill']), // run: 다른 모듈,테스트가 상호작용 하나를 바로 실행
     update(dt) {

@@ -73,7 +73,7 @@ assert.deepEqual(read().map(a => a.id), ['npc']);
 // Hold a finger down across a re-scan of the same counter, or press
 // F just as a free practice session changes to a paid opening.
 {
-  const el = () => ({ classList: { toggle() {} }, style: { setProperty() {} }, dataset: {},
+  const el = () => ({ classList: { toggle() {}, contains: () => false }, style: { setProperty() {} }, dataset: {},
     append() {}, matches: () => false, querySelector: () => ({}), setAttribute() {} });
   const nodes = { 'use-action': el(), 'use-list': el(), 'use-more': el() };
   const button = nodes['use-action'], sign = { ...city, style: { display: 'block' } };
@@ -238,11 +238,26 @@ assert.deepEqual(read().map(a => a.id), ['npc']);
     sign.childNodes = [{ textContent: 'Home' }];
     sign.click = () => log.push('door');
     g.interact.current = { kind: 'home', label: 'Home', d: 1 };
+    press();
+    assert.deepEqual(log, [], 'first F after a scan shows the home instead of calling the car');
     hud.update(.2);
     assert.equal(button.title, 'Home');
     press();
     button.onpointerdown({ button: 0 }); button.onpointerup(); button.onclick({ detail: 1 });
     assert.deepEqual(log, ['door', 'door'], 'F and tap both enter the home, even beside a parked bike');
+    // The neighbours can have the same name and live on the same block.
+    g.interact.current.homeId = 'hm-a';
+    hud.update(.2);
+    button.onpointerdown({ button: 0 });
+    g.interact.current = { ...g.interact.current, homeId: 'hm-b' };
+    hud.update(.2);
+    button.onpointerup(); button.onclick({ detail: 1 });
+    assert.equal(log.length, 2, 'a held tap is never transferred to a different home');
+    button.onpointerdown({ button: 0 });
+    g.interact.current = { ...g.interact.current };
+    hud.update(.2);
+    button.onpointerup(); button.onclick({ detail: 1 });
+    assert.equal(log.pop(), 'door', 'a new scan of the same address keeps the tap');
     g.interact.current.d = 9;
     hud.update(.2);
     assert.equal(button.title, 'Car');

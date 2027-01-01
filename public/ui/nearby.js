@@ -39,7 +39,7 @@ export function nearbyActions(game, doc = document) {
   const c = game.interact?.current, person = game.npc?.nearest;
   if (active(city) && c) {
     // Subway, cab and crossing coordinates follow the player as they walk.
-    const target = c.quick ? game.st.activityTrip : c.s ?? c.L ?? (c.kind === 'taxi' || c.kind === 'down'
+    const target = c.quick ? game.st.activityTrip : c.homeId ?? c.s ?? c.L ?? (c.kind === 'taxi' || c.kind === 'down'
       ? c.kind : [c.kind, c.x, c.z, c.label].join('|'));
     out.push({ id: 'city', target, d: c.activity ? 0 : c.d ?? 0,
       icon: symbols[c.kind] || 'hand', text: caption(city), run: () => city.click() });
@@ -189,7 +189,7 @@ export function mountNearby(game) {
       // Only accept the offer already shown. When the site loads between
       // scans, show it first instead of acting on the earlier passer-by.
       const offer = game.interact?.current;
-      if (visitOffer(offer) && actions[0]?.id !== 'city') {
+      if ((visitOffer(offer) || offer?.kind === 'home' && !offer.inRoom) && actions[0]?.id !== 'city') {
         const shown = actions[0];
         refresh();
         // A genuinely closer action can still win on foot. If anything

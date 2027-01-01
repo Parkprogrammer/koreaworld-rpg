@@ -151,7 +151,7 @@ for (const [sex, scale] of [['m', .95], ['m', 1.05], ['f', .94], ['f', 1.04]]) {
     assert.ok(now < 4000 && attempts === 2 && timers.length === 1);
   } finally { globalThis.setInterval = original; globalThis.setTimeout = timeout; }
   globalThis.__game = G;
-  const guest = { x: 48, z: 0, name: 'Ji' };
+  const guest = { id: 'hm-1', x: 48, z: 0, name: 'Ji' };
   globalThis.localStorage = { getItem: key => key.includes('phone') ? '{"home":{"x":0,"z":0}}' : null };
   G.online = { _live: () => ({ atHome: () => [guest] }) };
   G.enterHome = () => calls.push('mine');
@@ -161,10 +161,25 @@ for (const [sex, scale] of [['m', .95], ['m', 1.05], ['f', .94], ['f', 1.04]]) {
     pos.set(x, 0, 0);
     retry.update(.2);
     assert.equal(retry.current?.kind, 'home', 'the door is offered immediately after retry');
+    if (x) assert.equal(retry.current.homeId, guest.id);
     assert.ok(retry.use());
   }
   assert.deepEqual(calls, ['mine', 'Ji']);
+  retry.update(.2);
+  assert.equal(retry.current?.homeId, 'hm-1');
+  G.online = { _live: () => ({ atHome: () => [{ ...guest, id: 'hm-2' }] }) };
+  assert.ok(retry.use());
+  assert.deepEqual(calls, ['mine', 'Ji'], 'the previous host left between the scan and E');
+  retry.update(.2);
+  assert.equal(retry.current?.homeId, 'hm-2');
+  assert.ok(retry.use());
+  assert.deepEqual(calls, ['mine', 'Ji', 'Ji']);
   pos.set(0, 0, 0);
+  retry.update(.2);
+  globalThis.localStorage.getItem = () => '{"home":{"x":400,"z":0}}';
+  assert.ok(retry.use());
+  assert.equal(calls.length, 3, 'an old door never teleports to a new address');
+  globalThis.localStorage.getItem = () => '{"home":{"x":0,"z":0}}';
   G.home = { active: true };
   retry.update(.2);
   assert.notEqual(retry.current?.kind, 'home', 'no second door inside');
@@ -205,16 +220,21 @@ for (const [sex, scale] of [['m', .95], ['m', 1.05], ['f', .94], ['f', 1.04]]) {
   interact.update(.2);
   assert.equal(interact.current?.label, label);
   life.goal = shop;
+  // A previous trip can still be settling when the door opens.
+  globalThis.__game = { st, visit: { settling: true } };
   for (label of ['침대', '식탁', '일어나기', '현관']) {
     interact.update(.2);
     assert.equal(interact.current?.label, label, 'a remembered shop below cannot take the key');
     assert.ok(input.useHere());
   }
   interact.update(.2);
+  delete globalThis.__game;
   st.home = null;
+  assert.ok(interact.checkingOffer, 'F is reserved until the first fresh street scan');
   assert.ok(interact.use());
   assert.deepEqual(calls, ['침대', '식탁', '일어나기', '현관'], 'no indoor action after leaving');
   interact.update(.01);
+  assert.equal(interact.checkingOffer, false);
   assert.equal(interact.current?.kind, 'shop', 'the outdoor goal is still in place');
   delete life.goal;
   interact.update(.2);
