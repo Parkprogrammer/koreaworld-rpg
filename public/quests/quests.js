@@ -130,7 +130,9 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   let qReturn = null, qcN = 0;
   modalEl.addEventListener?.('keydown', e => {
     if (e.key !== 'Tab' || !open) return;
-    const f = [...(modalEl.querySelectorAll?.('button,[href],textarea,input') || [])].filter(x => x.offsetParent !== null); if (!f.length) return;
+    const f = [...(modalEl.querySelectorAll?.('button,[href],textarea,input,select,summary,[tabindex]') || [])]
+      .filter(x => x.offsetParent !== null && !x.disabled && x.tabIndex !== -1);
+    if (!f.length) return;
     const i = f.indexOf(D.activeElement), n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i < 0 || i === f.length - 1 ? 0 : i + 1);
     e.preventDefault?.(); f[n].focus?.();
   });
@@ -781,6 +783,12 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             if (cd.weekCard) { const v = cd.weekCard(); addCard(v.got, v.title, v.desc, v.btns); }
           }
           if (show('play')) {
+            addCard(false, '서울 소개 수첩', '지인의 소개로 서울 시민을 만나세요. 평일과 휴일 약속을 비교하거나 연남동 축제의 배달과 추리 임무에 도전하세요.', [
+              guide('소개 수첩 열기', async () => {
+                const { showNotebook } = await import('../god/introductions/open.js');
+                return () => showNotebook(cd.concerts);
+              }, '소개 수첩을 열 수 없습니다. 다시 시도해 주세요.'),
+            ]);
             addCard(false, '되감기 탐정', '동네 사람들의 하루를 되감아 잃어버린 물건의 행방을 추리하세요.', [
               guide('수사 수첩 열기', async () => {
                 const { showNotebook } = await import('../god/rewind/notebook.js');
