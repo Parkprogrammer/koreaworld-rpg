@@ -283,8 +283,10 @@ export function sharedHistory(saved, now, utcOffset = 9) {
     const today = last && day(at) === day(last[0]);
     // Let the first personal exchange replace a commute chat in today's
     // slot. A second break or a short gap across midnight earns no day.
+    // A walk can also refresh the link. Only the matching talk proves
+    // that this slot already holds a personal exchange.
     const replace = today && kind === 'talk' && personal &&
-      (!row.link?.[2] || day(row.link[0]) < day(at));
+      (!row.link?.[2] || row.link[0] !== last[0] || row.link[1] !== last[1]);
     if (last && !replace && (today || at - last[0] < 6 * HOUR)) {
       if (subject) last[3] = topic;
       return false;
