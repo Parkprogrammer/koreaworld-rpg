@@ -11,7 +11,7 @@ export function createCrew(P, npc, zero, scene, low) {
   for (const s of [...staff, { x: P.desk.x, z: P.desk.z - .85, yaw: 0 }]) { const p = pick(24); if (p) add(p, s.x, s.z, s.yaw, { duty: 'clerk', col: VEST }); }
   /** a place beside the best view of something, which stays free for the player */
   const beside = v => { const dx = v.look[0] - v.x, dz = v.look[1] - v.z, l = hypot(dx, dz), k = (rand() < .5 ? -1 : 1) * (.7 + rand() * .45), x = v.x + dz / l * k, z = v.z - dx / l * k; return free(P, x, z) ? [x, z] : [v.x, v.z]; };
-  for (let i = 0; i < P.guests[low ? 0 : 1]; i++) {
+  for (let i = 0; i < (P.guests?.[low ? 0 : 1] ?? (low ? 4 : 9)); i++) {
     const p = pick(8), v = P.views[floor(rand() * P.views.length)];
     if (!p) break;
     const [x, z] = beside(v);

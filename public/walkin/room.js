@@ -105,7 +105,7 @@ export async function enterRoom({ K, look, door, work, abandon, furnish, onStep,
     over = true;
     company(); bar.dispose();
     if (renderer.render === render) renderer.render = draw0;
-    if (npc && npc.guests === crew.guests) { npc.guests = []; npc.guestOnly = false; }
+    if (npc && crew && npc.guests === crew.guests) { npc.guests = []; npc.guestOnly = false; }
     if (s.home === home) s.home = null;
     if (s.seat === control) s.seat = null;
     document.body.classList.remove(cls);
