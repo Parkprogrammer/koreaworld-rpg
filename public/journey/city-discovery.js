@@ -34,7 +34,8 @@ import { createBusking, buskerOn, evening as bkEvening, songFor, notesBetween, m
 import { createClamDig } from './clam-dig.js';
 import { createBankAccess, bankCell, createFishing, waterKind, FISH, FISH_KEY, FISH_XP, BITE_S as FISH_BITE_S, WATER_NAME, FLOAT_PARTS, FLOAT_COL } from './fish-core.js';
 import { visitLookup } from './visit/nearby.js';
-import { createKite, kiteSites, KITE_R, KITE_PARTS, KITE_COL, HOLD_S as KITE_HOLD_S, DAY_H as KITE_DAY_H, KITE_XP } from './kite-core.js';
+import { visitor } from '../lib/visitor.js';
+import { createKite, kiteSites, windSitesNear, KITE_R, KITE_PARTS, KITE_COL, HOLD_S as KITE_HOLD_S, DAY_H as KITE_DAY_H, KITE_XP } from './kite-core.js';
 import { createPigeons, PIGEON_XP, FLY_S as PG_FLY_S } from './pigeon-core.js';
 import { createJegi, localPlaySites, JEGI_R, WIN as JEGI_WIN, REC_XP as JEGI_XP, GOAL as JEGI_GOAL, GOAL_XP as JEGI_GOAL_XP } from './jegi-core.js';
 import { createYut, NODES, LABEL, YUT_XP, YUT_R } from './yut-core.js';
@@ -44,7 +45,8 @@ import { plainView } from '../lib/plain-view.js';
 import { lineIcons } from '../ui/line-icons.js';
 import { placeCat, placeFlock } from './street-animals.js';
 import { createCats, COATS as CAT_COATS, CAT_REWARD } from './cat-core.js';
-import { createSkips, nearWater, waterRay, SKIP_KEY, REC_XP as SKIP_XP, PERIOD as SKIP_PERIOD } from './skip-core.js';
+import { createSkips, waterRay, SKIP_KEY, REC_XP as SKIP_XP, PERIOD as SKIP_PERIOD } from './skip-core.js';
+import { createSkipThrow } from './skip-throw.js';
 import { kstNow as nmKst } from './night-market.js';
 import { QUIZ_DATA } from './quiz-data.js';
 import { VIEW_DATA } from './view-data.js';
@@ -75,15 +77,16 @@ import { compose as radioCompose, createRadioGate, TRAFFIC_R as RADIO_R, DELAY a
 import { createTrivia, card as triviaCard, TRIVIA_CITIES, SHOW_MS as TRIVIA_MS } from './trivia-core.js';
 import { createMetroCollector, REACH_M as METRO_R } from './metro-core.js';
 import { tourPicker } from './tour-picker.js';
-import { tourCatalog, nearestUnfinished, label as tourLabel } from './tour-catalog.js';
+import { tourCatalog, tourMeals, nearestUnfinished, label as tourLabel } from './tour-catalog.js';
 import { createTourCore, REACH_M as TOUR_REACH_M } from './tour-core.js';
 import { createTasting, TASTE_R, TASTE_REWARD } from './taste-core.js';
 import { createHaggle, nearStall, HAGGLE_XP } from './haggle-core.js';
+import { latitudeIndex } from './city-index.js';
 import { scenicSpots, nearestScenic, frame as sceneFrame, clearShot, createAlbum, SCENE_R, SCENE_REWARD } from './scenic-core.js';
 import { createQuizCore, createQuizLog, N_OPT as QUIZ_N } from './quiz-core.js';
 import { MAP_DATA } from './map-data.js';
 import { createCinema, isMetro as cineMetro } from './cine-core.js';
-import { createNightSky, lightSources, lightPollution, skyAmount } from './night-sky.js';
+import { nearestCitySource, createNightSky, lightSources, lightPollution, skyAmount } from './night-sky.js';
 import { createStargaze, llOf } from './stargaze-core.js';
 import { createMeteors, hourlyRate, limitMag, skyVec, WISH_S, FIRST_XP as MT_FIRST_XP, SHOWER_XP as MT_SHOWER_XP, SHOWERS as MT_SHOWERS, STILL_M as MT_STILL_M } from './meteor-core.js';
 import { createBells, templeTable, templeAt, serviceAt, hum, BELL_XP, BELL_R, MODES as BL_MODES, TAU as BL_TAU } from './bell-core.js';
@@ -91,7 +94,7 @@ import { CATS as MAP_CATS, LEVEL_FILL, collect as mapCollect, mapPaths, mapSvg, 
 import { KEYS as GUIDE_KEYS, keyIs, quizPick, buildGuide, sectionHtml } from './guide-core.js';
 import { FEST_DATA } from './festival-data.js';
 import { createFestivalCore, kstNow, TOAST_R as F_TOAST_R, DECO_R as F_DECO_R, DROP_R as F_DROP_R, PIN_R as F_PIN_R, NEAR_FEST_M as F_NEAR_M, SITE_R as F_SITE_R, STALL_MIN as F_STALL_MIN } from './festival-core.js';
-import { createMarketCore, kstDay, PROP_R, DROP_R, PICK_R as MK_PICK_R, MIN_SEGS as MK_MIN_SEGS } from './market-core.js';
+import { createMarketCore, marketVisitKey, marketVisited, weeklyMarketKey, kstDay, PROP_R, DROP_R, PICK_R as MK_PICK_R, MIN_SEGS as MK_MIN_SEGS } from './market-core.js';
 import { createTops, TOP_COL, TOP_XP, FALL, REACH, ICE_C, ICE_R, PUT_M, GOAL_S as TP_GOAL, REST_S as TP_REST_S } from './top-core.js';
 import { createPinwheels, handWind, axial, PW_COL, PW_R, R as PW_R_BLADE, A_START, GOAL_RPM as PW_GOAL, HOLD_S as PW_HOLD_S, DAY_H as PW_DAY_H, PW_XP } from './pinwheel-core.js';
 import { createTuho, meterAt, TH_R, DAY_H as TH_DAY_H, POT_D, POT_H, MOUTH_R, EAR_OFF, EAR_H, EAR_R, HAND_H, ARROWS, GOAL as TH_GOAL, TH_XP, AIM_MAX, LEAVE_M } from './tuho-core.js';
@@ -133,8 +136,37 @@ export function createCityDiscovery({ toast, toXZ, teleport, G, reward, requeste
   toast = m => { if (toastAllow(toastLevel, m, ambient > 0)) userToast?.(m); };
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch {}
-  const core = createCityCore(CITY_DATA, toXZ, saved, FOOD_DATA);
-  const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(core.saved)); } catch {} };
+  // Use the same province grid as the HUD. Visiting a southern city
+  // must not load the northern atlas.
+  const inNorth = (x, z) => G?.streamer?.korea?.north?.codeAt?.(x, z);
+  const core = createCityCore(CITY_DATA, toXZ, saved, FOOD_DATA, inNorth);
+  // The library journal commits independently, including in other tabs.
+  // City stamps, local passports and journey codes never own this field.
+  // Read it at the write boundary so an older tab cannot erase a delivery
+  // or revive a journal removed since this city was loaded.
+  function writeSnapshot(state, importHomes = false, importAlley = false) {
+    const raw = localStorage.getItem(STORE_KEY);
+    const latest = raw == null ? null : JSON.parse(raw);
+    const libraryRelay = latest?.libraryRelay;
+    // Only an explicit import can replace an outing from a newer tab.
+    if (importAlley && JSON.stringify(latest?.alleyBook) !== JSON.stringify(core.saved.alleyBook)) {
+      throw Error('Alley progress changed during import');
+    }
+    const alleyBook = importAlley ? state.alleyBook : latest?.alleyBook;
+    // An older tab collecting a city stamp must not roll back a move.
+    // Only an explicit import containing this field replaces the notebook.
+    const movingHomes = importHomes ? state.movingHomes : latest?.movingHomes;
+    localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, libraryRelay, movingHomes, alleyBook }));
+    if (alleyBook === undefined) delete core.saved.alleyBook;
+    else core.saved.alleyBook = alleyBook;
+    if (!importHomes && JSON.stringify(movingHomes) !== JSON.stringify(core.saved.movingHomes)) {
+      if (movingHomes === undefined) delete core.saved.movingHomes;
+      else core.saved.movingHomes = movingHomes;
+    }
+    if (libraryRelay === undefined) delete core.saved.libraryRelay;
+    else core.saved.libraryRelay = libraryRelay;
+  }
+  const save = () => { try { writeSnapshot(core.saved); } catch {} };
   // 기념품 상자: 이미 도장 찍은 도시(이 기능 전에 찍은 것 포함)는 조용히 채움
   const souv = createSouvenirs(core.saved);
   // 광역시 기념품 선반(shelf-core.js): 도장 모음(사진,전망,동네 이야기 등)이 다 만들어진 뒤(동네 이야기 아래) 만듦
@@ -375,8 +407,19 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     }
   });
   // 물수제비(skip-core.js): 물가를 걸을 때(발밑은 땅, 둘레 10 m 안에 물) 작은 칸에 안내와 단추. Shift+K(또는 단추) 한 번에 힘 막대(CSS 로 오르내림),
-  // 한 번 더에 돌을 놓음. 결과는 칸에(3초), 자리 최고 기록을 새로 세우면 '+XP' 알림. 키는 물가에서만 잡음. 알림 '끔'이면 칸도 없음. 그리기 0
+  // 한 번 더에 돌을 놓음. 결과는 칸에(3초), 자리 최고 기록을 새로 세우면 '+XP' 알림. 돌과 물결은 던지는 동안만 그린다.
+  // These games can overlap. Each one keeps the visitor who started it,
+  // away from the saved scores. A repeat can be fun without being a record.
+  function playerHere() {
+    const present = visitor({ G: () => G });
+    return () => present() && (G.st.mode === 'walk' || G.st.mode === 'run') && !trafficNow()?.riding;
+  }
+  const enjoy = () => G.life?.act?.('fun');
+  let skipping, kicking, playingYut, flyingKite;
   const skip = createSkips(core.saved), skBox = D.createElement('div');
+  const thrower = createSkipThrow(G, began => {
+    if (skip.windStart === began) skip.cancel();
+  });
   skBox.id = 'journey-skip';
   const skcss = D.createElement('style');
   skcss.textContent = `#journey-skip{position:fixed;right:16px;bottom:220px;z-index:39;max-width:min(240px,70vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.84);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none}#journey-skip.on{opacity:1;transform:none;pointer-events:auto}#journey-skip button{margin-top:4px;padding:3px 10px;border:0;border-radius:8px;background:#2f6fd1;color:#fff;font:inherit;cursor:pointer}#journey-skip .bar{height:8px;margin-top:4px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden}#journey-skip .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7dd3fc,#facc15);animation:jsk ${SKIP_PERIOD}s linear infinite}@keyframes jsk{0%{width:0}50%{width:100%}100%{width:0}}`;
@@ -384,10 +427,10 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   let skOn = false, skSig = '', skMsg = null, skMsgT = 0;
   const skPlace = (x, z) => core.cityAt(x, z)?.id || (Math.hypot(x, z) < SEOUL_R ? 'seoul' : 'elsewhere');
   const skName = id => (id === 'seoul' ? '서울' : id === 'elsewhere' ? '그 밖의 물가' : CITY_NAME[id] || id);
-  const skNear = (x, z) => {
+  const skRay = (x, z) => {
     const st = G?.st; let rd = null; try { rd = trafficNow()?.riding || null; } catch {}
     if (!st || (st.mode !== 'walk' && st.mode !== 'run') || rd || !G?.coverAt || toastLevel === 'off') return false;
-    try { return nearWater(fsWater, x, z); } catch { return false; }
+    try { return waterRay(fsWater, x, z); } catch { return false; }
   };
   const skClaim = e => e?.type !== 'keyup' && keyIs(SKIP_KEY, e) && !/^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '');
   const skKd = e => {
@@ -401,13 +444,14 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const head = `<b>🪨 물수제비</b>` + (b ? ` <small>이곳 최고 ${b}번</small>` : '');
     const body = skMsg && now < skMsgT ? `<div>${skMsg}</div>`
       : w != null ? `<div><small>한 번 더 누르면 놓기</small></div><div class="bar"><i></i></div>`
-      : `<div><small>${SKIP_KEY.label} 로 돌 던지기</small></div>`;
+      : D.body?.classList?.contains?.('mb-touch')
+        ? '<div><small>던지기를 누른 뒤 막대가 꽉 차면 놓기를 누르세요.</small></div>'
+        : `<div><small>${SKIP_KEY.label} 로 돌 던지기</small></div>`;
     const html = head + body + `<button type="button" data-skip="1">🪨 ${w != null ? '놓기' : '던지기'}</button>`;
     if (html !== skSig) { skSig = html; showCard(skBox, html); }
   }
   skBox.addEventListener?.('click', e => { if (e?.target?.closest?.('[data-skip]') || e?.target?.dataset?.skip) skipNow(); });
-  function checkSkip(x, z, now = Date.now()) {
-    const near = skNear(x, z);
+  function showSkip(near, shore, now) {
     if (near !== skOn) {
       skOn = near; globalThis[near ? 'addEventListener' : 'removeEventListener']?.('keydown', skKd, true);
       // 본 게임 키 처리기에도 '맡은 키'로 알림(src/key-claims.js): Shift+K 는 본래 아바타 꾸미기라, window 에 바로 온 키도 물가에선 물수제비만
@@ -415,19 +459,31 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       if (!near) { skip.cancel(); skSig = ''; skMsg = null; skBox.classList.remove('on'); }
     }
     if (near) { skDraw(now); skBox.classList.add('on'); }
+    else thrower.cancel(shore);
     return near;
   }
+  function interruptedThrow() {
+    if (skip.windStart == null || skipping?.()) return false;
+    skip.cancel(); thrower.cancel(); return true;
+  }
+  function checkSkip(x, z, now = Date.now(), shore = !!skRay(x, z)) {
+    interruptedThrow();
+    return showSkip(shore && thrower.ready(), shore, now);
+  }
   function skipNow(x = G?.st?.pos?.x, z = G?.st?.pos?.z, now = Date.now()) {
-    if (!Number.isFinite(x) || !skNear(x, z)) return null;
+    const ray = Number.isFinite(x) && skRay(x, z);
+    if (interruptedThrow() || !ray || !thrower.ready()) { showSkip(false, !!ray, now); return null; }
     let wx = null; try { wx = G?.weather?.mode ?? null; } catch {}
     const place = skPlace(x, z), ev = skip.press(place, now, wx === 'rain' || wx === 'snow' ? 1 : 0);
     if (!ev.wind) {
+      if (ev.n) enjoy();
       skMsg = ev.n ? `<span>🪨 ${ev.n}번 튀었어요!</span>` + (ev.rec && ev.prev ? ' <small>(새 기록)</small>' : '') : '💦 퐁당! <small>막대가 꼭대기일 때 놓아 보세요</small>';
       skMsgT = now + 3000;
       if (ev.rec) { toast?.(`🪨 ${skName(place)} 물수제비 새 기록: ${ev.n}번 +${SKIP_XP} XP`); try { reward?.(SKIP_XP, 0); } catch {} }
       save();
-    } else skMsg = null;
-    skDraw(now); skBox.classList.add('on');
+    } else { skipping = playerHere(); skMsg = null; }
+    showSkip(true, true, now);
+    thrower.press(ray, ev, now);
     return ev;
   }
   function skipCard() {
@@ -586,11 +642,9 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   function errandNow(x = G?.st?.pos?.x, z = G?.st?.pos?.z, now = Date.now()) {
     if (errands.job) { errands.cancel(); erUnmark(); erMsg = '<b>✋ 심부름을 그만뒀어요</b>'; erMsgT = now + 3000; erDraw(x, z, now); return null; }
     if (!erOffer) return null;
-    if (erOffer.key) {
-      const shown = erOffer;
-      checkErrand(x, z, now);
-      if (shown !== erOffer) return null;
-    }
+    const shown = erOffer;
+    checkErrand(x, z, now);
+    if (shown !== erOffer) return null;
     const j = errands.accept(erOffer, now, kstDay(now).key);
     if (!j) return null;
     erOffer = null; erMark(j); save(); erDraw(x, z, now);
@@ -627,6 +681,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   };
   jgBox.addEventListener?.('click', e => { if (e?.target?.closest?.('[data-jegi]') || e?.target?.dataset?.jegi) jegiNow(); });
   function jgEnd(ev, now) {
+    if (ev.n) enjoy();
     const cn = core.cityAt(G?.st?.pos?.x ?? 0, G?.st?.pos?.z ?? 0)?.name || CITY_NAME[ev.city] || ev.city;
     jgMsg = ev.n ? `<b>🪶 ${ev.n}번 찼어요!</b>` + (ev.rec && ev.prev ? ' <small>(새 기록)</small>' : '') : `<b>🪶 헛발질!</b><div><small>제기가 아래 칸에 닿을 때 차 보세요</small></div>`;
     if (ev.n && ev.why !== 'early') jgMsg += `<div><small>제기를 떨어뜨렸어요</small></div>`;
@@ -656,21 +711,22 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const st = G?.st; let rd = null; try { rd = trafficNow()?.riding || null; } catch {}
     const onFoot = !!st && (st.mode === 'walk' || st.mode === 'run') && !rd && toastLevel !== 'off';
     const dt = jgPrev ? (now - jgPrev.t) / 1000 : 0; jgStill = !!jgPrev && dt > 0 && dt < 3 && Math.hypot(x - jgPrev.x, z - jgPrev.z) / dt < 1.2; jgPrev = { x, z, t: now };
-    const ev = jegi.tick(now);
-    if (ev) jgEnd(ev, now);
-    if (!onFoot && jegi.round) jegi.cancel();
     const c = onFoot ? core.cityAt(x, z) : null;
     jgSite = null;
     if (c) { let bd = JEGI_R; for (const t of playSites(c)) { const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; jgSite = t; } } }
-    if (!jgSite && jegi.round) jegi.cancel();
+    if (jegi.round && (!jgSite || !kicking?.() || jgSite.city !== jegi.round.city)) jegi.cancel();
+    const ev = jegi.tick(now);
+    if (ev) jgEnd(ev, now);
     jgDraw(now);
     return ev;
   }
   // 시작하거나 차기
   function jegiNow(now = Date.now()) {
+    if (jegi.round && !kicking?.()) { jegi.cancel(); jgDraw(now); return null; }
     if (jegi.round) { const ev = jegi.kick(now); if (ev?.end) jgEnd(ev, now); jgDraw(now); return ev; }
     if (!jgSite) return null;
     jgMsg = null; jgStill = true;
+    kicking = playerHere();
     const r = jegi.start(jgSite.city, now); jgDraw(now);
     return r;
   }
@@ -733,6 +789,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   }
   function ytEnd(now = Date.now()) {
     const g = ytGame; if (!g) return;
+    enjoy();
     const c = yut.saved.cities[g.city];
     ytMsg = g.winner === 0 ? `<b>🎉 어르신을 이겼어요</b><div><small>${CITY_NAME[g.city] || g.city} ${c?.w || 1}승 ${Math.max(0, (c?.p || 1) - (c?.w || 1))}패</small></div>` : `<b>🥢 어르신이 이겼어요</b><div><small>"한 판 더 하겠나?"</small></div>`;
     ytMsgT = now + 8000;
@@ -740,6 +797,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   function ytAi() {
     ytTimer = 0;
     const g = ytGame; if (!g || g.turn !== 1 || g.winner >= 0) return;
+    if (!playingYut?.()) { ytCancel(); ytBoxDraw(); return; }
     const parts = [];
     for (const e of yut.aiTurn(g)) {
       if (e.type === 'throw') parts.push(e.lost ? `${LABEL[e.n]}(못 씀)` : LABEL[e.n]);
@@ -752,7 +810,8 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const ytAiLater = () => { if (!ytTimer && ytGame?.turn === 1 && ytGame.winner < 0) ytTimer = setTimeout(ytAi, 900); };
   function ytCancel() { if (ytTimer) clearTimeout(ytTimer); ytTimer = 0; ytGame = null; ytLog = []; }
   function yutAct(act, now = Date.now()) {
-    if (act === 'start') { if (!ytOk || ytGame) return null; ytGame = yut.newGame(ytCity.id); ytLog = []; ytMsg = null; save(); ytBoxDraw(now); return ytGame; }
+    if (ytGame && !playingYut?.()) { ytCancel(); ytBoxDraw(now); return null; }
+    if (act === 'start') { if (!ytOk || ytGame) return null; playingYut = playerHere(); ytGame = yut.newGame(ytCity.id); ytLog = []; ytMsg = null; save(); ytBoxDraw(now); return ytGame; }
     const g = ytGame; if (!g) return null;
     if (act === 'quit') { ytCancel(); ytBoxDraw(now); return null; }
     if (act === 'close') { ytCancel(); ytBoxDraw(now); return null; }
@@ -782,7 +841,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     if (c) { let bd = YUT_R; for (const t of playSites(c)) { const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; ytSite = t; } } }
     ytCity = c; ytOk = !!ytSite && tod !== 'night' && wx !== 'rain' && wx !== 'snow';
     // 판을 두고 감: 걷지 않음, 자리(YUT_R m)를 벗어남, 다른 도시
-    if (ytGame && (!onFoot || !c || c.id !== ytGame.city || !ytSite)) ytCancel();
+    if (ytGame && (!playingYut?.() || !onFoot || !c || c.id !== ytGame.city || !ytSite)) ytCancel();
     ytBoxDraw(now);
     return ytOk;
   }
@@ -839,7 +898,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // Shift+N(또는 단추)로 띄우고, 바람이 약해지면(💨) 2.5초 안에 Shift+N 로 줄 당기기. 60초 버티면 도시마다 처음 +XP. 연과 줄은 InstancedMesh 1개
   // (상자 7개, 그리기 1번), 떠 있는 동안만 프레임마다 그림. Shift+N 은 칸이 떠 있을 때만 '맡은 키'(Shift+Y 는 whatif 창, 본 게임 N 은 날씨 바꾸기라 Shift 없는 N 은 그대로). 알림 '끔'이면 칸도 연도 없음
   const KT_KEY = { label: 'Shift+N', code: 'KeyN', shift: true };
-  const kite = createKite(core.saved), ktSites = kiteSites(CITY_DATA, VIEW_DATA, toXZ), ktBox = D.createElement('div');
+  const kite = createKite(core.saved), windSite = windSitesNear(kiteSites(CITY_DATA, VIEW_DATA, toXZ), playSites), ktBox = D.createElement('div');
   ktBox.id = 'journey-kite';
   const ktcss = D.createElement('style');
   ktcss.textContent = '#journey-kite{position:fixed;left:16px;bottom:300px;z-index:39;max-width:min(250px,72vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.84);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none}#journey-kite.on{opacity:1;transform:none;pointer-events:auto}#journey-kite button{margin:4px 4px 0 0;padding:3px 10px;border:0;border-radius:8px;background:#2f6fd1;color:#fff;font:inherit;cursor:pointer}#journey-kite .dip{color:#fde68a;font-weight:600}';
@@ -876,13 +935,21 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   }
   function ktLoop() {
     if (ktRaf) return;
-    const loop = () => { ktRaf = 0; if (!kite.kite) return; const now = Date.now(); ktEvent(kite.step(now), now); if (kite.kite) { ktDraw(now); ktRaf = ktRafF(loop); } };
+    const loop = () => {
+      ktRaf = 0;
+      if (!kite.kite) return;
+      const now = Date.now();
+      if (!flyingKite?.()) { kiteLand('', now); return; }
+      ktEvent(kite.step(now), now);
+      if (kite.kite) { ktDraw(now); ktRaf = ktRafF(loop); }
+    };
     ktRaf = ktRafF(loop);
   }
   function ktEvent(ev, now) {
     if (!ev) return;
     if (ev.type === 'fall') { ktDrop(); ktMsg = `<b>🪁 연이 떨어졌어요</b><div><small>바람이 약할 때 ${KT_KEY.label} 로 줄을 당겨 보세요</small></div>`; ktMsgT = now + 4000; }
     else if (ev.type === 'held') {
+      enjoy();
       const cn = core.cityAt(G?.st?.pos?.x ?? 0, G?.st?.pos?.z ?? 0)?.name || CITY_NAME[ev.kite.city] || ev.kite.city;
       ktMsg = `<b>🪁 ${KITE_HOLD_S}초 버텼어요!</b>`; ktMsgT = now + 3000;
       if (ev.first) { toast?.(`🪁 ${cn} 하늘에 연을 ${KITE_HOLD_S}초 띄웠어요 (연날리기 도시 ${ev.n}곳) +${KITE_XP} XP`); try { reward?.(KITE_XP, 0); } catch {} }
@@ -918,10 +985,9 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const st = G?.st; let rd = null; try { rd = trafficNow()?.riding || null; } catch {}
     const onFoot = !!st && (st.mode === 'walk' || st.mode === 'run') && !rd && toastLevel !== 'off';
     const h = clockNow(now), day = h >= KITE_DAY_H[0] && h < KITE_DAY_H[1], c = onFoot ? core.cityAt(x, z) : null;
-    ktSite = null;
-    if (c && day && !ktWet()) { let bd = KITE_R; for (const t of ktSites) { if (t.city !== c.id) continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; ktSite = t; } } }
+    ktSite = c && day && !ktWet() ? windSite(c, x, z, KITE_R) : null;
     if (kite.kite) {
-      if (!onFoot) kiteLand('', now);
+      if (!flyingKite?.() || !onFoot || (ktSite && ktSite.city !== kite.kite.city)) kiteLand('', now);
       else if (ktWet()) kiteLand('<b>🌧️ 비가 와서 연을 내렸어요</b>', now);
       else if (!ktSite) kiteLand('<b>🪁 연을 감아 내렸어요</b><div><small>연날리기 하는 곳을 벗어났어요</small></div>', now);
       else { ktEvent(kite.step(now), now); if (kite.kite) { ktDraw(now); ktLoop(); } }
@@ -931,9 +997,11 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   }
   // 띄우거나 줄 당기기
   function kiteNow(now = Date.now()) {
+    if (kite.kite && !flyingKite?.()) { kiteLand('', now); return null; }
     if (kite.kite) { const r = kite.pull(now); ktBoxDraw(now); return r; }
     if (!ktSite) return null;
     ktMsg = null;
+    flyingKite = playerHere();
     const k = kite.launch(ktSite.city, now);
     ktDraw(now); ktLoop(); ktBoxDraw(now);
     return k;
@@ -2100,7 +2168,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
         + `<small><span>지방 도시 광장,인도에서 비가 안 올 때 돌려요</span> <span>(${TP_GOAL}초 넘게 돌리면 도시 도장, 영하 ${-ICE_C}도 밑이면 얼음판에서 더 오래)</span></small>`,
     };
   }
-  // 바람개비(pinwheel-core.js): 지방 도시 연날리기 자리(ktSites) PW_R m 안을 낮에 걸을 때 비,눈이 아니면 오른쪽 칸(아래에서 300 px부터,
+  // 바람개비(pinwheel-core.js): 지방 도시 연날리기 자리(windSite) PW_R m 안을 낮에 걸을 때 비,눈이 아니면 오른쪽 칸(아래에서 300 px부터,
   // 같은 쪽에 떠 있는 칸(물수제비 220, 심부름 300, 제기 380, 소풍,불꽃 500, 비눗방울 620, 메아리 740, 종이배 860 px)과 110 px 넘게 떨어진 가장 낮은 자리).
   // '들기'로 손에 들면 실제 날씨 바람(G.weather 바람 벡터, 손 높이로 줄임: 서 있는 땅 coverAt 거칠기)과 내 걸음(위치 변화)에서 앞(st.yaw)으로 받는 바람만큼 돎.
   // 바람을 안고 서거나 걸으면 빨라지고, 뒤에서 불면 느리게 거꾸로 돎. 바람개비 메시 2개(날개 1, 막대 1: 그리기 2번), 든 동안만 메시와 프레임.
@@ -2200,8 +2268,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const st = G?.st; let rd = null; try { rd = trafficNow()?.riding || null; } catch {}
     const onFoot = !!st && (st.mode === 'walk' || st.mode === 'run') && !rd && toastLevel !== 'off';
     const hr = clockNow(now), day = hr >= PW_DAY_H[0] && hr < PW_DAY_H[1], wx = bbWx(), wet = wx === 'rain' || wx === 'snow', c = onFoot ? core.cityAt(x, z) : null;
-    pwSite = null;
-    if (c && day && !wet) { let bd = PW_R; for (const t of ktSites) { if (t.city !== c.id) continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; pwSite = t; } } }
+    pwSite = c && day && !wet ? windSite(c, x, z, PW_R) : null;
     const h = pinwheels.held;
     if (h) {
       if (!onFoot || !c || c.id !== h.city) { pwStop('', now); pwMsg = null; }
@@ -2378,7 +2445,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // 보이는 쪽에 둠, 실제는 온 하늘)에서 복사점 반대쪽으로 날아가는 가는 띠(메시 1개, 그리기 1번, 지나가는 1초 남짓만 메시와 프레임).
   // 걷거나 차를 타거나 하늘이 안 보이면 그만 봄
   const MT_SIDE = [['skip', 220], ['errand', 300], ['pinwheel', 300], ['tuho', 300], ['jegi', 380], ['picnic', 500], ['fire', 500], ['bubble', 620], ['echo', 740], ['boat', 860]];
-  const meteors = createMeteors(core.saved), mtBox = D.createElement('div'), mtSrc = lightSources(CITY_DATA.cities, toXZ), mtLL = llOf(toXZ);
+  const meteors = createMeteors(core.saved), mtBox = D.createElement('div'), mtSrc = lightSources(CITY_DATA.cities, toXZ, core.cities), mtLL = llOf(toXZ);
   mtBox.id = 'journey-meteor';
   const mtcss = D.createElement('style');
   mtcss.textContent = '#journey-meteor{position:fixed;right:16px;bottom:300px;z-index:39;max-width:min(250px,72vw);padding:8px 12px;border-radius:10px;background:rgba(14,18,40,.88);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s;pointer-events:none}'
@@ -2789,13 +2856,14 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   // 업적(장 구경, 축제 구경) 기록 칸: 저장된 값이 물건이 아니면 새로
   const VISIT_M = 400, savedObj = k => (core.saved[k] && typeof core.saved[k] === 'object' && !Array.isArray(core.saved[k]) ? core.saved[k] : (core.saved[k] = {}));
   const market = createMarketCore(MARKET_DATA, toXZ), mkSeen = new Set();
+  const marketCity = m => core.cities[MARKET_DATA.cityIndices[m.i]];
   let stalls = null;
   const dsTxt = m => m.ds.map(d => d || 10).join(',');
   // public/fivedays 가 전국 오일장을 실제 노점으로 세운다: 거기 있는 장은 상자 노점 대신 그 자리를 쓰고, 20곳 목록에 없는 읍면 장날도 같은 알림과 흥정을 쓴다
   const fiveDays = () => G?.scene?.userData?.fiveDays;
   const marketNear = (x, z, now) => {
     const m = market.nearToday(x, z, now), far = fiveDays()?.today(x, z, kstDay(now).d, m ? Math.min(1200, Math.hypot(m.x - x, m.z - z) + 300) : 1200);
-    return far ? { name: far.name, sd: far.sido, x: far.x, z: far.z, ds: far.days } : m;
+    return far ? { name: far.name, sd: far.sido, x: far.x, z: far.z, ds: far.days, visit: marketVisitKey(m, far) } : m;
   };
   // 노점 모양과 자리, 살 것: props-ext/market-day-stalls.js (거리 노점과 같은 틀 하나, 그리기 2번)
   const standUp = (key, list, road) => {
@@ -2815,6 +2883,10 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     // 콘솔 확인용 노점 위치(위도, 경도): (await __game.loadCities()).stalls.at
     stalls = { m, up: standUp('market-day', spots, road), n, road: { x: road.x, z: road.z, w: road.w }, at: spots.map(([x, z]) => [x, z]) };
   }
+  function marketVisit(m, x, z, now) {
+    if (!m || !market.open(now) || !(Math.hypot(m.x - x, m.z - z) < VISIT_M)) return null;
+    return m.visit === undefined ? m.name : m.visit;
+  }
   function checkMarket(x, z, now = Date.now()) {
     const m = marketNear(x, z, now), K = kstDay(now), H = market.hours;
     if (m && !mkSeen.has(m.name + K.key)) {
@@ -2822,7 +2894,11 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       toast?.(`🧺 오늘은 ${m.name} 장날 (${dsTxt(m)}일장, ${H[0]}~${H[1]}시, 추정)`);
     }
     // 업적용 장 구경 기록(알림 없이): 장 서는 시간에 장터 VISIT_M 안
-    if (m && market.open(now) && Math.hypot(m.x - x, m.z - z) < VISIT_M) { const v = savedObj('mktv'); if (!v[m.name]) { v[m.name] = K.key; save(); } }
+    const key = marketVisit(m, x, z, now);
+    if (key) {
+      const v = savedObj('mktv');
+      if (!marketVisited(v, key)) { v[key] = K.key; save(); }
+    }
     if (stalls && (!market.isDay(stalls.m, now) || !market.open(now) || Math.hypot(stalls.m.x - x, stalls.m.z - z) > DROP_R)) dropStalls();
     const real = m && fiveDays()?.open(m.name);
     if (real) {
@@ -3264,7 +3340,9 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   function pollSkipping(x, z) {
     polledShore = undefined;
     shoreX = x; shoreZ = z;
-    return polledShore = checkSkip(x, z);
+    // Fishing shares the water probe, not the throwing pose. Walking along a bank keeps the line.
+    polledShore = !!skRay(x, z);
+    return checkSkip(x, z, Date.now(), polledShore);
   }
   function pollFishing(x, z) {
     const near = x === shoreX && z === shoreZ ? polledShore : undefined;
@@ -3402,7 +3480,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   let nightSky = null;
   if (G?.scene?.add && G?.THREE?.ShaderMaterial && G?.camera) {
     try {
-      nightSky = createNightSky({ THREE: G.THREE, scene: G.scene, G, cities: CITY_DATA.cities, toXZ });
+      nightSky = createNightSky({ THREE: G.THREE, scene: G.scene, G, sources: mtSrc });
       const loop = () => { try { nightSky.update(G.camera); } catch {} raf(loop); };
       raf(loop);
       G.nightSky = nightSky;
@@ -3615,6 +3693,21 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
 
   // HUD 장소 줄(main.js updateHud)용: 지금 도시의 가장 가까운 미발견, 서울 밖 tick 뒤 값
   // 퀘스트 창 '전국 도시' 탭: 기념품 상자 카드 하나(받은 것 아이콘, 못 받은 곳 ⬜)
+  function capsuleCard() {
+    const en = englishPass(), current = core.saved.capsule;
+    const title = en ? 'Time capsule' : '타임캡슐';
+    const desc = current
+      ? (en ? 'Return to the spot where you left your letter.' : '편지를 묻은 곳으로 돌아가 보세요.')
+      : (en ? 'Leave a souvenir and a letter for yourself in 30 days.' : '30일 뒤의 나에게 기념품과 편지를 남겨 보세요.');
+    const label = current ? (en ? 'Check capsule' : '캡슐 확인') : (en ? 'Write a letter' : '편지 쓰기');
+    async function open() {
+      try {
+        const { openCapsule } = await import('./capsule.js');
+        openCapsule({ G, saved: core.saved, key: STORE_KEY, souvenirs: souv.items(), toXZ, hour: () => clockNow(Date.now()) });
+      } catch { toast?.(englishPass() ? 'Unable to load the time capsule.' : '타임캡슐을 불러오지 못했습니다.'); }
+    }
+    return { title, desc, label, open };
+  }
   function souvenirCard() {
     const { got, n } = souv.progress();
     return {
@@ -3693,6 +3786,7 @@ body.mb-touch.mb-land:has(#city-quiz.on) #journey-radio{box-sizing:border-box;le
     return ok;
   }
   function openQuiz(c, rnd) {
+    if (quiz || !qlog.due(typeof c === 'string' ? c : c?.id)) return null;
     const q = qz.make(c, rnd);
     if (!q) return null;
     quiz = q;
@@ -3731,13 +3825,16 @@ body.mb-touch.mb-land:has(#city-quiz.on) #journey-radio{box-sizing:border-box;le
     const { asked, right } = qlog.stats(), off = !!core.saved.quizOff;
     return {
       got: right > 0, title: `🧠 도시 퀴즈 (맞힘 ${right}/${asked})`,
-      desc: (off ? '꺼 둠. ' : '') + '도시에 처음 닿으면 그 도시 문제 하나 (도, 인구 순위, 시장, 열차 노선: 게임 속 데이터의 사실만)',
+      desc: (off ? '꺼 둠. ' : '') + '도시에 처음 닿으면 그 도시 문제 하나 (투어 방문지, 도, 인구 순위, 시장, 열차 노선)',
       btns: [
         ...(off ? [['🧠 퀴즈 다시 켜기', () => { delete core.saved.quizOff; save(); toast?.('🧠 도시 퀴즈를 다시 켰어요'); }]] : []),
         [englishPass() ? 'Local quiz practice' : '우리 고장 퀴즈 연습',async()=>{
           try {
             const {openPractice} = await import('./local-quiz/practice.js');
-            openPractice({en:englishPass(),current:core.current?.id});
+            // Match the postcard at outlying landmarks without changing arrival stamps.
+            const pos = G?.st?.pos;
+            const current = (pos && sceneNear(pos.x,pos.z)?.city) ?? core.current?.id;
+            openPractice({en:englishPass(),current});
           } catch {
             toast?.(englishPass()?'Could not load practice questions':'연습 문제를 불러오지 못했어요');
           }
@@ -3761,18 +3858,7 @@ body.photo-mode #view-hint{display:none}`;
   // 전망 안내(#view-hint)는 둘러보기 %가 0.5 s 마다 바뀌어 읽기 알림을 일부러 안 붙임(처음 알림이 같은 말을 알려 줌)
   const vel = Object.assign(D.createElement('div'), { id: 'view-hint' });
   D.body.appendChild(vel);
-  const CITY_XZ = CITY_DATA.cities.map((c, i) => {
-    const [x, z] = toXZ(c.lat, c.lon);
-    return { city: core.cities[i], name: c.name, x, z };
-  });
-  function nearCity(x, z) {
-    let best, min = Infinity;
-    for (const point of CITY_XZ) {
-      const d = (point.x - x) ** 2 + (point.z - z) ** 2;
-      if (d < min) { best = point; min = d; }
-    }
-    return best;
-  }
+  const nearCity = (x, z) => nearestCitySource(mtSrc, x, z);
   let vAt = null;
   function checkView(x, z, now = Date.now()) {
     const st = G?.st, walk = !!st && st.mode === 'walk' && st.onGround !== false && !trafficNow()?.riding;
@@ -3798,9 +3884,9 @@ body.photo-mode #view-hint{display:none}`;
   // 시티 투어 버스(tour-core.js): 도시마다 3~5곳을 도는 기본 코스와 별도로 불러오는 시군 순환 코스와 산책. J 창 카드에서 고르면 다음 정류장을 지도 목적지로(차에서 Z 자동 주행),
   // 미니맵에 고리 선과 번호 점(번들 지도는 그대로: map.drawMini 를 감싸 그린 뒤 같은 캔버스에 덧그림, 불투명 선이라 겹쳐 그려도 같음), 정류장마다 알림
   const tour = createTourCore(tourCatalog(CITY_DATA.cities, toXZ), core.saved,
-    async id => {
+    async (id, signal) => {
       const mod = await import(new URL('./district-tour-core.js', import.meta.url).href);
-      return mod.resolveDistrict(id, core.cities, toXZ);
+      if (!signal.aborted) return mod.resolveDistrict(id, core.cities, toXZ, signal);
     });
   let tourSelection = null;
   let tourD = null, tourPrevD = null;
@@ -3844,6 +3930,10 @@ body.photo-mode #view-hint{display:none}`;
   // Load only on explicit request or a saved journey.
   let regionalPass, opening, passController;
   const englishPass = () => document.documentElement?.lang === 'en';
+  function disposePass() {
+    passController?.abort();
+    passController = opening = regionalPass = null;
+  }
   function loadPass() {
     if (opening) return opening;
     passController = new AbortController();
@@ -3872,6 +3962,12 @@ body.photo-mode #view-hint{display:none}`;
       return null;
     }
     if (regionalPass?.active) regionalPass.stop();
+    else if (core.saved.passTrip || (opening && !regionalPass)) {
+      // A pending or offline restore has no active API to stop. Retire it
+      // before saving, even if this tour ends before the pack arrives.
+      disposePass();
+      delete core.saved.passTrip;
+    }
     hookMini(); tourDest(); save();
     const nx = tour.next();
     if (tour.got.length) toast?.(`🚌 ${tourLabel(t)} 투어 이어가기 ${tour.got.length}/${t.stops.length}, 다음 ${nx.stop.name}`);
@@ -3939,7 +4035,7 @@ body.photo-mode #view-hint{display:none}`;
   // 가림막 확인(clearShot): 청크 충돌체(streamer.collider) 건물 지붕 아래(roofAt)와 담,벽(push, 랜드마크 제외). src/lazy-entry.js shotBlocked 와 같은 판정
   const sceneTmp = { x: 0, y: 0, z: 0 };
   const sceneBlocked = () => { const c = G?.streamer?.collider; if (!c?.roofAt) return null; return (x, y, z) => { if (c.roofAt(x, z, Infinity, .6, y) > y) return true; if (!c.push) return false; sceneTmp.x = x; sceneTmp.y = y; sceneTmp.z = z; const w = c.push(sceneTmp, 0.3, y); return !!(w && !w.b?._landmark); }; };
-  const sceneNear = (x, z) => nearestScenic(scenic, x, z, SCENE_R);
+  const sceneNear = latitudeIndex(scenic, true, scenic, SCENE_R);
   const sceneId = s => 's:' + s.id;
   const sceneGot = () => scenic.filter(s => album.has(sceneId(s))).length;
   function checkScene(x, z) {
@@ -3951,6 +4047,11 @@ body.photo-mode #view-hint{display:none}`;
     if (turnedOff) sceneDist = null;
     return turnedOn && s ? frameScene(s) : null;
   }
+  function rewardScene(name) {
+    const R = SCENE_REWARD;
+    toast?.(`🖼️ 엽서 앨범에 담았어요: ${name} (${sceneGot()}/${scenic.length}) +${R[0]} XP`);
+    try { reward?.(R[0], R[1]); } catch {}
+  }
   function frameScene(s, now = Date.now()) {
     const st = G?.st; if (!st?.pos) return null;
     const f = sceneFrame(st.pos, s, G?.heightAt);
@@ -3961,11 +4062,9 @@ body.photo-mode #view-hint{display:none}`;
     st.camPitch = cs.pitch;
     if (Number.isFinite(st.camDist) && cs.dist !== st.camDist) { sceneDist = { prev: sceneDist?.prev ?? st.camDist, set: cs.dist }; st.camDist = cs.dist; }
     f.pitch = cs.pitch; f.dist = cs.dist; f.clear = cs.clear;
-    const ev = album.add(sceneId(s), s.name, '🖼️', now), R = SCENE_REWARD;
-    if (ev.first) {
-      toast?.(`🖼️ 엽서 앨범에 담았어요: ${s.name} (${sceneGot()}/${scenic.length}) +${R[0]} XP`);
-      try { reward?.(R[0], R[1]); } catch {}
-    } else toast?.(`🖼️ ${s.name} 구도를 잡았어요 (앨범에 있어요)`);
+    const ev = album.add(sceneId(s), s.name, '🖼️', now);
+    if (ev.first) rewardScene(s.name);
+    else toast?.(`🖼️ ${s.name} 구도를 잡았어요 (앨범에 있어요)`);
     save();
     return { spot: s, ...f, first: ev.first };
   }
@@ -3984,7 +4083,7 @@ body.photo-mode #view-hint{display:none}`;
     const s = photo.near(x, z); if (s) return { id: 'p:' + s.id, place: s.name, kind: '📸' };
     const v = view.near(x, z);
     try { if (v && view.isTop(x, z, G?.heightAt)) return { id: 'v:' + v.id, place: v.name, kind: '🏔️' }; } catch {}
-    const sc = sceneNear(x, z); if (sc) return { id: sceneId(sc), place: sc.name, kind: '🖼️' };
+    const sc = sceneNear(x, z); if (sc) return { id: sceneId(sc), place: sc.name, city: sc.cityName, kind: '🖼️' };
     return null;
   }
   function checkPost(x, z) {
@@ -4013,13 +4112,17 @@ body.photo-mode #view-hint{display:none}`;
     const L = postLayout(c.width, c.height), cv = D.createElement('canvas'); cv.width = L.W; cv.height = L.H;
     const g = cv.getContext?.('2d'); if (!g) return null;
     const tr = s => { try { return globalThis.__i18n?.tr?.(s) ?? s; } catch { return s; } };
-    drawPostcard(g, c, c.width, c.height, { place: pl.place, city: core.cityAt(x, z)?.name || '', kind: pl.kind, now, tr });
+    drawPostcard(g, c, c.width, c.height, { place: pl.place, city: pl.city || core.cityAt(x, z)?.name || '', kind: pl.kind, now, tr });
     let url = ''; try { url = cv.toDataURL('image/jpeg', .92); } catch {}
     if (!url) { toast?.('📮 엽서를 만들지 못했어요'); return null; }
     const name = `postcard-${safeName(pl.place)}-${kstStamp(now).file}.jpg`, a = D.createElement('a');
     a.href = url; a.download = name; D.body?.appendChild?.(a); a.click?.(); a.remove?.();
     if (!core.saved.post || typeof core.saved.post !== 'object') core.saved.post = {};
+    // Touch and keyboard exports share the F2 album key. Other stamps
+    // have their own rewards. Only a successful export can claim this one.
+    const firstScene = pl.id.startsWith('s:') && !album.has(pl.id);
     core.saved.post[pl.id] = (core.saved.post[pl.id] || 0) + 1; album.add(pl.id, pl.place, '📮', now); save();
+    if (firstScene) rewardScene(pl.place);
     toast?.(`📮 엽서 저장: ${pl.place}`);
     return { name, url, place: pl.place, w: L.W, h: L.H };
   }
@@ -4034,7 +4137,7 @@ body.photo-mode #view-hint{display:none}`;
   };
   // 맛보기(taste-core.js): 맛 지도 장소 TASTE_R 안에서 걸을 때(운전 중 아님) Shift+T 로 그 고장 요리 한 그릇. 처음 한 번 XP, 도시 요리 모두면 보너스.
   // 키는 여정 안내 GUIDE_KEYS.taste. 가까이 있을 때만 잡는 키라 평소 T(시간대 바꾸기)는 그대로
-  const tasting = createTasting(core.saved, FOOD_DATA, toXZ, regionalMeals()), tasteSeen = new Set();
+  const tasting = createTasting(core.saved, FOOD_DATA, toXZ, tourMeals(regionalMeals())), tasteSeen = new Set();
   const touchMeal = () => D.body?.classList?.contains?.('mb-touch');
   let tasteAt = null, tasteOn = false;
   function onFootForMeal() {
@@ -4107,7 +4210,7 @@ body.photo-mode #view-hint{display:none}`;
     if (!e.repeat) tasteNow();
   };
   function tasteCard(x, z) {
-    const { got, n } = tasting.progress(), lg = tasting.log(), nx = tasting.next(x, z);
+    const { entries: lg, next: nx } = tasting.journal(x, z), got = lg.length, n = tasting.spots.length;
     const here = tasting.near(x, z), btns = [];
     const regional = here?.regional;
     // A township may be far outside its city's arrival circle. Always expose
@@ -4173,7 +4276,7 @@ body.photo-mode #view-hint{display:none}`;
       { key: 'rail', icon: '🚄', name: '철도 역', ...rail.progress() },
       { key: 'pass', icon: '🚌', name: '교통 패스', got: pp.got, n: pp.n, goal: pp.goal },
       { key: 'souv', icon: '🎁', name: '기념품', ...souv.progress() },
-      { key: 'market', icon: '🧺', name: '오일장 구경', got: market.markets.filter(m => savedObj('mktv')[m.name]).length, n: market.markets.length },
+      { key: 'market', icon: '🧺', name: '오일장 구경', got: market.markets.filter(m => marketVisited(savedObj('mktv'), m.name)).length, n: market.markets.length },
       { key: 'fest', icon: '🎉', name: '축제 구경', got: fest.fests.filter(f => savedObj('festv')[f.id]).length, n: fest.fests.length },
       { key: 'tour', icon: '🗺️', name: '시티 투어', got: tour.tours.filter(t => tour.saved.done[t.id]).length, n: tour.tours.length },
     ].map(c => ({ key: c.key, icon: c.icon, name: c.name, got: c.got, n: c.n, goal: c.goal }));
@@ -4189,7 +4292,7 @@ body.photo-mode #view-hint{display:none}`;
     b = near(rail.stations.filter(st => !rail.saved[st.name]), st => st); if (b) out.push({ key: 'rail', icon: '🚄', label: b.it.name, ...b.p });
     if (!pass.progress().done) { b = near(pass.items().filter(i => !i.got), i => centre(core.cities.find(c => c.id === i.city))); if (b) out.push({ key: 'pass', icon: '🚌', label: `${CITY_NAME[b.it.city] || b.it.city} 버스 타기`, ...b.p }); }
     // 장: 오늘이나 앞으로 9일 안 장날이 오는 못 가 본 장, 이름 옆에 언제인지
-    b = near(market.markets.filter(m => !savedObj('mktv')[m.name]), m => m);
+    b = near(market.markets.filter(m => !marketVisited(savedObj('mktv'), m.name)), m => m);
     if (b) { let k = 0; while (k < 10 && !market.isDay(b.it, now + k * 864e5)) k++; if (k < 10) out.push({ key: 'market', icon: '🧺', label: k ? `${b.it.name} (${k}일 뒤 장날)` : `${b.it.name} (오늘 장날)`, ...b.p }); }
     // 축제: 지금 기간인 것만
     b = near(fest.activeList(now).filter(f => !savedObj('festv')[f.id]), f => f); if (b) out.push({ key: 'fest', icon: b.it.icon, label: b.it.name, ...b.p });
@@ -4234,16 +4337,34 @@ body.photo-mode #view-hint{display:none}`;
     save();
     return ev;
   }
+  let stationDirectory;
+  async function openStations(x, z) {
+    if (stationDirectory) return;
+    const request = stationDirectory = new AbortController();
+    const done = () => { if (stationDirectory === request) stationDirectory = null; };
+    try {
+      const { openDirectory } = await import('./metro-services/view.js');
+      if (!request.signal.aborted) openDirectory({
+        metro, x, z, map, en:englishPass(), signal:request.signal, done,
+      });
+    } catch {
+      done();
+      if (!request.signal.aborted) toast?.(englishPass() ?
+        'Could not open station facilities' : '역 편의시설을 불러오지 못했어요.');
+    }
+  }
   function metroCard(x, z) {
     const p = metro.progress(), nx = metro.next(x, z);
     const rows = [...new Set(metro.lines.map(l => l.city))].map(city => `<div class="ach-next"><b><span>${city}</span></b></div>` + metro.cityLines(city).map(l => {
       const lp = metro.lineProgress(l), t = tier(lp.got, lp.n);
       return barHtml({ badge: TIERS[t], icon: '🚇', name: l.name, got: lp.got, goal: lp.n, frac: lp.got / lp.n });
     }).join('')).join('');
+    const btns = nx ? [['🧭 가까운 역 지도에 표시', () => { const m = map(); if (m) m.dest = { x: nx.x, z: nx.z, label: nx.station.name }; toast?.(`🧭 ${nx.station.name} ${fmtD(nx.d)}, 지도에 표시`); }]] : [];
+    btns.push([englishPass() ? 'Metro station facilities' : '도시철도역 편의시설', () => openStations(x, z)]);
     return {
       got: p.lines === p.nLines, title: `🚇 역 수집가 (${p.got}/${p.n}역, 노선 ${p.lines}/${p.nLines})`,
       desc: rows + `<div class="ach-next">지방 도시철도는 탈 수 없어요. 걸어서 역 출입구 ${METRO_R} m 안에 들면 그 역 수집${nx ? `<br>💡 가장 가까운 안 간 역: <span>${nx.station.name}</span> ${fmtD(nx.d)}` : ''}</div>`,
-      btns: nx ? [['🧭 가까운 역 지도에 표시', () => { const m = map(); if (m) m.dest = { x: nx.x, z: nx.z, label: nx.station.name }; toast?.(`🧭 ${nx.station.name} ${fmtD(nx.d)}, 지도에 표시`); }]] : [],
+      btns,
       next: nx,
     };
   }
@@ -4315,8 +4436,7 @@ body.photo-mode #view-hint{display:none}`;
       const ag = trafficNow()?.agents;
       if (Array.isArray(ag)) cars = ag.filter(a => a?.active && !a.parked && a.motion && Math.hypot(a.motion[4] - x, a.motion[6] - z) < RADIO_R).length;
     } catch {}
-    const inCity = (px, pz) => core.cityAt(px, pz)?.id === city.id;
-    const mk = market.markets.find(m => market.isDay(m, now) && inCity(m.x, m.z));
+    const mk = market.markets.find(m => marketCity(m).id === city.id && market.isDay(m, now));
     const fs = festFor(city.id, now);
     const dow = new Date(now + 9 * 36e5).getUTCDay(), nm = night.markets.find(m => m.city === city.id && (!m.dows || m.dows.includes(dow)));
     let weather = null; try { weather = G?.weather?.mode ?? null; } catch {}
@@ -4338,12 +4458,12 @@ body.photo-mode #view-hint{display:none}`;
   radioChkRef = () => { /* 도시 순찰(setInterval 하나)에서 부른다. 따로 타이머를 돌리면 시험의 타이머 흉내가 끝나지 않는다 */ const p = G?.st?.pos; if (!p) return; const here = core.cityAt(p.x, p.z)?.id; if (quiz && !quiz.done && quiz.city && here !== quiz.city) closeQuiz(); /* 떠난 도시의 퀴즈도 내린다 (묻지 않은 것으로) */ if (radio.classList?.contains?.('on') && radioCity && here !== radioCity) { clearTimeout(radioT); radio.classList.remove('on'); radio.innerHTML = ''; delayed = null; } };
   // 오늘의 도시(today-core.js): 지금 있는 지방 도시, 서울이면 가장 가까운 도시. 날씨,장날,축제,야시장,맛은 다른 놀이의 데이터,계산 그대로
   function todayState(city, now = Date.now(), x, z) {
-    const inCity = (px, pz) => core.cityAt(px, pz)?.id === city.id, K = kstYMD(now), day = 864e5;
-    const mine = market.markets.filter(m => inCity(m.x, m.z)), today = mine.filter(m => market.isDay(m, now));
+    const K = kstYMD(now), day = 864e5;
+    const mine = market.markets.filter(m => marketCity(m).id === city.id), today = mine.filter(m => market.isDay(m, now));
     // A rural market may sit outside the stamp radius of its municipality.
     // Prefer the same active market as the proximity card at that location.
     const local = Number.isFinite(x + z) && market.nearToday(x, z, now);
-    if (local && today[0] !== local) {
+    if (local && marketCity(local).id === city.id && today[0] !== local) {
       const i = today.indexOf(local);
       if (i >= 0) today.splice(i, 1);
       today.unshift(local);
@@ -4366,13 +4486,15 @@ body.photo-mode #view-hint{display:none}`;
     return { m: K.m, d: K.d, dow: K.dow, weather, month: K.m, sun, markets: today.map(m => m.name), nextMarket, fest: fs?.name || null, nextFest, nearFest: nearFest && { name: nearFest.name, km: nearFest.km }, night: nm ? { name: nm.name, from: hm(nm.hours[0]), to: hm(nm.hours[1]) } : null, dish, go: today[0] || fs || nearFest?.f || null };
   }
   function todayCard(x, z, now = Date.now()) {
-    const here = core.cityAt(x, z), city = here || nearCity(x, z)?.city;
+    // Only the guide follows the market. Arrival stamps keep their own radius.
+    const local = market.nearSite(x, z, VISIT_M);
+    const here = local ? marketCity(local) : core.cityAt(x, z), city = here || nearCity(x, z)?.city;
     if (!city) return null;
     const st = todayState(city, now, x, z), go = st.go;
     // A market may be outside its owner's arrival circle. Keep the local
     // tasting button reachable on touch without changing arrival stamps.
-    const market = tasting.near(x, z);
-    const owner = market?.regional ? core.cities.find(c => c.id === market.city) : here;
+    const tastingSpot = tasting.near(x, z);
+    const owner = tastingSpot?.regional ? core.cities.find(c => c.id === tastingSpot.city) : here;
     const meal = owner ? mealCard(owner, x, z) : null;
     const btns = go ? [[st.markets.length ? '🧺 오늘 장으로' : '🎉 지금 축제로', () => { teleport?.(go.x, go.z, go.name); }]] : [];
     if (meal) btns.push(...meal.btns);
@@ -4418,7 +4540,13 @@ body.photo-mode #view-hint{display:none}`;
   shelf = makeShelf(core.saved);
   shelf.sync(true);
   // 동네 영웅(hero-core.js): 자리는 명소(spot), 동네 이야기(legend), 맛 지도 시장(food) 이름으로 찾음(새 좌표 없음)
-  const heroPlace = (kind, name) => {
+  const heroPlace = (kind, name, city) => {
+    // Tour stop names repeat across provinces. Resolve against the matching
+    // circuit only and leave the player's tour progress untouched.
+    if (kind === 'tour') {
+      const stop = tour.tours.find(t => t.id === city)?.stops.find(s => s.name === name);
+      return stop && { x: stop.x, z: stop.z };
+    }
     if (kind === 'spot') { for (const c of core.cities) { const s = c.spots.find(q => q.name === name); if (s) return { x: s.x, z: s.z }; } return null; }
     if (kind === 'legend') { for (const c of core.cities) { const p = legends.ofCity(c.id).find(q => q.name === name); if (p) return { x: p.x, z: p.z }; } return null; }
     if (kind === 'food') { for (const c of FOOD_DATA.cities) { const s = c.spots.find(q => q[0] === name); if (s) { const [x, z] = toXZ(s[2], s[3]); return { x, z }; } } return null; }
@@ -4493,7 +4621,7 @@ body.photo-mode #view-hint{display:none}`;
   }
   function heroTalk(x = G?.st?.pos?.x, z = G?.st?.pos?.z) {
     const h = Number.isFinite(x) ? heroAt(x, z) : null;
-    if (!h) { toast?.('🦸 동네 영웅은 광역시 시장과 포구와 역 앞에 있어요. 걸어서 곁에 가면 Shift+R'); return null; }
+    if (!h) { toast?.('🦸 동네 영웅은 광역시 곳곳과 지방 명소에 있어요. 걸어서 곁에 가면 Shift+R'); return null; }
     const t = heroes.talk(h);
     if (t.start) { toast?.(`🗨️ ${h.who}의 말: ${h.hello}`); setTimeout(() => toast?.(`📝 ${h.who} 부탁 (1/${STEPS}): ${t.step.task}`), 1500); save(); }
     else if (t.remind) toast?.(`📝 ${h.who} 부탁 (${t.k + 1}/${STEPS}): ${t.step.task}`);
@@ -4508,7 +4636,7 @@ body.photo-mode #view-hint{display:none}`;
     });
     let nx = null, bd = Infinity;
     for (const h of heroes.heroes) { const k = heroes.state(h.city); if (k === STEPS) continue; const t = k == null ? h : h.steps[k], d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; nx = { x: t.x, z: t.z, l: h.who }; } }
-    const help = `<br><small><span>광역시 동네 영웅 곁에서 Shift+R 로 말을 걸면 명소를 도는 부탁 ${STEPS}가지</span> <span>(지어낸 인물)</span></small>`;
+    const help = `<br><small><span>동네 영웅 곁에서 Shift+R 로 말을 걸면 명소를 도는 부탁 ${STEPS}가지</span> <span>(지어낸 인물)</span></small>`;
     return { got: p.got === p.n, title: `🦸 동네 영웅 (${p.got}/${p.n})`, desc: rows.join('<br>') + help, go: nx && (() => teleport?.(nx.x, nx.z, nx.l)) };
   }
   // 여행 돌아보기: 도장을 모두 합쳐 REVIEW_GOAL 개가 된 다음 폴에서 한 번 알림(🏅, '조용히'에도 보임), J 창 '전국 도시' 탭 맨 위 카드
@@ -4630,7 +4758,10 @@ body.photo-mode #view-hint{display:none}`;
     let rd = null; try { rd = trafficNow()?.riding || null; } catch {}
     const cityId = core.cityAt(x, z)?.id || null, K = kstDay(now);
     if (on('bus')) { const e = T.bus.step(x, z, rd, cityId, now); if (e) out.push(weekly.mark('bus', e.city, now)); }
-    if (on('market')) { const m = marketNear(x, z, now); if (m && market.open(now) && Math.hypot(m.x - x, m.z - z) < VISIT_M) out.push(weekly.mark('market', m.name, now)); }
+    if (on('market')) {
+      const key = marketVisit(marketNear(x, z, now), x, z, now);
+      if (key) out.push(weekly.mark('market', weeklyMarketKey(weekly.state.keys.market, key), now));
+    }
     if (on('sun')) { const e = T.sun.step({ x, z, ok: !st || st.mode !== 'fly', camYaw: st?.camYaw, tod: G?.env?.tod }, now); if (e.stamped) out.push(weekly.mark('sun', e.stamped.id, now)); }
     if (on('night')) { const m = night.nearOpen(x, z, now, WEEK_NIGHT_R); if (m) out.push(weekly.mark('night', `${m.id}@${K.key}`, now)); }
     if (on('metro') && !(st && (st.mode !== 'walk' || rd))) { const e = T.metro.step(x, z, now); if (e) out.push(weekly.mark('metro', e.station.id, now)); }
@@ -4672,6 +4803,9 @@ body.photo-mode #view-hint{display:none}`;
   }
   async function exportCode() {
     let code;
+    if (core.saved.capsule && !globalThis.confirm?.(globalThis.__i18n?.on
+      ? 'The code includes your time capsule. Anyone with the code can read the letter, even before opening day. Copy it?'
+      : '타임캡슐이 포함됩니다. 코드를 가진 사람은 개봉일 전에도 편지를 읽을 수 있습니다. 복사할까요?')) return null;
     try { code = await saveEncode(core.saved); }
     catch (e) { toast?.(codeErr(e)); return null; }
     const ok = await copyText(code);
@@ -4712,7 +4846,7 @@ body.photo-mode #view-hint{display:none}`;
     let draft;
     try {
       draft = prepareImport(next, now, mode);
-      localStorage.setItem(STORE_KEY, JSON.stringify(draft));
+      writeSnapshot(draft, Object.hasOwn(next, 'movingHomes'), Object.hasOwn(next, 'alleyBook'));
     } catch {
       return { ok: false, msg: '❌ 저장 실패. 남은 공간과 권한을 확인하세요' };
     }
@@ -4726,8 +4860,9 @@ body.photo-mode #view-hint{display:none}`;
     }
     // Invalidate pending catalogue reads only after storage has committed.
     // The old pass also holds cached sets for stamps and bookmarks.
-    passController?.abort();
-    passController = opening = regionalPass = null;
+    stationDirectory?.abort();
+    stationDirectory = null;
+    disposePass();
     const hadTourDestination = tourD && map()?.dest === tourD;
     // Applying only the imported fields keeps omitted legacy activity maps
     // and their nested references alive. Shelf stamps are local and additive.
@@ -4856,6 +4991,35 @@ body.photo-mode #view-hint{display:none}`;
   }
   const guide = () => buildGuide(guideFacts()).map(g => ({ ...g, desc: sectionHtml(g) }));
   const api = { get visit() { return visit; }, clamCard: clams.page, clams, checkPuddle, puddleCard, get puddles() { return puddles; }, checkTop, topAct, topCard, get tops() { return tops; }, checkPinwheel, pinwheelAct, pinwheelCard, get pinwheels() { return pinwheels; }, checkTuho, tuhoAct, tuhoCard, get tuho() { return tuho; }, checkMeteor, meteorAct, meteorCard, get meteors() { return meteors; }, checkBell, bellAct, bellCard, get bells() { return bells; }, checkStone, stoneAct, stoneCard, get stones() { return stones; }, checkBubble, bubbleAct, bubbleCard, get bubbles() { return bubbles; }, checkPlane, planeAct, planeCard, get planes() { return planes; }, checkEcho, echoAct, echoCard, get echo() { return echo; }, checkFire, fireCard, get fire() { return fire; }, checkSnow, snowAct, snowCard, get snow() { return snow; }, checkPicnic, picnicCard, get picnic() { return picnic; }, checkBusk, buskClap, buskCard, get busk() { return busk; }, checkFish, fishNow, fishReel, fishCard, get fishing() { return fishing; }, checkKite, kiteNow, kiteLand, kiteCard, get kite() { return kite; }, checkPigeons, pigeonCard, get pigeons() { return pigeons; }, checkJegi, jegiNow, jegiCard, get jegi() { return jegi; }, checkYut, yutAct, yutCard, get yut() { return yut; }, get yutGame() { return ytGame; }, checkBoat, boatAct, boatCard, get boats() { return boats; }, checkErrand, errandNow, errandCard, get errands() { return errands; }, checkCats, catsCard, get cats() { return cats; }, checkSkip, skipNow, skipCard, get skip() { return skip; }, checkFinds, findsCard, get finds() { return finds; }, checkBus, get busRide() { return busRide; }, songBreak, get trivia() { return trivia; }, get wx() { return wxm; }, checkWx, wxCard, get bites() { return bites; }, get bitesTrail() { return bTrail; }, checkBites, bitesCard, drawBitesTrail, journeyReview, reviewCard, checkReview, get railLog() { return railLog; }, get heroes() { return heroes; }, checkHero, heroTalk, heroCard, get haggle() { return haggle; }, haggleNow, checkHaggle, get shelf() { return shelf; }, shelfCard, checkShelf, hopper, hopperCard, hopTrip, get stargaze() { return stargaze; }, checkStars, get nightSky() { return nightSky; }, cine, cineArrive, mapView, todayCard, todayState, scenic, album, checkScene, frameScene, albumCard, tasting, checkTaste, tasteNow, tasteCard, guide, guideFacts, tick: amb(tick), get toastLevel() { return toastLevel; }, setToastLevel, toastCard, exportCode, importCode, openImport, closeImport, saveCard, weekly, checkWeek, weekCard, legends, checkLegend, legendCard, checkRadio, radioState, get radioLast() { return radioLast; }, sun, checkSun, sunCard, metro, checkMetro, metroCard, achieveCard, achieveCats, achieveCands, cityPages, cards, foodCards, foodSummary, railCards, railSummary, checkRail, rail, photoCards, checkPhoto, photo, checkSeason, season, checkTrip, trips, checkMarket, marketCard, market, night, checkNight, checkPost, makePostcard, tour, tourCard, startTour, stopTour, checkTour, get nightStalls() { return nStalls; }, dropNight, souv, souvenirCard, fest, checkFest, festCard, checkFestStalls, checkFestPins, get festStalls() { return fStalls; }, get festPins() { return festPins; }, dropFestStalls, pass, checkPass, passCard, qz, qlog, view, checkView, viewCard, openQuiz, answer, closeQuiz, queueQuiz, quizCard, get quiz() { return quiz; }, festFor, get deco() { return deco; }, dropDeco, get stalls() { return stalls; }, dropStalls, journeySummary, summaryCard, shareText, copyShare, mark, unmark, core, hint: () => hintV, get current() { return core.current; }, summary: () => ({ cities: core.stampCount(), complete: core.completeCount(), total: core.cities.length }) };
+  api.storeAlleyBook = (alleyBook, expected) => {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      const current = raw == null ? {} : JSON.parse(raw);
+      if (!current || typeof current !== 'object' || Array.isArray(current) ||
+          JSON.stringify(current.alleyBook) !== expected) return false;
+      localStorage.setItem(STORE_KEY, JSON.stringify({ ...current, alleyBook }));
+      core.saved.alleyBook = alleyBook;
+      return true;
+    } catch { return false; }
+  };
+  api.storeMovingHomes = movingHomes => {
+    try {
+      // A move is independent of errands, library deliveries and other tabs.
+      // Refuse a stale edit instead of replacing a newer household.
+      const raw = localStorage.getItem(STORE_KEY);
+      const prior = raw === null ? {} : JSON.parse(raw);
+      if (!prior || typeof prior !== 'object' || Array.isArray(prior)) return false;
+      if (JSON.stringify(prior.movingHomes) !== JSON.stringify(core.saved.movingHomes)) {
+        if (prior.movingHomes === undefined) delete core.saved.movingHomes;
+        else core.saved.movingHomes = prior.movingHomes;
+        return false;
+      }
+      localStorage.setItem(STORE_KEY, JSON.stringify({ ...prior, movingHomes }));
+    }
+    catch { return false; }
+    core.saved.movingHomes = movingHomes;
+    return true;
+  };
   // Write only completed calendar puzzles. A failed write leaves the previous
   // collection untouched and the player can retry after freeing space.
   api.stampMarketCalendar = (id, level) => {
@@ -4865,7 +5029,7 @@ body.photo-mode #view-hint{display:none}`;
     if (old && (typeof old !== 'object' || Array.isArray(old))) return false;
     if (old?.[id] >= level) return true;
     const marketPassport = { ...old, [id]: level };
-    try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...core.saved, marketPassport })); }
+    try { writeSnapshot({ ...core.saved, marketPassport }); }
     catch { return false; }
     core.saved.marketPassport = marketPassport;
     return true;
@@ -4900,7 +5064,7 @@ body.photo-mode #view-hint{display:none}`;
       go: () => teleport?.(s.x, s.z, s.name),
     };
   }
-  Object.assign(api, { mail, checkMail, mailCard });
+  Object.assign(api, { mail, checkMail, mailCard, capsuleCard });
   api.recordRailRide = recordRailRide;
   if (G) G.cities = api;
   return api;

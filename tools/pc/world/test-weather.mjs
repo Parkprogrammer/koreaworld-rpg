@@ -11,6 +11,7 @@ import { createWeatherSystem } from '../../../src/weather.js';
 import { worldFrame } from './frame.mjs';
 import { encodeFrame } from './protocol.mjs';
 import { frameWriter,skyBlock,withLayers,capabilities } from './layers.mjs';
+import { compile } from '../../../scripts/lib/cxx.mjs';
 
 globalThis.document={createElement:()=>({getContext:()=>({
   createRadialGradient:()=>({addColorStop(){}}),fillRect(){}
@@ -97,13 +98,18 @@ try {
   // scenery must leave the weather-only negotiation above unchanged.
   const all=Object.values(capabilities).reduce((n,bit)=>n|bit,0);
   const rig=capabilities.gait,faces=capabilities.faces|capabilities.near|capabilities.social|capabilities.stance;
-  const support=Buffer.alloc(16*4);
-  for (let i=0;i<16;i++) {
+  const support=Buffer.alloc(256*4);
+  for (let i=0;i<256;i++) {
     const hasRig=(i&2)!==0,hasFaces=hasRig && (i&1)!==0;
     const hasHandset=hasFaces && (i&4)!==0;
     const hasFlyer=hasFaces && (i&8)!==0;
-    const missing=(hasRig?0:rig)|(hasFaces?0:faces)|(hasHandset?0:capabilities.handsets)|
-      (hasFlyer?0:capabilities.flyers);
+    const hasSkewer=hasFaces && (i&16)!==0;
+    const hasUmbrella=hasFaces && (i&32)!==0;
+    const hasCups=hasFaces && (i&64)!==0;
+    const hasBags=hasFaces && (i&128)!==0;
+    const missing=(hasRig?0:rig)|(hasFaces?0:faces)|(hasHandset?0:capabilities.handsets|capabilities.screen)|
+      (hasFlyer?0:capabilities.flyers)|(hasSkewer?0:capabilities.skewers)|(hasUmbrella?0:capabilities.umbrellas)|
+      (hasCups?0:capabilities.cups)|(hasBags?0:capabilities.bags);
     support.writeUInt32LE(all & ~missing,4*i);
   }
   writeFileSync(join(dir,'Support.bin'),support);
@@ -111,7 +117,7 @@ try {
   const flags=process.argv.includes('--sanitize') ?
     ['-O1','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer']:['-O3'];
   const tool=join(dir,process.platform==='win32'?'weather.exe':'weather');
-  execFileSync(process.env.CXX||'c++',['-std=c++17','-Wall','-Wextra','-Werror',...flags,cpp,'-o',tool],{stdio:'inherit'});
+  compile(['-std=c++17','-Wall','-Wextra','-Werror',...flags,cpp,'-o',tool],{stdio:'inherit'});
   execFileSync(tool,[dir],{stdio:'inherit'});
 } finally {
   weather.dispose();

@@ -3,7 +3,7 @@ import { provinces, types, nearestProvince, provinceLoader, englishSite, heritag
 
 const PAGE_SIZE = 6;
 
-function renderProvince(root, dialog, rows, options) {
+function renderProvince(root, dialog, rows, options, province) {
   const english = !!window.__i18n?.on;
   const form = element('form', root, null, 'md-filters');
   form.onsubmit = e => e.preventDefault();
@@ -28,7 +28,7 @@ function renderProvince(root, dialog, rows, options) {
   let page = 0, matches = rows;
   function refresh() {
     page = 0;
-    matches = findHeritage(rows, { query: query.value, district: district.value, type: type.value, stamp: stamp.checked });
+    matches = findHeritage(rows, { province, query: query.value, district: district.value, type: type.value, stamp: stamp.checked });
     render();
   }
   function render() {
@@ -62,6 +62,18 @@ export function openHeritageDirectory(options, cd) {
   province.value = nearestProvince(options.cities, options.position, cd?.core?.cityAt);
   element('small', toolbar, tr('국가유산청 등록 자료') + ' / ' + tr('가까운 순'));
   element('small', dialog, tr('게임 속 위치입니다. 실제 출입 가능 여부는 확인되지 않았습니다.'));
+  const local = button(dialog, tr('시군구 향토유산 수첩'), async () => {
+    local.disabled = true;
+    try {
+      const { openJournal } = await import('./local-heritage/journal.js');
+      if (dialog.open) openJournal(province.value);
+    } catch {
+      local.textContent = tr('향토유산 수첩 다시 시도');
+    } finally {
+      local.disabled = false;
+    }
+  });
+  local.className = 'md-switch';
   const content = element('div', dialog);
   const load = provinceLoader(controller.signal);
 
@@ -74,7 +86,7 @@ export function openHeritageDirectory(options, cd) {
       if (!dialog.open) return;
       if (data?.v !== 1) window.dispatchEvent(new Event('koop:skew'));
       const rows = heritageRows(data, key, options.position, options.toXZ, s => englishSite(s, window.__i18n));
-      renderProvince(content, dialog, rows, options);
+      renderProvince(content, dialog, rows, options, key);
       status.hidden = true;
     }, () => {
       status.textContent = tr('등록 자료를 불러오지 못했습니다.');

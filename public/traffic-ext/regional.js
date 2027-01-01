@@ -1,3 +1,5 @@
+import { placeName } from './bus-stop-name.js';
+export { placeName };
 import { createNightlife, NIGHT_TAXI, NIGHT_RANK, perDay, weekday } from './nightlife.js';
 import { lunarPhase, suneungNow, summerPeak, holidayOf, tableWeekday } from '../lib/kr-holidays.js';
 import { createTaxiDemand } from './taxi-demand.js';
@@ -270,28 +272,6 @@ export function noderizeWays(R, OW, locked, owned = false) {
 // dead-end. Path cost prefers collectors and arterials (class 4 costs 1.6x). At most 12 routes (the bus pool), the most-stopped numbered
 // routes first. Everything here is estimated (no real route order or operator).
 // Returns { routes: [{ no, name, est, n, seq, loop }], stops, edges } and sets e.b, e.stopS, e.sn, e.rt, e.nbs on the regional edges (ids >= e0).
-// [BLDG-A] V40 place name of a stop for route names (gpu-a shots-1212-v 2: '정류소 ~ NC서면점'; the generic word romanised 'Jung Ryuso', a store
-// branch in a route name). Route names come from places only: stations, dong/eup/myeon/ri, villages, markets, parks, squares, junctions,
-// bridges, terminals, public offices, schools, ports, beaches, mountains, temples. A stop name splits at '.', '(', ')', ',', '/'; each part
-// loses its position words (앞, 건너, 입구, 방면, ...) and is kept only if it is Hangul (a ri number allowed), ends in a place word, and
-// carries no housing, shop, bank, brand or company word (a short dong/eup/myeon/ri name is kept as it is). 'X동행정복지센터' gives 'X동'.
-// Null when no part qualifies.
-const POS_W = /(?:앞|건너편|건너|맞은편|입구|어귀|후문|정문|동문|서문|남문|북문|방면|방향|하행|상행|종점|기점|회차지|\d*번?출구|사거리앞)$/;
-const PLACE_W = /(?:역|동|읍|면|[가-힣]\d*리|마을|시장|공원|광장|교차로|사거리|삼거리|오거리|육거리|로터리|고개|다리|대교|교|터미널|시청|구청|군청|도청|청사|행정복지센터|주민센터|보건소|우체국|도서관|박물관|미술관|경찰서|소방서|법원|초등학교|중학교|고등학교|대학교|여고|여중|공고|상고|초교|대학|항|포구|선착장|해수욕장|해변|산|사|암|공단|산단|휴게소|체육관|운동장|종합운동장|문화회관|복지관|마을회관|성|폭포|계곡|저수지|호수|섬|봉)$/;
-const BAD_W = /부동산|회사|아파트|빌라|빌리지|빌|타운|단지|상가|마트|백화점|호텔|모텔|은행|농협|축협|수협|신협|금고|지점|예식장|주유소|충전소|교회|요양|프라자|플라자|오피스텔|자이|푸르지오|래미안|아이파크|힐스테이트|편한세상|더샵|롯데|현대|삼성|대우|우방|부영|한화|금호|대림|쌍용|코오롱|두산|효성|포스코|휴먼시아|주공|캐슬|팰리스|센트럴|스퀘어|시티|파크|산업|공업|기업|물산|건설|제약|자동차|철강|통운|유통|식품|전자|의원|병원|약국|상회|식당|가든|회관앞/;
-export function placeName(raw) {
-  for (const part of String(raw || '').split(/[.()\[\],/\u00b7]+/)) {
-    let t = part.replace(/\s+/g, '');
-    for (let k = 0; k < 3 && POS_W.test(t); k++) t = t.replace(POS_W, '');
-    const dong = /^([가-힣]+[동읍면])(?:행정복지센터|주민센터)$/.exec(t);
-    if (dong) return dong[1];
-    // an administrative unit name (up to 4 syllables + 동/읍/면/리) is a place even with a brand-like syllable (삼성동, 현대리)
-    if (/^[가-힣]{1,4}[동읍면리]$/.test(t)) return t;
-    if (t.length >= 2 && /^[가-힣]+(?:\d+리[가-힣]*)?$/.test(t) && PLACE_W.test(t) && !BAD_W.test(t)) return t;
-  }
-  return null;
-}
-
 // [BLDG-B] Estimated stops on main roads with no stop data (lead request: city buses in the mid-size cities; the stop tiles public/korea/bs_*
 // come from OSM via Overture and are thin in some cities: within 1.5 km of the centre Andong 8 stops (one 8-stop route, 5 % of the main
 // road length on a route), Gimhae 26, Jeonju 36, against Jinju 128 and Suwon 116). On regional main roads (c1, c2, EST_MIN_W m or wider,
@@ -757,8 +737,8 @@ export function busDoors(T, scene, agents, now = Infinity, inside = null) { // i
     doorIM = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({ color: 0x16191d }), 64);
     doorIM.name = 'regional-bus-doors'; doorIM.frustumCulled = false; doorIM.count = 0; scene?.add(doorIM);
   }
-  const M = doorIM._m ||= new T.Matrix4(), A = doorIM._a ||= new Array(16);
-  let n = 0;
+  const attr = doorIM.instanceMatrix, A = doorIM._a ||= new Float32Array(16);
+  let n = 0, changed = false;
   for (const a of agents) {
     const m = a.motion;
     if (!(a.isBus || a.hw) || a === inside || !a.active || !(m[2] > 0) || !a._dw || a._leaf || n + 2 > 64) continue; // _leaf: 가까운 버스는 bus-doors.js가 문짝을 접는다
@@ -770,13 +750,30 @@ export function busDoors(T, scene, agents, now = Infinity, inside = null) { // i
     // forward (m[7], m[8]) = (sin yaw, cos yaw), right of travel (-cos, sin); box: x across the bus, y up, z along it
     const fx = m[7], fz = m[8], rx = -fz, rz = fx, hw = (a.kind === 'coach' ? FLANK_COACH : FLANK_BUS) + 0.008, F = formOf(a), H = F ? F.top - DOOR_Y : DOOR_H;
     // a coach has one door, ahead of the front axle
-    for (const g of oneDoor(a) ? [0] : [0, 1]) {
+    for (let g = 0, gates = oneDoor(a) ? 1 : 2; g < gates; g++) {
       const o = gateZ(a, g), w = (F ? F.gates[g][1] - F.gates[g][0] : DOOR_W) * f;
-      A.splice(0, 16, fz * DOOR_T, 0, -fx * DOOR_T, 0, 0, H, 0, 0, fx * w, 0, fz * w, 0, m[4] + fx * o + rx * hw, m[5] + DOOR_Y + H / 2, m[6] + fz * o + rz * hw, 1);
-      doorIM.setMatrixAt(n++, M.fromArray(A));
+      // Compare the actual Float32 values. During a stop the clock ticks
+      // but the fully open doors can keep their previous GPU matrices.
+      A[0] = fz * DOOR_T; A[2] = -fx * DOOR_T; A[5] = H;
+      A[8] = fx * w; A[10] = fz * w;
+      A[12] = m[4] + fx * o + rx * hw; A[13] = m[5] + DOOR_Y + H / 2;
+      A[14] = m[6] + fz * o + rz * hw; A[15] = 1;
+      const offset = n++ * 16;
+      for (let i = 0; i < 16; i++) {
+        if (Object.is(attr.array[offset + i], A[i])) continue;
+        attr.array.set(A, offset);
+        changed = true;
+        break;
+      }
     }
   }
-  if (n || doorIM.count) { doorIM.count = n; doorIM.instanceMatrix.needsUpdate = true; }
+  // A growing batch may expose slots skipped by an earlier partial upload.
+  if (changed || n > doorIM.count) {
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(0, n * 16);
+    attr.needsUpdate = true;
+  }
+  doorIM.count = n;
 }
 
 // [BLDG-B] Intercity coaches at regional bus terminals (estimated: no real coach timetable or terminal bay data). Terminals are the
@@ -898,6 +895,11 @@ export function rankBoost(x, z, stations, now) {
 export const TAXI_WX = { rain: { d: [0.938, 0.914], s: [0.979, 0.959] }, heat: { d: [1.003, 1.043] } };
 export function taxiWx(wd = weekday(), W = globalThis.__game?.weather, h = 12, mon = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) { // 달은 한국 시각(브라우저 시간대 아님)
   const i = wd === 0 || wd === 6 ? 1 : 0, o = { d: 1, s: 1 }, L = W?.liveData;
+  if (W?.mode === 'snow') {
+    const depth = Math.min(1,Math.max(0,W.snowCover || 0));
+    o.d += .16 + .22 * depth;
+    o.s -= .06 + .16 * depth;
+  }
   if (W?.mode === 'rain') { o.d = TAXI_WX.rain.d[i]; o.s = TAXI_WX.rain.s[i]; }
   if ((W?.liveOn || W?.climOn) && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC) && L.tempC + 4.2 - 4.2 * Math.cos(((h - 15) / 24) * 2 * Math.PI) >= 33) o.d *= TAXI_WX.heat.d[i];
   return o;
@@ -956,6 +958,7 @@ export function createTaxiRanks() {
         const a = S.cit;
         if (a && !a.ab && a.st && Mhypot(a.x - a.st.x, a.z - a.st.z) < 0.6) { a.ab = 1; a.st = 0; a.wt = 0; stats.boards++; }
         if (a?.ab) {
+          if (globalThis.__game?.weather?.winter?.waitTaxi(H,S)) continue;
           if (ctx.launch(H.x, H.z, H.yaw)) { S.ph = 2; S.t = now; S.cit = null; stats.departs++; if (B > 0) stats.boosted++; dirty = true; }
         } else if (!a || now - S.t > (S.tm || RANK_BOARD_MAX) || !a.st) { if (a && a.st?.tx) { a.st = 0; a.wt = 0; } S.cit = null; S.ph = 0; S.next = now + (B > 0 ? 6 : 30); stats.gaveUp++; }
       } else if (S.ph === 2) {
@@ -1497,17 +1500,26 @@ export function regionalWays(ways) {
     // Only loose bridge and tunnel ends consult this grid. Each end moves
     // at most once and snapping can add tips but never remove one.
     const cell = new Map();
+    let west=Infinity, east=-Infinity, north=Infinity, south=-Infinity;
     for (const r of separate) if (!r.routed) for (const e of [0, 1]) {
       const i = e ? r.length - 2 : 2, x = r[i], z = r[i + 1];
-      if (x % 500 && z % 500 && tips.get(end(r, e)).length === 1)
+      if (x % 500 && z % 500 && tips.get(end(r, e)).length === 1) {
         cell.set(cellKey(Mfloor(x / 50), Mfloor(z / 50)), []);
+        west=Mmin(west,x-.5); east=Mmax(east,x+.5);
+        north=Mmin(north,z-.5); south=Mmax(south,z+.5);
+      }
     }
     if (cell.size) ground.forEach((g, a) => {
       if (!g[0]) return;
       for (let j = 2; j + 3 < g.length; j += 2) {
-        const right = Mfloor(Mmax(g[j], g[j+2]) / 50), bottom = Mfloor(Mmax(g[j+1], g[j+3]) / 50);
-        for (let gx = Mfloor(Mmin(g[j], g[j+2]) / 50); gx <= right; gx++)
-          for (let gz = Mfloor(Mmin(g[j+1], g[j+3]) / 50); gz <= bottom; gz++) {
+        // Most streets are outside the small area containing all loose tips.
+        if (g[j]<west && g[j+2]<west || g[j]>east && g[j+2]>east ||
+            g[j+1]<north && g[j+3]<north || g[j+1]>south && g[j+3]>south) continue;
+        // Include the same half-metre reach used by the projection below.
+        // A loose tip can sit across a 50 m cell boundary from the whole street.
+        const right = Mfloor((Mmax(g[j], g[j+2]) + .5) / 50), bottom = Mfloor((Mmax(g[j+1], g[j+3]) + .5) / 50);
+        for (let gx = Mfloor((Mmin(g[j], g[j+2]) - .5) / 50); gx <= right; gx++)
+          for (let gz = Mfloor((Mmin(g[j+1], g[j+3]) - .5) / 50); gz <= bottom; gz++) {
             const bucket = cell.get(cellKey(gx, gz));
             if (bucket && bucket[bucket.length-1] !== a) bucket.push(a);
           }
@@ -1578,13 +1590,13 @@ export function regionalWays(ways) {
 // A city's queues are built with its street graph. Reuse the manager's driver,
 // lane and signal rules and keep a private scratch object for phase readings.
 export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, agents, laneCount, laneOffset, stopRem, turnOf, usesKerbLane, laneFits, chooseNextEdge, signalPhaseState, throughEnd, unseen, corridorOffset, getData }) {
-  const { nodes, edges, lights, edgeBuckets } = graph, _sigOut = {}, survey = getData ? createSignalPacks(f => getData('data/regional-signals/' + f)) : null;
-  const turns = getData && createTurnRules(graph, f => getData('data/regional-turns/' + f), agents); // 회전 금지 (OSM), graph.tb에 넣는다
+  const { nodes, edges, lights, edgeBuckets } = graph, _sigOut = {}, survey = getData ? createSignalPacks((f, signal) => getData('data/regional-signals/' + f, signal)) : null;
+  const turns = getData && createTurnRules(graph, (f, signal) => getData('data/regional-turns/' + f, signal), agents); // 회전 금지 (OSM), graph.tb에 넣는다
   let signals = null; // what the last street graph took from the survey
   // Posted speed limits outside Seoul (speed-survey/packs.js): the module and its tiles are asked for with the first regional graph,
   // which waits for them a second at most. After that the estimate serves and a later arrival rebuilds the graph (late).
   let limits = null, limitsNew = false, limitsAsked = null, limitsT = 0;
-  const askLimits = () => getData && (limitsAsked ||= import('./speed-survey/packs.js').then(m => { limits = m.createLimitPacks(f => getData('data/regional-speed/' + f)); limitsNew = true; }, () => {}));
+  const askLimits = () => getData && (limitsAsked ||= import('./speed-survey/packs.js').then(m => { limits = m.createLimitPacks((f, signal) => getData('data/regional-speed/' + f, signal)); limitsNew = true; }, () => {}));
   function attach(W, origin, CF, KB, krJC, krJA, krJR, krJB) {
     const [WR, WO] = regionalWays(W), g = buildRoadGraph(WR, null, null, WO, undefined, { arms: 1 }), E1 = edges.length, N1 = nodes.length, by = g.lights.map(() => []), map = [];
     // 실측 신호(signal-survey)가 있는 교차로는 그대로 세우고, 측량했는데 등이 없는 곳은 비운다. 측량하지 않은 곳은 추정:
@@ -2178,7 +2190,9 @@ export function extraShare() {
 
 export function devTraffic(toast) {
   let last = 0, ema = 0, k = 1, slow = 0, fast = 0, told = 1, tT = -1e9;
-  const f = (now, low) => {
+  // cap: the frame cap in use (0: none). A desktop held at 30 frames a second by its owner's choice is not a slow one: its limits
+  //   are the 60 Hz ones stretched to that rhythm. Before, the 33 ms frames of the cap read as slow and half the cars left.
+  const f = (now, low, cap = 0) => {
     const d = last ? now - last : 0; last = now;
     const F = globalThis.__koopDevTraffic;
     if (F > 0 && F < 1) return (k = F); // 시험용 고정 몫
@@ -2186,7 +2200,7 @@ export function devTraffic(toast) {
     if (!(d > 0) || d > 250) return k; // 숨긴 탭, 순간이동 끊김은 빼고 잰다
     ema = ema ? ema + (d - ema) * .03 : d;
     // 60 Hz 화면은 한 프레임이 약 16.7 ms다. 50 fps에서는 현재 교통량을 유지한다.
-    const hi = low ? 36 : 23, lo = low ? 27 : 18;
+    const held = !low && cap > 0 && cap < 60 ? 60 / cap : 1, hi = low ? 36 : 23 * held, lo = low ? 27 : 18 * held;
     slow = ema > hi ? slow + d : 0; fast = ema < lo ? fast + d : 0;
     if (slow > 4000 && k > .5) { k = Math.round(k * 10 - 1) / 10; slow = 0; }
     else if (fast > 15000 && k < 1) { k = Math.round(k * 10 + 1) / 10; fast = 0; }

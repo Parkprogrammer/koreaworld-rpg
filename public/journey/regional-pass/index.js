@@ -1,5 +1,5 @@
-import { restore,requests,extend } from './catalog.js';
-import { bookmarks,legs } from './planner.js';
+import { restore,requests,extend,checkpoint } from './catalog.js';
+import { bookmarks,legs,readPlan,removePlanItem } from './planner.js';
 import { createPass, reach } from './progress.js';
 const sections = new Map([
   ['tourism',['문화유산','Heritage',() => import('./tourism.js')]],
@@ -10,7 +10,7 @@ const sections = new Map([
 ]);
 
 export async function connect(ctx) {
-  const pass = createPass(ctx);
+  const pass = createPass(ctx,(category,id)=>removePlanItem(ctx.saved,category,id));
   const book = bookmarks(ctx);
   let disposed = false, dialog, pending;
   function dispose() {
@@ -24,16 +24,11 @@ export async function connect(ctx) {
   if (ctx.signal?.aborted) dispose();
   else ctx.signal?.addEventListener('abort',dispose,{once:true});
 
-  // Import may reuse the checkpoint object. Capture its values before any await.
+  // Snapshot before an import can reuse the trip object.
   const trip = ctx.saved.passTrip;
   const {category,id,index} = trip ?? {};
   const current = () => !disposed && ctx.saved.passTrip===trip &&
     trip?.category===category && trip?.id===id && trip?.index===index;
-  let store;
-  if (!disposed && ctx.saved.passPlan) {
-    const {planStore} = await import('./circuit.js');
-    store = planStore(ctx);
-  }
   let ready = true;
   if (current()) {
     if (category==='outings') await restoreOuting(trip,current);
@@ -42,19 +37,10 @@ export async function connect(ctx) {
 
   async function restoreOuting(trip,valid,signal=ctx.signal) {
     const {category,id,index} = trip;
-    const unchanged = () => valid() && !signal?.aborted && ctx.saved.passTrip===trip &&
-      trip.category===category && trip.id===id && trip.index===index;
-    try {
-      const {provinceFor,loadProvince} = await import('./outings-data.js');
-      if (!unchanged()) return;
-      const region = provinceFor(id);
-      const data = region && await loadProvince(region,signal,id);
-      if (!unchanged()) return;
-      const route = data?.routes[0];
-      if (!route || !pass.start('outings',route,index,true)) pass.stop();
-    } catch {
-      // A network failure must leave this save recoverable.
-    }
+    return checkpoint(signal,async child=>{
+      const {resumeOuting} = await import('./outings-data.js');
+      await resumeOuting(ctx,pass,trip,{category,id,index},valid,child);
+    });
   }
   function open() {
     if (disposed || dialog?.open) return;
@@ -83,7 +69,7 @@ export async function connect(ctx) {
       } else {
         b = el('button',text,'display:block;box-sizing:border-box;min-height:44px;padding:10px 13px;border:0;border-radius:10px;text-align:left;white-space:normal;cursor:pointer;font:inherit;'+
           (primary?'background:#a2edc8;color:#102d32;':'background:#21464b;color:#fff;')+
-          (parent===head?'':'margin:7px 0;width:100%'),parent);
+          (parent===head?'':'margin:7px 0;width:100%;overflow-wrap:anywhere'),parent);
         if (kind) templates[kind] = b.cloneNode(false);
       }
       b.onclick = e => { if (!disposed && d.open) return fn(e); };
@@ -167,13 +153,17 @@ export async function connect(ctx) {
         });
       }
       note(t('완주 도장','Completed')+'  '+pass.done.size);
-      if (store?.ids.length && sections.has(store.category)) {
-        action(t('저장한 일정','Saved plan')+'  '+store.ids.length,()=>plan(store.category));
+      const category = ctx.saved.passPlan?.category;
+      if (sections.has(category)) {
+        const ids = readPlan(ctx.saved,category);
+        if (ids.length)
+          action(t('저장한 일정','Saved plan')+'  '+ids.length,()=>plan(category));
       }
       for (const [key,row] of sections) action(row[en?1:0]+'  ›',()=>list(key));
       action(outingsTitle+'  ›',outings);
       action(t('지역별 도장','Regional stamps'),openAtlas);
       action(t('마을 우편 배달','Village mail'),openMail);
+      action(t('귀성길','Home for the holiday'),openTrip);
     }
     async function facilities(route,index,back) {
       reset();
@@ -182,77 +172,55 @@ export async function connect(ctx) {
       action(t('‹ 돌아가기','‹ Back'),leave);
       const line = note(t('불러오는 중','Loading'));
       try {
-        // Only on tap, overlap the district request with loading the sheet
-        // and its distance helpers. Both belong to this cancellable visit.
+
         const [mod,rows] = await Promise.all([
           import('./access/sheet.js'),
           import('./access/packs.js').then(m=>m.journeyRows(route,signal)),
-            import('./access/ranking.js')
+          import('./relay/directory.js')
         ]);
         if (signal.aborted || !d.open) return;
         const ui = {t,en,button,body,action,el,d,note};
         mod.showAccess({ui,route,index,pass,ctx,reset,signal,leave,byStop:rows});
       } catch {
         if (signal.aborted || !d.open) return;
-        loads.cancel(); // A failed sheet import can leave the pack request in flight.
+        loads.cancel(); // Cancel any pending pack.
         line.textContent = t('시설 정보를 불러오지 못했어요','Could not load local facilities');
         action(t('다시 시도','Retry'),()=>facilities(route,index,back));
       }
     }
-    async function openMail() {
-      reset();
-      const signal = loads.begin();
-      action(t('‹ 여행 목록','‹ Journeys'),home);
-      const message = note(t('불러오는 중','Loading'));
-      try {
-        const {openDesk} = await import('./relay/sheet.js');
-        if (signal.aborted || !d.open) return;
-        openDesk({facilities,ui:{t,en,button,body,action,el,d,note},ctx,pass,reset,home,loads});
-      } catch {
-        if (signal.aborted || !d.open) return;
-        message.textContent = t('여행을 불러오지 못했어요','Could not load journeys');
-        action(t('다시 시도','Retry'),openMail);
-      }
+    const runs = {};
+    const ui = {t,en,button,body,action,el,d,note};
+    function sheet(load,show) {
+      return async function openSheet() {
+        reset();
+        const signal = loads.begin();
+        action(t('‹ 여행 목록','‹ Journeys'),home);
+        const message = note(t('불러오는 중','Loading'));
+        try {
+          const module = await load();
+          if (!signal.aborted && d.open) await show(module,signal);
+        } catch {
+          if (signal.aborted || !d.open) return;
+          message.textContent = t('여행을 불러오지 못했어요','Could not load journeys');
+          action(t('다시 시도','Retry'),openSheet);
+        }
+      };
     }
-    async function openAtlas() {
-      reset();
-      const signal = loads.begin();
-      action(t('‹ 여행 목록','‹ Journeys'),home);
-      const message = note(t('불러오는 중','Loading'));
-      try {
-        const {atlas} = await import('./atlas-sheet.js');
-        if (signal.aborted || !d.open) return;
-        const ui = {t,en,button,body,action,el,d,note};
-        await atlas({ui,ctx,pass,book,sections,detail,reset,home,signal});
-      } catch {
-        if (signal.aborted || !d.open) return;
-        message.textContent = t('여행을 불러오지 못했어요','Could not load journeys');
-        action(t('다시 시도','Retry'),openAtlas);
-      }
-    }
-    async function plan(key,starting,routes) {
-      reset();
-      const signal = loads.begin();
-      action(t('‹ 여행 목록','‹ Journeys'),home);
-      const message = note(t('불러오는 중','Loading'));
-      try {
-        const {showPlan,planStore} = await import('./plan-sheet.js');
-        if (signal.aborted || !d.open) return;
-        store ??= planStore(ctx);
-        const ui = {t,en,button,body,action,el,d,note};
-        await showPlan({ui,pass,book,store,sections,home,detail,extend,reset,routes},key,starting,signal);
-      } catch {
-        if (signal.aborted || !d.open) return;
-        message.textContent = t('여행을 불러오지 못했어요','Could not load journeys');
-        action(t('다시 시도','Retry'),()=>plan(key,starting,routes));
-      }
+    const openTrip = sheet(()=>import('./homebound/sheet.js'),({familyTrip},signal)=>
+      familyTrip({...ui,reset,home,signal,book:runs}));
+    const openMail = sheet(()=>import('./relay/sheet.js'),({openDesk})=>
+      openDesk({facilities,ui,ctx,pass,reset,home,loads}));
+    const openAtlas = sheet(()=>import('./atlas-sheet.js'),({atlas},signal)=>
+      atlas({ui,ctx,pass,book,sections,detail,reset,home,signal}));
+    function plan(key,starting,routes) {
+      return sheet(()=>import('./plan-sheet.js'),({showPlan,planStore},signal)=>
+        showPlan({ui,pass,book,store:planStore(ctx),sections,home,detail,extend,reset,routes},key,starting,signal))();
     }
     async function list(key,more=false) {
       reset();
       const signal = loads.begin();
       action(t('‹ 여행 목록','‹ Journeys'),home);
-      // Retain only an imported base module, never a promise, dialog or
-      // expanded pack. Reopening it skips the transient loading row.
+
       const section = sections.get(key);
       const loading = (!section[3] || more) && note(t('불러오는 중','Loading'));
       try {
@@ -284,21 +252,21 @@ export async function connect(ctx) {
         }
         const {browse} = await import('./browse.js');
         if (signal.aborted || !d.open) return;
-        browse({ui:{t,en,body,el,button,d},key,data,pass,book,ctx,detail,showHeader,signal});
+        browse({ui,key,data,pass,book,ctx,detail,showHeader,signal});
       } catch {
         if (signal.aborted || !d.open) return;
         (loading || note('')).textContent = t('여행을 불러오지 못했어요','Could not load journeys');
       }
     }
-    function detail(key,r,data,back,routes,outingId) {
+    function detail(key,r,data,back,routes,outingId,leg) {
       const token = reset();
       action('‹ '+(key==='outings' ? outingsTitle : sections.get(key)[en?1:0]),back);
       el('strong',en?r.en:r.name,'font-size:17px',body);
       if (key==='outings') note(t('순서대로 각 지점에서 '+reach+'m 안에 들어오세요. 실제 통행 경로와 다를 수 있어요.',
         'Reach each stop in order within '+reach+' m. Game checkpoints may differ from real routes.'));
       const cargo = key==='delivery';
-      if (cargo) note(t('게임 배송은 장날과 관계없이 가능해요. 표시된 장날은 한국 시간 기준입니다.',
-        'Game deliveries run every day. Market dates use Korean time.'));
+      const same = pass.active?.route.id===r.id;
+      const delivery = cargo && data.deliveryDetail(r,leg,same && pass.active.index>0,t,note,el);
       const lengths = legs(r);
       const area = en?r.areaEn:r.area;
       const theme = key==='outings' ? null : en?r.themeEn:r.theme;
@@ -329,20 +297,15 @@ export async function connect(ctx) {
       }
       if (key!=='outings') action(t('연결 코스 추천','Plan onward'),()=>plan(key,r,routes));
       r.stops.forEach((s,i)=>{
-        const prefix = cargo ? (i?t('배송','Deliver'):t('수령','Collect')) : (i+1)+'.';
+        const prefix = cargo ? delivery.labels[i] : (i+1)+'.';
         const row = note(prefix+'  '+s[en?1:0]+(i?'  +'+lengths[i].toFixed(1)+' km':''));
-        if (pass.active?.route.id===r.id && i<pass.active.index) row.prepend('✓ ');
-        if (cargo) {
-          const date = data.marketDate(s[4]);
-          const time = el('time',date,'display:block;font-variant-numeric:tabular-nums;color:#a2edc8',row);
-          time.dateTime = date;
-        }
+        if (same && i<pass.active.index) row.prepend('✓ ');
+        if (cargo) delivery.stamp(row,i);
       });
       note(t('구간 직선거리 합계','Straight-line total')+'  '+lengths.reduce((a,b)=>a+b,0).toFixed(1)+' km');
       note(en?r.source.split(' / ').at(-1):r.source);
-      const same = pass.active?.route.id===r.id;
       action(t('코스 주변 시설','Facilities along route'),
-        // Reopen with the exact directory context, including optional route keys.
+        // Preserve the outing key and delivery leg.
         ()=>facilities(r,pass.active?.route.id===r.id?pass.active.index:0,()=>detail(...arguments)));
       const start = same?t('이어가기','Resume'):ctx.saved.passTrip?t('진행 중인 여행을 바꾸고 출발','Replace current journey'):t('지도에 표시하고 출발','Start on map');
       action(start,()=>{
@@ -359,7 +322,9 @@ export async function connect(ctx) {
     d.addEventListener('close',()=>{
       loads.cancel();
       d.remove();
-      // A close event can arrive after open() has installed a new dialog.
+
+      reset();
+
       if (dialog === d) dialog = pending = null;
       window.__i18n?.releaseDetached?.();
     },{once:true});
@@ -367,11 +332,5 @@ export async function connect(ctx) {
     home();
     d.showModal();
   }
-  function step(x,z) {
-    const current = pass.active;
-    if (!current || !pass.step(x,z)) return false;
-    if (!pass.active) store?.finish(current.category,current.route.id);
-    return true;
-  }
-  return {open,step,dispose,stop:()=>pass.stop(),get active(){return pass.active;}};
+  return {open,step:pass.step,dispose,stop:()=>pass.stop(),get active(){return pass.active;}};
 }

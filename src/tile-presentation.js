@@ -22,7 +22,11 @@ export function detachTrees(h) {
       // This handle still needs a fresh test if reattached before the scan.
       h.standView.checked = -1;
       h.p.scan = true;
-    } else h.p.d = 1;
+    } else if (h.p.shadows || h.p.im?.treeFalls?.size || !h.lod?.far) {
+      // A distant-only patch never occupied the trunk or crown buffer.
+      // On high, keep the recheck in case the shadow centre has moved.
+      h.p.d = 1;
+    }
   }
 }
 
@@ -79,15 +83,26 @@ export function createTilePresentation(scene, pool, free, dispose, mask) {
       }
       mask(e, true);
     };
-    if (!ranges?.some(h => h.q)) return reveal();
+    // A patch can be shown without an upload. Its replacement still
+    // retires those rows. Only the far pool has one entry per tree in both LODs.
+    let pending = false, trees = 0;
+    if (ranges) for (const h of ranges) {
+      if (h.q) pending = true;
+      if (h.p?.im?.treeSlot?.startsWith('far')) trees += h.a.length / 16;
+    }
+    e.treeCount = trees;
+    if (!pending) return reveal();
     e.waiting = true;
     node.visible = false;
     if (e.lakeMesh) e.lakeMesh.visible = false;
     for (const h of ranges) if (h.p) {
       detachTrees(h);
-      if (!e.treeAt) { e.treeAt = ranges.length; staged.push(e); }
+      if (!e.treeAt && !(h.lod || h).cells) { e.treeAt = ranges.length; staged.push(e); }
     }
-    pool.stage(ranges, e.tx, e.tz, size, reveal);
+    // If a pending generation was overtaken, only the one still on screen
+    // will be detached when this upload finishes.
+    const back = e.back && (e.back.group || e.back.mesh);
+    pool.stage(ranges, e.tx, e.tz, size, reveal, trees + (e.back?.treeCount || 0), back?.userData?.shell?.length);
   }
 
   function evict(e) {
@@ -102,7 +117,7 @@ export function createTilePresentation(scene, pool, free, dispose, mask) {
       const e = staged[staged.length - 1];
       const h = (e.group || e.mesh).userData.shell[--e.treeAt];
       if (!e.treeAt) staged.pop();
-      if (!h.p) continue;
+      if (!h.p || (h.lod || h).cells) continue;
       prepareStands(h);
       if (now() >= end) break;
     }

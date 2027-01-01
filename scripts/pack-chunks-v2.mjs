@@ -17,8 +17,11 @@ import { encodeMapRoads } from './lib/map-road-codec.mjs';
 import { splitCodes } from './lib/population-codes.mjs';
 import { parseTransitPoints } from '../src/transit-points.js';
 import { unpackOutline } from '../src/districts.js';
+import { packSchoolGround } from './lib/pack-school-ground.mjs';
 
 const DIST = path.resolve(process.argv[2] || path.join(import.meta.dirname, '..', 'dist')), dir = path.join(DIST, 'chunks');
+const schools = packSchoolGround(DIST);
+if (schools) console.log('[pack-chunks-v2] school ground', schools);
 
 // 'SEO3': 머리 20바이트 뒤에 항목 머리 6바이트를 바이트 자리별 면 6개(각 n바이트)로 모으고(같은 성격의 바이트끼리 붙어 gzip이 잘 줄인다),
 //   꼭짓점은 SEO2처럼 앞 점과의 차이를 지그재그 가변 길이 정수로, 항목 첫 점만 앞 항목 첫 점과의 차이(청크 안 항목은 공간적으로 가까움).
@@ -220,7 +223,10 @@ if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) {
   }
 }
 // 지도 도로선: dist manifest.json의 mapRoads를 map-roads.bin(차이 가변 정수)으로 옮긴다. src/seoul-boot.js가 받아 manifest.mapRoads로 되돌린다
-{
+// In a split deployment Vite deliberately removes the entire chunks
+// directory. Keep failing on an incomplete local (non-split) build.
+const localChunks = process.env.SPLIT_R2_ASSETS !== '1' || fs.existsSync(dir);
+if (localChunks) {
   const p = path.join(dir, 'manifest.json'), m = JSON.parse(fs.readFileSync(p, 'utf8'));
   if (Array.isArray(m.mapRoads)) {
     const bin = encodeMapRoads(m.mapRoads);
@@ -238,7 +244,7 @@ if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) {
 }
 // 청크 표: manifest.chunks(키 "tx,tz" 객체 2624개, 파일 이름은 좌표에서 나옴)를 열 7개 정수 배열 chunksP로 접는다(gzip 54 -> 22 KB).
 //   src/seoul-boot.js가 unpackChunkIndex로 되돌린다. 되돌린 JSON이 원래와 글자 하나까지 같은지 확인
-{
+if (localChunks) {
   const p = path.join(dir, 'manifest.json'), m = JSON.parse(fs.readFileSync(p, 'utf8'));
   if (m.chunks && !m.chunksP) {
     const C = Array.from({ length: 7 }, () => []); let px = 0, pz = 0;
@@ -280,16 +286,25 @@ function tileRows(file, sub, pre, rowsOf, xz, keep) {
     const j = JSON.parse(fs.readFileSync(p, 'utf8')), before = zlib.gzipSync(fs.readFileSync(p)).length, d = path.join(DIST, 'data', 'lm-coll');
     fs.mkdirSync(d, { recursive: true });
     let n = 0;
+    const areas = {};
     for (const e of j.meta) {
       if (!e.coll || JSON.stringify(e.coll).length < 1500) continue;
       if (!/^[\w-]+$/.test(e.id)) throw new Error('landmark id ' + e.id);
+      // The 26 Pangyo models share a 2 km approach radius. Group only
+      // outlines already loaded on demand, in cells about 800 m across.
+      if (/^pangyo[123]-/.test(e.id) && e.walkableRoof && Number.isFinite(e.lat) && Number.isFinite(e.lon)) {
+        const k = `pangyo_${Math.floor(e.lat * 140)}_${Math.floor(e.lon * 110)}`;
+        (areas[k] ||= {})[e.id] = e.coll;
+        delete e.coll; e.collF = 1; e.collG = k; n++;
+        continue;
+      }
       const s = JSON.stringify(e.coll), f = path.join(d, e.id + '.json');
       fs.writeFileSync(f, s);
       if (fs.readFileSync(f, 'utf8') !== s) throw new Error('lm-coll round trip ' + e.id);
       delete e.coll; e.collF = 1; n++;
     }
     // 짧은 외곽은 가까운 것끼리(약 4 km 칸) 한 파일로 묶고 칸 이름을 collG에 단다. 걸어 오르는 지붕은 처음부터 있어야 해서 그대로 둔다
-    const at = new Map(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'public/data/world-static.json'), 'utf8')).heroLandmarks.map(l => [l.id, l])), areas = {};
+    const at = new Map(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'public/data/world-static.json'), 'utf8')).heroLandmarks.map(l => [l.id, l]));
     for (const e of j.meta) {
       const c = { ...at.get(e.id), ...e };
       if (!e.coll || e.walkableRoof || e.plat || c.lat == null || !/^[\w-]+$/.test(e.id)) continue;

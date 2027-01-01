@@ -15,7 +15,8 @@
 //   cafe-fronts.js, the open bays of car repair and hardware shops from garages.js, the rooms of laundries from laundries.js. All are drawn by the same two meshes.
 import { bared, cafeFronts, cafePieces } from './cafe-fronts.js';
 import { garageFronts, garagePieces, garages } from './garages.js';
-import { aptSide, aptWall, schemeOf } from '../structs/house-types.js';
+import { aptSide, aptWall, schemeOf, plainClass, SILL, LINTEL } from '../structs/house-types.js';
+export { cladClass, SILL, LINTEL } from '../structs/house-types.js';
 import { coins, LAUNDRY, LAUNDRY_KIT, laundryFronts, laundryPieces } from './laundries.js';
 import { COARSE, cullToView, texel } from './view-cull.js';
 import { GARAGE, WORK, WORKS, collector, isBay as isWorkBay, workBays } from './workshop-fronts.js';
@@ -29,7 +30,7 @@ const cl = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // Openings per wall class, as fractions of a bay and a storey. The same numbers as in the wall shader.
 // 0 dark curtain wall, 1 render or tile, 2 ribbon window, 3 apartment, 4 brick, 5 office thirds, 6 metal panel, 7 upright piers, 8 columns of a new apartment tower (its bedrooms: openWidth)
-export const FRAME = [.07, .21, .02, .12, .24, .09, .12, .18, .10]; export const SILL = [.16, .23, .24, .41, .23, .20, .24, .24, .26], LINTEL = [.90, .80, .79, .82, .79, .84, .76, .92, .82];
+export const FRAME = [.07, .21, .02, .12, .24, .09, .12, .18, .10];
 // recess, sill projection (m), upright bars and rail (fractions of the bay and storey, -1 = none), metal brightness
 const PART = [
   [.12, 0, .5, -1, .245, .05], [.18, .07, .5, -1, .64, .30], [.16, .05, .5, -1, .245, .09], [.17, .06, .37, .63, -1, .34],
@@ -82,7 +83,7 @@ export function wallClass(r, g, b, D, seed, x, z, base) {
       if (px > 1633 && px < 2067 && pz > 2403 && pz < 2870 && sample(seed, -29, -31) < .7 && base > 18 + sample(seed, -43, -47) * 20) return [1, ...CHEER[i]];
     } else if (rb < -.075 && sample(seed, -29, -31) < .6) return [4, ...BRICKS[i & 3]];
   }
-  return [rb < -.055 ? cladClass(rb) : rb < .018 ? 5 : rb < .048 ? 3 : rb < .088 ? 1 : rb < .125 ? 2 : 4, r, g, b];
+  return [plainClass(rb), r, g, b];
 }
 // plant floors with louvres have no windows
 export function louvre(c, row) {
@@ -97,7 +98,6 @@ const CLAD = [[0, .5, .45, .375], [.16, .4, .39, .37], [.34, .44, .455, .47], [.
 // cladClass in the wall shader): white render, bare concrete, near-black tile, perforated sheet in silver and dark, deep green tile.
 const STREET = [[.10, .64, .635, .615], [.19, .37, .365, .35], [.26, .07, .075, .08], [.33, .47, .48, .49], [.36, .13, .135, .14], [.40, .10, .145, .12]];
 const fine = (h, k) => h * k - Math.floor(h * k);
-export const cladClass = h => { const f = fine(h, 611); return f < .4 ? 0 : f < .62 ? 5 : f < .82 ? 1 : 2; };
 export function cladding(r, g, b) {
   const h = (r - b) / Math.max(r + g + b, 1e-4), q = -h * 10 - .55, f = fine(h, 1733), s = STREET.find(c => f < c[0]);
   if (s) return s.slice(1);
@@ -489,6 +489,7 @@ export function createFacadeRelief({ THREE }, scene) {
   }
   function build(wall) {
     mat = wall.clone();
+    mat.userData.extra = true; // the wall has painted windows until the parts are there
     mat.defines = { ...mat.defines, FACADE_RELIEF: 1 };
     mat.onBeforeCompile = (s, r) => { wall.onBeforeCompile(s, r); s.vertexShader = main('varying vec4 vPane,vJoin;\n' + s.vertexShader, PLACE + SURFACE + SHAPE + LOOK);
       // The wall paints its bars in short form (street-facades.mjs). Here the pane is glass throughout and the joinery is laid over it.
@@ -507,15 +508,21 @@ export function createFacadeRelief({ THREE }, scene) {
     sets = [geometry(TEMPLATE.I.length, MAX_NEAR), geometry(TEMPLATE.simple, MAX_FAR)].map((s, i) => {
       const m = new THREE.Mesh(s.g, mat);
       m.name = 'facade-relief-' + (i ? 'far' : 'near');
-      m.frustumCulled = false; m.receiveShadow = true; m.castShadow = !!depth && !i; // past NEAR a reveal's shadow is thinner than a texel
+      // The wall casts one solid silhouette. These parts face the viewer
+      // and change with the camera. Casting them too made stripes on
+      // the street appear and disappear on turns, and invalidated the
+      // static shadow map. The pane still shades its own sash in JOINERY.
+      m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false;
+      // A standalone model can still opt in to the shaped depth pass.
       if (depth) m.customDepthMaterial = depth;
-      if (m.castShadow) m.userData.still = { version: 0 }; // the sun's shadow of them is kept from frame to frame (still-shadow.js)
       m.raycast = () => {};
       // Bars and rails stand 2 to 3 cm in front of the pane: no shadow in a map of 14 cm points (with it 60 to 150
       // of 680,000 pixels differ, by 5 of 255 at most). The opening and its sill keep theirs.
       m.onBeforeShadow = (renderer, object, camera, light) => { if (texel(renderer, light) >= COARSE) s.g.setDrawRange(0, TEMPLATE.simple); };
       m.onAfterShadow = () => s.g.setDrawRange(0, Infinity);
-      m.onBeforeRender = () => { seen = true; };
+      // Three calls this also when the shader is still being built and the parts are left out (src/zero-hitch.js). The walls were cut then,
+      // and for up to half a minute every opening near the player was a hole through the building.
+      m.onBeforeRender = () => { seen ||= G()?.zeroHitch?.drawnOnce?.(m) ?? true; };
       scene.add(m);
       // x z ax az, y0 y1 recess: the opening, with the depth of the glass, the reach of the sill and the height of a coping round it
       const [at, rise, , , , bars] = s.at, tint = s.at[3];
@@ -604,7 +611,7 @@ export function createFacadeRelief({ THREE }, scene) {
       c.held = true;
     }
     sets.forEach((set, i) => {
-      set.g.instanceCount = fill[i]; set.cull.changed(); if (set.m.userData.still) set.m.userData.still.version++;
+      set.g.instanceCount = fill[i]; set.cull.changed();
       set.m.visible = fill[i] > 0;
       for (const a of set.at) { a.clearUpdateRanges(); a.addUpdateRange(0, fill[i] * 4); a.needsUpdate = true; }
     });
@@ -736,7 +743,8 @@ export function createFacadeRelief({ THREE }, scene) {
       dead = true; cancelAnimationFrame?.(raf);
       const mask = G()?.streamer?.relief?.mask;
       if (mask) mask.fill(0);
-      for (const s of sets || []) { s.cull.dispose(); s.m.removeFromParent(); s.g.dispose(); s.m.customDepthMaterial?.dispose(); }
+      sets?.[0].m.customDepthMaterial?.dispose();
+      for (const s of sets || []) { s.cull.dispose(); s.m.removeFromParent(); s.g.dispose(); }
       mat?.dispose();
     },
   };

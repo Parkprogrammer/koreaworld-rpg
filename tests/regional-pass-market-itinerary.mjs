@@ -3,6 +3,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { planDeliveries } from '../public/journey/regional-pass/market-itinerary.js';
 import { extraRoutes } from '../public/journey/regional-pass/market-extra.js';
+import * as delivery from '../public/journey/regional-pass/delivery.js';
+import { marketCalendar, deliveryWindow } from '../public/journey/regional-pass/market-calendar.js';
+import { showPlan } from '../public/journey/regional-pass/plan-sheet.js';
 
 const now = Date.UTC(2027, 0, 1);
 const point = (lon, digit = 1, lat = 36) => ['시장', 'Market', lat, lon, digit];
@@ -46,6 +49,56 @@ const chain = [first, overlap];
 assert.deepEqual(ids(plan({ startId: 'a', days: 6 }, chain)), ['a']);
 const delayed = plan({ startId: 'a', days: 7 }, chain);
 assert.equal(delayed.legs[1].idleDays, 4);
+
+// Opening the second recommendation must preserve the later date displayed
+// on its card, even though both markets trade earlier in the same week.
+{
+  const cards = [];
+  const el = (tag, text, css, parent) => {
+    if (tag === 'small') parent.lines.push(text);
+    return { setAttribute() {}, replaceChildren() {} };
+  };
+  const button = (text, click) => {
+    const card = { click, lines: [] };
+    cards.push(card);
+    return card;
+  };
+  let opened;
+  const ui = { t: ko => ko, d: {open:true}, el, button, action() {}, note() {} };
+  await showPlan({
+    ui, pass: {done:new Set()}, store: {ids:[]}, reset() {}, routes: chain,
+    sections: new Map([['delivery', [null, null, async () => delivery]]]),
+    detail(key, route, data, back, routes, outingId, leg) {
+      assert.equal(outingId, undefined);
+      assert.equal(route, overlap);
+      opened = data.deliveryDates(route, leg, false, now);
+    }
+  }, 'delivery', first, new AbortController().signal);
+  cards[1].click();
+  assert.equal(opened.join(' → '), cards[1].lines.at(-1));
+  assert.ok(opened[0] > cards[0].lines.at(-1).split(' → ')[1]);
+}
+
+// Check both packs on every Korean civil day against the planner's calendar.
+// This includes the long February gap and a delivery after New Year's Eve.
+{
+  const routes = [...delivery.routes, ...await extraRoutes('delivery')];
+  assert.ok(routes.length >= 136);
+  for (let day = 0; day < 365; day++) {
+    const instant = Date.UTC(2025, 11, 31 + day, 15);
+    const calendar = marketCalendar(instant);
+    for (const route of routes) {
+      const [a, b] = route.stops;
+      const expected = deliveryWindow(a[4], b[4], calendar);
+      assert.deepEqual(delivery.deliveryDates(route, null, false, instant),
+        [expected.pickup, expected.delivery], route.id);
+    }
+  }
+  const namhae = routes.find(r => r.id === 'cargo-namhae');
+  const jan1 = Date.UTC(2026, 0, 1);
+  assert.deepEqual(delivery.deliveryDates(namhae, null, false, jan1), ['2026-01-05','2026-01-07']);
+  assert.deepEqual(delivery.deliveryDates(namhae, null, true, jan1), [null,'2026-01-02']);
+}
 assert.equal(delayed.legs[1].pickupDate, '2027-01-07');
 
 const island = job('island', point(126.5, 1, 33.5), point(126.6, 1, 33.55));
@@ -122,4 +175,61 @@ for (const [from, stamp, totalKm, days] of [['gosan','hongseong',200,21], ['yeon
     assert.ok(leg.transferKm <= 60);
     if (i) assert.ok(leg.pickupDate > result.legs[i-1].deliveryDate);
   }
+}
+
+// With an explicit first pickup, choosing only the best intermediate
+// handoffs can cost two market days or an unnecessary empty transfer.
+for (const [start, date, stamped, days, gap, itinerary] of [
+  ['yecheon', 6, ['cargo-uiseong', 'cargo-extra-jecheon', 'cargo-extra-andong', 'cargo-extra-yeonwon'],
+    26, 106.64, ['cargo-extra-yecheon', 'cargo-cheongsong', 'cargo-extra-yeongdeok',
+      'cargo-extra-ganggu', 'cargo-extra-gigye']],
+  ['galsan', 2, ['cargo-goesan', 'cargo-extra-jincheon', 'cargo-extra-iksan', 'cargo-extra-nonsan',
+    'cargo-extra-sapgyo', 'cargo-extra-hwaseong', 'cargo-extra-hongseong'],
+    20, 99.95, ['cargo-extra-galsan', 'cargo-extra-godeok', 'cargo-extra-yesan',
+      'cargo-extra-cheongyang', 'cargo-extra-cheonan']],
+]) {
+  const options = {
+    startId: 'cargo-extra-' + start, done: stamped, now: Date.UTC(2027, 0, date),
+    trips: 5, days: 31, totalKm: 200, transferKm: 60,
+  };
+  const result = planDeliveries(full, options);
+  assert.deepEqual(ids(result), itinerary);
+  assert.equal(result.daysUsed, days);
+  assert.equal(result.newTrips, 5);
+  assert.ok(result.transferKm <= gap);
+  assert.deepEqual(planDeliveries(full.toReversed(), options), result);
+  assert.equal(planDeliveries(full, { ...options, exclude: [options.startId] }).legs.length, 0);
+  assert.equal(planDeliveries(full, { ...options, totalKm: 1 }).legs.length, 0);
+}
+
+// Dense ties exceed the bounded search. The shortlist must still be
+// considered, without losing the fixed pickup or choosing the same job twice.
+{
+  const dense = Array.from({ length: 30 }, (_, i) =>
+    job('m' + String(i).padStart(2, '0'), point(127), point(127.01)));
+  const options = { startId: 'm29', days: 31, trips: 5, done: ['m00', 'm01'] };
+  const result = plan(options, dense);
+  assert.deepEqual(ids(result), ['m29', 'm02', 'm03', 'm04', 'm05']);
+  assert.deepEqual(plan(options, dense.toReversed()), result);
+  assert.equal(plan({ ...options, days: 1 }, dense).legs.length, 1);
+  assert.equal(plan({ ...options, days: 11, trips: 4 }, dense).legs.length, 3);
+}
+
+// A resumed pickup has no verified timestamp. Do not render an empty time tag.
+{
+  const times = [];
+  const element = (tag,text) => {
+    assert.equal(tag,'time');
+    const result = {text};
+    times.push(result);
+    return result;
+  };
+  const detail = delivery.deliveryDetail(second,all.legs[1],false,(_,en)=>en,()=>{},element);
+  assert.deepEqual(detail.labels,['Collect','Deliver']);
+  detail.stamp({},0);
+  detail.stamp({},1);
+  assert.deepEqual(times.map(t=>t.dateTime),[all.legs[1].pickupDate,all.legs[1].deliveryDate]);
+  const resume = delivery.deliveryDetail(first,null,true,ko=>ko,()=>{},element);
+  resume.stamp({},0);
+  assert.equal(times.length,2);
 }

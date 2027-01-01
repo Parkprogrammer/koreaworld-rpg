@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack, readPack } from '../src/fleet/models.js';
 import { createTrafficManager } from '../src/traffic/index.js';
-import { ringOf, RULE } from '../public/traffic-ext/riot-bus.js';
+import { createRiotBus, ringOf, RULE } from '../public/traffic-ext/riot-bus.js';
 import * as S from '../public/online/riot-share.js';
 import { FORMS } from '../public/traffic-ext/bus-forms.js';
 import { GESTURES } from '../public/people/gestures.js';
@@ -37,6 +37,9 @@ globalThis.fetch = async u => {
 }
 const el = () => ({ firstChild: { style: {} }, style: {}, dataset: {}, classList: { toggle() {}, add() {}, remove() {} }, querySelector: el, querySelectorAll: () => [el(), el()], focus() {}, remove() {}, replaceChildren() {}, appendChild() {}, append() {}, addEventListener() {}, setAttribute() {},
   getContext: () => new Proxy({}, { get: (t, k) => k === 'measureText' ? () => ({ width: 10 }) : /Gradient/.test(k) ? () => ({ addColorStop() {} }) : k === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4) }) : () => {} }) });
+// This stub would turn on the hardware-dependent adaptive fleet in Node.
+// Drive the full base fleet on both fast and busy runners.
+globalThis.__koopDevTraffic = globalThis.__koopTrafficX = 0;
 globalThis.document = { baseURI: new URL('../public/', import.meta.url).href, getElementById: () => null, body: el(), head: el(), createElement: el, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] };
 const warn = console.warn; console.warn = (...a) => /\[er\]|er-room/.test(String(a[0])) || warn(...a);
 const meta = json('public/data/traffic-meta.json'); setTrafficMeta(meta); await loadTrafficPack('models/traffic-pack.fmb');
@@ -55,7 +58,16 @@ W.tick = () => {}; // 체포와 식는 시간은 다른 시험이 본다
 W.add(2); await run(20); assert.equal(buses().length, 0, '★2에는 오지 않는다'); assert.equal(D.custody.pursuit?.riotBus ?? null, null, '★3 전에는 모듈도 받지 않는다');
 W.add(1); const PU = () => D.custody.pursuit, R = () => PU()?.riotBus;
 assert.ok(await run(40, () => { if (!buses().length) return false; return true; }), '버스를 부른다 ' + D.why); await tick(50);
-let most = 0; const t0 = { n: 0 }; assert.ok(await run(150, () => R()?.phase === 'out', () => { most = Math.max(most, buses().length); t0.n += DT; }), `버스가 온다 ${R()?.phase} ${D.why} ${JSON.stringify(D.stats)}`);
+assert.equal(T.stats().devK, 1, 'the base traffic has not been reduced');
+function approach() {
+  const r = R()?.run, ag = r?.ag, m = ag?.motion, y = ag?.yard, fleet = T.stats();
+  return JSON.stringify({ phase: R()?.phase, dispatch: D.stats, remaining: r?.left,
+    still: r?.still, edge: ag?.edge?.id, speed: m?.[1], blocked: ag?._who, detour: D.by?.stats,
+    roadAt: m?.[0], target: r?.plan?.e?.id, direct: m && Math.hypot(m[4] - st.pos.x, m[6] - st.pos.z),
+    yard: y && { step:y.i, steps:y.path?.length, wait:y.wait, lane:y.q?.ok, retry:!!y.retry },
+    cars:fleet.activeCars, fraction:fleet.devK });
+}
+let most = 0; const t0 = { n: 0 }; assert.ok(await run(150, () => R()?.phase === 'out', () => { most = Math.max(most, buses().length); t0.n += DT; }), `버스가 온다 ${D.why} ${approach()}`);
 const b = buses()[0], m = b.ag.motion; assert.equal(b.ag.kind, 'policecoach'); assert.ok(Math.hypot(m[4] - st.pos.x, m[6] - st.pos.z) < 95); assert.ok(m[1] < .1); console.log(`arrived after ${t0.n.toFixed(0)} s from ${b.base?.name}, ${Math.hypot(m[4] - st.pos.x, m[6] - st.pos.z).toFixed(0)} m away`);
 const N = meta.wanted.riotCrew, out = []; let clock = 0, was = 0;
 assert.ok(await run(60, () => PU().riot.length === N, () => { clock += DT; const n = PU().riot.length; if (n > was) { assert.equal(n, was + 1, '한 번에 한 명'); out.push(clock); was = n; } }), `${PU().riot.length}명`);
@@ -85,4 +97,160 @@ assert.ok(PU().sees); assert.ok(worn.includes('shield_up')); assert.ok(said.some
 W.clear(); let early = false; assert.ok(await run(140, () => !PU().riot.length && !R().run, () => { if (PU().riot.length && !R().run) early = true; }), `다시 탄다 ${PU().riot.length} ${R().phase}`); assert.ok(!early, '다 타기 전에 떠나지 않는다');
 assert.equal(R().phase, ''); assert.equal(buses().length, 0); assert.ok(b.ag.home || !b.ag.active || b.ag.off, '돌아간다'); assert.equal(most, 1);
 st.pos.x += 4000; T.onTeleport(st.pos); assert.ok(await run(120, () => !T.agents.some(a => a.kind === 'policecoach')), '예비 칸으로'); assert.ok(T.agents.length <= rest + 1);
-W.tick = tickW; console.log('ok riot-bus'); process.exit(0);
+W.tick = tickW;
+// 6. 교차 차량은 우회로 탐색 때 움직여 비어 보이지만, 첫 30cm를 갈 때 다시 앞을 가로막는다.
+// 새 우회마다 정차 시간이 그대로라, 예전에는 150초가 지나도 현장 55m 앞에서 내리지 못했다.
+{
+  const { createDispatch } = await import('../public/traffic-ext/dispatch.js');
+  const old = G.traffic;
+  function crossing(test, x = 85) {
+    const st = { mode: 'walk', pos: { x, y: 0, z: 2 } }, edge = { u: 1, v: 2, L: 200, sep: true };
+    const ag = { kind: 'policecoach', active: true, ru: true, _who: 0, edge, len: 12, wid: 2.5, lo: 2, motion: [30, 0, 0, 0, 30, 0, 2, 1, 0, Math.PI / 2, 0, 0] };
+    const cars = Array.from({ length: 7 }, () => ({ active: true, len: 4.8, wid: 2, motion: [0, 3, 0, 0, 37.5, 0, 0, 0, 1] }));
+    const c = { st, THREE, scene: new THREE.Scene(), agents: [ag, ...cars], coll: {}, spec: { riot: 3, riotCrew: 1 },
+      sample(e, m, p) { p[0] = m[0]; p[1] = p[3] = 0; p[2] = 1; }, eachNear: (x, z, f) => f(edge), laneMin: () => 1.5,
+      laneCount: () => 1, laneOffset: () => 2, laneRight: () => 4, rider: () => null, ready: () => true, closed: () => true, surf: () => 0, ground: () => 0, barNow() {} };
+    const d = createDispatch(c), bus = createRiotBus({ ...c, dispatch: d });
+    G.traffic = { wanted: { level: 3 } };
+    try {
+      bus.frame(RULE.wait + DT, 0);
+      const r = bus.run;
+      assert.ok(r);
+      assert.equal(r.walk, 60);
+      assert.equal(r.left, ({85:42, 93:50, 152:108})[x], 'the approach to the planned parking point');
+      const step = () => {
+        cars.forEach((a, i) => { a.motion[6] = (i - 3) * 7 + r.t * 3 % 7; });
+        d.frame(DT, r.t + DT, st.pos.x, st.pos.z);
+        if (ag.yard) d.yard(ag, ag.motion, DT);
+      };
+      test({ d, bus, r, ag, cars, c, step });
+    } finally { bus.dispose(); d.dispose(); G.traffic = old; }
+  }
+  crossing(({ d, bus, ag, step }) => {
+    for (let i = 0; i < 7.9 / DT; i++) step();
+    assert.equal(bus.phase, 'come', '잠깐의 정체에 미리 내리지 않는다');
+    for (let i = 0; i < 1 / DT; i++) step();
+    assert.equal(bus.phase, 'out', '계속 막히면 걸어 간다');
+    assert.equal(d.stats.arrived, 1); assert.equal(ag.motion[4], 30, '횡단하는 차에 파고들지 않는다');
+  });
+  crossing(({ d, bus, ag, cars, step }) => {
+    for (let i = 0; i < 2.5 / DT; i++) step();
+    for (const a of cars) a.active = false;
+    ag._who = -1;
+    for (let i = 0; i < 6.5 / DT; i++) {
+      const v = d.speed(ag, ag.edge, ag.motion[0], 3);
+      ag.motion[1] = v; ag.motion[0] += v * DT; ag.motion[4] = ag.motion[0]; step();
+    }
+    assert.ok(ag.motion[4] > 48 && bus.phase === 'come', '정체가 풀리면 계속 달린다');
+  });
+  crossing(({ d, bus, r, ag, step }) => {
+    r.y = 3;
+    for (let i = 0; i < 3 / DT && !r.search; i++) step();
+    assert.ok(r.search);
+    r.y = 0; // 우회 도중 목표와 같은 높이가 되어도 횡단하는 차를 피하면서 기존 경로를 따른다
+    for (let i = 0; i < 400 && r.search; i++) d.by.watch(r, DT);
+    assert.ok(ag.yard && ag.yard.by === r);
+    const route = ag.yard; step();
+    assert.equal(ag.yard, route); assert.equal(bus.phase, 'come');
+  });
+  // The planned stop is inside the walking radius, but the target starts
+  // outside it. One short detour changes that only if the crew has a safe walk.
+  for (const blocked of [false,true]) crossing(({ d, bus, r, ag, cars, c, step }) => {
+    const m = ag.motion;
+    assert.equal(r.x - m[4],63);
+    cars.forEach(a => { a.motion[4] = 42.5; });
+    if (blocked) c.coll.push = p => Math.abs(p.x - 65) < .3;
+    let detour = false, stop;
+    for (let i = 0; i < 20 / DT && bus.phase === 'come'; i++) {
+      step();
+      if (ag.yard?.by === r) detour = true;
+      if (detour && m[4] > 33 && !m[1]) stop ??= r.t;
+      assert.ok(m[4] + ag.len / 2 <= 42.5 - cars[0].wid / 2, '교차 차량과의 간격');
+      if (blocked && d.by.stats.tries > 1) break;
+    }
+    assert.ok(detour && stop, '처음에는 차로 우회한다');
+    if (blocked) {
+      assert.equal(bus.phase,'come');
+      assert.equal(d.stats.arrived,0);
+      assert.ok(d.by.stats.tries > 1,'보행로가 막히면 재탐색한다');
+    } else {
+      assert.ok(r.t - stop >= 8,'우회한 뒤에도 충분히 정차한다');
+      assert.equal(d.by.stats.back,1);
+      assert.equal(bus.phase,'out');
+      assert.equal(d.stats.arrived,1);
+    }
+  }, 93);
+  // The nose stops 12 mm short of a fast crossing. Looking only 200 ms
+  // ahead sees an empty lane while the rear bumper is still passing us.
+  const { gap } = await import('../public/traffic-ext/bypass.js');
+  crossing(({ d, r, ag, cars }) => {
+    cars.forEach(({ motion: q }, i) => { q[1] = 15; q[4] = 37.012; q[6] = -27 + i * 7; });
+    for (let i = 0; i < 450 && !ag.yard; i++) d.by.watch(r, DT);
+    assert.ok(ag.yard?.path);
+    const m = ag.motion;
+    let retry = false;
+    for (let i = 0; i < 46; i++) {
+      d.by.watch(r, DT);
+      d.yard(ag, m, DT);
+      retry ||= !!ag.yard.retry;
+      for (const a of cars) {
+        const q = a.motion;
+        q[6] += q[1] * DT;
+        const clearance = gap(m[4], m[6], m[7], m[8], ag.len, ag.wid, q[4], q[6], q[7], q[8], a.len, a.wid);
+        assert.ok(clearance >= 0, 'hit a departing rear bumper at step ' + i + ', gap ' + clearance);
+      }
+    }
+    assert.ok(retry && !r.search && m[4] > 30, 'move as soon as the last bumper clears');
+  }, 152);
+  // The planned stop is still 108 m down the road. A stream of
+  // crossing cars may clear between two slices of the next detour search.
+  crossing(({ d, r, ag, cars, bus, step }) => {
+    for (let i = 0; i < 400 && !ag.yard; i++) step();
+    const Y = ag.yard, path = Y?.path;
+    assert.ok(path); assert.equal(r.left, 108);
+    for (let i = 0; i < 90 && !r.search; i++) step();
+    const pending = r.search;
+    assert.ok(pending, 'the crossing stayed blocked long enough to replan');
+    d.yard(ag, ag.motion, DT);
+    assert.equal(ag.motion[4], 30, 'the live collision check still blocks the first step');
+    assert.equal(r.search, pending);
+    // The last car clears before the path finder gets another slice.
+    for (const car of cars) car.motion[6] += 60;
+    d.yard(ag, ag.motion, DT);
+    assert.ok(ag.motion[4] > 30, 'use the gap without waiting for a new route');
+    assert.equal(r.search, null);
+    assert.equal(ag.yard.path, path);
+    assert.equal(bus.phase, 'come');
+    for (const car of cars) car.active = false;
+    for (let i = 0; i < 600 && ag.yard; i++) step();
+    assert.equal(ag.yard, null);
+    assert.equal(d.by.stats.back, 1);
+  }, 152);
+  crossing(({ d, r, ag, step }) => {
+    // If the gap never opens, the replacement still takes over. Several
+    // searches while stationary must not create a fictitious reverse path.
+    for (let i = 0; i < 400 && !ag.yard; i++) step();
+    const Y = ag.yard;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const path = Y.path;
+      for (let i = 0; i < 90 && !r.search; i++) step();
+      assert.ok(r.search);
+      for (let i = 0; i < 400 && r.search; i++) d.by.watch(r, DT);
+      assert.ok(!r.search && Y.path && Y.path !== path);
+      assert.equal(ag.motion[4], 30);
+      assert.ok(!Y.trail?.length);
+    }
+  }, 152);
+  for (const [name, change] of [
+    ['60m 밖', ({ r }) => { r.x = 90.1; }], ['다른 층', ({ r }) => { r.y = 3; }],
+    ['플레이어가 멀어짐', ({ c }) => { c.st.pos.x = 91; }], ['플레이어가 올라감', ({ c }) => { c.st.pos.y = 4; }],
+    ['앞문 옆 주차', ({ c }) => { c.agents.push({ active: true, len: 4, wid: 2, motion: [0, 0, 0, 0, 34, 0, 4, 1, 0] }); }],
+    ['보행자 양보', ({ ag }) => { ag._who = 1; }], ['회전 중', ({ ag }) => { ag.cv = [1]; }],
+    ['이송 중', ({ r }) => { r.carry = true; }], ['벽', ({ c }) => { c.coll.push = p => Math.abs(p.x - 65) < .3; }],
+  ]) crossing(ctx => {
+    change(ctx);
+    for (let i = 0; i < 40 && !ctx.d.by.stats.tries; i++) ctx.step();
+    assert.equal(ctx.d.by.stats.tries, 1, name + '이면 우회를 시도한다');
+  });
+}
+console.log('ok riot-bus'); process.exit(0);

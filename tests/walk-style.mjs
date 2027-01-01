@@ -47,6 +47,8 @@ assert.ok(young(STY.screen) > young(STY.call), 'younger people mostly read');
 const cold = count({ tempC: -6 }, c => c.age >= 13), warm = count({ tempC: 24 }, c => c.age >= 13);
 assert.ok(cold(STY.pocket) > .15 && warm(STY.pocket) === 0, 'pockets in the cold ' + cold(STY.pocket));
 assert.ok(count({ rain: true }, c => c.age >= 13)(STY.screen) < adults(STY.screen), 'fewer phones in the rain');
+const focused = count({ conversation: true }, c => c.age >= 13);
+assert.equal(focused(STY.screen) + focused(STY.call), 0, 'do not reach for a phone during a conversation');
 assert.ok(phoneShare(25) > phoneShare(65));
 assert.ok(count({ rain: true }, c => c.age >= 13 && c.age < 75)(STY.brisk) > .7 && count({ rain: true, umbrella: true }, c => c.age >= 13 && c.age < 75)(STY.brisk) < .4, 'caught in the rain without an umbrella, people hurry');
 // 같은 사람, 같은 시각이면 같은 선택
@@ -87,7 +89,10 @@ assert.ok(manual.f('stretch') + manual.f('hips') > desk.f('stretch') + desk.f('h
 assert.ok(sad.f('breathe') > happy.f('breathe') + .06 && sad.look < happy.look, 'low mood sighs and looks around less');
 const freezing = cues(z5, { tempC: -8 }), mild = cues(z5, { tempC: 15 });
 { const morn = cues(z5, { hour: 7 }), late = cues(z5, { hour: 23.5 }), mid = cues(z5, { hour: 11 }); assert.ok(morn.f('yawn') > 3 * mid.f('yawn') && late.f('yawn') > 3 * mid.f('yawn') && morn.f('yawn') > .05, 'sleepy hours yawn more ' + [morn.f('yawn'), late.f('yawn'), mid.f('yawn')]); }
-assert.ok(freezing.f('rub') + freezing.f('warm') > .3 && mild.f('rub') + mild.f('warm') === 0, 'cold hands get rubbed and warmed ' + (freezing.f('rub') + freezing.f('warm')));
+const coldCues = ['rub', 'warm', 'cold_step'];
+assert.ok(freezing.f('rub') > 0 && freezing.f('warm') > 0 && freezing.f('cold_step') > 0, 'freezing citizens warm their hands and stamp their feet');
+assert.ok(coldCues.reduce((total, cue) => total + freezing.f(cue), 0) > .3, 'cold weather changes idle behavior');
+assert.ok(coldCues.every(cue => mild.f(cue) === 0), 'mild weather has no cold idle cues');
 // 유모차: 28~42세 낮 산책 인구의 4% 안팎, 출퇴근, 비, 밤, 다른 나이는 0
 {
   let n = 0, k = 0;

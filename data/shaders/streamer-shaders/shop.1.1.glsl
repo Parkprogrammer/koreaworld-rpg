@@ -12,8 +12,8 @@ float h1=t45Sample(shCl.x,shCl.y,7),h3=t45Sample(shCl.x,shCl.y,13);
 float h5=t45Sample(shCl.x,shCl.y,19),h8=t45Sample(shCl.x,shCl.y,31);
 int kind=0;
 #ifdef USE_COLOR
-if(vColor.r<-.5){
-int k=shCl.y+int(round(vColor.r))+1;
+if(vShopState!=0||vColor.r<-.5){
+int k=shCl.y-(vShopState!=0?((vShopState>>20)&1023):-int(round(vColor.r))-1);
 if(k>=0&&k<10)kind=(int(round(k<5?vColor.g:vColor.b))>>((k%5)*4))&15;
 }
 #endif
@@ -23,6 +23,8 @@ if(signed15==1)kind=0;
 // Convenience stores (14) look like small supermarkets (3), but hardly ever close.
 bool allNight=kind==14;
 if(allNight){kind=3;shOcc=1.;}
+int shTradeNow=shTrade(shCl.y);
+if(shTradeNow!=0)shOcc=shTradeNow==2?1.:0.;
 // Tenant unknown: a rough mix of what Seoul street floors hold (estimate: food and cafes,
 // shops, clinics and offices, then lobbies), not one lobby repeated down the street.
 // Step through the list along the wall, so shops next to each other never match.
@@ -91,6 +93,7 @@ float h7=t45Sample(shCl.x,shCl.y,29);
 // midnight (estimate). uWindowRates.w falls from .93 at 20:00 to .78 at 23:00.
 float shut=mix(.22,.05,S(.80,.92,uWindowRates.w));
 float closed=allNight?0.:uNight>.85?max(1.-shOcc,step(h7,shut)):step(h7,.05);
+if(shTradeNow!=0)closed=1.-shOcc;
 shLedOn=1.-closed*.96;
 vec3 eye=normalize(cameraPosition-vShW);
 float nz=clamp(dot(sN0,eye),0.,1.),face=1.-nz;
@@ -363,20 +366,35 @@ float rise=hy-max(0.,d-.75)*.625;
 vec3 paint=mix(vec3(.60,.58,.52),vec3(.54,.58,.55),step(.5,h3));
 vec3 dado=h1<.4?vec3(.24,.33,.29):h1<.7?vec3(.40,.35,.27):vec3(.36,.38,.40);
 vec3 c=mix(dado,paint,S(-.01-fwM,.01+fwM,rise-1.12))*(1.-.45*(1.-S(.08,.1+fwM,rise)));
+// Keep the rail, its shadow and the stone skirting on the same flight as the ray hit.
+float sideGap=min(hx,cw-hx),aa=fwM*(1.+.23*d);
 if(d==dWall){
-float rail=S(.55,.7,d)*shStrip(rise-.88,.021,fwM);
-c=mix(c*(1.-.35*S(.55,.7,d)*shStrip(rise-.82,.03,fwM)),vec3(.62,.64,.66),rail)*.86;
+float rail=rise-.88,span=S(.48,.58,d),bracket=abs(fract((d-.72)/1.12+.5)-.5)*1.12;
+float shade=shStrip(rail+.083,.041,aa+.026);
+float joint=shStrip(fract(d/.56)*.56-.28,.004,aa);
+c=mix(c,vec3(.15,.155,.15)*(1.-.5*joint),1.-S(.22-aa,.22+aa,rise));
+c*=.78*(1.-.4*shade*span)*(1.-.29*shStrip(rise-1.10,.012,aa));
+float mount=shStrip(bracket,.014,aa)*shStrip(rail+.065,.062,aa);
+c=mix(c,vec3(.061,.065,.067),span*mount);
+vec3 metal=vec3(.078,.086,.094)+vec3(.57)*shStrip(rail-.008,.009,aa);
+c=mix(c,metal,span*shStrip(rail,.026,aa));
 }else if(d==dTop){
-c=paint*.72;
-c+=vec3(2.2)*S(-fwM,fwM,.055-abs(hx-cw*.5))*step(.35,d)*step(d,1.05);
+float lamp=abs(hx-cw*.5);
+c=paint*.59*(.61+.39*S(.0,.18,sideGap));
+c+=vec3(2.2)*S(-aa,aa,.055-lamp)*S(-aa,aa,min(d-.35,1.05-d));
 }else if(d==dStep){
-float speck=mix(.5,trH(floor(vec2(hx,d+hy)*75.)+37.),1.-S(.006,.02,fwM));
-c=vec3(.40,.39,.365)*(.86+.28*speck)*mix(.62,1.,tread);
-c=mix(c,vec3(.13,.11,.075),nose*.85);
-c*=.72+.28*S(.0,.16,min(hx,cw-hx));
+float speck=mix(.5,trH(floor(vec2(hx,d+hy)*75.)+37.),1.-S(.006,.02,aa));
+c=vec3(.40,.39,.365)*(.80+.40*speck)*mix(.58,1.,tread);
+// A dark non-slip strip, worn at the centre, and the shadow under each lip.
+float wear=S(.06,.46,sideGap);
+c=mix(c,vec3(.065,.063,.055)+.07*wear,nose*.85);
+c*=mix(.52+.48*S(.0,.046,.175-rise),.65+.35*S(.0,.035,rise),tread);
+c*=(.43+.57*S(.0,.15,sideGap))*(1.+.28*uNight);
 }
-c*=.42+.58*(1.-S(1.,3.9,d))+.22*(1.-uNight)*(1.-S(.0,1.1,d));
-c=mix(vec3(.27,.265,.25),c,1.-S(.05,.16,fwM));
+// The short fluorescent tube lights the landing; the rear flight recedes in shadow.
+float pool=1./(1.+.79*(d-.76)*(d-.76)+.64*(2.42-hy)*(2.42-hy));
+c*=mix(.31+.69*(1.-S(.7,3.9,d))+.18*(1.-S(.0,1.1,d)),.15+.58*pool,uNight);
+c=mix(vec3(.21,.205,.19)*(1.-.57*uNight),c,1.-S(.05,.16,fwM));
 vec3 inC=c*mix(.42,.09,uNight)+leaf*uSkyTint*(.03+.42*fresnel)*(1.-.8*uNight);
 // Dark steel around an open doorway. A glass door brings its own frame.
 float rim=1.-S(.045-fwX,.045+fwX,min(min(gd-.325,.325+wellW-gd),wellH-y));

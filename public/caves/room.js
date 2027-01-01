@@ -4,6 +4,7 @@
 // Nothing of it is left after leave().
 import { open as openPlace, roomId } from '../online/place.js';
 import { visitor } from '../lib/visitor.js';
+import { roomShaders } from '../lib/room-shaders.js';
 import { indoorUi } from '../interact/indoor-ui.js';
 import { createFlight } from './bats.js';
 import { placeEye } from './camera.js';
@@ -51,8 +52,11 @@ export async function enterCave({ K, cave, low, asleep, onStep, near, onLeave })
   scene.background = new T.Color(0x010102);
   const sky = new T.HemisphereLight(0xffe2ba, 0x4a4238, 1), lamp = new T.DirectionalLight(0xffdcae, .8);
   scene.add(root, sky, lamp, lamp.target);
-  const flight = cave.bats && createFlight(T, R, material), sound = createCaveSound(R);
+  const flight = cave.bats && createFlight(T, R, material);
   if (flight) root.add(flight.mesh);
+  const built = await roomShaders(renderer, scene, camera, { guests: [g.getPerson?.()], quit: () => !arrived(), name: L(cave.ko) }).catch(e => (console.warn('[caves] shaders', e), true));
+  if (!built || !arrived()) { flight?.dispose(); return abandon(); }
+  const sound = createCaveSound(R, low);
   material.uniforms.uHead.value = cave.dark ? HEAD.dark : HEAD.lit;
   const kept = { camPitch: s.camPitch, camDist: s.camDist, near: camera.near };
   let segment = 0, crew = null, npc = null, over = false, last = 0, px = 0, pz = 0;
@@ -69,7 +73,7 @@ export async function enterCave({ K, cave, low, asleep, onStep, near, onLeave })
   function place() {
     s.pos.set(zero.x + c.x, zero.y + c.y, zero.z + c.z);
     px = s.pos.x; pz = s.pos.z;
-    s.yaw = c.yaw; s.vy = 0; s.onGround = true;
+    s.yaw = c.yaw; s.vy = c.vy; s.onGround = c.grounded;
   }
   const live = () => !over && valid() && s.home === home && s.seat === control && s.mode === 'walk' && hypot(s.pos.x - px, s.pos.z - pz) < 3;
 
@@ -80,13 +84,13 @@ export async function enterCave({ K, cave, low, asleep, onStep, near, onLeave })
     let ahead = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), right = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
     if (stick && hypot(...stick) > .15) { right = stick[0]; ahead = -stick[1]; }
     const x = c.x, z = c.z;
-    walk(R, c, dt, ahead, right, s.camYaw, key.has('ShiftLeft') || key.has('ShiftRight'));
+    walk(R, c, dt, ahead, right, s.camYaw, key.has('ShiftLeft') || key.has('ShiftRight'), key.has('Space'));
     g.velVec?.set((c.x - x) / dt, 0, (c.z - z) / dt);
     const k = segmentOf(c.s, segment);
     if (k !== segment) shift(k);
     place();
     crew?.step(dt, c.s);
-    sound.step(dt, c.s);
+    sound.step(dt, c.s, s.camYaw, hypot(c.x - x, c.z - z));
     flight?.step(dt, c.s, asleep);
     onStep(room, dt);
     return true;
@@ -133,7 +137,7 @@ export async function enterCave({ K, cave, low, asleep, onStep, near, onLeave })
     camera.near = kept.near; camera.updateProjectionMatrix();
     pieces.dispose(); flight?.dispose(); material.dispose(); scene.clear();
     if (back) {
-      s.pos.set(from.x, from.y, from.z); s.yaw = cave.gate.yaw; s.camYaw = s.yaw + PI; s.camPitch = kept.camPitch; s.vy = 0;
+      s.pos.set(from.x, from.y, from.z); s.yaw = cave.gate.yaw; s.camYaw = s.yaw + PI; s.camPitch = kept.camPitch; s.vy = 0; s.onGround = true;
       g.velVec?.set(0, 0, 0);
       const p = g.getPerson?.();
       if (p) { p.visible = true; p.position.copy(s.pos); p.rotation.set(0, s.yaw, 0); }

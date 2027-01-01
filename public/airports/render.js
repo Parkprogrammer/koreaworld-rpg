@@ -32,42 +32,72 @@ export function buildAirport(T,scene,collider,field,time) {
   const root=new T.Group(), standsAt=[], boxes=[], lights=[], colours=[];
   root.name='airport-'+field.code;
   root.position.set(field.strips[0].x,field.y,field.strips[0].z);
+  const surface=material=>batch(T,root,material,true);
   const mat=options=>new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.84,...options});
   // The pavement lies 5 cm above graded ground. From the air the depth buffer
   // cannot tell them apart, so the pavement and then its paint are pulled forward.
   // Pavement writes no depth: later layers (taxiway, runway) cover earlier ones.
   const lift=k=>({polygonOffset:true,polygonOffsetFactor:-k,polygonOffsetUnits:-8*k});
-  const paving=batch(T,root,mat({map:aggregate(T),depthWrite:false,...lift(1)}));
+  const paving=surface(mat({map:aggregate(T),depthWrite:false,...lift(1)}));
   const paintMat=mat(lift(2)), glassMat=mat({metalness:.32,roughness:.19,emissive:0x102437});
-  const paint=batch(T,root,paintMat);
+  const paint=surface(paintMat);
   let trim=paint, glass;
-  const shine=glass=batch(T,root,glassMat);
-  const panes=batch(T,root,mat({transparent:true,opacity:.26,depthWrite:false}));
-  const light=batch(T,root,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+  const shine=glass=surface(glassMat);
+  const panes=surface(mat({transparent:true,opacity:.26,depthWrite:false}));
+  const light=surface(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
   const white=0xf3f2e7, yellow=0xfac343;
-  const pt=(s,d,k,y)=>[s.x-root.position.x+d*s.u-k*s.v,y,s.z-root.position.z+d*s.v+k*s.u];
-  const corners=(s,d,k,len,w,y)=>[
-    pt(s,d-len/2,k-w/2,y), pt(s,d-len/2,k+w/2,y),
-    pt(s,d+len/2,k+w/2,y), pt(s,d+len/2,k-w/2,y)];
+  function project(p,s,d,k,y) {
+    p[0]=s.x-root.position.x+d*s.u-k*s.v;
+    p[1]=y;
+    p[2]=s.z-root.position.z+d*s.v+k*s.u;
+    return p;
+  }
+  const pt=(s,d,k,y)=>project([0,0,0],s,d,k,y);
+  // Immediate batches copy the coordinates. Runway labels keep their own
+  // corners until the atlas is painted, so only boxes and paving reuse them.
+  const rectangle=()=>[[],[],[],[]];
+  const bottom=rectangle(),top=rectangle();
+  function corners(s,d,k,len,w,y,out=rectangle()) {
+    project(out[0],s,d-len/2,k-w/2,y);
+    project(out[1],s,d-len/2,k+w/2,y);
+    project(out[2],s,d+len/2,k+w/2,y);
+    project(out[3],s,d+len/2,k-w/2,y);
+    return out;
+  }
   function flat(s,d,k,len,w,y,c,b=paint) {
-    b.quad(...corners(s,d,k,len,w,y),c,len/7,w/7);
+    corners(s,d,k,len,w,y,bottom);
+    b.quad(bottom[0],bottom[1],bottom[2],bottom[3],c,len/7,w/7);
   }
   function box(t,d,k,len,w,base,h,c,b=trim,solid=false) {
-    const bottom=corners(t,d,k,len,w,base),top=corners(t,d,k,len,w,base+h);
-    b.quad(...top,c);
+    corners(t,d,k,len,w,base,bottom);
+    for(let i=0;i<4;i++) {
+      top[i][0]=bottom[i][0];
+      top[i][1]=base+h;
+      top[i][2]=bottom[i][2];
+    }
+    b.quad(top[0],top[1],top[2],top[3],c);
     if(base>0)b.quad(bottom[3],bottom[2],bottom[1],bottom[0],c);
     for(let i=0;i<4;i++) {
       const j=(i+1)%4;
       b.quad(bottom[i],bottom[j],top[j],top[i],c);
     }
     if(!solid) return;
-    const xs=bottom.map(p=>p[0]+root.position.x),zs=bottom.map(p=>p[2]+root.position.z);
-    boxes.push({x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs),
-      pts:new Float32Array(xs.flatMap((x,i)=>[x,zs[i]])),top:field.y+base+h});
+    // Fill the collision polygon directly. Keep full precision for its bounds.
+    const pts=new Float32Array(8);
+    let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
+    for(let i=0;i<4;i++) {
+      const x=bottom[i][0]+root.position.x,z=bottom[i][2]+root.position.z;
+      pts[2*i]=x;pts[2*i+1]=z;
+      x0=Math.min(x0,x);x1=Math.max(x1,x);
+      z0=Math.min(z0,z);z1=Math.max(z1,z);
+    }
+    boxes.push({x0,x1,z0,z1,pts,top:field.y+base+h});
   }
+  const bulb=[],col=new T.Color();
   function lamp(r,d,k,h,c) {
-    lights.push(...pt(r,d,k,h));
-    const col=new T.Color(c);
+    project(bulb,r,d,k,h);
+    lights.push(bulb[0],bulb[1],bulb[2]);
+    col.set(c);
     colours.push(col.r,col.g,col.b);
   }
   const {label,lightbox,finishSigns}=signAtlas(field);
@@ -157,8 +187,8 @@ export function buildAirport(T,scene,collider,field,time) {
     // The outside of a big terminal is drawn apart, so that it can step aside while somebody walks through the inside.
     const big=t.big&&hubPlan(field.code,t.label);
     if(big) {
-      trim=batch(T,root,paintMat);
-      glass=batch(T,root,glassMat);
+      trim=surface(paintMat);
+      glass=surface(glassMat);
       shells.set(t,[trim,glass]);
     } else {trim=paint;glass=shine;}
     const half=t.w/2, high=t.bent?11:t.w>=300?16:t.w>=150?11:8;
@@ -254,8 +284,8 @@ export function buildAirport(T,scene,collider,field,time) {
         [pt(t,d-w,z,y),pt(t,d+w,z,y),pt(t,d+w,z,y+h),pt(t,d-w,z,y+h)],true);
     }
     const stand={t,d:t.door+jetX};
-    const sleeve=batch(T,root,mat({}));
-    const security=batch(T,root,mat({})),barrier=batch(T,root,mat({}));
+    const sleeve=surface(mat({}));
+    const security=surface(mat({})),barrier=surface(mat({}));
     terminalInterior(stand,{box,pt,label,lightbox,trim,panes,light,sleeve,security,barrier});
     stand.barrier=barrier.finish();
     gateDisplays(T,root,stand,pt,field);
@@ -314,10 +344,14 @@ export function buildAirport(T,scene,collider,field,time) {
   scene.add(root);
   let parked=[], big;
   function detach(stand,away) {
+    const wasAway=!!stand.away;
     stand.away=away;
     stand.cabin.visible=!away;
     if(!away)stand.extend(1);
     stand.show(!away);
+    // A late arrival can dock before the first reservation update. The
+    // jet still needs its pose restored, but fill already added its hull.
+    if(wasAway===away)return;
     if(away)collider.removeExtra([stand.hull]);
     else collider.addExtra([stand.hull]);
   }
@@ -342,6 +376,7 @@ export function buildAirport(T,scene,collider,field,time) {
     fill(T,craft,place){
       parked=place(T,craft,root,standsAt);
       collider.addExtra(parked);
+      big?.fill();
       for(const stand of standsAt)stand.cabin.visible=stand.sleeve.visible=true;
     },
     dispose(){

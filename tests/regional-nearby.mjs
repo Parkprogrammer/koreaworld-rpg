@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createPlanner } from '../public/app-ext/regional-transit/planner.js';
-import { localBoards } from '../public/phone/transit/catalog.js';
+import { localBoards, preparePack } from '../public/phone/transit/catalog.js';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { attachBoards, boardingIndex, nearbyDepartures, pageFor, pagePath } from '../public/phone/transit/nearby.js';
@@ -20,7 +20,7 @@ const area = {
 };
 const bytes = arrayBuffer(compile([area], [sign, far]));
 const oldPage = bytes.slice(0);
-for (const format of [0x3142534b, 0x3242534b]) {
+for (const format of [0x3142534b, 0x3242534b, 0x3342534b]) {
   new DataView(oldPage).setUint32(0, format, true);
   assert.equal(attachBoards(local, [area], oldPage), local, 'Ignore cached pages from earlier grids');
 }
@@ -38,6 +38,17 @@ assert.equal(boardingIndex({ ...area, stops: [stop, stop] }, rows[0][0]), -1);
 assert.equal(attachBoards(local, [], bytes), local);
 assert.equal(attachBoards(local, [area], bytes.slice(0, 12)), local);
 assert.deepEqual(attachBoards(local, [area], arrayBuffer(compile([area], [sign, sign]))), local);
+
+// An older tile may still point to a shelter that preparePack rejected.
+{
+  const raw = { ...area, stops: area.stops.map(s => ({ ...s, lat: 36, lon: 128 })) };
+  const at = offset => preparePack(raw, area.id, () => [sign.x + offset, sign.z]);
+  const open = pack => boardingIndex(pack, rows[0][0], createPlanner(pack), 550);
+  assert.equal(open(at(10)), 0);
+  assert.equal(open(at(45)), -1);
+  assert.equal(open(at(100)), -1);
+  assert.equal(boardingIndex(raw, rows[0][0]), 0, 'the compiler uses unprojected stops');
+}
 
 const other = { ...area, id: 'osm-b', routes: [{ stops: [0, 1] }, { stops: [0, 1, 0, 1] }] };
 const both = arrayBuffer(compile([area, other], [sign, far]));
@@ -116,6 +127,45 @@ try {
 }
 
 const read = file => readFileSync(new URL('../public/' + file, import.meta.url));
+// The only sign in range here is exactly 960 m west and 280 m north.
+// Rounding the separate metre coordinates used to hide it completely.
+{
+  const rows = JSON.parse(read('korea/bs_0_5.json'));
+  const load = path => path.endsWith('stops.json') ? { k: [0, 5] } : rows;
+  const at = x => localBoards({ x, z: 82588 }, load);
+  const edge = await at(1328);
+  assert.deepEqual(edge.map(([s, d]) => [s.name, s.ref, d]), [['쌍죽리', '10146', 1000]]);
+  assert.equal((await at(1328.001)).length, 0);
+  assert.equal((await at(1327.999))[0][0].ref, '10146');
+}
+
+// Loading across a corner must preserve the eight visible signs even if
+// the last tile resolves first and fills every slot at the same distance.
+{
+  const visit = async order => {
+    const pending = new Map();
+    const result = localBoards({ x: 0, z: 0 }, path => {
+      if (path.endsWith('stops.json')) return { k: [-1, -1, 0, -1, -1, 0, 0, 0] };
+      if (path === 'korea/bs_-1_0.json') throw Error('not installed');
+      return new Promise(resolve => pending.set(path, resolve));
+    });
+    await Promise.resolve();
+    assert.equal(pending.size, 3);
+    for (const key of order) {
+      const [x, z] = key.split('_').map(Number);
+      const rows = Array.from({ length: key === '0_0' ? 9 : 3 }, (_, i) =>
+        [x < 0 ? -30 : 30, z < 0 ? -40 : 40, 0, 0, 'Platform', key + '/' + i]);
+      if (key === '0_-1') rows.push([0, -10, 0, 0, 'Near', 'first']);
+      pending.get('korea/bs_' + key + '.json')(rows);
+      await Promise.resolve();
+    }
+    return (await result).map(([s]) => s.ref);
+  };
+  const expected = ['first', '-1_-1/0', '-1_-1/1', '-1_-1/2', '0_-1/0', '0_-1/1', '0_-1/2', '0_0/0'];
+  assert.deepEqual(await visit(['-1_-1', '0_-1', '0_0']), expected);
+  assert.deepEqual(await visit(['0_0', '0_-1', '-1_-1']), expected);
+}
+
 // Even a diagonal seam or a negative coordinate must not require a second
 // request. All signs below fit inside a circle centred at a cell corner.
 for (const x of [-64000, -32000, 0, 32000]) for (let z = -128000; z <= 128000; z += 32000) {

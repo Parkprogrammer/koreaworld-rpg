@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { prepareLandmarkMaterial } from '../src/surface-highlights.js';
-import { HIDDEN, probe, tables, tabulate, blockShader, createBlockDraw } from '../public/app-ext/block-draw.js';
+import fs from 'node:fs';
+import { HIDDEN, NUDGE, ORDER, probe, tables, tabulate, blockShader, createBlockDraw } from '../public/app-ext/block-draw.js';
 
 // Values that differ become tables, the rest of a declaration stays.
 {
@@ -75,22 +76,45 @@ run(2000); assert.ok(!draw.busy);
 assert.deepEqual(draw.pages.map(p => p.kind + p.items.length).sort(), ['frames6', 'glass3', 'stone3']);
 assert.ok(draw.pages.every(p => p.order.version > 0 && p.places.version > 0), 'tables go up even when the order never changes');
 assert.deepEqual(copied, [0, 1, 2]);
+// The blocks are drawn before the plain buildings they stand around, which are then not shaded behind them.
+// three sorts the opaque pass by draw order first, then by the age of the material, then by distance.
+{
+  const sorted = (a, b) => a.renderOrder - b.renderOrder || a.material.id - b.material.id || a.z - b.z;
+  const plain = { renderOrder: 0, material: { id: 1 }, z: 0 }; // an old material of the map tiles, right at the camera
+  for (const p of draw.pages) {
+    assert.equal(p.mesh.renderOrder, ORDER, p.kind);
+    assert.ok(sorted({ renderOrder: p.mesh.renderOrder, material: p.mesh.material, z: 900 }, plain) < 0, p.kind + ' comes before the map tiles');
+    assert.ok(sorted({ renderOrder: 0, material: p.mesh.material, z: 900 }, plain) > 0, p.kind + ' came after them without an order of its own');
+    // First in line, a block keeps the pixels where its depth equals that of a later draw: one step nearer, no slope.
+    const m = p.mesh.material;
+    assert.deepEqual([m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits], [true, 0, NUDGE], p.kind);
+  }
+  assert.ok(ORDER < 0 && ORDER > -1 && NUDGE === -1, 'before the map tiles, behind what asks to be first with -1 or less, and no nearer than one step');
+  // The kinds keep the order they had among themselves: one draw order, so the age of their materials decides.
+  assert.equal(new Set(draw.pages.map(p => p.mesh.renderOrder)).size, 1);
+  // Nothing of the map tiles asks for an earlier place: their pools take 0 or the order of their material.
+  const tiles = fs.readFileSync('src/streamer.js', 'utf8');
+  const orders = [...tiles.matchAll(/(?:renderOrder|userData\.ro)\s*[:=]\s*(-?[\d.]+)/g)].map(m => +m[1]);
+  assert.ok(orders.length >= 4 && Math.min(...orders) >= 0, 'draw orders of the map tiles: ' + orders);
+}
 const parts = blocks.flatMap(b => b.children);
 assert.ok(parts.every(o => o.layers.mask === 1 << HIDDEN), 'the models stay in the scene, unseen');
 assert.ok(ahead.children.every(o => o.layers.mask === 1), 'a model still too far away costs nothing');
 
 const camera = new THREE.PerspectiveCamera(60, 1, .5, 5000); camera.position.set(4000, 30, 7060); camera.lookAt(4000, 30, 7000); camera.updateMatrixWorld();
 const show = (occluded, page = 'glass') => { const p = draw.pages.find(p => p.kind === page); p.mesh.onBeforeRender({ occluded }, scene, camera); return p; };
+// A block goes out in parts (block-parts.js). How many blocks have at least one part in the picture?
+const drawn = p => new Set(p.order.image.data.subarray(0, p.mesh._multiDrawCount)).size;
 let page = show();
-assert.equal(page.mesh._multiDrawCount, 2, 'the block outside the view is left out');
+assert.equal(drawn(page), 2, 'the block outside the view is left out');
 assert.equal(page.order.image.data[0], 0, 'nearest first');
-assert.equal(show(o => o.parent === blocks[0]).mesh._multiDrawCount, 1, 'a block behind others is left out');
+assert.equal(drawn(show(o => o.parent === blocks[0])), 1, 'a block behind others is left out');
 const at = new THREE.Vector3(5, 10, 5).applyMatrix4(new THREE.Matrix4().fromArray(page.places.image.data, 16)).applyMatrix4(page.mesh.matrixWorld);
 assert.ok(at.distanceTo(new THREE.Vector3(4045, 30, 7005)) < .001, 'each part keeps its place');
 assert.equal(page.parts[1], .5, 'night light follows the model');
 blocks[0].children[3].material.emissiveIntensity = 1.2; show(); assert.ok(Math.abs(page.parts[1] - 1.2) < 1e-6);
 assert.deepEqual([...draw.pages.find(p => p.kind === 'frames').suns.subarray(0, 4)], [1, 0, 1, 0], 'lights take no shadow, frames do');
-blocks[0].visible = false; assert.equal(show().mesh._multiDrawCount, 1); blocks[0].visible = true;
+blocks[0].visible = false; assert.equal(drawn(show()), 1); blocks[0].visible = true;
 
 // Uploading the batch must release only its private copies, even before
 // the next collection. The original geometry is still used for picking.
@@ -130,7 +154,7 @@ tick(); assert.equal(dirt.array[stones.items[0].base], 68, 'replacement with the
 revised.array.fill(83); revised.needsUpdate = true;
 tick(); assert.equal(dirt.array[stones.items[0].base], 83, 'later measurement');
 assert.equal(dirt.version, 3);
-assert.equal(stone.layers.mask, 1); assert.equal(show(null, 'stone').mesh._multiDrawCount, 1);
+assert.equal(stone.layers.mask, 1); assert.equal(drawn(show(null, 'stone')), 1);
 stone.material.transparent = false; tick(); assert.equal(stone.layers.mask, 1 << HIDDEN);
 
 // Snow changes the materials one by one. The page follows once all of a kind have changed.
@@ -141,6 +165,7 @@ blocks[2].visible = false; tick(); run(50);
 const white = draw.pages.find(p => p.kind === 'glass'), look = white.mesh.material; assert.notEqual(look, before);
 assert.equal(glass[2].layers.mask, 1, 'one out of view that has not changed yet waits on its own mesh');
 snow(glass[2], 3); blocks[2].visible = true; tick(); run(50); tick(); assert.notEqual(white.mesh.material, look); assert.equal(glass[2].layers.mask, 1 << HIDDEN);
+assert.ok(white.mesh.material.polygonOffsetUnits === NUDGE && white.mesh.renderOrder === ORDER, 'a repainted page keeps its place in line and in depth');
 { const s = { uniforms: {}, vertexShader: '', fragmentShader: '' }; white.mesh.material.onBeforeCompile(s); assert.deepEqual([...s.uniforms.uSnFoot.value.subarray(0, 3)], [1, 2, 3], 'each block keeps its own height for snow'); }
 
 // Models that left are skipped, and switching off gives everything back.

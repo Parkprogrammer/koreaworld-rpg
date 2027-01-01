@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { TILE, decodeTile, encodeTile, packPoints, tileName, unpackPoints } from '../public/grounds/format.js';
+import { TILE, decodeTile, encodeTile, packPoints, tileName, tileReader, unpackPoints } from '../public/grounds/format.js';
 import { createStore } from '../public/grounds/store.js';
 import { LIFT, arc, line, rectangle, spacing } from '../public/grounds/drape.js';
 import { frame } from '../public/countryside/hill/frame.js';
@@ -17,6 +17,16 @@ const close = (a, b, e = 1e-6, text = '') => assert(Math.abs(a - b) <= e, `${tex
 // tiles
 const rows = [[0, 159999, -1, 63, 64, -64, -65, 1e9], [], [5]];
 assert.deepEqual(decodeTile(encodeTile(rows)), rows);
+// Exercise every one-byte value and both sides of the 28-bit decoder boundary.
+const limits = [Array.from({ length: 128 }, (_, i) => i - 64), [-134217729, -134217728, 134217727, 134217728, -(2 ** 50), 2 ** 50]];
+const packedLimits = encodeTile(limits), reader = tileReader(packedLimits), atFirst = reader.offset();
+assert.deepEqual(reader.row(), limits[0]);
+const atSecond = reader.offset();
+assert.deepEqual(reader.row(), limits[1]);
+reader.finish();
+assert.deepEqual(reader.row([], atFirst), limits[0]);
+assert.deepEqual(reader.row([], atSecond), limits[1]);
+assert.throws(() => decodeTile(packedLimits.subarray(0, -1)), /early/);
 assert.throws(() => encodeTile([[.5]]), /whole/);
 assert.throws(() => decodeTile(encodeTile(rows).slice(0, -1)), /early/);
 assert.throws(() => decodeTile(Uint8Array.of(...encodeTile(rows), 0)), /long/);
@@ -68,6 +78,13 @@ assert.deepEqual(writeGroup('b', items.slice(0, 2), meta, { dir, check: true }).
 writeGroup('a', items.slice(0, 1), meta, { dir });
 assert.deepEqual(readdirSync(dir).sort(), ['a_0_0.bin', 'b_-1_0.bin', 'b_0_0.bin', 'index.json']);
 
+// A singleton and several rows of one square, straddling the 500 m and 16 km seams.
+// The last tile would alias (1, -16384) if the second axis wrapped.
+const edge = [
+  [5, 0], [-1, 0], [-8, 0], [-501, 0], [-6, 0], [-510, 0], [0, 16384 * TILE],
+].map(([x, z], i) => ({ x, z, row: [i] }));
+writeGroup('edge', edge, meta, { dir });
+
 // the store asks once for what is near, never for what is not there, and lets go of what is far
 const asked = [];
 let now = 0;
@@ -96,6 +113,19 @@ assert(both.every((s, i) => s === store.near(50, 50, 200)[i]), 'the same objects
 assert.equal(store.near(50, 50, 20).length, 0);
 store.near(60000, 50, 200);
 assert.equal(store.tiles.size, 0);
+
+const edges = createStore('edge', (row, x, z) => ({ x, z, r: 10, id: row[2] }), { get });
+for (let i = 0; i < 4 && !edges.ready(0, 0); i++) await settle();
+const view = edges.near(0, 0, 500);
+assert.deepEqual(view.map(s => s.id), [3, 1, 2, 4, 0], 'tile, square, then row order, strict distance');
+assert.equal(edges.near(-1, 0, 0)[0], view[1], 'a promoted row keeps its identity');
+const nAsked = asked.length;
+edges.near(TILE + 10, -16384 * TILE + 10, 10);
+assert.equal(asked.length, nAsked, 'no request from a wrapped tile index');
+edges.near(0, 16384 * TILE, 10);
+await settle();
+assert.deepEqual(edges.near(0, 16384 * TILE, 10).map(s => s.id), [6]);
+edges.clear();
 rmSync(dir, { recursive: true });
 assert.equal(tileName('b', -1, 0), 'b_-1_0.bin');
 assert.equal(TILE, 16000);
@@ -108,4 +138,18 @@ for (const [group, least] of [['pitches', 19000], ['tracks', 1200], ['playground
   assert(all.every((s, i) => !i || s.id > all[i - 1].id), group + ' is sorted');
   assert(all.every(s => s.points.length > 1 && Math.hypot(...s.points[0]) > 11000), group + ' lies outside Seoul');
 }
+// a long tile is read in pieces: other work gets its turn, and nothing is there before all of it is
+{
+  const long = encodeTile(Array.from({ length: 1000 }, (_, q) => [q * 10, 0, q]));
+  const parts = createStore('b', (row, x, z) => ({ x, z, r: 1, q: row[2] }), { get: async name => (name === 'index.json' ? { groups: { b: [0, 0] } } : long) });
+  let turns = 0;
+  while (!parts.ready(10, 10)) {
+    assert.equal(parts.near(500, 0, 9999).length, 0);
+    assert(++turns < 1000);
+    await new Promise(done => { setTimeout(done); });
+  }
+  assert(turns >= 3, `${turns} turns for 1000 rows`);
+  assert.deepEqual(parts.near(500, 0, 9999).map(s => s.q).sort((a, b) => a - b), Array.from({ length: 1000 }, (_, q) => q));
+}
+
 console.log('[PASS] shared parts of the open grounds outside Seoul');

@@ -1,10 +1,14 @@
+import { regions } from '../public/app-ext/regional/district/rural-index.js';
+import { provinces } from '../public/app-ext/regional/district/rural-view.js';
 import { savedKey,setGameDay } from '../public/lib/game-day.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stopRegister,identifyRoutes } from '../scripts/journey/rural-stops.mjs';
-import { validate,localities,journeys } from '../public/app-ext/regional/district/rural-service.js';
+import { validate,localities,journeys,destinations } from '../public/app-ext/regional/district/rural-service.js';
 import { ruralGuide } from '../public/app-ext/regional/district/rural-guide.js';
+const provinceAction = 'province'+provinces.indexOf('전남광주');
+const districtAction = 'area'+regions.findIndex(([name])=>name==='전남광주 함평군');
 
 test('Conflicting IDs, ambiguous platforms and distant homonyms',()=>{
   const register = (...rows)=>stopRegister(()=>'전남|함평군|나산면',()=>true,rows);
@@ -24,6 +28,19 @@ test('Conflicting IDs, ambiguous platforms and distant homonyms',()=>{
   const routes = [{id:'a',stops:[0]}];
   assert.equal(identifyRoutes({stops:[row,row],routes},find).get('a')[0].ref,undefined);
   assert.throws(()=>identifyRoutes({stops:[],routes},find));
+});
+
+test('Bare legal labels cannot displace an existing hall or join distant platforms',()=>{
+  const town = ()=>'경기|가평군|가평읍';
+  const hall = {id:'a',name:'경반리회관',city:'경기도 가평군',lat:37.83,lon:127.49};
+  const bare = {...hall,id:'b',name:'경반리',lat:37.84};
+  const row = p=>[p.id,p.name,p.lat,p.lon];
+  const find = stopRegister(town,()=>true,[bare,hall]);
+  assert.equal(find(row(hall)).id,'a');
+  assert.equal(find(row(bare)),undefined);
+  assert.equal(stopRegister(town,()=>true,[bare])(row(bare)).id,'b');
+  const far = {...bare,id:'c',lat:37.86};
+  assert.equal(stopRegister(town,()=>true,[far,bare])(row(bare)),undefined);
 });
 
 const area = '전남광주 함평군', town = '나산면';
@@ -66,7 +83,7 @@ test('One township load, real Hampyeong return and stale response handling',asyn
     previous=await ruralGuide(action,{previous,signal:control.signal},load);
     return previous;
   };
-  for (const a of ['open','province9','area34']) await run(a);
+  for (const a of ['open',provinceAction,districtAction]) await run(a);
   assert.equal(requests,0);
   await assert.rejects(run('town2000'));
   for (const a of ['town0','day1','pairs','kind2','name2']) await run(a);
@@ -116,7 +133,7 @@ test('Choose a destination directly and preserve a selected route on two reversa
     previous = await ruralGuide(action,{signal,previous},()=>sample());
     return previous;
   };
-  for (const a of ['open','province9','area34','town0','day1','name0']) await run(a);
+  for (const a of ['open',provinceAction,districtAction,'town0','day1','name0']) await run(a);
   const first = previous.head;
   await run('reverse');
   assert.equal((await run('reverse')).head,first);
@@ -143,10 +160,48 @@ test('Browsing destination pages and cancelling preserves the exact reverse ride
   const run = async action=>{
     previous = await ruralGuide(action,{signal,previous},()=>data);
   };
-  for (const action of ['open','province9','area34','town0','day1','name0','next','next']) await run(action);
+  for (const action of ['open',provinceAction,districtAction,'town0','day1','name0','next','next']) await run(action);
   const selected = previous.head;
   assert.equal(previous.rural.at,2);
   for (const action of ['reverse','choose','next','up','reverse']) await run(action);
   assert.equal(previous.rural.at,2);
   assert.equal(previous.head,selected);
+});
+
+test('Rural picker preserves first usable ride order and isolates adjacent villages',()=>{
+  // Two shared hubs, a one-way market, and a terminal served only on weekends.
+  // An estimated outbound leg precedes the documented return from another hub.
+  const pack = {
+    towns:[['town',0,3]],
+    names:[['A',0,1],['B',1,7],['C',8,1]],
+    targets:[['market',0,0,0],['east',0,0,1],['west',0,0,1],['terminal',0,0,2]],
+    lines:[['1',7,0],['2',1,2],['3',6,0]],
+    legs:[
+      [1,1,0],
+      [1,0,0],[2,1,1],[0,0,0],[1,1,0],[2,0,0],[3,1,2],[2,1,0],
+      [1,0,0],
+    ],
+  };
+  const state = {pack,town:'town',index:1,day:1,strict:false,kind:null,pairs:false};
+  assert.deepEqual(localities(state),[{id:1,both:true},{id:0,both:false},{id:2,both:false}]);
+  assert.deepEqual(destinations(state),[{id:2,both:true},{id:1,both:true},{id:0,both:false}]);
+  assert.deepEqual(destinations({...state,strict:true,pairs:true}),[{id:1,both:true},{id:2,both:true}]);
+  for (const day of [1,2,4]) for (const kind of [null,0,1,2]) {
+    for (const strict of [false,true]) for (const pairs of [false,true]) {
+      const s = {...state,day,kind,strict,pairs};
+      const rides = journeys(s);
+      const ids = [...new Set(rides.map(r=>r.leg[0]))];
+      const choices = destinations({...s,target:0});
+      assert.deepEqual(choices.map(d=>d.id),ids);
+        // A previously selected target can disappear on a different day
+        // or when estimated trips or one-way services are excluded.
+        for (let target=0;target<=pack.targets.length;target++) {
+          assert.deepEqual(journeys({...s,target}),rides.filter(r=>r.leg[0]===target));
+        }
+        for (const {id,both} of choices) {
+        const selected = rides.filter(r=>r.leg[0]===id);
+        assert.equal(both,new Set(selected.map(r=>r.out)).size===2);
+      }
+    }
+  }
 });

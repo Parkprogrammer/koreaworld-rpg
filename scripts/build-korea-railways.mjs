@@ -14,6 +14,8 @@
  *         x,z 0.1 m 정수 차이값, s = c(0.1 m) * 4 + 상태(0 지상, 1 고가, 2 차도 안 건널목).
  * 사용: node scripts/build-korea-railways.mjs [--check], 그다음 node scripts/bake-regional-platforms.mjs(승강장 자료가 없는 역의 추정 승강장을 다시 넣는다)
  */
+import { restoreGates } from './rail-gates/replay.mjs';
+import { proposedRail } from './lib/rail-proposal.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -63,10 +65,11 @@ const inRoad = (x, z) => { for (const e of rGrid.get(gk(x, z)) || []) if (segD(x
 
 const J = JSON.parse(fs.readFileSync(RAW, 'utf8'));
 const CLS = { standard_gauge: 0, subway: 1, light_rail: 2, unknown: 3, narrow_gauge: 0 };
-const BAD = new Set(['is_tunnel', 'is_covered', 'is_disused', 'is_abandoned', 'is_under_construction']);
+const BAD = new Set(['is_tunnel', 'is_covered', 'is_disused', 'is_abandoned', 'is_under_construction', 'is_proposed']);
 const inR = (f, bw) => !bw || (f >= bw[0] && f <= bw[1]);
 const segs = [];
 for (const r of J.rails) {
+  if (proposedRail(r)) { inc('proposed'); continue; }
   const cls = CLS[r.cls]; if (cls === undefined) { inc('cls ' + r.cls); continue; }
   const P = r.pts.map(([lo, la]) => [...xz(lo, la), korea(lo, la)]);
   const cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
@@ -188,6 +191,8 @@ for (const pl of J.platforms || []) {
   ent(tile(cx / P.length, cz / P.length)).p.push([P.flat().map(v => Math.round(v * 10)), tri, edges.join(''), pl.covered ? 1 : 0]);
   inc('platform');
 }
+// Replay only reviewed matches after all original geometry has been generated.
+restoreGates(T);
 // 쓰기
 const keys = [...T.keys()].sort(), want = new Map(keys.map(k => [`rw_${k}.json`, JSON.stringify(T.get(k))]));
 let diff = 0, bytes = 0;

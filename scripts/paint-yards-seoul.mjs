@@ -6,6 +6,9 @@
  *                 Other ground of the yard keeps its cover, what lies there is not mapped.
  *   parking:      urban ground -> 14 asphalt under baked stall plates (slot 149), or 16 + stall direction where no plate stands (estimated stalls).
  *   construction: urban ground -> 12 bare soil, away from roads and buildings. Sites that still hold many buildings are skipped.
+ *                 Redevelopment zones that are building sites today (data/seoul-sites/sites.json) are bare all over, gardens of the old houses too.
+ *                 `soil`: 4 there paints sandy earth, which shows between houses as well, where 12 is drawn as paving,
+ *                 up to the hoarding.
  *   Idempotent. Water, forest, fields, schools and campuses are never changed, apart from the track rule above.
  * Usage: node scripts/paint-yards-seoul.mjs [--check] [--stats], afterwards node scripts/build-playgrounds.mjs
  */
@@ -13,6 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { readSeoulSites, toRing } from './lib/seoul-sites.mjs';
 import { trackPoints } from './lib/track-points.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), PUB = path.join(ROOT, 'public'), CHECK = process.argv.includes('--check');
@@ -24,6 +28,8 @@ const near = (lo, hi, base, n) => [Math.max(0, Math.ceil((lo - base) / cell)), M
 const tmp = path.join(os.tmpdir(), 'seoul-road-cells.bin');
 execFileSync('node', [path.join(ROOT, 'scripts/lib/seoul-road-cells.mjs'), tmp], { stdio: 'ignore' });
 const taken = fs.readFileSync(tmp);
+execFileSync('node', [path.join(ROOT, 'scripts/lib/seoul-road-cells.mjs'), tmp, '--no-houses'], { stdio: 'ignore' });
+const road = fs.readFileSync(tmp);
 
 const track = trackPoints(PUB, man.grid);
 const plates = read('public/chunks/bake.json').filter(r => r[0] === 149).map(r => [r[1], r[3]]);
@@ -66,6 +72,15 @@ for (const [kind, raw] of read('data/overture-yards.json').rows) {
   else { stats.sites++; for (const q of cells) if (!want[q] && !taken[q]) want[q] = 12; }
 }
 
+// A finished estate has paving and lawns again, so its ground stays. Behind a hoarding known from pictures the earth reaches to its foot
+const cleared = new Uint8Array(nx * nz);
+for (const { ring: whole, down, share, fence, soil = 12 } of readSeoulSites()) {
+  const ring = down || whole; // where houses still stand the ground stays too
+  if (share > .9) continue;
+  const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]), [i0, i1] = near(Math.min(...xs), Math.max(...xs), x0, nx), [j0, j1] = near(Math.min(...zs), Math.max(...zs), z0, nz);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * nx + i; const x = x0 + i * cell, z = z0 + j * cell; if ((soil === 4 ? toRing(x, z, ring) > 2.5 : !road[q] || fence && toRing(x, z, ring) > 7) && inside(x, z, [ring])) { want[q] = soil; cleared[q] = 1; } }
+}
+
 const LAWN = new Set([0, 1, 2, 15]), LOT = c => c === 14 || c > 15 && c < 32, count = {};
 let changed = 0;
 for (const key of tiles) {
@@ -76,12 +91,12 @@ for (const key of tiles) {
     const gi = Math.round((tx * 1000 + (i - halo) * step - x0) / cell), gj = Math.round((tz * 1000 + (j - halo) * step - z0) / cell);
     if (gi < 0 || gj < 0 || gi >= nx || gj >= nz) continue;
     const id = want[gj * nx + gi], was = b[at + j * n + i];
-    if (!id || id === was || !(id === 33 ? LAWN.has(was) : was === 0 || LOT(id) && LOT(was))) continue;
+    if (!id || id === was || !(id === 33 ? LAWN.has(was) : was === 0 || LOT(id) && LOT(was) || cleared[gj * nx + gi] && (LAWN.has(was) || LOT(was)))) continue;
     b[at + j * n + i] = id; dirty = true; count[id] = (count[id] || 0) + 1;
   }
   if (dirty) { changed++; if (!CHECK) fs.writeFileSync(file, b); }
 }
 const sum = f => Object.entries(count).reduce((a, [k, v]) => a + (f(+k) ? v : 0), 0);
-console.log(`[paint-yards-seoul] ${changed} tiles: ballast ${sum(k => k === 33)}, car park ${sum(LOT)}, bare soil ${sum(k => k === 12)} points` + (CHECK ? ' (check)' : ''));
+console.log(`[paint-yards-seoul] ${changed} tiles: ballast ${sum(k => k === 33)}, car park ${sum(LOT)}, bare soil ${sum(k => k === 12 || k === 4)} points` + (CHECK ? ' (check)' : ''));
 if (process.argv.includes('--stats')) console.log(stats, count);
 if (CHECK && changed) process.exit(1);

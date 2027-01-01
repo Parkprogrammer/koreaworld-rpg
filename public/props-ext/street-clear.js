@@ -13,6 +13,10 @@
 // Out of the main bundle (public/props-ext, loaded by sign-extras.js); it polls the hero landmark group every 2 s.
 import { drawSets, findSets, SERVES, settle, warmSets } from './cafe-terraces.js';
 import { drawPlanters, dress, findPlanters } from './street-planters.js';
+import { nextTurn } from '../lib/build-turn.js';
+// A table centre has to be inside an actual ground-floor building. Ignore the extra
+// colliders (lamps, landmarks...) as well as the separate list of prop obstacles.
+const IGNORE_EXTRA = { has: () => true };
 const NAME = /^lm-near-.*-street$/, MAXW = 20, LOW = 4.5;
 
 export function createStreetClear({ THREE }, scene) {
@@ -123,6 +127,9 @@ export function createStreetClear({ THREE }, scene) {
     // every chunk under the model must be loaded, with the near-detail roads in the middle one, now and when the last slice ends:
     //   a model 500 m away can load while its chunks are near detail and run after they drop to mid detail (no road list), which
     //   left every piece standing (the checks are no longer one synchronous pass, so this can no longer be left to timing)
+    // The boxes of its parts, which is a look at every vertex, a part at a time
+    let boxed = 0;
+    for (const m of meshes) if (!m.geometry.boundingBox) { if (boxed++) yield; m.geometry.computeBoundingBox(); }
     const bx = new THREE.Box3().setFromObject(o), mx = (bx.min.x + bx.max.x) / 2, mz = (bx.min.z + bx.max.z) / 2, under = () => {
       if (!st.isChunkLoaded) return true;
       if (st.roadsOfChunk && !st.roadsOfChunk(Math.floor(mx / 500), Math.floor(mz / 500)).length) return false;
@@ -186,10 +193,12 @@ export function createStreetClear({ THREE }, scene) {
           boxes.push({ pts: new Float32Array([x - hx, z - hz, x + hx, z - hz, x + hx, z + hz, x - hx, z + hz]), x0: x - hx, z0: z - hz, x1: x + hx, z1: z + hz, top: b[4], sclear: 1 });
         }
       }
-      const paint = m.geometry.attributes.color, sets = paint ? yield* findSets(bb, i => [paint.getX(i), paint.getY(i), paint.getZ(i)]) : [];
+      const paint = m.geometry.attributes.color;
+      const inside = t => Math.abs(t.b[4] - g.heightAt(t.x, t.z) - .72) < .65 && st.collider?.hits?.(t, 0, null, IGNORE_EXTRA);
+      const sets = yield* findSets(bb, paint && (i => [paint.getX(i), paint.getY(i), paint.getZ(i)]), inside);
       for (const s of sets) {
         yield;
-        const at = drop.has(s.post) ? null : settle(s, st.collider, g.heightAt, shops);
+        const at = s.buried || drop.has(s.post) ? null : settle(s, st.collider, g.heightAt, shops);
         if (at) terraces.push(at);
         for (const r of s.roots) drop.add(r);
       }
@@ -282,15 +291,16 @@ export function createStreetClear({ THREE }, scene) {
       pump(o, entry);
     }
   }, 2000);
-  // Each model runs in 4 ms slices. A callback scheduled before a reload
+  // Each model runs in slices of 3 ms, in the queue all street decoration shares:
+  // with a timer of its own up to 80 ms of them landed in one long frame. A callback scheduled before a reload
   // must never advance the replacement job or install old posts.
   function pump(o, entry) {
     if (dead || active.get(o) !== entry) return;
     if (!current(o, entry)) { release(o, entry); return; }
     const t = performance.now();
     let r;
-    do r = entry.job.next(); while (!r.done && performance.now() - t < 4);
-    if (!r.done) { setTimeout(pump, 0, o, entry); return; }
+    do r = entry.job.next(); while (!r.done && performance.now() - t < 3);
+    if (!r.done) { nextTurn(() => pump(o, entry)); return; }
     entry.job = null;
     if (!r.value) release(o, entry);
   }

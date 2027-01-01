@@ -1,3 +1,5 @@
+import { samePlayer, visitor } from '../lib/visitor.js';
+
 // Persistent admission is independent of the lifetime of a park mesh.
 // If browser storage is unavailable, keep today's ticket for this game.
 const passes = new WeakMap();
@@ -10,28 +12,42 @@ export function createPass({ g, say, hour, people, signal, storage, fare }) {
   if (!saved.has(storage)) try { saved.set(storage, storage.read()); } catch {}
   const has = () => saved.get(storage) === day();
   const price = () => fare(+(people()?.life?.n?.age ?? 30), hour());
+  // Capture the rider before input. The park may remain on screen while the
+  // player changes bodies, or takes the metro and returns to the same spot.
+  const rider = () => visitor({ G: g });
+  function offer(run) {
+    const current = rider();
+    return () => { if (!signal?.aborted && current()) return run(current); };
+  }
   async function buy(allowed = () => true) {
-    const from = game.st.tpFrom, body = people()?.life?.n?.uuid;
-    const valid = () => !signal?.aborted && g() === game && game.st.tpFrom === from && people()?.life?.n?.uuid === body && allowed();
+    const current = rider(), body = people()?.life?.n?.uuid;
+    const valid = () => !signal?.aborted && g() === game && current() && people()?.life?.n?.uuid === body && allowed();
     if (!valid()) return false;
     if (has()) return true;
     // Do not charge yesterday's request or issue a pass for a different KST day.
     const pass = day(), n = price(), q = await game.ensureQuests?.().catch(() => null);
     if (!valid() || pass !== day()) return false;
     if (has()) return true;
-    if (q?.addWon && ((q.stats?.().won ?? 0) < n || q.addWon(-n) === false)) say('지갑에 {n}원이 없어서, 오늘은 신의 권능으로 그냥 들어왔어요.', { n: n.toLocaleString() });
+    // The no-money privilege requires a working wallet. A missing one
+    // must not create a pass or claim that a charge went through.
+    const balance = q?.stats?.()?.won;
+    if (!q?.addWon || !Number.isFinite(balance)) {
+      say('지갑을 열지 못했어요. 잠시 후 다시 결제해 주세요.');
+      return false;
+    }
+    if (balance < n || q.addWon(-n) === false) say('지갑에 {n}원이 없어서, 오늘은 신의 권능으로 그냥 들어왔어요.', { n: n.toLocaleString() });
     else say('종합이용권을 {n}원에 샀어요. 오늘 하루 모든 놀이기구를 탈 수 있어요.', { n: n.toLocaleString() });
     saved.set(storage, pass);
     try { storage.write(pass); } catch {}
     return true;
   }
-  return { has, price, buy };
+  return { has, price, buy, rider, offer };
 }
 
 // The walk loop invokes the seat before the next park distance check.
 export function atSeat(st, ride) {
   return st.seat === ride.ctl && st.airView === ride.view && st.mode === 'walk' &&
-    st.tpFrom === ride.tpFrom && st.pos.distanceToSquared(ride.p) < 4;
+    ride.current() && st.pos.distanceToSquared(ride.p) < 4;
 }
 
 const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
@@ -47,6 +63,17 @@ export function finishRide(ride, state, keys, leave) {
   return true;
 }
 
+// A teleport ends the visit but can leave the ride's chase distance
+// on the same walking camera. Remember who actually chose that view.
+export function nextSeatView(g, ride, outside) {
+  const st = g().st;
+  if (!atSeat(st, ride)) return;
+  ride.ownsView ??= samePlayer({ G: g });
+  ride.inside = !ride.inside;
+  ride.view.inside = ride.inside || !!ride.close;
+  st.camDist = ride.zoom = ride.inside ? ride.dist : Math.max(ride.dist, outside);
+}
+
 // Another seat or a teleport may have taken over during the last frame.
 export function releaseSeat(game, ride, landing) {
   const st = game.st, seated = st.seat === ride.ctl, looking = st.airView === ride.view;
@@ -57,7 +84,11 @@ export function releaseSeat(game, ride, landing) {
   if (st.seat || st.airView) return;
   const who = game.getPerson?.();
   if (who) who.visible = st.mode !== 'drive';
-  if (st.mode !== 'walk') return; // flight or driving already set its own camera
+  if (st.mode !== 'walk') return;
+  if (!ride.current()) {
+    if (seated && looking && !st.metro && ride.ownsView?.() && st.camDist === ride.zoom) st.camDist = ride.dist;
+    return;
+  }
   st.camPitch = Math.max(-.6, Math.min(.5, st.camPitch));
   if (ride.dist) st.camDist = ride.dist;
   if (returning) {

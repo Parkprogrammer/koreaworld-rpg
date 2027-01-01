@@ -209,12 +209,14 @@ function localIds(tiles, area) {
   return ids;
 }
 
-function coachIds(tiles, area) {
-  const ids = new Set();
-  if (area.ride?.startsWith('coach:')) ids.add(Number(area.ride.slice(6)));
+// Use the same numeric lookup for selection and assembly. A missing key
+// is outside the search, null is selected, and a route has its first part.
+function selectedCoaches(tiles, area) {
+  const ids = new Map();
+  if (area.ride?.startsWith('coach:')) ids.set(Number(area.ride.slice(6)), null);
   if (area.reach > 0) for (const t of tiles) for (const [points, on] of t.w) {
     if (!inReach(points, 0, t.s, area)) continue;
-    for (let k = 0; k < on.length; k += 3) ids.add(on[k]);
+    for (let k = 0; k < on.length; k += 3) ids.set(on[k], null);
   }
   return ids;
 }
@@ -294,16 +296,19 @@ export const shortStop = s => s.replace(/(?:고속|시외|종합|공용|공영|�
 /** 타일들 → joinTiles와 같은 Map. 지나는 점은 via: 1 */
 export function joinCoach(ix, tiles, area) {
   if (area && !Array.isArray(tiles)) tiles = Array.from(tiles);
-  const ids = area && coachIds(tiles, area);
+  const ids = area && selectedCoaches(tiles, area);
   const R = new Map();
   for (const t of tiles) for (const [P, on] of t.w) for (let k = 0; k < on.length; k += 3) {
-    if (ids && !ids.has(on[k])) continue;
-    const id = 'coach:' + on[k];
-    let r = R.get(id);
+    const run = on[k];
+    const key = ids ? run : 'coach:' + run;
+    let r = (ids || R).get(key);
+    if (ids && r === undefined) continue;
     if (!r) {
-      const [no, kind, S, est, wd, km] = ix.r[on[k] >> 1];
-      const L = on[k] & 1 ? [...S].reverse() : S, to = ix.s[L.at(-1)][0];
+      const id = ids ? 'coach:' + run : key;
+      const [no, kind, S, est, wd, km] = ix.r[run >> 1];
+      const L = run & 1 ? S.slice().reverse() : S, to = ix.s[L[L.length - 1]][0];
       R.set(id, r = { id, no: no || shortStop(to) + ' 방면', kind: KINDS[kind], from: ix.s[L[0]][0], to, turn: 0, est, wd, sat: 0, sun: 0, km, calls: L, coach: 1, stops: [] });
+      if (ids) ids.set(run, r);
     }
     r.stops.push({ i: on[k + 1], d: on[k + 2], points: P, table: t.s, order: r.stops.length });
   }
@@ -347,16 +352,24 @@ export function atCoachPoint(point, x, z) {
   return dx * dx + dz * dz <= 2000 ** 2;
 }
 
-export function remainingCoachCalls(run, ix) {
-  const r = run.r, first = nextCoachCall(run, ix), out = new Array(r.calls.length - first);
+// Scale the ordered passenger calls to the route's published game length.
+// The picker reuses one scratch list across all services at this stop.
+// A live bus still measures remaining travel from its current odometer.
+export function coachCallScale(r, ix, out, first) {
   let d = 0, previous;
   for (let i = 0; i < r.calls.length; i++) {
     const s = ix.s[r.calls[i]];
     if (previous) d += Math.hypot(s[1] - previous[1], s[2] - previous[2]);
-    if (i >= first) out[i - first] = { name: s[0], x: s[1], z: s[2], km: d };
+    if (first === undefined) out[i] = d;
+    else if (i >= first) out[i - first] = { name: s[0], x: s[1], z: s[2], km: d };
     previous = s;
   }
-  const factor = r.km * 1000 / Math.max(1, d);
+  return r.km * 1000 / Math.max(1, d);
+}
+
+export function remainingCoachCalls(run, ix) {
+  const first = nextCoachCall(run, ix), out = new Array(run.r.calls.length - first);
+  const factor = coachCallScale(run.r, ix, out, first);
   for (const s of out) s.km = Math.max(0, Math.round((s.km * factor - run.d) / 1000));
   return out;
 }
@@ -374,4 +387,42 @@ export function coachQuote(kind, km, { age = null, min = 720, base = 0 } = {}) {
   const m = ((min % 1440) + 1440) % 1440, night = kind !== 'airport' && (m >= 1320 || m < 240), a = age == null ? 99 : +age;
   const k = a < 6 ? 0 : a <= 12 ? .5 : a <= 18 && kind !== 'highway' ? .8 : 1, day = base || coachFare(kind, km);
   return { n: 100 * Math.round(day * (night ? 1.2 : 1) * k / 100 + 1e-6), night };
+}
+
+// The module is independent of a particular stop. A slow import only needs
+// one continuation, even if several visits start and end before it arrives.
+// Keep the promise callbacks outside the caller's scope so clear() can drop
+// the last reference to the traffic service or the boarding UI.
+function observeCoachModule(promise, job) {
+  promise.then(module => {
+    job.done = true;
+    const listener = job.listener;
+    job.listener = null;
+    listener?.accept(module);
+  }, () => {
+    const listener = job.listener;
+    job.listener = null;
+    if (job.cooldown) job.retryAt = performance.now() + 15000;
+    job.done = true;
+    listener?.retry?.();
+  });
+}
+
+export function coachImport(load, accept, retry) {
+  const listener = { accept, retry };
+  let job;
+  return {
+    request() {
+      if (job && !job.done) {
+        job.listener = listener;
+        return;
+      }
+      if (job?.retryAt && job.retryAt > performance.now()) return;
+      job = { listener, done: false, retryAt: 0, cooldown: !retry };
+      observeCoachModule(load(), job);
+    },
+    clear() {
+      if (job) job.listener = null;
+    },
+  };
 }

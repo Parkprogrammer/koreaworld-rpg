@@ -132,6 +132,48 @@ await assert.rejects(readRoute([a,b], controller.signal, async row => {
   return line;
 }), /abort/i);
 await assert.rejects(reader(a), /abort/i);
+// A second pack must not strand the planner if the connection never
+// delivers headers. Abandoning the view also settles an uncooperative fetch.
+{
+  const original = { fetch, setTimeout, clearTimeout };
+  const pending = [], timers = new Set();
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  let lateReads = 0;
+  try {
+    globalThis.setTimeout = fn => { timers.add(fn); return fn; };
+    globalThis.clearTimeout = id => timers.delete(id);
+    const across = runs.map(row => itinerary(rows, row)).find(run => run[0].pack !== run.at(-1).pack);
+    assert.ok(across);
+    globalThis.fetch = (url, { signal }) => {
+      if (url.pathname.endsWith('/pack-' + across[0].pack + '.json')) return original.fetch(url);
+      return new Promise(resolve => pending.push({ signal, resolve }));
+    };
+    const attempt = readRoute(across);
+    await flush();
+    assert.equal(pending.length, 1);
+    assert.equal(timers.size, 1);
+    const [expire] = timers;
+    expire();
+    await assert.rejects(attempt, { name: 'TimeoutError' });
+    assert.ok(pending[0].signal.aborted);
+    assert.equal(timers.size, 0);
+    const owner = new AbortController();
+    const request = catalog(owner.signal);
+    owner.abort();
+    await assert.rejects(request, { name: 'AbortError' });
+    assert.ok(pending[1].signal.aborted);
+    assert.equal(timers.size, 0);
+    for (const { resolve } of pending) resolve({ ok: true, json() { lateReads++; } });
+    await flush();
+    assert.equal(lateReads, 0);
+    globalThis.fetch = original.fetch;
+    const retry = await readRoute(across);
+    assert.equal(retry.stages.length, across.length);
+    assert.equal(timers.size, 0);
+  } finally {
+    Object.assign(globalThis, original);
+  }
+}
 const fake = { ...a, key: '99-1-1', views: 0, gain: 0, run: 1, part: 1, parts: 1,
   lat: 36, lon: 127, length: 2002 };
 const path = [3600000,12700000,100];
@@ -146,5 +188,13 @@ for (const [priority, kind] of [['rest','bench'],['view','viewpoint']]) {
   assert.equal(days[0].end.stop?.kind, kind);
 }
 assert.throws(() => divide(one, { ...config, budget: -1 }), RangeError);
+// Equal-cost splits keep the later break. A single unavoidable steep
+// interval must not push either neighbouring day over its budget.
+const ridge = {
+  cycling: false, spots: [], stages: [{ row: fake, start: 0, end: 5000 }],
+  nodes: [0, 1000, 2000, 3000, 4000, 5000].map(at => ({ at, up: at >= 4000 ? 150 : 0, down: 0 })),
+};
+assert.deepEqual(divide(ridge, { ...config, pause: 0, climb: 100 }).map(d => [d.to, d.over]),
+  [[2000, false], [3000, false], [4000, true], [5000, false]]);
 globalThis.fetch = previous;
 console.log('Trail day plans passed', { stages: all.size, runs: runs.length, total, split, crossings, facilities });

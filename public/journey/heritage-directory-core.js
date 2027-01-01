@@ -1,3 +1,6 @@
+import { provinceLoader as createLoader } from './province-loader.js';
+import { localQuery } from './province-query.js';
+
 // Each URL remains a literal so the build versions the individual public files.
 export const provinces = [
   ['경기', 'Gyeonggi', new URL('../data/heritage-local/gg.json', import.meta.url)],
@@ -134,7 +137,32 @@ export function englishSite(value, lang) {
   });
 }
 
-// The search index belongs to a single open province. Keep distance order when filtering.
+// Share accessors across all sites. The translator and cached strings only
+// live as long as the open province. Paging in English needs labels but
+// never needs folded keys until the first search that can match them.
+class HeritageSite {
+  #area;
+  #label;
+  #search;
+
+  constructor(id, district, name, type, stamp, x, z, distance, area) {
+    this.id = id;
+    this.district = district;
+    this.name = name;
+    this.type = type;
+    this.stamp = stamp;
+    this.x = x;
+    this.z = z;
+    this.distance = distance;
+    this.#area = area;
+  }
+
+  get enName() { return this.#label ??= this.#area.en(this.name); }
+  get enDistrict() { return this.#area.label ??= this.#area.en(this.district); }
+  get enSearch() { return this.#search ??= normalize(this.enName); }
+  get districtSearch() { return this.#area.search ??= normalize(this.enDistrict); }
+}
+
 export function heritageRows(data, province, { x, z }, toXZ, en = s => s) {
   if (data?.v !== 1 || data.province !== province || !Array.isArray(data.rows) ||
       !data.rows.length || data.rows.length > 2000) throw Error('Unexpected heritage schema');
@@ -142,34 +170,27 @@ export function heritageRows(data, province, { x, z }, toXZ, en = s => s) {
   // Registry IDs are already normalized digits.
   const districts = new Map();
   const rows = data.rows.map(([id, district, name, type, lat, lon, stamp = 0]) => {
-    if (typeof id !== 'string' || !/^\d{13}$/.test(id) || !Object.hasOwn(types, type) ||
+    if (typeof id !== 'string' || !/^\d{13}$/.test(id) || !Object.prototype.hasOwnProperty.call(types, type) ||
         !name || !district || ![0, 1].includes(stamp) || !Number.isFinite(lat) || !Number.isFinite(lon) ||
         lat < 33 || lat > 39 || lon < 124 || lon > 132) throw Error('Invalid heritage record');
     const [mx, mz] = toXZ(lat, lon);
     let area = districts.get(district);
-    if (!area) {
-      const label = en(district);
-      area = { label, search: normalize(label) };
-      districts.set(district, area);
-    }
-    const enName = en(name), enDistrict = area.label;
-    return { id, district, name, type, enName, enDistrict, stamp, x: mx, z: mz,
-      distance: Math.hypot(mx - x, mz - z),
-      enSearch: normalize(enName), districtSearch: area.search };
+    if (!area) districts.set(district, area = { en });
+    return new HeritageSite(id, district, name, type, stamp, mx, mz, Math.hypot(mx - x, mz - z), area);
   });
   return rows.sort((a, b) => a.distance - b.distance || a.id.localeCompare(b.id));
 }
 
-export function findHeritage(rows, { query = '', district, type, stamp } = {}) {
+export function findHeritage(rows, { query = '', province, district, type, stamp } = {}) {
   // Keep only the folded English key. Compare raw Korean letters with
   // the same range matcher as initials so spaces require no extra index.
-  const terms = directoryTerms(query, true);
+  const terms = directoryTerms(province ? localQuery(query, province) : query, true);
   return rows.filter(row => {
     if ((district && row.district !== district) || (type && row.type !== type) || (stamp && !row.stamp)) return false;
     for (const term of terms) {
       if (term.numeric && row.id.includes(term.text)) continue;
       if (term.ranges) {
-        if (!districtMatch(term, row.district, row.districtSearch, row.name)) return false;
+        if (!districtMatch(term, row.district, null, row.name)) return false;
         continue;
       }
       if (row.enSearch.includes(term.text) || row.districtSearch.includes(term.text)) continue;
@@ -181,22 +202,5 @@ export function findHeritage(rows, { query = '', district, type, stamp } = {}) {
 
 // Only the most recent selection may publish results, even when the server ignores abort().
 export function provinceLoader(signal, fetchData = fetch, sources = provinces) {
-  let current;
-  signal.addEventListener('abort', () => current?.abort(), { once: true });
-  return async (province, ready, failed) => {
-    if (signal.aborted) return;
-    current?.abort();
-    const request = current = new AbortController();
-    try {
-      const entry = sources.find(([key]) => key === province);
-      if (!entry) throw Error('Unknown region');
-      const response = await fetchData(entry[2], { signal: request.signal });
-      if (!response.ok) throw Error('Regional directory ' + response.status);
-      if (request.signal.aborted) return;
-      const payload = await response.json();
-      if (!request.signal.aborted) ready(payload);
-    } catch (error) {
-      if (!request.signal.aborted) failed(error);
-    }
-  };
+  return createLoader(signal, fetchData, sources);
 }

@@ -4,9 +4,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { RAD, angleTo, dot, lowered, momentOf, moonAt, place, vector } from '../public/skywatch/almanac.js';
 import { discOf, jupiterMoons } from '../public/skywatch/planets.js';
-import { BRIGHT, SHOWPIECES } from '../public/skywatch/catalog.js';
+import { BRIGHT, CLUSTERS, SHOWPIECES } from '../public/skywatch/catalog.js';
 import { darkness, field, stands } from '../public/skywatch/seeing.js';
-import { sights, turnOf } from '../public/skywatch/programme.js';
+import { lessons, powers, experiments } from '../public/skywatch/star-lessons.js';
+import { about } from '../public/skywatch/text.js';
+import { around, lookAt, picture } from '../public/skywatch/picture.js';
+import { closed, sights, turnOf } from '../public/skywatch/programme.js';
 import { planetsAt } from '../public/lib/star-sky.js';
 import { moonFraction, moonPosition, nightMoon } from '../src/sun-pos.js';
 
@@ -83,4 +86,129 @@ assert.equal(night[0].id, '토성');
 assert.ok(night.some(o => o.id === 'M42') && !night.some(o => o.id === 'moon' || o.id === 'M13'), 'Orion is up, the Moon and Hercules are not');
 assert.ok(night.every(o => o.alt >= 15));
 assert.equal(turnOf(night, t).id, turnOf(sights(yeongwol, 800, t + 6e4).list, t + 6e4).id);
+
+// All seventeen comparisons at a public telescope during opening hours.
+// The dates also check that the lower southern fields can be reached here.
+{
+  const { sites } = JSON.parse(readFileSync(new URL('../public/data/skywatch/sites.json', import.meta.url)));
+  const house = sites.find(s => s.id === 'astro-yeongwol-byeolmaro');
+  const dome = house.domes[0];
+  const shown = new Set();
+  for (const [day, hour, first, second] of [
+    ['01-02', 20, 29, 39], ['01-02', 21, 52, 103], ['01-06', 20, 34, 45],
+    ['01-07', 20, 36, 38], ['01-09', 21, 48, 50], ['01-24', 21, 46, 47],
+    ['01-26', 21, 41, 93], ['03-20', 21, 3, 53], ['04-07', 22, 13, 92],
+    ['05-11', 22, 10, 12], ['05-29', 22, 4, 80], ['06-02', 22, 56, 71],
+    ['06-17', 22, 21, 23], ['06-19', 22, 11, 26], ['07-06', 21, 25, 28],
+    ['07-21', 21, 6, 7], ['07-27', 21, 2, 15],
+  ]) {
+    const time = Date.parse(`2027-${day}T${hour}:00+09:00`);
+    assert.equal(closed(house, time, {}), '', day);
+    const night = sights(house, dome.mm, time);
+    const ids = night.list.map(o => o.id);
+    assert.equal(new Set(ids).size, ids.length);
+    assert.deepEqual(ids.slice(3, 5), ['M' + first, 'M' + second], day);
+    const automatic = Array.from({ length: 5 }, (_, i) => turnOf(night.list, time + i * 1200000).id);
+    assert.equal(automatic[(automatic.indexOf('M' + first) + 1) % 5], 'M' + second);
+    for (const target of night.list.slice(3, 5)) {
+      assert.ok(target.alt >= 15 && stands(target, night.sky, dome.mm, target.alt) > 0);
+      shown.add(target.id);
+      // Exercise the game painter, including the bright stars under the lens.
+      const job = picture(80, target, night, dome, time, stars);
+      let result;
+      do { result = job.next(); } while (!result.done);
+      const { data, power } = result.value;
+      assert.ok(power >= dome.mm / 7 && power <= 400);
+      assert.equal(data.length, 80 * 80 * 4);
+      assert.ok(data.some((v, i) => i % 4 === 0 && v > 90), target.id);
+    }
+  }
+  assert.equal(CLUSTERS.length, 29);
+  assert.ok(CLUSTERS.every(o => shown.has(o.id)));
+  const all = [...BRIGHT, ...SHOWPIECES, ...CLUSTERS];
+  assert.equal(new Set(all.map(o => o.id)).size, all.length);
+  // At the same altitude in the same sky, a smaller aperture loses some
+  // open and globular clusters. Pairing must not reinsert a missing field.
+  const summer = Date.parse('2027-06-02T22:00+09:00');
+  const small = sights(house, 200, summer);
+  const large = sights(house, dome.mm, summer);
+  assert.ok(large.list.some(o => o.id === 'M56'));
+  assert.ok(!small.list.some(o => o.id === 'M56'));
+  for (const o of small.list) if (o.kind === 'open' || o.kind === 'globular') {
+    assert.ok(stands(o, small.sky, 200, o.alt) > 0);
+  }
+}
+
+// Survey on the same BSC5 sky seen outside the dome. Verify catalogue
+// isolation at both powers, even for fields away from the winter examples.
+{
+  const { sites } = JSON.parse(readFileSync(new URL('../public/data/skywatch/sites.json', import.meta.url)));
+  const english = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url)));
+  const publicDomes = sites.filter(site => site.use === 'public').map(site => site.domes[0]);
+  assert.equal(lessons.length, 45);
+  assert.equal(new Set(lessons.map(o => o.id)).size, lessons.length);
+  for (const o of lessons) {
+    const dome = publicDomes.find(d => powers(o, d.mm));
+    assert.ok(dome, o.id);
+    const [wide, close] = powers(o, dome.mm).map(size => field(size, dome.mm));
+    assert.ok(wide.power * 1.3 <= close.power);
+    for (const view of [wide, close]) {
+      const pair = around(stars, o.v, view.minutes).sort((a, b) => a.mag - b.mag);
+      assert.equal(pair.length, 2, o.id);
+      assert.deepEqual(pair.map(s => s.mag), [o.mag, o.other]);
+      assert.deepEqual(pair.map(s => s.k).sort(), [o.heat, o.heat2].sort());
+      for (const star of pair) near(star.far, o.gap * 30, .001, o.id);
+    }
+  }
+
+  // At both a large and a small telescope, try the observation and use
+  // the following target to check it. Exercise both colour answers.
+  const keys = new Set();
+  for (const [id, day, hour] of [['yeongwol-byeolmaro', 2, 19], ['daejeon-citizen', 20, 21]]) {
+    const house = sites.find(s => s.id === 'astro-' + id);
+    const dome = house.domes[0], time = Date.UTC(2027, 0, day, hour - 9);
+    assert.equal(closed(house, time, {}), '');
+    const night = sights(house, dome.mm, time);
+    const tasks = night.list.filter(o => o.kind === 'field');
+    assert.deepEqual(tasks, night.list.slice(5, 11));
+    assert.equal(new Set(tasks.map(o => o.exercise)).size, 3);
+    for (let i = 0; i < tasks.length; i += 2) {
+      const prompt = tasks[i], reveal = tasks[i + 1];
+      assert.equal(prompt.answer, false);
+      assert.equal(reveal.answer, true);
+      assert.notEqual(prompt.id, reveal.id);
+      assert.deepEqual(prompt.v, reveal.v);
+      assert.ok(lookAt(prompt, dome.mm).power < lookAt(reveal, dome.mm).power);
+      for (const target of [prompt, reveal]) {
+        const [key, slots] = about(target, dome, night, s => s)[1];
+        keys.add(key);
+        assert.ok(english[key], key);
+        for (const line of [key, english[key]]) {
+          const names = [...line.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
+          assert.deepEqual(names, Object.keys(slots).sort());
+        }
+        const job = picture(160, target, night, dome, time, stars);
+        let step;
+        do { step = job.next(); } while (!step.done);
+        // Bright pixels on opposite sides of the pointing, even for the
+        // closest pair. The image is rotated and flipped by the telescope.
+        const { data } = step.value;
+        const halves = [0, 0];
+        const a = around(stars, target.v, step.value.minutes)[0];
+        const angle = target.zenith * RAD;
+        const dx = a.e * Math.cos(angle) - a.n * Math.sin(angle);
+        const dy = -a.e * Math.sin(angle) - a.n * Math.cos(angle);
+        for (let p = 0; p < 160 * 160; ++p) {
+          const half = (p % 160 - 79.5) * dx + (Math.floor(p / 160) - 79.5) * dy > 0 ? 1 : 0;
+          halves[half] = Math.max(halves[half], data[4 * p + 1]);
+        }
+        assert.ok(halves.every(peak => peak > 120), target.id);
+      }
+    }
+  }
+  assert.equal(keys.size, 7);
+  const sky = { eye: 6 };
+  assert.deepEqual(experiments(() => ({ alt: 14 }), sky, 800, t, 15), []);
+  assert.deepEqual(experiments(() => ({ alt: 60 }), { eye: -12 }, 800, t, 15), []);
+}
 console.log('skywatch almanac: Moon, planets, stars and seeing agree with the ephemeris');
