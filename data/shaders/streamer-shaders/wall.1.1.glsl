@@ -1113,20 +1113,20 @@ float erosion=trN(stFacade*vec2(13.,.75)+seed*11.);
 // Keep wear on the opaque finish. Use the same two metre-space noise fields as the
 // original wall, so even a long facade needs no extra sampler or screen-space history.
 float porous=id<2.?1.:id==6.||id==9.?.82:id==4.||id==5.?.33:.51;
-float exposure=(.42+.58*fract(seed*7.43))*(.57+.43*porous);
+float exposure=(.56+.44*fract(seed*7.43))*(.48+.52*porous);
 float runoff=sillProfile.z*(.32+.68*S(.19,.80,erosion*.67+weathering*.33));
-float dust=S(.44,.83,weathering*.75+erosion*.25);
-float track=S(.54,.88,erosion)*(.25+.75*dust);
-float soil=exposure*(.34*dust+.33*track);
-float wash=runoff*(.56+.44*exposure);
+float dust=S(.41,.79,weathering*.75+erosion*.25);
+float track=S(.49,.82,erosion)*(.32+.68*dust);
+float soil=exposure*(.44*dust+.48*track);
+float wash=runoff*(.76+.24*exposure);
 finishColor*=1.+(.28*weathering+.095*erosion-.1875)*(id<2.?.46:1.);
-finishColor*=1.-vec3(.49,.62,.70)*soil-vec3(.49,.56,.60)*wash;
+finishColor*=(1.-vec3(.60,.72,.82)*soil)*(1.-vec3(.60,.66,.71)*wash);
 // Light mineral residue surrounds a drying streak and collects on recessed mortar.
 // Damp surfaces lose the pale edge before they lose the dark centre.
-float mortar=id<2.?S(.10,.26,relief):.0;
-float salt=porous*exposure*(1.-uWet)*(.38*mortar*dust+1.45*runoff*(1.-runoff)+.18*track);
-finishColor=mix(finishColor,vec3(.52,.482,.413),salt*.51);
-stRough+=.13*runoff+.11*(weathering-.5)+.18*salt+.09*soil;
+float mortar=id<2.?S(.045,.23,relief):0.;
+float crust=porous*exposure*(1.-clamp(uWet,0.,1.))*(.58*mortar*dust+1.12*runoff*(1.-runoff)+.21*track);
+finishColor=mix(finishColor,vec3(.52,.482,.413),crust*.58);
+stRough+=.13*runoff+.11*(weathering-.5)+.18*crust+.09*soil;
 if(uTrace>1.5){
 // Wind-driven rain follows cap ends and panel edges. Porous mortar
 // darkens more than a sealed slab and retains a rougher finish.
