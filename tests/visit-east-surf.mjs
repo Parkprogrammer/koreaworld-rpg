@@ -287,6 +287,12 @@ w.P.dispose(); assert.equal(w.shown.size, 0);
   await pick().run();
   const cash = walk.won;
   assert.ok(P.me && st.seat);
+  const { nearbyActions } = await import('../public/ui/nearby.js');
+  const target = current => nearbyActions({ st, interact: { current } }, {
+    querySelector: () => ({ style: { display: 'block' }, childNodes: [{ textContent: current.label }] }),
+    getElementById: () => null,
+  })[0].target;
+  let previous;
   function finishWave() {
     P.me.v = 11.2972;
     P.me.mode = 'out';
@@ -294,6 +300,12 @@ w.P.dispose(); assert.equal(w.shown.size, 0);
     assert.ok(!st.seat && !P.me && P.free(st.pos.x, st.pos.z));
     const [u, v] = P.uv(st.pos.x, st.pos.z);
     assert.ok(Math.abs(u + 13) < .01, 'last dry strip on the recorded approach');
+    const prompt = () => walk.offers().find(o => o.icon === '🌊');
+    const pressed = target(prompt());
+    assert.notEqual(pressed, previous, 'a new landing on the same sand is a new prompt');
+    walk.go(...P.world(u - .02, v));
+    assert.equal(target(prompt()), pressed, 'a tap crosses two scans as the surfer comes to a stop');
+    previous = pressed;
     walk.go(...P.world(u - 2.4, v + 1.55));
     assert.ok(P.free(st.pos.x, st.pos.z));
   }
@@ -305,13 +317,18 @@ w.P.dispose(); assert.equal(w.shown.size, 0);
   assert.ok(st.seat && P.me);
   assert.equal(walk.won, cash, 'a second wave on the same board costs nothing');
   finishWave();
+  again.run();
+  assert.ok(!st.seat, 'a late key from the last landing cannot start another ride');
   const old = pick();
   assert.equal(old?.icon, '🌊');
   st.tpFrom = {};
   assert.ok(!walk.offers().some(o => o.icon === '🌊'), 'a new arrival cannot use the old beach point');
   old.run(); assert.ok(!st.seat);
   walk.go(...P.world(-3, 0));
-  walk.offers().find(o => o.icon === '🌊').run();
+  const onSand = walk.offers().find(o => o.icon === '🌊');
+  walk.go(...P.world(-3.1, 0));
+  assert.equal(target(walk.offers().find(o => o.icon === '🌊')), target(onSand), 'carry a rented board on foot');
+  onSand.run();
   finishWave();
   const onFoot = walk.offers().find(o => o.icon === '🌊');
   assert.ok(onFoot);

@@ -191,6 +191,7 @@ export function createSite(K, site) {
         // A tap can span two scans. Follow only prompts anchored to this moving seat.
         if (S.ride && px === S.P.x && pz === S.P.z) action.s = S.ride;
         out.push(action);
+        return action;
       }
     });
   }
