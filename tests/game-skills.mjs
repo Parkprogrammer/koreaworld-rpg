@@ -7,6 +7,7 @@ import { check, languageIssues, exampleFiles, pathExamples, findExamples, sugges
 // A pointer to a focused check must name the exact path, even in a group of tests.
 for (const [path, test] of [
   ['public\\mobile\\mobile.js', 'mobile-gestures.mjs'],
+  ['public/app-ext/first-files.js', 'first-files-return.mjs'],
   ['public/carjack/carjack.js', 'carjack-parked.mjs'],
   ['./public/caves/walk.js', 'caves-build.mjs'],
   [fileURLToPath(new URL('./visit-namsangol.mjs', import.meta.url)), 'visit-namsangol.mjs'],
