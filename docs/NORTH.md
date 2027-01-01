@@ -134,6 +134,12 @@ With detailed people enabled (`?people=1`), anonymous northern pedestrians borro
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
 
+### 남포 서쪽 소금밭 마을 살림집 / Two homes near the Nampho salt ponds
+
+남포 서쪽 주택가(38.724377, 125.322912)에서 옅은 모래색 지붕과 푸른 띠를 찾으세요. 골목 쪽 출입구 위로 창을 열고 빨래를 널었습니다. 따뜻하고 비가 오지 않는 낮에는 두 학생이 책가방을 메고 말뚝 안쪽을 나란히 걷습니다. 남동쪽으로 약 490m 내려가면 네 면으로 돌출된 발코니와 낮은 굴뚝이 보입니다. 건물 위치와 높이는 지도에서, 마감재와 생활 모습은 [남포의 다른 거리 사진](NORTH_PHOTOS.md#nampho-homes)에서 가져왔습니다.
+
+Find the pale blue upper floor at 38.724377, 125.322912. Look up from the lane for open casements, a drying rack and four vents along the shallow hip roof. On a warm dry day two pupils walk together along the dirt path behind the low stone caps. The longer building about 490 m to the southeast has balconies with quilts and planter boxes. The footprints and heights follow OpenStreetMap. The finishes are interpretations of [other streets in Nampho](NORTH_PHOTOS.md#nampho-homes).
+
 ### 남포역의 자전거 수리와 청량음료 매대 / Bicycle repair and drinks outside Nampho Station
 
 [남포역 앞](NORTH_PHOTOS.md#nampho-stands)에서 자전거 네 대가 서 있는 광장 북쪽으로 가면 나무 상자에 앉은 수리공이 보인다. 바퀴 너머로 스패너를 돌리고 손바닥으로 타이어를 밀어 본다. 펌프 옆에는 헝겊 자루와 고무관, 땜질 재료를 넣은 작은 통이 있다.
