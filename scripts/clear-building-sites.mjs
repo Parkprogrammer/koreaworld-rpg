@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Take the old houses and lanes off the redevelopment zones of Seoul that are building sites today (data/seoul-sites/sites.json).
 // A house goes when its middle lies in the zone, when at least 6 of 10 corners do, or when its middle is listed under gone. With it go what clear-houses.mjs lists.
-// Lanes (class 4 and up) end EDGE metres inside the outline, so that the street along the zone stays whole. Wider roads stay.
+// Lanes (class 4 and up) end EDGE metres inside the outline, so that the street along the zone stays whole, or right at it where the site says `edge`: 0, its outline being the hoarding. Wider roads stay.
 //   node scripts/clear-building-sites.mjs [--check]
 // Then: scripts/bake-seoul-sites.mjs. Running it again changes nothing.
 import fs from 'node:fs';
@@ -12,12 +12,14 @@ import { isHiddenFootprint } from './lib/carriageway-buildings.mjs';
 import { clearHouses } from './lib/clear-houses.mjs';
 import { inRing, readSeoulSites, toRing } from './lib/seoul-sites.mjs';
 
-const EDGE = 6, SHORT = 12, GRAZE = 25; // metres; a stub of a lane shorter than SHORT goes too, a lane that dips into a zone for less than GRAZE stays
+const EDGE = 6, SHORT = 12, GRAZE = 25, MOUTH = 4; // metres; MOUTH: what such a lane loses outside, so that a hoarding closes it; a stub of a lane shorter than SHORT goes too, a lane that dips into a zone for less than GRAZE stays
 const ROOT = path.resolve(import.meta.dirname, '..'), at = f => path.join(ROOT, 'public', f), CHECK = process.argv.includes('--check');
 const MAN = at('chunks/manifest.json'), ARCH = at('data/arch-map/index.json');
 const sites = readSeoulSites().map(s => ({ ...s, box: [0, 1].flatMap(k => [Math.min(...s.ring.map(p => p[k])), Math.max(...s.ring.map(p => p[k]))]) }));
 const inBox = (x, z, b) => x > b[0] && x < b[1] && z > b[2] && z < b[3];
-const deep = (x, z) => sites.some(s => inBox(x, z, s.box) && inRing(x, z, s.ring) && toRing(x, z, s.ring) > EDGE);
+const within = (x, z, s) => inBox(x, z, s.box) && inRing(x, z, s.ring);
+const deep = (x, z) => sites.some(s => within(x, z, s) && toRing(x, z, s.ring) > (s.edge ?? EDGE));
+const shutOff = (x, z) => sites.some(s => s.edge === 0 && within(x, z, s));
 
 /** What is left of a lane outside the zones: pieces, or null if it is untouched */
 export function outside(pts) {
@@ -35,6 +37,8 @@ export function outside(pts) {
     i = j;
   }
   if (!off.includes(true)) return null;
+  const shut = off.flatMap((v, i) => (v && shutOff(fine[i][0], fine[i][1]) ? [fine[i]] : []));
+  fine.forEach(([x, z], i) => { off[i] ||= shut.some(p => Math.hypot(p[0] - x, p[1] - z) < MOUTH); });
   let run = [];
   const close = () => {
     let len = 0; for (let i = 1; i < run.length; i++) len += Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]);
