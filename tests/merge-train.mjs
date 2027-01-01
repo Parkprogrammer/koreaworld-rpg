@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import childProcess, { execFileSync } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { judge, lastGood } from '../scripts/live-check.mjs';
@@ -299,11 +299,18 @@ assert.equal(narrow(all, 'Merge train check'), all);
 }
 
 // Real git objects: order, parents, and conflicts with main or with another PR.
+// A hook or another worktree can export GIT_DIR, GIT_INDEX_FILE and friends.
+// chdir alone would then reinitialize and commit into the caller's repository.
+const local = execFileSync('git', ['rev-parse', '--local-env-vars'], { encoding: 'utf8' }).trim().split(/\r?\n/);
+const inherited = Object.fromEntries(local.filter(k => k in process.env).map(k => [k, process.env[k]]));
 const dir = mkdtempSync(join(tmpdir(), 'koop-train-')), start = process.cwd();
 try {
+  for (const key of Object.keys(inherited)) delete process.env[key];
   process.chdir(dir);
   const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-  git('init', '-q', '-b', 'main'); git('config', 'user.name', 't'); git('config', 'user.email', 't@example.com');
+  git('init', '-q', '-b', 'main');
+  assert.equal(realpathSync(git('rev-parse', '--absolute-git-dir')), realpathSync(join(dir, '.git')));
+  git('config', 'user.name', 't'); git('config', 'user.email', 't@example.com');
   const commit = files => { for (const [f, v] of Object.entries(files)) writeFileSync(f, v); git('add', '-A'); git('commit', '-qm', 'c'); return git('rev-parse', 'HEAD'); };
   const old = commit({ a: '1', b: '1', c: '1' });
   const branch = (number, files) => { git('checkout', '-q', '--detach', old); return { number, title: 'T' + number, head: { sha: commit(files), label: 'o:b' + number } }; };
@@ -445,6 +452,7 @@ try {
   assert.equal(onward({ ...docs, base: old }, clash), undefined, 'a conflict waits for the next train');
   assert.equal(onward({ ...docs, base: old }, old), undefined, 'somebody was withdrawn, main is the same');
 } finally {
+  Object.assign(process.env, inherited);
   process.chdir(start);
   rmSync(dir, { recursive: true, force: true });
 }
