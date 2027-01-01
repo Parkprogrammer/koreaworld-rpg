@@ -311,15 +311,20 @@ export function sharedHistory(saved, now, utcOffset = 9) {
   }
   function recall(a,b,at,place,greeting=false) {
     if (!pairs.size || !time(at) || !tile(place) || a === b || !citizen(a) || !citizen(b)) return null;
-    const past = pairs.get(pair(a,b))?.events;
+    const row = pairs.get(pair(a,b)), past = row?.events;
     if (!past?.length) return null;
     const last = past.at(-1), ageMs = at - last[0];
     if (ageMs < 0 || ageMs >= WEEK) return null;
     const result = {talks:0,walks:0,familiar:false,ageMs};
-    // A walk elsewhere and a conversation here do not establish a walk
-    // here. Only recall the latest completed outing, on a different day.
-    if (greeting && last[1] === place && ageMs >= 6*HOUR && day(at) !== day(last[0]))
-      result.lastHere = last[2];
+    if (greeting) {
+      // Today's passing chat elsewhere can occupy the slot for a later
+      // break. Look back just one event when returning to a personal tie.
+      const passing = last[2] === 'talk' && last[1] !== place && day(at) === day(last[0]) &&
+        row.link?.[2] && row.link[1] === place && day(at) !== day(row.link[0]);
+      const outing = passing ? past.at(-2) : last;
+      if (outing?.[1] === place && at - outing[0] >= 6*HOUR && at - outing[0] < WEEK && day(at) !== day(outing[0]))
+        result.lastHere = outing[2];
+    }
     for (const [t,p,k,topic] of past) {
       if (at - t >= WEEK) continue;
       if (k === 'walk') result.walks++; else result.talks++;

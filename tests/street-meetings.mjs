@@ -853,6 +853,10 @@ for (const mode of ['complete','interrupted','expired','other']) {
           change(a,rest ? ['park_leisure','cafe_break'][i] : 'commute_transit',16);
         const lines = meet(s,both);
         assert.equal(lines[0].meeting.personal, rest);
+        if (rest && day === 1) {
+          assert.deepEqual(lines.slice(0,2).map(t => t.s),againSunday.slice(0,2),
+            'a commute this morning did not erase the last visit to the park');
+        }
         assert.equal(both[0].npc.met[both[1].npc.displayName] || 0, +!rest);
         assert.equal(both[0]._cp === both[1], rest && day === 1);
         s.dispose();

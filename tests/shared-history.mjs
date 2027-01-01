@@ -182,6 +182,24 @@ assert.deepEqual(sharedHistory(ends,start+132).save(start+132),ends);
   assert.equal(h.recognize(a,b,late+6*H,park),'regular');
 }
 
+// Their last personal meeting was at the park. The commute to another
+// place today is not an outing or a reason to repeat the greeting there.
+{
+  const h = sharedHistory(), t = start + D;
+  h.record(a,b,start,park,'talk',1,true);
+  h.record(a,b,t,office,'talk',0);
+  const next = sharedHistory(h.save(t),t);
+  const before = next.save(t);
+  assert.equal(next.recall(b,a,t+2*H,park,true).lastHere,'talk');
+  assert.equal(next.recall(a,b,t+2*H,office,true).lastHere,undefined);
+  assert.equal(next.recall(a,b,t+2*H,17,true).lastHere,undefined);
+  assert.equal(next.recall(a,b,t+2*H,park).lastHere,undefined);
+  assert.equal(next.recall(a,b,t+D,park,true).lastHere,undefined);
+  assert.deepEqual(next.save(t), before, 'thinking about the park is not an extra meeting');
+  next.record(b,a,t+2*H,park,'talk',1,true);
+  assert.equal(next.recall(a,b,t+3*H,park,true).lastHere,undefined);
+}
+
 // A walk earlier in the day can refresh an existing friendship, but
 // that refresh is not evidence of a personal talk at the park.
 {
