@@ -277,7 +277,10 @@ export function shopPeople({ diners, arrivalTime, now = Date.now, occupied, G, N
       for (const [id] of g.people) if (!used.has(id)) { returning.set(id, null); used.add(id); }
     }
   }
-  const shared = peer && visits.find(r => r.length === 8 && r[5] === peer.uuid && Number.isInteger(r[7]));
+  // The receipt belongs to this pair at this shop. The chairs can be
+  // occupied on a later visit without changing what they ate together.
+  const shared = peer && visits.find(r => r.length === 8 && r[5] === peer.uuid &&
+    Number.isInteger(r[6]) && Number.isInteger(r[7]) && r[6] !== r[7] && seats[r[6]] && seats[r[7]]);
   let guest, repeat = false;
   const together = s => guest && tableOf(s) === tableOf(guest.seat) && N.canContact?.(guest.c.uuid) !== false;
   function stand() {
@@ -312,7 +315,7 @@ export function shopPeople({ diners, arrivalTime, now = Date.now, occupied, G, N
       guest = null; foodDirty = true;
     } else if (guest) {
       if (!guest.table && repeat && seat.i === shared[7]) guest.recallAt = clock;
-      guest.q.table = guest.table ||= {again:repeat,last:repeat && shared[4]};
+      guest.q.table = guest.table ||= {again:repeat,last:typeof shared?.[4] === 'string' && shared[4]};
       guest.toward = max(-.62,min(.62,ang(atan2(seat.x-guest.x,seat.z-guest.z) - guest.seat.yaw)));
     }
     return true;
