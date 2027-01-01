@@ -215,6 +215,7 @@ const samjiyonHomes=new URL('./north-samjiyon.js',import.meta.url).href;
 const musanRoofs=new URL('./north-musan-market.js',import.meta.url).href;
 const ryonphoHomes=new URL('./north-ryonpho.js',import.meta.url).href;
 const huichonRooms=new URL('./north-huichon.js',import.meta.url).href;
+const namphoRow=new URL('./north-nampho-flats.js',import.meta.url).href;
 const rimhanHomes=new URL('./north-rimhan.js',import.meta.url).href;
 const namyangHomes=new URL('./north-namyang-roofs.js',import.meta.url).href;
 const songhakHomes=new URL('./north-songhak.js',import.meta.url).href;
@@ -349,6 +350,8 @@ export const pasture={x:33360.812174,z:-112738.657551,y:645.31,angle:53.9547941,
   clear:[[0,-19.5,207,56],[0,40,185,79]]};
 
 // Pukan-dong. Keep the existing road slope in the old town.
+export const namphoLane={x:-146024.515818,z:-128461.122916,y:5.073,angle:116.745226};
+
 export const pukan={x:-37608.54,z:-45333.26,angle:-11.77,y:44.77,lat:37.9750918,
   clear:[[0,-2,104,32]]};
 
@@ -2316,6 +2319,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const oxLane=streetDisplays([paddyLane],'north-gaepung-lane.js',243,59);
   const diners=streetDisplays([foodStreet],'north-hoeryong-row.js',409,73);
   const grazing=streetDisplays([pasture],'north-sepho-pasture.js',395,76);
+  const schoolLane=streetDisplays([namphoLane],'north-nampho-gate.js',125,49);
   const tileAlley=streetDisplays([pukan],'north-pukan-lane.js',227,47);
   const portHomes=streetDisplays([ragwon],'north-ragwon-bay.js',411,68);
   const hillFarms=streetDisplays([pujon],'north-pujon-farm.js',377,64);
@@ -2673,6 +2677,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     diners.current?.frame(now,pos,light);
     intercity.current?.frame(now,pos,light);
     grazing.current?.frame(now,pos,light);
+    schoolLane.current?.frame(now,pos,light);
     tileAlley.current?.frame(now,pos,light);
     portHomes.current?.frame(now,pos,light);
     hillFarms.current?.frame(now,pos,light);
@@ -2766,6 +2771,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(inHoeryong)work.push(inHoeryong);
     const atSepho=grazing.refresh(x,z,collider);
     if(atSepho)work.push(atSepho);
+    const toSchool=schoolLane.refresh(x,z,collider);
+    if(toSchool)work.push(toSchool);
     const inAlley=tileAlley.refresh(x,z,collider);
     if(inAlley)work.push(inAlley);
     const atQuay=portHomes.refresh(x,z,collider);
@@ -3080,6 +3087,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       oxLane.release();
       diners.release();
       grazing.release();
+      schoolLane.release();
       tileAlley.release();
       portHomes.release();
       hillFarms.release();
@@ -3188,7 +3196,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
         ||unhungYard.current||kowonCourt.current||kowonShops.current||chilboCourt.current
         ||chilboYards.current||terracedHomes.current||riceWorks.current||insamField.current||teaPlot.current
         ||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current
-        ||portHomes.current||tileAlley.current||grazing.current||cargoTruck.current||diners.current
+        ||portHomes.current||schoolLane.current||tileAlley.current||grazing.current||cargoTruck.current||diners.current
         ||fanDance.current||broth.current||jade.current||chongjinYard.current||oxLane.current
         ||pegaeSlope.current||pegaeLift.current||plaza?.frame||gliders?.frame||rollers?.frame
         ||brook.current||pens.current||intercity.current||potatoField.current ? fleet : vehicles;
@@ -3256,6 +3264,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       if(tx===-219&&tz===-329)return hyoksinHall;
       if(tx===588 && tz===-1029)return shoreHomes;
       if((tx===446 && (tz===-1071 || tz===-1070)) || (tx===447 && tz===-1071))return songhakHomes;
+      if((tx===-293||tx===-292)&&tz===-257)return namphoRow;
       if((tx===-61||tx===-60) && tz===-54)return rimhanHomes;
       if(tx===465 && (tz===-887 || tz===-888))return jungphyongHomes;
       if(tx===96 && tz===-521)return noodleHouse;

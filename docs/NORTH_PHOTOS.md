@@ -318,6 +318,16 @@ OpenStreetMap supplies the tree points [by the benches](https://www.openstreetma
 
 At the left of the [station photograph](https://commons.wikimedia.org/?curid=141044416) a row of black arrows on yellow ends beside an inverted triangle. Two low panels follow the curve of the grass and face approaching traffic. The braces and fastenings behind them, precise position, dimensions and reflectivity at night are estimates.
 
+<a id="nampho-homes"></a>
+
+### 남포 서쪽 소금밭 마을 살림집 / The lane near the Nampho salt ponds
+
+- OpenStreetMap 기여자의 [북쪽 살림집](https://www.openstreetmap.org/way/1044288022)과 [남쪽 살림집](https://www.openstreetmap.org/way/1044288065)은 모두 아파트 3층, 9m로 표기돼 있다. 네 모서리와 [주택가 도로](https://www.openstreetmap.org/way/1043551081)의 방향을 사용했다. [소금못](https://www.openstreetmap.org/way/1047499815)과 마을 사이의 밭은 Copernicus Sentinel-2의 2025년 6월 23일과 2026년 10월 28일 영상에서 대조했다.
+- Moravius의 [남포 구시가지](https://www.flickr.com/photos/kernbeisser/3888918263/)에서 맨 위층의 푸른색과 완만하게 기운 지붕, 굴뚝, 빨랫감을, [큰길 살림집](https://www.flickr.com/photos/kernbeisser/3888918403/)에서 돌출된 발코니와 지붕 턱을 참고했다. [다른 살림집 앞 거리](https://www.flickr.com/photos/kernbeisser/3895014735/)에서 나란히 걷는 두 학생, 흰 윗옷, 어두운 치마, 책가방과 윗부분이 밝은 낮은 말뚝을 살폈다.
+- 세 사진은 이 두 동의 실측 사진이 아니다. 창과 출입구, 난간에 걸친 이불과 화분, 말뚝 수와 위치, 두 학생의 통행 시간과 경로는 재구성이다. 사진 원본을 게임에 넣지 않았다.
+
+Both OpenStreetMap apartment outlines carry the three-storey and 9 m tags. The Copernicus Sentinel-2 views (S2C_51SXC_20250623_0_L2A and S2A_51SXC_20261028_0_L2A) help separate the fields from the salt ponds. The 10 m pixels cannot resolve a window or a path. Moravius photographed other streets in Nampho. The first view informs the pale blue top floor and shallow hip roof, the second the balcony returns and cornice. The third shows two pupils with satchels beside squat concrete posts with light caps. Openings, quilts, planters, the path and the pupils' movements are interpretations. The game distributes none of the photographs.
+
 <a id="nampho-stands"></a>
 
 ### 남포역 광장과 대로의 두 매대 / The forecourt and boulevard in Nampho
