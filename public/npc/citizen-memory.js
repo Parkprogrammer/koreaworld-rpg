@@ -212,6 +212,16 @@ export function citizenMemory(snapshot, changed = () => {}, claim) {
       if (sent.get(o.sent) !== 1 || !detour || o[detour.kind+'Shared'] === detour.pin) delete o.sent;
     }
   }
+  // A sender can have several friends who know the same next stop.
+  // Resolve an active referral only when offering or accepting a walk.
+  function pendingStop(o, kind, start, pin) {
+    if (!o?.sent) return false;
+    for (const {outing} of people.values()) {
+      const d = outing?.detour;
+      if (d?.ref === o.sent) return outing.origin === o.origin && d.kind === kind && d.start === start && d.pin === pin;
+    }
+    return false;
+  }
   function save(id, patch) {
     const p = { id, visits:0, last:0, place:'', previous:'', news:[], ...people.get(id), ...patch };
     retain(p);
@@ -291,7 +301,7 @@ export function citizenMemory(snapshot, changed = () => {}, claim) {
         const other = people.get(to)?.outing;
         if (to === id || !branch(kind) || !stopKey(pin) || !stopKey(start) ||
             !other || other.origin !== origin || other.favorite !== kind || other[kind] !== start ||
-            other[kind+'Shared'] === pin || at < other.at || prior?.fresh ||
+            other[kind+'Shared'] === pin || pendingStop(other,kind,start,pin) || at < other.at || prior?.fresh ||
             pin === origin || pin === start || prior?.detour?.pin === pin) return null;
         // Two friends may recommend the same place. Match the introduction
         // across a reload without copying a name, contact ID or chat line.
@@ -475,7 +485,7 @@ export function citizenMemory(snapshot, changed = () => {}, claim) {
     },
     get visiting() { return visitors; },
     leaveCommunity() { visitors = null; },
-    apply, heard, hasLocal, ready, recall:id => people.get(id), active:now => latest?.until > now ? latest.text : null,
+    apply, heard, hasLocal, ready, pendingStop, recall:id => people.get(id), active:now => latest?.until > now ? latest.text : null,
     lastGuide(find) {
       let last = -Infinity, guide;
       for (const p of people.values()) if (p.outing?.at >= last) {
