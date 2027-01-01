@@ -185,6 +185,8 @@ import { wellCourts } from '../public/app-ext/north-world.js';
 import { createScenery as wellScene } from '../public/app-ext/north-well-courts.js';
 import { jongphyong as fieldLane } from '../public/app-ext/north-world.js';
 import { createScenery as fieldView } from '../public/app-ext/north-jongphyong-turn.js';
+import { unbong as unbongYard } from '../public/app-ext/north-world.js';
+import { createScenery as unbongView } from '../public/app-ext/north-unbong-court.js';
 import { taehongdan } from '../public/app-ext/north-world.js';
 import { createScenery as potatoes } from '../public/app-ext/north-taehongdan.js';
 import { createScenery as rimhanCourts } from '../public/app-ext/north-rimhan-courts.js';
@@ -313,6 +315,8 @@ try{
     [coachYard.x+58,coachYard.z+60]);
   points.push([fieldLane.x,fieldLane.z],[fieldLane.x-51,fieldLane.z-52],
     [fieldLane.x+58,fieldLane.z+60]);
+  points.push([unbongYard.x,unbongYard.z],[unbongYard.x-51,unbongYard.z-52],
+    [unbongYard.x+58,unbongYard.z+60]);
   points.push([sindo.x,sindo.z],[sindo.x-28,sindo.z-71]);
   points.push([kilju.x,kilju.z],[kilju.x-64,kilju.z+66]);
   points.push([paddyLane.x,paddyLane.z]);
@@ -4558,6 +4562,135 @@ try{
       assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
       assert.equal(wall.getReleased(),3);assert.equal(people.getReleased(),2);
       console.log('[PASS] Jongphyong bank, wrench, furrows, weather and release',tris,bytes,count);
+    }finally{
+      if(previous===undefined)delete globalThis.__game;else globalThis.__game=previous;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+  }
+  // At Unbong the wet-weather retreat must remove both the
+  // salting board and the small temporary collider around it.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='평원군 운봉리 김장마당 (위치 추정)');
+    assert.equal(place?.en,'Unbong Kimchi Yard, Phyongwon (approximate location)');
+    const {x,z,y,angle}=unbongYard,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
+    const [px,pz,heading]=n.view(place.name,place.x,place.z);
+    const [A,B]=at(-2.229,20);
+    assert.ok(Math.hypot(A-px,B-pz)<.025&&Math.cos(heading+a)>.99999);
+    const near={x:px,z:pz},pref={matches:false},weather={mode:'clear'};
+    const previous=globalThis.__game,media=globalThis.matchMedia;
+    const make=()=>unbongView({T,scene,sites:[unbongYard],terrain:n.terrain,collider});
+    try{
+      globalThis.__game={weather,clockH:()=>12};
+      globalThis.matchMedia=()=>pref;
+      const gone=make();
+      gone.dispose();await gone.ready;
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      const view=make();
+      await view.ready;
+      const main=scene.getObjectByName('KP Unbong farm'),g=main.geometry;
+      const pair=scene.getObjectByName('KP Unbong kimchi');
+      assert.equal(scene.children.length,2);
+      const fixed=collider.extra.length;
+      assert.ok(fixed>base&&!pair.visible);
+      const wall=measure(main,true,false,true),people=measure(pair,false,false,true);
+      const tris=wall.tris+people.tris;
+      const bones=pair.skeleton.bones.length;
+      const bytes=wall.bytes+people.bytes+Math.ceil(Math.sqrt(bones*4)/4)**2*256;
+      assert.ok(tris<=46000&&bytes<=1950000);
+      assert.ok(g.attributes.position.count<65535&&g.index.array instanceof Uint16Array);
+      const floor=(u,v)=>view.surface.floor(...at(u,v));
+      let before=0;
+      for(const k of ['bare','spring','summer','autumn']){
+        view.watch(()=>({k}));
+        view.frame(1200,near,11);
+        assert.ok(g.drawRange.count>before&&g.drawRange.count<=g.index.count);
+        assert.equal(pair.visible,k==='autumn');
+        before=g.drawRange.count;
+      }
+      assert.equal(before,g.index.count);
+      assert.equal(collider.extra.length,fixed+1);
+      let count=0;
+      const walk=(u,v,r,t)=>{
+        const n=Math.ceil(Math.hypot(r-u,t-v)*11);
+        let last;
+        for(let j=0;j<=n;j++){
+          const a=u+(r-u)*j/n,b=v+(t-v)*j/n;
+          const [x,z]=at(a,b);
+          const y=Math.max(surfaceAt(x,z),floor(a,b)??-Infinity);
+          assert.ok(Number.isFinite(y)&&coverAt(x,z)!==3);
+          assert.ok(!collider.push({x,z},.391,y+.448));
+          assert.ok(!j||Math.abs(y-last)<.24);
+          last=y;count++;
+        }
+      };
+      for(const d of [-.42,0,.42]){
+        walk(-2.229+d,27.12,-2.229+d,6.743);
+        walk(-9.472+d,20.1,-9.472+d,46.337);
+        walk(-13.549+d,-12.83,-13.549+d,-24.624);
+        walk(-14.176,16.517+d,.651,16.517+d);
+        walk(-14.318,44.072+d,-4.395,44.072+d);
+      }
+      walk(-2.229,11.328,-15.342,11.328);
+      walk(-15.342,15.871,-15.342,-11.412);
+      walk(-32.179,19.921,3.395,19.921);
+      assert.ok(Math.abs(floor(-2.229,6.843)-y-.632)<.001);
+      assert.ok(Math.abs(floor(-9.472,45.821)-y+.784)<.001);
+      assert.equal(floor(-4.471,45.821),undefined);
+      for(const [u,v]of [[0,0],[-7.633,8.107],[-10,-30],[-9.472,52.581],[-8.137,13.743]]){
+        const [x,z]=at(u,v);
+        assert.ok(collider.push({x,z},.39,surfaceAt(x,z)+.43));
+      }
+      const joint=id=>pair.skeleton.bones.find(b=>b.name===id);
+      const left=joint('0hand-1').position;
+      const tip=(i,s)=>{
+        const leaf=joint(i+'leaf'+s);
+        const p=new T.Vector3(1,0,0).multiplyScalar(leaf.scale.x);
+        return p.applyQuaternion(leaf.quaternion).add(leaf.position);
+      };
+      for(let j=0;j<53;j++){
+        view.frame(3201+j*137,near,12);
+        for(const i of [0,1]){
+          for(const s of [-1,1]){
+            const elbow=joint(i+'wrist'+s).position,hand=joint(i+'hand'+s);
+            assert.ok(Math.abs(elbow.distanceTo(joint(i+'arm'+s).position)-.303)<.0001);
+            assert.ok(Math.abs(elbow.distanceTo(hand.position)-.271)<.0001);
+            const pinch=new T.Vector3(-.016*s,-.063,.041).applyQuaternion(hand.quaternion);
+            assert.ok(pinch.add(hand.position).distanceTo(joint(i+'leaf'+s).position)<1e-5);
+          }
+          assert.ok(tip(i,-1).distanceTo(tip(i,1))<1e-5);
+        }
+      }
+      pref.matches=true;
+      view.frame(11402,near,12);
+      const frozen=left.clone();
+      view.frame(12402,near,12);
+      assert.ok(left.equals(frozen));
+      pref.matches=false;
+      view.frame(12802,near,12);
+      assert.ok(left.distanceTo(frozen)>.001);
+      for(const [mode,hour]of [['snow',12],['rain',11],['clear',7.99],['clear',16]]){
+        weather.mode=mode;
+        view.frame(13101,near,hour);
+        assert.ok(!pair.visible&&collider.extra.length===fixed);
+        weather.mode='clear';
+        view.frame(13504,pair.position,12);
+        assert.ok(!pair.visible&&collider.extra.length===fixed);
+        view.frame(13913,near,8);
+        assert.ok(pair.visible&&collider.extra.length===fixed+1);
+      }
+      view.frame(14117,{x:x-95,z:z+186},11);
+      assert.ok(!pair.visible&&collider.extra.length===fixed);
+      view.frame(14533,near,15.99);
+      assert.ok(pair.visible);
+      view.watch(()=>({k:'bare'}));
+      assert.ok(!pair.visible&&collider.extra.length===fixed);
+      view.watch(()=>({k:'autumn'}));view.frame(16001,near,12);
+      view.dispose();view.dispose();
+      assert.equal(floor(-2.229,6.843),undefined);
+      assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+      assert.equal(wall.getReleased(),3);assert.equal(people.getReleased(),2);
+      console.log('[PASS] Unbong kimchi, crops, return stairs, weather and release',tris,bytes,count);
     }finally{
       if(previous===undefined)delete globalThis.__game;else globalThis.__game=previous;
       if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
