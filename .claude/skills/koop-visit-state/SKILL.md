@@ -18,6 +18,8 @@ description: Follow a KO-OP visit through payment, interrupted input, seat relea
 
 새 경계 사례를 찾으면 입력과 응답 순서, 청구 횟수, 남는 표나 조작을 해당 테스트에 고정한다. 이 절차에 바뀐 판단 기준과 재현 명령을 두 언어로 남기고 [안내서](../../../docs/GAME-SKILLS.md#한국어)를 점검한다.
 
+놀이기구에서 외부 시점으로 전환한 다음 순간이동한다. 같은 시민이 계속 걷고 놀이기구가 지정한 거리도 그대로라면 이전 거리로 복귀한다. 새 시민, 새 카메라나 지하철의 시점은 유지한다. `node tests/ride-streaming.mjs`로 롯데월드와 에버랜드에서 늦은 시점 전환 입력까지 확인한다. 구현은 `public/rides/visit.js`에 있다.
+
 ## English
 
 A player stands up while buying a Gyeongbokgung ticket. Check whether the card was accepted. Cancelling before payment leaves zero charges and zero saves. After the 3,000 won debit, the day ticket survives an interrupted hand movement. Compare both outcomes with `node tests/visit-ticket-interrupt.mjs`.
@@ -26,5 +28,7 @@ A player stands up while buying a Gyeongbokgung ticket. Check whether the card w
 2. Hold the wallet response. Press twice, release the response and count charges and tickets. Repeat while walking away or closing the scene. The third argument of `K.pay` in `public/visit/kit.js` handles a decline. In `public/journey/visit/kit.js`, the third argument of `kit.pay` runs on acceptance. Use `node tests/journey-visit-hanbok.mjs` to switch outfits before the wallet responds.
 3. Check who owns the controls during the activity. For Hwanseon Cave, `public/caves/room.js` checks the distance to the entrance before arrival and the room and seat once inside. Replace a seat or camera just before leaving. Run cleanup twice and verify the new controls and view survive.
 4. For a completed reward that can arrive after departure, call `samePlayer(ctx)` at completion and check its result function after the wait. For a new payment, check the visit, distance and opening conditions. Follow [Playtest](../koop-playtest/SKILL.md#english) to compare fun with the saved value.
+
+On a ride, switch to the outside view and teleport. Restore the original distance only for the same walker with the ride's zoom still in effect. Preserve the view for another person, a replacement camera or the metro. Run `node tests/ride-streaming.mjs` at Lotte World and Everland, including one late camera input. See `public/rides/visit.js`.
 
 For a new boundary case, keep the input order, response order, charge count and surviving ticket or controls in the relevant test. Record the new decision and reproducer here in both languages and check the [guide](../../../docs/GAME-SKILLS.md#english).
