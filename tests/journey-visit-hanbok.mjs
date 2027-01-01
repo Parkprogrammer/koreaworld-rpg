@@ -57,6 +57,24 @@ for (const outfit of [uniform, PLAYER, { id: 'miles-0', dress: PLAYER.dress }, {
   assert.equal(w.st.costume, outfit);
   assert.deepEqual([w.payments, w.awards, w.done], [[], [], {}]);
 }
+// The activity list closes before starting the selected activity. An old
+// row must stay closed if the player changes during that gap.
+{
+  const w = walk();
+  w.visit.open();
+  const choose = w.rows.find(([name]) => name.includes('👘'))[2], list = w.rows;
+  const timer = globalThis.setTimeout;
+  let start;
+  try {
+    globalThis.setTimeout = f => { start = f; };
+    choose();
+  } finally { globalThis.setTimeout = timer; }
+  w.npc.life.n.uuid = 'b';
+  start();
+  choose();
+  assert.equal(w.rows, list);
+}
+
 // A stale choice or a change while the wallet is loading cannot dress or charge someone else.
 for (const paid of [false, true]) for (const change of [
   w => { w.npc.life.n = { uuid: 'b' }; },
