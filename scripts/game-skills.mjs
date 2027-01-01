@@ -35,15 +35,26 @@ export function exampleFiles(command) {
   return /^(?:tests|scripts)\/[\w./-]+\.[cm]?js$/.test(path) ? [path] : [];
 }
 
-// A cafe, a cave and a ride can all depend on the same visitor check.
-// Look only in the given source files. Do not follow links outside this
-// checkout, load the modules or assume that a sparse path exists locally.
-function usesVisitor(path) {
-  if (!/^(?:public\/.+\.js|tests\/.+\.mjs)$/.test(path)) return false;
+// Check the supplied sources only. Never load modules or follow a link outside the checkout.
+// Places often reach the same visitor and collision helpers through the place kit (K).
+function sourceHints(path, hints) {
+  if (!/^(?:public\/.+\.js|tests\/.+\.mjs)$/.test(path)) return;
+  const place = path.startsWith('public/places/');
+  if (!place && hints.has('koop-visit-state')) return;
   const file = root + path;
-  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return false;
+  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return;
   const local = realpathSync(file);
-  return local.startsWith(root) && /\b(?:from\s*|import\s*\(\s*)['"](?:(?:\.\.\/)+(?:public\/)?|\/)lib\/visitor\.js['"]/.test(readFileSync(local, 'utf8'));
+  if (!local.startsWith(root)) return;
+  const source = readFileSync(local, 'utf8');
+  if (/\b(?:from\s*|import\s*\(\s*)['"](?:(?:\.\.\/)+(?:public\/)?|\/)lib\/visitor\.js['"]/.test(source))
+    hints.add('koop-visit-state');
+  if (!place) return;
+  if (/\bK\.(?:ask|pay|reward|hold)\s*\(/.test(source)) {
+    hints.add('koop-playtest');
+    hints.add('koop-visit-state');
+  }
+  if (/\bK\.prompt\s*\(/.test(source)) hints.add('koop-playtest');
+  if (/\b(?:K\.(?:un)?solid|solidsOf)\s*\(/.test(source)) hints.add('koop-collision');
 }
 
 export function suggest(files) {
@@ -52,8 +63,10 @@ export function suggest(files) {
     const path = posix.normalize(f.replaceAll('\\', '/'));
     return path.startsWith(home) ? path.slice(home.length) : path;
   }));
-  if ([...paths].some(usesVisitor)) paths.add('public/lib/visitor.js');
+  const hints = new Set();
+  for (const path of paths) sourceHints(path, hints);
   return skills.filter(([name, pattern]) => {
+    if (hints.has(name)) return true;
     const file = fileOf(name);
     const dir = posix.dirname(file) + '/';
     for (const path of paths) if (path.startsWith(dir) || pattern.test(path)) return true;
@@ -68,7 +81,12 @@ export function suggest(files) {
 // clues must point to the same guide before we suggest any of its examples.
 export function findExamples(query) {
   const cache = new Map();
+  // A report typed on a phone can omit spaces. Keep exact hits ahead of this fallback.
   const hits = literalExamples(query, cache, 3);
+  const joined = query.normalize().replace(/\s/g, '');
+  if (!hits.length && /^[가-힣]{4,}$/.test(joined)) {
+    hits.push(...literalExamples(joined, cache, 3, true));
+  }
   const term = query.normalize().trim().toLowerCase();
   if (hits.length || !/\s/.test(term) || /[^\p{L}\p{N}\s.,?!'-]/u.test(term)) return hits;
   const clues = new Set(term.split(/[\s.,?!'-]+/).map(word =>
@@ -97,8 +115,8 @@ export function findExamples(query) {
   return hits;
 }
 
-function literalExamples(query, cache, limit) {
-  const fold = text => text.normalize().toLowerCase();
+function literalExamples(query, cache, limit, compact = false) {
+  const fold = text => compact ? text.normalize().replace(/\s/g, '') : text.normalize().toLowerCase();
   const term = fold(query.trim());
   if (!term) return [];
   const hits = [];
