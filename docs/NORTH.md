@@ -192,6 +192,14 @@ Approach the rise from the west on the carriageway towards Kaesong. The loop exi
 
 From the main gate of **Koryo Songgyungwan (Koryo Museum)**, walk about 55 m south toward the car park. A [tiled visitor map](NORTH_PHOTOS.md#koryo-map) stands east of the path. Find the two courts on the right and the pagodas on the left. Count five storeys on the Puril pagoda at number 6 and seven on Hyonhwa at number 8. The picture enlarges small details for legibility.
 
+### 평양 광장의 탁상전화 / Desk phones by the square in Pyongyang
+
+력사박물관 앞 회랑의 가운데 문에서 강을 등지고 첫 창가를 살펴보자. 나뭇결이 긴 탁자 위로 주황색과 빨간색 전화기가 보인다. 두 대는 구멍에 손가락을 걸어 돌리는 다이얼식이다. 오른쪽 한 대에는 검은 누름단추가 네 줄로 달렸다. 전화 통화 기능은 없다.
+
+Stand outside the central doors of the history museum with your back to the river. Look at the first window bay. Two phones with rotary dials sit next to a red phone with four rows of black buttons on a wood-grain counter. These are scenery only.
+
+[사진과 위치 / Photographs and location](NORTH_PHOTOS.md#square-phones)
+
 ### 평양의 파란 우편함 / Blue post boxes in Pyongyang
 
 **조선우표박물관**을 검색하고 정면에서 오른쪽 출입문으로 가면 왼쪽 기둥에 25번 우편함이 보인다. 옆으로 돌아 수집 시간과 작은 자물쇠를 보자. 청년거리와 새살림거리 교차로 부근(39.01056, 125.76893), 새살림거리 서쪽 골목(39.01042, 125.76293), 신원동(39.03120, 125.73900)에도 파란 우편함이 있다. [사진과 지도에서 확인한 범위](NORTH_PHOTOS.md#post-boxes)를 기록했다. 우편함은 거리 장식이며 편지를 보내는 기능은 없다.

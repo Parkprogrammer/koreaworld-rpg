@@ -465,6 +465,16 @@ OpenStreetMap의 `shop=kiosk` 점이 위치의 근거다. 가까운 산책로나
 
 Locations come from OpenStreetMap `shop=kiosk` nodes. The windows face a nearby path or road. Sites on paths or with large changes in ground height were left out. The photos do not establish which node depicts the photographed kiosk. Dimensions, sign wording, stock and unseen elevations are estimates. These exteriors have no sales or population records.
 
+<a id="square-phones"></a>
+
+### 평양 광장의 전화기 세 대 / Three telephones by the square in Pyongyang
+
+- [2010년 9월 평양 광장에서 찍은 전화기](https://www.flickr.com/photos/roman-harak/5381130652)에서 색과 순서, 두 가지 다이얼과 단추, 수화기 모양과 꼬인 선을 보았다.
+- [매일신문의 2000년 기사](https://www.imaeil.com/page/view/2000033114252275177)는 당시 전화기 방식의 변화를 이해하는 데 참고했다.
+- 사진의 창틀과 상판을 보고 [박물관 앞 회랑](https://www.openstreetmap.org/?mlat=39.019904&mlon=125.754360#map=19/39.019904/125.754360)에서 출입문 옆 창 하나를 골랐다. 정확한 창 위치와 탁자 높이, 다리 구조는 추정했다. 지금도 같은 물건이 놓여 있는지는 알 수 없다.
+
+The 2010 photograph shows the colour order, two dials, the keypad, the handset shapes and the curled leads. The newspaper report gives historical context. The window bay, height and supports of the counter are estimates. The photograph does not establish the current location of these phones.
+
 <a id="pyongyang-roast"></a>
 
 ### 평양의 겨울 군고구마 매점 / Winter snack kiosks in Pyongyang

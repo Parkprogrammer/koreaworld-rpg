@@ -623,6 +623,9 @@ export const kilju={key:'kilju',x:206980.8984375,z:-379000.90625,
     [-1,32,15,38,141.53,10]],
   clear:[[0,0,48,18]]};
 
+// In the gallery to the west of the central doors, clear of the columns.
+export const squareDesk={x:-107970.82594,z:-161255.16313,y:13.05,angle:13.29};
+
 export const tiledLane={x:194359.85,z:-344872.453125,y:26.9,angle:-178.921};
 
 // Chongjin's city beach. Along coastline way 157989423 the 40 m
@@ -2295,6 +2298,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const riverHomes=streetDisplays([eojeok],'north-eojeok.js',834,98);
   const shallows=streetDisplays([washingStones],'north-kimchaek-river.js',325);
   const brook=streetDisplays([kilju],'north-kilju.js',391,71);
+  const phones=streetDisplays([squareDesk],'north-square-telephones.js',112,18);
   const cottages=streetDisplays([tiledLane],'north-kimchaek-lane.js',228);
   const beach=streetDisplays([chongjinBeach],'north-beach.js',503);
   const track=streetDisplays([chongjinLake],'north-chongjin-track.js',475);
@@ -2734,6 +2738,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(waterline)work.push(waterline);
     const running=brook.refresh(x,z,collider);
     if(running)work.push(running);
+    const desk=phones.refresh(x,z,collider);
+    if(desk)work.push(desk);
     const homes=cottages.refresh(x,z,collider);
     if(homes)work.push(homes);
     const coast=beach.refresh(x,z,collider);
@@ -3054,6 +3060,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       riverHomes.release();
       shallows.release();
       brook.release();
+      phones.release();
       cottages.release();
       beach.release();
       track.release();
