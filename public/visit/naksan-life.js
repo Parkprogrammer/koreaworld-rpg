@@ -82,7 +82,22 @@ export function life(K, { seats, desks }) {
       for (const id in seats) for (const q of seats[id]) if (!(taken.has(q.key) && open())) offer('seat-' + q.key, q, 1.15, '🪑', L(cup ? '앉아서 커피 마시기' : '자리에 앉기'), () => sit(q));
       for (const v of VIEWS) offer('view-' + v.id, v, 1.8, '🌆', L(v.label), () => look(v));
     },
-    destination() { const s = seen(), p = P(), left = PICTURES.filter(q => !s.includes(q.id)).sort((a, b) => hypot(a.x - p.x, a.z - p.z) - hypot(b.x - p.x, b.z - p.z))[0]; if (!left) return { ...VIEWS[0], r: 1.8, label: L(VIEWS[0].label) }; const q = front(left, STAND); return { x: q.x, z: q.z, r: 2.2, label: L('벽화 앞에서 사진 찍기') }; },
+    destination() {
+      if (dead || busy || sat) return null;
+      const p = P(), trip = G().st.activityTrip;
+      // The park and Ihwa share a scene, but the phone sends visitors
+      // to different walks. Keep a nearby action and pin the next view.
+      if (trip?.id === 'naksan' && trip.name === '낙산공원') {
+        const viewed = K.kept.views;
+        const view = VIEWS.find(v => !viewed?.includes(v.id)) || VIEWS.reduce((a, b) =>
+          hypot(a.x - p.x, a.z - p.z) < hypot(b.x - p.x, b.z - p.z) ? a : b);
+        return { x: view.x, z: view.z, r: 1.8, suggestion: true, label: L(view.label) };
+      }
+      const s = seen(), left = PICTURES.filter(q => !s.includes(q.id)).sort((a, b) => hypot(a.x - p.x, a.z - p.z) - hypot(b.x - p.x, b.z - p.z))[0];
+      if (!left) return { ...VIEWS[0], r: 1.8, label: L(VIEWS[0].label) };
+      const q = front(left, STAND);
+      return { x: q.x, z: q.z, r: 2.2, label: L('벽화 앞에서 사진 찍기') };
+    },
     step(dt) { if (dead) return; men.step(dt, open()); if (sat) drink(dt); if ((slow -= dt) < 0) { slow = 1; if (cup && !sat && !busy && !K.onFoot()) { cup = 0; G().hands?.carry(null); } } },
     dispose() { dead = true; sat?.end(); men.clear(); if (cup) G()?.hands?.carry(null); document.getElementById('nk-css')?.remove(); },
   };
