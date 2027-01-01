@@ -52,6 +52,48 @@ export async function inspect(id, create, venue, build, counts, seats, dimension
   assert.equal(name, gate);
   assert.equal(type, 'p');
   assert.ok(Math.hypot(px - (lon - 126.978) * 88237.38, pz - (37.5665 - lat) * 110950) < 1);
+  // Keep the published front gate and its viewing direction. A second
+  // action can take the visitor to the door, but never into a hall.
+  if (id === 'dcc' || id === 'dcc-2') {
+    const { g } = K;
+    Object.assign(g.st, { mode: 'walk', pos: p });
+    g.ensureSearch = async () => ({ visit(row) { p.set(row[3], 0, row[4]); return true; } });
+    g.places = { live: new Map() };
+    let jumps = 0;
+    const door = venue.doors.find(d => Math.abs(yaw - d.yaw) < .001 &&
+      Math.abs((px - x - d.x) * d.nz - (pz - z - d.z) * d.nx) < d.half);
+    assert.ok(door);
+    g.teleport = (tx, tz, _, opts) => {
+      jumps++;
+      g.st.tpFrom = [];
+      opts.onMove();
+      p.set(tx, door.y, tz);
+      return true;
+    };
+    assert.ok(await goThing(g, what, pin));
+    assert.equal(g.st.activityTrip.id, id);
+    const other = { placeId: 'other', kind: 'visit', d: 0, r: 1 };
+    assert.equal(g.st.activityTrip.select([other]).icon, '⌛');
+    g.places.live.set(id, { part: visit });
+    for (let pass = 1; pass <= 2; pass++) {
+      if (pass === 2) assert.ok(await goThing(g, what, pin));
+      const trip = g.st.activityTrip;
+      const step = trip.select([other]);
+      assert.ok(step?.label.includes('정문') && trip.waypoint);
+      assert.ok(Math.hypot(p.x - step.x, p.z - step.z) > 3);
+      await Promise.all([step.run(), step.run()]);
+      assert.equal(jumps, pass);
+      const at = [];
+      visit.near(p.x, p.z, at);
+      assert.equal(at.length, 1, 'the correct door is now in reach');
+      const action = { ...at[0], kind: 'place', d: 1, placeId: id };
+      assert.equal(g.st.activityTrip.select([other, action]), action);
+      assert.equal(action.label, venue.label);
+      assert.equal(g.st.activityTrip.waypoint, null);
+      await step.run();
+      assert.equal(jumps, pass, 'a stale shortcut cannot teleport again');
+    }
+  }
   let landing = false;
   for (const d of venue.doors) {
     p.set(x + d.x + d.nx, d.y, z + d.z + d.nz);

@@ -137,7 +137,7 @@ export function arrive(g, id, name, at, shop, board = false) {
       if (direct && trip.close()) { until = 0; return direct; }
       const dest = () => shop ? shop.entry() : id === 'swim' ? g.swim?.on ? null : { x: -3920, z: 4124, r: 2, label: tr('물가에서 수영 시작') }
         : sight ? g.scene?.userData?.sights?.destination?.(id)
-        : g.visit?.get(id)?.destination?.();
+        : g.visit?.get(id)?.destination?.() ?? g.places?.live?.get(id)?.part?.destination?.(start);
       const target = dest();
       const d = valid(target) ? distance(st.pos, target) : Infinity;
       // Keep the route for a player walking to the sign. Do not replace
@@ -163,7 +163,7 @@ export function arrive(g, id, name, at, shop, board = false) {
       // A press moves to the actual entrance. Payment and play still
       // require the live action at the new location.
       const shown = { x: target.x, z: target.z, label: target.label };
-      const label = packed ? tr('반납하러 가기') : tr('{action} 위치로 이동').replace('{action}', shown.label);
+      const label = packed ? tr('반납하러 가기') : target.via ? tr(target.via) : tr('{action} 위치로 이동').replace('{action}', shown.label);
       return { kind: 'visit', icon: '📍', label, x: target.x, z: target.z, d: 0, r: 1, low: -3,
         async run() {
           if (!canJump()) return;

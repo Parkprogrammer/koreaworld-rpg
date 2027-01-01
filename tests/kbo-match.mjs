@@ -10,6 +10,7 @@ import { picture, troupe, indexCast } from '../public/grounds/kbo/scene.js';
 import { saveGame, resumeGame } from '../public/grounds/kbo/book.js';
 import { Match } from '../public/grounds/kbo/session.js';
 import { encode, decode } from '../public/grounds/kbo/wire.js';
+import { checkArrival } from './lib/kbo-arrival.mjs';
 
 // A normal seam and the boundary between two bones can share a position.
 const mesh=new T.BufferGeometry();
@@ -32,7 +33,8 @@ mesh.dispose();
 const parks = new Map(), dir = new URL('../src/landmarks/parks/',import.meta.url);
 for(const name of readdirSync(dir).filter(s=>s.endsWith('.js'))){
   const {default:site}=await import(new URL(name,dir));
-  const layout=matchLayout(site,planPark(site));
+  const plan=planPark(site),layout=matchLayout(site,plan);
+  await checkArrival(T,site,plan,layout);
   parks.set(site.id,{...layout,id:site.id,turn:0,seats:[]});
 }
 const doc=globalThis.document;

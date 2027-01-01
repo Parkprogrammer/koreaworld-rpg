@@ -74,7 +74,7 @@ function camera(g,park,hall,close){
   };
 }
 
-function game(g,T,parent,park,hall){
+function game(g,T,parent,park,hall,appTrip){
   const clock=serviceClock();
   let time=Date.now(), rate=1, eye=null, can=false, dead=false, net=false;
   const match=new Match(park,time,Math.floor((time+32400000)/86400000));
@@ -84,6 +84,9 @@ function game(g,T,parent,park,hall){
   const low=g.mobile?.lowSpecActive||g.env?.quality==='low';
   let actors,job,kit='',last=performance.now();
   const night=g.scene.getObjectByName('streetlight-pools')?.material?.uniforms?.uGlow;
+  // An app arrival already has the shared hand button. Keep the full game
+  // and the normal walk-up button available without showing both prompts.
+  const show=()=>ui.show(can&&(!!eye||!g.interact||!appTrip?.()));
   function close(){
     if(eye&&!net){
       savedRole=match.role;
@@ -91,7 +94,7 @@ function game(g,T,parent,park,hall){
       paused=true;
     }
     eye?.stop();eye=null;
-    match.choose(0);rate=1;ui.toggle(false);
+    match.choose(0);rate=1;ui.toggle(false);show();
   }
   function open(){
     if(dead||eye||!can||(!hall&&(g.st.seat||g.st.airView)))return;
@@ -99,7 +102,7 @@ function game(g,T,parent,park,hall){
     if(!net&&paused)match.choose(savedRole);
     paused=false;
     eye=camera(g,park,hall,close);
-    ui.toggle(true);
+    ui.toggle(true);show();
   }
   const ui=panel(match,{
     open,close,
@@ -138,7 +141,7 @@ function game(g,T,parent,park,hall){
       if(dead)return;
       if(eye&&(!eye.valid()||!visible))close();
       can=visible&&!!(onFoot||eye);
-      ui.show(can);
+      show();
       const link=can?g.st.diamondRoom:null;
       const now=performance.now(),elapsed=clamp(now-last,0,250);
       last=now;
@@ -188,17 +191,35 @@ function game(g,T,parent,park,hall){
 export function outside(K,id,prior){
   let entry,visit,session,closed=false;
   const g=K.G();
+  function appTrip(){
+    const trip=g.st.activityTrip;
+    return trip&&trip.id===K.place.id&&trip.close()?trip:null;
+  }
+  function canWatch(distance){
+    const {pos,bike,stay}=g.st;
+    return K.onFoot()&&!bike&&!stay&&entry?.nearLoaded&&entry.nearGroup.visible&&
+      (distance??hypot(entry.x-pos.x,entry.z-pos.z))<157&&Math.abs(pos.y-entry.y)<48&&
+      Number.isFinite(entry.parkVisit?.floor(pos.x-entry.x,pos.z-entry.z));
+  }
   function stop(){
     session?.dispose();session=null;visit=null;
   }
   return {
+    get on(){return !!session;},
     get match(){return session?.match;},
     get watching(){return session?.watching;},
     near(x,z,out){
-      if(!session)return prior?.near(x,z,out);
-      if(!K.onFoot()||!entry?.nearGroup.visible||!document.pointerLockElement)return;
-      if(!Number.isFinite(visit.floor(x-entry.x,z-entry.z)))return;
-      out.push({kind:'visit',x,z,d:2.7,r:3,low:-1,icon:'⚾',label:K.L('야구 경기 보기'),run:session.open});
+      const trip=appTrip();
+      if(!session){
+        // Keep the loading prompt ahead of stadium news until the visit
+        // is ready, the player walks away or the normal wait expires.
+        if(!trip?.preparing())prior?.near(x,z,out);
+        return;
+      }
+      if(!(trip||document.pointerLockElement)||!canWatch())return;
+      const open=session.open;
+      out.push({kind:'visit',x,z,d:2.7,r:3,low:-1,icon:'⚾',label:K.L('야구 경기 보기'),
+        quick:!!trip,run:trip?()=>{if(appTrip()===trip&&canWatch())open();}:open});
     },
     step(dt){
       if(closed)return;
@@ -208,17 +229,15 @@ export function outside(K,id,prior){
       if(!entry?.parkVisit){prior?.step(dt);return;}
       const distance=hypot(entry.x-pos.x,entry.z-pos.z);
       const shown=entry.nearLoaded&&entry.nearGroup.visible&&distance<185;
-      const foot=K.onFoot()&&!g.st.bike&&!g.st.stay;
-      const inside=shown&&distance<157&&Math.abs(pos.y-entry.y)<48&&
-        Number.isFinite(entry.parkVisit.floor(pos.x-entry.x,pos.z-entry.z));
+      const inside=canWatch(distance);
       if(!session){
         prior?.step(dt);
-        if(!(inside&&foot) && !(shown&&prior?.plan?.does==='league'))return;
+        if(!inside && !(shown&&prior?.plan?.does==='league'))return;
         prior?.dispose();prior=null;
         visit=entry.parkVisit;
-        session=game(g,K.THREE,K.scene,field(entry),null);
+        session=game(g,K.THREE,K.scene,field(entry),null,appTrip);
       }
-      session.step(dt,shown,inside&&foot,distance);
+      session.step(dt,shown,inside,distance);
     },
     dispose(){closed=true;stop();prior?.dispose();},
   };

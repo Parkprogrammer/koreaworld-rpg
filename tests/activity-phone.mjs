@@ -260,6 +260,28 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
     // The beginner walkthrough should never ask someone on a surfboard
     // to walk. Travel and the follow camera must not complete its steps.
     await page.waitForFunction(() => !document.body.classList.contains('ui-modal') && __game.st.activityTrip.close());
+    // The menu registers its capture listener first. Escape must still go
+    // to the active game, including the scorecard inside the game.
+    if (!touch) {
+      await page.evaluate(async () => {
+        const [{ panel }, { Match }] = await Promise.all([
+          import('/grounds/kbo/panel.js'), import('/grounds/kbo/session.js')
+        ]);
+        const game = panel(new Match({ id: 'jamsil-baseball' }, 0, 1), {
+          close() { game.toggle(false); game.dispose(); }
+        });
+        game.show(true);
+        game.toggle(true);
+      });
+      const screen = page.locator('#kbo-view .kb-screen'), book = screen.locator('.kb-dialog');
+      await page.keyboard.press('b');
+      assert.ok(await book.isVisible());
+      await page.keyboard.press('Escape');
+      assert.ok(await screen.isVisible() && !await book.isVisible());
+      await page.keyboard.press('Escape');
+      assert.equal(await screen.count(), 0);
+      assert.equal(await page.evaluate(() => __game.ui.isOpen), false);
+    }
     await page.evaluate(() => __game.ui.startGuide());
     const coach = page.locator('#ui-coach.open');
     await coach.waitFor({ state: 'attached' });
