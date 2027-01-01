@@ -29,6 +29,8 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 
 난간을 뚫고 지나가면 손으로 짚어 오르는 동작과 일반 점프를 따로 본다. `node tests/walking-bike-rail.mjs`에서 폭 8cm인 비스듬한 경계로 달려가며 점프한다. 일반 점프의 초기 속도 7m/s와 중력 20m/s²에서 발의 최고점은 1.225m다. 1.12m는 넘고 1.35m는 막혀야 한다. 떨어지는 중에는 땅에서 쓰는 26cm 턱 허용치를 더하지 않는다. 이동과 함께 검사해야 한 프레임에 반대편으로 넘어가는 오류를 잡을 수 있다.
 
+자동차 지붕이나 보닛을 뚫고 떨어지면 `node tests/carjack-parked.mjs`로 주차된 차에 착지한다. `src/walking.js`에서 중력 적용 전 발 높이와 땅에 닿기 직전의 속도를 `public/carjack/carjack.js`까지 따라간다. 한 프레임 안에 지붕과 도로를 모두 지나는 경우에도 지붕에서 한 번만 착지해야 한다. `node tests/car-climb.mjs`로 옆에서 부딪힐 때 차 위로 끌려가지 않는지, 차가 180도 경계를 지날 때 발과 시점이 함께 도는지 확인한다.
+
 서강대교 진입로 경사는 차가 달리는 면에서 잰다. `node tests/yeouido-slopes.mjs`가 쓰는 `public/structs/seogang-walk.js`에서 다리 위 차도와 아래 지하차도를 구분한다. 다리 아래 지면을 따라가면 겹쳐 보이는 두 도로 사이의 높이 차까지 오르막에 잡힌다. 양 끝의 접속부와 옆길도 살핀 뒤 `node tests/seogang-deck.mjs`로 버스가 지나는 높이와 보행로 연결을 확인한다.
 
 지형 병합 충돌을 풀 때는 먼저 작업을 커밋한 브랜치에서 `node scripts/merge-main.mjs`를 쓴다. 이미 병합 중이면 남은 파일을 `git diff --name-only --diff-filter=U`로 확인한다. 색인은 공통 조상을 고정하고 `scripts/lib/json-merge.mjs`의 `mergeJsonText`에 두 버전을 순서만 바꿔 넣는다. 양쪽 모두 충돌이 없고 결과가 같은지, 바뀐 구역과 합계가 다 남았는지 본다. `public/chunks/bake.json`에서 높이만 바꾼 작업은 원래 행이 한 번만 나올 때만 옮긴다. 바꾼 높이를 되돌리면 메인의 나머지 행과 순서까지 같아야 한다. 구역 파일은 끝의 이름을 뺀 행과 대조한다. `node tests/baked-ground.mjs`로 뜨거나 묻힌 소품을 찾는다.
@@ -72,6 +74,8 @@ On the Gyeongam rails, walk up to a bench and jump onto the seat. In `public/vis
 If a swing blocks the path below it, check the underside `low` on `stage.wall` in `public/visit/west/kit/stage.js`. Run `node tests/visit-west-gwanghallu.mjs` for clearance, a landing from above and a fall beside the beam. If a wall survives a scene change, use `node tests/visit-west-actions.mjs` to check that `solids` in `public/visit/market-table.js` removes its boxes once from the original collider.
 
 If someone passes through a railing, separate the handhold from an ordinary jump. In `node tests/walking-bike-rail.mjs`, sprint at an angled barrier 8 cm thick. A launch at 7 m/s with 20 m/s² gravity peaks at 1.225 m. Clear 1.12 m and stop at 1.35 m. Descending feet have no 26 cm ground step allowance. Check horizontal travel too, since the runner may cross the whole barrier in one frame.
+
+For a fall through a car roof or bonnet, land on a parked sedan in `node tests/carjack-parked.mjs`. Trace the initial foot height and the speed just before ground contact from `src/walking.js` into `public/carjack/carjack.js`. A frame that would pass through both the roof and the street must land once on the roof. Use `node tests/car-climb.mjs` to check that a side impact keeps the player out and that feet and camera follow a turn across 180 degrees.
 
 Measure the Seogang Bridge approach grade on the driving surface. Follow `node tests/yeouido-slopes.mjs` into `public/structs/seogang-walk.js` and separate the raised road from the underpass. Sampling the ground below the deck can count the gap between the two roads as a climb. Inspect both ends and the side roads. Use `node tests/seogang-deck.mjs` for bus clearance and footpath connections.
 
