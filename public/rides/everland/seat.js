@@ -28,7 +28,7 @@ export function createSeat({ THREE, g, say, park, gateOf, ticket, riders, now, s
      park.seats[kind].forEach((_, k) => { if (riders.taken(kind, k)) return; const { p } = seat(kind, k), d = park.isWay(kind) ? k : hypot(p.x - st.pos.x, p.z - st.pos.z); if (d < best) { best = d; i = k; } });
     const at = gateOf[kind], r = ride = { kind, i, ends, inside: true, went: false, current, from: [st.pos.x, st.pos.y, st.pos.z], back: atan2(st.pos.x - at.x, st.pos.z - at.z), yaw: null, dist: st.camDist, q: new THREE.Quaternion(), p: new THREE.Vector3() };
     r.view = { model: null, inside: true, act: () => true, step() {}, next() { if (ride !== r || !atSeat(st, r)) return; r.inside = r.view.inside = !r.inside; st.camDist = r.inside ? r.dist : max(r.dist, 9); }, dispose: () => { if (ride === r) leave(); }, apply(cam, tgt) {
-      if (ride !== r || !r.inside) return; const a = st.camYaw - r.yaw, cp = cos(st.camPitch);
+      if (ride !== r || !r.inside || !atSeat(st, r)) return; const a = st.camYaw - r.yaw, cp = cos(st.camPitch);
       eye.set(0, EYE, .12).applyQuaternion(r.q).add(r.p); look.set(-sin(a) * cp, -sin(st.camPitch), -cos(a) * cp).applyQuaternion(r.q); cam.position.copy(eye); tgt.copy(eye).addScaledVector(look, 10); cam.up.set(0, 1, 0).applyQuaternion(r.q);
     } };
     st.camPitch = .1;

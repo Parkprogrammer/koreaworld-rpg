@@ -158,7 +158,7 @@ export async function createIsland({ THREE, scene, assetUrl, signal, data }) {
     let i = 0, best = 1e9; for (let k = 0; k < c; k++) { if (crew?.shown && crew.taken(kind, k, clock())) continue; seatAt(kind, k); const d = hypot(V.x - st.pos.x, V.z - st.pos.z); if (d < best) { best = d; i = k; } }
     const r = ride = { kind, i, ends, inside: true, went: false, current, from: [st.pos.x, st.pos.y, st.pos.z], back: atan2(st.pos.x - X - ax, st.pos.z - Z - az), yaw: null, dist: st.camDist };
     r.view = { model: null, inside: true, act: () => true, step() {}, next() { if (ride !== r || !atSeat(st, r)) return; r.inside = !r.inside; r.view.inside = r.inside || !!r.close; st.camDist = r.inside ? r.dist : max(r.dist, 7); }, dispose: () => { if (ride === r) leave(); }, apply(cam, tgt) {
-      if (ride !== r || !r.view.inside) return; const a = st.camYaw - r.yaw, cp = cos(st.camPitch);
+      if (ride !== r || !r.view.inside || !atSeat(st, r)) return; const a = st.camYaw - r.yaw, cp = cos(st.camPitch);
       eye.set(0, EYE, .12).applyQuaternion(r.q).add(r.p); look.set(-sin(a) * cp, -sin(st.camPitch), -cos(a) * cp).applyQuaternion(r.q);
       cam.position.copy(eye); tgt.copy(eye).addScaledVector(look, 10); cam.up.set(0, 1, 0).applyQuaternion(r.q);
     } };

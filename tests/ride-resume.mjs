@@ -136,7 +136,16 @@ try {
     assert.ok(st.camDist > 5, p.name + ' rider can look outside');
     st.airView.next();
     assert.equal(st.camDist, 5);
+    const camera = new THREE.PerspectiveCamera(), target = new THREE.Vector3();
+    st.airView.apply(camera, target);
+    assert.ok(camera.position.distanceTo(at) < 2, p.name + ' active seat frames the rider');
     visitor.life.n.uuid = 'three'; st.camDist = 4;
+    // Teleport syncs the camera before the next seat tick. A stale ride
+    // must not replace the new owner's view on that frame.
+    camera.position.set(30, 6, 10); target.set(29, 5, 7);
+    st.airView.apply(camera, target);
+    assert.deepEqual(camera.position.toArray(), [30, 6, 10], p.name);
+    assert.deepEqual(target.toArray(), [29, 5, 7], p.name);
     // A C press can arrive after switching bodies but before the next seat tick.
     st.airView.next();
     assert.equal(st.camDist, 4, p.name + ' lost seat cannot control the new camera');
