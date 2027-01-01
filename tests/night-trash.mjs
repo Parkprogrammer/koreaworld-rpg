@@ -95,6 +95,27 @@ console.log('[PASS] night rubbish hours and piles', { piles: n, byTrade: out });
   // A rebuild (the player has gone on to the next 60 m square) deals them out as well.
   p.z = 95; tick();
   assert.ok(!check('after a rebuild').some(q => first.includes(q)), 'new records after a rebuild, as before');
+  // A resident's own bag at the kerb (interact/player-trash.js) is a mesh of its owner: the crew's list has it, neither bag mesh
+  // does, and dealing the bags out again or a rebuild leaves it alone.
+  {
+    const own = { id: 'player', player: true, x: 6, y: .11, z: p.z + 2, s: 1, sy: 1, color: new THREE.Color(.87, .85, .8) }, seen = [];
+    curb.personal = { restore() { curb.available.set(own.id, own); }, take(b) { seen.push('take'); return b === own; }, release(b, loaded) { seen.push(loaded ? 'loaded' : 'back'); }, dispose() { seen.push('dispose'); } };
+    curb.personal.restore();
+    const shopBags = () => [...curb.available.values()].filter(b => !b.player).length, drawn = () => (near.parent ? near.count : 0) + (far.parent ? far.count : 0);
+    const records = new Set(curb.available.values());
+    p.z += STEP + 1; tick();
+    assert.ok([...curb.available.values()].every(b => records.has(b)), 'dealt out again, not rebuilt');
+    assert.ok(curb.available.get('player') === own && own.mesh === undefined && shopBags() > 20 && drawn() === shopBags(), 'the bags are dealt out without the resident\'s bag');
+    near.getMatrixAt(0, M); const kept = M.elements.join();
+    assert.ok(curb.take(own) && seen.join() === 'take', 'the crew lifts it through its owner');
+    near.getMatrixAt(0, M);
+    assert.equal(M.elements.join(), kept, 'and no shop bag is hidden for it');
+    curb.release(own, true);
+    p.z += 70; tick();
+    assert.ok(![...curb.available.values()].some(b => !b.player && records.has(b)), 'a rebuild');
+    assert.ok(curb.available.get('player') === own && shopBags() > 20 && drawn() === shopBags(), 'a rebuild keeps it in the list and out of the meshes');
+    assert.equal(seen.join(), 'take,loaded');
+  }
   // By day everything leaves the scene, and disposing frees both meshes.
   g.hour = 12; tick();
   assert.equal(scene.children.length, 0, 'nothing is out by day');
