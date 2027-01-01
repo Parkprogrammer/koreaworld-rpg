@@ -1199,8 +1199,10 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const L = fishing.saved.log, sea = fishing.caught('sea'), fresh = fishing.caught('fresh'), all = sea.length + fresh.length;
     const row = (kind, got) => `${kind === 'sea' ? '🌊' : '🏞️'} <span>${WATER_NAME[kind]}</span> ${got.length}/${FISH.filter(f => f[1] === kind).length}`
       + (got.length ? ': ' + got.map(n => `<span>${n}</span> <small>${L[n].best}cm</small>`).join(SEP) : '');
+    // The regional species extend the collection without taking back an earned trophy.
+    const complete = FISH.every(([name,,,,,area]) => area || L[name]);
     return {
-      got: all >= FISH.length, title: `${all >= FISH.length ? '🏆' : '🎣'} 물고기 도감 (${all}/${FISH.length})`,
+      got: complete, title: `${complete ? '🏆' : '🎣'} 물고기 도감 (${all}/${FISH.length})`,
       desc: row('sea', sea) + '<br>' + row('fresh', fresh) + '<br>'
         + `<small><span>지방 도시 물가에서 ${FISH_KEY.label} 로 찌를 던지고 찌가 움직이면 챔질</span> <span>(철마다 잡히는 고기가 달라요)</span></small>`,
     };
