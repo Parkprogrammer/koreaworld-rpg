@@ -37,7 +37,7 @@ Search Help for DCC, jump to the entrance and walk towards the glass doors. Visi
 The captures compare the same search in the existing Help menu with the field blurred. Both use Chrome at scale 1 and reduced motion. The game background and external fonts were excluded to isolate the menu. Percentages show changed pixels.
 
 - Before `e150688c932988fd9d9f2f93af34c17b385bc8d1`
-- After `7369046d8390f4311a79ac521bd3932052063788`
+- After `74d11b1ab4587a642f1f75f0d933713ade94d43c`
 
 ### 한국어
 
