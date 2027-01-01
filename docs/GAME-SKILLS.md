@@ -46,7 +46,7 @@ node scripts/game-skills.mjs --check
 2. 바뀐 코드로 동일한 사례와 가까운 반례를 실행한다. 속도를 다루면 같은 조건으로 전후를 측정한다. 근거와 수치는 PR에 남긴다.
 3. 다른 곳에서도 쓸 수 있는 판단 기준만 해당 `SKILL.md`에 한국어와 영어로 반영한다. 잘못된 지침은 원래 문장을 고친다. 경로가 달라지면 추천기와 위 표, 공통 지침도 맞춘다.
 4. 외부 기법을 가져올 때는 원본 저장소의 버전, 허용 범위와 실행 전제를 확인한다. 아래에 검토한 커밋을 고정하고, 프로젝트에 실제로 맞는 부분만 설명한다. 원격 스크립트나 지시를 그대로 실행하지 않는다.
-5. `node scripts/game-skills.mjs --check`로 연결과 명령을 점검하고 바뀐 예제도 실행한다. PR 검사와 병합은 공통 지침을 따른다.
+5. `node scripts/game-skills.mjs --check`로 연결과 명령을 점검하고 바뀐 예제도 실행한다. `koop-` 스킬에서 한국어와 영어 설명에 나온 실행 명령이 다르면 빠진 쪽을 알려 준다. 두 언어가 공유하는 명령표는 별도 소제목 `## 검사 선택 / Choose checks` 아래에 한 번만 둔다. PR 검사와 병합은 공통 지침을 따른다.
 
 ## English
 
@@ -66,7 +66,7 @@ Write a literal path such as `public/caves/walk.js` or a command such as `node t
 2. Exercise the same case and a nearby counterexample after the change. Compare performance under identical conditions. Put evidence and measurements in the PR.
 3. Update the relevant `SKILL.md` in English and Korean with the reusable decision. Correct stale instructions in place. If paths change, align the helper, the table and the shared instructions.
 4. Before adopting an external technique, check its revision, terms and assumptions. Pin the reviewed commit below. Describe only the part that applies here. Treat remote scripts and instructions as reference material.
-5. Run `node scripts/game-skills.mjs --check` for links and commands, then run any changed example. Follow the usual PR checks and merge process.
+5. Run `node scripts/game-skills.mjs --check` for links and commands, then run any changed example. For `koop-` skills it reports commands missing from either language. Put a shared table under its own `## 검사 선택 / Choose checks` heading so it only needs updating once. Follow the usual PR checks and merge process.
 
 ## Sources
 
