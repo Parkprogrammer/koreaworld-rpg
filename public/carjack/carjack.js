@@ -100,7 +100,7 @@ export function createCarjack(g) {
   // 사양에 길이,폭,높이가 빠진 차(기본 차, 로딩 전 대체 객체)도 승용차 크기로 채운다. 빠지면 위치가 NaN이 되어 화면이 검게 된다.
   const curSpec = () => { const s0 = fl()?.currentSpec; return s0 ? { ...s0, length: +s0.length || 4.6, width: +s0.width || 1.85, height: +s0.height || 1.5, kind: s0.kind || 'car' } : null; };
   const specOf = id => fl()?.specs?.[id];
-  const agDims = ag => { const s = specOf(ag.model); return [(+ag.len || 4.6) * 0.5, (+ag.wid || 1.85) * 0.5, ag.isBus ? 3.1 : +s?.height || 1.5]; };
+  const agDims = ag => { const s = specOf(ag.model); return [(+ag.len || 4.6) * 0.5, (+ag.wid || 1.85) * 0.5, ag.im?.winter ? 3.18 : ag.isBus ? 3.1 : +s?.height || 1.5]; };
   const agents = () => tr()?.agents || [];
 
   // ---- 1. 차는 통과할 수 없음 + 지붕 위에 서서 타고 가기 + 빠른 차에 치이면 날아감 ----
@@ -489,14 +489,14 @@ export function createCarjack(g) {
         }
         // 플레이어도 비켜 간다
         const qx = P.x - a.x, qz = P.z - a.z, ah = qx * fx + qz * fz, lt = qx * -fz + qz * fx;
-        if (st.mode === 'walk' && ah > 0 && ah < 1.8 && abs(lt) < 0.8 && ah < best) { best = ah; side = lt >= 0 ? -1 : 1; }
+        if (st.mode === 'walk' && !a.givingWay && ah > 0 && ah < 1.8 && abs(lt) < 0.8 && ah < best) { best = ah; side = lt >= 0 ? -1 : 1; }
         // 고른 쪽을 잠시 기억해 좌우로 흔들리지 않게 한다
         if (side) { if (a._sdT > 0) side = a._sd; else { a._sd = side; } a._sdT = 1.2; }
         else a._sdT = (a._sdT || 0) - dt;
         if (side && !(a._esc > 0)) { const k = min(1.3, (1.6 - best) * 2.6 + 0.6) * dt; a.x += -fz * side * k; a.z += fx * side * k; }
         // 막힘 탈출: 1초 동안 0.35m도 못 나가면 1.5초 동안 옆으로 크게 돌아간다. 필드 이름은 npc.js의 것(_st, _sx, _sz)과 겹치면 안 된다: 겹치면 잘 걷던 시민이 막힌 줄 알고 돌아선다
         // Only with a thing in the way (_sdT). Behind other people they wait: escaping there slid them sideways and back.
-        if ((a._avT = (a._avT || 0) + dt) > 1) { if (!a._esc && a._sdT > 0 && hypot(a.x - (a._avX ?? a.x + 9), a.z - (a._avZ ?? 0)) < 0.35) { a._esc = 1.5; a._ed = a._sd || (random() < 0.5 ? 1 : -1); a._ex = -fz; a._ez = fx; } a._avT = 0; a._avX = a.x; a._avZ = a.z; }
+        if ((a._avT = (a._avT || 0) + dt) > 1) { if (!a._esc && !a.givingWay && a._sdT > 0 && hypot(a.x - (a._avX ?? a.x + 9), a.z - (a._avZ ?? 0)) < 0.35) { a._esc = 1.5; a._ed = a._sd || (random() < 0.5 ? 1 : -1); a._ex = -fz; a._ez = fx; } a._avT = 0; a._avX = a.x; a._avZ = a.z; }
         if (a._esc > 0) { a._esc -= dt; const k = 1.3 * dt; a.x += a._ex * a._ed * k - fx * 0.4 * k; a.z += a._ez * a._ed * k - fz * 0.4 * k; if (a._esc <= 0) a._esc = 0; }
       }
       pushProps(a, 0.3, a.y ?? P.y, 1); a._pk = _pkHit; G().loose?.block?.(a);
@@ -506,6 +506,41 @@ export function createCarjack(g) {
       a._cx = a.x; a._cz = a.z;
     }
   }
+
+  // The crowd reads the same direction and speed for the whole step.
+  const walker = {};
+  avoid.walking = () => {
+    if (st.mode !== 'walk' || st.seat || st.inCar || st.bike || !st.onGround) return null;
+    const speed = hypot(velVec.x, velVec.z);
+    if (speed < .4 || speed > 2.2) return null;
+    walker.ux = velVec.x / speed; walker.uz = velVec.z / speed;
+    walker.speed = speed; walker.y = P.y;
+    return walker;
+  };
+
+  // At walking speed a person about to cross our path can shorten a
+  // step and pass behind us. A sidestep around our *current* position
+  // would instead keep them in front of us as we move. Return Infinity
+  // to use ordinary avoidance. Distances in metres, speeds in m/s.
+  // The approach angle, walking speeds and lookahead are estimates.
+  avoid.passBehind = (x, y, z, fx, fz, pace, clearance, yielding, player = avoid.walking()) => {
+    if (!player || abs(y - player.y) > 1.5) return Infinity;
+    const { ux, uz, speed } = player;
+    const across = fx * uz - fz * ux;
+    if (abs(across) < .5) return Infinity; // nearly parallel or head-on
+    const dx = x - P.x, dz = z - P.z;
+    const side = dx * uz - dz * ux, distance = -side / across;
+    if (distance <= 0 || distance > 2.2) return Infinity;
+    // A walker already committed to the crossing must carry on or
+    // dodge. Use the crowd's 3 m/s² braking limit to check room to stop.
+    if (!yielding && abs(side) < clearance + abs(across) * pace * pace / 6) return Infinity;
+    // Distances along the two paths to their intersection. If the
+    // player is already clear or the walker will clear first, go on.
+    const ahead = (dx + distance * fx) * ux + (dz + distance * fz) * uz;
+    if (ahead < -clearance || ahead > speed * 1.5 || pace * ahead > speed * distance + clearance * (speed + pace)) return Infinity;
+    // Allow up to half a second to ease off before the player's lane.
+    return max(0, abs(side) - clearance) / (abs(across) * .5);
+  };
 
   // Test proposed positions without pushing anyone or changing contact state.
   const stance = { x: 0, z: 0 };
@@ -768,6 +803,9 @@ export function createCarjack(g) {
     if (moto) return places({ moto, hl, hw });
     const F = fl(), mine = !ag, gate = isGated(ag || { model }) ? (mine ? skin?.gate : null) || busGate(ag) : null;
     const own = mine && F.root.children.find(seatModel), geo = mine ? skin?.m.geometry : ag.im?.rIM?.geometry || ag.im?.geometry;
+    if (ag?.im?.winter || mine && skin?.winter) {
+      return Object.assign(places({door:{hinge:2.26,rear:.47,y0:1.05,y1:2.73}, hl, hw:1.15, seat:[.62,1.5,1.39]}), {high:1.5});
+    }
     const info = !gate && geo?.attributes?.position && prints?.door(mine ? skin.base : model, trisOf(geo)), src = !gate && !info && own && driverDoor(own);
     const door = info ? streetDoor(geo, info) : src ? modelDoor(src) : null;
     const cab = (mine ? skin?.cab : CABS[gate ? gate.cab : info?.key]) || oc?.CABIN[model], seat = cab?.seats?.[0] || own?.userData?.seats?.[0];
@@ -874,6 +912,7 @@ export function createCarjack(g) {
       }
     }
     const form = im.form?.[i]?.made?.[0]; if (form) source = form; // 광역, 2층, 마을버스는 제 모델이 따로 있다(traffic-ext/bus-forms.js)
+    if (im.winter) source = im.winter.fleet.body();
     if (!source.geometry || !source.material) return;
     const geo = source.geometry.clone(), sa = geo.attributes.aSig;
     if (sa) geo.setAttribute('aSig', new sa.constructor(new Float32Array(1), 1));
@@ -883,10 +922,14 @@ export function createCarjack(g) {
     m.setMatrixAt(0, new THREE.Matrix4()); m.rotation.y = PI;
     const color = new THREE.Color();
     if (ag.paint) color.copy(ag.paint); else if (im.instanceColor) im.getColorAt(i, color);
-    m.setColorAt(0, color);
+    m.setColorAt(0, im.winter ? color.setHex(0xffffff) : color);
     skin = { m, base: ag.model, fine: source === im.hiIM || source === im.fi?.hiIM, gate: isGated(ag) ? busGate(ag) : null, cab: null, prints: ag.police && ag.kind !== 'swat' ? prints?.dress(m) : null, sa: geo.attributes.aSig, id: F.currentId, slot: row(source.geometry),
       x: C.pos.x, z: C.pos.z, phase: ag.wp || 0, flash: 0, signal: im.sigA?.[i] };
     skin.key = skin.gate ? skin.gate.cab : prints?.door(ag.model, trisOf(source.geometry))?.key; skin.cab = CABS[skin.key] || null;
+    if (im.winter) {
+      skin.winter = { ...im.winter.slots[i] };
+      skin.cab = { ...CABS['truck_1t:dump'], wheel:[1.86,1.89], seats:[[.62,1.5,1.39],[-.62,1.5,1.39]] };
+    }
     cover(hid);
     F.root.add(m);
   }
@@ -901,6 +944,15 @@ export function createCarjack(g) {
       skin.hid = null;
       const next = F.root.children.find(seatModel);
       if (next) cover(next);
+    }
+    if (skin.winter) {
+      const v=skin.winter, a=skin.m.geometry.attributes.plowState;
+      const speed=st.mode === 'drive' ? C.speed : 0;
+      v.tyre += speed*lastDt/.49; v.clock += lastDt;
+      if (speed>.3) v.rotor += lastDt*17;
+      a.setXYZW(0,v.tyre,v.rotor,v.clock,speed>.3?0:-.15);
+      a.needsUpdate=true;
+      return;
     }
     const a = skin.sa;
     if (!a) return;
@@ -2102,7 +2154,13 @@ export function createCarjack(g) {
     begin(ag); return true;
   }
   // 두 팔에 짐을 들었거나 길에서 만난 사람의 일이 눈앞에 있으면 F는 차가 아니라 그쪽이다
-  const full = () => !!G().loose?.load, met = () => G().interact?.current?.kind === 'meet';
+  const full = () => !!G().loose?.load, met = () => {
+    const city = G().interact;
+    // A pending trip is not a prompt. Yield F only to the activity the
+    // city has selected, including the frame between two vehicle scans.
+    return city?.current?.kind === 'meet' || G().visit?.settling || G().visit?.reservesKey || st.activityTrip?.preparing?.() || (city?.current?.activity === true &&
+      !!st.activityTrip && st.mode === 'walk' && !st.seat && !city.open && !city.inside);
+  };
   let scanT = 0, scanT2 = 0, near = null;
   // 거리 교통 생활(택시 승강장, 버스 승차, 배달 오토바이 가게 앞 정차): 같은 폴더의 번들 밖 모듈
   let street = null; import('./street-traffic.js').then(m => { street = m.createStreetTraffic({ THREE }); }).catch(() => {});

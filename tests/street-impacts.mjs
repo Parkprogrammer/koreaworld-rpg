@@ -207,13 +207,24 @@ for (const change of ['short', 'swap', 'hidden', 'arrives', 'pause', 'rebuild', 
   assert.equal(h.instanceMatrix.array[5],0);
   assert.ok(coll.hydrantsDown.has('0,10'));
   assert.ok(scene.getObjectByName('road-impact-debris').position.z > 2.4);
-  assert.equal(scene.getObjectByName('road-impact-spray').count,64);
-  tick(380);
-  assert.equal(scene.getObjectByName('road-impact-spray').count,0);
+  const spray = scene.getObjectByName('road-impact-spray');
+  assert.equal(spray.count,64);
+  assert.ok(spray.visible);
+  const tint = spray.instanceColor.version;
+  assert.deepEqual(spray.instanceColor.updateRanges, [{ start: 0, count: 64 * 3 }]);
+  tick(4);
+  assert.equal(spray.instanceColor.version, tint, 'water moves without repainting the same rows');
+  assert.deepEqual(spray.instanceMatrix.updateRanges, [{ start: 0, count: 64 * 16 }]);
+  tick(376);
+  assert.equal(spray.count,0);
+  assert.ok(!spray.visible);
   car.pos.z = 420; tick();
   assert.equal(coll.hydrantsDown.size,0);
   assert.equal(h.instanceMatrix.array[5],1);
+  let released = 0;
+  spray.addEventListener('dispose', () => released++);
   road.dispose();
+  assert.equal(released, 1);
   assert.ok(!scene.getObjectByName('road-impact-spray'));
 }
 {
@@ -242,6 +253,35 @@ for (const change of ['short', 'swap', 'hidden', 'arrives', 'pause', 'rebuild', 
   props.update(.016,0,0);
   const copy = scene.children.find(o=>o!==mesh && o.geometry===geo);
   assert.ok(copy.morphTexture && props.broken === 1);
+  const debris = scene.getObjectByName('prop-debris'), A = debris.instanceMatrix, B = debris.instanceColor;
+  assert.equal(debris.count,10);
+  assert.deepEqual(A.updateRanges,[{start:0,count:160}]);
+  assert.deepEqual(B.updateRanges,[{start:0,count:30}]);
+  const colorVersion = B.version, matrixVersion = A.version;
+  props.update(.016,0,0);
+  assert.equal(B.version,colorVersion);
+  assert.equal(A.version,matrixVersion+1);
+  // Fill and wrap the ring. A further impact changes slot 2 even at constant count.
+  const hit = () => {
+    props.setLayers([{mesh:layer('pot',matrix(0,0,2)),items:[{x:0,y:0,z:2}]}]);
+    props.update(.016,0,0);
+  };
+  for (let i=0;i<4;i++) hit();
+  assert.equal(debris.count,48);
+  const fullVersion = B.version;
+  hit();
+  assert.equal(debris.count,48);
+  assert.ok(B.version>fullVersion);
+  assert.deepEqual(B.updateRanges,[]);
+  const read = new THREE.Color();
+  const color = i => { debris.getColorAt(i,read); return read; };
+  assert.equal(color(2).getHex(),0x8a5a3c);
+  assert.equal(color(12).getHex(),0xd9d4c7);
+  props.update(2.18,0,0);
+  props.update(.016,0,0);
+  assert.equal(debris.count,10);
+  assert.equal(color(0).getHex(),0x8a5a3c);
+  assert.deepEqual(B.updateRanges,[{start:0,count:30}]);
   props.dispose();
 }
 console.log('[PASS] swept impacts, pedestrians, riders, breakaway energy, lights, tree pairs, hydrants, repacking and cleanup');

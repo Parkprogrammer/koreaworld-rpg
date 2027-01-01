@@ -184,7 +184,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
 
   // 업적: 폰에서 한 일을 세고(sv.cnt), 목표에 닿으면 보상을 지갑에 넣는다. 목록과 보상은 phone.json ach.
   sv.cnt ||= {}; sv.ach ||= [];
-  const achVal = k => k === 'chat' ? sv.ct.filter(c => !c.r).length : k === 'home' ? +!!(sv.home && !sv.home.own) : /* 업적은 신의 것: 깃든 몸이 원래 가진 지인과 집은 세지 않는다 */ k === 'gu' ? data.q?.stats?.().visitedDistricts || 0 : sv.cnt[k] || 0;
+  // Family IDs survive an older slot without a contact relationship.
+  // Incoming household news is never an introduction to a new citizen.
+  const household = c => String(c.u).includes(':fam:');
+  const achVal = k => k === 'chat' ? sv.ct.filter(c => !c.r && !household(c)).length : k === 'home' ? +!!(sv.home && !sv.home.own) : /* 업적은 신의 것: 깃든 몸이 원래 가진 지인과 집은 세지 않는다 */ k === 'gu' ? data.q?.stats?.().visitedDistricts || 0 : sv.cnt[k] || 0;
   const cnt = (k, n = 1, mx) => { sv.cnt[k] = mx ? X(sv.cnt[k] || 0, n) : (sv.cnt[k] || 0) + n; save(); achCheck(); };
   function achCheck() {
     for (const [id, e, n, , k, g, w] of J.ach) if (!sv.ach.includes(id) && achVal(k) >= g) {
@@ -1162,7 +1165,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
           const message = offer ? f('returnRequest', { shop: esc(offer.name) }) : d;
           const follow = offer ? btn(T.returnDelivery, shut(() => Q.startJob(k, true)), c) : '';
           const model = { taxi: 'cab_2s', delivery: 'scooter_125', bus: 'shuttle', police: 'police_ev', amb: 'ambulance', fire: 'firetruck', pilot: 'airliner', air: 'heli', tow: 'truck_1t' }[k];
-          return card((model ? `<img class=job-car alt="" src="${U('ui/vehicles/' + model + '.webp')}">` : '') + t, m(message) + m(f('done', { n: dn[k] || 0 })) + follow
+          const picture = k === 'sanitation' ? 'ui/job-sanitation.webp' : model && 'ui/vehicles/' + model + '.webp';
+          return card((picture ? `<img class=job-car alt="" src="${U(picture)}">` : '') + t, m(message) + m(f('done', { n: dn[k] || 0 })) + follow
             + btn(b, shut(() => Q.startJob(k)), offer ? 'k' : c));
         }).join('');
     }],
@@ -1262,9 +1266,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     play: [() => {
       if (!TD) { tdLoad(); return card(T.loading, ''); }
       const leave = () => close(), jump = (what, t) => () => TD.goThing(G, what, t, { toast, leave });
-      return TD.THINGS.map(([title, rows]) => { const list = rows.filter(r => r[2]?.length); return list.length ? card(esc(title), list.map(([what, where, to]) => to.length === 1
+      const how = D.body.classList.contains('mb-touch') ? '도착하면 동작과 요금을 확인하고 오른쪽 손 모양이나 가게 버튼을 누르세요.' : '도착하면 동작과 요금을 확인하고 F 키를 누르세요.';
+      return note(how) + TD.THINGS.map(([title, rows]) => { const list = rows.filter(r => r[2]?.length); return list.length ? card(esc(title), list.map(([what, where, to]) => to.length === 1
         ? row('📍', what, esc(where), '›', jump(what, to[0]))
-        : `<div class=ph-do><b>${esc(what)}</b><small>${esc(where)}</small><div>${to.map(t => btn(esc(t[0]), jump(what, t), 'k')).join('')}</div></div>`).join('')) : ''; }).join('') + note('누르면 그곳으로 바로 이동해요. 메뉴의 도움말에도 같은 목록이 있어요.');
+        : `<div class=ph-do><b>${esc(what)}</b><small>${esc(where)}</small><div>${to.map(t => btn(esc(t[0]), jump(what, t), 'k')).join('')}</div></div>`).join('')) : ''; }).join('');
     }],
     feed: [() => FD ? FD.render(ui, { profile, face }) : (fdLoad(), card(T.loading, ''))],
     // AI 신의 시선: Claude, GPT, Gemini, 모두의 AI 호환, 5080 서버 백본, 오프라인 분석(public/phone/ai.js, 처음 열 때 받음)
@@ -1599,7 +1604,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const gd = window.__god, got = () => sv.gift || gd?.s?.gift;
       if (!got()) G.ensureQuests().then(Q => { if (!got() && Q.addWon(FA.gift)) { sv.gift = 1; if (gd?.s) { gd.s.gift = 1; gd.sv?.(); } msg(T.telco, T.giftMsg); } data.q = Q; refresh(); });
       else quests();
-      render();
+      // The directory is static. Keep its translated rows and scroll
+      // position on return, but rebuild a loading card or a call.
+      if (cur !== 'play' || call || scr.dataset.page !== 'play' || !view.querySelector('.ph-do')) render();
     } else {
       // 입력은 바로 돌려주되 폰이 내려가는 동안에는 뒤쪽 HUD를 가린다.
       detachRegional?.();
@@ -1764,8 +1771,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         if (startCall(u, 'talk', true)) return;
       }
     }
-    if (cs.length && Math.random() < .55) {
-      const c = cs[F(Math.random() * cs.length)], n = npc.who(c.u);
+    // Family messages follow the household's own hours below.
+    const peers = cs.filter(c => !household(c));
+    if (peers.length && Math.random() < .55) {
+      const c = peers[F(Math.random() * peers.length)], n = npc.who(c.u);
       const L = (c.r && J.relT?.[c.r]) || J.texts, t = fmt(L[F(Math.random() * L.length)], { p: spot(n)?.name || n.districtShort, d: n.districtShort }); /* 원래 알던 사이(친구, 동료, 이웃)는 그 사이다운 문자 */ msg('💬 ' + n.displayName, t, c.u); remember(c.u, t); toast(f('newText', { n: n.displayName })); refresh(); }
   };
   sv.nextC = X(sv.nextC || 0, Date.now() + 6e5); save();

@@ -95,6 +95,20 @@ const shown = s => { const n = []; s.traverse(o => { if (o.name.startsWith('prec
   run(80); const c = S.sets.splash.mesh.geometry.attributes.aCell.array, sd = S.sets.splash.mesh.geometry.attributes.aSeed.array; let wet = 0;
   for (let i = 0; i < COUNT.splash; i++) { const y = c[i * 12], x = (c[i * 12 + 1] + sd[i * 16]) * 16; if (y < -1e5) assert.ok(x > 2); else { wet++; assert.ok(Math.abs(y - (x < 0 ? .15 : 0)) < 1e-6 && x <= 2); } }
   assert.ok(wet > COUNT.splash * .4, 'splashes ' + wet); assert.equal(S.uniforms.uCover.value, 0);
+  const cell = S.sets.splash.mesh.geometry.attributes.aCell;
+  cell.clearUpdateRanges();
+  const version = cell.version;
+  run(20);
+  assert.equal(cell.version, version, 'unchanged fractional heights need no upload');
+  const gpu = c.slice();
+  globalThis.__game.surfaceAt = () => .37;
+  run(5);
+  assert.equal(cell.updateRanges.length, 1);
+  const [{ start, count }] = cell.updateRanges;
+  assert.ok(count < c.length);
+  gpu.set(c.subarray(start, start + count), start);
+  assert.deepEqual(gpu, c, 'queued updates cover all changes since the previous draw');
+  assert.ok(gpu.includes(Math.fround(.37)), 'late road was sampled');
   roof = () => 5; run(40); assert.equal(S.uniforms.uCover.value, 1, 'under a roof'); assert.equal(shown(scene), 'rain,splash');
   st.hallEye = true; run(10); assert.equal(shown(scene), '', 'indoors'); st.hallEye = false; roof = () => -Infinity; run(60); assert.equal(S.uniforms.uCover.value, 0); assert.equal(shown(scene), 'rain,splash');
   delete globalThis.__game; S.dispose();

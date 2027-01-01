@@ -130,6 +130,36 @@ const {bind,installHall,hallStep,releaseHall}=await import('../public/palaces/ha
 const scene=new T.Scene(),light=new T.PointLight(0xffffff,0,19,2);
 scene.add(light);
 bind(T,()=>{},light);
+// One triangle is outside the entrance, the other spans both door leaves.
+// Turn the scan about Y, then tilt it so X depends on all three coordinates.
+for(const [yaw,tilt] of [[0,0],[Math.PI/2,0],[.5,.2]]){
+  const model=new T.Group(),frame=new T.Group(),g=new T.BufferGeometry();
+  frame.add(model);
+  const m=new T.Mesh(g,new T.MeshStandardMaterial());
+  m.material.name='Door';
+  m.position.set(.4,0,-.45);
+  m.rotation.set(0,yaw,tilt);
+  m.updateMatrix();
+  const inv=m.matrix.clone().invert(),points=[];
+  for(const [x,y] of [[4,2],[5,2],[4,3],[-1,2],[1,2],[.5,3]])
+    points.push(...new T.Vector3(x,y,-.45).applyMatrix4(inv));
+  const p=new T.Float32BufferAttribute(points,3);
+  g.setAttribute('position',p);
+  g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(12),2));
+  g.setIndex([0,1,2,3,4,5]);
+  g.computeVertexNormals();
+  g.computeBoundingBox();
+  const read=p.getY;
+  let outsideReads=0;
+  p.getY=function(i){if(i<3)outsideReads++;return read.call(this,i)};
+  model.add(m);
+  installHall('geunjeongmun',model,null);
+  assert.deepEqual([...g.index.array],[0,1,2]);
+  assert.equal(model.children.filter(o=>o.isGroup&&o.children.length).length,2);
+  if(!tilt)assert.equal(outsideReads,0,'outside faces need no height projection');
+  releaseHall(frame);
+}
+
 const gate=new T.Group(),frame=new T.Group();
 frame.rotation.y=.3;frame.scale.set(1.1,1.2,.95);frame.position.set(10,5,4);
 scene.add(frame);frame.add(gate);

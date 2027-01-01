@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { FLANK, FLOOR, GATES, WHEELS, climbIn, doorOpen, doorPoint, gateZ, inside, onBus, stepUp } from '../public/traffic-ext/bus-doors.js';
+import { FLANK, FLOOR, GATES, WHEELS, SLOTS, drawDoors, mine, climbIn, doorOpen, doorPoint, gateZ, inside, onBus, stepUp } from '../public/traffic-ext/bus-doors.js';
 import { createBusBoarding, upstream, upstreamRoute } from '../public/traffic-ext/bus-boarding.js';
 import { joinTiles } from '../public/traffic-ext/bus-net.js';
 import { createBusService } from '../public/traffic-ext/bus-service.js';
@@ -289,7 +289,7 @@ function world({ pay = true, service, routes = [], regionalStop, fareAreaAt } = 
 // Doors can be open for the last passengers to leave. Exercise the B
 // key, automatic pickup, walking into the door and direct boarding.
 function openAtStop(service) {
-  const w = world({ service: () => service }), b = w.bus;
+  const w = world({ service: typeof service === 'function' ? service : () => service }), b = w.bus;
   b.edge = E[1];
   b.motion[0] = b.motion[4] = 100;
   b.servedStop = true;
@@ -362,5 +362,109 @@ function openAtStop(service) {
   assert.equal(w.api.stop, null);
   assert.equal(w.api.call, null);
   assert.equal(w.bus.way, null, 'a distant bus resumes its route after teleportation');
+}
+for (const gap of [false, true]) {
+  // A short walk between bays must preserve the selection. A jump to an
+  // unrelated local stop must release it, even if service was unavailable.
+  const destination = { name: '태안', kind: 'intercity', x: -59566, z: 90821, km: 140 };
+  const S = { coach: true, wish: destination.name, target: destination, due: () => [],
+    places: e => e === E[1] ? [destination] : [], at: () => ({ takes: true }), of: () => null };
+  let connected = true;
+  const w = openAtStop(() => connected ? S : null);
+  await w.run(.5);
+  assert.equal(w.api.places[0].name, destination.name);
+  w.st.pos.x += 130;
+  await w.run(.5);
+  assert.equal(S.wish, destination.name);
+  w.st.pos.x -= 130;
+  await w.run(.5);
+  assert.equal(w.api.places.length, 1);
+  assert.equal(S.wish, destination.name);
+
+  const local = edge(6, 7, 8, 3000, 0, 3200, 0, { stopS: 100, sn: '시내 정류장' });
+  E.push(local);
+  try {
+    connected = !gap;
+    w.st.pos.x = 3100;
+    if (gap) {
+      await w.run(.8);
+      assert.equal(S.wish, destination.name);
+      connected = true;
+    }
+    w.bus.edge = local;
+    await w.run(.5);
+    assert.equal(w.api.stop, local);
+    assert.deepEqual(w.api.places, []);
+    assert.equal(w.api.board(w.bus), true, 'an old coach destination must not block a local bus');
+    assert.equal(S.wish, '');
+  } finally {
+    E.pop();
+    w.api.dispose();
+  }
+}
+{
+  // Adjacent bays serving the same destination can stretch across town.
+  // Reading each list must not move the origin of a previous selection.
+  const destination = { name: '태안', kind: 'intercity', x: -59566, z: 90821, km: 140 };
+  const S = { coach: true, wish: destination.name, target: destination, due: () => [],
+    places: () => [destination], at: () => ({ takes: true }), of: () => null };
+  const w = openAtStop(S);
+  const size = E.length;
+  try {
+    for (let i = 0; i <= 24; i++) {
+      const x = i * 130;
+      if (i) E.push(edge(i + 10, i + 20, i + 21, x, 0, x + 200, 0, { stopS: 100, sn: '시외 정류장' }));
+      w.st.pos.x = x + 100;
+      await w.run(.5);
+      assert.equal(w.api.places.length, 1);
+      assert.equal(S.wish, i < 2 ? destination.name : '', 'a short walk must not reset the departure area');
+    }
+  } finally {
+    E.length = size;
+    w.api.dispose();
+  }
+}
+
+
+// The detailed cabin keeps its door slot, but only the other interiors need triangles.
+{
+  const scene = new THREE.Scene(), eye = new THREE.Vector3(0, 10, 0);
+  const u = { value: new Float32Array(SLOTS * 3) };
+  const agents = Array.from({ length: SLOTS + 1 }, (_, i) => {
+    const a = makeBus(2 + i * 5, -20);
+    a._dw = 9; a.motion[2] = 5;
+    a.im = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 1);
+    a.im.hiIM = a.im;
+    a.im.setMatrixAt(0, new THREE.Matrix4().makeTranslation(a.motion[4], 10, -20));
+    return a;
+  });
+  const render = (night, hide = a => a === agents[0]) => drawDoors(THREE, scene, agents, 0, eye, u, night, hide);
+  render(0);
+  const rooms = scene.getObjectByName('bus-inside'), attr = rooms.instanceMatrix;
+  assert.equal(rooms.count, SLOTS - 1);
+  assert.equal(attr.array[12], 7);
+  assert.equal(u.value[0], 2);
+  assert.ok(agents[0]._leaf && !agents[SLOTS]._leaf);
+  const v = attr.version;
+  agents[1].motion[2] = .35;
+  render(1);
+  assert.equal(attr.version, v, 'door motion and light do not move the bus');
+  near(u.value[5], .5); near(rooms.material.emissiveIntensity, .2);
+  render(0, () => true);
+  assert.ok(!rooms.visible && !rooms.count && u.value[2]);
+  render(0, a => a !== agents[2]);
+  assert.deepEqual(attr.updateRanges, [{ start: 0, count: 16 }]);
+  assert.equal(rooms.boundingSphere.center.x, rooms.geometry.boundingSphere.center.x + 12);
+  render(0, () => false);
+  assert.equal(rooms.count, SLOTS);
+  assert.deepEqual(attr.updateRanges, [{ start: 0, count: SLOTS * 16 }]);
+  mine.at = { parent: scene, matrixWorld: new THREE.Matrix4().makeTranslation(-7, 10, 5) };
+  mine.open = .75;
+  render(0);
+  assert.equal(attr.array[12], -7);
+  assert.equal(u.value[2], .75);
+  assert.equal(u.value[3], 2);
+  assert.equal(rooms.count, SLOTS - 1);
+  mine.at = null; mine.open = 0;
 }
 console.log('bus boarding ok');

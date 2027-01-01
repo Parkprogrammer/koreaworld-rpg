@@ -189,13 +189,28 @@ export function createLevelPage({ THREE, scene, parent = scene, material, source
     e.version = m.instanceMatrix.version; e.tint = m.instanceColor?.version; e.count = m.count;
     return !!few;
   }
-  // Upload only the lines of the table that hold these instances, unless that is most of it.
+  // Keep one span per touched row until the GPU consumes it, even if
+  // a shadow pass or another source writes to that row before the draw.
   function send(table, per, from, count) {
     const w = table.image.width, y0 = Math.floor(from * per / w), y1 = Math.ceil((from + count) * per / w);
     if (!count) return;
     table.needsUpdate = true;
     if (table.whole || (y1 - y0) * 3 > table.image.height * 2) { table.whole = true; table.clearUpdateRanges?.(); return; }
-    for (let y = y0; y < y1; y++) table.addUpdateRange(y * w * 4, w * 4);
+    const rows = table.pendingRows ||= [];
+    if (!table.updateRanges.length) rows.length = 0;
+    for (let y = y0; y < y1; y++) {
+      const start = Math.max(from * per, y * w) * 4;
+      const end = Math.min((from + count) * per, (y + 1) * w) * 4;
+      const span = rows[y];
+      if (span) {
+        const stop = Math.max(end, span.start + span.count);
+        span.start = Math.min(start, span.start);
+        span.count = stop - span.start;
+      } else {
+        table.addUpdateRange(start, end - start);
+        rows[y] = table.updateRanges[table.updateRanges.length - 1];
+      }
+    }
   }
   // The box of instance i into askBox. b: middle and half size of the box of its model. Asked a thousand times a frame while walking.
   function boxOf(i, b, M) {
@@ -505,6 +520,22 @@ function splitMesh({ THREE, scene, mesh, hi, far, get }) {
     for (let p = 0; p < 16; p += 4) if (planes[p] * x + planes[p + 1] * y + planes[p + 2] * z + planes[p + 3] < -r) return false;
     return true;
   };
+  // A tier reserves space for the entire source. Publish only its live
+  // rows, including the ones outside the picture that can cast shadows.
+  // A second turn before the draw must keep earlier swaps pending.
+  function publish(m, from = 0, end = m.count) {
+    for (const a of [m.instanceMatrix, m.instanceColor]) if (a) {
+      const w = a.itemSize;
+      let start = from * w, stop = end * w;
+      if (from || end < m.count) for (const r of a.updateRanges) {
+        start = Math.min(start, r.start);
+        stop = Math.max(stop, r.start + r.count);
+      }
+      a.clearUpdateRanges();
+      if (stop > start) { a.addUpdateRange(start, stop - start); a.needsUpdate = true; }
+    }
+    if (morphs) m.morphTexture.needsUpdate = true;
+  }
   function crop(camera) {
     const all = fresh; fresh = false;
     sidePlanes(camera.projectionMatrix.elements, camera.matrixWorldInverse.elements, tiers[STD].matrixWorld.elements, planes); sign(camera, told);
@@ -517,21 +548,18 @@ function splitMesh({ THREE, scene, mesh, hi, far, get }) {
         miss = n < m.cut * .7;
       }
       if (!miss) continue;
-      let n = 0, moved = false;
+      let n = 0, from = m.count, end = 0;
       for (let i = 0; i < m.count; i++) if (shows(m.balls, i * 4, 1, .3)) {
         if (i !== n) {
           swap(m.balls, 4, i, n); swap(m.instanceMatrix.array, 16, i, n);
           if (m.instanceColor) swap(m.instanceColor.array, 3, i, n);
           if (morphs) swap(m.morphTexture.image.data, m.morphTexture.image.width, i, n);
-          moved = true;
+          from = Math.min(from, n); end = i + 1;
         }
         n++;
       }
       m.cut = n; m.age = 0;
-      if (!moved) continue;
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-      if (morphs) m.morphTexture.needsUpdate = true;
+      if (end) publish(m, from, end);
     }
   }
   // Of a pair every instance draws its own half here too (tier, tier + BACK): the other one, pushed back behind the wall, would
@@ -600,9 +628,8 @@ function splitMesh({ THREE, scene, mesh, hi, far, get }) {
       if (morphs) { mesh.getMorphAt(i, weights); m.setMorphAt(n, weights); }
     }
     for (const m of tiers) if (m) {
-      m.visible = mesh.visible && m.count > 0; m.instanceMatrix.needsUpdate = true;
-      if (morphs) m.morphTexture.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      m.visible = mesh.visible && m.count > 0;
+      publish(m);
     }
   }
   return () => {

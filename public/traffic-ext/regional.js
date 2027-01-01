@@ -895,6 +895,11 @@ export function rankBoost(x, z, stations, now) {
 export const TAXI_WX = { rain: { d: [0.938, 0.914], s: [0.979, 0.959] }, heat: { d: [1.003, 1.043] } };
 export function taxiWx(wd = weekday(), W = globalThis.__game?.weather, h = 12, mon = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) { // 달은 한국 시각(브라우저 시간대 아님)
   const i = wd === 0 || wd === 6 ? 1 : 0, o = { d: 1, s: 1 }, L = W?.liveData;
+  if (W?.mode === 'snow') {
+    const depth = Math.min(1,Math.max(0,W.snowCover || 0));
+    o.d += .16 + .22 * depth;
+    o.s -= .06 + .16 * depth;
+  }
   if (W?.mode === 'rain') { o.d = TAXI_WX.rain.d[i]; o.s = TAXI_WX.rain.s[i]; }
   if ((W?.liveOn || W?.climOn) && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC) && L.tempC + 4.2 - 4.2 * Math.cos(((h - 15) / 24) * 2 * Math.PI) >= 33) o.d *= TAXI_WX.heat.d[i];
   return o;
@@ -953,6 +958,7 @@ export function createTaxiRanks() {
         const a = S.cit;
         if (a && !a.ab && a.st && Mhypot(a.x - a.st.x, a.z - a.st.z) < 0.6) { a.ab = 1; a.st = 0; a.wt = 0; stats.boards++; }
         if (a?.ab) {
+          if (globalThis.__game?.weather?.winter?.waitTaxi(H,S)) continue;
           if (ctx.launch(H.x, H.z, H.yaw)) { S.ph = 2; S.t = now; S.cit = null; stats.departs++; if (B > 0) stats.boosted++; dirty = true; }
         } else if (!a || now - S.t > (S.tm || RANK_BOARD_MAX) || !a.st) { if (a && a.st?.tx) { a.st = 0; a.wt = 0; } S.cit = null; S.ph = 0; S.next = now + (B > 0 ? 6 : 30); stats.gaveUp++; }
       } else if (S.ph === 2) {
@@ -2184,7 +2190,9 @@ export function extraShare() {
 
 export function devTraffic(toast) {
   let last = 0, ema = 0, k = 1, slow = 0, fast = 0, told = 1, tT = -1e9;
-  const f = (now, low) => {
+  // cap: the frame cap in use (0: none). A desktop held at 30 frames a second by its owner's choice is not a slow one: its limits
+  //   are the 60 Hz ones stretched to that rhythm. Before, the 33 ms frames of the cap read as slow and half the cars left.
+  const f = (now, low, cap = 0) => {
     const d = last ? now - last : 0; last = now;
     const F = globalThis.__koopDevTraffic;
     if (F > 0 && F < 1) return (k = F); // 시험용 고정 몫
@@ -2192,7 +2200,7 @@ export function devTraffic(toast) {
     if (!(d > 0) || d > 250) return k; // 숨긴 탭, 순간이동 끊김은 빼고 잰다
     ema = ema ? ema + (d - ema) * .03 : d;
     // 60 Hz 화면은 한 프레임이 약 16.7 ms다. 50 fps에서는 현재 교통량을 유지한다.
-    const hi = low ? 36 : 23, lo = low ? 27 : 18;
+    const held = !low && cap > 0 && cap < 60 ? 60 / cap : 1, hi = low ? 36 : 23 * held, lo = low ? 27 : 18 * held;
     slow = ema > hi ? slow + d : 0; fast = ema < lo ? fast + d : 0;
     if (slow > 4000 && k > .5) { k = Math.round(k * 10 - 1) / 10; slow = 0; }
     else if (fast > 15000 && k < 1) { k = Math.round(k * 10 + 1) / 10; fast = 0; }
