@@ -56,6 +56,7 @@ R.dispose();
       ensureQuests: () => new Promise(r => { payNow = () => r({ stats: () => ({ won: 200000 }), addWon: v => charges.push(v) }); }) };
     const walk = !['skip', 'unpaid'].includes(action), er = createEr();
     switchTo('a');
+    if (action === 'other-tab') db.set(ER_DEBT, '60000');
     const ls = globalThis.localStorage, read = ls.getItem;
     if (action === 'blocked-id') ls.getItem = k => {
       if (k === STORE) throw Error('permission denied');
@@ -81,13 +82,14 @@ R.dispose();
         if (action === 'other-tab') {
           // Another tab replaced the live wallet without a local body-save event.
           swap(ls, 'b', () => ({ [ER_DEBT]: 9000 }));
-          dispatchEvent(new Event('storage'));
+          dispatchEvent(Object.assign(new Event('storage'), { key: ER_DEBT }));
         }
         if (action === 'escort') s.indoor().out();
         payNow(); await new Promise(r => setImmediate(r));
         assert.deepEqual([charges, wanted], [[], []], action);
         if (action !== 'escort') {
           assert.ok(!s.over); s.tick(.1);
+          if (action === 'other-tab') assert.equal(b.textContent, '본인 부담 160,000원');
           assert.equal(spans[1].textContent, '나중에 내기'); hit('KeyQ');
           if (action === 'other-tab') {
             dispatchEvent(new Event('pagehide'));
