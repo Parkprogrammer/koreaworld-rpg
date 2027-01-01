@@ -31,7 +31,7 @@ function scoreboard(host, cup, ui) {
   for (const result of results) {
     const row = append(body, 'tr');
     if (final && result.rank === 1) row.className = 'ac-winner';
-    append(row, 'td', completed ? result.rank : '–');
+    append(row, 'td', completed ? result.rank : '-');
     append(row, 'th', t(teams[result.team])).scope = 'row';
     append(row, 'td', result.played);
     append(row, 'td', [result.wins, result.draws, result.losses].join('/'));
@@ -129,7 +129,7 @@ export function cupPanel(host, ui, start) {
         const b = button(card, '', 'seat-' + r + '-' + i, () => choose(r, i));
         b.setAttribute('aria-pressed', String(round === r && team === i));
         append(b, 'span', t(teams[i]));
-        append(b, 'b', entry ? entry.stats[row.goal] : '–');
+        append(b, 'b', entry ? entry.stats[row.goal] : '-');
       }
     }
   }

@@ -10,7 +10,7 @@ export function addCircuits(parent, saved, enter, ui) {
     const card = button(parent, '', route.id, () => enter(route));
     card.className = 'ac-long';
     const n = entry?.legs.length ?? 1;
-    append(card, 'small', t('walkStage') + ' ' + n + ' / ' + route.streets.length + ' — ' + route.turns + ' ' + t('turn'));
+    append(card, 'small', t('walkStage') + ' ' + n + ' / ' + route.streets.length + ' | ' + route.turns + ' ' + t('turn'));
     append(card, 'strong', t(route.title));
     append(card, 'span', t(route.blurb));
     if (entry?.record) append(card, 'small', t('journeyBest') + ' ' + bestTime(entry.record));

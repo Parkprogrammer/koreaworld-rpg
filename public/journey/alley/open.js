@@ -42,7 +42,7 @@ function button(parent, text, key, run) {
   return b;
 }
 const section = (parent, name) => append(parent, 'div', '', 'ac-' + name);
-const span = (a, b) => String(a + 1) + '–' + (b + 1);
+const span = (a, b) => String(a + 1) + '-' + (b + 1);
 
 export function openAlley(city, T) {
   const active = document.getElementById('alley-day');

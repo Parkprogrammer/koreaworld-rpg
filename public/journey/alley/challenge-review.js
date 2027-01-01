@@ -46,7 +46,7 @@ export function splitReview(live, offer, ui) {
     button(nav, t('raceNext'), 'guest-next', () => jump(groups[group + 1].start)).disabled = group === groups.length - 1;
     const lanes = section(box, 'race-steps');
     for (const part of groups) {
-      const interval = part.start === part.end ? String(part.start) : part.start + '–' + part.end;
+      const interval = part.start === part.end ? String(part.start) : part.start + '-' + part.end;
       const b = button(lanes, interval + ' / ' + t(part.kind), 'guest-step-' + part.start, () => jump(part.start));
       if (part === groups[group]) b.setAttribute('aria-current', 'step');
     }

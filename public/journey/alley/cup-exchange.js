@@ -78,7 +78,7 @@ export function exchange(parent, cup, replace, ui) {
       }
       const list = append(preview, 'ul');
       for (const item of combined.changes) {
-        const before = item.before ?? '–';
+        const before = item.before ?? '-';
         append(list, 'li', t(teams[item.team]) + ' / ' + (item.round + 1) + ' / ' + before + ' → ' + item.after);
       }
       button(preview, t('cupApply'), 'cupApply', () => replace(combined.cup, true));

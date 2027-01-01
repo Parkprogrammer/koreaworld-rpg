@@ -43,7 +43,7 @@ export function caseNotes(block, state, task, t, append, label) {
     } else {
       if (clue.window) {
         const [a, b] = clue.window;
-        append(row, 'div', t('clueWindow') + ' ' + (a + 1) + '–' + (b + 1));
+        append(row, 'div', t('clueWindow') + ' ' + (a + 1) + '-' + (b + 1));
         if (state.turn > b) {
           append(row, 'small', t('wrongLight'));
           continue;

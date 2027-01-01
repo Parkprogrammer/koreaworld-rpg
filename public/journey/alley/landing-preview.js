@@ -40,7 +40,7 @@ export function landingPreview(host, block, report, ui) {
       card.dataset.wet = String(wet);
       card.dataset.here = String(here);
       const role = saved ? '✓' : marker;
-      icon.textContent = (wet ? '≈' : '') + role || '–';
+      icon.textContent = (wet ? '≈' : '') + role || '-';
       card.title = [cellName(pad.cell), title, wet && t('simWet'), saved && t('onBoard'), here && t('current')]
         .filter(Boolean).join(' / ');
       card.setAttribute('role', 'img');

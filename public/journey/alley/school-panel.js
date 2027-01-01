@@ -124,7 +124,7 @@ export function teach(game, book, ui) {
   else if (block.search) caseNotes(block, state, clues, t, append, label);
   else {
     for (const p of block.pads.filter(p => p.heat)) append(clues, 'div', place(p.id) + ' / ' +
-      t('sun') + ' ' + (p.heat[0] + 1) + '–' + (p.heat[1] + 1));
+      t('sun') + ' ' + (p.heat[0] + 1) + '-' + (p.heat[1] + 1));
     append(clues, 'div', t('person') + ' / ' + place(block.guest.at));
   }
   if (used) {
