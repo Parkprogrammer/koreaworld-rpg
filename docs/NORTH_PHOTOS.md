@@ -1209,6 +1209,14 @@ The photograph by Matt Reichel just outside Kilju shows the girders deepening at
 
 We compared four crossings near Kilju using the distance and angle to the tracks, the stream course and the ridge behind the bridge. The linked OpenStreetMap crossing is one plausible fit. The three Copernicus Sentinel-2 views and GLO-30 elevations cannot identify the exact location or clearance. The deck follows roughly 41 m of mapped road. Two estimated footprints give way to the channel. All 515 mapped buildings in this tile remain.
 
+<a id="onsong-lamps"></a>
+
+### 온성군 가로등 / Street lights in Onsong County
+
+- [온성읍](https://www.openstreetmap.org/node/10993149630), [굽은길 너머](https://www.openstreetmap.org/node/10998490572), [동쪽 들판](https://www.openstreetmap.org/node/10998490531)의 가로등 위치는 OpenStreetMap 기여자 자료를 따랐다. 차도 폭과 보도 턱이 지도와 달라 145곳의 기둥을 도로 가장자리에 맞춰 최대 약 6.5 m 옮겼다.
+- [청진의 버스와 전주](https://www.flickr.com/photos/32681890%40N06/24016673853/)에서 높고 가는 기둥, 아랫부분의 흰 칠, 위로 휘는 등팔과 전선을 살폈다. [청진의 주택가](https://www.flickr.com/photos/32681890%40N06/30573906740)에는 지붕 너머로 선이 이어진다. 온성의 기둥 높이와 색, 등갓, 접속함, 전선 115구간, 점등 시각과 밝기는 추정했다.
+- Lamp points come from OpenStreetMap contributors (ODbL). The three examples above cover the town, the bend and the fields. Posts move up to about 6.5 m to clear the game road and kerbs. Two Chongjin photographs show whitewashed feet, narrow curved arms and overhead lines. They are regional references. The height, paint, lenses, boxes, 115 short wire spans, hours and light levels in Onsong are estimates.
+
 <a id="chongjin-rail"></a>
 
 ### 청진청년역 광장 / Chongjin Chongnyon Station square
@@ -2195,6 +2203,15 @@ The two 2019 pictures from [News1](https://www.news1.kr/photos/3861338) and [New
 The [rows of cut rice](https://www.flickr.com/photos/zaruka/15285375286) and [wooden carts](https://www.flickr.com/photos/zaruka/albums/72157624980972782/) are references from elsewhere in the country. The clothes, freight, timetable and stride are estimates. The 3 km/h speed follows the FAO table above. The time on the ground per stride, 67% for a fore hoof and 64% for a hind hoof, comes from a study of cattle on a treadmill. The movement of this particular ox is an interpretation.
 
 Copernicus Sentinel-2 L2A, tile `52SBG`, 10 m. 2019-05-03, 2019-05-23, 2020-09-04, 2020-09-19, 2021-05-02, 2021-05-22, 2022-05-02, 2022-05-27, 2022-09-19, 2022-09-24, 2025-09-10, 2026-05-01 and 2026-06-15. The field boundaries and the contrast between wet plots and standing crops are visible on clear dates. Several views have partial cloud. The satellite images do not resolve the cart or individual sheaves.
+
+<a id="jogang-row"></a>
+
+### 개성 판문구역 조강리 살림집 / Jogang-ri flats, Kaesong
+
+- OpenStreetMap 기여자가 그린 [서쪽 집](https://www.openstreetmap.org/way/442862815), [가운데 집](https://www.openstreetmap.org/way/503420818), [동쪽 집](https://www.openstreetmap.org/way/503420819)의 윤곽을 썼다. 2025년 5월 29일과 2026년 10월 1일의 Copernicus Sentinel-2 영상(S2B_52SBG_20250529_0_L2A, S2B_52SBG_20261001_0_L2A)에서는 논과 마을의 경계만 확인했다.
+- [38 North의 2026년 9월 18일 조강리 사진](https://www.38north.org/2026/10/across-the-border-an-area-awaiting-rural-development/)에서 세 동의 배열, 3층 창, 아래층 창살, 발코니 태양전지판, 박공과 지붕의 말리는 강냉이를 참고했다. 사진 속 집과 각 윤곽의 대응, 층고, 뒷면 창과 문, 빨래, 풀과 빗물 자국은 추정이다. [가정용 태양광 자료](https://www.38north.org/2023/05/north-koreas-energy-sector-civilian-solar-power/)도 참고했다. 사진은 게임에 넣지 않았다.
+
+The linked OpenStreetMap outlines set the dimensions and orientation. The two Copernicus Sentinel-2 views establish the field edge. The September 18 photographs in 38 North show a row of three, the storeys, window grilles, recessed balconies, solar panels, gables and maize on a roof. Matching this row to the three mapped outlines is an interpretation. The heights, rear walls and entrances, laundry, plants and weathering are estimates. The models contain no photograph pixels.
 
 <a id="rimhan-ri"></a>
 ### 개성 림한리 살림집 / Rimhan-ri Homes, Kaesong

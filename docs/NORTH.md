@@ -640,6 +640,14 @@ Search for **Stream Bridge North of Kilju**. Walk up to the rail or take the gra
 
 [사진과 위치 추정 / Photographs and location estimate](NORTH_PHOTOS.md#kilju)
 
+### 온성읍에서 동쪽 들길까지 / From Onsong to the eastern fields
+
+[온성읍 횡단보도](https://www.openstreetmap.org/#map=18/42.957578/129.989200) 양쪽에서 굽은 등팔이 차도 쪽으로 뻗는다. 조금 더 걸으면 기둥 뒤에 달린 작은 접속함과 그 아래 흰 칠의 경계가 보인다. [동쪽 들길](https://www.openstreetmap.org/#map=18/42.954000/130.016730)에는 한 줄만 남는다. 해가 지면 등갓 안쪽과 그 아래 노면이 함께 밝아진다.
+
+At the crossing in Onsong, the arms on both sides curve over the road. Walk around a post to see the small junction box and the edge of the whitewash. A single row follows the road east across the fields. The lens lights up at dusk and the road takes light from the same point.
+
+[거리 사진과 지도 / Reference photographs and lamp positions](NORTH_PHOTOS.md#onsong-lamps)
+
 ### 청진청년역 광장 / Chongjin Chongnyon Station square
 
 **청진청년역**을 찾아 시계 아래 돌계단을 내려가면 가로등 사이로 둥근 화단이 보인다. 봄부터 가을까지 꽃 색깔이 바뀌고 겨울에는 둥글게 다듬은 관목만 남는다. 역 양쪽 끝에는 파란 청량음료 매대와 풍경화 두 폭이 걸린 초록색 대기소가 있다.
@@ -1690,6 +1698,12 @@ Walk round the gable ends of low houses. Some have [firewood](NORTH_PHOTOS.md#fi
 Search for **Paddy Lane, Kaepung**. The lane is about 1.2 km southeast of the houses at Rimhan-ri. Cross the boards by the sluice and stand beside the parked bicycle. Two wheel tracks run through the dirt. On dry days, watch from the bank as the farmer leads the ox past. Follow the line from the farmer's hand to the nose ring and the two shafts from the yoke to the cart.
 
 Short seedlings in spring grow past knee height in summer. In autumn the north field has a strip of cut rice laid out in rows and a line of tied stacks beside the track. In winter only the stubble remains. The [map and photographs](NORTH_PHOTOS.md#gaepung-field) show the fields and track. This scene combines observations from several dates. The individual sluices, stacks, cart position and working hours are estimates.
+
+### 개성 판문구역 조강리 / Jogang-ri, Kaesong
+
+조강리 논이 끝나는 곳(37.786277, 126.592440)에 맞배지붕을 얹은 세 동이 줄지어 있다. 논 쪽에서 보면 가운데 박공 양쪽으로 발코니가 들어가 있고, 창살 뒤로 색이 다른 커튼이 보인다. 집 사이로 돌아가면 뒤편의 높은 땅에 공동 출입문이 있다. [사진과 배치 근거](NORTH_PHOTOS.md#jogang-row)에는 실물과 추정한 부분을 구분했다.
+
+Three whitewashed blocks stand along the fields at 37.786277, 126.592440. Face them from the paddies to see the inset balconies, small solar panels, laundry and iron grilles. Walk up between the buildings to the entrances on the higher side of the bank. See the [photographs and siting notes](NORTH_PHOTOS.md#jogang-row).
 
 ### 개성 림한리 살림집 / Rimhan-ri Homes, Kaesong
 
