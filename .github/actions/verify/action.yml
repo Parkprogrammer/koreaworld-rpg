@@ -111,7 +111,9 @@ runs:
     - name: Check affected rendering, GPU memory and mobile budgets
       if: inputs.job == 'render'
       shell: bash
-      run: npm run perf -- --render-only
+      run: |
+        npm run perf -- --render-only
+        node scripts/ci-tests.mjs related HEAD^1 render
     - name: Check affected flight streaming and GPU uploads
       if: inputs.job == 'flight'
       shell: bash

@@ -144,10 +144,18 @@ export function splitChecks({ render, flight, ui, selected }) {
   return jobs;
 }
 
-// Which selected tests one job runs. Without test runners, build takes all.
+// When the build already runs both scene and memory probes, use the
+// existing render build for the other long browser checks. flightGroups
+// still gives the 20 s flight the runner to itself. Never request a job here.
 export function testsFor(job, checks) {
   const names = [...checks.selected.keys()];
-  if (job === 'build') return splitChecks(checks).some(j => j.startsWith('tests-')) ? names.filter(n => needsBuild.has(n)) : names;
+  const share = checks.render && checks.selected.has('scene-cost.mjs') && checks.selected.has('memory-growth.mjs');
+  const onRender = name => share && (name === 'flight-waste.mjs' || name === 'people-fallback.mjs');
+  if (job === 'render') return names.filter(onRender);
+  if (job === 'build') {
+    const sharded = splitChecks(checks).some(j => j.startsWith('tests-'));
+    return names.filter(n => !onRender(n) && (!sharded || needsBuild.has(n)));
+  }
   const group = shards(names)[Number(/^tests-([1-9]\d*)$/.exec(job)?.[1]) - 1];
   if (!group) throw new Error('Unknown test job ' + job);
   return group;
