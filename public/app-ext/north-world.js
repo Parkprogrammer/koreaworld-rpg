@@ -297,6 +297,9 @@ export const hadanQuay={x:-227047.39,z:-284044.15,y:5.3,angle:105};
 export const hwado={x:-155582,z:-138514,y:2.3,angle:17.4,
   pads:[[-5,0,376,284,2.3,12]]};
 
+// Estimated site along the west side of w1023997485, farmyard w1052336363.
+export const harvestYard={x:-44120.85567,z:-44138.44103,angle:-18.91565725,y:16};
+
 export const wihwaFarm={x:-225751.331,z:-284482.43,y:5,angle:-1.91};
 // Musan Market. Keep the apron within the rebuilt lot (w1112243829).
 export const musanMarket={x:198152,z:-517259,y:465.5,angle:35.10167,
@@ -1744,6 +1747,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     tv: [39.04802,125.757786,20.9,-.34],
     science: [38.98868918, 125.71424885, 267.103, -0.246], atom: [38.988822, 125.71101623, 5.272, -0.284],
     jangchon: [38.98696237,125.843229234,311.113,-0.109],
+    cropView: [37.964247917, 126.478055137, -29.8211, 0.02887],
     sinhung: [39.913941691, 127.527108259, 280.2105878, -0.158],
     jangsusan: [39.247631555, 125.859314877, 186.7671004, -0.214],
     eojeok: [40.220800812, 124.52930958, -37.4533855, -0.104],
@@ -1858,6 +1862,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       : name === '정평군 밭머리 원두막 (위치 추정)' ? 'jongphyong'
       : name === '계남리 물가놀이터' ? 'gyenam'
       : name === '장천리 농장마을' ? 'jangchon'
+      : name === '개성 서쪽 강냉이 건조마당 (위치 추정)' ? 'cropView'
       : name === '함흥 신흥관' ? 'sinhung'
       : name === '평성 장수산려관' ? 'jangsusan'
       : name === '의주군 어적도 살림집 (위치 추정)' ? 'eojeok'
@@ -2377,6 +2382,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const unhungYard=streetDisplays([unhung],'north-unhung-nursery.js',596,72);
   const myongsasimniYard=streetDisplays([myongsasimni],'north-myongsasimni-concourse.js',465,76);
   const songgokYard=streetDisplays([songgok],'north-songgok-orchard.js',331,65);
+  const maizeYard=streetDisplays([harvestYard],'north-kaesong-harvest.js',196,45);
   const chongjinYard=streetDisplays(sites.filter(p=>p.key==='chongjinStation'),
     'north-chongjin-forecourt.js',392,74);
   const sabongStop=streetDisplays([sabong],'north-sabong-stop.js',268,42);
@@ -2747,6 +2753,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     pegaeLift.current?.frame(now,pos,light);
     sasumYard.current?.frame(now,pos,light);
     changsonggakYard.current?.frame(now,pos,light);
+    maizeYard.current?.frame(now,pos);
     kumyaCart.current?.frame(now,pos,light);
     plaza?.frame?.(now,pos,light);
     gliders?.frame?.(now,pos);
@@ -2861,6 +2868,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(atMyongsasimni)work.push(atMyongsasimni);
     const atSonggok=songgokYard.refresh(x,z,collider);
     if(atSonggok)work.push(atSonggok);
+    const maizeWork=maizeYard.refresh(x,z,collider);
+    if(maizeWork)work.push(maizeWork);
     const atStation=chongjinYard.refresh(x,z,collider);
     if(atStation)work.push(atStation);
     const atSabong=sabongStop.refresh(x,z,collider);
@@ -3168,6 +3177,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       unhungYard.release();
       myongsasimniYard.release();
       songgokYard.release();
+      maizeYard.release();
       chongjinYard.release();
       sabongStop.release();
       munakYard.release();
@@ -3264,6 +3274,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
         ||tidal.current
         ||portHomes.current||schoolLane.current||tileAlley.current||grazing.current||cargoTruck.current||diners.current
         ||practice.current
+        ||maizeYard.current
         ||fanDance.current||broth.current||jade.current||chongjinYard.current||oxLane.current
         ||pegaeSlope.current||pegaeLift.current||plaza?.frame||gliders?.frame||rollers?.frame
         ||brook.current||pens.current||intercity.current||beanPatch.current||potatoField.current ? fleet : vehicles;
@@ -3456,6 +3467,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       lattice.current?.watch(pos,treeSeason);
       potatoField.current?.watch(treeSeason,light,pos);
       reeds.current?.watch(treeSeason,light,pos);
+      maizeYard.current?.watch(treeSeason,light,pos);
       posang.current?.watch(treeSeason,light,pos);
       cargoTruck.current?.watch(treeSeason,light,pos);
       manpo.current?.watch(treeSeason);
