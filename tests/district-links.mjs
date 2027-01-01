@@ -119,3 +119,92 @@ assert.ok(search('추암촛대'));
 assert.ok(search('망상해변'));
 assert.ok(!search('바위망상'));
 console.log('Verified linked district circuits:', links.length);
+
+// After either end of a local link is completed, the two towns can each
+// host trips into other provinces. A visit as a guest earns no departure.
+import { crossingRows } from '../public/journey/district-links.js';
+import { filterCircuits } from '../public/journey/district-tour-core.js';
+
+const crossings = crossingRows(rows);
+assert.equal(crossings.length, 48);
+const all = new Set(crossings.map(pair => pair[2][0]));
+assert.equal(all.size, crossings.length);
+const local = new Map();
+for (const [a, b, row] of links) {
+  for (const town of [a, b]) local.set(town, 'district:link:' + row[0]);
+}
+const complete = Object.fromEntries([...local.values()].map(id => [id, 1]));
+const directory = index({ ...unlocked, ...complete });
+assert.equal(directory.length, rows.length + links.length + crossings.length);
+for (const [a, b, row] of crossings) {
+  const name = a + ' ↔ ' + b;
+  const id = 'district:link:' + name;
+  const reverse = 'district:link:' + b + ' ↔ ' + a;
+  assert.equal(row[0], name);
+  assert.ok(all.has(b + ' ↔ ' + a));
+  assert.ok(local.has(a) && local.has(b));
+  assert.notEqual(a.split(' ')[0], b.split(' ')[0]);
+  const route = await resolve(id);
+  const { stops } = route;
+  assert.equal(new Set(stops.map(s => s.name)).size, 5);
+  assert.equal(await resolve(id, AbortSignal.abort()), null);
+  assert.equal(await resolve(id + ' ↔ ' + a), null);
+  for (const [i, stop] of stops.entries()) {
+    const host = i === 0 || i === 4 ? a : b;
+    const source = route.sources.find(s => s.id === 'district:' + host);
+    assert.ok(source.stops.some(s => s.name === stop.name && s.x === stop.x && s.z === stop.z));
+    for (const other of stops.slice(i + 1)) {
+      assert.ok(Math.hypot(other.x - stop.x, other.z - stop.z) > 2 * REACH_M, name);
+    }
+  }
+  const locked = { ['district:walk:' + a]: 1, [local.get(b)]: 2 };
+  const saved = { tour: { done: locked } };
+  const tour = createTourCore([], saved, resolve);
+  assert.equal(tour.startIfIdle(id, route), null);
+  assert.ok(!index(locked).some(e => e.city.id === name));
+  const done = saved.tour.done;
+  delete done[local.get(b)];
+  done[local.get(a)] = 3;
+  const cards = index(done);
+  assert.ok(!cards.some(e => e.city.id === b + ' ↔ ' + a));
+  for (const province of [a.slice(0, 2), b.slice(0, 2)]) {
+    const matches = filterCircuits(cards, { province, query: stops[2].name });
+    assert.equal(matches.filter(e => e.city.id === name).length, 1);
+  }
+  const card = cards.find(e => e.city.id === name);
+  assert.deepEqual(projectCircuit(card.row, card.city, toXZ), route);
+  assert.equal(tour.startIfIdle(id, route), route);
+  const visit = (core, i) => core.step(stops[i].x, stops[i].z, 77);
+  assert.equal(visit(tour, 1), null);
+  assert.equal(visit(tour, 0).n, 1);
+  assert.equal(visit(tour, 1).n, 2);
+  tour.stop();
+  const paused = (await decode(await encode(saved))).data;
+  const second = createTourCore([], paused, resolve);
+  second.startIfIdle(id, route);
+  assert.equal(visit(second, 2).n, 3);
+  const copy = (await decode(await encode(paused))).data;
+  const third = createTourCore([], copy, resolve);
+  await third.restore();
+  assert.equal(third.next().stop.name, stops[3].name);
+  assert.equal(visit(third, 4), null);
+  assert.equal(visit(third, 3).n, 4);
+  assert.equal(visit(third, 4).done, true);
+  assert.equal(visit(third, 4), null);
+  assert.equal(third.startIfIdle(id, route), null);
+  assert.equal(third.startIfIdle(reverse, await resolve(reverse)), null);
+  for (const merged of [merge(copy, saved), merge(saved, copy)]) {
+    assert.equal(merged.tour.done[id], 77);
+    assert.ok(!merged.tour.paused?.[id]);
+    assert.ok(!merged.tour.done[reverse]);
+  }
+  const urls = new Set();
+  const sites = await requestSites(route, toXZ, new AbortController().signal, async url => {
+    urls.add(url.href);
+    return { ok: true, json: async () => JSON.parse(readFileSync(url, 'utf8')) };
+  });
+  assert.equal(urls.size, 2);
+  assert.deepEqual(sites.map(s => s[0]), stops.map(s => s.name));
+}
+assert.ok(districtQuery('충청북도단양군')(crossings[0][2][0], '', crossings[0][2]));
+console.log('Verified cross-province circuits:', crossings.length);
