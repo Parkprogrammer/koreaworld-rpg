@@ -14,12 +14,12 @@ const strip = (w, h) => {
   for (let x = 32; x < w; x += cell) img[(32*w + x)*4 + 3] = 213;
   return img;
 };
-const clips = [];
+const clips = [], origins = [];
 const original = globalThis.OffscreenCanvas;
 globalThis.OffscreenCanvas = class {
   getContext() {
     return {
-      fillText() {}, clearRect() {}, save() {}, restore() {}, beginPath() {}, clip() {},
+      fillText(text,x) { if (text.length > 1) origins.push([text,x]); }, clearRect() {}, save() {}, restore() {}, beginPath() {}, clip() {},
       rect: (x, y, w, h) => clips.push([x, y, w, h]),
       getImageData: (x, y, w, h) => ({ data: strip(w, h) }),
       measureText: ch => ch === 'f'
@@ -29,6 +29,18 @@ globalThis.OffscreenCanvas = class {
   }
 };
 try {
+  // Six single glyphs leave two cells at the end of the first short slice.
+  {
+    const atlas = getSignAtlas();
+    for (const ch of '가나다라마바') atlas.glyph(ch);
+    atlas.word('드라이 수선'); atlas.word('커피 전문');
+    assert.equal(atlas.paint(0), false);
+    assert.equal(atlas.paint(0), true);
+    assert.deepEqual(clips.slice(6), [[6*cell,0,2*cell,cell], [0,0,2*cell,cell], [2*cell,0,4*cell,cell]]);
+    assert.deepEqual(origins, [['드라이 수선',8*cell], ['드라이 수선',0], ['커피 전문',4*cell]]);
+    disposeSignAtlas();
+    clips.length = 0;
+  }
   const { lettering } = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url)));
   setSignFinish(lettering);
   const a = getSignAtlas(), mat = getSignMaterial();
@@ -68,7 +80,8 @@ try {
     },
     generateMipmap() { mips++; },
   };
-  const renderer = {
+  const sent = [];
+  let renderer = {
     initTexture(tex) {
       assert.equal(tex.source.dataReady, false);
       assert.equal(tex.mipmapsAutoUpdate, false, 'do not mipmap empty storage');
@@ -134,6 +147,38 @@ try {
   B.v = B.i = 0;
   bakeGlyphSign(B, [...p.slice(0,8),'서한'], a);
   assert.equal(B.v, known, 'a full atlas must not turn an unknown letter into a solid square');
+  // A walk through the city: a full sheet takes back the letters of streets that are gone, never those in use
+  disposeSignAtlas();
+  {
+    const b = getSignAtlas(), road = b.glyph('\x01길');
+    const names = (from, n) => Array.from({ length: n }, (_, i) => '\x02' + String.fromCharCode(from + i));
+    const gwanak = b.lease(), myeongdong = b.lease(), euljiro = b.lease();
+    const A = names(0x4e00, 2000), M = names(0x6000, 1500), E = names(0x7000, 1800);
+    const at = A.map(gwanak.glyph), atM = M.map(myeongdong.glyph), word = gwanak.word('부대찌개 전문');
+    myeongdong.glyph(A[0]); // both streets show it
+    assert.equal(b.run(names(0xac00, 900)).every(c => c[0] === '\x02'), false, 'no room yet');
+    b.flush(); getSignMaterial().onBeforeRender(renderer = { ...renderer, initTexture() {}, copyTextureToTexture: (s, d, r) => sent.push(r) });
+    gwanak.release();
+    assert.ok(b.has(A[5]), 'a street left behind keeps its letters while there is room');
+    assert.ok(b.run(names(0xac00, 900)).every(c => c[0] === '\x02'), 'room for the next one');
+    const sent0 = sent.length, now = E.map(euljiro.glyph), inUse = new Set([...atM, at[0], road]);
+    assert.ok(now.every(Boolean), 'letters for the whole new street');
+    assert.equal(new Set(now).size, now.length);
+    assert.ok(now.every(s => !inUse.has(s)), 'letters in use stay');
+    assert.deepEqual(M.map(c => myeongdong.glyph(c)), atM);
+    assert.equal(b.glyph('\x01길'), road);
+    assert.equal(b.count, 4096);
+    b.flush(); getSignMaterial().onBeforeRender(renderer);
+    const cells = new Set(sent.slice(sent0).flatMap(({ min, max }) => { const out = []; for (let y = min.y; y < max.y; y += cell) for (let x = min.x; x < max.x; x += cell) out.push(y / cell * 64 + x / cell); return out; }));
+    assert.ok(now.every(s => cells.has(s)), 'every cell used again is sent to the card');
+    // Coming back: the words get their four cells in a row, drawn once more
+    euljiro.release();
+    const back = b.lease(); A.forEach(c => assert.ok(back.glyph(c)));
+    const again = back.word('부대찌개 전문'); assert.ok(again && again[0] % 64 <= 60 && word[0] % 64 <= 60);
+    assert.deepEqual(M.map(c => myeongdong.glyph(c)), atM);
+    myeongdong.release(); back.release(); back.release();
+    assert.equal(b.glyph('\x01길'), road);
+  }
   console.log('[PASS] Shared sign ink, partial texture uploads, atlas growth and exhaustion');
 } finally {
   disposeSignAtlas();

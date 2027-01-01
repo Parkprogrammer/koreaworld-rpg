@@ -542,7 +542,7 @@ export const MEDIANS={
       [[81,108,-1,1.2,0,0.04],[145,179,-14,-12,0.75,0],[179,210,-11,-9,-0.93,0.03]]]]},
   "-12":{19:[3662814837,[2979103663,952757524],
     -5552.519,9853.588,-.9866702,.1627326,67,2,[[0,99.594,0,0,6.816,-.0028011,1.5]]]},
-  "-7":{12:[3460404580,[3026765541,3898871425,1910096454],
+  "-7":{12:[3961163387,[3026765541,3898871425,1910096454],
     -3338.5,6447.7,.0418855,-.9991224,55,2,
     [[11.4,77.717,-3.488,.0041417,7.303,0,3],[109.117,156.484,-1.171,-.022663,7.345,0,3]],0]}
 };
@@ -556,7 +556,7 @@ function geometrySignature(ch,layers,walks=false) {
     // A change of bus designation elsewhere in the tile cannot move a
     // crossing. Keep explicit continuation bits and every median key.
     const f=r.flags;
-    const w=r.c===7 && (Math.abs(r.w-2.5)<.01 || Math.abs(r.w-3.1)<.01)?2.6:r.w; // paved footways of estates, cycle paths
+    const w=r.c===7 && (Math.abs(r.w-2.5)<.01 || Math.abs(r.w-3.1)<.01 || Math.abs(r.w-2.1)<.01)?2.6:r.w; // paved footways of estates, cycle paths
     const flags=walks && r.c>0 && r.c<=3 && r.w>=9 && f<=10?f&~12:f;
     h=Math.imul(h^paintKey(r.c,w,flags,r.pts),16777619);
   }

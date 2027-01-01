@@ -1,6 +1,8 @@
 // chunk-worker 상수 표 단일 출처, 메인(streamer.js)이 워커 init 메시지 `tables`(WORKER_TABLES 순서)로 전달해
 // 워커 번들에서 제외한다. 값,주석은 원래 src/chunk-worker.js 그대로(색은 sRGB, lin()은 선형 변환 v^2.2, 워커와 같은 식).
 // ⚠ GLASS,WALL을 바꾸면 scripts/recolor-hlod.mjs를 다시 실행(원거리 HLOD 외벽색 동기화).
+import fixedBands from '../data/shop-wall-boxes.json' with { type: 'json' };
+import { entryPins } from '../public/lib/shop-entries.js';
 import REAL_SHOPS from '../data/real-shops.json' with { type: 'json' };
 import ANNEXES from '../data/annexes.json' with { type: 'json' };
 import BUKCHON from './bukchon-mask.js';
@@ -9,8 +11,14 @@ import { sharosuFronts } from '../scripts/snu-station/sharosu-fronts.mjs';
 import { gwanakRoadFronts } from '../scripts/snu-station/gwanak-ro-fronts.mjs';
 import { bongcheonRoadFronts } from '../scripts/snu-station/bongcheon-ro-fronts.mjs';
 import { westFronts } from '../scripts/snu-station/west-fronts.mjs';
+import { eastFronts } from '../scripts/snu-station/east-fronts.mjs';
+import { northFronts } from '../scripts/snu-station/north-fronts.mjs';
+import { cornerFronts } from '../scripts/snu-station/corner-fronts.mjs';
+import { sanbonFronts } from '../scripts/sanbon/upper-fronts.mjs';
+import { pyeongchonFronts } from '../scripts/pyeongchon/upper-fronts.mjs';
 import { nakwonFronts } from '../scripts/jongno/nakwon-fronts.mjs';
 import { avenueFronts } from '../scripts/jongno/avenue-fronts.mjs';
+import { moranFronts } from '../scripts/moran/upper-fronts.mjs';
 const lin = c => c.map(v => v ** 2.2);
 export const GLASS = [[0.62, 0.74, 0.86], [0.55, 0.70, 0.74], [0.50, 0.54, 0.60], [0.78, 0.82, 0.86], [0.42, 0.56, 0.72]];
 export const SIGN = [[0.85, 0.18, 0.16], [0.16, 0.38, 0.78], [0.12, 0.58, 0.32], [0.95, 0.72, 0.10], [0.95, 0.93, 0.86], [0.92, 0.92, 0.92], [0.32, 0.33, 0.36]]; // 주황 → 아이보리,보라 → 짙은 회색(상수만, 절차적 추정): 서울 간판,창 시트는 흰,아이보리,짙은 바탕이 많음, 중성색 1/7 → 3/7, 붉은 계열 2/7 → 1/7(띠,창 시트,돌출 간판이 같은 색을 써 건물 하나가 한 원색으로 덮이던 인상 완화)
@@ -84,23 +92,6 @@ const PROFILE = [
     '4795,2734/4500,2594': [20.25, 20, 18.4, 16.4, 14.4, 12.6, 11.4, 10.9, 10.9, 11.2, 11.8, 12.6, 13.4, 14.3, 14.72],
     '4455,2596/5004,2871': [13.77, 13.4, 12.5, 11.3, 10.7, 11.2, 11.2, 11.4, 11.6, 12.1, 13.5, 16.0, 18.3, 18.4, 16.6, 15.6, 16.1, 18.0, 20.2, 22.4, 22.22],
     '4699,2504/4724,2488': [16.83, 16.95, 16.82],
-    // Dongjak-daero and line 4 cross above Olympic-daero. Preserve the short
-    // Banpo Stream spans while fitting the longer road links underneath.
-    // Estimated road profiles, see build-han-bridges.mjs.
-    '221,6676/174,6814': [17.6, 17.72, 18.05, 18.55, 19.2, 19.97, 20.74, 21.5, 22.38, 23.15, 23.59],
-    '174,6814/3,6897': [23.59, 23.53, 23.37, 23, 22.25, 21.22, 20.15, 19.4, 19.2],
-    '459,6874/-27,6902': [16.22, 16.24, 16.24, 16.26, 16.3, 16.5, 16.7, 17.1, 17.6, 18.2, 19.3, 19.2, 18.0, 17.1, 16.5, 16.5, 16.49, 17.16, 18.48, 18.48, 17.81, 17.02, 16.56, 16.7, 17.7, 18.6, 19.2, 19.2, 19.09],
-    '3,6897/-27,6902': [19.2, 19.23, 19.09],
-    '70,6909/627,6847': [20.4, 20.17, 19.65, 18.81, 17.92, 16.59, 16.42, 16.51, 17, 18.08, 19.2, 20.19, 21, 21.55, 21.74, 21.5, 21.18, 21, 21, 21.04, 21.08, 21.19, 21.4, 21.72, 22.13, 22.55, 22.9, 23.12],
-    '627,6847/667,6836': [23.12, 23.22, 23.11],
-    '237,6837/228,6791': [24.6, 24.03, 23.15, 22.18],
-    '200,6772/174,6814': [21.5, 22.12, 22.77, 23.18, 23.59],
-    '198,6795/140,7067': [22.69, 23.04, 23.02, 22.98, 23, 23.02, 23.04, 23.08, 23.07, 23.16, 23.13, 23.02, 22.75, 22.2, 21.27],
-    '237,6837/245,6710': [24.6, 23.83, 22.85, 21.56, 20.19, 18.86, 17.86],
-    '6,6863/490,6852': [18.5, 17.87, 17.59, 17.42, 17.2, 16.92, 16.43, 16.54, 16.94, 18.6, 21.03, 23.52, 26.05, 28.54, 31.05, 33.46],
-    '16,6852/524,6834': [17.63, 17.7, 17.58, 17.47, 17.46, 16.65, 16.46, 16.52, 17.1, 18.78, 21.05, 23.4, 25.52, 27.6, 29.65, 31.7, 33.72],
-    '459,6874/237,6837': [16.22, 16.24, 16.26, 16.3, 16.7, 17.4, 18.81, 20.43, 22.08, 23.61, 24.6],
-    '489,6818/1,6818': [31.78, 29.88, 27.86, 25.79, 23.71, 21.62, 19.56, 17.74, 16.7, 16.45, 16.55, 18.24, 20.65, 23.14, 25.65, 28.13, 30.58],
     // Jungnang
     '5506,-3744/5534,-3507': [28.57, 29.9, 31.6, 33.4, 35.2, 36.9, 38.3, 39.0, 39.3, 39.5, 39.66],
     '5555,-3714/5549,-3768': [31.64, 31.4, 31.0, 30.6, 30.1, 29.32],
@@ -279,6 +270,12 @@ function severanceEntry() {
 }
 
 // 워커 init 순서와 1:1, src/chunk-worker.js의 `[...] = msg.tables` 목록과 같은 순서 유지
+// Narrow glass doors are pinned by directed endpoints. Recreate the Float32
+// metres used by all three chunk codecs once, without rounding every wall.
+const shortDoors = Object.fromEntries(Object.keys(entryPins).map(key => [
+  key.split(',').map(cm => Math.fround(cm / 100)).join(','), 1
+]));
+
 export const WORKER_TABLES = [GLASS, SIGN, WALL, ROOF, ROAD_COL, ROAD_Y, SIDE, CURB, CONC, BARR, TURF, COPING_GLASS, PILOTI_COL, GABLE_COL, TANK_COL, AC_COL, PALETTE, PROFILE, ERA_WALL, BUKCHON, {
   1: dansungEntry(),
   2: { 0: jewelFront(9.02, 4), 1: jewelFront(14.076, 6), 2: jewelFront(8.405, 0) },
@@ -288,6 +285,12 @@ export const WORKER_TABLES = [GLASS, SIGN, WALL, ROOF, ROAD_COL, ROAD_Y, SIDE, C
   ...gwanakRoadFronts,
   ...bongcheonRoadFronts,
   ...westFronts,
+  ...eastFronts,
+  ...northFronts,
+  ...cornerFronts,
+  ...sanbonFronts,
+  ...pyeongchonFronts,
   ...nakwonFronts,
   ...avenueFronts,
-}, REAL_SHOPS, ANNEXES]; // scripts/bake-real-shops.mjs, scripts/bake-annexes.mjs
+  ...moranFronts,
+}, REAL_SHOPS, ANNEXES, shortDoors, fixedBands]; // scripts/bake-real-shops.mjs, scripts/bake-annexes.mjs

@@ -11,6 +11,16 @@ const validHit = ([kind, name, distance, direction]) =>
   Number.isInteger(direction) && direction >= -1 && direction < 8;
 
 export async function readSites(route, toXZ, signal, read = fetch) {
+  if (route.id.startsWith('district:link:') && route.sources?.length === 2) {
+    const packs = await Promise.all(route.sources.map(source => readSites(source, toXZ, signal, read)));
+    return route.stops.map(stop => {
+      for (const [i, source] of route.sources.entries()) {
+        const j = source.stops.findIndex(s => s.name === stop.name && s.x === stop.x && s.z === stop.z);
+        if (j >= 0) return packs[i][j];
+      }
+      throw Error('Unknown linked stop');
+    });
+  }
   const match = /^district:(walk:)?([가-힣]+ [가-힣]+)$/.exec(route.id);
   if (!match || signal.aborted) throw Error('Invalid tour');
   const host = match[2];
@@ -34,4 +44,31 @@ export async function readSites(route, toXZ, signal, read = fetch) {
     }
   }
   return list;
+}
+
+// Keep the dialog alive for Retry. Limit both headers and body parsing,
+// including readers that ignore abort, to the same budget as district walks.
+export async function requestSites(route, toXZ, signal, read = fetch) {
+  const closed = () => signal.reason ?? new DOMException('Closed', 'AbortError');
+  if (signal.aborted) throw closed();
+  const request = new AbortController();
+  let timer, cancel;
+  const deadline = new Promise((_, reject) => {
+    cancel = () => {
+      reject(closed());
+      request.abort();
+    };
+    signal.addEventListener('abort', cancel, { once: true });
+    timer = setTimeout(() => {
+      reject(Error('District facilities timeout'));
+      request.abort();
+    }, 15000);
+  });
+  try {
+    return await Promise.race([deadline, readSites(route, toXZ, request.signal, read)]);
+  } finally {
+    clearTimeout(timer);
+    request.abort();
+    signal.removeEventListener('abort', cancel);
+  }
 }

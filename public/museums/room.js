@@ -1,3 +1,4 @@
+import { visitor } from '../lib/visitor.js';
 // Inside a museum: its halls on the shell of public/walkin/room.js.
 import { enterRoom } from '../walkin/room.js';
 import { createCrew } from './crew.js';
@@ -15,10 +16,11 @@ export function stepper(job, ms = 12) {
   return { get value() { return made; }, work() { for (const t = performance.now(); !made && performance.now() - t < ms;) { const q = job.next(); if (q.done) made = q.value; } return !!made; } };
 }
 /** What a house of halls gives to the shell. P: a plan as planMuseum() draws it; made: what fitOut() returned; labels: { mesh, dispose } */
-export function hallView(T, P, made, { labels, sound, crew, s, name }) {
+export function hallView(T, P, made, { labels, sound, crew, s, name, materials = hallMaterials }) {
   return ({ scene, root, zero, place }) => {
-    const c = createWalker(), M = hallMaterials(T), solid = hallMesh(T, made.solid, M.solid, name + '-halls'), glass = hallMesh(T, made.glass, M.glass, name + '-glass');
+    const c = createWalker(), M = materials(T), solid = hallMesh(T, made.solid, M.solid, name + '-halls'), glass = hallMesh(T, made.glass, M.glass, name + '-glass');
     const sky = new T.HemisphereLight(0xfff2e0, 0x6a5f54, 1.5), lamp = new T.DirectionalLight(0xffecd0, 1.5);
+    if (P.entry) c.z = P.entry.z;
     glass.renderOrder = 3;
     scene.background = new T.Color(0x060606);
     root.position.set(zero.x, zero.y, zero.z); root.add(solid, glass, labels.mesh); scene.add(sky, lamp, lamp.target); root.updateMatrixWorld(true);
@@ -37,10 +39,12 @@ export function hallView(T, P, made, { labels, sound, crew, s, name }) {
 
 /** ctx: { K, museum, at (the door outside), low, onStep(room, dt), near(room, out), onLeave(room, back) } -> the room, or null when the visitor has gone elsewhere */
 export async function enterMuseum({ K, museum, at, low, ...calls }) {
-  const { THREE: T } = K, { st: s } = K.G(), P = planMuseum(museum), job = stepper(fitOut(P, createSink));
+  const valid = visitor(K), { THREE: T } = K, { st: s } = K.G(), layout = await museum.interior?.();
+  if (!valid() || !K.onFoot() || Math.hypot(s.pos.x - at.x, s.pos.z - at.z) > 6) return null;
+  const P = layout ? layout.plan(museum) : planMuseum(museum), job = stepper((layout?.fit || fitOut)(P, createSink));
   return enterRoom({
     K, ...calls, work: job.work, door: { ...at, kind: 'museum', id: museum.id },
-    look: { key: 'mu', icon: '🏛️', title: museum.ko, colour: '#0a0b0c', exposure: 1, pitch: .12, distance: 3.4 },
-    furnish: shell => hallView(T, P, job.value, { labels: createLabels(T, museum, P), sound: createHush(), crew: (npc, zero, scene) => createCrew(P, npc, zero, scene, low), s, name: 'museum' })(shell),
+    look: { key: 'mu', icon: '🏛️', title: museum.ko, colour: '#0a0b0c', exposure: 1, pitch: P.entry?.pitch ?? .12, distance: 3.4 },
+    furnish: shell => hallView(T, P, job.value, { materials: layout?.materials, labels: (layout?.labels || createLabels)(T, museum, P), sound: createHush(), crew: (npc, zero, scene) => createCrew(P, npc, zero, scene, low), s, name: 'museum' })(shell),
   });
 }

@@ -3,6 +3,7 @@
 #define C(x) clamp(x,0.,1.)
 #include <fog_pars_fragment>
 uniform vec3 uF,uL,uC[4],uP[NB];
+uniform vec3 uBanpo;
 uniform samplerCube uRiverSky;
 uniform vec3 uRiverLight;
 
@@ -369,8 +370,14 @@ void main(){
     // A shallow pixel may straddle metres of water and a few centimetres
     // of bank. Fade unreliable depth hits into the geometric bank estimate.
     float depthFit=1.-S(.9,5.,pixel)*(1.-S(.13,.32,V.y));
-    float facing=max(.12,abs(dot(normalize(vBank.xy),toEye.xz)));
-    float travel=clamp(length(vBank.xy)*(dot(vBank.xy,-toEye.xz)>0.?vU:1.-vU)/facing,40.,2600.);
+    // When depth is missing or uncertain, looking along the bank
+    // can switch the distance from 40 m to 2600 m in a pixel.
+    // Ease both banks towards the horizon in inverse distance.
+    float across=dot(normalize(vBank.xy),-toEye.xz);
+    float facing=max(.12,abs(across));
+    float path=clamp(length(vBank.xy)*(across>0.?vU:1.-vU),40.*facing,2600.*facing);
+    if(uMirrorInfo.y<.5||depthFit<1.)facing=mix(path/2600.,facing,S(0.,.12,abs(across)));
+    float travel=path/facing;
     vec3 sum=vec3(0.);
     float mirrored=0.;
     for(int i=0;i<6;i++){
@@ -674,7 +681,7 @@ centre=c;\
 }\
 }
       if(abs(o.x-(10378.50))<1.){\
-c=284.00+88.00*clamp(floor((station-(284.00))/88.00+.5),0.,6.);\
+c=214.00+88.00*clamp(floor((station-(214.00))/88.00+.5),0.,10.);\
 q=abs(station-c);\
 if(q<across){\
 across=q;\
@@ -711,22 +718,28 @@ across=q;\
 centre=c;\
 }\
 }
-      if(abs(o.x-(13930.90))<1.){\
-c=250.00+82.00*clamp(floor((station-(250.00))/82.00+.5),0.,4.);\
+      if(abs(o.x-(13932.50))<1.){\
+c=278.00+77.00*clamp(floor((station-(278.00))/77.00+.5),0.,2.);\
 q=abs(station-c);\
 if(q<across){\
 across=q;\
 centre=c;\
 }\
- c=762.00+82.00*clamp(floor((station-(762.00))/82.00+.5),0.,2.);\
+ c=580.00+180.00*clamp(floor((station-(580.00))/180.00+.5),0.,1.);\
+q=abs(station-c);\
+if(q<across){\
+across=q;\
+centre=c;\
+}\
+ c=832.00+77.00*clamp(floor((station-(832.00))/77.00+.5),0.,2.);\
 q=abs(station-c);\
 if(q<across){\
 across=q;\
 centre=c;\
 }\
 }
-      if(abs(o.x-(16578.00))<1.){\
-c=419.00+88.00*clamp(floor((station-(419.00))/88.00+.5),0.,7.);\
+      if(abs(o.x-(16585.60))<1.){\
+c=432.00+125.00*clamp(floor((station-(432.00))/125.00+.5),0.,5.);\
 q=abs(station-c);\
 if(q<across){\
 across=q;\
@@ -842,7 +855,15 @@ centre=c;\
     }
     bool rail=b.z<0.;
     vec3 hue=rail?vec3(.079,.64,1.):uP[i];
-    if(b.w<0.||(legacy&&b.w>0.))hue=C(abs(mod((span-b.x)/(b.y-b.x)*5.1+vec3(0.,4.,2.),6.)-3.)-1.);
+    if(b.w<0.||(legacy&&b.w>0.)){
+      // Deck lights remain on between shows. Only the nozzle span casts
+      // the moving colours of the jets. uBanpo.xy uses deck station metres.
+      float stationK=(span-uBanpo.x)/max(uBanpo.y-uBanpo.x,1.);
+      float jets=uBanpo.z*S(-.04,.04,stationK)*(1.-S(.96,1.04,stationK));
+      vec3 lamps=C(abs(mod((span-b.x)/(b.y-b.x)*5.1+vec3(0.,4.,2.),6.)-3.)-1.);
+      vec3 spray=C(abs(fract(stationK*2.+(t-1.2)*.05+vec3(0.,.667,.333))*6.-3.)-1.);
+      hue=mix(.24*lamps+vec3(.085,.081,.074),.18*lamps+.82*spray,jets);
+    }
     float width=rail?40.:52.;
     float caps=0.;
     if(dm<380.)caps=(vn(vW.xz*2.73+vec2(t,-.86*t)).x-.5)*(1.-S(95.,380.,dm));

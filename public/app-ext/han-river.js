@@ -3,14 +3,14 @@ import {buildMapo, mapoPath, mapoLanes, ROAD_UV as ROAD} from './mapo-bridge.js'
 // Han River water and bridges, built once at the start. Moved out of the Vite bundle (2026-12-23, JS total guard):
 // src/main.js loads it by URL while the start screen loads and calls make(dependencies). Node tests and the WebGPU
 // scene get the same buildHanRiverSystem from src/han-river-build.js. River data stays in src/hanriver.js (H reads it live).
-import { bridgeParts, pierStations, mapoPiers, JET } from './han-parts.js';
+import { bridgeParts, dongjakTowers, pierStations, mapoPiers, JET, ARCH_FOOT } from './han-parts.js';
 // The rainbow fountain of Banpo: 380 swinging nozzles (30 degrees up, 15 down) on both edges of the bridge.
 // ESTIMATE: 16 m/s at the nozzle and the dance patterns. About 9,100 triangles, one draw, only during a show.
 function jets(THREE, pt, f0, f1, half, y0) {
   const p = [], o = [], u = [], ix = [], N = 190, M = 12;
   for (const sg of [-1, 1]) {
     const bs = p.length / 3, a = pt(0, 0, 0), b = pt(0, sg, 0), ox = b[0] - a[0], oz = b[2] - a[2];
-    for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { p.push(...pt(f0 + (f1 - f0) * i / N, sg * half, y0)); o.push(ox, oz); u.push(i, j / M); }
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { p.push(...pt(f0 + (f1 - f0) * i / N, sg * half, y0(f0 + (f1 - f0) * i / N))); o.push(ox, oz); u.push(i, j / M); }
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const k = bs + i * (M + 1) + j; ix.push(k, k + M + 1, k + 1, k + 1, k + M + 1, k + M + 2); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aO', new THREE.Float32BufferAttribute(o, 2)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix);
@@ -38,9 +38,12 @@ void main(){
   plume=mix(plume,.5,smoothstep(.36,1.,max(px.x*3.7,px.y*9.)));
   float foam=.52*plume+.48*grains;
   // The solid core thins into filaments. Integrate its coverage when a pixel spans a row of jets.
-  float shift=(plume-.5)*(.025+.26*spread);
+  // The tail shears into strands. Average its coverage again when the
+  // camera can no longer separate adjacent nozzles.
+  float breakup=spread*smoothstep(.18,.82,foam)*(1.-smoothstep(.12,.65,px.x));
+  float shift=(plume-.5)*(.025+.26*spread)+(grains-.5)*.35*breakup;
   float f=abs(fract(v.x+shift)-.5);
-  float w=.043+.095*spread;
+  float w=.043+.095*spread*(.55+.72*foam);
   float blur=sqrt(w*w+.19*px.x*px.x);
   float core=exp(-f*f/(blur*blur))*w/blur;
   float mist=exp(-f*f/(.036+.13*spread));
@@ -50,7 +53,8 @@ void main(){
   float jet=core*mix(.96,.39,spread)+mist*(.08+.39*spread)*smoothstep(.19,.76,foam);
   // A broken fringe of pale spray at the river. No extra particles or transparent pass.
   float impact=1.-smoothstep(.04,.62+1.5*plume,z);
-  float spray=impact*(.30+.60*foam);
+  jet*=1.-.54*breakup;
+  float spray=impact*(.16+.66*foam)*mix(.38+.62*smoothstep(.26,.67,plume),1.,far);
   float a=clamp(uA*(jet*(1.-.63*impact)+spray),0.,1.);
   float hue=v.x/190.*2.+v.z*.05;
   vec3 lamp=clamp(abs(fract(hue+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);
@@ -64,7 +68,7 @@ void main(){
 // Roadway of the decks, drawn in metres like the streets on land. Until 2026-12 it was a picture of 120 pixels across the whole deck, 25 cm
 // each, so every line was a blurred band up close. A road quad carries its kind and width (cm) in the colour, see paved(), and
 // metres across and along in uv, see lanes().
-// Kinds: 0 bare asphalt, 1 the usual deck, 2 Hangang, 3 Mapo, 4 Wonhyo Bridge. The last two follow the A2 lane centres of the road survey
+// Kinds: 0 bare asphalt, 1 the usual deck, 2 Hangang, 3 Mapo, 4 Wonhyo, 5 bare slab, 6 to 8 a roadway of 2 to 4 lanes of its own (Gangdong Bridge). These follow the A2 lane centres of the road survey
 // (about 3.25 m apart, a little less here so that the edge line stays off the kerb). Lane counts of the others are estimates: as many
 // lanes of about 3.5 m as fit. The carriageway takes 5/6 of the width, as the kerbs of public/nature/han-bridge.js do. Dashes, line widths and paint colours are those of the streets (road.1.1.glsl).
 const paved = (kind, w) => kind << 16 | Math.round(w * 100);
@@ -81,6 +85,9 @@ if(vCast.z<-.5){
   if(kind>1.5){ first=2.8; lane=4.18; n=4.; edge=19.93; }
   if(kind>2.5){ first=3.5; lane=3.2; n=5.; edge=19.75; inner=3.12; }
   if(kind>3.5){ first=.7; lane=3.1; n=2.; edge=7.2; inner=.36; }
+  // Gangdong: a slab between the roadways, then roadways of 2, 3 or 4 lanes measured from two metres before their yellow line
+  if(kind>4.5){ edge=99.; inner=98.; first=99.; }
+  if(kind>5.5){ first=2.; n=kind-4.; lane=(wide-4.)/n; inner=0.; }
   if(kind<.5)edge=99.;
   float near=1.-smoothstep(.03,.2,far), mid=1.-smoothstep(.4,2.2,far);
   float patchy=castNoise(vCast.xy*vec2(.33,.045)), worn=castNoise(vCast.xy*vec2(2.1,.7)), grain=castNoise(vCast.xy*19.);
@@ -232,8 +239,9 @@ function mkBuf(hasUv, hasN, size = 8192) {
   const n0 = () => count, box = (first, ranges, ux, uz) => {
     if (first === count) return;
     // Mapo's two carriageways, rails, piers and lamps run the length of
-    // the bridge in separate passes. Only group the index of a large deck.
-    const dense = count - first >= 131072;
+    // the bridge in separate passes. Group light ribbons along the river
+    // in the same way, keeping the original bank and bridge vertex order.
+    const dense = hasN < 0 || ranges.bySpan || count - first >= 131072;
     const band = dense && new Uint8Array((count - first) / 4);
     const next = dense && new Uint32Array(bins);
     const groups = Array.from({ length: dense ? bins : 1 }, () => []);
@@ -313,6 +321,40 @@ function mkBuf(hasUv, hasN, size = 8192) {
     p = n = c = u = null;
     return giveUp(geo);
   }, n0, box];
+}
+// hanWater.beam fades every vertex to black by 4900 m (bank rows by
+// 3100 m), before expanding the ribbon. Keep one indexed draw, including
+// the gaps between lit bands. Bounds depend on the eye, never its heading.
+function limitBeams(mesh, cuts) {
+  const g = mesh.geometry, local = new THREE.Matrix4();
+  const before = mesh.onBeforeRender, after = mesh.onAfterRender;
+  const whole = () => g.setDrawRange(0, Infinity);
+  function trim(renderer, scene, camera) {
+    if (camera.isArrayCamera) return whole();
+    // Inverse rows give the support of the view-space sphere along each
+    // local axis, even under a scaled parent. One metre for roundoff.
+    const m = local.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld).invert().elements;
+    if (!m[15]) return whole();
+    const x = 4901 * Math.hypot(m[0], m[4], m[8]), y = 4901 * Math.hypot(m[1], m[5], m[9]), z = 4901 * Math.hypot(m[2], m[6], m[10]);
+    let first = -1, end = 0;
+    for (let i = 0; i < cuts.length; i += 8) {
+      if (m[12] + x < cuts[i] || m[12] - x > cuts[i+4] ||
+          m[13] + y < cuts[i+1] || m[13] - y > cuts[i+5] ||
+          m[14] + z < cuts[i+2] || m[14] - z > cuts[i+6]) continue;
+      if (first < 0) first = cuts[i+3];
+      end = cuts[i+3] + cuts[i+7];
+    }
+    if (first < 0) g.setDrawRange(0, 0);
+    else g.setDrawRange(first, end - first);
+  }
+  mesh.onBeforeRender = trim;
+  mesh.onAfterRender = whole;
+  g.addEventListener('dispose', function release() {
+    g.removeEventListener('dispose', release);
+    if (mesh.onBeforeRender === trim) mesh.onBeforeRender = before;
+    if (mesh.onAfterRender === whole) mesh.onAfterRender = after;
+    whole();
+  });
 }
 // 289^2 RGBA32F texels, once per context. Keep the procedural path on
 // devices without a renderable float attachment.
@@ -396,6 +438,44 @@ function riverMirror(scene, renderer, water, level) {
   return { bind };
 }
 
+// The straight chord between sections 29 and 30 cuts off the channel
+// behind Seorae. Only replace its south triangle. No T junctions on the
+// shared edges, no coplanar water and no second draw for the inlet.
+function seoraeInlet(pos, uv, index, y) {
+  const { SEORAE_REACH, inSeorae } = H;
+  if (!SEORAE_REACH) return;
+  const a = 58, b = 60, c = 59; // south 29, south 30, north 29
+  const ax = pos[a * 3], az = pos[a * 3 + 2];
+  const dx = pos[b * 3] - ax, dz = pos[b * 3 + 2] - az;
+  const ux = pos[c * 3] - ax, uz = pos[c * 3 + 2] - az;
+  const det = dx * uz - dz * ux;
+  // Older river modules did not extend the ribbon under the banks.
+  if (!(Math.abs(ax - 446) < 1 && Math.abs(az - 6767) < 1 && det < 0)) return;
+  const first = 29 * 6;
+  if (index[first] !== a || index[first + 1] !== b || index[first + 2] !== c) return;
+  const inner = (x, z) => {
+    // Interpolate the unchanged triangle at the two interior points.
+    // Keep the old U coordinates across the main channel.
+    const t = ((x - ax) * uz - (z - az) * ux) / det;
+    const s = ((z - az) * dx - (x - ax) * dz) / det;
+    pos.push(x, y, z);
+    uv.push(uv[2 * a] * (1 - t - s) + uv[2 * b] * t + uv[2 * c] * s, 29 + t);
+  };
+  const k = pos.length / 3;
+  inner(680, 6571);
+  inner(1440, 6182);
+  // The 1 m terrain cuts the visible water line. The fade must finish
+  // under dry ground, including at both mouths of the channel.
+  for (const [x, z] of SEORAE_REACH) {
+    const side = x < 1100 ? a : b;
+    pos.push(x, y, z);
+    uv.push(uv[side * 2], uv[side * 2 + 1]);
+  }
+  const l = k + 1, p = l + 1, q = p + 1, r = q + 1, s = r + 1;
+  index.splice(first, 3, a, k, c, k, l, c, l, b, c, a, p, k, k, p, q, k, q, l, l, q, r, l, r, s, l, s, b);
+  return inSeorae;
+}
+
 function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
   scene.userData.hanRail=H.railSpans;
   const group = new THREE.Group(); group.name = 'han-river-system';
@@ -427,6 +507,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
     rUv.push(-l / w, i, 1 + r / w, i);
     if (i > 0) { const k = i * 2; rIdx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
   }
+  const inletAt = seoraeInlet(rPos, rUv, rIdx, waterY);
   const waterMat = new THREE.ShaderMaterial({
     // Three refreshes these together with the terrain as altitude and weather change.
     fog: true,
@@ -435,6 +516,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       uF: { value: new THREE.Vector3(0, 0.85, 0) }, tSeoulNight, uWave: SWAY_U.uWave, // 바람 따라 물결 (tree-wind.js waveK)
       uL: { value: new THREE.Vector3(0.3, 0.7, 0.5).normalize() },
       uC: { value: HAN_PAL }, uRows: { value: H._hanWater?.rows },
+      uBanpo: { value: new THREE.Vector3(JET[0], JET[1], 0) },
       uRiverSky: { value: null }, uRiverLight: { value: new THREE.Vector3() },
       uA: { value: new Float32Array(brA) }, uB: { value: new Float32Array(brB) }, uP: { value: new Float32Array(brC) },
     },
@@ -452,7 +534,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
   const riverMesh = new THREE.Mesh(mkGeo(rPos, rIdx, 0, 0, rUv), waterMat); if (mirror) riverMesh.onBeforeRender = mirror.bind; riverMesh.renderOrder = 1; riverMesh.name = 'han-water'; group.add(riverMesh);
 
   const C = 0x9ea4ac, CD = 0x7c828b, WD = 0x5d646d, W = 0xc3c7ca, ST = 0x375678, DK = 0x484f58, GD = 0xd9a844;
-  const [Dq, Dp, Dg, Dn, Db] = mkBuf(1, 1, 408e3), [Aq, Ap, Ag, An, Ab] = mkBuf(0, 1, 148e3), [Gq, bulb, Gg] = mkBuf(!!beams, beams ? -1 : 0, 22e3);
+  const [Dq, Dp, Dg, Dn, Db] = mkBuf(1, 1, 408e3), [Aq, Ap, Ag, An, Ab] = mkBuf(0, 1, 148e3), [Gq, bulb, Gg, , Gb] = mkBuf(!!beams, beams ? -1 : 0, 22e3);
   // One screen-facing ribbon per source. Reuse the builder's normal slot
   // for the tangent. The vertex shader expands the two sides of the line.
   const Gp = !beams ? bulb : (a,b,w,h,c) => {
@@ -512,11 +594,20 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       return;
     }
     const lc = s => brCol(bi, s, lenU).getHex();
+    // Only the flared shoulders move. Girders, track bed and arch ribs
+    // keep their own offsets. The same profile feeds the walking surface.
+    const rim = U.bays && ((s,l) => Math.abs(l) < hw-.5 ? l :
+      l + Math.sign(l) * (offsetAt(U.bays[+(l>0)].edge,s)-hw));
     // Include every bend in the deck, barrier and light sweeps in station order.
-    const dk = d => [...new Set([d.sA,d.sa,d.sb,d.sB,d.junctionEnd ?? d.sA,...(d.exits?.flat()||[]),...(d.grade||[]).map(p=>p[0]),...(bi===11 ? turnGaps.flat() : []),...(b.curve || []).map(p=>p[0])])]
-      .filter(s=>s>=d.sA && s<=d.sB).sort((a,b)=>a-b).map(s=>[s,deckYAt(d,s)]);
+    const dk = d => {
+      const ways = (d.roadways || []).flatMap(r => [...r.in, ...r.out, ...r.n, ...(r.edge || [])]);
+      const stations = [d.sA, d.sa, d.sb, d.sB, d.junctionEnd ?? d.sA, ...(d.exits?.flat() || []),
+        ...(bi === 11 ? turnGaps.flat() : []), ...[...(d.grade || []), ...ways, ...(b.curve || [])].map(p => p[0])];
+      return [...new Set(stations)].filter(s => s >= d.sA && s <= d.sB)
+        .sort((a,b) => a-b).map(s => [s, deckYAt(d,s)]);
+    };
     const st = (P, K, w, t, l, c, dy = 0) => {
-      for (let i = 0; i + 1 < K.length; i++) P(pt(K[i][0], l, K[i][1] + dy - t * 0.5), pt(K[i + 1][0], l, K[i + 1][1] + dy - t * 0.5), w * 2, t, typeof c === 'function' ? c((K[i][0] + K[i + 1][0]) * 0.5) : c);
+      for (let i = 0; i + 1 < K.length; i++) P(pt(K[i][0], rim ? rim(K[i][0],l) : l, K[i][1] + dy - t * 0.5), pt(K[i + 1][0], rim ? rim(K[i+1][0],l) : l, K[i + 1][1] + dy - t * 0.5), w * 2, t, typeof c === 'function' ? c((K[i][0] + K[i + 1][0]) * 0.5) : c);
     };
     // Both the running rails and their supports follow the same endpoints.
     // Keep the full crossing in the existing river batches, independent of
@@ -535,8 +626,10 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
         const bar = (P,l,h,w,t,col) => P(pos(-.1,l,h),pos(len+.1,l,h),w,t,col,1);
         const single = bi === 10 && j >= 4, side = j%2 ? 1 : -1;
         // The centre of a shared road bridge already has a deck.
-        const depth = !rail && i > 1 && i < path.length-1 ? .28 : 1.85;
-        bar(Dp,0,.3-depth/2,single ? 5.6 : 4.5,depth,iron ? 0x182625 : DK);
+        // On Dongjak, the Line 4 rails run on the shared bed below.
+        // Leave the separate beams only on the two approaches.
+        const inside = !rail && i > 1 && i < path.length-1, depth = inside ? .28 : 1.85;
+        if (bi !== 12 || !inside) bar(Dp,0,.3-depth/2,single ? 5.6 : 4.5,depth,iron ? 0x182625 : DK);
         for (const s of S) bar(Ap,s*.7175,.385,.09,.17,0x87827b);
         if (rail) {
           const col = bi===10 ? (single ? 0x023c30 : j<2 ? 0x074320 : 0x545e66) : ST;
@@ -637,7 +730,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       }
     }
     if (rail && lines) return;
-    const railBed = (K, bw, bh, tr) => { if (bw) st(Dp, K, bw, bh, 0, DK, bh); if (lines) return; [-tr, -tr * 0.5, tr * 0.5, tr].forEach(l => st(Ap, K, 0.12, 0.16, l, DK, bh + 0.16)); };
+    const railBed = (K, bw, bh, tr, color = DK) => { if (bw) st(Dp, K, bw, bh, 0, color, bh); if (lines) return; [-tr, -tr * 0.5, tr * 0.5, tr].forEach(l => st(Ap, K, 0.12, 0.16, l, DK, bh + 0.16)); };
 
     const arch = (s0, s1, hA, col, segs = 12, lean = 0, niel, midLane = 0, ties) => {
       const l0 = hw - 0.7 - Math.abs(midLane), rW = lean ? 1.5 : 1.2, rH = lean ? 1.8 : 1.4, mid = (s0 + s1) * 0.5;
@@ -695,7 +788,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       }
     };
 
-    const parts = bridgeParts({ q: Dq, pr: Dp, pt, b, bi, waterY, deckYAt }), { pier, strip } = parts;
+    const parts = bridgeParts({ q: Dq, pr: Dp, pt, b, bi, waterY, deckYAt, rim, offsetAt }), { pier, strip } = parts;
     near.push([b, parts, (e, d, K) => sides(e, K, d)]);
     const rPiers = (d, tw, last = -1e9) => {
       const f = s => s > last + 20 && pier(s, deckYAt(d, s) - d.t, d.w * 0.72, tw);
@@ -715,6 +808,45 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
         runs.push(path.filter(([s])=>(!j || s>=gap[j-1]) && (j===gap.length || s<=gap[j])));
       return runs;
     };
+    // Join a tapering outer lane to the through lanes without squeezing
+    // their dash pattern. The last UV interval shrinks with that lane.
+    function flaredRoad(r, e, s0, y0, s1, y1) {
+      const value = (l, s) => typeof l === 'function' ? l(s) : l;
+      const paint = (lo, hi, u, v, kind, width) => {
+        const A = value(lo,s0), B = value(hi,s0), C = value(hi,s1), D = value(lo,s1);
+        Dq(pt(s0,e*A,y0),pt(s0,e*B,y0),pt(s1,e*C,y1),pt(s1,e*D,y1),
+          paved(kind,width),[0,1,0],[ROAD+value(u,s0),s0,ROAD+value(v,s0),s0,ROAD+value(v,s1),s1,ROAD+value(u,s1),s1]);
+      };
+      const inner = e*r.in[0][1], outer = e*r.out.at(-1)[1], main = outer-inner;
+      const end = s => Math.max(outer+.04,e*offsetAt(r.out,s)), walk = s => offsetAt(r.edge,s)-2.45;
+      const apron = s => 2+main+walk(s)-outer;
+      // Yellow edge beside the tracks, then the white edge and the curb.
+      if (s0 < r.out.at(-1)[0]) {
+        const full = main*4/3;
+        paint(inner-.6,outer,1.4,2+main,8,4+full);
+        paint(outer,end,2+main,2+full,8,4+full);
+        paint(end,walk,2+full,s=>2+full+walk(s)-end(s),8,4+full);
+      } else paint(inner-.6,walk,1.4,apron,7,4+main);
+      paint(walk,s=>walk(s)+2.45,0,2.45,5,8);
+    }
+    // Several roadways on one deck: asphalt with its own lanes for each, slab between them. The outer ones reach the parapets.
+    const roadway = (d, s0, y0, s1, y1, h) => {
+      const R = d.roadways, at = (line, s) => offsetAt(line, s), mid = (s0 + s1) / 2, bands = [];
+      const inward = (r, s) => at(r.in, s), toward = r => at(r.out, mid) < at(r.in, mid) ? -1 : 1;
+      R.forEach((r, i) => {
+        const g = toward(r), lo = s => i ? at(r.in, s) - .6 : -h, hi = s => i === R.length - 1 ? h : i ? at(r.out, s) + .6 : at(r.in, s) + .6;
+        const n = r.n.findLast(q => q[0] <= mid + .01)?.[1] ?? r.n[0][1], w = Math.abs(at(r.out, mid) - at(r.in, mid));
+        const lines = r.n.length > 1 && n < r.n[0][1] ? n * 3.41 : w;
+        if (r.edge) flaredRoad(r, g, s0, y0, s1, y1);
+        else bands.push([lo, hi, n + 4, lines + 4, (s, l) => g * (l - inward(r, s)) + 2]);
+        if (i + 1 < R.length) bands.push([hi, s => at(R[i + 1].in, s) - .6, 5, 8, (s, l) => l]);
+      });
+      for (const [lo, hi, kind, wide, x] of bands) {
+        const a = hi(s0), c = hi(s1), e = lo(s1), f = lo(s0);
+        Dq(pt(s0, a, y0), pt(s1, c, y1), pt(s1, e, y1), pt(s0, f, y0), paved(kind, wide), [0, 1, 0],
+          [ROAD + x(s0, a), s0, ROAD + x(s1, c), s1, ROAD + x(s1, e), s1, ROAD + x(s0, f), s0]);
+      }
+    };
     b.decks.forEach((d, di) => {
       const K = dk(d), dhw = d.w * 0.5, road = !rail && !(bi === 18 && di), twin = d.w >= 26 || bi === 11, at = [];
       // Pier stations of the river spans, see SPANS in han-parts.js.
@@ -724,14 +856,19 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       for (let i = 0; i + 1 < KR.length; i++) {
         const [s0, y0] = KR[i], [s1, y1] = KR[i + 1];
         // Leave junction paint to the approaches until the median starts.
+        if (d.roadways) { roadway(d, s0, y0, s1, y1, dhw); continue; }
         const kind = d.junctionEnd != null && s0 < d.junctionEnd ? 0 : bi === 11 ? 2 : bi === 8 ? 3 : bi === 9 ? 4 : 1;
         Dq(pt(s0, dhw, y0), pt(s1, dhw, y1), pt(s1, -dhw, y1), pt(s0, -dhw, y0), road ? paved(kind, d.w) : DK, [0, 1, 0], road && lanes(s0, s1, dhw));
       }
       for (const [i, dr] of [[0, -1], [KR.length - 1, 1]]) {
         const [s, y] = KR[i];
-        Dq(pt(s, dhw, y), pt(s, -dhw, y), pt(s, -dhw * .7, y - d.t), pt(s, dhw * .7, y - d.t), CD, [b.ux * dr, 0, b.uz * dr], Array(8).fill(0));
+        const a = rim ? rim(s,dhw) : dhw, c = rim ? rim(s,-dhw) : -dhw;
+        Dq(pt(s, a, y), pt(s, c, y), pt(s, c * .7, y - d.t), pt(s, a * .7, y - d.t), CD, [b.ux * dr, 0, b.uz * dr], Array(8).fill(0));
       }
-      parts.deck(d, KR, at);
+      // The road tapers and gaps in the railing do not bend the
+      // straight girders or rail bed under Line 4.
+      const core = d.bays ? parts.cut(d.grade,150) : K;
+      parts.deck(d, KR, at, d.bays && [KR[0], ...core, KR.at(-1)]);
 
       if (!road) railBed(K, 0, 0, 3.2);
       for (const sg of S) for (const path of sides(sg,K,d)) {
@@ -739,6 +876,12 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
         const l = sg * dhw, m = l - sg * .5, n = [nx * sg, 0, nz * sg], c = 0xa3a4a1;
         strip(path, l, .55, l, 0, c, n, 1); strip(path, m, .55, m, 0, c, [-n[0], 0, -n[2]], 1); strip(path, l, .55, m, .55, c, [0, 1, 0], 1, .4, .4);
         for (const y of path.length > 1 ? [1.2, .9] : []) st(Ap, parts.cut(path, 150), .045, .09, l - sg * .25, 0x9aa0a4, y);
+      }
+      // Concrete barriers beside the gaps between roadways.
+      for (const wall of d.walls || []) for (let k = 1; k < core.length; k++) {
+        const [s0, y0] = core[k - 1], [s1, y1] = core[k], l0 = offsetAt(wall, s0), l1 = offsetAt(wall, s1), q = (e, u) => [pt(s0, l0 + e, y0 + u), pt(s1, l1 + e, y1 + u)];
+        for (const e of [-.14, .14]) { const [a, c] = q(e, 0), [f, g] = q(e, .85); Dq(a, c, g, f, C, [nx * Math.sign(e), 0, nz * Math.sign(e)]); }
+        const [a, c] = q(.14, .85), [f, g] = q(-.14, .85); Dq(a, c, g, f, C, [0, 1, 0]);
       }
       if (road && d.med) for (let k=1;k<K.length;k++) {
         if (K[k-1][0] < (d.junctionEnd ?? d.sA)) continue;
@@ -754,12 +897,10 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       }
       if (lights && !di) {
         const post = (s, sg) => {
-          const y0 = deckYAt(d, s), pl = sg * (dhw - 0.35), tp = pt(s, pl - sg * 2.2, y0 + 8.3); Ap(pt(s, pl, y0 + 0.5), pt(s, pl, y0 + 7.8), 0.22, 0.22, DK, 0, 0, 0.14, 0.14); as(pt(s, pl, y0 + 7.6), tp, 0.12, DK); Gp(tp, pt(s, pl - sg * 2.8, y0 + 8.2), 0.35, 0.2, 0xffedbc);
-          // Rows for the lamp map (street-glow.js). It knows one height for each spot, so over Jamsu Bridge the light hangs a little lower: that leaves
-          // room for the tubes of the deck below (public/nature/jamsu.js) and both roads stay lit. Over the slopes of the lower road, where the decks draw apart
-          // or its own lamps are few, the lamp keeps to its own edge. h is the spread, not the height: posts 52 m apart throw their light far along the road (estimate).
-          const over = L && bi === 13 && s > L.sA - 20 && s < L.sB + 20, apart = over && (s < 330 || s > 1056 || y0 - deckYAt(L, s) > 9.5);
-          lamps.push({ hx: tp[0], hz: tp[2], y: y0 - (over ? 1.1 : 0), h: apart ? 8.3 : 14, r: apart ? 14 : 46, dim: over ? 1.4 : 2.2 });
+          const y0 = deckYAt(d, s), pl = (rim ? rim(s,sg*dhw) : sg*dhw) - sg*.35, tp = pt(s, pl - sg * 2.2, y0 + 8.3); Ap(pt(s, pl, y0 + 0.5), pt(s, pl, y0 + 7.8), 0.22, 0.22, DK, 0, 0, 0.14, 0.14); as(pt(s, pl, y0 + 7.6), tp, 0.12, DK); Gp(tp, pt(s, pl - sg * 2.8, y0 + 8.2), 0.35, 0.2, 0xffedbc);
+          // Rows for the lamp map (street-glow.js). h is the spread, not the height: posts 52 m apart throw their light far along the road (estimate).
+          // Weaker over Jamsu Bridge: the map knows one height for each spot, and the tubes of the lower road (public/nature/jamsu.js) need their strip of it.
+          lamps.push({ hx: tp[0], hz: tp[2], y: y0, h: 14, r: 46, dim: bi === 13 ? 1.44 : 2.2 });
         };
         const from = d.sa + 18, to = (bi===18 ? d.sB - 60 : d.sb) - 14; let end = from;
         run(from, to, 52, s => { end = s; for (const sg of S) post(s, sg); });
@@ -771,11 +912,20 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       if (lights && (!di || bi === 13)) {
         const fk = []; for (let i = 0; i + 1 < K.length; i++) { const [s0, y0] = K[i], [s1, y1] = K[i + 1], n = Math.max(1, Math.ceil((s1 - s0) / 45)); for (let j = 0; j < n; j++) fk.push([s0 + (s1 - s0) * j / n, y0 + (y1 - y0) * j / n]); } fk.push(K[K.length - 1]);
         if (bi === 18) fk.splice(0, fk.findIndex(([s]) => s > -12)); // south of that the slab is inside the hill
-        for (const sg of S) { for (const path of sides(sg,fk,d)) st(Gp, path, 0.12, 0.2, sg * (dhw - 0.25), lc, 1.25); st(Gp, fk, 0.1, Math.min(0.75, d.t * 0.4), sg * (dhw + 0.1), lc, -0.25); }
+        for (const sg of S) {
+          let rimPath = fk;
+          if (d.bays) {
+            const i=+(sg>0), {edge}=d.bays[i];
+            const knots = new Set([...edge.map(p=>p[0]),...d.exits[i],d.sB]);
+            rimPath=parts.cut([...knots].sort((a,b)=>a-b).map(v=>[v,deckYAt(d,v)]),45);
+          }
+          for (const path of sides(sg,rimPath,d)) st(Gp, path, 0.12, 0.2, sg * (dhw - 0.25), lc, 1.25);
+          st(Gp, rimPath, 0.1, Math.min(0.75, d.t * 0.4), sg * (dhw + 0.1), lc, -0.25);
+        }
       }
       if (at.length) {
         // The Seongsu truss hangs below the deck and stands on short wall piers.
-        for (const s of at) bi === 16 ? parts.wallPier(s, deckYAt(d,s) - d.t - 10.4) : pier(s, deckYAt(d,s) - d.t - parts.haunch(s), d.w * (bi === 11 ? .86 : .72), twin);
+        for (const s of at) if (bi === 4 && s >= 124) parts.archPier(s); else if (bi === 24) parts.splayed(s, s === 580 || s === 760 ? deckYAt(d,s) - 9.4 : deckYAt(d,s) - d.t, s === 580 || s === 760); else if (bi === 12) parts.columns(s, deckYAt(d,s) - d.t); else bi === 16 ? parts.wallPier(s, deckYAt(d,s) - d.t - 10.4) : pier(s, deckYAt(d,s) - d.t - parts.haunch(s), d.w * (bi === 11 ? .86 : .72), twin);
         if (!L && bi !== 8 && bi !== 9 && bi !== 11) rPiers(d, twin, at.at(-1));
       }
     });
@@ -786,17 +936,29 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
         rPiers(U, 1);
         run(225.8, L.sb - 7, 29.8, s => { // 29.8 m apart (satellite)
           const yU = deckYAt(U, s) - U.t; pier(s, deckYAt(L, s) - L.t, L.w * 0.82, 1);
-          for (const sg of S) vp(Dp, s, sg * L.w * 0.36, L.D, yU, 2, 2.4, cS, 1.8, 2.2);
+          for (const sg of S) vp(Dp, s, sg * L.w * 0.36, deckYAt(L, s), yU, 2, 2.4, cS, 1.8, 2.2);
           vp(Dp, s, 0, yU - 1.2, yU, L.w * 0.86, 2.2, CD, U.w * 0.86, 2.4);
         });
-        fountainGeo = jets(THREE, pt, ...JET, hw + .35, U.D - .7);
+        fountainGeo = jets(THREE, pt, ...JET, hw + .35, s => deckYAt(U, s) - .7);
       } else {
-        // Only the lower slab carries piers on the shared north viaduct.
-        run(U.sA + 14, U.sa - 20, 42, s => pier(s, deckYAt(U,s) - U.t, U.w * .72, 1));
-        const tl = L.w * .45, top = s => deckYAt(U,s) - U.t - .1;
-        truss(L.sa + 6, L.sB - 60, s => deckYAt(L,s) + .1, top, tl, ST, 13);
-        run(L.sa + 18, L.sB - 60, 26, s => as(pt(s,tl,top(s)-.2),pt(s,-tl,top(s)-.2),.7,ST));
-        for (const s of pierStations(bi, U)) pier(s, deckYAt(L, s) - L.t, L.w * 0.85, 1);
+        // Cheongdam: no truss. Steel V legs carry the road over seven river piers 90 m apart, cables hold line 7 below it, and at both ends stand portals of round
+        // columns. Section, spans and photograph: news.seoul.go.kr/citybuild/archives/208956 (pier 17.3 m high, 17 m wide on top, 15 m at the foot, rail 9.5 m
+        // under the road, railway deck 3.2 m deep). The lean of the legs along the bridge is read off its long section, sizes of the portals are estimates.
+        const yR = s => deckYAt(U, s), low = s => deckYAt(L, s) - L.t, leg = 0xb9c2c4, foot = 0xb9ad93;
+        for (const s of pierStations(bi, U)) {
+          if (s < 280 || s > 830) {
+            for (const e of S) oct(Dp, ...(([x, , z]) => [x, z])(pt(s, e * 8, 0)), waterY - 4, yR(s) - U.t, 1.5, W);
+            vp(Dp, s, 0, low(s) - 1.8, low(s), 15, 2.2, W); vp(Dp, s, 0, waterY - 4, waterY + 2.4, 21, 5, cS);
+            continue;
+          }
+          const top = yR(s) - 17.1; oct(Dp, ...(([x, , z]) => [x, z])(pt(s, 0, 0)), waterY - 4, waterY + .3, 9, WD);
+          vp(Dp, s, 0, waterY, top, 15, 6, foot, 17, 7); vp(Dp, s, 0, top, low(s), 8, 3.4, foot);
+          for (const e of S) for (const k of S) {
+            Ap(pt(s + k * 1.2, e * 7.1, top + .2), pt(s + k * 25, e * 7.1, yR(s + k * 25) - U.t), 2, 2, leg, 1, 0, 3, 2.6);
+            as(pt(s + k * 30, e * 5, low(s + k * 30) + L.t), pt(s + k * 30, e * 5, yR(s + k * 30) - U.t), .22, W);
+          }
+        }
+        run(-6, 60, 30, s => { for (const e of S) oct(Dp, ...(([x, , z]) => [x, z])(pt(s, e * 6.5, 0)), waterY - 4, low(s), 1.3, W); vp(Dp, s, 0, low(s) - 1.6, low(s), 14, 2, W); });
       }
     }
 
@@ -805,59 +967,63 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       // World Cup Bridge: one 100 m pylon tilted to 78 degrees (mediahub.seoul.go.kr/archives/2002118) in the median.
       // Station, footing and both cable rows from satellite pictures: one plane of cables, 12 close together behind
       // the pylon and 12 far apart over the 225 m main span. The side it leans to and its section are estimates.
-      const sp = 413, H = 96, lS = -H / Math.tan(1.361), wp = (t, l = 0, dy = 0) => pt(sp + lS * t, l, deckY + H * t + dy);
+      const sp = 413, H = 96, lS = -H / Math.tan(1.361), yp = deckYAt(U, sp), wp = (t, l = 0, dy = 0) => pt(sp + lS * t, l, yp + H * t + dy);
       oct(Dp, ...(([x, , z]) => [x, z])(pt(sp, 0, 0)), waterY - 4, waterY + 2.2, 15, WD);
-      vp(Dp, sp, 0, waterY + 2.2, dBot, 15, 10, cS, 11, 9);
+      // Proportions of the shaft on the pier: commons.wikimedia.org/wiki/File:World_Cup_Bridge.jpg.
+      vp(Dp, sp, 0, waterY + 2.2, yp - U.t, 15, 10, cS, 11, 9);
       for (let i = 0; i < 6; i++) {
         const t0 = i / 6, t1 = (i + 1) / 6;
         Ap(wp(t0, 0, -1), wp(t1, 0, -1), 3.6 - 1.2 * t0, 8.4 - 4.4 * t0, W, 1, ax, 3.6 - 1.2 * t1, 8.4 - 4.4 * t1);
         for (const sg of S) gs(wp(t0, sg * (1.85 - 0.6 * t0)), wp(t1, sg * (1.85 - 0.6 * t1)), 0.25, lc(sp));
       }
-      gs(wp(1, 0, -1), pt(sp + lS - 0.6, 0, deckY + H + 3), 1.4, 0xffffff);
+      gs(wp(1, 0, -1), pt(sp + lS - 0.6, 0, yp + H + 3), 1.4, 0xffffff);
       for (const [d0, d1] of [[-51, -105], [27, 196]]) for (let k = 0; k < 12; k++) {
         const f = k / 11;
-        as(wp(.4 + f * .54), pt(sp + d0 + (d1 - d0) * f, 0, deckY + 0.9), 0.3, W);
+        as(wp(.4 + f * .54), pt(sp + d0 + (d1 - d0) * f, 0, deckYAt(U, sp + d0 + (d1 - d0) * f) + 0.9), 0.3, W);
       }
     } else if (bi === 21) { // 올림픽대교: 88m 4각 성화 주탑. 케이블은 중앙 한 줄, 양쪽 12개씩 (encykorea.aks.ac.kr/Article/E0038883), 주탑 위치는 위성 사진
-      const sm = 552;
-      vp(Dp, sm, 0, waterY - 4, waterY + 2.6, U.w + 9, 25, WD, U.w + 7, 22);
-      vp(Dp, sm, 0, waterY + 2.6, dBot, U.w + 6, 20, cS, U.w + 7, 22);
+      // The four legs run past the deck straight down to the river, bare concrete, with a block on top that carries the sculpture.
+      // Proportions from a photograph of October 2022: commons.wikimedia.org/wiki/File:Olympic_Bridge2.jpg.
+      const sm = 552, y0 = waterY, LG = 0x857a68, yd = deckYAt(U, sm);
+      vp(Dp, sm, 0, yd - U.t - 3.2, yd - U.t, U.w + 8, 5, LG); // cross beam between the legs
       for (const sx of S) for (const sl of S) {
-        const Q = [pt(sm + sx * 13, sl * (hw + 2.6), deckY - 2), pt(sm + sx * 4.5, sl * 4.8, deckY + 30), pt(sm + sx * 2.2, sl * 2.4, deckY + 74), pt(sm + sx * 3.6, sl * 3.8, deckY + 82)], WW = [3.6, 2.8, 2.1, 1.5];
-        for (let i = 0; i < 3; i++) { Ap(Q[i], Q[i + 1], WW[i], WW[i], W, 1, 0, WW[i + 1], WW[i + 1]); if (i < 2) gs(Q[i], Q[i + 1], 0.25, 0xffdb85); }
+        const foot = pt(sm + sx * 21, sl * (hw + 6), y0 - 4), head = pt(sm + sx * 3.4, sl * 3.4, y0 + 66), rest = pt(sm + sx * 21, sl * (hw + 6), y0 + 1.6);
+        vp(Dp, sm + sx * 21, sl * (hw + 6), y0 - 4, y0 + 1.6, 9, 9, WD);
+        Ap(rest, head, 4.4, 4.4, LG, 1, 0, 3, 3); gs(rest, head, 0.25, 0xffdb85);
       }
-      vp(Ap, sm, 0, deckY + 72, deckY + 79, 7.8, 7.8, W, 9.8, 9.8);
-      vp(Ap, sm, 0, deckY + 79, deckY + 89, 6.2, 6.2, GD, 1.4, 1.4);
-      vp(Gp, sm, 0, deckY + 79.5, deckY + 90, 5.6, 5.6, 0xffe073, 1.6, 1.6);
+      vp(Ap, sm, 0, y0 + 63, y0 + 76, 8.4, 8.4, LG, 11, 11);
+      vp(Ap, sm, 0, y0 + 76, y0 + 88, 6.2, 6.2, GD, 1.4, 1.4);
+      vp(Gp, sm, 0, y0 + 76.5, y0 + 89, 5.6, 5.6, 0xffe073, 1.6, 1.6);
       for (const dir of S) for (let k = 0; k < 12; k++) {
-        const f = k / 11; as(pt(sm + dir * 2.2, 0, deckY + 48 + f * 25), pt(sm + dir * (20 + f * 112), 0, deckY + 0.9), 0.32, W);
+        const f = k / 11, s = sm + dir * (20 + f * 112); as(pt(sm + dir * 3.6, 0, y0 + 60 + f * 14), pt(s, 0, deckYAt(U, s) + 0.9), 0.32, W);
       }
     } else if (bi === 0) { // 방화대교: 540m 오렌지레드 3경간 연속 아치 트러스
-      truss(sm - 270, sm + 270, deckY + 0.3, s => { const d = Math.abs(s - sm); return d <= 90 ? deckY + 16 + 32 * Math.cos(d / 90 * 1.57) : deckY + 6 + 10 * (0.5 + 0.5 * Math.cos(Math.min(1, (d - 90) / 180) * 3.14)); }, hw - 0.7, 0xa02a10, 15, 1, 1);
-    } else if (bi === 4) { // 성산대교: 다경간 반달(초승달) 강철 아치 리브 + 방사형 브레이싱. 위성 사진에서 교각 쪽으로 벌어진 리브는 붉은색 (색조는 추정)
-      const RD = 0x5c1810;
-      const cl = dBot - waterY - 2, yl = p => waterY + 1.4 + cl * (p ** 0.72), yu = p => dBot - 4.2 + 3.2 * p;
+      const y = s => deckYAt(U, s);
+      truss(sm - 270, sm + 270, s => y(s) + 0.3, s => { const d = Math.abs(s - sm); return d <= 90 ? y(s) + 16 + 32 * Math.cos(d / 90 * 1.57) : y(s) + 6 + 10 * (0.5 + 0.5 * Math.cos(Math.min(1, (d - 90) / 180) * 3.14)); }, hw - 0.7, 0xa02a10, 15, 1, 1);
+    } else if (bi === 4) { // 성산대교: 다경간 반달(초승달) 강철 아치 리브 + 방사형 브레이싱. 리브는 주황빛 붉은색 (2022년 10월 사진)
+      const RD = 0xa03a20; // repainted, photograph of October 2022: commons.wikimedia.org/wiki/File:Seongsan_Bridge1.jpg
+      const bot = s => deckYAt(U, s) - U.t, foot = waterY + ARCH_FOOT, yl = (p, s) => foot + (bot(s) - foot - .7) * (p ** 0.72), yu = (p, s) => bot(s) - 4.2 + 3.2 * p;
       run(124, 900, 120, s0 => { // on the real piers
         for (const sg of S) for (let i = 0; i < 12; i++) {
           const t0 = i / 12, t1 = (i + 1) / 12, sa = s0 + 120 * t0, sb = s0 + 120 * t1, lt = sg * (hw - 1.2), p0 = 4 * t0 * (1 - t0), p1 = 4 * t1 * (1 - t1);
-          const L0 = pt(sa, lt, yl(p0)), L1 = pt(sb, lt, yl(p1)), U0 = pt(sa, lt, yu(p0)), U1 = pt(sb, lt, yu(p1));
-          Ap(L0, L1, 1, 1.1, RD); Ap(U0, U1, 0.65, 0.7, RD); as(L0, pt(sa, lt, dBot), 0.4, RD); as(i & 1 ? U0 : L0, i & 1 ? L1 : U1, 0.35, RD);
+          const L0 = pt(sa, lt, yl(p0, sa)), L1 = pt(sb, lt, yl(p1, sb)), U0 = pt(sa, lt, yu(p0, sa)), U1 = pt(sb, lt, yu(p1, sb));
+          Ap(L0, L1, 1.3, 1.7, RD); Ap(U0, U1, 0.65, 0.7, RD); as(L0, pt(sa, lt, bot(sa)), 0.4, RD); as(i & 1 ? U0 : L0, i & 1 ? L1 : U1, 0.35, RD);
           // Estimated amber wash on the ribs and their adjoining braces.
-          const edge = lt + sg * .56, l = pt(sa,edge,yl(p0)), r = pt(sb,edge,yl(p1));
-          const u = pt(sa,edge,yu(p0)), v = pt(sb,edge,yu(p1));
+          const edge = lt + sg * .7, l = pt(sa,edge,yl(p0, sa)), r = pt(sb,edge,yl(p1, sb));
+          const u = pt(sa,edge,yu(p0, sa)), v = pt(sb,edge,yu(p1, sb));
           gs(l,r,.72,0x953518);
           gs(u,v,.5,0xb35011);
           if (i<4 || i>7) {
-            gs(l,pt(sa,edge,dBot),.33,0xd7650c);
+            gs(l,pt(sa,edge,bot(sa)),.33,0xd7650c);
             gs(i&1 ? u : l,i&1 ? r : v,.3,0xeb7419);
           }
-          if (i === 2 || i === 10) vp(Gp, sa, edge, yu(p0)-.23, yu(p0)+.23, .42, .42, 0xffd389);
+          if (i === 2 || i === 10) vp(Gp, sa, edge, yu(p0, sa)-.23, yu(p0, sa)+.23, .42, .42, 0xffd389);
         }
       });
     } else if (bi === 7) {
       // Seogang: the red 150 m arch stands over the north channel past Bamseom, on the approach road's own deck (satellite).
-      // Its ribs nearly meet at the crown. Rise, deck height there and the tie girder are estimates.
-      const y = 13.4, c = 0x9a0f12, rib = (g, i) => { const t = i / 16, p = 4 * t * (1 - t); return pt(945 + 150 * t, 8 + g * (14 - 11.6 * p), y + 34 * p); };
+      // Its ribs nearly meet at the crown. Deck height there: survey (src/han-survey.js). Rise and tie girder are estimates.
+      const y = 24.06, c = 0x9a0f12, rib = (g, i) => { const t = i / 16, p = 4 * t * (1 - t); return pt(945 + 150 * t, 8 + g * (14 - 11.6 * p), y + 34 * p); };
       for (const g of S) {
         Ap(pt(945, 8 + g * 14, y - .5), pt(1095, 8 + g * 14, y - .5), 1, 2.2, c);
         for (let i = 0; i < 16; i++) {
@@ -870,23 +1036,37 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
     // Yanghwa: one white lattice arch over each carriageway, north of Seonyudo where 112 m of the old bridge and two piers
     // were taken out in 2010 and 2011 (encykorea.aks.ac.kr/Article/E0035875). Place and lattice from satellite pictures, rise estimated.
     else if (bi === 5) for (const sg of S) basket(565, 720, sg * 6.9, 6.5, 17, 1.6, W, 20, 4, 1.1);
-    // Guri Amsa: two white ribs leaning far in over the road with five cross beams (satellite). Rise estimated.
-    else if (bi === 24) arch(580, 760, 34, W, 16, 8, 0, 0, [4, 6, 8, 10, 12]);
+    // Guri Amsa: half through arch. Two white ribs spring from the river piers 9 m below the road, pass its edges and lean in over it with
+    // five cross beams. The part over the road is 157 m long and 28 m high, the span 180 m (news.seoul.go.kr/safe/archives/29932,
+    // photographs /citybuild/archives/220557 and 216332). From the same piers struts rise outwards to the girders. Sections estimated.
+    else if (bi === 24) {
+      const y = s => deckYAt(U, s), rib = (g, i) => { const t = i / 20, p = 4 * t * (1 - t); return pt(580 + 180 * t, g * (hw + 1.4 - 8.6 * p), y(580 + 180 * t) - 8.8 + 36.8 * p); };
+      for (const g of S) {
+        for (let i = 0; i < 20; i++) {
+          Ap(rib(g, i), rib(g, i + 1), 1.7, 2.4, W);
+          if (lights && i > 1 && i < 18) gl(rib(g, i), rib(g, i + 1), 1, lc(580 + 9 * i));
+          if (i > 2 && i < 18) as(rib(g, i), pt(580 + 9 * i, g * (hw - .3), y(580 + 9 * i)), .2, W);
+        }
+        for (const [s, k] of [[580, -1], [760, 1]]) for (let i = 0; i < 6; i++) {
+          const at = j => pt(s + k * 38 * j / 6, g * (hw + 1.4 - 2.6 * j / 6), y(s + k * 38 * j / 6) - U.t + .4 - 7 * (1 - j / 6) ** 1.8);
+          Ap(at(i), at(i + 1), 1.7, 2.2 - .14 * i, W);
+        }
+      }
+      for (const i of [5, 7, 10, 13, 15]) as(rib(1, i), rib(-1, i), 1.2, W);
+    }
     // 노들섬 남쪽 수로에만 백색 아치. 공식 전경 nodeul.org/about/ 및 지형 기준, 간격과 높이는 추정.
     else if (bi === 11) { for (const sg of S) run(16, 400, 64, s => arch(s, s + 64, 12, W, 10, 0, false, sg*13.6)); }
     else if (bi === 12) { // 동작대교: 4호선 위 하늘색 80 m 아치 12개 (위치, 폭, 색은 위성 사진, 높이는 추정) + 남단 노을,구름카페
-      const rail = s => 18.2 + Math.max(0, s - 1045) * .053, sky = 0x5b90ba;
-      railBed(dk(U), 4.4, 0.85, 2.4);
+      // Pale blue arches on sky blue girders: commons.wikimedia.org/wiki/File:Dongjak_Bridge2.jpg.
+      const rail = s => deckYAt(U, s) + .6, sky = 0x6fa6bd;
+      railBed(parts.cut(U.grade, 150), 4.4, 0.85, 2.4, 0x1b1c1d);
       for (let k = 0; k < 12; k++) {
         const a = 117 + 80 * k, z = a + 80;
         basket(a + 1, z - 1, 0, 5.2, 13, .5, sky, 10, 1, .8, rail);
         for (const sg of S) Ap(pt(a, sg * 5.2, rail(a) - .1), pt(z, sg * 5.2, rail(z) - .1), .6, 1.3, sky);
       }
-      const sC = U.sa + 44;
-      for (const sg of S) {
-        const [cx, , cz] = pt(sC, sg * (hw + 5.2), 0);
-        for (const [P, y0, y1, r, c] of [[Dp, waterY - 4 - deckY, -1.5, 4, CD], [Dp, -1.5, 3.5, 5.5, cS], [Ap, 3.5, 11.8, 5.3, ST], [Ap, 11.8, 13.4, 6.5, W], [Gp, 4.6, 7.2, 5.5, 0xffc770], [Gp, 8.4, 10.6, 5.5, 0xffd68c]]) oct(P, cx, cz, deckY + y0, deckY + y1, r, c);
-        Dp(pt(sC, sg * hw, deckY + 0.4), pt(sC, sg * (hw + 4.5), deckY + 0.4), 3.6, 1.2, cS, 1);
+      if (U.bays) {
+        dongjakTowers({ pt, deck: U, deckYAt, offsetAt, quad: Aq, bar: Ap, glow: Gp, ax });
       }
     } else if (bi === 16) {
       // Deck truss: the road runs on top, 120 m spans, an arched lower chord. Depths of 12.6 m over the piers and 6 to 7 m
@@ -977,9 +1157,15 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
     }).filter(v => v[0] < 900).sort((a, z) => a[0] - z[0]).slice(0, 2), key = list.map(v => v[1]+':'+(v[3]??'')).sort().join();
     if (key === nearKey) return;
     let g = null;
+    const spans = { cuts: [], axes: [], bySpan: true };
     if (list.length) {
-      const [q, pr, geo] = mkBuf(1, 1, 36e3);
-      for (const v of list) v[2].detail(near[v[1]][2], q, pr, v[3]);
+      const [q, pr, geo, n, box] = mkBuf(1, 1, 36e3);
+      for (const [,i,parts,station] of list) {
+        const [b,,sides] = near[i], start = n();
+        parts.detail(sides, q, pr, station);
+        const len = Math.hypot(b.ux,b.uz);
+        box(start, spans, b.ux/len, b.uz/len);
+      }
       g = geo(true);
     }
     const previous = nearMesh.geometry;
@@ -987,6 +1173,9 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
     nearMesh.visible = !!g;
     nearKey = key;
     retireNear(previous);
+    // Only submit the visible length of the railing and brackets.
+    // One continuous range keeps picking intact and needs no batch textures.
+    if (g) viewRuns(THREE, nearMesh, new Float32Array(spans.cuts), false, new Float32Array(spans.axes));
   };
   const steelMesh = addM(Ag(), accentMat, { receiveShadow: true });
   function clip(mesh, ranges) {
@@ -994,13 +1183,16 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
   }
   clip(deckMesh, decks);
   if (steelMesh) clip(steelMesh, trusses);
+  const ribbons = { cuts: [], axes: [] };
+  if (beams) Gb(0, ribbons, 1, 0);
   const lightMesh = addM(Gg(), lightMat, { name: 'han-bridge-lights', visible: false, renderOrder: 2 });
+  if (beams && lightMesh) limitBeams(lightMesh, new Float32Array(ribbons.cuts));
   const fountainMesh = addM(fountainGeo, fountainMat, { name: 'banpo-rainbow-fountain', visible: false, renderOrder: 2 });
   scene.add(group); warmHidden(lightMesh); warmHidden(fountainMesh);
 
   let disposed = false;
   return {
-    group, nearAt, bridgeCount: H.HAN_BRIDGES.length, litBridgeCount: litN, lightMesh, fountainMesh, deckHeightAt, spine: pts, waterY, // spine [x, z, 폭]: public/swim 한강 판정
+    group, nearAt, inletAt, bridgeCount: H.HAN_BRIDGES.length, litBridgeCount: litN, lightMesh, fountainMesh, deckHeightAt, spine: pts, waterY, // spine [x, z, 폭]: public/swim 한강 판정
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -1028,7 +1220,9 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       if (lightMesh) { lightMesh.visible = lv > 0; lightMat.color?.setScalar(night ? 1 : 0.72); }
       if (fountainMesh) {
         const G = globalThis.__game, on = fountainOn(Date.now(), G?.hour ?? G?.clockH?.(), /rain|snow/.test(G?.weather?.mode));
-        fountainMesh.visible = !lowSpec && (on < 0 ? lv > 0 : on > 0); fountainMat.uniforms.uA.value = .9; fountainMat.uniforms.uN.value = night ? 1 : dusk ? .6 : 0;
+        fountainMesh.visible = !lowSpec && (on < 0 ? lv > 0 : on > 0);
+        u.uBanpo.value.z = Number(fountainMesh.visible);
+        fountainMat.uniforms.uA.value = .9; fountainMat.uniforms.uN.value = night ? 1 : dusk ? .6 : 0;
       }
       if (sunDir) u.uL.value.copy(sunDir);
       const pal = night ? [0x071324, 0x102542, 0x1c365c, 0x8ab2eb, 0.14] : dusk ? [0x2c3644, 0x41505f, 0xa9b0bc, 0xffd280, 0.08] : [0x3a5f62, 0x52787a, 0xb3c8d2, 0xfff7e2, 0]; // 낮: 실제 한강처럼 탁한 청회녹색(예전 남색은 바다 같았음)

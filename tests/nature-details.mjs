@@ -9,6 +9,7 @@ import { SKIN } from '../public/nature/surfaces.js';
 import '../scripts/lib/han-river.mjs';
 import { hanDecks } from '../src/han-geo.js';
 import { strip } from '../public/nature/index.js';
+import { hanGround } from '../scripts/lib/han-ground.mjs';
 import { createSolids } from '../public/traffic-ext/moving-solids.js';
 
 // a crossing is one unbroken way: a floor at every 10 cm from bank to bank, above the water, in steps a person can take, and nothing beside it
@@ -88,8 +89,29 @@ if (!only || only === 'han-bridge') { // the footways of the bridges: posts, pho
       assert.equal(b.y(s), geo.deckYAt(d, s));
     }
   }
+  assert.equal(all.filter(s => s.k[0] === 'c').length,2);
   for (const s of all) {
     if (s.k[0] === 'p' || s.k[0] === 'n') continue; const out = { far: sculpt(), near: sculpt(), coll: [], text() {}, solid(x, z, r, top) { out.coll.push({ x, z, r, top }); } }; for (const _ of m.build(s, {}, out));
+    if (s.k[0] === 'c') {
+      assert.equal(s.b.bi,12);
+      assert.equal(out.coll.length,4);
+      const y = s.b.y(s.s), [,l] = s.b.bays[+(s.e>0)].cafe;
+      const [x,z] = s.b.pt(s.s,l*s.e);
+      for (const [i,c] of out.coll.entries()) {
+        assert.ok(c.pts.every(Number.isFinite) && c.top>c.low);
+        assert.ok(i === 0 ? c.low<11 : c.low>=y+2.19, 'clearance below Dongjak glazing');
+        if (i !== 3) assert.ok(c.x0<x && c.x1>x && c.z0<z && c.z1>z);
+        assert.ok(Math.max(x-c.x0,c.x1-x,z-c.z0,c.z1-z)<12, 'no wall over the through lanes');
+      }
+      assert.ok(out.far.tris >= 20 && out.far.tris+out.near.tris <= 160);
+      const {p} = out.far.done();
+      for (let i=0; i<p.length; i+=9) {
+        const ux = p[i+3]-p[i], uz = p[i+5]-p[i+2], vx = p[i+6]-p[i], vz = p[i+8]-p[i+2];
+        assert.ok(uz*vx-ux*vz > .01, 'markings must face the sky');
+      }
+      continue;
+    }
+    if (s.k.startsWith('s12-')) assert.deepEqual([s.x,s.z],s.b.pt(s.s,s.e*s.b.edge(s.s,s.e)));
     for (const c of out.coll) { assert.ok(c.low < c.top && Math.abs(c.low + .6 - s.b.y(s.s)) < 3, `${s.k}: height of a solid`); solid[s.b.bi].push(c); n++; }
     if (s.tel) for (const p of s.tel) {
       const hw = s.b.bi === 8 ? geo.mapoEdge(p, s.e, true) : s.b.hw;
@@ -134,19 +156,40 @@ if (!only || only === 'play-parks') {
 }
 if (!only || only === 'han-park') { // the courts and fields of the river parks: laid on the ground, open somewhere, and no fitting stands on them
   const m = await import('../public/nature/han-park.js'), all = [...(await m.load({ json: async p => J(p) })).values()].flat(), C = all.filter(s => s.kind > 9 && s.kind < 15), G = (x, z) => 12 + .2 * Math.sin(x / 40) + .3 * Math.sin(z / 55), n = {}; let most = 0;
-  assert.equal(C.length, 33); for (const s of C) {
+  assert.equal(C.length, 34); for (const s of C) {
     const out = { far: sculpt(), near: sculpt(), coll: [], text() {}, solid() {} }; for (const _ of m.build(s, { H: G, road: () => null, cover: () => 1 }, out)); n[s.kind] = (n[s.kind] || 0) + 1; most = Math.max(most, out.far.tris + out.near.tris);
     for (const g of [out.far.done(), out.near.done()]) for (let i = 0; i < g.p.length; i += 3) { const y = g.p[i + 1] - G(g.p[i], g.p[i + 2]); assert.ok(y > -.6 && y < 11, `${s.k}: ${y} m from the ground`); }
     const c = Math.cos(s.yaw), q = Math.sin(s.yaw); for (const o of all) if (o.kind < 10) { const u = o.x - s.x, v = o.z - s.z; assert.ok(s.kind === 14 || Math.abs(q * u + c * v) > s.L / 2 || Math.abs(c * u - q * v) > s.W / 2, `${o.k} stands on ${s.k}`); }
   }
   assert.ok(most < 4000, `${most} triangles in a court`); { // car parks and squares: every corner near the ground and facing up or out, the bays inside the outline, no fitting on them
-    const big = all.filter(s => s.kind > 14); let top = 0, bays = 0; assert.equal(big.length, 17);
+    const big = all.filter(s => s.kind === 15 || s.kind === 16); let top = 0, bays = 0; assert.equal(big.length, 17);
     for (const s of big) { const out = { far: sculpt(), near: sculpt(), coll: [], text() {}, solid() {} }; for (const _ of m.build(s, { H: G, road: () => null, cover: () => 1, free: () => true }, out)); const t = out.far.tris + out.near.tris; top = Math.max(top, t); assert.ok(t > 100 && t < 5500, `${s.k}: ${t} triangles`);
       for (const g of [out.far.done(), out.near.done()]) for (let i = 0; i < g.p.length; i += 3) { const y = g.p[i + 1] - G(g.p[i], g.p[i + 2]); assert.ok(y > -.25 && y < 4, `${s.k}: ${y} m from the ground`); assert.ok(Math.hypot(g.p[i] - s.x, g.p[i + 2] - s.z) < s.r + 3, `${s.k}: a corner outside`); }
       if (s.kind === 15) { const P = s.P, inside = (x, z) => P.every((a, i) => { const b = P[(i + 1) % P.length]; return (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]) > -Math.hypot(b[0] - a[0], b[1] - a[1]); }); for (const [x, z, a, n] of s.rows) { bays += n; const u = Math.sin(a / 1000), v = Math.cos(a / 1000); for (const [t, d] of [[0, 0], [n * 2.5, 0], [n * 2.5, 5], [0, 5]]) assert.ok(inside(x + u * t - v * d, z + v * t + u * d), `${s.k}: a bay outside`); } for (const o of all) if (o.kind < 10) assert.ok(!inside(o.x, o.z), `${o.k} stands on ${s.k}`); }
     }
     console.log(`[PASS] river park car parks and squares: ${big.length}, ${bays} bays, at most ${top} triangles`);
   }
+  { // baseball grounds: near the ground, inside the outline, the whole diamond on it, the net shut behind the plate, no fitting on it
+    const B = all.filter(s => s.kind === 17); assert.equal(B.length, 1);
+    for (const s of B) { const out = { far: sculpt(), near: sculpt(), coll: [], text() {}, solid() {} }; for (const _ of m.build(s, { H: G, road: () => null, cover: () => 1 }, out)); const t = out.far.tris + out.near.tris; assert.ok(t > 300 && t < 4000, `${s.k}: ${t} triangles`);
+      const inside = (x, z, r) => s.P.every((a, i) => { const b = s.P[(i + 1) % s.P.length]; return ((b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0])) / Math.hypot(b[0] - a[0], b[1] - a[1]) > r; }), q = Math.sin(s.yaw), c = Math.cos(s.yaw), k = 19.4;
+      for (const [t, u] of [[0, 0], [k, k], [k, -k], [2 * k, 0]]) assert.ok(inside(s.x + q * t + c * u, s.z + c * t - q * u, .5), `${s.k}: a base outside`);
+      for (const g of [out.far.done(), out.near.done()]) for (let i = 0; i < g.p.length; i += 3) { const y = g.p[i + 1] - G(g.p[i], g.p[i + 2]); assert.ok(y > -.25 && y < 6.5, `${s.k}: ${y} m from the ground`); assert.ok(inside(g.p[i], g.p[i + 2], -.3), `${s.k}: a corner outside`); }
+      assert.equal(out.coll.length, 3, 'three sides of the net'); for (const o of all) if (o.kind < 10) assert.ok(!inside(o.x, o.z, 0), `${o.k} stands on ${s.k}`); console.log(`[PASS] river park baseball ground: ${t} triangles`); }
+  }
+  { // no car park model stands on a field or doubles a car park drawn here
+    const slot = J('../chunks/bake-meta.json').names.indexOf('parking-lot'), M = J('../chunks/bake.json').filter(r => r[0] === slot); assert.ok(slot >= 0 && M.length > 100);
+    for (const s of all) { if (s.kind < 10 || s.kind === 14 || s.kind === 16) continue; const inside = s.P ? (x, z) => s.P.every((a, i) => { const b = s.P[(i + 1) % s.P.length]; return (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]) > 0; }) : (x, z) => { const u = x - s.x, v = z - s.z, q = Math.sin(s.yaw), c = Math.cos(s.yaw); return Math.abs(q * u + c * v) < s.L / 2 && Math.abs(c * u - q * v) < s.W / 2; };
+      for (const [, x, , z] of M) assert.ok(!inside(x, z), `a car park model stands on ${s.k} at ${x},${z}`); }
+  }
+  { // the chunks sow trees on every grass cell: none on a court, a car park or a baseball ground
+    const T = J('landmark-tree-clear.json').circles.map(([la, lo, r]) => [(lo - 126.978) * 88237.38, (37.5665 - la) * 110950, r]).filter(c => Math.abs(c[1]) < 9000 && Math.abs(c[0]) < 16000); let n = 0;
+    for (const s of all) { if (s.kind < 10 || s.kind === 16) continue; const near = T.filter(c => Math.hypot(c[0] - s.x, c[1] - s.z) < s.r + c[2]), P = s.kind === 14 ? s.yard.o : s.P || [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => [s.x + Math.sin(s.yaw) * s.L / 2 * a + Math.cos(s.yaw) * s.W / 2 * b, s.z + Math.cos(s.yaw) * s.L / 2 * a - Math.sin(s.yaw) * s.W / 2 * b]);
+      P.forEach((a, i) => { const b = P[(i + 1) % P.length]; for (let k = 0; k < 8; k++) for (const f of [0, .3, .6, .9]) { const x = (a[0] + (b[0] - a[0]) * k / 8) * (1 - f) + s.x * f, z = (a[1] + (b[1] - a[1]) * k / 8) * (1 - f) + s.z * f; assert.ok(near.some(c => Math.hypot(c[0] - x, c[1] - z) < c[2] + .15), `a tree may grow on ${s.k} at ${x.toFixed()},${z.toFixed()}`); n++; } }); }
+    console.log(`[PASS] river park courts and car parks: no tree at ${n} places`);
+  }
+  const { dry } = hanGround(new URL('..', import.meta.url).pathname), spots = all.filter(s => s.kind < 10); // the game draws nothing in the water: a fitting there would be missing from the park
+  for (const s of spots) assert.ok(dry(s.x, s.z, .3), `${s.k} of ${s.parks[s.p][0]} stands in the water`); console.log(`[PASS] river park fittings: ${spots.length} on dry ground`);
   console.log(`[PASS] river park courts: ${JSON.stringify(n)}, at most ${most} triangles`);
 }
 { // the granite domes: every index in range, faces outwards, never over the allowance, solids that rise, pines that stand on the rock
@@ -154,6 +197,24 @@ if (!only || only === 'han-park') { // the courts and fields of the river parks:
   assert.ok(M.p.every(Number.isFinite) && M.i.every(i => i < n)); const all = M.groups.reduce((s, g) => s + g.far[1] / 3, 0); let most = 0; for (const g of M.groups) most = Math.max(most, all + (g.fine[1] - g.far[1]) / 3); assert.ok(most <= LIMIT, `domes: ${most} triangles`);
   for (const g of M.groups) for (const [a, c] of [g.fine, g.far]) { let ok = 0, m = 0; for (let i = a; i < a + c; i += 3) { const [p, q, r] = [0, 1, 2].map(k => M.i[i + k]); if (M.k[p * 4 + 3]) continue; const v = (s, k) => M.p[s * 3 + k], u = [0, 1, 2].map(k => v(q, k) - v(p, k)), w = [0, 1, 2].map(k => v(r, k) - v(p, k)), f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; m++; ok += f[0] * M.a[p * 4] + f[1] * M.a[p * 4 + 1] + f[2] * M.a[p * 4 + 2] > 0; } assert.ok(ok > m * .97, `${g.k}: ${ok} of ${m} faces look outwards`); }
   for (const g of D.groups) { assert.ok(g.solid.length > 5); for (const [top, L] of g.solid) assert.ok(top > 200 && top < 840 && L.length >= 8 && L.length % 2 === 0); }
+  // A simplifier can erase a whole shelf. Check the rendered rock below
+  // each trunk on both sides of the switch, not just the input heightfield.
+  const insu = D.groups.find(g => g.k === 'insubong'), shown = M.groups.find(g => g.k === insu.k);
+  assert.equal(insu.pines.length, 34);
+  const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0)), hit = new THREE.Vector3();
+  const point = Array.from({ length: M.p.length / 3 }, (_, i) => new THREE.Vector3().fromArray(M.p, i * 3));
+  for (const level of ['fine', 'far']) {
+    const [first, count] = shown[level];
+    for (const [x, y, z, h] of insu.pines) {
+      ray.origin.set(x, y + h, z);
+      let top = -Infinity;
+      for (let i = first; i < first + count; i += 3) {
+        if (M.k[M.i[i] * 4 + 3]) continue; // only stone can carry the tree
+        if (ray.intersectTriangle(point[M.i[i]], point[M.i[i + 1]], point[M.i[i + 2]], true, hit)) top = Math.max(top, hit.y);
+      }
+      assert.ok(top >= y && top <= y + 1.2, `Insubong ${level} pine at ${x},${z} has ${top - y} m under rock`);
+    }
+  }
   const px = run(picture()); for (const k of ['stone', 'slope']) assert.equal(px[k].length, 384 * 384 * 4); { let m = 0; for (let i = 0; i < px.slope.length; i += 4) m += px.slope[i]; assert.ok(Math.abs(m / 384 / 384 - 127.5) < 1.5, 'the slopes even out, so the wall is flat from afar'); } console.log(`[PASS] rock-domes.js: ${M.groups.length} groups, at most ${most} triangles`);
 }
 const H = (x, z) => 20 + x * .03 + Math.sin(z / 30);
@@ -224,7 +285,7 @@ globalThis.location ??= { search: '' };
   const S = solids(), m = [(GA[0] + GB[0]) / 2, (GA[1] + GB[1]) / 2]; assert.ok(S.some(s => m[0] > s.x0 && m[0] < s.x1 && m[1] > s.z0 && m[1] < s.z1 && s.top > WY + 4), 'the gates stop a boat');
   console.log(`[PASS] singok-weir.js: ${g.i.length / 3} triangles`);
 }
-for (const f of fs.readdirSync(dir).filter(f => !/^(kit|surfaces|index|seoulsup-tent|jamsil-weir|singok-weir|lake-woods|park-woods|silver-field|bird-motion|rock-domes|hongje-falls|sea|hwaseong-balloon|maisan-ground|sanbang-ground|mudeung-ground|halla-ground|ulsan-ground|museom-ground|sosu-ground|jeju|jeju-(?:ground|rocks|falls|palms|places|fields)|canola-field|wind-farms|sea-lights|solar-parks|farmland|farmland-plan|farmland-shapes|tides|tidal-flats|sea-farms|sea-farms-plan|sea-farms-shapes|salt-pans|drying-racks|squid-fleet|squid-boats|flat-ground|flat-walk|mud-prints|mud-life|mud-life-plan|mud-life-shapes|near|ice-fishing|ice-fishing-plan|drying-sheds|drying-paint|hanging|hanging-plan|hanging-shapes|mainland-falls|falls-list|falls-flow|falls-site|falls-rock|falls-water|falls-climbers|yard-crew|yard-crew-plan|yard-crew-shapes|ice-fishing-shapes|work-boats|work-boats-plan|work-boats-shapes|lake-ice|ice-map|ice-plan|dig-pits|winter-birds|winter-birds-plan|bird-flocks|bird-flock-shader|field-birds|field-bird-shape)\.js$/.test(f) && (!only || f === only + '.js'))) {
+for (const f of fs.readdirSync(dir).filter(f => !/^(kit|surfaces|index|seoulsup-tent|jamsil-weir|singok-weir|lake-woods|park-woods|silver-field|bird-motion|rock-domes|hongje-falls|sea|hwaseong-balloon|maisan-ground|sanbang-ground|mudeung-ground|halla-ground|ulsan-ground|museom-ground|sosu-ground|jeju|jeju-(?:ground|rocks|falls|palms|places|fields)|canola-field|wind-farms|sea-lights|solar-parks|farmland|farmland-plan|imun-estates|imun-ground|imun-shapes|daejo-estate|daejo-shapes|forestpath-plan|forestpath-shapes|forestpath-figures|farmland-shapes|tides|tidal-flats|sea-farms|sea-farms-plan|sea-farms-shapes|salt-pans|drying-racks|squid-fleet|squid-boats|flat-ground|flat-walk|mud-prints|mud-life|mud-life-plan|mud-life-shapes|near|ice-fishing|ice-fishing-plan|drying-sheds|drying-paint|hanging|hanging-plan|hanging-shapes|mainland-falls|falls-list|falls-flow|falls-site|falls-rock|falls-water|falls-climbers|yard-crew|yard-crew-plan|yard-crew-shapes|ice-fishing-shapes|work-boats|work-boats-plan|work-boats-shapes|lake-ice|ice-map|ice-plan|dig-pits|winter-birds|winter-birds-plan|bird-flocks|bird-flock-shader|field-birds|field-bird-shape)\.js$/.test(f) && (!only || f === only + '.js'))) {
   // The district decoder supplies farmland, it has no geometry of its own.
   // Exercise the shipped rows and boundary lookups instead of a mesh contract.
   if (f === 'farm-districts.js') {

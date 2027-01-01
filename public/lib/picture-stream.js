@@ -61,9 +61,18 @@ export const levelsToSkip = (w, h, dense, f) => Math.min(Math.max(0, Math.floor(
 
 const models = new Set(), streams = new WeakMap(); // not in userData, which three copies as JSON
 let running = 0, timer = 0, plannedUntil = 0, queue = [], next = 0;
+// A finished decode or upload already yielded to the browser. Fill its slot
+// before the next frame, without a fresh timer per image. Several slots may
+// open together. One pass checks the camera plan and the same job limit.
+let waking = false;
 function wake() {
-  clearTimeout(timer);
-  timer = setTimeout(step, 0);
+  if (waking) return;
+  waking = true;
+  queueMicrotask(() => {
+    waking = false;
+    clearTimeout(timer);
+    step();
+  });
 }
 export const stats = { models, get bytes() { let s = 0; for (const m of models) for (const p of m.pictures) s += p.bytes; return s; }, sent: 0, bias: 0 };
 globalThis.__koopPictures = stats;

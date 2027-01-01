@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { noDirectReturn, coachOptions, visitLinks, pairs, insertRide, transfers } from '../public/app-ext/regional/access/link-pairs.js';
 import { linkGuide } from '../public/app-ext/regional/access/link-guide.js';
-import { changeDetails, checkRoutes, directory } from '../public/app-ext/regional/access/coach-data.js';
+import { changeDetails, transferPins, checkRoutes, directory } from '../public/app-ext/regional/access/coach-data.js';
 
 const read = key => readFileSync('public/korea/coach-links/' + key + '.json', 'utf8').replaceAll('\r\n', '\n');
 const data = directory(JSON.parse(read('index')));
@@ -49,6 +49,24 @@ test('one-change results match actual directed boards without loops or direct al
   // Independent reference based on the physical stop, not the generated pairs.
   const shared = data.places.map(([name, x, z], id) =>
     data.places.findIndex(([n, u, v], i) => i !== id && name === n && x === u && z === v));
+  const kerbs = boards.map(() => new Set());
+  for (const [id, rows] of boards.entries()) {
+    for (const [, , x, z, calls] of rows) {
+      kerbs[id].add([x, z].join());
+      for (const [to, u, v] of calls) kerbs[to].add([u, v].join());
+    }
+  }
+  for (const town of ['전주', '아산', '원주', '속초', '운천', '제천']) {
+    const id = data.places.findIndex(p => p[0] === town);
+    const label = town + (town === '운천' ? '시외' : '고속') + '버스터미널';
+    const other = data.places.findIndex(p => p[0] === label);
+    assert.ok(kerbs[id].size);
+    assert.deepEqual(kerbs[id], kerbs[other], town);
+    shared[id] = other;
+    shared[other] = id;
+  }
+  for (const [id, other] of shared.entries()) assert.equal(data.twins[id] ?? -1, other);
+  const hub = id => shared[id] < 0 ? id : Math.min(id, shared[id]);
   let recovered = 0;
   for (const [i, a] of data.places.entries()) {
     const b = data.places[(97 * i + 53) % data.places.length];
@@ -61,6 +79,9 @@ test('one-change results match actual directed boards without loops or direct al
         const calls = other < 0 || row.has(other) ? edges[via] : new Set([...edges[via], ...edges[other]]);
         for (const to of calls) {
           if (from === to || row.has(to)) continue;
+          if (hub(via) === hub(to)) continue;
+          const peer = shared[to];
+          if (row.has(peer) && distance(data.places[peer], b) <= 30000) continue;
           const y = data.places[to], end = distance(y, b);
           if (end > 30000) continue;
           const mid = data.places[via];
@@ -74,14 +95,19 @@ test('one-change results match actual directed boards without loops or direct al
     });
     const { results, changes: options } = coachOptions(data, graph, place(a), place(b));
     assert.deepEqual(results, pairs(data, graph, place(a), place(b)));
-    assert.deepEqual(options.map(p => [p.total, p.span, p.start, p.from, p.to, p.via]), candidates.slice(0, 8));
+    const unique = new Map();
+    for (const candidate of candidates) {
+      const key = [candidate[3], hub(candidate[4]), data.places[candidate[4]][0], hub(candidate[5])].join();
+      if (!unique.has(key)) unique.set(key, candidate);
+    }
+    assert.deepEqual(options.map(p => [p.total, p.span, p.start, p.from, p.to, p.via]), [...unique.values()].slice(0, 8));
     if (options.length && !results.length) recovered++;
   }
   t.diagnostic(recovered + ' searches with transfers but no nearby direct service');
   assert.ok(recovered > 0);
 });
 
-test('Taein and Sinbuk use the second timetable only for the onward ride', async t => {
+test('Taein, Sinbuk and Jeonju use the second timetable only for the onward ride', async t => {
   const signal = new AbortController().signal;
   let reads = 0;
   t.mock.method(globalThis, 'fetch', async url => {
@@ -90,6 +116,7 @@ test('Taein and Sinbuk use the second timetable only for the onward ride', async
   });
   for (const [start, mid, end] of [
     ['동서울', '태인', '신태인'], ['신태인', '태인', '서울호남'], ['강진', '신북', '목포'],
+    ['정안휴게소', '전주고속버스터미널', '금마'],
   ]) {
     const from = data.places.findIndex(p => p[0] === start), to = data.places.findIndex(p => p[0] === end);
     const { results, changes } = coachOptions(data, graph, place(data.places[from]), place(data.places[to]));
@@ -344,4 +371,147 @@ test('Hamyang to Baengmudong shows a game-only return warning with no additional
   assert.match(details.head, /게임에서 이 두 정류장을 반대로 잇는 직행버스는 없습니다/);
   assert.equal((await linkGuide('linklist', '', details.access, context)).head, list.head);
   assert.equal(calls.length, 3);
+});
+
+test('Gaeyang to Cheongju Airport via Incheon keeps both pinned endpoints on a tie', async t => {
+  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync(url)));
+  const context = { signal: new AbortController().signal };
+  const id = name => data.places.findIndex(p => p[0] === name);
+  const route = { from: id('개양'), via: id('인천'), to: id('청주국제공항') };
+  const stops = [
+    ['개양', '고속버스, 추정 위치', 'p', 99519, 266985],
+    ['청주국제공항', '공항버스, 추정 위치', 'p', 45700, 93512]
+  ];
+  const normal = await changeDetails(data, route, context);
+  const match = await changeDetails(data, route, context, stops, 0);
+  assert.equal(match.gap, normal.gap);
+  assert.equal(match.hops, normal.hops);
+  assert.equal(match.estimates, normal.estimates);
+  const pins = transferPins(data, route, match, stops, 0);
+  assert.equal(pins.middle.length, 2);
+  assert.deepEqual(pins.all, pins.middle);
+  stops[0][3]++;
+  assert.deepEqual(await changeDetails(data, route, context, stops, 0), normal);
+});
+
+test('Gongju keeps the pinned intercity service when express coaches share its kerb', async t => {
+  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync(url)));
+  const context = { signal: new AbortController().signal };
+  const id = name => data.places.findIndex(p => p[0] === name);
+  const route = { from: id('공주'), via: id('논산'), to: id('인천공항1터미널') };
+  const stops = [
+    ['공주', '시외버스, 추정 위치', 'p', 13732, 121776],
+    ['인천공항1터미널', '공항버스, 추정 위치', 'p', -46413, 13036]
+  ];
+  const normal = await changeDetails(data, route, context);
+  const match = await changeDetails(data, route, context, stops, 0);
+  assert.equal(match.gap, normal.gap);
+  assert.equal(match.hops, normal.hops);
+  assert.equal(match.estimates, normal.estimates);
+  assert.equal(transferPins(data, route, match, stops, 0).all.length, 2);
+});
+
+test('Suwon to Gimpo Airport via Ansan does not lose a usable kerb on a partial match', async t => {
+  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync(url)));
+  const context = { signal: new AbortController().signal };
+  const id = name => data.places.findIndex(p => p[0] === name);
+  const route = { from: id('수원'), via: id('안산'), to: id('김포공항') };
+  const stops = [
+    ['수원', '시외버스, 추정 위치', 'p', 3626, 34992],
+    ['김포공항', '공항버스, 추정 위치', 'p', -15046, 734]
+  ];
+  const original = await changeDetails(data, route, context);
+  const match = await changeDetails(data, route, context, stops, 0);
+  assert.deepEqual(match, original);
+  assert.equal(transferPins(data, route, match, stops, 0).all.length, 2);
+});
+
+test('a direct call on the other arrival board must be within walking range', () => {
+  const places = [
+    ['A', 0, 0, 1], ['B', 50000, 0, 1], ['C', 70000, 0, 0], ['C express', 69999, 0, 0],
+  ];
+  const data = { places, pages: [], twins: { 2: 3, 3: 2 } };
+  const graph = { v: 1, pages: [], links: [btoa('\x02\x02'), btoa('\x03'), '', ''] };
+  const find = z => coachOptions(data, graph, place(places[0]), ['c', '', 'p', z, 0]);
+  assert.equal(find(100000).changes.length, 1);
+  const both = find(99999);
+  assert.deepEqual(both.changes, []);
+  assert.deepEqual(both.results.map(q => [q.from, q.to]), [[0, 3]]);
+});
+
+test('shared interchanges leave room for eight different routes on the same departure board', () => {
+  const places = [['A', 0, 0, 1], ['C', 100000, 0, 0]];
+  for (let i = 0; i < 9; i++) places.push(['B' + i, 50000, i, 1]);
+  const data = { places, pages: [], twins: { 2: 3, 3: 2 } };
+  const depart = btoa(String.fromCharCode(3, ...Array(8).fill(1)));
+  const onward = btoa(String.fromCharCode(2));
+  const graph = { v: 1, pages: [], links: [depart, '', ...Array(9).fill(onward)] };
+  const options = transfers(data, graph, place(places[0]), place(places[1]));
+  assert.deepEqual(options.map(q => q.via), [2, 4, 5, 6, 7, 8, 9, 10]);
+  assert.ok(options.every(q => q.from === 0 && q.to === 1));
+});
+
+test('Icheon, Jeomchon and Gamgok keep a same-kerb connection at Goesan to Daesari', async t => {
+  const signal = new AbortController().signal;
+  const id = name => data.places.findIndex(p => p[0] === name);
+  let reads = 0;
+  t.mock.method(globalThis, 'fetch', async url => {
+    reads++;
+    return new Response(readFileSync(url));
+  });
+  for (const start of ['이천', '점촌', '감곡']) {
+    const from = id(start), via = id('괴산'), to = id('대사리');
+    const stops = [place(data.places[from]), place(data.places[to])];
+    const options = transfers(data, graph, ...stops).filter(q =>
+      q.from === from && q.via === via && (q.to === to || q.to === data.twins[to]));
+    assert.equal(options.length, 1);
+    const [q] = options;
+    reads = 0;
+    const detail = await changeDetails(data, q, { signal }, stops, 0);
+    assert.ok(reads > 0 && reads <= 2);
+    assert.equal(detail.gap, 0);
+    const { row, at } = detail.second;
+    assert.equal(row[4][at][0], data.twins[q.to]);
+    const pins = transferPins(data, q, detail, stops, 0);
+    assert.equal(pins.middle.length, 1);
+    assert.ok(pins.all.length + stops.length <= 5);
+    assert.deepEqual(pins.all.at(-1).slice(3), row[4][at].slice(1));
+  }
+});
+
+test('arrival alternatives respect the selected interchange, label and required service', async t => {
+  const places = [['A', 0, 0, 1], ['B', 100, 0, 1], ['B', 100, 0, 2],
+    ['C', 200, 0, 0], ['C', 200, 0, 0]];
+  const sample = { places, pages: [[0, '01234567890123456789']], twins: { 1: 2, 2: 1, 3: 4, 4: 3 } };
+  const page = [
+    [[9, 'in', 0, 0, [[1, 100, 0]], 0]],
+    [[9, 'different board', 100, 0, [[3, 200, 0]], 0]],
+    [[9, 'original', 120, 0, [[3, 200, 0]], 0], [9, 'peer', 103, 0, [[4, 210, 0]], 0]],
+    [], [],
+  ];
+  t.mock.method(globalThis, 'fetch', async () => Response.json(page));
+  const run = () => changeDetails(sample, { from: 0, via: 1, boardAt: 2, to: 3 }, {});
+  assert.equal((await run()).second.row[1], 'peer');
+  places[4][0] = 'C express';
+  assert.equal((await run()).second.row[1], 'original');
+  places[4][0] = 'C';
+  places[4][1]++;
+  assert.equal((await run()).second.row[1], 'original');
+  places[4][1]--;
+  page[2][0][4] = [[4, 200, 0]];
+  await assert.rejects(run(), /no longer served/);
+});
+
+test('Gangneung via Chuncheon keeps both named Uncheon arrivals selectable', async t => {
+  const id = name => data.places.findIndex(p => p[0] === name);
+  const from = id('강릉'), via = id('춘천'), to = id('운천');
+  const stops = [place(data.places[from]), place(data.places[to])];
+  const routes = transfers(data, graph, ...stops).filter(q => q.from === from && q.via === via);
+  t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync(url)));
+  for (const arrival of [to, id('운천시외버스터미널')]) {
+    const option = routes.find(q => q.to === arrival);
+    assert.ok(option);
+    const { second } = await changeDetails(data, option, {}, stops, 0);
+    assert.equal(second.row[4][second.at][0], arrival);
+  }
 });

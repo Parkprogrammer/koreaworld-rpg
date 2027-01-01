@@ -165,11 +165,19 @@ assert.ok(has('저장된 여정이 있어요.'));
 assert.ok(!has('귀항 경로 저장'));
 button('배편으로 돌아가기')();
 for (const to of ['seong', 'jeju', 'wando']) {
-  await button(to === 'jeju' ? '섬 안 빠른 이동' : '승선 후 빠른 이동')();
+  const land = to === 'jeju';
+  assert.ok(has(land ? '이동 후 섬과 항구를 다시 열어 도착을 확인하세요.' : '이동 후 섬과 항구를 다시 열어 하선하세요.'));
+  await button(land ? '섬 안 빠른 이동' : '승선 후 빠른 이동')();
   assert.equal(book().current().trip.to, to);
   show();
   assert.ok(!has('육지로 가는 길'));
-  button('하선하고 방문 기록')();
+  assert.equal(has('승선 취소'), !land);
+  assert.equal(has('하선하고 방문 기록'), !land);
+  button('섬 도감')();
+  assert.equal(has('먼저 현재 여정에서 하선하세요.'), !land);
+  assert.equal(has('도착 선착장 반경 180m 안에서 방문을 확인하세요.'), land);
+  button('배편으로 돌아가기')();
+  button(land ? '현재 선착장 방문 확인' : '하선하고 방문 기록')();
   assert.deepEqual(arrivals.at(-1), ['islands', to]);
 }
 assert.equal(book().current().plan, null);
@@ -493,6 +501,8 @@ await cross('deok');
 time = 515;
 show();
 const atTransfer = book().current();
+assert.ok(has('오늘 복귀할 수 있는 마지막 출발 11:30 → ' + piers.daebu.name));
+assert.ok(!has('오늘 돌아오는 마지막 배 추정'));
 button('당일치기 계산')();
 assert.ok(has('다음 날 이후 도착'));
 assert.ok(has('오늘 복귀할 수 있는 마지막 출발 11:30'));
@@ -503,6 +513,12 @@ shorter.value = '30';
 shorter.onchange();
 assert.ok(has('오늘 안에 복귀 가능'));
 assert.ok(!has('부족한 시간'));
+assert.deepEqual(book().current(), atTransfer);
+button('배편으로 돌아가기')();
+time = 556;
+button('위치와 시간 새로고침')();
+assert.ok(has('도착 후 오늘 안에 출발지로 돌아갈 연결편이 없어요.'));
+assert.ok(!has('오늘 돌아오는 마지막 배 추정'));
 assert.deepEqual(book().current(), atTransfer);
 
 // Board each new western crossing from the island and the road side.
@@ -578,6 +594,35 @@ await button('복귀 확정')();
 assert.equal(book().current().plan, null);
 assert.equal(book().current().home, 'wando');
 assert.deepEqual(book().current().visits, revised.visits);
+
+// A mainland shortcut cannot follow the mutable origin into an island.
+// A queued event from a retired selector must not change the current trip.
+actor = 'retired-port-controls';
+pos = piers.tong;
+show({ from: 'wando', to: 'jeju' });
+const quick = button('출발 항구로 빠른 이동');
+const guide = button('출발지 길 안내');
+const portChoice = () => root.all().find(c => c.attrs['aria-label'] === '출발 선착장');
+const previous = portChoice();
+previous.value = 'udo';
+previous.onchange();
+assert.ok(!has('출발 항구로 빠른 이동'));
+const navBefore = nav.length;
+await quick();
+assert.equal(pos, piers.tong);
+guide();
+assert.equal(nav.length, navBefore);
+assert.equal(book().current().plan, null);
+const current = portChoice();
+previous.value = 'wando';
+previous.onchange();
+assert.equal(portChoice(), current);
+assert.ok(!has('출발 항구로 빠른 이동'));
+current.value = 'wando';
+current.onchange();
+await button('출발 항구로 빠른 이동')();
+assert.deepEqual(pos, { lat: piers.wando.lat, lon: piers.wando.lon });
+assert.equal(book().current().plan.stops[0], 'wando');
 
 dispose();
 assert.deepEqual(root.children, []);

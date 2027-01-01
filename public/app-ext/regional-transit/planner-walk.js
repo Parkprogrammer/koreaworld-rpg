@@ -101,7 +101,10 @@ export function stopUse(stops) {
     const name = stops[i]?.name;
     if (typeof name !== 'string') continue;
     if (/\(승차전용\)$/.test(name)) (use ??= new Map()).set(i, PICKUP_ONLY);
-    else if (/\(하차전용\)$/.test(name)) (use ??= new Map()).set(i, DROP_OFF_ONLY);
+    // A separate final word distinguishes an exit bay from 승하차 and 하차면.
+    else if (/(?:\(하차전용\)| 하차장?)$/.test(name)) {
+      (use ??= new Map()).set(i, DROP_OFF_ONLY);
+    }
   }
   restrictions.set(stops, use);
   return use;

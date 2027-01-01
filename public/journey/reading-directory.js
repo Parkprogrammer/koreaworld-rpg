@@ -1,3 +1,4 @@
+import { routesByLibrary } from './reading-routes.js';
 import { button, element, navigation, openDirectory, select, tr } from './directory-controls.js';
 import { englishSite, provinceLoader } from './heritage-directory-core.js';
 import { initialArea, libraryAreas, libraryFile } from './reading-areas.js';
@@ -39,7 +40,8 @@ function filters(root,dialog,rows,options,en,region) {
   };
   query.placeholder = en?'Library or district':'도서관 이름 또는 시군구';
   query.setAttribute('aria-label',query.placeholder);
-  const areas = new Map(rows.map(r=>[r.area.name,en?r.area.en:r.area.name]));
+  const areas = new Map();
+  for (const {area} of rows) areas.set(area.name,en?area.en:area.name);
   const districts = [...areas].sort((a,b)=>a[1].localeCompare(b[1],en?'en':'ko'));
   const district = select(form,[['',en?'All districts':'모든 시군구'],...districts]);
   const order = select(form,[['near',tr('가까운 순')],['books',en?'Most books':'장서 많은 순'],
@@ -53,20 +55,21 @@ function filters(root,dialog,rows,options,en,region) {
   let busPins, byBus = false, revision = 0;
   const busLabel = en?'Libraries with connecting buses':'연계 버스가 있는 도서관';
   const buses = button(form,busLabel,async()=>{
+    if (!dialog.open || !dialog.contains(form) || buses.disabled) return;
     const current = ++revision;
     buses.disabled = true;
     try {
       if (!busPins) {
         const { pins } = await import('./reading-bus-pins.js');
         if (revision!==current || !dialog.open || !dialog.contains(form)) return;
-        busPins = new Map(pins(region).map(([x,z,id])=>[x+','+z,id]));
+        busPins = routesByLibrary(pins(region));
       }
       buses.textContent = busLabel;
       setBusFilter(!byBus);
     } catch {
       if (revision===current) buses.textContent = tr('다시 시도')+' / '+busLabel;
     } finally {
-      buses.disabled = false;
+      if (revision===current) buses.disabled = false;
     }
   });
   buses.className = 'md-wide';
@@ -79,7 +82,7 @@ function filters(root,dialog,rows,options,en,region) {
     buses.textContent = value ? (en?'Show all libraries':'모든 도서관 보기') : busLabel;
     update();
   }
-  button(form,tr('검색 초기화'),()=>{revision++;form.reset();setBusFilter(false);}).className = 'md-wide';
+  button(form,tr('검색 초기화'),()=>{revision++;buses.disabled=false;form.reset();setBusFilter(false);}).className = 'md-wide';
   const nav = element('div',root,null,'md-bar');
   const prev = button(nav,tr('이전'),()=>{page--;draw();});
   const count = element('output',nav);
@@ -126,7 +129,7 @@ function filters(root,dialog,rows,options,en,region) {
             const { showLibraryBus } = await import('./reading-bus.js');
             if (!dialog.open || !dialog.contains(bus)) return;
             bus.textContent = tr('공공도서관 가는 버스');
-            showLibraryBus(dialog,options,row,busPins.get(row.x+','+row.z),en,lastTrip);
+            showLibraryBus(dialog,options,row,busPins(row),en,lastTrip);
           } catch {
             bus.textContent = tr('다시 시도')+' / '+tr('공공도서관 가는 버스');
           } finally {
@@ -138,16 +141,27 @@ function filters(root,dialog,rows,options,en,region) {
     }
   }
   function update() {
-    matches = selectLibraries(rows,{query:query.value,district:district.value,
+    lastQuery = query.value;
+    matches = selectLibraries(rows,{region,query:query.value,district:district.value,
       seats:Number(seats.value),books:Number(books.value),order:order.value});
-    if (byBus) matches = matches.filter(r=>busPins.has(r.x+','+r.z));
+    if (byBus) matches = matches.filter(r=>busPins(r)!==undefined);
     page = 0;
     draw();
   }
-  query.oninput = district.onchange = order.onchange = seats.onchange = books.onchange = update;
+  // Keep the current cards during IME composition. Browsers can also
+  // send an input event immediately after the committed text.
+  let lastQuery = '';
+  function search() {
+    if (lastQuery !== query.value) update();
+  }
+  query.addEventListener('compositionend',search);
+  query.oninput = event=>{ if (!event.isComposing) search(); };
+  district.onchange = order.onchange = seats.onchange = books.onchange = update;
   draw();
   return ()=>{
     revision++;
+    query.onfocus = null;
+    query.removeEventListener('compositionend',search);
     for (const control of form.querySelectorAll('select,input')) control.onchange = control.oninput = null;
     busPins = null;
     lastTrip.data = lastTrip.row = null;
@@ -160,15 +174,53 @@ export function openReadingDirectory(options,cd) {
   if (!view) return;
   const {dialog,status,controller} = view;
   const en = !!window.__i18n?.on;
-  const bar = element('div',dialog,null,'md-bar');
+  const directory = element('div',dialog);
+  const relay = button(directory,en?'Book delivery':'책 배달',async()=>{
+    if (!dialog.open || relay.disabled) return;
+    relay.disabled = true;
+    const scroll = dialog.scrollTop;
+    const trip = new AbortController();
+    const closeTrip = () => trip.abort();
+    controller.signal.addEventListener('abort',closeTrip,{once:true});
+    const panel = element('section',dialog,null,'relay-panel');
+    panel.setAttribute('translate','no');
+    function back() {
+      controller.signal.removeEventListener('abort',closeTrip);
+      trip.abort();
+      panel.remove();
+      directory.hidden = false;
+      relay.disabled = false;
+      relay.focus({preventScroll:true});
+      dialog.scrollTop = scroll;
+    }
+    directory.hidden = true;
+    const loading = element('p',panel,tr('등록 자료 불러오는 중'));
+    button(panel,en?'Back to directory':'도서관 목록으로',back);
+    try {
+      const {openRelay} = await import('./library-relay/view.js');
+      if (trip.signal.aborted || !dialog.open) return;
+      await openRelay({panel,dialog,options,cd,region:province.value,signal:trip.signal,back,en});
+    } catch {
+      if (trip.signal.aborted || !dialog.open) return;
+      panel.replaceChildren(loading);
+      loading.textContent = tr('등록 자료를 불러오지 못했습니다.');
+      button(panel,en?'Back to directory':'도서관 목록으로',back);
+    }
+  });
+  relay.className = 'relay-open';
+  relay.setAttribute('aria-label',relay.textContent);
+  const style = element('link',dialog);
+  style.rel = 'stylesheet';
+  style.href = new URL('./library-relay/relay.css',import.meta.url).href;
+  const bar = element('div',directory,null,'md-bar');
   const province = select(bar,libraryAreas.map(([name,label])=>[name,en?label:name]));
   province.setAttribute('aria-label',tr('모든 지역'));
   province.value = initialArea(options,cd?.core?.cityAt);
   element('small',bar,'data.go.kr 15013109');
-  element('small',dialog,en
+  element('small',directory,en
     ? 'Counts are from the date shown. Current availability and opening hours are unknown.'
     : '열람석과 장서 수는 표시된 기준일의 등록 자료입니다. 현재 빈자리와 대출, 개방 여부는 알 수 없습니다.');
-  const root = element('div',dialog);
+  const root = element('div',directory);
   const load = provinceLoader(controller.signal,libraryFile,libraryAreas);
   let dispose;
   controller.signal.addEventListener('abort',()=>{ province.onchange = null; dispose?.(); },{once:true});
@@ -188,7 +240,7 @@ export function openReadingDirectory(options,cd) {
       if (!dialog.open) return;
       root.replaceChildren();
       status.textContent = tr('등록 자료를 불러오지 못했습니다.');
-      button(root,tr('다시 시도'),change);
+      button(root,tr('다시 시도'),change).className = 'reading-retry';
     });
   }
   province.onchange = change;

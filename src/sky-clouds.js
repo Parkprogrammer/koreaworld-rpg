@@ -60,6 +60,7 @@ const CLOUDS = /* glsl */ `
     for (int i = 0; i < 4; i++) {
       // 지평선에서 잔무늬의 비중을 먼저 0으로 낮춘 뒤 해당 노이즈 계산을 생략한다.
       if (i >= 2) {
+        if (uLowCloud) break;
         float cutoff = i == 2 ? .047 : .165;
         if (h <= cutoff) break;
         weight *= smoothstep(cutoff, cutoff * 1.6, h);
@@ -121,7 +122,7 @@ export function cloudSky(fragment) {
   const layer = /if\s*\(\s*direction\.y\s*>\s*0\.0\s*&&\s*cloudCoverage\b[\s\S]*?}\s*(?=gl_FragColor)/;
   const noise = /vec2\s+gradient\s*\([^)]*\)\s*\{[\s\S]*?(?=const\s+float\s+pi\s*=)/;
   if (!layer.test(fragment) || !noise.test(fragment)) throw new Error('Three Sky cloud layer changed');
-  return 'uniform float uCitySkyglow,uHa,uOvc;uniform float uAirK;uniform vec3 uAir;\n' + fragment
+  return 'uniform float uCitySkyglow,uHa,uOvc;uniform bool uLowCloud;uniform float uAirK;uniform vec3 uAir;\n' + fragment
     .replace(layer, CLOUDS + '\n')
     .replace(noise, NOISE)
     // Three is also patched after GLSL minification, with optional whitespace.
@@ -152,7 +153,7 @@ export function sunCloud(u) {
   const scale = 6040 * u.cloudScale.value / ((h + .2) * (1 - .9 * u.cloudElevation.value));
   let x = dir.x * scale + time * 1000 + 13.43, y = dir.z * scale + time * 1000 + 8.18;
   let field = 0, weight = 1;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0, layers = u.uLowCloud?.value ? 2 : 4; i < layers; i++) {
     if (i >= 2) {
       const cutoff = i === 2 ? .047 : .165;
       weight *= smooth(cutoff, cutoff * 1.6, h);

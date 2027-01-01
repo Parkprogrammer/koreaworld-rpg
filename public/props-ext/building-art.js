@@ -18,6 +18,7 @@ import { keepClear } from '../app-ext/keep-clear.js';
 import { hash, isBldg, parkedIn, segGridSteps, swapExtra } from './alley-life.js';
 import { wallReader } from './house-gates.js';
 import { beforeShop, keepsWay, seedOf, shopStrips, warm } from './parking-towers.js';
+import { dropTurn, nextTurn } from '../lib/build-turn.js';
 
 export const FLOOR = 10000, SHARE = .7, KINDS = 6, APART = 90;
 const { PI, sin, cos, hypot, abs, min, max, floor, atan2 } = Math;
@@ -328,12 +329,12 @@ export function createBuildingArt({ THREE }, scene, relief) {
     work: for (const t of tiles.values()) while (t.job) {
       const r = t.job.next();
       if (r.done) { t.job = null; t.list = r.value; changed = true; }
-      if (performance.now() - t0 > 1) { if (t.job) again = setTimeout(pump, 30); break work; }
+      if (performance.now() - t0 > 1) { if (t.job) again = nextTurn(pump); break work; }
     }
     const next = Math.round(P.x / 16) + ',' + Math.round(P.z / 16);
     if (changed || waiting || next !== key) { key = next; draw(P.x, P.z); }
     stats.ms = max(stats.ms, performance.now() - t0);
   }
   const timer = setInterval(() => { if (!again) pump(); }, 900);
-  return { dispose() { dead = true; clearInterval(timer); clearTimeout(again); tiles.clear(); owner?.removeExtra(solid); for (const r of rows) if (r) { r.lv.dispose(); r.mesh.removeFromParent(); r.mesh.dispose(); } delete scene.userData.buildingArt; } };
+  return { dispose() { dead = true; clearInterval(timer); dropTurn(again); tiles.clear(); owner?.removeExtra(solid); for (const r of rows) if (r) { r.lv.dispose(); r.mesh.removeFromParent(); r.mesh.dispose(); } delete scene.userData.buildingArt; } };
 }

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import { citizenMemory, greetingWitness, exchangeNews, confideOnce, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
+import { citizenMemory, playerMeeting, leaveMeeting, endMeetings, greetingGain, greetingWitness, exchangeNews, confideOnce, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
 import { memoryStorage } from '../public/npc/memory-storage.js';
-import { canApologize, settleBump, introductionTie } from '../public/npc/citizen-ties.js';
+import { meant } from '../public/npc/greet-back.js';
+import { fear } from '../public/npc/dread.js';
+import { canApologize, settleBump, introductionTie, streetDeeds } from '../public/npc/citizen-ties.js';
 import { homeWords, recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, promiseWelcome, streetPromise, rumourTurn } from '../public/npc/memory-lines.js';
 import { SocialEngine, stepNeighborGreeting } from '../public/npc/core.js';
 
@@ -41,14 +43,60 @@ assert.equal(restored.active(100+TTL),null);
 const place = 'Mapo';
 const start = {type:'talk',id:a.uuid,place,at:100,comforted:true,text:'private'};
 const intro = {type:'introduce',id:a.uuid,to:b.uuid,place,at:60102,name:a.displayName};
+// One face, one visit. Passing a friend, waving and then stopping to talk
+// have the same total as going straight to the conversation.
+{
+  const actor = { npc:a }, book = citizenMemory();
+  const first = playerMeeting(actor,100);
+  assert.equal(greetingGain(first,.01),.01);
+  assert.equal(greetingGain(first,.02),.01);
+  assert.equal(greetingGain(first,.02),0);
+  assert.equal(greetingGain(first,.04),.02);
+  assert.equal(first.gain,.04);
+  assert.equal(greetingGain(first,.01),0);
+  for (let i=0;i<=13;i++) {
+    const at = 100 + i*61000, m = playerMeeting(actor,at);
+    assert.equal(m,first);
+    assert.equal(book.apply({type:'talk',id:a.uuid,place,at,continuing:m.talked}),i===0);
+    m.talked = true;
+  }
+  assert.equal(book.recall(a.uuid).visits,1);
+  assert.equal(book.snapshot().people[0].playerMeeting,undefined);
+  const player = { x:0, y:0, z:0, yaw:0 };
+  Object.assign(actor,{x:0, y:1, z:8.8});
+  assert.ok(meant(player,actor.x,actor.y,actor.z,Math.PI)<90);
+  assert.ok(Math.hypot(actor.z,actor.y*2.2)>9);
+  leaveMeeting(actor,player);
+  assert.equal(greetingGain(playerMeeting(actor,900000),.01),0);
+  actor.z = 9;
+  leaveMeeting(actor,player);
+  assert.equal(playerMeeting(actor,900000),first);
+  actor.z = 9.1;
+  leaveMeeting(actor,player);
+  const second = playerMeeting(actor,900000);
+  assert.equal(greetingGain(second,.04),.04);
+  assert.equal(book.apply({type:'talk',id:a.uuid,place,at:900000,continuing:second.talked}),true);
+  assert.equal(book.recall(a.uuid).visits,2);
+  assert.notEqual(playerMeeting(actor,900000+TTL),second);
+  actor.npc=b;
+  const next = playerMeeting(actor,900000+TTL);
+  assert.equal(next.id,b.uuid);
+  endMeetings([actor,{}]); // the shop door closes behind you
+  assert.notEqual(playerMeeting(actor,900001+TTL),next);
+  actor.z = 1;
+  actor.y = 3; // upstairs
+  leaveMeeting(actor,player);
+  assert.equal(actor.playerMeeting,null);
+}
 const first = citizenMemory();
-first.apply(start);
+assert.equal(first.apply(start),true);
 assert.equal(first.apply(intro),null);
 const greet = (m,n,at,where=place) => recallLine('',true,m.recall(n.uuid),null,at,where);
 assert.ok(!greet(first,a,60099).includes('고마웠어요'));
 assert.ok(!greet(first,a,60100,'Jongno').includes('고마웠어요'));
 assert.ok(greet(first,a,60100).includes('고마웠어요'));
-first.apply({type:'talk',id:a.uuid,place,greeting:true,at:60100});
+assert.equal(first.apply({type:'talk',id:a.uuid,place,greeting:true,at:60100}),true);
+assert.equal(first.apply(start),null,'a late reply does not start another encounter');
 const localStory = citizenMemory(JSON.parse(JSON.stringify(first.snapshot())));
 assert.equal(localStory.hasLocal(place,60100),true);
 assert.equal(localStory.apply({...intro,at:60000}),null);
@@ -351,6 +399,28 @@ store.dispose();
 for(let i=0;i<10000;i++) j.apply({type:'talk',id:'p'+i,at:i+1,place:'Seoul'});
 assert.equal(j.snapshot().people.length,MAX_PEOPLE);
 assert.equal(j.recall('p0'),undefined);
+// A local walk and a community visit can have the same agent number.
+// Only the local promise survives a reload or leaving the community.
+{
+  const at = Date.parse('2026-12-30T13:00:00+09:00'), local = 'sim:56576', guest = 'nsim:884:0';
+  const home = citizenMemory(), away = home.forCitizen({uuid:guest,sim:{nsim:true}});
+  const keep = (journal,id) => {
+    journal.apply({type:'talk',id,place,at:at-TTL-90000});
+    for (const [action,t] of [['offer',at-TTL-2],['agree',at-TTL-1],['answer',at-1]])
+      journal.apply({type:'promise',action,id,place,at:t});
+    return journal.recall(id)?.promise?.phase;
+  };
+  assert.equal(keep(home,guest),undefined);
+  assert.equal(keep(home,local),'kept');
+  assert.equal(keep(away,guest),'kept');
+  assert.equal(away.recall(local),undefined);
+  const saved = citizenMemory(home.snapshot());
+  assert.equal(saved.recall(local).promise.phase,'kept');
+  assert.equal(saved.recall(guest),undefined);
+  home.leaveCommunity();
+  assert.equal(home.forCitizen({uuid:guest,sim:{nsim:true}}).recall(guest),undefined);
+  assert.equal(home.recall(local).promise.phase,'kept');
+}
 // Cross midnight in Korea, even across a year boundary. Use the actual event
 // and dialogue adapters without waiting for a wall clock or a rendering tick.
 {
@@ -600,6 +670,38 @@ assert.equal(j.recall('p0'),undefined);
   assert.equal(silent.line,'');
   assert.ok(book.apply({...silent.event,id,at:now+TTL}));
   assert.equal(approach(now+TTL+1),undefined);
+}
+// A saved resident and visitors with a reused server ID must never share
+// an incident. React within this visit, including after an apology.
+{
+  const guest = 'nsim:44:0', twin = 'nsim:44:1', me = 'street:44';
+  let disk = { [guest]:['x','',Date.now()], [me]:['j','',Date.now()] }, writes = 0;
+  const deeds = streetDeeds(() => structuredClone(disk), d => { disk = structuredClone(d); writes++; });
+  assert.equal(deeds.get(guest),undefined);
+  assert.equal(deeds.get(me)[0],'j');
+  deeds.note(twin,'x');
+  assert.ok(fear(deeds.get(twin),10,10));
+  assert.equal(deeds.note(twin,'b'),undefined);
+  const stamp = deeds.note(guest,'b');
+  const apology = settleBump({ stamp },deeds.get(guest),0);
+  deeds.set(guest,apology.record);
+  assert.equal(deeds.get(guest)[1],'sorry');
+  assert.equal(writes,0);
+  deeds.note(me,'w');
+  assert.deepEqual(Object.keys(disk),[me]);
+  deeds.leaveCommunity();
+  assert.equal(deeds.get(guest),undefined);
+  assert.equal(fear(deeds.get(twin),10,10),0);
+  assert.equal(deeds.get(me)[0],'w');
+  deeds.note(guest,'j');
+  disk = {};
+  deeds.reload();
+  assert.equal(deeds.get(me),undefined);
+  assert.equal(deeds.get(guest),undefined);
+  for (let i = 0; i < 205; i++) deeds.note('nsim:'+i+':0','h');
+  assert.equal(deeds.get('nsim:0:0'),undefined);
+  assert.equal(deeds.get('nsim:204:0')[0],'h');
+  assert.equal(writes,1);
 }
 // Only the affected, nearby pedestrian can receive this check-in, and only once.
 {

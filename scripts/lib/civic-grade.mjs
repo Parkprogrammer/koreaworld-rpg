@@ -24,6 +24,9 @@ export function civicGrade(b,yaw){
       plane([P[0],P[2],P[3]],p-m*u-n*v,m,n);
     }
     const A=[u,p,v],B=[d,q,v],C=[d,r,w],D=[u,t,w];
+    // A textured course may need smaller panels. Keep their diagonal
+    // aligned with the two planes just registered for walking.
+    if(typeof c==='function')return c(A,D,C,B);
     b.pushTri(0,A,C,B,c);
     b.pushTri(0,A,D,C,c);
   }

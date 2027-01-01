@@ -1,6 +1,7 @@
+import { checkAbort } from '../abort.js';
 import { directory, findLocal } from './local-search.js';
 import { read } from '../lookup.js';
-import { visitChanges } from './local-rides.js';
+import { sameStop, transferSlot, visitChanges } from './local-rides.js';
 import { transferPlanner } from './local-cells.js';
 import { copyStop, separation } from './plan.js';
 
@@ -14,7 +15,8 @@ function changeStops(selected, rides, incoming) {
       let at = begin;
       while (at < extras.length && extras[at].distance <= distance) {
         const other = extras[at];
-        if (other.stop[3] === stop[3] && other.stop[4] === stop[4]) {
+        // Alternative platforms must match by name to count as a shared stop.
+        if (sameStop(other.stop, stop)) {
           if (hops < other.hops) { other.stop = stop; other.hops = hops; }
           return;
         }
@@ -87,16 +89,31 @@ function shortenWalk(pair, incoming, outgoing) {
   return true;
 }
 
+// A full list can still lack a day served on both legs. Restrict the
+// extra bay search to services that could fill one of those gaps.
+function uncovered(pairs, left, right) {
+  let mask = 0;
+  for (let day = 0; day < 3; day++) {
+    if (!pairs.some(p => p.days[day]) && left.some(r => r.counts[day]) &&
+        right.some(r => r.counts[day])) mask |= 1 << day;
+  }
+  return mask;
+}
+
+function serves(ride, mask) {
+  return (mask & 1 && ride.counts[0]) || (mask & 2 && ride.counts[1]) || (mask & 4 && ride.counts[2]);
+}
+
 // The middle pin scopes both searches. A traveller walks between the two
 // stops, not via the pin. Common service days do not imply a timed connection.
 export async function findTransfer(a, b, c, context, planner) {
-  context.signal.throwIfAborted();
+  checkAbort(context.signal);
   const start = copyStop(a), via = copyStop(b), end = copyStop(c);
   const direct = separation(start, end), pairs = [];
   const { signal } = context;
   if (!planner) {
     const data = await read(directory, signal, 24576);
-    signal.throwIfAborted();
+    checkAbort(signal);
     planner = transferPlanner(data, start, end);
   }
   const { first, next } = planner(via);
@@ -109,7 +126,7 @@ export async function findTransfer(a, b, c, context, planner) {
   first.selected = [];
   first.next = next;
   const left = await findLocal(start, via, context, first);
-  signal.throwIfAborted();
+  checkAbort(signal);
   if (!left.rides.length) return { pairs, partial: left.partial };
 
   // Release the first leg's route tables before waiting for more data.
@@ -120,17 +137,21 @@ export async function findTransfer(a, b, c, context, planner) {
     first.selected.length = 0;
   }
   const right = await findLocal(via, end, context, next);
-  signal.throwIfAborted();
+  checkAbort(signal);
   if (!right.rides.length) return { pairs, partial: left.partial || right.partial };
 
   let partial = combine(left.rides, right.rides, direct, pairs) || left.partial || right.partial;
   // One successful connection says nothing about the other lines or
   // their service days. Search the bounded set of alternate bays even
   // when the nearest calls already supplied a weekday connection.
-  const expand = pairs.length < LIMIT && left.rides.length * right.rides.length > pairs.length;
+  const missing = pairs.length === LIMIT ? uncovered(pairs, left.rides, right.rides) : 0;
+  const expand = (pairs.length < LIMIT || missing) && left.rides.length * right.rides.length > pairs.length;
   if (expand || pairs.some(pair => pair.gap)) {
     incoming ??= changeStops(first.selected, left.rides, true);
     const outgoing = changeStops(next.selected, right.rides, false);
+    // A full list of line pairs can still miss a shorter walk when a
+    // seventh interchange on the same service was outside the search cap.
+    if (incoming.partial || outgoing.partial) partial = true;
     let improved = false;
     for (const pair of pairs) {
       if (pair.gap && shortenWalk(pair, incoming.extras, outgoing.extras)) improved = true;
@@ -139,19 +160,26 @@ export async function findTransfer(a, b, c, context, planner) {
     if (expand && (incoming.extras.length || outgoing.extras.length)) {
       const a = alternatives(left.rides, incoming.extras, true);
       const b = alternatives(right.rides, outgoing.extras, false);
-      // Existing choices keep their hop budget. Only fill empty slots
-      // with distinct line and calendar combinations.
+      // Give nearest pairs priority, but never truncate the only
+      // connection for a service day at the boundary of the two lists.
       const extra = [];
-      partial = combine(a, b, direct, extra, pairs) || incoming.partial || outgoing.partial || partial;
-      if (extra.length > LIMIT - pairs.length) partial = true;
-      pairs.push(...extra.slice(0, LIMIT - pairs.length));
+      partial = combine(a, b, direct, extra, pairs, missing) || partial;
+      for (const candidate of extra) {
+        if (pairs.length === LIMIT) {
+          partial = true;
+          const slot = transferSlot(pairs, candidate, LIMIT);
+          if (slot === LIMIT) continue;
+          pairs.splice(slot, 1);
+        }
+        pairs.push(candidate);
+      }
       if (extra.length) pairs.sort(compare);
     }
   }
   return { pairs, partial };
 }
 
-function combine(left, right, direct, pairs, existing) {
+function combine(left, right, direct, pairs, existing, missing = 0) {
   // Recycle displaced pairs across up to 84 × 84 stop combinations.
   // Different service days must remain distinct even on the same lines.
   let partial = false, pair;
@@ -160,6 +188,7 @@ function combine(left, right, direct, pairs, existing) {
   const worse = p => compare(pair, p) < 0;
   for (const first of left) for (const second of right) {
     if (first.no === second.no) continue;
+    if (missing && (!serves(first, missing) || !serves(second, missing))) continue;
     if (Math.abs(first.to[3] - second.from[3]) > 200 || Math.abs(first.to[4] - second.from[4]) > 200) continue;
     const gap = separation(first.to, second.from);
     if (existing && !gap && first.to[0] !== second.from[0]) continue;
@@ -177,13 +206,17 @@ function combine(left, right, direct, pairs, existing) {
     if (index >= 0) {
       if (!worse(pairs[index])) continue;
       spare = pairs.splice(index, 1)[0];
-    } else if (pairs.length === LIMIT) {
-      partial = true;
-      if (!worse(pairs[LIMIT - 1])) continue;
-      spare = pairs.pop();
     }
-    const at = pairs.findIndex(worse);
-    pairs.splice(at < 0 ? pairs.length : at, 0, pair);
+    let at = pairs.length;
+    if (at && worse(pairs[at - 1])) at = pairs.findIndex(worse);
+    if (pairs.length === LIMIT) {
+      partial = true;
+      const slot = transferSlot(pairs, pair, at);
+      if (slot === LIMIT) continue;
+      spare = slot === LIMIT - 1 ? pairs.pop() : pairs.splice(slot, 1)[0];
+      if (slot < at) at--;
+    }
+    pairs.splice(at, 0, pair);
     pair = spare;
   }
   return partial;

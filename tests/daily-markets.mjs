@@ -33,6 +33,22 @@ for (const [province, url] of regions) {
 assert.equal(regions.length, 16);
 assert.equal(coverage, (1 << products.length) - 1);
 assert(places > 750 && countyRows > 40 && max < 4096);
+// Permanent market names can retain the former five-day market spelling.
+// Keep the same search aliases as the periodic market directory.
+for (const [province, prefix, name, town] of [
+  ['제주', '중문', '중문오일시장', '서귀포시'],
+  ['전남', '완도', '완도전통시장(구 완도5일시장)', '완도군'],
+]) {
+  const list = project(pages.get(province), province, options, english);
+  const target = list.find(row => row.name === name);
+  assert.ok(target);
+  for (const suffix of ['5일시장', '５일장', '오일장', '오일시장'.normalize('NFD')]) {
+    const query = prefix + suffix;
+    assert.ok(matches(list, { query, town }).includes(target), query);
+  }
+  assert.ok(matches(list, { query: name }).includes(target));
+  assert.deepEqual(matches(list, { query: prefix + '오일장', town: '다른 시군' }), []);
+}
 const data = pages.get('충남');
 const rows = project(data, '충남', options, english);
 assert.equal(rows[0].name, '금산수삼시장');

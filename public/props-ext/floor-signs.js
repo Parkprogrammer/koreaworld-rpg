@@ -16,8 +16,12 @@ import { cullToView } from './view-cull.js';
 import { shopRow, shopWords, storeFronts } from './shop-words.js';
 import { nameBoards, places, stamp } from './town-signs.js';
 import { glassWords } from './glass-words.js';
+import { KINDS } from './storefront-kit.js';
 import { lodges } from './motels.js';
+import { shopBand } from '../lib/shop-entries.js';
 import { bandsOf, glassNames, glassRows, kindOf, tradeAt, windowRows, windowWords } from './window-words.js';
+import { underArcade } from '../markets/namdaemun-line.js';
+import { dropTurn, nextTurn } from '../lib/build-turn.js';
 
 const RANGE = 300, WINDOWS = 180, TRADES = 130, BUSY = 45, FLOOR = 3.6, GROUND = 4.2, TOP = 8, GAP = .3;
 const TENANT = /(의원|병원|한의원|치과|외과|내과|안과|피부과|산부인과|이비인후과|비뇨기과|소아과|소아청소년과|정신건강의학과|정형외과|신경외과|통증의학과|재활의학과|가정의학과|학원|교습소|어학원|스터디카페|헤어|미용실|에스테틱|네일|필라테스|요가|피트니스|헬스|센터|법무사|세무사|노무사|공인중개사|사무소|노래방|노래연습장|당구장|만화카페|PC방|피씨방)/;
@@ -204,12 +208,37 @@ export function layout(wall, height, tenants, taken, open = () => true, step = 0
   return out;
 }
 
+// A solid wall rules out a shop sign. A sash window carries a paper menu.
+// Track just those bays for each wall queried, even while a street is still loading.
+// Recheck them once per catalogue change, never on ordinary drawing frames.
+function glassReader() {
+  const seen = [];
+  const marks = bays => bays?.reduce((s, b, i) => {
+    if (b?.win === 'solid') return s + 'b' + i + ',';
+    return (b?.win || KINDS[b?.k]?.win) === 'sash' ? s + i + ',' : s;
+  }, '') || '';
+  let token = globalThis.__storefronts?.wallSet;
+  function wallAt(x, z, nx, nz) {
+    const bays = globalThis.__storefronts?.wallAt?.(x, z, nx, nz);
+    seen.push([x, z, nx, nz, marks(bays)]);
+    return bays;
+  }
+  function current() {
+    const fronts = globalThis.__storefronts;
+    if (token === fronts?.wallSet) return true;
+    for (const [x, z, nx, nz, before] of seen) if (marks(fronts?.wallAt?.(x, z, nx, nz)) !== before) return false;
+    token = fronts?.wallSet;
+    return true;
+  }
+  return { wallAt, current };
+}
+
 export function createFloorSigns({ atlas, THREE }, scene) {
   const game = () => globalThis.__game;
   // rects: every board and word as in the street signs' userData.rects, so that outdoor units keep off them. rev: grows with each build.
   // budget: milliseconds of work per frame. longest and total: what the last build took.
   const stats = globalThis.__floorSigns = { signs: 0, trades: 0, buildings: 0, words: 0, glass: 0, films: 0, budget: 2, longest: 0, total: 0, busy: false, rects: [], shops: [], rev: 0 };
-  let mesh = null, cull = null, key = '', job = null, raf = 0, dead = false;
+  let mesh = null, cull = null, key = '', reader = null, job = null, raf = 0, dead = false;
   const color = new THREE.Color(), parsed = new Map(); // a dozen paints, asked for by every sign
   const rgb = (hex, k = 1) => {
     let c = parsed.get(hex);
@@ -284,6 +313,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
   function paintSign(B, wall, base, off, s) {
     const [bg, ink] = COLORS[hash(s.id) % COLORS.length], age = (hash(s.id) >>> 9) % 100 / 100, board = faded(rgb(bg), age), edge = rgb('#8b9094', .8), arm = rgb('#4c5054'), face = faded(rgb(ink), age * .6), [own, part] = lines(s.name), kind = part || (s.id !== s.name ? s.floor + '층' : '');
     const y0 = base + s.y, y1 = y0 + s.h, x = wall.ax + wall.rx * s.t + wall.nx * off, z = wall.az + wall.rz * s.t + wall.nz * off;
+    if (inMarket(x, z, y0)) return;
     B.rects.push(x, z, y0, y1, s.side ? .15 : s.w / 2, wall.nx, wall.nz);
     const write = (cx, cz, nx, nz, d, w) => {
       if (s.side && s.h > 2) {
@@ -412,11 +442,16 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     for (let i = 0; i < b.pts.length; i += 2) { cx += b.pts[i] * 2 / b.pts.length; cz += b.pts[i + 1] * 2 / b.pts.length; }
     const ground = game().streamer.terrainHeightAt(cx, cz), storey = close.length || !b.fl ? 0 : (base + height - .9 - ground) / b.fl, step = storey > 2.4 && storey < 5 ? storey : 0;
     const bands = faces && !close.length ? bandsOf(windowRows(faces, wall), base + 3.5).map(y => y - base) : [];
+    // Before the relief pass is ready there may be no window rows yet.
+    if (!close.length && !bands.length && b.shopHead != null)
+      for (let fl = 2; fl < b.fl; fl++) bands.push(shopBand(b.shopHead, b.top - .9, b.fl, fl) - base);
     const grid = glass && !close.length ? glassRows(glass, wall).map(r => ({ ...r, y: r.y - base })) : [];
     yield;
     for (const s of layout(wall, height, [...[...names].sort((a, b) => hash(a) - hash(b)), ...guess.filter(n => !names.has(n))], taken, open, step, ground - base, bands, grid, id)) {
       // The floor bands of a modelled building are not known, so its trades hang on boxes only.
       if (close.length && !s.side && s.id !== s.name) continue;
+      if (globalThis.__realWall?.(wall.ax + wall.rx * s.t, wall.az + wall.rz * s.t, wall.nx, wall.nz)) continue;
+      if (underArcade(wall.ax + wall.rx * s.t + wall.nx * .5, wall.az + wall.rz * s.t + wall.nz * .5)) continue; // behind the white panels of Namdaemun's roof
       // A stack shares one probe per three floors. Wide names are probed one by one.
       const at = s.side ? s.t.toFixed(1) + '|' + Math.floor(s.y / 10.8) : s;
       if (!probed.has(at)) probed.set(at, yield* wallOffset(near, wall, s.t, base + s.y + s.h / 2));
@@ -451,6 +486,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       if (tower && words.length) clinics.length = 0;
       for (const s of words) {
         const x = wall.ax + wall.rx * s.t, z = wall.az + wall.rz * s.t;
+        if (globalThis.__realWall?.(x, z, wall.nx, wall.nz)) continue;
         years = tower ? 0 : 10 + (hash(s.text || words[0].text || '') % 107 / 107) ** 2 * 110; // film in the sun: a band and its word fade together
         if (s.band) quad(B, x, z, wall.nx, wall.nz, .012, -s.w / 2, s.w / 2, s.y - s.h / 2, s.y + s.h / 2, white, rgb(s.band), .04);
         else { text(B, x, z, wall.nx, wall.nz, .022, s.text, s.w, s.y, s.h, rgb(s.ink), null, tower ? .3 : .04); count++; }
@@ -468,7 +504,9 @@ export function createFloorSigns({ atlas, THREE }, scene) {
   const LIGHT = rgb('#f3ead6'), DARK = rgb('#171310');
   // Closed shutters hide the glass (shuttered in shop-frames.js).
   const late = () => { const st = game().streamer, night = st.relief?.night?.value ?? 0; return { night, rate: night > .85 ? Math.round((st.windowRates?.[3] ?? 1) * 5) / 5 : 1 }; };
-  function* build(px, pz, tiles, models) {
+  // a board of the map where a market has its own (markets/floor.js)
+  const inMarket = (x, z, y) => globalThis.__marketFloor?.(x, z, y - game().heightAt(x, z));
+  function* build(px, pz, tiles, models, wallAt) {
     const street = empty(), parts = [street], kept = new Map();
     const roads = game().streamer.roadSegsAround?.(px, pz, RANGE, 5).filter(r => r.w >= 10) || [];
     let count = 0, houses = 0, trade = 0, words = 0, glass = 0, films = 0;
@@ -480,12 +518,13 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     const stores = storeFronts(scene.getObjectByName('seoul-convenience-front'), px, pz);
     const open = []; // boards with a trade word are shops one can enter (city-interact.js)
     for (const { front, data } of tiles) words += yield* shopWords(front, [...data.rects || [], ...stores, ...globalThis.__motels?.rects || []], px, pz, (x, z, nx, nz, d, word, w, y, h, dark, free) => {
+      if (inMarket(x, z, y - h * .8) || globalThis.__realWall?.(x, z, nx, nz)) return; // a recorded wall (street-signs.js)
       if (free && globalThis.__signBake) tradeBoard(street, x, z, nx, nz, d, word, free, y);
       else text(street, x, z, nx, nz, d, word, w, y, h, dark ? LIGHT : DARK);
       street.rects.push(x, z, y - h * .8, y + h * .8, w / 2, nx, nz);
       const row = shopRow(x, z, nx, nz, word, y - h * .8); if (row) open.push(row);
-    }, porches, data.wide || [], globalThis.__storefronts?.wallAt);
-    for (const { front, data } of tiles) glass += yield* glassWords(front, data.signInfo || [], px, pz, (x, z, nx, nz, d, word, w, y, h, ink) => text(street, x, z, nx, nz, d, word, w, y, h, rgb(ink), null, .04), { ...late(), open: front?.userData?.open, wallAt: globalThis.__storefronts?.wallAt });
+    }, porches, data.wide || [], wallAt);
+    for (const { front, data } of tiles) glass += yield* glassWords(front, data.signInfo || [], px, pz, (x, z, nx, nz, d, word, w, y, h, ink) => inMarket(x, z, y - h) || globalThis.__realWall?.(x, z, nx, nz) || text(street, x, z, nx, nz, d, word, w, y, h, rgb(ink), null, .04), { ...late(), open: front?.userData?.open, wallAt });
     const named = new Set(tiles.flatMap(t => (t.data.signInfo || []).map(s => s[3])));
     // Guessed shop fronts outside Seoul
     const town = globalThis.__signBake ? places.near(px, pz) : [];
@@ -493,6 +532,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
       const close = tiles.flatMap(t => t.shops).filter(s => Math.hypot(s[0] - px, s[1] - pz) < RANGE);
       yield;
       for (const q of nameBoards(town, [...tiles.flatMap(t => t.data.rects || []), ...globalThis.__motels?.rects || []], close, named)) {
+        if (inMarket(q.x, q.z, q.y - q.h / 2) || globalThis.__realWall?.(q.x, q.z, q.nx, q.nz)) continue;
         if (q.letters) text(street, q.x, q.z, q.nx, q.nz, q.d, q.name, q.w * .8, q.y, q.letters, LIGHT);
         else tradeBoard(street, q.x, q.z, q.nx, q.nz, q.d, q.name, q.w, q.y);
         street.rects.push(q.x, q.z, q.y - q.h / 2, q.y + q.h / 2, q.w / 2, q.nx, q.nz);
@@ -516,7 +556,7 @@ export function createFloorSigns({ atlas, THREE }, scene) {
         // The range can cut a building in two, so its tenant count is part of the key.
         const tower = b.fl === false && b.tops && b.top - Math.min(...Object.values(b.tops)) > 16;
         const far = Math.hypot((b.x0 + b.x1) / 2 - px, (b.z0 + b.z1) / 2 - pz), rooms = lodges(b, data.signInfo || []), guessed = !rooms && shopHouse(b, names, data.signInfo || []) && b.fl > 2 && b.tops && far < TRADES;
-        const lit = !rooms && (tower ? towers : faces) && b.tops && far < WINDOWS, k = id + '|' + names.size + (faces ? 'f' : '') + (tower && towers ? 't' : '') + (lit ? 'w' : '') + (guessed ? 'g' : '');
+        const lit = !rooms && (tower ? towers : faces) && b.tops && far < WINDOWS, k = id + '|' + (scene.userData?.marketFloorTurn || 0) + '|' + names.size + (faces ? 'f' : '') + (tower && towers ? 't' : '') + (lit ? 'w' : '') + (guessed ? 'g' : '');
         let e = made.get(b);
         if (e?.k !== k || e.close !== idsOf(around(models, e.wall))) {
           const wall = streetWall(b, data.signInfo || [], roads), close = around(models, wall);
@@ -590,18 +630,26 @@ export function createFloorSigns({ atlas, THREE }, scene) {
     // Rebuild after 60 m of travel, or when signs or modelled blocks near the camera change.
     const px = Math.round(P.x / 60) * 60, pz = Math.round(P.z / 60) * 60, near = [];
     for (let tx = Math.floor((px - RANGE) / 500); tx <= Math.floor((px + RANGE) / 500); tx++) for (let tz = Math.floor((pz - RANGE) / 500); tz <= Math.floor((pz + RANGE) / 500); tz++) {
-      const e = st.relief?.tiles.get(tx + ',' + tz);
-      if (e?.signMesh) near.push([tx, tz, e]);
+      const tile = st.relief?.tiles.get(tx + ',' + tz), e = tile?.waiting ? tile.back : tile;
+      if (e?.signMesh) near.push([tx, tz, e, e.signMesh]);
     }
     // Street furniture, and a set of a few buildings along Yonsei-ro with plain ones between, say nothing about the walls beside them.
     const heroes = (scene.getObjectByName('seoul-hero-landmarks')?.children || []).filter(o => o.visible && /^lm-near-/.test(o.name) && !/(street|yonsei-ro)$/.test(o.name));
-    const { night, rate } = late(), next = [px, pz, stamp(places.near(px, pz)), night > .85 ? rate : 'day', globalThis.__motels?.rects.length || 0, globalThis.__storefronts?.ready ? 1 : 0, ...near.map(n => n[2].signMesh.id + (globalThis.__reliefStats?.of?.(n[0] + ',' + n[1]) ? 'w' : '') + (globalThis.__towerFins?.of?.(n[0] + ',' + n[1]) ? 't' : '') + (shownFront(n[2]) ? 's' : '')), ...heroes.map(o => o.id), storeFronts(scene.getObjectByName('seoul-convenience-front'), px, pz).length, ...near.map(n => n[2].group?.userData.shopGeo?.userData.cafe?.size || 0), ...near.map(n => n[2].group?.userData.shopGeo?.userData.garage?.size || 0)].join();
-    if (next === key) return;
+    const turn = scene.userData?.marketFloorTurn || 0;
+    const { night, rate } = late(), next = [px, pz, turn, stamp(places.near(px, pz)), night > .85 ? rate : 'day', st.relief?.hoursRevision, globalThis.__motels?.rects.length || 0, ...near.map(n => n[2].signMesh.id + (globalThis.__reliefStats?.of?.(n[0] + ',' + n[1]) ? 'w' : '') + (globalThis.__towerFins?.of?.(n[0] + ',' + n[1]) ? 't' : '') + (shownFront(n[2]) ? 's' : '')), ...heroes.map(o => o.id), storeFronts(scene.getObjectByName('seoul-convenience-front'), px, pz).length, ...near.map(n => n[2].group?.userData.shopGeo?.userData.cafe?.size || 0), ...near.map(n => n[2].group?.userData.shopGeo?.userData.garage?.size || 0)].join();
+    if (next === key && reader.current()) return;
+    // Both fetching and shaping can span a swap. A retired layer must
+    // not publish text onto the incoming wall, even if it has the same key.
+    const hours = st.relief?.hoursRevision;
+    const current = () => !dead && turn === (scene.userData?.marketFloorTurn || 0) && hours === st.relief?.hoursRevision && near.every(([tx, tz, e, mesh]) => {
+      const tile = st.relief?.tiles.get(tx + ',' + tz);
+      return (tile?.waiting ? tile.back : tile) === e && e.signMesh === mesh;
+    });
     job = {}; stats.busy = true; stats.longest = stats.total = 0;
     try {
       const tiles = [];
       for (const [tx, tz, e] of near) tiles.push({ id: e.signMesh?.id, shops: await st.shopsAt(tx, tz) || [], blds: st.collider.byChunk.get(tx + ',' + tz) || [], data: e.signMesh?.userData || {}, faces: globalThis.__reliefStats?.of?.(tx + ',' + tz), towers: globalThis.__towerFins?.of?.(tx + ',' + tz), front: shownFront(e) });
-      if (dead) return;
+      if (!current()) return;
       const box = new THREE.Box3(), models = [];
       for (const o of heroes) {
         box.setFromObject(o);
@@ -612,23 +660,25 @@ export function createFloorSigns({ atlas, THREE }, scene) {
           models.push({ id: o.id + ':' + walls.length + ':' + frames.length, walls, frames, x, z, r });
         }
       }
-      const g = build(px, pz, tiles, models), shop = near[0]?.[2].signMesh?.material, material = shop?.userData.plain || shop || globalThis.__signBake?.material?.();
+      const glass = glassReader(), g = build(px, pz, tiles, models, glass.wallAt);
+      const shop = near[0]?.[2].signMesh?.material, material = shop?.userData.plain || shop || globalThis.__signBake?.material?.();
       await new Promise(done => {
         const run = () => {
-          if (dead) return done();
+          if (dead || !glass.current()) return done();
           const t0 = performance.now();
           let r;
           do r = g.next(); while (!r.done && performance.now() - t0 < stats.budget);
           const ms = performance.now() - t0;
           stats.total += ms; stats.longest = Math.max(stats.longest, ms);
-          if (!r.done) { raf = requestAnimationFrame(run); return; }
+          if (!r.done) { raf = nextTurn(run); return; }
+          if (!current()) return done();
           if (material || !r.value.idx.length) show(r.value, material);
-          key = next; done();
+          reader = glass; key = next; done();
         };
         run();
       });
     } finally { job = null; stats.busy = false; rays.endBatch(1024 * 1024); }
   }
   const timer = setInterval(() => tick().catch(e => { clearInterval(timer); console.warn('floor signs', e); }), 1000);
-  return { dispose() { dead = true; clearInterval(timer); cancelAnimationFrame(raf); cull?.dispose(); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; } };
+  return { dispose() { dead = true; clearInterval(timer); dropTurn(raf); cull?.dispose(); mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; } };
 }

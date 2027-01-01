@@ -1,4 +1,5 @@
 // 서울 버스정류장 쉘터 + BIS 안내판, traffic busStops(실제 서울 정류장, Overture ODbL; 로드 전 역,구청 임시 53곳) 연동 보도 정렬, 추가 Draw Call ≤ 2
+import { uploadPrefix } from '../instance-prefix.js';
 import { stepPlacement } from '../street-props.js';
 import * as THREE from '../three-ns.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -7,6 +8,7 @@ import { placeBoulevardTrees } from './sidewalk-props-placement.js';
 import { loadStreetTrees } from '../street-trees.js';
 import { createPropBlocker, createTiltPool, stepTodGlow, makePoolMesh, makePoolMat, colorPart, getTrafficMeta, patchShader, SHELTER_LAMP, dressRoad } from './streetlights.js';
 import { warmHidden } from '../zero-hitch.js';
+import { GATEWAYS } from '../../public/grounds/construction/seoul-zones.js';
 
 export { stopAnchors, placeBusStops };
 
@@ -90,7 +92,7 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
   }
   function rebuild(x, z, lowSpec, sync) {
     const roads = Array.from(streamer.roadWaysAround(x, z, radius + 60));
-    const g = placeBusStopsSteps({ anchors, roads, cx: x, cz: z, R: radius, heightAt, coverAt, isBlocked, avoid: streetlights?.lamps || [] });
+    const g = placeBusStopsSteps({ anchors, roads, cx: x, cz: z, R: radius, heightAt, coverAt, isBlocked, avoid: [...(streetlights?.lamps || []), ...GATEWAYS] });
     job = { g, x, z, lowSpec, roads };
     stepJob(sync ? Infinity : 3);
   }
@@ -141,7 +143,8 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
     // placement array already held by this layer with bus-boards.js.
     shelters.userData.busLabels = placed;
     shelters.count = placed.length; pools.count = poolCount;
-    shelters.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true;
+    uploadPrefix(shelters.instanceMatrix, shelters.count);
+    uploadPrefix(pools.instanceMatrix, pools.count);
     shelters.computeBoundingSphere(); pools.computeBoundingSphere();
     streamer.setTreeAvoid?.(placed);
     // The canopy lights the people waiting under it: two points along the roof join the lamp list.

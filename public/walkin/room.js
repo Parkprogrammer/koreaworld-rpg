@@ -59,7 +59,7 @@ export async function enterRoom({ K, look, door, work, abandon, furnish, onStep,
   function place() {
     s.pos.set(zero.x + c.x, zero.y + (c.y || 0), zero.z + c.z);
     px = s.pos.x; pz = s.pos.z;
-    s.yaw = c.yaw; s.vy = 0; s.onGround = true;
+    s.yaw = c.yaw; s.vy = c.vy ?? 0; s.onGround = c.grounded ?? true;
   }
   const live = () => !over && valid() && s.home === home && s.seat === control && s.mode === 'walk' && hypot(s.pos.x - px, s.pos.z - pz) < 3;
 
@@ -69,10 +69,10 @@ export async function enterRoom({ K, look, door, work, abandon, furnish, onStep,
     const key = g.keys, stick = g.mobile?.axes?.(), on = (a, b) => key.has(a) || key.has(b) ? 1 : 0, x = c.x, z = c.z;
     let ahead = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), right = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
     if (stick && hypot(stick[0], stick[1]) > .15) { right = stick[0]; ahead = -stick[1]; }
-    V.walk(dt, ahead, right, s.camYaw, key.has('ShiftLeft') || key.has('ShiftRight'));
+    V.walk(dt, ahead, right, s.camYaw, key.has('ShiftLeft') || key.has('ShiftRight'), key.has('Space'));
     g.velVec?.set((c.x - x) / dt, 0, (c.z - z) / dt);
     place();
-    V.step(dt, crew);
+    V.step(dt, crew, hypot(c.x - x, c.z - z));
     onStep(room, dt);
     return true;
   }
@@ -115,7 +115,7 @@ export async function enterRoom({ K, look, door, work, abandon, furnish, onStep,
     camera.near = kept.near; camera.updateProjectionMatrix();
     V.dispose(); scene.clear();
     if (back) {
-      s.pos.set(from.x, from.y, from.z); s.yaw = door.yaw; s.camYaw = s.yaw + PI; s.camPitch = kept.camPitch; s.vy = 0;
+      s.pos.set(from.x, from.y, from.z); s.yaw = door.yaw; s.camYaw = s.yaw + PI; s.camPitch = kept.camPitch; s.vy = 0; s.onGround = true;
       g.velVec?.set(0, 0, 0);
       const p = g.getPerson?.();
       if (p) { p.visible = true; p.position.copy(s.pos); p.rotation.set(0, s.yaw, 0); }

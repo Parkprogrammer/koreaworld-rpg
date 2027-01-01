@@ -1,6 +1,7 @@
 import {ready,swap,prepareGrounds,connect,surround,pavingHeight} from './palace-grounds.js';
 import {lightPalace} from './night.js';
 import {prepareHall,installHall,releaseHall} from '../hall.js';
+import {warmObj} from '../zero-hitch.js';
 // Placement estimates in each existing landmark frame (metres, Y up).
 // [asset, x, z, elevation, yaw, footprint half extents, model pivot, scale]
 const sites={
@@ -231,9 +232,17 @@ export function heritageStream(T,loader,free,ground,source,surface,garden,root,r
         }
         if(name==='okcheongyo')obj.rotateX(.15);
         model.position.set(...pivot).multiplyScalar(-1);
-        await installHall(name,model,null,signal);
-        if(signal.aborted){free(model);return}
-        obj.add(model);group.add(obj);s.obj=obj;showCopy(s);
+        obj.add(model);
+        try{
+          await installHall(name,model,null,signal);
+          // The hall changes the doors and emissive maps. Link the final
+          // materials off scene, with the old roof still in the palace.
+          // Otherwise the async shader gate can hide the new group just
+          // as swap cuts the cheaper building out of its shared mesh.
+          if(!signal.aborted)await warmObj(obj);
+        }catch(error){release(obj);throw error}
+        if(closed||signal.aborted||e.khs!==slots){release(obj);return}
+        group.add(obj);s.obj=obj;showCopy(s);
         connect(T,obj,name,ground);
         if(name==='deoksu-bridge')bridge=obj;
         swap(T,e);

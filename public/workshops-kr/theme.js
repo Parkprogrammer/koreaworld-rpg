@@ -72,7 +72,7 @@ function wake(data, near, x, z, env, moment) {
     request.then(m => {
       if (request !== data.pending) return;
       data.pending = null;
-      if (scene === globalThis.__game?.scene) data.live = m.createLive(env, scene);
+      if (scene === globalThis.__game?.scene) data.live = m.createLive(env, scene, data.places.all);
     }, () => { if (request === data.pending) data.pending = null; });
   }
 }
@@ -105,12 +105,14 @@ const STRAY = 16; // metres a piece may move
  * else stands in the game, and stays there for good: later states would meet the solids of the one before.
  */
 function* settle(piece, env) {
-  piece.settled = true;
   const others = piece.place.pieces.filter(q => q !== piece);
   const free = (x, z, r) => env.free(x, z, r) && others.every(q => Math.hypot(q.x - x, q.z - z) > (q.r + piece.r) * .9);
   const at = yield* openGround(Object.create(env, { free: { value: free } }), piece.x, piece.z, piece.r * ROOM, STRAY);
   if (at) [piece.x, piece.z] = at;
   else piece.nowhere = true;
+  // The nature queue may discard a build while openGround is yielding.
+  // Only remember a completed search, or a return could skip the obstacle check.
+  piece.settled = true;
 }
 
 export function* build(site, env, out) {

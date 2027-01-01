@@ -106,6 +106,10 @@ export async function checkCameras(cases, { readSingleRange } = {}) {
         const outside = arm(p,.08,1.5,true);
         assert.ok(outside.length > (open?.min || 6.99) && outside.gap > 0, 'obstructed square '+[id,p,outside.length]);
         for (const angle of open?.roof || []) covered(p,angle,1.5,true);
+        for (const angle of open?.sky || []) {
+          const up = arm(p,angle,1.5,true);
+          assert.ok(up.length > 6.99 && up.gap > .08, 'blocked sky '+[id,p,angle,up.length,up.gap]);
+        }
       }
       for (const p of open?.passages || []) {
         const through = arm(p,.08,1.5,false);
@@ -119,7 +123,7 @@ export async function checkCameras(cases, { readSingleRange } = {}) {
     }
     // A rising boom can reach a projecting jamb or soffit between
     // the standard pitches. Sample those exact positions as well.
-    for (const [point, pitch, d] of cases[id].closeViews ?? []) covered(point,pitch,d);
+    for (const [point, pitch, d, reverse] of cases[id].closeViews ?? []) covered(point,pitch,d,reverse);
     const y = site.y;
     // One update can already seat the next building across the street.
     if (y === ground) ground += 10;

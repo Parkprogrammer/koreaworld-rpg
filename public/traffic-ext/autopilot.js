@@ -1140,7 +1140,8 @@ export function createAutopilot(X) {
     // 차로가 하나 줄어드는 직선에서 옆 차가 먼저 같은 차로로 들어가면
     // 횡간격이 좁아지기 전부터 예측 제동으로 차간 거리를 만든다.
     const exit = AP.path[AP.k + 1];
-    const merge = nL > 1 && AP.lane === nL - 1 && exit && rem < H && e.v >= 0 && e.v === exit.u &&
+    const outer = AP.lane === nL - 1;
+    const merge = nL > 1 && (outer || AP.lane === nL - 2) && exit && rem < H && e.v >= 0 && e.v === exit.u &&
       !OFF(AP.k + 1) && e.dx1 * exit.dx0 + e.dz1 * exit.dz0 > .985 &&
       X.laneCount(exit) === nL - 1 && entryLane(AP.k + 1) === nL - 2;
     let lead = null;
@@ -1168,12 +1169,22 @@ export function createAutopilot(X) {
       if (car && ov > 0 && o.ref.edge && o.ref.lv && om[0] < hl + olen) {
         const dx = o.x - c.pos.x, dz = o.z - c.pos.z, along = dx * fx + dz * fz, side = dz * fx - dx * fz;
         const dot = om[7] * fx + om[8] * fz, lateral = vz * fx - vx * fz + dot * o.ref.lv;
-        if (dot > .97 && along > hl && along < hl + olen && side * o.ref.lv < 0 && side * lateral < 0) {
-          const i = o.ref.edge === e ? AP.k : o.ref.edge === AP.path[AP.k + 1] ? AP.k + 1 : -1;
+        if (dot > .97 && along > hl && side * o.ref.lv < 0 && side * lateral < 0) {
           const ahead = ov * dot + (om[7] * fz - om[8] * fx) * o.ref.lv;
-          const t = max(0, abs(side) - wid() * .5 - ow - .25) / abs(lateral);
-          if (i >= 0 && t < T_GAP && along + (ahead - spd) * t < hl + olen && o.ref.lane === laneAt(i))
-            stops.push([along - hl - olen, ahead, S0, o]);
+          const gap = along - hl - olen, room = abs(side) - wid() * .5 - ow;
+          if (gap >= 0 && o.ref.edge === exit) {
+            // A vehicle just entering the next link may still be settling
+            // into its lane. Allow for 45 cm of lateral clearance (estimate).
+            // Brake gently if we are closing both gaps within one headway.
+            const closing = spd - ahead;
+            if (closing > .05 && gap < closing * T_GAP && room - .45 < abs(lateral) * T_GAP)
+              stops.push([gap, ahead, S0, o, 1]);
+          } else if (gap < 0) {
+            const i = o.ref.edge === e ? AP.k : o.ref.edge === exit ? AP.k + 1 : -1;
+            const t = max(0, room - .25) / abs(lateral);
+            if (i >= 0 && t < T_GAP && along + (ahead - spd) * t < hl + olen && o.ref.lane === laneAt(i))
+              stops.push([gap, ahead, S0, o]);
+          }
         }
       }
       // 예외로 다른 진입로에서 같은 출구로 먼저 들어오는 빠른 차에는 양보한다.
@@ -1257,8 +1268,10 @@ export function createAutopilot(X) {
           }
         }
         if (merge && !tau && car && ov > 1 && vl > .97 * ov && latN > halfWidth + radius + .25 &&
-            along > hl + reach && o.ref.lane === nL - 2 && (o.ref.edge === exit ||
-            o.ref.edge === e && o.ref.nx === exit && X.pickLane?.(o.ref, exit, 1) === nL - 2))
+            along > hl + reach &&
+            (o.ref.edge === exit && o.ref.lane === nL - 2 ||
+             o.ref.edge === e && o.ref.nx === exit && o.ref.lane === (outer ? nL - 2 : nL - 1) &&
+             X.pickLane?.(o.ref, exit, 1) === nL - 2))
           stops.push([along - hl - reach, vl, S0, o, 1]);
         // 옆길에서 머리를 내밀며 천천히 들어오는 차(교차로 옆길, 골목 입구: 다른 간선에서 내 경로를 가로지르는 방향)는 경로 띠에 닿기 전에 미리 본다.
         // 띠에 닿을 때까지의 시간이 내가 그 자리에 닿는 시간과 비슷하면 예측 대상(3.5 m/s² 안에서 감속)으로 둔다.
@@ -1466,14 +1479,32 @@ export function createAutopilot(X) {
       const room = .15 + v * v / 8; // m left behind when standing cars are close
       let clr = true; X.obs(bx, bz, 30, o => { if (o.kind > 1) return; const m = o.kind === 0 && o.ref.motion;
         if (m && m[1] < .1 && m[7] * fx + m[8] * fz > .7) { // 뒤에 줄지어 선 차: 범퍼 사이 0.8 m까지는 물러난다. 예전에는 3.5 m 안에 있기만 하면 못 물러나 서로 기다리던 차와 20분을 마주 섰다(광화문)
-          const dx = o.x - c.pos.x, dz = o.z - c.pos.z; if (abs(dx * fz - dz * fx) < (wid() + o.ref.wid) / 2 + .2 && -dx * fx - dz * fz - hl - o.ref.len / 2 < .8) clr = false; return;
+          // A stopped car ahead cannot also be the queue behind us.
+          const dx = o.x - c.pos.x, dz = o.z - c.pos.z, behind = -dx * fx - dz * fz;
+          if (behind >= 0 && abs(dx * fz - dz * fx) < (wid() + o.ref.wid) / 2 + .2 && behind - hl - o.ref.len / 2 < .8) clr = false;
+          return;
         }
         // 교차로 안에서 옆으로 선 차: 조금(멈출 거리와 15 cm) 더 물러난 자리에서 차체가 닿을 때만 막힌 것으로 본다. 중심 사이 4.5 m로 재면 비스듬히 선 차 옆에서 끝내 못 물러났다(광화문)
         if (m && m[1] < .1) { const dx = o.x - c.pos.x, dz = o.z - c.pos.z; if (dx * fx + dz * fz < 0 && bodiesTouch(dx + fx * room, dz + fz * room, -fx, -fz, hl, wid() * .5, m[7], m[8], o.ref.len * .5, o.ref.wid * .5)) clr = false; return; }
         const px = m ? o.x + m[7] * m[1] * 1.5 : o.x, pz = m ? o.z + m[8] * m[1] * 1.5 : o.z; if (hypot(o.x - bx, o.z - bz) < 3.5 || hypot(px - bx, pz - bz) < 4.5) clr = false; }); // 뒤쪽으로 1.5초 안에 들어올 차도 본다(교차로로 물러나다 달려오는 차에 받혔다)
       // 골목 간선(e.al)은 차도 판정(X.road)에 없다. 골목에서는 지나온 길이 남은 만큼 물러난다(골목 입구에서 나를 기다리는 차와 서로 기다리던 것).
       if (hypot(c.pos.x - AP.rv.x, c.pos.z - AP.rv.z) > 4 || AP.rv.t > 6 || !clr || X.hit(bx, bz, cy, 1.2) || X.road(c.pos.x, c.pos.z) && !(X.road(c.pos.x - fx * (hl + 0.5), c.pos.z - fz * (hl + 0.5)) || e.al && AP.s > hl + 1)) AP.rv = null; // 뒤 범퍼 가운데가 차도를 벗어나기 전에 멈춘다(모서리까지 보면 교차로 안에서 물러날 수 없어 서로 기다림이 안 풀렸다)
-      else { signal(e, rem, spd, dt); c.ai.st = v < 0 ? steer : -steer; c.ai.a = v < -1.5 ? 0 : -0.2; c.ai.b = 0; return; }
+      else {
+        signal(e, rem, spd, dt);
+        c.ai.st = v < 0 ? steer : -steer;
+        // When backing down an alley to give way, follow the bend behind
+        // us. Steering from the forward tangent drifts farther off the road
+        // on every repeated reverse manoeuvre.
+        if (e.al && AP.s - OFF(AP.k) >= Ld) {
+          pt(e, AP.s - Ld, 0);
+          const dx = o6[0] - c.pos.x, dz = o6[1] - c.pos.z;
+          if (dx * fx + dz * fz < 0) {
+            const curvature = 2 * (dx * fz - dz * fx) / max(1, dx * dx + dz * dz);
+            c.ai.st = max(-ms, min(ms, wb * curvature));
+          }
+        }
+        c.ai.a = v < -1.5 ? 0 : -0.2; c.ai.b = 0; return;
+      }
     }
     // 몸으로 막힘: 가속을 내는데 2초 넘게 못 나가면(옆에 선 차 범퍼나 기둥 모서리에 걸림) 걸린 차 반대쪽으로 비켜 가고, 그래도 안 되면 조금 후진한다.
     if (acc > 0.03 && vv < 0.3 && !AP.rv) AP.jT = (AP.jT || 0) + dt; else AP.jT = 0;

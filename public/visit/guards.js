@@ -5,6 +5,7 @@
 // Everything here is one skinned mesh (one draw): each figure has eight stiff parts, a part is a bone. At most three guards near the
 // player are real bodies (black trousers stand for the high boots); their hat, belt and weapon stay parts of the same mesh and follow the joints.
 import { defer, pause } from './pause.js';
+import { visitor } from '../lib/visitor.js';
 import * as R from './guards-core.js';
 import { room } from '../street/encounter-rules.js';
 import { GESTURES } from '../people/gestures.js';
@@ -20,6 +21,17 @@ const KIND = Array.from({ length: N }, (_, i) => {
   if (i > 7 && i < 12) return { robe: SKY, legs: WHITE, held: 'flag', flag: i - 8 }; const k = i < 7 ? i - 1 : i - 12, first = i < 7;
   return { robe: (k >> 1 & 1) === (first ? 0 : 1) ? RED : BLUE, legs: WHITE, held: k > 3 ? 'flag' : k > 1 ? 'spear' : 'glaive', flag: k === 4 ? 0 : 1 };
 });
+
+// At the gate the guards tuck their hair under the felt hat. Both chiefs
+// wear the same stage beard. Keep the two men's own faces and expressions.
+export function uniform(k) {
+  const hex = c => '#' + c.toString(16).padStart(6, '0');
+  return {
+    wear: ['baji #18181c', 'sweater ' + hex(k.chief ? YELLOW : WHITE), 'durumagi ' + hex(k.robe)],
+    shoes: 'gomusin #16161a',
+    grooming: { hair: 'crop', colour: '#171418', beard: k.chief ? 'ceremonial' : null },
+  };
+}
 
 // ---- the hands of a guard, and of whoever beats the drum
 function poleHand(o) { o.hand('R', { off: [.10, -.44, .42], palm: [-1, 0, 0], fingers: [0, .05, 1], pole: [.5, -1, -.5], hand: 'shaft', via: 'grip' }); }
@@ -112,7 +124,10 @@ function figure(T, THREE, i) {
   T.skin(b + BODY, [[0, .34, 0, .27, .235, r], [0, .70, -.005, .215, .175, r], [0, 1.03, 0, .165, .125, r], [0, 1.24, 0, .205, .135, r], [0, 1.41, -.01, .185, .105, r], [0, 1.485, -.01, .07, .065, r]], 9, true, uv(ART.robe));
   T.skin(b + BODY, [[0, 1.46, -.005, .058, .056, SKIN], [0, 1.53, .005, .052, .056, SKIN], [0, 1.555, .02, .062, .075, SKIN], [0, 1.63, .012, .078, .092, SKIN], [0, 1.70, .008, .078, .094, SKIN], [0, 1.76, 0, .05, .06, BLACK]], 7);
   T.box(b + BODY, WHITE, .042, 1.425, .098, .032, .13, .012, { rz: -.55, rx: -.2 }).box(b + BODY, WHITE, -.042, 1.425, .100, .032, .13, .012, { rz: .55, rx: -.2 });
-  T.box(b + BODY, 0x2a1c18, 0, 1.652, .098, .085, .012, .010); if (k.chief) T.box(b + BODY, BLACK, 0, 1.565, .088, .05, .05, .022);          // eyes, the beard of the chief
+  T.box(b + BODY, 0x2a1c18, 0, 1.652, .098, .085, .012, .010); if (k.chief) {
+    T.skin(b + BODY, [[0, 1.50, .091, .008, .005, BLACK], [0, 1.55, .085, .043, .022], [0, 1.579, .081, .047, .019]], 7);
+    for (const side of [-1, 1]) T.box(b + BODY, BLACK, side * .018, 1.601, .098, .043, .009, .008, { rz: -side * .27 });
+  }
   T.skin(b + BELT, [[0, 1.005, 0, .182, .142, 0xffffff], [0, 1.055, 0, .180, .140, 0xffffff]], 12, true, uv(ART.belt)).box(b + BELT, GOLD, 0, 1.03, .143, .05, .045, .012).box(b + BELT, k.chief ? BLUE : r === RED ? BLUE : RED, .07, .80, .172, .045, .44, .010, { rx: -.09 });
   if (k.chief) T.skin(b + BELT, [[.19, 1.10, .16, .014, .014, GOLD], [.20, .98, -.02, .018, .018, BLACK], [.21, .74, -.46, .015, .015, BLACK]], 5, false);          // sword at the left hip
   // hat: felt, a wide brim and a round crown, the tassel; that of the chief is red, with the badge and two feathers
@@ -246,8 +261,8 @@ export function create(K) {
     F.forEach((f, i) => { if ((f.A || f.wait) && (!f.on || f.far > REAL + 5 || order.indexOf(i) > most + 1 || f.far > 8 && calls > (touch ? 125 : 232))) sendOff(f); else if (f.A || f.wait) n++; });
     if (now > n || F.some(f => f.wait)) return; const i = order.slice(0, most).find(i => !F[i].A); if (i === undefined || !room(calls, touch)) return;
     if (n >= most) { const far = F.filter(f => f.A).sort((a, b) => b.far - a.far)[0]; if (far && far.far > F[i].far + 2) sendOff(far); return; }
-    const f = F[i], k = KIND[i], n0 = f.n = (f.n || 0) + 1, hex = c => '#' + c.toString(16).padStart(6, '0'); f.wait = true;
-    K.person({ id: 'royal-guard-' + i, age: k.chief ? 41 : 22 + i * 7 % 14, body: 'm', outfit: { wear: ['baji #18181c', 'sweater ' + hex(k.chief ? YELLOW : WHITE), 'durumagi ' + hex(k.robe)], shoes: 'gomusin #16161a' }, x: X(f.x, f.z), z: Z(f.x, f.z), y: gate.y + f.y, yaw: f.yaw + gate.yaw })
+    const f = F[i], k = KIND[i], n0 = f.n = (f.n || 0) + 1; f.wait = true;
+    K.person({ id: 'royal-guard-' + i, age: k.chief ? 41 : 22 + i * 7 % 14, body: 'm', outfit: uniform(k), x: X(f.x, f.z), z: Z(f.x, f.z), y: gate.y + f.y, yaw: f.yaw + gate.yaw })
       .then(A => { if (dead || f.n !== n0) return A?.leave(); f.wait = false; if (!A) return; f.A = A; K.keepDoing(A, i === DRUMMER ? 'guard_drum' : 'guard_pole', { arg: A.arg = { L: 0, R: 0, point: [0, DRUM_Y, .74] } }); dirty = true; }).catch(() => { f.wait = false; });
   }
 
@@ -281,7 +296,15 @@ export function create(K) {
         while (alive(g) && turn.hits.length < k) { const last = turn.hits.length ? turn.hits.at(-1) : from; if (performance.now() - last > (turn.hits.length ? 3500 : 12000)) break; await wait(.03); } g.turn = null; if (!alive(g)) break;
         const j = R.judge(name, turn.hits.map(h => (h - turn.hits[0]) / 1000)); sum += j.grade; await wait(.35); if (!alive(g)) break; speak(x, 2.35, z, L(j.grade > 1 ? '박자가 딱 맞습니다!' : j.grade ? '좋습니다. 조금만 더 고르게' : j.n < k ? '{n}번 쳐야 하는 신호입니다' : '박자가 흐트러졌습니다', { n: k }), 2.2); globalThis.__koopSfx?.cue?.(j.grade > 1 ? 'ripple_chime' : 'note', .25); await wait(1.7);
       }
-      if (alive(g)) { const s = K.kept, best = s.drum || 0, day = K.kst().toISOString().slice(0, 10); s.drum = max(best, sum); K.say(sum > 4 ? '세 신호를 모두 울렸습니다. 수문장이 고개를 끄덕입니다' : sum > 2 ? '북소리가 광화문에 울렸습니다. {n}점, 만점은 6점' : '북소리가 광화문에 울렸습니다. 다시 하면 더 잘 맞을 거예요', { n: sum }); if (sum > 2 && s.day !== day) { s.day = day; K.reward(sum > 4 ? 40 : 20); } K.save(); }
+      if (alive(g)) {
+        const s = K.kept, best = s.drum || 0, day = K.kst().toISOString().slice(0, 10); s.drum = max(best, sum);
+        K.say(sum > 4 ? '세 신호를 모두 울렸습니다. 수문장이 고개를 끄덕입니다' : sum > 2 ? '북소리가 광화문에 울렸습니다. {n}점, 만점은 6점' : '북소리가 광화문에 울렸습니다. 다시 하면 더 잘 맞을 거예요', { n: sum });
+        if (sum > 2) {
+          K.fun();
+          if (s.day !== day) { s.day = day; K.reward(sum > 4 ? 40 : 20); }
+        }
+        K.save();
+      }
     } finally { g.over = true; listen(false); await held; if (game === g) game = null; if (say && words.t > 3) words.t = 1.5; }
   }
   function strike() {
@@ -302,18 +325,23 @@ export function create(K) {
   let shot = false;
   async function photo(i) {
     const f = F[i]; if (shot || game || !K.onFoot() || !f.on || f.go) return; shot = true; const p = P(), x = lx(p.x, p.z), s = x >= f.x ? 1 : -1, sx = f.x + s * .82, sz = f.z + .06, st = G().st, cam = [st.camYaw, st.camPitch]; let on = false, done = false; const cj = G().cj; if (cj?.fp && cj.setFp) cj.setFp(false, true);
-    const go = G().hands.do('v_sign', { x: X(sx, sz + .5), y: gate.y + f.y + 1.3, z: Z(sx, sz + .5) }, { stand: { x: X(sx, sz), z: Z(sx, sz) }, facing: gate.yaw + f.yaw, side: s > 0 ? 'L' : 'R', reach: .45, hold: .2, until: () => done || dead, touch: () => { on = true; } }).catch(() => false).then(ok => { done = true; return ok; });
-    while (!on && !done && !dead) await wait(.05); if (on && !dead) {
+    const current = visitor(K), posing = () => !dead && !done && current() && G().hands?.busy;
+    const go = G().hands.do('v_sign', { x: X(sx, sz + .5), y: gate.y + f.y + 1.3, z: Z(sx, sz + .5) }, { stand: { x: X(sx, sz), z: Z(sx, sz) }, facing: gate.yaw + f.yaw, side: s > 0 ? 'L' : 'R', reach: .45, hold: .2, mustFinish: true, valid: current, until: () => done || dead, touch: () => { on = true; } }).catch(() => false).then(ok => { done = true; return ok; });
+    while (!on && posing()) await wait(.05);
+    if (on && posing()) {
       st.camYaw = gate.yaw + f.yaw - s * .12; st.camPitch = .10; st.lastMouse = performance.now(); await wait(1.6);
-      if (!done && !dead) { globalThis.__koopSfx?.cue?.('shutter', .6); const fl = D.createElement('div'); fl.className = 'gd-fl'; D.body.append(fl); defer(K.signal, 320, () => fl.remove());
-        await print();
-        if (!dead && !done) { const k = K.kept, first = !k.photo; k.photo = (k.photo || 0) + 1; K.save(); K.say(first ? '찰칵. 수문군은 눈 한 번 깜빡이지 않았습니다' : '찰칵. 광화문 수문군과 한 장 더'); if (first) K.reward(20); await wait(1.2); }
+      if (posing()) { globalThis.__koopSfx?.cue?.('shutter', .6); const fl = D.createElement('div'); fl.className = 'gd-fl'; D.body.append(fl); defer(K.signal, 320, () => fl.remove());
+        await print(posing);
+        if (posing()) {
+          const k = K.kept, first = !k.photo; k.photo = (k.photo || 0) + 1; K.save(); K.fun();
+          K.say(first ? '찰칵. 수문군은 눈 한 번 깜빡이지 않았습니다' : '찰칵. 광화문 수문군과 한 장 더'); if (first) K.reward(20); await wait(1.2);
+        }
       }
-      if (!dead && !done) { st.camYaw = cam[0]; st.camPitch = cam[1]; }
+      if (posing()) { st.camYaw = cam[0]; st.camPitch = cam[1]; }
     } done = true; await go; shot = false;
   }
-  async function print() {
-    if (!await pause(K.signal) || !await pause(K.signal, 'frame') || dead) return;
+  async function print(current) {
+    if (!await pause(K.signal) || !await pause(K.signal, 'frame') || dead || !current()) return;
     try { const src = G().renderer.domElement, c = D.createElement('canvas'), h = src.height * .8, wide = min(src.width, h * 4 / 3); c.width = 400; c.height = 400 * h / wide | 0; const x = c.getContext('2d'); x.drawImage(src, (src.width - wide) / 2, src.height * .12, wide, h, 0, 0, c.width, c.height); const px = x.getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 0; i < px.length; i += 4004) lit = max(lit, px[i]); if (lit > 8) { c.className = 'gd-pic'; c.setAttribute('aria-hidden', 'true'); D.body.append(c); defer(K.signal, 4500, () => c.remove()); } } catch { /* the picture is lost, the moment is not */ }
   }
 
@@ -328,6 +356,17 @@ export function create(K) {
 
   const label = { drum: ['🥁'], photo: ['📷'] }, api = {
     triangles: 0, get figures() { return F; }, get playing() { return game; }, get gate() { return gate; }, play, photo, strike,
+    destination() {
+      if (dead || !mesh || !gate || game || shot) return null;
+      const at = (a, b, r, text) => ({ x: X(a, b), z: Z(a, b), r, label: L(text) });
+      // Use the live gate transform. While the relief owns the drum, the timetable is still accessible.
+      if (!prog.on || prog.show === 'change' && t < R.AT.home) return at(BOARD[0], BOARD[1] + .6, 1.4, '교대의식 시간 보기');
+      if (K.kept.drum && !K.kept.photo) {
+        const i = F.findIndex((f, j) => j < DRUMMER && f.on && !f.go);
+        if (i >= 0) return at(F[i].x + .82, F[i].z + .06, 1.25, KIND[i].chief ? '수문장 옆에 서서 사진 찍기' : '수문군 옆에 서서 사진 찍기');
+      }
+      return at(R.DRUM[0], AT_DRUM, 1.5, '큰북으로 신호 울리기');
+    },
     /** for pictures and tests: the hour is pretended to be the one of a ceremony, t seconds into it. null: back to the clock */
     rehearse(kind, sec = 0) { forced = kind ? { on: true, show: kind === 'duty' ? null : kind, t: sec, id: 'x' + kind + sec } : null; slow = 9; },
     near(x, z, out) {

@@ -48,14 +48,14 @@ export async function enterCave({ K, cave, low, asleep, ...calls }) {
     }
     const view = {
       c, plan: null,
-      ready() { sound = createCaveSound(R); },
+      ready() { sound = createCaveSound(R, low); },
       room: { cave, route: R, pieces, material, to(m) { c.s = m; c.u = 0; [c.x, c.z] = R.side(m, 0); c.y = R.y(m); c.yaw = R.yaw(m); c.far = max(c.far, m); shift(Math.floor(m / SEGMENT)); place(); } },
-      walk(dt, ahead, right, camYaw, hurry) {
-        walk(R, c, dt, ahead, right, camYaw, hurry);
+      walk(dt, ahead, right, camYaw, hurry, jump) {
+        walk(R, c, dt, ahead, right, camYaw, hurry, jump);
         const k = segmentOf(c.s, segment);
         if (k !== segment) shift(k);
       },
-      step(dt, crew) { crew?.step(dt, c.s); sound.step(dt, c.s); flight?.step(dt, c.s, asleep); },
+      step(dt, crew, distance) { crew?.step(dt, c.s); sound.step(dt, c.s, s.camYaw, distance); flight?.step(dt, c.s, asleep); },
       eye(look, eye, target) { pieces.step(c.s); const seen = placeEye(R, c, look, eye, target); material.uniforms.uEye.value.copy(eye); return seen; },
       light(camera, dt) {
         material.uniforms.uTime.value = (material.uniforms.uTime.value + dt) % 1000;

@@ -1,3 +1,4 @@
+import { refineWalks } from './transfer-walks.js';
 import { boardEntry, latestOrigin, nextOrigin, originEstimated, servicesFor } from './planner-time.js';
 import { createWalkIndex, stopUse, PICKUP_ONLY, DROP_OFF_ONLY } from './planner-walk.js';
 
@@ -155,6 +156,28 @@ function improveFeeders(legs, routes, services, index, query) {
   return changes || legs;
 }
 
+// A resumed journey has no feeder to adjust. The scan can send the
+// passenger across the road to catch a bus that calls at the confirmed
+// exit next. A later call on that run already satisfies the change buffer.
+function resumeAtExit(legs, routes, services, use, query) {
+  const walk = legs[0];
+  if (walk?.type !== 'walk' || use?.has(walk.from)) return;
+  const bus = legs[1];
+  const stops = routes[bus.route].stops;
+  const { elapsed } = services[bus.route];
+  const origin = bus.depart - elapsed[bus.start];
+  for (let start = bus.start + 1; start < bus.end; start++) {
+    if (stops[start] !== walk.from) continue;
+    const depart = origin + elapsed[start];
+    if (depart >= query + 1440) break;
+    bus.start = start;
+    bus.from = walk.from;
+    bus.depart = depart;
+    legs.shift();
+    return;
+  }
+}
+
 // The earliest label at a boarding bay can be a walk from the previous
 // stop, even when both buses serve the very same bay in time. Inspect
 // just the overlap of the selected runs, after feeder times are final.
@@ -242,6 +265,8 @@ function itinerary(label, services, query, routes, index) {
   delayFeeders(legs, services, query);
   const trip = improveFeeders(legs, routes, services, index, query);
   avoidCrossings(trip, routes, services, index.use, query);
+  resumeAtExit(trip, routes, services, index.use, query);
+  refineWalks(trip, routes, services, index, query, CHANGE_MINUTES);
   return { status: 'ok', legs: trip, arrive: label.arrive, estimated: trip.some(leg => leg.estimated) };
 }
 
@@ -409,7 +434,6 @@ export function createPlanner(pack) {
   const index = buildIndex(count, routes);
   index.use = stopUse(stops);
   const services = servicesFor(routes, stops);
-  let walk;
 
   // Repeated checks at the same terminal usually have the same order.
   // Keep at most two lists of visit numbers, never rows or departure
@@ -465,8 +489,8 @@ export function createPlanner(pack) {
       // Start at the confirmed exit, even if its original connection was
       // missed. One ordinary interchange tests all reachable bays using
       // the original walk time. The query clock still rules out past runs.
-      walk ??= createWalkIndex(stops);
-      frontier = interchange(frontier, best, walk, index);
+      index.walk ??= createWalkIndex(stops);
+      frontier = interchange(frontier, best, index.walk, index);
     }
     let allowed;
     for (let round = 0; frontier.size && round <= maxTransfers; round++) {
@@ -484,11 +508,11 @@ export function createPlanner(pack) {
         if (role === PICKUP_ONLY && improved.delete(stop)) times[stop] = stop === from ? seed.arrive + 1 : 0;
       }
       if (!improved.size) break;
-      walk ??= createWalkIndex(stops);
+      index.walk ??= createWalkIndex(stops);
       // Small frontiers cost less to inspect directly.
       allowed = round + 1 === maxTransfers && improved.size >= 32
         ? finalPlatforms(pack, index, to) : null;
-      frontier = interchange(improved, best, walk, index, allowed);
+      frontier = interchange(improved, best, index.walk, index, allowed);
     }
     return itinerary(best.result, services, query, routes, index);
   }

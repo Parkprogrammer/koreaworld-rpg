@@ -134,7 +134,7 @@ for (const id of ['jeju', 'seong', 'udo']) {
   assert.equal(book(actor).current().trip.to, id);
   if (id === 'seong') assert.deepEqual(pos, { lat: 33.472708, lon: 126.935001 });
   show({ intent: { from: 'pohang', to: 'jeo' } });
-  button('하선하고 방문 기록')();
+  button(id === 'seong' ? '현재 선착장 방문 확인' : '하선하고 방문 기록')();
   assert.equal(stamps.at(-1)[2], id);
 }
 assert.equal(book(actor).current().plan, null);
@@ -198,6 +198,14 @@ assert.equal(byId('udo').route.legs, 3);
 assert.equal(byId('jeo').route.local, false);
 assert.ok(['gang', 'pohang'].includes(byId('jeo').route.origin));
 assert.ok(matches(byId('udo'), 'new', '성 산 항', id => piers[id].name));
+const korean = id => piers[id].name;
+for (const q of ['영광 이도', '이도 영광']) assert.ok(matches(byId('songi'), 'all', q, korean));
+assert.ok(matches(byId('udo'), 'local', '완도항 ㅊㅈㅎ', korean));
+assert.ok(matches(byId('udo'), 'new', '성산항 천진항', korean));
+assert.ok(!matches(byId('udo'), 'all', '완도항 성산항', korean), 'two origins cannot substitute for an island');
+assert.ok(!matches(byId('udo'), 'all', '송이도 천진항', korean));
+assert.ok(!matches(byId('udo'), 'seen', '완도항 천진항', korean));
+assert.ok(matches(byId('songi'), 'all', 'HYANGHWA ㅅㅇㄷ', id => id === 'hyang' ? 'Hyanghwa' : 'Songi'));
 assert.ok(!matches(byId('udo'), 'seen', '', id => piers[id].name));
 assert.ok(!matches(byId('jeo'), 'local', '', id => piers[id].name));
 show();
@@ -209,6 +217,13 @@ const visible = () => panel.all().filter(e => e.tag === 'section' && !e.hidden);
 assert.equal(visible().length, 2);
 for (const id of ['jeo', 'sadong']) {
   assert.ok(visible().some(card => card.all().some(e => e.textContent === piers[id].name)));
+}
+for (const input of ['향화도 송이도', 'ㅎㅎㄷ ㅅㅇㄷ', '송이도 향ㅎ도', 'ᄒᄒᄃ 송이도']) {
+  search.value = input;
+  search.oninput();
+  assert.equal(visible().length, 1, input);
+  assert.ok(visible()[0].all().some(e => e.textContent === piers.songi.name), input);
+  assert.equal(panel.all().find(e => e.tag === 'input'), search);
 }
 search.value = 'nonexistent';
 search.oninput();
@@ -281,7 +296,8 @@ for (const from of ['udo', 'udo2']) {
   assert.ok(book(actor).current().deliveries[from + '/seong']);
   await button('섬 안 빠른 이동 → 제주항')();
   show();
-  button('하선하고 방문 기록')();
+  button('현재 선착장 방문 확인')();
+  assert.ok(book(actor).current().deliveries[from + '/seong']);
   assert.deepEqual(book(actor).current().back.stops, ['jeju', 'seong', from]);
 }
 

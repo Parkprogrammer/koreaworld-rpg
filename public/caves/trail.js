@@ -9,6 +9,22 @@ const RAIL = 1.05, POST = 2;
 const inFlight = (R, s) => R.flights[R.P[floor(max(0, min(R.L - .01, s)))]].find(f => s >= f.s - .01 && s < f.s + f.len - .01);
 export const railed = (R, s) => rockAt(R, s) !== 'mine' || partAt(R, s).k === 'stair';
 
+// The handrail runs straight between posts even above a stepped flight.
+// A low rope or an unrailed track cannot support a visitor.
+const postBefore = s => floor(s / POST) * POST;
+export function railTop(R, s) {
+  const a = postBefore(s), b = min(a + POST, R.L);
+  if (!railed(R, a) || R.h(a) <= 1.8 || a === b) return -Infinity;
+  return RAIL + R.y(a) + (R.y(b) - R.y(a)) * (s - a) / (b - a);
+}
+
+// Match the endpoints passed to B.bar, including bends between the posts.
+export function railPoint(R, s, side) {
+  const a = postBefore(s), b = min(a + POST, R.L), t = b > a ? (s - a) / (b - a) : 0;
+  const [x, z] = R.side(a, side * DECK), [xx, zz] = R.side(b, side * DECK);
+  return [x + (xx - x) * t, z + (zz - z) * t];
+}
+
 /** Cross strip of the deck from metre a to b at the heights of the trail */
 function plank(B, R, a, b, drop, col) {
   const q = (s, u, y) => { const [x, z] = R.side(s, u); return [x, y, z]; }, ya = R.y(a) - drop, yb = R.y(b) - drop;

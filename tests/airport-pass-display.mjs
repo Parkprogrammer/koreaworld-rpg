@@ -5,7 +5,7 @@ import * as T from '../src/three-ns.js';
 import { gateDisplays } from '../public/airports/displays.js';
 import { airports } from '../public/airports/layout.js';
 import { hubOf } from '../public/airports/hub-flights.js';
-import { schedule, closes, opens, departure, period } from '../public/airports/service.js';
+import { schedule, closes, opens, departure, period, followTimetable } from '../public/airports/service.js';
 
 const field = airports.find(a => a.code === 'RSU');
 const t = field.terminals[0];
@@ -68,6 +68,7 @@ try {
   assert.ok(rows.every(r=>r.y<576),'tag changes leave the departure list in place');
   read = paint(flight(31),state);
   assert.ok(read(2).includes('71s'));
+  assert.ok(rows.every(r=>r.y>=192),'a countdown leaves the scanner and printed pass intact');
   assert.ok(rows.every(r=>r.y<576),'countdown does not repaint three departure rows');
   assert.ok(!rows.some(r=>r.value.includes(pass.tag)),'claim number stays private');
   read = paint(run,{...state,pass:{...pass,label:'18C'}});
@@ -111,6 +112,42 @@ try {
   assert.ok(read(3).includes(next.number),'arrival mode still refreshes the timetable');
   read=paint(flight(period),{...exitState,exit:false,open:false});
   assert.ok(read(1).includes('다음 탑승'),'return to normal gate countdown');
+  // A table reload can leave the current service unchanged. The picker
+  // stays the same function even when the following departures change.
+  let secondNumber='7770';
+  const pick=()=>({to:'CJU',no:'8900',time:'08:30',after:[
+    {to:'GMP',no:secondNumber,time:'09:15'}, {to:'CJU',no:'8901',time:'10:00'}
+  ]});
+  try {
+    followTimetable(pick);
+    const live=flight(30);
+    assert.ok(paint(live)(4).includes('KO7770'));
+    secondNumber='7771';
+    followTimetable(pick);
+    const updated=paint(flight(30));
+    assert.ok(updated(4).includes('KO7771') && !updated(4).includes('KO7770'));
+    const afterReload=texture.version;
+    stand.status(live,{open:true,checking:0});
+    assert.equal(texture.version,afterReload,'same revision reuses the refreshed texture');
+    let calls=0, number='8902';
+    const closedPicker=()=>{ calls++; return {...pick(),no:number}; };
+    followTimetable(closedPicker);
+    const waiting=flight(closes);
+    const snapshot={...waiting};
+    assert.ok(paint(waiting)(1).includes('KO8902'));
+    const lookups=calls;
+    for(let second=1;second<period-closes;second++){
+      const countdown=paint({...waiting,left:waiting.left-second,next:waiting.next-second});
+      assert.ok(countdown(2).includes((waiting.left+period-second)+'s'));
+      assert.equal(calls,lookups,'the next flight is already on the board');
+    }
+    assert.deepEqual(waiting,snapshot,'next-service countdown leaves the stand clock intact');
+    number='8903';
+    followTimetable(closedPicker);
+    assert.ok(paint(waiting)(1).includes('KO8903'),'a reload replaces the cached next flight');
+  } finally {
+    followTimetable(undefined);
+  }
   globalThis.document.documentElement.lang='en';
   const dictionary=JSON.parse(readFileSync(new URL('../public/i18n/en.json',import.meta.url),'utf8'));
   globalThis.__i18n={tr:s=>dictionary[s]??s};

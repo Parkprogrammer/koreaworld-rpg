@@ -1,3 +1,6 @@
+import { readNotebook, combineBooks } from './alley/notebook.js';
+import { readMoves, mergeMoves } from './move/record.js';
+import { readCapsule, mergeCapsule } from './capsule-core.js';
 // Optional SWJ1 fields. Keep the shape and merge rule together. Reading builds
 // a detached copy, so a failed merge cannot change a running activity.
 export function activityFields({ maxEntries, validKey, validString, invalid }) {
@@ -160,6 +163,11 @@ export function activityFields({ maxEntries, validKey, validString, invalid }) {
     merge: checkpoint.merge,
     read(v, path) {
       const trip = checkpoint.read(v, path);
+      // Market deliveries have one pickup and one drop-off. A stale
+      // checkpoint past the drop-off would displace a valid pickup.
+      if (trip.category === 'delivery' && trip.id.startsWith('cargo-') && trip.index >= 2) {
+        invalid(path + '.index');
+      }
       if (trip.category === 'outings') {
         // Reject an impossible winner before comparing checkpoints. Published
         // IDs end in their theme, checked against each pack in save-activities.
@@ -174,8 +182,32 @@ export function activityFields({ maxEntries, validKey, validString, invalid }) {
   };
 
   return {
+    movingHomes: {
+      read(v, path) {
+        const clean = readMoves(v);
+        if (!clean) invalid(path);
+        return clean;
+      },
+      merge: mergeMoves,
+    },
+    capsule: {
+      read(v, path) {
+        const clean = readCapsule(v);
+        if (!clean) invalid(path);
+        return clean;
+      },
+      merge: mergeCapsule,
+    },
+    alleyBook: {
+      read(v, path) {
+        const out = readNotebook(v);
+        if (!out) invalid(path);
+        return out;
+      },
+      merge: combineBooks,
+    },
     passPlan, passTrip, passFavorites: routeIds(100),
-    passStamps: routeIds(500), passOutings: routeIds(500), passMail: routeIds(1000),
+    passStamps: routeIds(500), passOutings: routeIds(500), passMail: routeIds(1200),
     railKm: record({ km: best, n: count }),
     busFare: map(count), hop,
     review: stamp, stars: stamp,

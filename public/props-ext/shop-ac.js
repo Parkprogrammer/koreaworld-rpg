@@ -30,6 +30,7 @@ import { FRAME, wallClass } from './facade-relief.js';
 import { wallReader } from './house-gates.js';
 import { shopFronts } from './shop-frames.js';
 import { signsRev, wallSigns } from './wall-signs.js';
+import { dropTurn, nextTurn } from '../lib/build-turn.js';
 const R = 200, MAX = 700, PIECE = 16, COLD = 'cold'; // PIECE: shops looked at in the first piece, then 4 at a time
 // Convenience stores by name.
 export const isConv = name => /^(CU(?![A-Za-z])|GS25|GS 25|세븐일레븐|7-?ELEVEN|이마트24|emart24|미니스톱|씨스페이스|스토리웨이)|편의점/i.test(String(name || '').trim());
@@ -164,7 +165,10 @@ export function clearOf(list, x, z, yaw, a, b) {
 // place() returns the items, or null to be asked again. As a generator it is worked off in pieces: the first at once, the others in
 //   the time that frames leave over (src/frame-work.js). It yields COLD where the street's surface is not built yet.
 export function trackShopFurniture({ radius, max, place, draw, onTick, dispose }) {
-  const tiles = new Map();
+  // A fitting is allowed to overlap this layer's last placements. Keep
+  // them solid for everyone else, even while a placement job yields.
+  // Jobs share this set so resumed work sees the current boxes.
+  const tiles = new Map(), ignore = new Set();
   let key = '', dead = false, owner = null, colls = [], wait = 0, open = false, fronts = null, goods = 0;
   // A shop list belongs to this near building list. Never reattach a
   // pending result after the chunk has been replaced or unloaded.
@@ -191,7 +195,7 @@ export function trackShopFurniture({ radius, max, place, draw, onTick, dispose }
   }
   function lay(g, k, tile) {
     if (!tile.steps) {
-      const made = place(g, tile.own, tile.rows);
+      const made = place(g, tile.own, tile.rows, ignore);
       if (!made?.next) return made;
       tile.steps = made;
     }
@@ -208,20 +212,21 @@ export function trackShopFurniture({ radius, max, place, draw, onTick, dispose }
     }, e => { tile.job = tile.steps = null; console.warn('[shop furniture]', e.message); });
     return null;
   }
-  // Nothing may run into its own box or into others that are about to move.
-  function lift() {
+  function remove() {
     if (colls.length) owner.removeExtra(colls);
     colls = [];
-  }
-
-  function remove() {
-    lift();
+    ignore.clear();
     owner = null;
   }
   function update() {
     if (dead || globalThis.__koopRush) return;
     const g = globalThis.__game, P = g?.st?.pos, sr = g?.streamer;
     if (!P || !sr?.shopsAt || !sr.collider?.kindAt) return;
+    if (owner && owner !== sr.collider) {
+      // Tile jobs and fitting callbacks hold the collider they started on.
+      tiles.clear(); remove(); key = '';
+    }
+    owner = sr.collider;
     onTick?.(g);
     const x0 = Math.floor((P.x - radius) / 500), x1 = Math.floor((P.x + radius) / 500);
     const z0 = Math.floor((P.z - radius) / 500), z1 = Math.floor((P.z + radius) / 500);
@@ -247,16 +252,14 @@ export function trackShopFurniture({ radius, max, place, draw, onTick, dispose }
     if (k === key && !(wait && ++wait > 3) && !(open && now !== fronts)) return;
     key = k;
     wait = 0; open = false; fronts = now;
-    if (owner !== sr.collider) remove();
-    owner = sr.collider;
     const visible = [], boxes = [];
-    let stuff = null, start = 0;
+    let stuff = null, start = 0, refit = false;
     for (const [k, tile] of nearby) {
       // Only uncached placement needs a time budget, and one chunk always gets its turn.
       // A pending shop request wakes this layer when it completes.
       if (tile.job) continue;
       if (!tile.items && start && performance.now() - start > 3) { key = ''; continue; }
-      if (!tile.items) { start ||= performance.now(); lift(); tile.items = lay(g, k, tile); }
+      if (!tile.items) { start ||= performance.now(); refit = true; tile.items = lay(g, k, tile); }
       if (!tile.items) { if (!tile.job) key = ''; continue; }
       for (const item of tile.items) {
         if (visible.length >= max) break;
@@ -269,7 +272,7 @@ export function trackShopFurniture({ radius, max, place, draw, onTick, dispose }
           item.done = stuff.laid(item);
           if (!item.done) open = true;
           if (!item.done && !stuff.none && (item.tries = (item.tries || 0) + 1) < 15) wait = 1;
-          lift();
+          refit = true;
           if (!item.fit(stuff.out, visible)) { item.out = item.done; continue; }
         }
         item.seen = true;
@@ -278,8 +281,16 @@ export function trackShopFurniture({ radius, max, place, draw, onTick, dispose }
         boxes.push(item[item.length - 1]);
       }
     }
-    swapExtra(owner, colls, boxes);
+    // A placement pass used to take all the boxes away up front.
+    // If any shifted, reinstall them in the same order at the end.
+    if (!refit) swapExtra(owner, colls, boxes);
+    else if (boxes.length !== colls.length || boxes.some((b, i) => b !== colls[i])) {
+      if (colls.length) owner.removeExtra(colls);
+      if (boxes.length) owner.addExtra(boxes);
+    }
     colls = boxes;
+    ignore.clear();
+    for (const b of boxes) ignore.add(b);
     draw(visible);
   }
   const timer = setInterval(update, 1000);
@@ -307,12 +318,12 @@ export function createShopAc({ THREE }, scene) {
     }
     return [];
   }
-  function* place(g, own, rows) {
+  function* place(g, own, rows, ignore) {
     const coll = g.streamer.collider;
     const out = [], BG = new Map();
     for (const q of own) if (isBldg(q)) for (let a = Math.floor(q.x0 / 20); a <= Math.floor(q.x1 / 20); a++) for (let b = Math.floor(q.z0 / 20); b <= Math.floor(q.z1 / 20); b++) (BG.get(a * 4099 + b) || BG.set(a * 4099 + b, []).get(a * 4099 + b)).push(q);
     // wide pavements and forecourts are often plain paved ground (kind 0), not kerbed pavement strips (kind 2)
-    const isPave = (x, z) => coll.kindAt(x, z) !== 1 && !coll.hits?.({ x, z }, .05) && g.coverAt?.(x, z) !== 3, isRoad = (x, z) => coll.kindAt(x, z) === 1;
+    const isPave = (x, z) => coll.kindAt(x, z) !== 1 && !coll.hits?.({ x, z }, .05, undefined, ignore) && g.coverAt?.(x, z) !== 3, isRoad = (x, z) => coll.kindAt(x, z) === 1;
     const yAt = (x, z) => { const y = coll.sidewalkAt(x, z); return y > -1e8 ? y : g.heightAt(x, z); };
     const stores = rows.filter(s => isConv(s[4]));
     let fronts = null, looked = 0;
@@ -360,8 +371,9 @@ export function createShopAc({ THREE }, scene) {
         for (const t of pier ? [tp, ...pier.filter(t => t !== tp)] : [0, .6, -.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4].map(dt => tp + dt)) {
           const p = t === tp ? put : spot(t);
           // solid things that came in after the first choice (a street planter, a cabinet): points of the footprint, off the wall itself
-          if (!p || !clearOf(stuff, p[0] + nx * .17, p[1] + nz * .17, yaw, h, d) || shown.some(q => (q[0] - p[0]) ** 2 + (q[2] - p[1]) ** 2 < 6.25)) continue;
-          if ([-.45, 0, .45].some(a => [.05, .35].some(b2 => coll.hits?.({ x: p[0] + ux * a + nx * b2, z: p[1] + uz * a + nz * b2 }, .12)))) continue;
+          if (!p || globalThis.__marketFloor?.(p[0], p[1], 0) || !clearOf(stuff, p[0] + nx * .17, p[1] + nz * .17, yaw, h, d) || shown.some(q => (q[0] - p[0]) ** 2 + (q[2] - p[1]) ** 2 < 6.25)) continue;
+          if ([-.45, 0, .45].some(a => [.05, .35].some(b2 => coll.hits?.({ x: p[0] + ux * a + nx * b2, z: p[1] + uz * a + nz * b2 }, .12, undefined, ignore)))) continue;
+          if (p[0] === item[0] && p[1] === item[2] && yAt(p[0], p[1]) === item[1]) return true;
           body(p).forEach((v, i) => { item[i] = v; });
           return true;
         }
@@ -518,6 +530,7 @@ export function createShopBacks({ THREE }, scene, relief) {
   function draw(px, pz) {
     const near = [], all = [], signs = wallSigns(G().streamer);
     for (const t of tiles.values()) for (const q of t.list || []) {
+      if (globalThis.__marketFloor?.(q.x, q.z, 2.7)) continue; // a market has fronts of its own there (markets/floor.js)
       if (signs.hit(q.x, q.z, q.nx, q.nz, q.y + (q.duct ? 2.2 : 2.6), q.y + q.tall, q.w / 2 + .1)) continue; // behind a shop sign or in front of it
       all.push(q); const d = Math.hypot(q.x - px, q.z - pz); if (d < BACK_R) near.push([d, q]);
     }
@@ -552,16 +565,16 @@ export function createShopBacks({ THREE }, scene, relief) {
     work: for (const t of tiles.values()) while (t.job) {
       const r = t.job.next();
       if (r.done) { t.job = null; t.list = r.value; changed = true; }
-      if (performance.now() - t0 > 2) { if (t.job) raf = requestAnimationFrame(pump); break work; }
+      if (performance.now() - t0 > 2) { if (t.job) raf = nextTurn(pump); break work; }
     }
-    const next = Math.round(P.x / 8) + ',' + Math.round(P.z / 8) + ',' + signsRev(st);
+    const next = Math.round(P.x / 8) + ',' + Math.round(P.z / 8) + ',' + signsRev(st) + ',' + scene.userData.marketFloorTurn;
     if (changed || next !== key) { key = next; draw(P.x, P.z); }
     stats.ms = Math.max(stats.ms, performance.now() - t0);
   }
-  const timer = setInterval(() => { if (!raf && !dead) raf = requestAnimationFrame(pump); }, 500);
+  const timer = setInterval(() => { if (!raf && !dead) raf = nextTurn(pump); }, 500);
   return {
     dispose() {
-      dead = true; clearInterval(timer); cancelAnimationFrame(raf); tiles.clear();
+      dead = true; clearInterval(timer); dropTurn(raf); tiles.clear();
       if (pool) { pool.clear('shop-backs'); pool.release(); pool = null; }
       delete scene.userData.shopBacks;
     },

@@ -15,6 +15,7 @@
 //   공원 면(+3 m) 안이면 화장실,정자로 보고 뺌. 부품마다 바닥 점이 건물 안이거나 길 0.3 m 안이면 그 부품 없음
 // 메시: 단위 상자 block-yards(Lambert + instanceColor, DC +1), 나무 = streamer.addTrees(가로수 풀,재질), 밤 가로등 머리 block-yard-lamp-heads + 빛 웅덩이 block-yard-light-pools(밤에만)
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o)
+import { cullBoxes } from '../props-ext/view-cull.js';
 import { BEACH_SAND } from './beach-keep.js';
 import { make as makeGrounds } from './apt-grounds.js';
 import { boxesRound, waitForPlaygrounds } from '../grounds/playgrounds/real.js';
@@ -789,9 +790,18 @@ export function make(L) {
   //   the inner court of Unjoru, Gurye). The circles of data/landmark-tree-clear.json, at most 60 m: the ground around a big site keeps its yards
   // A clipped site already has an exact outline. Applying its extra
   // tree clearings here would rotate the entire grid before clipping.
-  const siteEx = (t, O, names = []) => O ? (t?.circles || [])
-    .filter(c => !names.some(name => c[3] === '지방 랜드마크 ' + name || (typeof c[3] === 'string' && c[3].startsWith(name + ' '))))
-    .map(c => [(c[1] - O.lon) * O.kx, (O.lat - c[0]) * O.kz, Mmin(c[2], 60)]) : [];
+  // Hundreds of clipped sites and thousands of circles: a name is looked up, not compared with every other one (32 ms at once before).
+  const siteEx = (t, O, names = []) => {
+    if (!O) return [];
+    const set = new Set(names), kr = new Set(names.map(name => '지방 랜드마크 ' + name));
+    const clipped = s => {
+      if (typeof s !== 'string') return false;
+      if (kr.has(s)) return true;
+      for (let i = s.indexOf(' '); i >= 0; i = s.indexOf(' ', i + 1)) if (set.has(s.slice(0, i))) return true;
+      return false;
+    };
+    return (t?.circles || []).filter(c => !set.size || !clipped(c[3])).map(c => [(c[1] - O.lon) * O.kx, (O.lat - c[0]) * O.kz, Mmin(c[2], 60)]);
+  };
   const create = o => {
     const { scene } = o, H = o.heightAt, st = o.streamer, mk = AL.circlesOf(o);
     const clips = st?.yardClips || [];
@@ -846,6 +856,7 @@ export function make(L) {
       }
       dirty = false;
     };
+    let view;
     const inner = createStreetProps({
       ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), compact: true, maxCount: MAX, radius: [420, 260], move: 60, target: 'coll', col: true,
       // 칸 자리를 scene.userData.aptStalls(키 = 청크 + '#yards')에, 3 km 밖 '#yards' 기록은 지움
@@ -876,7 +887,7 @@ export function make(L) {
         return out;
       },
       write: (it, i, m) => { Q.setFromAxisAngle(UP, it.yaw); if (it.p) Q.multiply(QP.setFromAxisAngle(RX, it.p)); m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q, S.set(...it.s))); m.setColorAt(i, C.setRGB(...it.col)); },
-      onRebuild: placed => { plant(placed); lit = placed.filter(it => it.lh); dirty = true; },
+      onRebuild: placed => { view?.changed(); plant(placed); lit = placed.filter(it => it.lh); dirty = true; },
       onDispose: () => { for (const f of freeT) f(); freeT = []; },
     });
     inner.mesh.name = 'block-yards';
@@ -884,6 +895,8 @@ export function make(L) {
       get items() { return inner.items; }, get busy() { return inner.busy; }, mesh: inner.mesh, heads, get pools() { return pools; }, get trees() { return freeT.length; },
       update(t, p) {
         inner.update(t, p);
+        // warm() removes its own draw hook on first use. Install ours afterwards.
+        if (!view && inner.mesh.frustumCulled) view = cullBoxes(o.scene, inner.mesh);
         if (!src) {
           src = scene.getObjectByName?.('streetlight-pools') || null;
           if (src?.material) { pools = new THREE.InstancedMesh(pg, src.material, LMAX); pools.name = 'block-yard-light-pools'; pools.count = 0; pools.visible = false; pools.renderOrder = src.renderOrder; pools.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(pools); dirty = true; }
@@ -894,7 +907,7 @@ export function make(L) {
         heads.visible = heads.count > 0 && gl > 0.01;
         if (pools) pools.visible = pools.count > 0 && gl > 0.01;
       },
-      dispose() { inner.dispose(); scene.remove(heads); hg.dispose(); hm.dispose(); if (pools) { scene.remove(pools); pools.dispose?.(); } pg.dispose(); },
+      dispose() { view?.dispose(); inner.dispose(); scene.remove(heads); hg.dispose(); hm.dispose(); if (pools) { scene.remove(pools); pools.dispose?.(); } pg.dispose(); },
     };
   };
   // lotCircles: apt-lots 구역 원 [[x, z, r]](예전 ex 형식, 검사용; 런타임은 원 전체 대신 mk로 apt-lots 실제 소품만 뺌)

@@ -6,7 +6,7 @@
 // 개수, 굵기, 불투명도는 사진처럼 보이게 맞춘 추정값이다. 진짜 1/60초 사진의 빗줄기는 이보다 훨씬 옅고 훨씬 많다.
 export const PERIOD = 144, WRAP = 2304; /* WRAP: 떨어진 거리를 되감는 주기. 방울마다 다른 빠르기 k(1/16 단위)를 곱해도 모든 상자로 나누어떨어짐 */
 export const BOXES = [[8, 8], [24, 12], [72, 36], [144, 72]]; /* [가로, 세로] m */
-export const COUNT = { rain: 12000, snow: 16000, splash: 640 }, PHONE = .5;
+export const COUNT = { rain: 12000, snow: 16000, splash: 640 }, PHONE = .5, LOW_PHONE = .3;
 export const RAIN_FALL = 7.2, SNOW_FALL = 1.2, EXPOSURE = 1 / 60, SNOW_EXP = 1 / 220; /* m/s 가운데 값: 방울은 k배(.75~1.25)라 비 5.4~9, 눈 0.9~1.5. 셔터 비 1/60초, 눈 1/220초(송이가 점으로 보이는 빠르기) */
 const SPLASH_BOX = 16, SPLASH_T = .36, LAMPS = 8, MAX_SMEAR = 2.2;
 export const wrap = (v, m) => ((v % m) + m) % m;
@@ -27,6 +27,8 @@ uniform float uCity;
 uniform float uUnder;
 uniform float uDense;
 uniform float uWhite;
+uniform float uRadius;
+uniform vec3 uBeamOrigin,uBeamDir;
 uniform vec4 uLamp[${LAMPS}];
 varying vec4 vUv;
 varying vec4 vInfo;
@@ -133,7 +135,7 @@ const SNOW_V = HEAD + `
   vec3 mid = a - t * .5;
   float z = max(-mid.z, .05);
   // 크고 작은 송이: 작은 것이 대부분, 뭉친 큰 송이는 드묾
-  float real = mix(.0028, .0115, rnd * rnd * rnd) * (.7 + .4 * k);
+  float real = uRadius * mix(.0028, .0115, rnd * rnd * rnd) * (.7 + .4 * k);
   // 초점 밖(코앞)은 크고 흐리게
   float blur = .0042 * max(0., 1.7 - z);
   float r = max(real + blur, .72 * uPx * z);
@@ -162,6 +164,16 @@ const SNOW_V = HEAD + `
   // The corners of a large sheet do not all pass under the same lamp.
   vec3 samplePos = mix(p, (vec4(c, 0.) * viewMatrix).xyz, card);
   vLight = lampLight(samplePos) * uWhite;
+  if(uGlow>.02 && card<.5 && uBeamDir.y>0.){
+    vec3 beam=samplePos-uBeamOrigin;
+    float reach=dot(beam.xz,uBeamDir.xz);
+    if(reach>0. && reach<29.){
+      float sideD=abs(dot(beam.xz,vec2(uBeamDir.z,-uBeamDir.x)));
+      float d=length(vec2(sideD-.69,2.2*(beam.y+.027*reach)));
+      float beamK=(1.-smoothstep(.21+.045*reach,.38+.19*reach,d))*(1.-smoothstep(8.,29.,reach));
+      vLight+=vec3(.91,.96,1.)*(2.1*beamK*uGlow);
+    }
+  }
   gl_Position = projectionMatrix * vec4(c, 1.);
   if (z < .2 || alpha < .004) gl_Position = vec4(0., 0., 2., 1.);
 }`;
@@ -296,10 +308,18 @@ export function sheetPixels(rnd) {
 // 스물넷마다 가까운 층 6, 가운데 17, 넓은 장 1(다섯에 하나는 먼 장막): 앞에서부터 잘라도(약한 비) 층 비율이 그대로
 export const layerOf = i => i % 24 === 23 ? ((i / 24 | 0) % 5 === 4 ? 3 : 2) : i % 4 === 1 ? 0 : 1;
 
+export function flakeType(temp=-3){
+  if(!Number.isFinite(temp))temp=-3;
+  const powder=Math.min(1,Math.max(0,(-temp-3)/6));
+  const sleet=Math.min(1,Math.max(0,(temp+.7)/2.3));
+  return {fall:SNOW_FALL*(1-.3*powder+1.55*sleet),
+    radius:1+.34*Math.max(0,1-Math.abs(temp+1)/2)-.27*powder-.36*sleet,
+    drift:.45+.14*powder-.24*sleet};
+}
 export function createPrecip({ THREE, scene, root }) {
   let seed = 7; const rnd = () => { seed = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9 | 0; let t = Math.imul(seed ^ (seed >>> 12), 0x297a2d39); return ((t ^ (t >>> 15)) >>> 0) / 4294967296; };
   const V = () => new THREE.Vector3(), sky = { get value() { return scene.fog?.color || white; } }, white = new THREE.Color(.6, .62, .65);
-  const lamp = new Float32Array(LAMPS * 4), shared = { uOff: { value: V() }, uEye: { value: V() }, uPx: { value: .002 }, uCover: { value: 0 }, uGlow: { value: 0 }, uCity: { value: 0 }, uLamp: { value: lamp }, uSky: sky, uSheet: { value: null } };
+  const lamp = new Float32Array(LAMPS * 4), shared = { uBeamOrigin:{value:V()},uBeamDir:{value:V()},uRadius: {value:1}, uOff: { value: V() }, uEye: { value: V() }, uPx: { value: .002 }, uCover: { value: 0 }, uGlow: { value: 0 }, uCity: { value: 0 }, uLamp: { value: lamp }, uSky: sky, uSheet: { value: null } };
   const sets = {}, cur = V(), last = V(), eye = V(), size = new THREE.Vector2();
   let seen = false, under = 0, underT = 0, lampT = 0, lamps = [], indoor = false, time = 0, cursor = 0;
   const G = () => globalThis.__game;
@@ -340,16 +360,34 @@ export function createPrecip({ THREE, scene, root }) {
   // 튀는 물 자리의 땅 높이를 프레임마다 몇 개씩 잰다. 지붕, 다리 밑이면 건너뜀(칸을 틀린 값으로 둠)
   function ground(p, budget) {
     const g = G(), at = g?.surfaceAt, c = g?.streamer?.collider, S = sets.splash; if (!at) return;
-    const geo = S.mesh.geometry, cell = geo.attributes.aCell, sd = geo.attributes.aSeed.array, b = SPLASH_BOX; let changed = 0;
+    const geo = S.mesh.geometry, cell = geo.attributes.aCell, sd = geo.attributes.aSeed.array, b = SPLASH_BOX;
+    let first = cell.array.length, end = 0;
     for (let tried = 0; tried < 160 && budget > 0; tried++) {
       const i = cursor = (cursor + 1) % Math.max(1, S.n), sx = sd[i * 16], sz = sd[i * 16 + 1], ix = Math.round(p.x / b - sx), iz = Math.round(p.z / b - sz), o = i * 12;
       if (cell.array[o + 1] === ix && cell.array[o + 2] === iz && tried > 2) continue; // 그대로인 칸은 프레임마다 셋만 다시 잰다(늦게 받은 길)
       const x = (ix + sx) * b, z = (iz + sz) * b; budget--;
       const y = at(x, z, p.y - .3), dry = !(y < p.y) || g.streamer?.terrainHeightAt?.(x, z) > y + 2.5 /* 터널 안 */ || c?.roofAt?.(x, z, Infinity) > y + .4 || c?.roadCeilAt?.(x, z, y + .2, y + 60) < Infinity;
-      for (let j = 0; j < 4; j++) { cell.array[o + j * 3] = dry ? -1e6 : y; cell.array[o + j * 3 + 1] = ix; cell.array[o + j * 3 + 2] = iz; }
-      changed = 1;
+      // Keep sampling late roads and roofs. All four vertices share one Float32 cell.
+      const height = dry ? -1e6 : Math.fround(y);
+      if (cell.array[o] === height && cell.array[o + 1] === ix && cell.array[o + 2] === iz) continue;
+      for (let j = o; j < o + 12; j += 3) {
+        cell.array[j] = height;
+        cell.array[j + 1] = ix;
+        cell.array[j + 2] = iz;
+      }
+      first = Math.min(first, o);
+      end = Math.max(end, o + 12);
     }
-    if (changed) cell.needsUpdate = true;
+    if (end) {
+      // Indoor frames can advance without a draw. Keep one span until three consumes it.
+      const pending = cell.updateRanges[0];
+      if (pending) {
+        end = Math.max(end, pending.start + pending.count);
+        pending.start = Math.min(first, pending.start);
+        pending.count = end - pending.start;
+      } else cell.addUpdateRange(first, end - first);
+      cell.needsUpdate = true;
+    }
   }
   function light(p) {
     const s = G()?.streetlights, glow = shared.uGlow.value = Math.min(1, s?.glow || 0);
@@ -368,7 +406,10 @@ export function createPrecip({ THREE, scene, root }) {
     for (const key of ['rain', 'snow']) { if (on[key]) ensure(key); else if (sets[key]) sets[key].mesh.visible = false; }
     if (!on.rain && sets.splash) sets.splash.mesh.visible = false;
     if (!on.rain && !on.snow) { seen = false; return; }
-    const g = G(), p = g?.camera?.position || focus, few = /low/.test(g?.env?.quality) || globalThis.matchMedia?.('(pointer: coarse)')?.matches ? PHONE : 1;
+    const g = G(), p = g?.camera?.position || focus, low = g?.env?.quality === 'low';
+    // Keep the same interleaved layers and drift when the preset changes mid-storm.
+    const coarse = globalThis.matchMedia?.('(pointer: coarse)')?.matches;
+    const few = low && (g?.mobile?.enabled ?? coarse) ? LOW_PHONE : low || coarse ? PHONE : 1;
     // 보는 이의 속도: 순간이동이나 시점 바꿈(400 m/s 넘게 튐)은 0
     if (seen && dt > 1e-4) { cur.copy(p).sub(last).multiplyScalar(1 / dt); if (cur.length() > 400) cur.set(0, 0, 0); eye.lerp(cur, Math.min(1, dt * 12)); } else if (!seen) eye.set(0, 0, 0);
     last.copy(p); seen = true; shared.uEye.value.copy(eye);
@@ -377,6 +418,15 @@ export function createPrecip({ THREE, scene, root }) {
     const cov = shared.uCover; cov.value += (under - cov.value) * Math.min(1, dt * 4); if (Math.abs(under - cov.value) < .01) cov.value = under;
     light(p);
     const night = shared.uGlow.value;
+    const car=g?.st?.car,dir=shared.uBeamDir.value;
+    dir.set(0,0,0);
+    if(on.snow&&night>.02&&g?.st?.mode==='drive'&&car?.pos&&Number.isFinite(car.yaw)&&!g.fleet?.isAircraft&&!g.fleet?.isBoat){
+      dir.set(-Math.sin(car.yaw),1,-Math.cos(car.yaw));
+      const reach=(g.fleet?.currentSpec?.length||4.5)*.46;
+      shared.uBeamOrigin.value.copy(car.pos).sub(p);
+      const b=shared.uBeamOrigin.value;
+      b.x+=dir.x*reach;b.z+=dir.z*reach;b.y+=.68;
+    }
     const run = (key, { k, amt }, fall, blow, bright) => {
       const S = sets[key], d = S.u.uDrift.value, v = S.u.uVel.value.set(wind.x * blow, -fall, wind.z * blow);
       d.set(wrap(d.x + v.x * dt, WRAP), wrap(d.y + v.y * dt, WRAP), wrap(d.z + v.z * dt, WRAP));
@@ -389,7 +439,11 @@ export function createPrecip({ THREE, scene, root }) {
       S.u.uTime.value = (time / SPLASH_T) % 4096; S.u.uAmt.value = rain.amt; S.u.uBright.value = 1.1;
       ground(p, 10); S.mesh.visible = !indoor;
     }
-    if (on.snow) run('snow', snow, SNOW_FALL, .45, 1.5 - .3 * night);
+    if (on.snow) {
+      const type = flakeType(g?.weather?.liveData?.tempC);
+      shared.uRadius.value=type.radius;
+      run('snow',snow,type.fall,type.drift,1.5-.3*night);
+    }
   }
   return { get on() { return seen; }, update, sets, uniforms: shared, dispose() { shared.uSheet.value?.dispose(); for (const { mesh } of Object.values(sets)) { root.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); } } };
 }

@@ -9,7 +9,8 @@
 //   6. 0 chunk-edge mid-air bridge cliffs meeting ground roads (was 249) & 0 dropped short stubs (was 34)
 //   7. Seamless Han River bridge <-> real OSM approach road alignment & elevation continuity
 //   8. Smooth elevated viaduct deck profiles (meanDeckCurvatureM < 0.008m)
-//   9. 0 blue soundwalls blocking merging elevated ramps/viaducts across all 13 QA interchange chunks
+//   9. 0 blue soundwalls blocking merging elevated ramps/viaducts across the QA interchange chunks
+import { viaductControls } from '../scripts/lib/viaduct-controls.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { yeouiGrade } from '../public/structs/yeoui.js';
@@ -310,6 +311,22 @@ function segIntersect(ax, az, bx, bz, cx, cz, dx, dz) {
   return null;
 }
 
+// The surveyed height of a deck at a crossing (scripts/lib/viaduct-controls.mjs): [first end, last end, [[distance, height], ...]].
+const dm = v => Math.round(v * 10) / 10;
+function surveyAt(r, x, z) {
+  const P = r.pts, n = P.length, row = viaductControls.get([P[0], P[1], P[n - 2], P[n - 1]].map(dm).join());
+  if (!row) return null;
+  let at = 0, best = Infinity, length = 0;
+  for (let i = 0; i + 3 < n; i += 2) {
+    const dx = P[i + 2] - P[i], dz = P[i + 3] - P[i + 1], l = Math.hypot(dx, dz) || 1;
+    const t = Math.max(0, Math.min(1, ((x - P[i]) * dx + (z - P[i + 1]) * dz) / l / l)), d = Math.hypot(P[i] + dx * t - x, P[i + 1] + dz * t - z);
+    if (d < best) { best = d; at = length + l * t; }
+    length += l;
+  }
+  const marks = [[0, row[0]], ...row[2], [length, row[1]]], k = Math.max(1, marks.findIndex(m => m[0] >= at)), [s0, y0] = marks[k - 1], [s1, y1] = marks[k];
+  return y0 + (y1 - y0) * (at - s0) / (s1 - s0 || 1);
+}
+
 let crossingTotal = 0, sameHeightCollisions = 0;
 for (const a of activeBridges) {
   const aP = a.pts;
@@ -327,12 +344,14 @@ for (const a of activeBridges) {
       for (let i = 0; i + 1 < ra.length && !hit; i++)
         for (let j = 0; j + 1 < rb.length && !hit; j++) {
           const pt = segIntersect(ra[i][0], ra[i][1], ra[i + 1][0], ra[i + 1][1], rb[j][0], rb[j][1], rb[j + 1][0], rb[j + 1][1]);
-          if (pt && !(nearA(pt[0], pt[1]) && nearB(pt[0], pt[1]))) hit = true;
+          if (pt && !(nearA(pt[0], pt[1]) && nearB(pt[0], pt[1]))) hit = pt;
         }
     }
     if (hit) {
       crossingTotal++;
-      if (Math.abs(a.deckH - b.deckH) < 5.5) sameHeightCollisions++;
+      // The layer is only a rank. Two decks of one rank still clear each other where their surveyed heights do.
+      const ya = surveyAt(a, ...hit), yb = surveyAt(b, ...hit);
+      if (Math.abs(a.deckH - b.deckH) < 5.5 && !(ya !== null && yb !== null && Math.abs(ya - yb) >= 5.5)) sameHeightCollisions++;
     }
   }
 }
@@ -541,7 +560,7 @@ async function checkElevatedJoin(b, deck) {
       assert.ok(Math.abs(next-y)<.15,'청담대교 능동로 합류 단차 '+[lane,t,y,next]);
       y=next;
     }
-    assert.ok(y>end+1.7 && y<end+2,'능동로 램프 이탈 '+[lane,y]);
+    assert.ok(Math.abs(y-end)<.2,'능동로 램프 이탈 '+[lane,y]);
   }
   const [x,z]=at(8,10.5), ground=H(x,z), lower=coll.roadAt(x,z,ground+.5,ground);
   assert.ok(Math.abs(lower-ground)<.2 && !coll.push({x,z},1.7,lower+.6),'청담대교 하부 지상로');
@@ -576,7 +595,7 @@ for (const b of HAN) {
 }
 assert.equal(hanBadEnds, 0, `Han River bridge floating/ungrounded ends: ${hanBadEnds}`);
 
-// 8 & 9) Boot REAL chunk-worker.js on 16 major Seoul IC & viaduct chunks to verify:
+// 8 & 9) Boot REAL chunk-worker.js on major Seoul IC & viaduct chunks to verify:
 //   - 0 interior junction vertical step cliffs (> 0.5m)
 //   - Smooth concrete girder profile (meanDeckCurvatureM < 0.008m, interior < 0.005m)
 //   - Open viaduct merge clearance (0 soundwall triangles blocking another merging elevated deck)
@@ -585,7 +604,10 @@ let lastMsg = null;
 globalThis.self = { postMessage: m => { lastMsg = m; }, location: { href: pathToFileURL(path.join(ROOT, 'src/chunk-worker.js')).href } };
 await import(pathToFileURL(path.join(ROOT, 'src/chunk-worker.js')).href+'?road-continuity');
 const send = async m => { lastMsg = null; await self.onmessage({ data: m }); return lastMsg; };
-await send({ type: 'init', grid: manifest.grid, overview: OV, hanBridges, roofPalette: ROOF_PALETTE, tables: WORKER_TABLES });
+// With the road structures, as in the game: without them the fitted heights of the decks are not read.
+await send({ type: 'init', grid: manifest.grid, overview: OV, hanBridges, roofPalette: ROOF_PALETTE, tables: WORKER_TABLES,
+  structs: ab(path.join(ROOT, 'public/data/road-structures.bin')), sm: new URL('../public/structs/road-structs.js', import.meta.url).href });
+assert.equal(lastMsg.type, 'ready');
 
 const QA_CHUNKS = [
   [7, 5, 'dongho-north-ic'],
@@ -596,6 +618,7 @@ const QA_CHUNKS = [
   [-7, 6, 'mapo-north-ic'],
   [-5, 8, 'wonhyo-north-ic'],
   [5, 7, 'hannam-north-ic'],
+  [0, 11, 'dongjak-north-ic'],
   [0, 13, 'olympic-exp'],
   [-1, 13, 'olympic-west-ic'],
   [11, -8, 'jungnang-ic'],
@@ -632,9 +655,29 @@ for (const [tx, tz, label] of QA_CHUNKS) {
       if (i > 18 && i < s.ys.length - 19) { intCurvSum += cv; intCurvCount++; }
     }
   }
+  // A moved deck end can miss its keyed grade. All three arms at the
+  // north fork can then fall together, with no step between them.
+  if (tx===0 && (tz===11 || tz===13)) {
+    const b = hanBridges[12], d = b.decks[0], north = tz===11;
+    const end = north ? d.sB : d.sA, joins = new Set();
+    for (const {s:r,x,z,y} of ends) {
+      const along = (x-b.x1)*b.ux+(z-b.z1)*b.uz;
+      const across = (x-b.x1)*b.nx+(z-b.z1)*b.nz;
+      if (r.c>1 || Math.abs(across)>40 || Math.abs(along-end)>(north ? 50 : 5)) continue;
+      assert.ok(Math.abs(y-deckYAt(d,end))<.15, '동작대교 접속 단차 '+[x,z,y]);
+      joins.add(r);
+    }
+    assert.equal(joins.size,north ? 5 : 6,'동작대교 접속로 '+label);
+    for (const {pts,ys} of joins) {
+      const key = [...pts[0],...pts.at(-1)].map(dm).join(), fit = viaductControls.get(key);
+      assert.ok(fit && Math.abs(ys[0]-fit[0])<.02 && Math.abs(ys.at(-1)-fit[1])<.02,
+        '동작대교 고가도로 높이 '+key);
+    }
+  }
   for (let i = 0; i < ends.length; i++) {
     for (let j = i + 1; j < ends.length; j++) {
       if (ends[i].s === ends[j].s) continue;
+      if (ends[i].s.c > 4 || ends[j].s.c > 4) continue; // stairs of a footbridge
       if (Math.hypot(ends[i].x - ends[j].x, ends[i].z - ends[j].z) <= 2.0) {
         if (Math.abs(ends[i].y - ends[j].y) > 0.5) junctionStepCliffs++;
       }

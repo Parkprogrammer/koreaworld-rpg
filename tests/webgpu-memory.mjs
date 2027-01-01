@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { plainCore } from '../scripts/three-plain-rows.mjs';
 import { restingCore } from '../scripts/vite-three-lean.mjs';
 import { askKinds } from '../scripts/vite-webgpu.mjs';
 import { launch } from './helpers/webgpu-browser.mjs';
@@ -55,7 +56,7 @@ const server = http.createServer((q, r) => {
   if (rel.endsWith('.webp')) { r.setHeader('content-type', 'image/webp'); return void fs.createReadStream(file).pipe(r); }
   r.setHeader('content-type', 'text/javascript');
   // As the build ships them.
-  const change = rel.endsWith('/three.core.js') ? restingCore : rel.endsWith('/three.webgpu.js') ? askKinds : null;
+  const change = rel.endsWith('/three.core.js') ? code => plainCore(restingCore(code)) : rel.endsWith('/three.webgpu.js') ? askKinds : null;
   if (change) return void r.end(change(fs.readFileSync(file, 'utf8')));
   fs.createReadStream(file).pipe(r);
 });
@@ -81,7 +82,12 @@ try {
       mesh.count = 5; twin.count = 2;
       const shot = async () => { r.setRenderTarget(target); r.render(scene, camera); r.setRenderTarget(null); return [...await r.readRenderTargetPixelsAsync(target, 0, 0, W, W)]; };
       const put = (i, x, y) => { mesh.setMatrixAt(i, m.makeTranslation(x, y, 0)); mesh.instanceMatrix.addUpdateRange(i * 16, 16); mesh.instanceMatrix.needsUpdate = true; };
-      const steps = [() => {}, () => { mesh.count = 700; }, () => { put(3, .5, .55); put(3000, .7, .7); }, () => { mesh.count = 3500; twin.count = 900; }, () => { mark.fill(8); g.attributes.mark.array.fill(8); g.attributes.mark.needsUpdate = true; mesh.count = 90; },
+      // The first allocation already sends the visible matrices.
+      mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
+      const steps = [() => {}, () => {
+        if (snug && mesh.instanceMatrix.updateRanges.length) throw Error('Initial matrix range still pending');
+        mesh.count = 700;
+      }, () => { put(3, .5, .55); put(3000, .7, .7); }, () => { mesh.count = 3500; twin.count = 900; }, () => { mark.fill(8); g.attributes.mark.array.fill(8); g.attributes.mark.needsUpdate = true; mesh.count = 90; },
         () => { unset(2); mesh.instanceMatrix.needsUpdate = true; }, () => { twin.count = 4000; }];
       const shots = []; for (const f of steps) { f(); shots.push(await shot()); }
       return { shots, stats, room: snug && mesh.instanceMatrix.koopRoom };
@@ -216,7 +222,7 @@ try {
         for (let i = 0; i < 16; i++) { for (let c = 0; c < 4; c++) out[i * 4 + c] = mix(e[c][0], e[c][1], c < 3 ? u[i] : v[i]); if (turn) { const k = i * 4 + turn - 1, t = out[k]; out[k] = out[i * 4 + 3]; out[i * 4 + 3] = t; } }
       } else throw new Error('mode ' + mode);
     };
-    const pack = packPictures(r, sharePictures(r.backend), { handheld: false, limit, rest: 0, tick: 5 }), list = [], gl = document.createElement('canvas').getContext('webgl2'), today = gl && createEncoder(gl, { bc7: true });
+    const pack = packPictures(r, sharePictures(r.backend), { handheld: false, limit, rest: 0, tick: 5 }), list = [], gl = document.createElement('canvas').getContext('webgl2'), today = gl && createEncoder(gl, { bc7: true, d3d: /Direct3D/.test(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)) }); // as lib/tex-pack.js start() asks
     for (const name of ['street_grain', 'street_wear', 'turf', 'road_age', 'scan_tint', 'scan_relief', 'seoul-night']) {
       const image = new Image(); image.src = `/public/textures/${name}.webp`; await image.decode(); const { width: w, height: h } = image;
       const pen = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true }); pen.setTransform(1, 0, 0, -1, 0, h); pen.drawImage(image, 0, 0); const px = pen.getImageData(0, 0, w, h).data;
@@ -240,6 +246,7 @@ try {
       const { blocks, of } = row; delete row.blocks; delete row.of;
       if (today) { // the same picture through today's encoder, which must decide the same
         const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        while (!today.ready()) await new Promise(ok => setTimeout(ok, 20)); // on Direct3D also: until the chip's blocks are right
         const job = today.encode(tex, w, h, 1, false, 'bytes'); while (!job.done()) await new Promise(ok => setTimeout(ok, 10));
         const packed = job.finish(limit); row.today = { packed, db: +(-10 * Math.log10(job.error + 1e-9)).toFixed(1) }; gl.deleteTexture(tex);
         if (packed && blocks) { const { data } = job.levels[0]; let n = 0; for (let k = 0; k < data.length; k += 16) { let same = true; for (let i = 0; i < 16; i++) same &&= data[k + i] === blocks[k + i]; n += same; } row.today.miss = of(data); row.today.equal = +(n * 16 / data.length).toFixed(4); }
