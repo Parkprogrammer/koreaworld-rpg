@@ -194,15 +194,19 @@ for (const [sex, scale] of [['m', .95], ['m', 1.05], ['f', .94], ['f', 1.04]]) {
   const { arrive } = await import('../public/ui/activity-arrival.js');
   const pos = new THREE.Vector3(48, 14, 0), st = { mode: 'walk', pos, onGround: true };
   const life = {}, calls = [];
+  let prompt;
+  const append = document.body.appendChild;
+  document.body.appendChild = el => { if (el.className === 'ci-prompt') prompt = el; };
   const interact = await createCityInteract({
     st, keys, getPerson, velVec, toXZ: () => [1e6, 1e6], env: { tod: 'noon' },
     avatar: () => av, npc: () => ({ life }), traffic: () => null, quests: async () => ({}), toast() {},
   });
+  document.body.appendChild = append;
   const input = homeControls({ interact }, () => st.home);
   const shop = { x: 46, z: 0, shop: 'food', name: '1층 식당', cat: '음식점' };
-  let label;
+  let label, target;
   const room = { active: true, near(out) {
-    if (label) out.push({ kind: 'home', inRoom: true, label, d: .2, r: .55, run: c => calls.push(c.label) });
+    if (label) out.push({ kind: 'home', inRoom: true, s: target, label, d: .2, r: .55, run: c => calls.push(c.label) });
   } };
   life.goal = shop;
   interact.update(.2);
@@ -216,6 +220,34 @@ for (const [sex, scale] of [['m', .95], ['m', 1.05], ['f', .94], ['f', 1.04]]) {
   assert.equal(st.activityTrip, null, 'the outdoor arrival still cancels on entry');
   interact.update(.2);
   assert.equal(interact.current, null, 'no lingering shop prompt between pieces of furniture');
+  // A second thumb on the reused button can span two furniture scans.
+  const tap = () => prompt.onclick({ detail: 1 });
+  const show = (text, item) => { label = text; target = item; interact.update(.2); };
+  const bed = {}, closet = {};
+  show('침대', bed);
+  prompt.onpointerdown?.();
+  show('옷 갈아입기', closet);
+  tap();
+  assert.deepEqual(calls, [], 'releasing an old bed tap must not open the wardrobe');
+  prompt.onpointerdown();
+  show('옷 갈아입기', closet);
+  tap();
+  assert.deepEqual(calls.splice(0), ['옷 갈아입기']);
+  show('일어나기', {});
+  prompt.onpointerdown();
+  show('일어나기', {});
+  tap();
+  assert.deepEqual(calls, [], 'the old stop button must not interrupt a new pose');
+  show('침대', bed);
+  prompt.onpointerdown();
+  prompt.onpointercancel();
+  tap();
+  assert.deepEqual(calls, []);
+  show('침대', bed);
+  prompt.onpointerdown();
+  interact.update(.2);
+  tap();
+  assert.deepEqual(calls.splice(0), ['침대']);
   label = '침대';
   interact.update(.2);
   assert.equal(interact.current?.label, label);

@@ -187,7 +187,18 @@ export async function createCityInteract(g) {
   D.head.appendChild(Object.assign(D.createElement('link'), { rel: 'stylesheet', href: new URL('interact/city-interact.css', D.baseURI).href }));
 
   const prompt = el('button', 'ci-prompt', null, D.body), panel = el('div', 'ci-panel', null, D.body);
-  prompt.onclick = () => use();
+  // The same button can change from a bed to a wardrobe during a single tap.
+  // A fresh scan of the same piece of furniture still accepts the press.
+  const homeTarget = () => cur?.kind === 'home' && cur.inRoom ? cur.s ?? cur.label : null;
+  let pressedHome = null;
+  prompt.onpointerdown = () => { pressedHome = homeTarget(); };
+  const cancelHomePress = () => { if (pressedHome) pressedHome = false; };
+  prompt.onpointercancel = cancelHomePress;
+  prompt.onclick = e => {
+    const target = pressedHome; pressedHome = null;
+    if (e?.detail && target !== homeTarget()) return;
+    use();
+  };
   panel.onclick = e => { if (e.target === panel) close(); };
   const providers = [], st = g.st;
   // 몸으로 하는 일: 손이 물건에 닿고(hands.js) 사람과 부딪히면 서로 밀린다(contact.js). 다른 모듈은 __game.hands, __game.contact로 쓴다
@@ -603,7 +614,7 @@ export async function createCityInteract(g) {
   function scan(home) {
     checking = null;
     if (entering || leaving) return;
-    if (home !== scannedHome) { held = null; scannedHome = home; }
+    if (home !== scannedHome) { held = null; cancelHomePress(); scannedHome = home; }
     const outside = !home && !inside;
     if (seatAt && !open) seatAt.waitScan = false;
     const p = st.pos, out = [];
@@ -2148,7 +2159,8 @@ export async function createCityInteract(g) {
     if (c.kind === 'taxi' && !canHail(st.pos)) return true;
     if (visitOffer(c)) holdOffer();
     if (!inside && !c.run && byHand(c)) return true;
-    (c.run || act[c.kind])?.(c);
+    const result = (c.run || act[c.kind])?.(c);
+    if (c.kind === 'home' && c.inRoom && result === false) scanT = 0;
     return true;
   }
   // 길가 물건: 걸어가 손이 닿은 순간에 일이 일어난다. 움직이면 그만둔다. 손댈 곳을 모르는 물건은 false(예전처럼 바로)

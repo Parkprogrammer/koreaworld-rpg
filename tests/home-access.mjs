@@ -196,7 +196,20 @@ function checkBedside(home, type) {
     c.built = home;
     assert.equal(here(-3.2, .05)?.id, 'wardrobe');
   }
-  if (type === 'apt84') assert.notEqual(here(5.57, 3.6), bed, 'reach through the nightstand');
+  if (type === 'apt84') {
+    assert.notEqual(here(5.57, 3.6), bed, 'reach through the nightstand');
+    const wardrobe = here(3.6, 1.26);
+    assert.equal(wardrobe?.id, 'wardrobe');
+    assert(input.canUse(c, wardrobe));
+    // Six frames of walking at 60 Hz, before the next 150 ms scan.
+    for (let i = 0; i < 6; i++) {
+      c.lz -= 1.9 / 60;
+      assert(!homeHit(home, c.lx, c.lz));
+    }
+    assert.equal(input.nearby(c)?.sp, bed);
+    assert(!input.canUse(c, wardrobe), 'do not open the old wardrobe at the bedside');
+    assert(input.canUse(c, bed));
+  }
   here(home.entry.x, home.entry.z);
   assert(!input.canUse(c, bed), 'old bed action fired at the front door');
 }

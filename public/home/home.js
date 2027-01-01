@@ -958,9 +958,9 @@ export function homeControls(G, current) {
       if (d < sp.r && d < bd) { bd = d; best = sp; }
     }
     for (const f of c.fam || []) { const d = hypot(c.lx - f.x, c.lz - f.z); if (d < 0.95 && d < bd) { bd = d; best = { id: 'fam', fam: f, r: 0.95 }; } }
-    if (best?.fam) return { sp: best, d: bd };
+    if (best?.fam) return { sp: best, d: bd, target: best.fam };
     if (c.cat) { const d = hypot(c.lx - c.cat.x, c.lz - c.cat.z); if (d < 0.8 && d < bd) { bd = d; best = { id: 'cat', x: c.cat.x, z: c.cat.z, r: 0.8, icon: '🐈', acts: ['pet'] }; } }
-    if (best) return { sp: best, d: bd };
+    if (best) return { sp: best, d: bd, target: best.id === 'cat' ? c.cat : best };
     // A bed's walk-to point stays put. Along another exposed side of
     // the same frame, keep offering sleep if nobody else has the prompt.
     for (const sp of c.built.beds) {
@@ -973,11 +973,11 @@ export function homeControls(G, current) {
       if (c.built.walls.some(blocks) || c.built.solid.some(blocks)) continue;
       bd = d; best = sp;
     }
-    return best && { sp: best, d: bd };
+    return best && { sp: best, d: bd, target: best };
   }
   return {
     moving, nearby,
-    canUse(c, sp) { return current() === c && !c.act && (!sp.lie || nearby(c)?.sp === sp); },
+    canUse(c, target) { return current() === c && !c.act && !!target && nearby(c)?.target === target; },
     picked(a) { if (a && !a.lock && moving(G.mobile?.axes?.())) a.waitRelease = true; },
     interrupts(a, move) {
       if (a.waitRelease && !move) a.waitRelease = false;
@@ -1988,18 +1988,18 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   function near(out) {
     const c = cur; if (!c || menuActs) return;
     const a = c.act;
-    if (a) { out.push({ kind: 'home', inRoom: true, d: 0, r: 1, icon: '⏹️', label: stopLabel(a.label), run: () => input.valid(c, a) && endAct(false) }); return; }
+    if (a) { out.push({ kind: 'home', inRoom: true, s: a, d: 0, r: 1, icon: '⏹️', label: stopLabel(a.label), run: () => input.valid(c, a) && endAct(false) }); return; }
     const found = input.nearby(c);
     if (!found) return;
-    const { sp: best, d: bd } = found;
-    if (best?.fam) { const f = best.fam; out.push({ kind: 'home', inRoom: true, d: bd, r: 0.95, icon: '👪', label: fill(tr(T.famTalk), { l: `${tr(f.m.l)} ${tr(f.m.name || '')}`.trim() }), run: () => input.valid(c) && talkFamily(f) }); return; }
+    const { sp: best, d: bd, target } = found;
+    if (best?.fam) { const f = best.fam; out.push({ kind: 'home', inRoom: true, s: target, d: bd, r: 0.95, icon: '👪', label: fill(tr(T.famTalk), { l: `${tr(f.m.l)} ${tr(f.m.name || '')}`.trim() }), run: () => input.canUse(c, target) && talkFamily(f) }); return; }
     const sp = best, acts = sp.acts.filter(k => k !== 'eatHome' || c.meal || !sp.acts.includes('sit'));
     if (sp.id === 'door' && !c.visit && !G.scene.userData.curbBags?.personal?.waiting) {
       T.acts.trash = ['🗑️', tr(G.scene.userData.curbBags?.personal?.carrying ? '쓰레기봉투 집에 두기' : '쓰레기봉투 들고 나가기')];
       acts.push('trash');
     }
     const label = acts.length === 1 ? T.acts[acts[0]][1] : fill(T.many, { s: tr(T.spot[sp.id.replace(/\d+$/, '')] || ''), n: acts.length });
-    out.push({ kind: 'home', inRoom: true, d: bd, r: sp.r, icon: acts.length === 1 ? T.acts[acts[0]][0] : sp.icon, label, run: () => input.canUse(c, sp) && (acts.length === 1 ? doAct(acts[0], sp) : openMenu({ ...sp, acts })) });
+    out.push({ kind: 'home', inRoom: true, s: target, d: bd, r: sp.r, icon: acts.length === 1 ? T.acts[acts[0]][0] : sp.icon, label, run: () => input.canUse(c, target) && (acts.length === 1 ? doAct(acts[0], sp) : openMenu({ ...sp, acts })) });
   }
   function exit(silent, keepPos) {
     const c = cur; if (!c) return; stopAuto(); if (c.act) { const a = c.act; c.act = null; if (a.fx === 'sleep') { fade.classList.remove('on'); fade.textContent = ''; } }
