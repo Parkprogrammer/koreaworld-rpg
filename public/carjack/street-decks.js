@@ -80,12 +80,13 @@ function crownBeams(u, v, under) {
 
 // The open shade has two overlapping octagonal panels. The folded mesh
 // shares its mast but has no cloth beyond it (see prop-kit/road.mjs).
+const apothem = cos(Math.PI / 8);
 function sunshade(u, v, under) {
   v = abs(v);
-  const r = max(u, v, (u + v) * Math.SQRT1_2) / cos(Math.PI / 8);
+  const r = max(u, v, (u + v) * Math.SQRT1_2) / apothem;
   if (r > 1.7) return;
   if (under && r > 1.66) return 2.25;
-  if (r <= .62 && (!under || r < .5)) return r < .07 ? 3.09 : 3.07 - .35 * r;
+  if (r <= .62 && (!under || r < .5)) return (r < .07 ? 3.09 : 3.07 - .35 * r) - (under ? .04 : 0);
   return 3 - .6 * r / 1.7 - (under ? .04 : 0);
 }
 
