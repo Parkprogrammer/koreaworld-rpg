@@ -781,6 +781,13 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             if (cd.weekCard) { const v = cd.weekCard(); addCard(v.got, v.title, v.desc, v.btns); }
           }
           if (show('play')) {
+            addCard(false, english() ? 'Light workshop' : '빛 작업실',
+              english() ? 'Guide a beam through a virtual museum and design your own light art.' :
+                '가상 과학관에서 빛을 움직이고 나만의 작품을 설계해 보세요.',
+              [guide(english() ? 'Visit the light workshop' : '빛 작업실 입장', async () => {
+                const { openLight } = await import(new URL('../journey/light/index.js', import.meta.url).href);
+                return () => openLight(english());
+              }, '빛 작업실을 다시 열어 주세요.')]);
             addCard(false, '되감기 탐정', '동네 사람들의 하루를 되감아 잃어버린 물건의 행방을 추리하세요.', [
               guide('수사 수첩 열기', async () => {
                 const { showNotebook } = await import('../god/rewind/notebook.js');
