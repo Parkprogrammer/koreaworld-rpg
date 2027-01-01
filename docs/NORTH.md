@@ -1549,6 +1549,14 @@ Search for **Sinanju Chongnyon Station**. Look for the six red letters across th
 
 [역의 앞뒤 사진과 추정한 부분 / Photographs and estimates](NORTH_PHOTOS.md#sinanju-station)
 
+### 라진 해안공원 안쪽 산책로 / The inner paths of Haean Park
+
+**라진 해안공원** 북문에서 바다 쪽으로 약 310 m 내려가면 횡단 산책로를 만난다. 동쪽에는 속이 뚫린 음표 여섯 개와 낮은 돌의자가 있다. 서쪽 두 그네 옆에는 노란 손잡이가 달린 운동기구와 나무 벤치가 있다. 사진에 나온 시설을 어느 쪽에 둘지는 추정했다.
+
+Walk about 310 m towards the sea from the north gate of **Haean Park, Rajin**. At the crossing, look east through the openings in six concrete notes. The two swings, yellow exercise wheels and slatted bench are on the west side. The photographs establish the shapes. Their placement on either side of the walk is an estimate.
+
+[공원 사진과 두 지점 / Park photographs and the two sites](NORTH_PHOTOS.md#haean-play)
+
 ### 라진 해안공원 북문 / North entrance to Haean Park in Rajin
 
 **라진 해안공원**을 검색하면 라진광장에서 바다로 가는 길에 선다. 푸른 기와지붕 세 채 아래로 걸어 들어가면 두 줄의 기둥 사이로도 지날 수 있다. 공원 쪽에서 돌아보면 양옆 처마 위로 솟은 가운데 용마루가 보인다.

@@ -231,6 +231,22 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-tanchon-paint.js']);
   } else if (f === 'public/app-ext/north-tanchon-passenger.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-kimchaek-kit.js', './north-arm-poses.js', './north-pedestrian.js', './north-moorings.js']);
+  } else if (f === 'public/app-ext/north-haean-wheels.js') {
+    assert.deepEqual(imps, ['./north-haean-tube.js']);
+  } else if (f === 'public/app-ext/north-haean-shade.js') {
+    assert.deepEqual(imps, ['./north-haean-grass.js']);
+  } else if (f === 'public/app-ext/north-haean-sheet.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-haean-tube.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-haean-notes.js') {
+    assert.deepEqual(imps, ['./north-haean-sheet.js', './north-haean-tube.js']);
+  } else if (f === 'public/app-ext/north-haean-swings.js') {
+    assert.deepEqual(imps, ['./north-haean-tube.js']);
+  } else if (f === 'public/app-ext/north-haean-grass.js') {
+    assert.deepEqual(imps, ['./north-haean-sheet.js']);
+  } else if (f === 'public/app-ext/north-haean-play.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-haean-sheet.js', './north-haean-wheels.js', './north-haean-shade.js', './north-haean-notes.js', './north-haean-swings.js', './north-haean-grass.js']);
   } else if (f === 'public/app-ext/north-chongjin-track.js') {
     // Shore levels and sand must both follow the same course.
     assert.deepEqual(imps, ['./north-display-kit.js', './north-chongjin-lakebed.js']);

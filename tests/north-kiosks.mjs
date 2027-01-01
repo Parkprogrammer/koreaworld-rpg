@@ -175,6 +175,8 @@ import { createScenery as posang } from '../public/app-ext/north-posang.js';
 import { manpoCargo } from '../public/app-ext/north-world.js';
 import { createScenery as cargoView } from '../public/app-ext/north-manpo-yard.js';
 import { createScenery as manpo } from '../public/app-ext/north-manpo.js';
+import { haeanPlay } from '../public/app-ext/north-world.js';
+import { createScenery as parkScene } from '../public/app-ext/north-haean-play.js';
 import { createScenery as haean } from '../public/app-ext/north-haean.js';
 import { hotelSteps, taebong } from '../public/app-ext/north-world.js';
 import { createScenery as squareAtHotel } from '../public/app-ext/north-haeju-square.js';
@@ -277,6 +279,7 @@ try{
   assert.equal(world.north,null);
   await world.enableNorth();
   const points=[...kioskSites,...posterSites,...cycleLots,...postBoxes,...museumPlan,chimchon,stockyard,kitchenGardens,kosan].map(p=>[p.x,p.z]);
+  points.push([haeanPlay.x,haeanPlay.z]);
   for(const u of [-355,-195,0,197,283]){
     const {x,z,angle}=chongjinBeach,a=angle*Math.PI/180;
     points.push([x+Math.cos(a)*u,z+Math.sin(a)*u]);
@@ -1364,6 +1367,40 @@ try{
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
     console.log('[PASS] Manpo, hillside stairs and eight gates',tris,'triangles',bytes,'bytes');
+  }
+  // Keep the east and west clearings off both paths and the crossing.
+  {
+    const {x,z,angle}=haeanPlay,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    const at=(a,b)=>[x+c*a-s*b,z+s*a+c*b];
+    collider.warm(1700,x,z);
+    const view=parkScene({T,scene,collider,sites:[haeanPlay]});
+    assert.equal(scene.children.length,1);
+    const m=measure(scene);
+    assert.ok(m.tris>15000&&m.tris<20000&&m.bytes<1920000);
+    assert.equal(collider.extra.length,base+16);
+    const pushes=(u,v)=>{
+      const [a,b]=at(u,v),h=view.surface.floor(a,b)??surfaceAt(a,b);
+      return !!collider.push({x:a,z:b},.29,h+.5);
+    };
+    for(const [u,v] of [[-21.18,-1.76],[-21.105,-.925],[-21.18,-3.43],[-22.56,2.32],
+      [-21.39,-6.545],[17.21,2.46],[23.75,2.42],[11.988,2.14]]){
+      assert.ok(pushes(u,v),'missing contact at '+[u,v]);
+    }
+    for(const [u,v] of [[0,0],[-5.63,0],[5.63,0],[0,1.41],[0,-1.41]]){
+      const [a,b]=at(19.35+u,2.5+v);
+      const rise=view.surface.floor(a,b)-surfaceAt(a,b);
+      assert.ok(rise>0&&rise<.16);
+    }
+    assert.equal(view.surface.floor(...at(19.35,4.1)),undefined);
+    for(let i=-17;i<=17;i++){
+      for(const [u,v] of [[-14.4,i],[1.94,i],[i+19,-2.27]])assert.ok(!pushes(u,v));
+    }
+    view.dispose();view.dispose();
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    assert.equal(m.getReleased(),3);
+    assert.equal(view.surface.floor(...at(19.35,2.5)),undefined);
+    console.log('[PASS] Haean Park swings, sculpture and three paths',m.tris,m.bytes);
   }
   // The old packed footprint crossed the whole of the covered footway.
   // Test a line through each bay and a crossing between the two rows.
