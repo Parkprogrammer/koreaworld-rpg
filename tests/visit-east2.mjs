@@ -72,6 +72,9 @@ function checkLine(w) {
   const foot = w.pos.clone().sub(w.mesh().position);
   assert.ok(foot.distanceTo(on(5, 0, 0)) < .001, 'stool is under the player on the ice');
   assert.ok(on(1, .34, .5).distanceTo(on(2, 0, 0)) < .001, 'line starts at the moving tip');
+  if (w.P.hole.state === 'done' || w.P.hole.state === 'pull' && w.P.hole.up >= Ice.PULL - 1) {
+    assert.ok(on(3, 0, .17).distanceTo(on(2, -1, 0)) < .001, 'the moving mouth stays on the hook');
+  }
   if (w.P.hole.state === 'wait' || w.P.hole.state === 'bite') {
     const end = on(2, -1, 0), bob = on(4, 0, 0);
     assert.ok(Math.hypot(end.x - bob.x, end.z - bob.z) < .001, 'line reaches the ice hole');
@@ -273,6 +276,7 @@ for (const edge of ['closing', 'weather', 'day', 'opening', 'paid']) {
   assert.equal(w.P.hole.state, 'bite', edge);
   checkLine(w);
   tap();
+  if (edge === 'paid') w.P.hole.size = 20;
   for (let i = 0; i < Ice.PULL; ++i) {
     w.sit(.2);
     assert.ok(w.offers()[0].label.includes((Ice.PULL - i) + '번 남음'));
@@ -287,12 +291,43 @@ for (const edge of ['closing', 'weather', 'day', 'opening', 'paid']) {
       assert.equal(w.offers().length, 0);
       w.pos.x = x;
     }
-    tap();
+    const pull = w.offers()[0];
+    pull.run();
+    if (i === Ice.PULL - 1) pull.run(); // A queued tug is not consent to cast again.
   }
   assert.equal(w.P.hole.state, 'done', edge);
   checkLine(w);
   assert.equal(w.K.kept.fish || 0, edge === 'paid' ? 1 : 0, edge);
   assert.equal(w.xp || 0, edge === 'paid' ? 45 : 0, edge);
+  if (edge === 'paid') {
+    const tipY = () => new Vector3(0, -1, 0).applyMatrix4(new Matrix4().fromArray(w.mesh().skeleton.boneMatrices, 32)).y;
+    let previous = tipY();
+    for (let i = 0; i < 12; i++) {
+      w.sit(.05); checkLine(w);
+      if (i === 3 || i === 7) {
+        const hold = w.offers()[0];
+        hold.run();
+        assert.equal(w.P.hole.state, 'done', 'keep the catch in view until it clears the ice');
+        assert.match(hold.label, /올리는 중/);
+      }
+      const next = tipY();
+      assert.ok(next >= previous - .001 && next - previous < .11);
+      previous = next;
+    }
+    const repeat = w.offers()[0];
+    repeat.run(); w.sit(2.7);
+    for (let i = 0; i < 12 && w.P.hole.state === 'wait'; i++) { tap(); w.sit(.95); }
+    assert.equal(w.P.hole.state, 'bite');
+    repeat.run();
+    assert.equal(w.P.hole.state, 'bite', 'a stale cast cannot hook the next fish');
+    tap(); w.P.hole.size = 35;
+    for (let i = 0; i < Ice.PULL; ++i) { w.sit(.2); tap(); }
+    w.sit(.2); checkLine(w);
+    assert.equal(w.K.kept.best, 35);
+    assert.equal(w.K.kept.fish, 2);
+    assert.match(w.said.at(-1), /35cm.*15cm/);
+    assert.equal(w.xp, 45);
+  }
   assert.equal(w.won, wallet); assert.equal(w.K.kept.voucher, redeemed);
   w.P.dispose();
 }
