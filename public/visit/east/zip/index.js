@@ -108,11 +108,17 @@ export async function create(K) {
     return S.act(async live => {
       back = null;
       const { x, z } = spot.top;
+      const valid = () => live() && here.current() && near(here);
       let moved = false;
       try {
-        moved = await G().teleport(x + cos(yaw), z - sin(yaw)) !== false;
+        moved = await G().teleport(x + cos(yaw), z - sin(yaw), false, {
+          beforeMove: valid,
+          // Loading the scenery can outlast arrival. The next ticket must
+          // work as soon as it appears, even with the old jump still pending.
+          onMove() { if (live()) S.busy = null; },
+        }) !== false;
       } finally {
-        if (!moved && live() && here.current() && near(here)) {
+        if (!moved && valid()) {
           back = here;
           K.say('순간이동에 실패했어요. 다시 시도해 주세요.');
         }

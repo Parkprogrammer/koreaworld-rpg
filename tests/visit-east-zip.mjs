@@ -248,6 +248,46 @@ assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), 'bones');
   assert.ok(first()?.quick && first().label.includes(R.PRICE.toLocaleString('en-US')), 'show the next fare without charging');
   assert.equal(w.won, remaining - R.PRICE);
   assert.equal(w.xp, points);
+  // A free return waits for the destination's ground before moving, then
+  // streams the scenery after it has handed the controls back at the top.
+  const balance = w.won;
+  let release, waitingForGround = false;
+  const pause = () => new Promise(resolve => { release = resolve; });
+  w.G.teleport = async (x, z, prepared, hooks) => {
+    if (waitingForGround) await pause();
+    if (hooks?.beforeMove?.() === false) return false;
+    w.G.st.tpFrom = [];
+    w.go(x, z);
+    hooks?.onMove?.();
+    if (!waitingForGround) await pause();
+  };
+  await first().run(); sit(120);
+  const returning = first().run();
+  assert.equal(first()?.icon, '🎫');
+  const retry = first();
+  await Promise.all([retry.run(), retry.run()]);
+  assert.ok(w.P.rider, 'the ticket works while the scenery is still loading');
+  release(); await returning;
+  assert.equal(w.won, balance - 2 * R.PRICE, 'one fare per ride');
+  sit(120);
+  const atDeck = w.pos.clone();
+  waitingForGround = true;
+  const late = first().run();
+  w.G.npc = { life: { n: { uuid: 'other' } } };
+  release(); await late;
+  assert.deepEqual(w.pos, atDeck, 'a delayed return must not move the next visitor');
+  assert.equal(w.won, balance - 2 * R.PRICE);
+  w.G.npc = null;
+  w.go(top.x+1, top.z);
+  await first().run(); sit(120);
+  const delayed = first().run();
+  w.pos.x += 4;
+  const leftDeck = w.pos.clone();
+  release(); await delayed;
+  assert.deepEqual(w.pos, leftDeck, 'walking away cancels a delayed return');
+  assert.equal(w.won, balance - 3 * R.PRICE);
+  assert.equal(w.xp, points);
+  delete w.G.teleport;
 }
 // a jump on the map during the ride lets go; nothing runs in the evening
 w.go(w.P.spot.top.x + 1, w.P.spot.top.z); await first().run(); assert.ok(w.P.rider); sit(8); const far = w.pos.x + 900; w.G.st.pos.x = far; w.G.st.seat?.(.05); assert.equal(w.P.rider, null); assert.equal(w.G.st.pos.x, far);
