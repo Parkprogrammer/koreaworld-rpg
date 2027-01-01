@@ -62,16 +62,6 @@ First version: one block, three warm spots to find and one person who puts out f
 
 These are challenges the player chooses. The powers stay available, and you can quit and fly away at any moment.
 
-### 첫차까지 / Until the first train
-
-홍대에서 막차를 놓쳤고 지갑에는 2만 원이 있습니다. 심야버스를 기다릴지, 찜질방에서 눈을 붙일지, 모르는 사람과 택시를 나눠 탈지, 그냥 한강을 걸어서 건널지 고릅니다. 새벽 도시에는 낮에 못 보는 사람들이 있고, 집에 닿았을 때 뜨는 해가 보상입니다.
-
-첫 판: 출발지 하나, 집 하나, 방법 넷. 이어 쓸 것: `public/metro/metro-clock.js`, `public/traffic-ext/bus-service.js`의 심야버스, `public/props-ext/bathhouses.js`, 지갑.
-
-You missed the last train in Hongdae with 20,000 won in your wallet. Wait for the night bus, doze in a bathhouse, share a taxi with a stranger or simply walk home across the Han. The city before dawn has people you never meet by day, and the sun coming up as you reach home is the reward.
-
-First version: one start, one home, four ways. Builds on `public/metro/metro-clock.js`, the night buses in `public/traffic-ext/bus-service.js`, `public/props-ext/bathhouses.js` and the wallet.
-
 ### 만 원으로 땅끝까지 / To the southern tip on 10,000 won
 
 서울에서 만 원만 들고 해남 땅끝까지 갑니다. 날거나 순간이동하면 끝입니다. 모자란 차비는 가는 길의 시장과 농가에서 일해서 벌고, 어디서 자고 무엇을 탈지 직접 정합니다. 사람마다 다른 길이 나오므로 끝나면 지나온 길과 만난 사람을 한 장으로 남깁니다.
