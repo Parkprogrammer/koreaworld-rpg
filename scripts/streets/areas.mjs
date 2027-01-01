@@ -275,6 +275,9 @@ export const AREAS = {
   busandongbaek: { box: [191350,192220,264250,268000], ko: '동백역과 우동', gu: '부산광역시', regional: true },
   busanjungdong: { box: [192780,193400,264250,266750], ko: '해운대 중동역 일대', gu: '부산광역시', regional: true },
   busanhaebeach: { box: [192780,193400,266750,268000], ko: '해운대해변로와 전통시장', gu: '부산광역시', regional: true },
+  nakseongstn: { box: [-1480, -740, 9640, 9960], ko: '낙성대역', gu: '관악구' },
+  nakseongsouth: { box: [-1860, -1180, 9960, 10560], ko: '낙성대역 남쪽, 낙성대로', gu: '관악구' },
+  inheon: { box: [-1180, -740, 9960, 10800], ko: '인헌시장, 인헌동', gu: '관악구' },
 };
 const root = new URL('../../data/streets/', import.meta.url), has = (k, f) => fs.existsSync(new URL(`${k}/${f}`, root));
 export const BUILT = Object.keys(AREAS).filter(k => has(k, 'walls.json') || has(k, 'fronts.json'));
