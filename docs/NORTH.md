@@ -744,6 +744,12 @@ Only an approach to the cycleways or this square in the north loads the bicycle 
 
 Search for `bicycle rental` or `bicycle parking` to visit the three sites around Kwangbok Street and Kwangbok Bridge. The models show the exterior and the parked bicycles. Rentals are unavailable.
 
+### 장덕도 물가 / Jangdok shore
+
+원산에서 `장덕도등대`를 검색한다. 등대로 가는 산책로 끝부분에서 남쪽으로 난 계단을 내려가면 밧줄 두 가닥으로 매어 둔 목선이 있다. 모래 쪽으로 늘어진 노란 그물을 따라가면 남색 운동복 차림의 사람이 그물코를 기운다. 주황색 작업복을 입은 사람은 바위 사이에서 작은 갈퀴로 바닥을 긁는다. 두 사람은 날이 포근하고 비나 눈이 오지 않는 낮에 볼 수 있다. [원산 해안 사진과 지도](NORTH_PHOTOS.md#jangdok-shoal)를 참고했다.
+
+Search for `Jangdok Lighthouse` in Wonsan. Take the steps on the south side near the end of the sea walk to the boat on the sand. Follow the yellow net over the rail to the net mender in blue. Out in the shallows, a worker in orange rakes between the rocks. Look for the pair in mild, dry daylight. See the [Wonsan photographs and maps](NORTH_PHOTOS.md#jangdok-shoal).
+
 ### 원산 해상산책로 / Wonsan sea walk
 
 `원산 해상산책로`를 검색하고 첫 다리를 건너면 오른쪽에 흰 모자를 쓴 사람이 앉아 있다. 방파제를 따라 장덕도등대 쪽으로 200m 더 가면 서서 낚시하는 사람을 만난다. 오전 6시 30분부터 오후 6시 30분 전까지 비, 눈, 폭풍이 없을 때 볼 수 있다. 찌가 잠시 가라앉으면 손잡이가 들리고 낚싯대 끝이 휘었다가 돌아온다. 동작 줄이기를 켜면 정지해 있다.

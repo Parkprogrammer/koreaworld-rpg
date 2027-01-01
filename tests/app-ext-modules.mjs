@@ -709,6 +709,32 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-moorings.js']);
   } else if (f === 'public/app-ext/north-rigid-skin.js') {
     assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-foreshore-pools.js') {
+    assert.deepEqual(imps, ['./north-foreshore-landing.js', './north-foreshore-pair.js', './north-foreshore-tread.js', './north-display-kit.js', './north-foreshore-beach.js', './north-foreshore-stones.js']);
+  } else if (f === 'public/app-ext/north-foreshore-beach.js') {
+    assert.deepEqual(imps, ['./north-foreshore-landing.js', './north-display-kit.js', './north-foreshore-dory.js', './north-foreshore-floats.js', './north-foreshore-stones.js', './north-foreshore-twine.js', './north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-foreshore-twine.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-foreshore-dory.js') {
+    assert.deepEqual(imps, ['./north-pegae-tube.js', './north-foreshore-twine.js']);
+  } else if (f === 'public/app-ext/north-foreshore-floats.js') {
+    assert.deepEqual(imps, ['./north-pegae-tube.js', './north-foreshore-twine.js']);
+  } else if (f === 'public/app-ext/north-foreshore-stones.js') {
+    assert.deepEqual(imps, ['./north-foreshore-tide.js', './north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-foreshore-tread.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-foreshore-clothes.js') {
+    assert.deepEqual(imps, ['./north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-foreshore-pair.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-foreshore-pose.js', './north-foreshore-tools.js', './north-foreshore-stones.js']);
+  } else if (f === 'public/app-ext/north-foreshore-pose.js') {
+    assert.deepEqual(imps, ['./north-foreshore-clothes.js', './north-foreshore-tools.js', './north-pegae-tube.js', './north-foreshore-stones.js', './north-foreshore-floats.js']);
+  } else if (f === 'public/app-ext/north-foreshore-tools.js') {
+    assert.deepEqual(imps, ['./north-pegae-tube.js', './north-foreshore-clothes.js']);
+  } else if (f === 'public/app-ext/north-foreshore-tide.js') {
+    assert.deepEqual(imps, ['./north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-foreshore-landing.js') {
+    assert.deepEqual(imps, ['./north-pegae-tube.js', './north-display-kit.js']);
   } else if (f === 'public/app-ext/north-posang.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-moorings.js', './north-oxen.js', './north-arm-poses.js', './north-pedestrian.js']);
   } else if (f === 'public/app-ext/north-hoeryong-row.js') {

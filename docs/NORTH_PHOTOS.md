@@ -516,6 +516,15 @@ A [view of Hamhung Station](https://namu.wiki/w/함흥역) shows a white coach b
 
 The [December 2019 Koryo Tours account and photos](https://koryogroup.com/travel-guide/seafood-in-wonsan-north-korea-travel-guide) show two rows of bowls with pale and dark shellfish sorted into separate containers, fish laid side by side and low stools. An [AP photograph from Wonsan on 28 July 2014](https://www.foxnews.com/world/wonsan-long-a-popular-destination-of-north-korean-vacationers-becomes-focus-of-tourism-push) shows a bare white frame over diners at dusk. The table follows a widening on the south side of the [mapped quay](https://www.openstreetmap.org/way/301136627). Its precise spot, dimensions, red canvas, quantities and hours are illustrative. The two people and goods use original geometry.
 
+<a id="jangdok-shoal"></a>
+
+### 원산 장덕도 물가 / Jangdok shore, Wonsan
+
+- OpenStreetMap 기여자가 표시한 [해변](https://www.openstreetmap.org/way/300974601), [부두](https://www.openstreetmap.org/way/301136625), [등대](https://www.openstreetmap.org/way/799294166)와 [고려투어의 산책로 사진](https://koryogroup.com/travel-guide/jangdok-island-lighthouse-wonsan-pier-north-korea-travel-guide)에서 섬과 보행로의 관계를 살폈다. 코페르니쿠스 Sentinel-2 영상 두 장은 해안선의 큰 윤곽을 보는 데 썼다.
+- [Roamscapes의 원산 여행 사진](https://roamscapes.com/wonsan-north-korea/)에서 목선 옆의 노란 그물과 운동복 차림의 사람, 대야와 물고기, 게와 불가사리를 참고했다. [Joseph Ferris의 원산 사진](https://josephferrispics.wordpress.com/2012/05/17/local-fisherman-in-wonson-north-korea/)에서 바위와 바구니, 물속을 살피는 자세와 주황색 작업복을 보았다. 도구 모양과 작업 동작, 배를 댄 자리는 추정했다. 산책로에서 물가로 내려가는 계단은 보행을 위해 추가했다.
+
+The OpenStreetMap beach, pier and lighthouse and the Koryo Tours photographs locate the walk. Copernicus Sentinel-2 scenes `S2A_52SCJ_20250622_0_L2A` and `S2B_52SCJ_20261008_0_L2A` show the broader coastline. The wooden boats, net, tracksuit, fish basin and tide life draw on Roamscapes. Joseph Ferris photographed people working among the rocks with baskets. The tools, movements and placement on this particular stretch of sand are interpretations. The access steps are an addition for walking in the game.
+
 <a id="wonsan-fishing"></a>
 ### 원산 방파제와 낚시 / Wonsan causeway and angling
 
