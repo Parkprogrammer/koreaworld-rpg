@@ -20,10 +20,10 @@ const rows = readdirSync(DIR).filter(f => /^seoulsites_/.test(f)).flatMap(f => {
   const [gx, gz] = f.match(/-?\d+/g).map(Number);
   return [...tileRows(new Uint8Array(readFileSync(new URL(f, DIR))))].map(r => decode(r, gx * TILE + r[0] / 10, gz * TILE + r[1] / 10));
 });
-assert.deepEqual(Object.keys(ZONES), sites.map(s => s.key));
+assert.deepEqual(Object.keys(ZONES), sites.filter(s => !s.with).map(s => s.key));
 for (const s of sites) {
   assert(s.ring.length > 8 && s.share >= 0 && s.share <= 1 && s.state, s.key);
-  const own = rows.filter(r => inRing(r.x, r.z, s.ring));
+  const own = rows.filter(r => inRing(r.x, r.z, s.ring)), zone = s.with || s.key;
   const kinds = new Set(own.map(r => r.kind));
   assert(kinds.has('hoarding') && kinds.has('gate'), s.key + ' is fenced and has a gate');
   // the outline is the hoarding: it goes all round but for the gate, in the colour that was seen
@@ -34,7 +34,7 @@ for (const s of sites) {
   }
   // a zone known from pictures of the street: its hoarding is closed but for the gates, as high as seen, and the gates face the street
   if (s.fence) {
-    const [cx, cz, cr] = ZONES[s.key]; // a straight piece across a bend of the outline may lie just outside it
+    const [cx, cz, cr] = ZONES[zone]; // a straight piece across a bend of the outline may lie just outside it
     const walls = rows.filter(r => r.kind === 'hoarding' && Math.hypot(r.x - cx, r.z - cz) < cr + 40), gates = own.filter(r => r.kind === 'gate');
     const long = walls.reduce((sum, r) => sum + r.points.slice(1).reduce((l, p, i) => l + Math.hypot(p[0] - r.points[i][0], p[1] - r.points[i][1]), 0), 0);
     const round = s.ring.reduce((l, p, i) => l + Math.hypot(p[0] - s.ring.at(i - 1)[0], p[1] - s.ring.at(i - 1)[1]), 0);
@@ -54,8 +54,8 @@ for (const s of sites) {
   }
   // the modules of the zone start before the first thing of it can be seen
   for (const [id, pick] of [['seoul-site-', seoul.yard], ['seoul-site-far-', seoul.skyline]]) {
-    const [reach, load, { x, z }] = SEOUL_SITES[id + s.key], m = pick(s.key);
-    assert.equal(m.id, id + s.key);
+    const [reach, load, { x, z }] = SEOUL_SITES[id + zone], m = pick(zone);
+    assert.equal(m.id, id + zone);
     assert(!scenery[m.id] && typeof load === 'function');
     const tall = new Set(['rig', 'tower', 'frame', 'hall', 'crane']);
     for (const r of own) if (tall.has(r.kind) === id.includes('far')) assert(Math.hypot(r.x - x, r.z - z) + r.r + m.R < reach, `${m.id} ${r.k} starts in time`);

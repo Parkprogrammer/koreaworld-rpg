@@ -74,7 +74,8 @@ for (const [kind, raw] of read('data/overture-yards.json').rows) {
 
 // A finished estate has paving and lawns again, so its ground stays. Behind a hoarding known from pictures the earth reaches to its foot
 const cleared = new Uint8Array(nx * nz);
-for (const { ring, share, fence, soil = 12 } of readSeoulSites()) {
+for (const { ring: whole, down, share, fence, soil = 12 } of readSeoulSites()) {
+  const ring = down || whole; // where houses still stand the ground stays too
   if (share > .9) continue;
   const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]), [i0, i1] = near(Math.min(...xs), Math.max(...xs), x0, nx), [j0, j1] = near(Math.min(...zs), Math.max(...zs), z0, nz);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * nx + i; const x = x0 + i * cell, z = z0 + j * cell; if ((soil === 4 ? toRing(x, z, ring) > 2.5 : !road[q] || fence && toRing(x, z, ring) > 7) && inside(x, z, [ring])) { want[q] = soil; cleared[q] = 1; } }
