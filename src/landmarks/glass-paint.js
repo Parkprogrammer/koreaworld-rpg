@@ -15,6 +15,23 @@ export function clearGlassCaps({ pos, uv }) {
   }
 }
 
+// Only finish the vertices just added. A shorter silhouette can follow a
+// much taller one in the same arrays. Positive tags count down from the
+// eaves, negative tags up from the base to align separate wall panels.
+export function markSkylineGlass({ uv, nor, count }, start, finish, base, height) {
+  for (let j = start; j < count * 2; j += 6) {
+    if (Math.abs(nor[j * 1.5 + 1]) > .5) continue; // no caps
+    // A box can have a different finish on each two-triangle face.
+    const tag = Array.isArray(finish) ? finish[Math.floor((j - start) / 12)] : finish;
+    if (!tag) continue;
+    const offset = Math.abs(tag) * 64 + 32 + (tag === 7 ? 0 : uv[j + 2] * .5);
+    for (let k = j; k < j + 6; k += 2) {
+      uv[k] -= offset;
+      uv[k + 1] = tag < 0 ? uv[k + 1] + base : height - uv[k + 1];
+    }
+  }
+}
+
 export function paintGlass() {
   const S = 256, B = 64;
   const canvas = () => {

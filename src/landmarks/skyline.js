@@ -5,6 +5,7 @@ import { giveUp, spent } from '../spent.js';
 
 // The shader and the roof lights address a building by its permanent catalog
 // index. Only the vertex ranges move when the player changes neighbourhoods.
+const columns = ['position', 'normal', 'uv', 'color'];
 const pad = 5000, cruise = 36000, lead = 2000;
 const within = (p, x, z, r) => p && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r;
 export function retireSkyline(g) {
@@ -14,7 +15,7 @@ export function retireSkyline(g) {
   g.dispose();
 }
 
-export function* skylineBatch(fars, material, focus, build) {
+export function* skylineBatch(fars, material, focus, builder) {
   let current, next;
   function* pack(page) {
     // Start small, also after a jump. On the move allow a quarter more
@@ -45,26 +46,26 @@ export function* skylineBatch(fars, material, focus, build) {
     }
 
     let vertices = 0;
-    const parts = [];
+    const parts = [], build = focus && rows.length && builder();
     const geometry = new THREE.BufferGeometry();
     try {
       for (const row of rows) {
         yield;
-        const g = focus ? build(fars[row.i].id) : row.far.geometry;
+        const part = focus ? build(fars[row.i].id) : columns.map(k => row.far.geometry.attributes[k].array);
         // An older catalog can list a landmark without its silhouette.
-        if (!g) continue;
+        if (!part) continue;
         rows[parts.length] = row;
-        parts.push(g);
+        parts.push(part);
         row.start = vertices;
-        row.count = g.attributes.position.count;
+        row.count = part[0].length / 3;
         vertices += row.count;
       }
       rows.length = parts.length;
-      if (vertices) for (const key of ['position', 'normal', 'uv', 'color']) {
+      if (vertices) for (const [i, key] of columns.entries()) {
         yield;
-        const size = parts[0].attributes[key].itemSize, array = new Float32Array(vertices * size);
+        const size = key === 'uv' ? 2 : 3, array = new Float32Array(vertices * size);
         for (let j = 0; j < parts.length; j++) {
-          const src = parts[j].attributes[key].array;
+          const src = parts[j][i];
           array.set(src, rows[j].start * size);
           if (focus) spent(src);
         }
@@ -76,7 +77,7 @@ export function* skylineBatch(fars, material, focus, build) {
       // A second destination can interrupt the build at any yield, even
       // halfway through copying attributes. No card owns these arrays yet.
       if (!page.geometry && focus) {
-        for (const g of parts) retireSkyline(g);
+        for (const part of parts) for (const a of part) spent(a);
         retireSkyline(geometry);
       }
     }

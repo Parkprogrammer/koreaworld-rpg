@@ -6,7 +6,7 @@ import {addBridgePlatforms, authoredFootprints, localPolyFootprint, schedulePala
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
 import { wetFrontage, streetIrradiance, eveningWall, prepareLandmarkMaterial, measurePanes, roofLights, skylineMaterial, landmarkMaterials } from '../surface-highlights.js';
-import { WATER_UV, paintGlass, clearGlassCaps } from './glass-paint.js';
+import { WATER_UV, paintGlass, clearGlassCaps, markSkylineGlass } from './glass-paint.js';
 import { warmObj, registerCutaway } from '../zero-hitch.js';
 import { approachHeight, hasFixedGround } from './ground-reference.js';
 import { glowName, prepareGlow, skylineGain } from './glow.js';
@@ -77,6 +77,14 @@ class BucketGeo {
     this.nor = [];
     this.uv = [];
     this.col = [];
+    this.count = 0;
+  }
+  vertex(x, y, z, nx, ny, nz, r, g, b, u, v) {
+    const n = this.count++, i = n * 3, j = n * 2;
+    this.pos[i] = x; this.pos[i + 1] = y; this.pos[i + 2] = z;
+    this.nor[i] = nx; this.nor[i + 1] = ny; this.nor[i + 2] = nz;
+    this.col[i] = r; this.col[i + 1] = g; this.col[i + 2] = b;
+    this.uv[j] = u; this.uv[j + 1] = v;
   }
   pushTri(ax, ay, az, bx, by, bz, cx, cy, cz, r, g, b, u0 = 0, v0 = 0, u1 = 0, v1 = 0, u2 = 0, v2 = 0) {
     const ux = bx - ax, uy = by - ay, uz = bz - az;
@@ -85,10 +93,9 @@ class BucketGeo {
     const len = Math.hypot(nx, ny, nz);
     if (len < 1e-8) return;
     nx /= len; ny /= len; nz /= len;
-    this.pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
-    this.nor.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
-    this.uv.push(u0, v0, u1, v1, u2, v2);
-    this.col.push(r, g, b, r, g, b, r, g, b);
+    this.vertex(ax, ay, az, nx, ny, nz, r, g, b, u0, v0);
+    this.vertex(bx, by, bz, nx, ny, nz, r, g, b, u1, v1);
+    this.vertex(cx, cy, cz, nx, ny, nz, r, g, b, u2, v2);
   }
   pushQuad(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, r, g, b, uMax = 0, vMax = 0) {
     this.pushTri(ax, ay, az, bx, by, bz, cx, cy, cz, r, g, b, 0, 0, uMax, 0, uMax, vMax);
@@ -101,20 +108,18 @@ class BucketGeo {
     if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) < 1e-8) return;
     const UV = [0, 0, uMax, 0, uMax, vMax, 0, vMax];
     for (const t of [0, 1, 2, 0, 2, 3]) {
-      this.pos.push(P[t][0], P[t][1], P[t][2]);
-      this.nor.push(N[t][0], N[t][1], N[t][2]);
-      this.uv.push(UV[t * 2], UV[t * 2 + 1]);
-      this.col.push(C[t][0], C[t][1], C[t][2]);
+      const p = P[t], n = N[t], c = C[t];
+      this.vertex(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], UV[t * 2], UV[t * 2 + 1]);
     }
   }
-  toGeometry(bounds = true) {
+  toGeometry() {
     if (!this.pos.length) return null;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    if (bounds) geo.computeBoundingSphere();
+    geo.computeBoundingSphere();
     return geo;
   }
 }
@@ -128,7 +133,9 @@ function localPoint(cx, cz, ry) {
 }
 
 function quad(g, a, b, c, d, color, u, v, shade = 1) {
-  g.pushQuad(...a, ...b, ...c, ...d, color[0] * shade, color[1] * shade, color[2] * shade, u, v);
+  // Spreading four points here creates an argument list per face.
+  g.pushQuad(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2],
+    color[0] * shade, color[1] * shade, color[2] * shade, u, v);
 }
 
 // Ordinary and leaning boxes share winding, shade and UV scales.
@@ -210,7 +217,9 @@ export class LandmarkAssembler {
       const u = rx / UV_METRIC, v = rz / UV_METRIC;
       for (let i = 0; i < segs; i++) {
         const j = (i + 1) % segs, a = up ? j : i, b = up ? i : j;
-        g.pushTri(cx, y, cz, ...ring[a], ...ring[b], ...color, 0, 0, cos[a] * u, sin[a] * v, cos[b] * u, sin[b] * v);
+        const p = ring[a], q = ring[b];
+        g.pushTri(cx, y, cz, p[0], p[1], p[2], q[0], q[1], q[2], color[0], color[1], color[2],
+          0, 0, cos[a] * u, sin[a] * v, cos[b] * u, sin[b] * v);
       }
     };
     if (capTop) cap(top, y1, rx1, rz1, true);
@@ -692,8 +701,9 @@ function yongsanSupports(A, ry) {
     (u, v) => height(u, v) + 2);
 }
 
-function buildFarSilhouette(id, bounds = false) {
-  const A = new LandmarkAssembler();
+function buildFarSilhouette(id, scratch) {
+  const A = scratch || new LandmarkAssembler(), g = A.b.glass;
+  g.count = 0;
   const shapes = LM.farShapes[id];
   // gen_a62_jongno_tower.py uses three cores and a hollow upper floor.
   // Work in the same local axes as the near mesh, with the catalog palette.
@@ -718,10 +728,7 @@ function buildFarSilhouette(id, bounds = false) {
     box('glass', 0, .45, 0, 14.66, 91.64, 18.66, glass);
     A.box('glass', 0, 91.96, 0, 20.59, 14.72, 18.9, ry, glass, 0, 0, true);
   } else if (shapes) {
-    // A positive wall tag measures V down from the eaves, a negative tag up from
-    // the foot of a multi-part building so the courses meet at the seams.
-    // Reserve negative U bands 64 units apart in the existing UV buffer.
-    const walls = LM.skyline?.walls[id], { uv, nor } = A.b.glass;
+    const walls = LM.skyline?.walls[id];
     const wang = id === 'wangsimni-station';
     // One continuous deck in sky_wangsimni.py, slightly narrower than
     // the annex above it. Keep the slots at the west facade open.
@@ -731,24 +738,12 @@ function buildFarSilhouette(id, bounds = false) {
     }
     let i = 0;
     for (const [op, ...args] of shapes) {
-      const start = uv.length, finish = walls?.[i++];
+      const start = g.count * 2, finish = walls?.[i++];
       // Only the slabs above the tracks need a downward face.
       if (op === 'b' && (wang && args[1] === 8.6 ||
           id === 'seoul-station' && (args[1] === 9 || args[1] === 9.1))) args[10] = true;
       A[FAR_OP[op]]('glass', ...args);
-      if (!finish) continue;
-      for (let j = start; j < uv.length; j += 6) {
-        if (Math.abs(nor[j * 1.5 + 1]) > .5) continue; // no caps
-        // A box can have a different finish on each two-triangle face.
-        const tag = Array.isArray(finish) ? finish[Math.floor((j - start) / 12)] : finish;
-        if (!tag) continue;
-        const offset = Math.abs(tag) * 64 + 32 + (tag === 7 ? 0 : uv[j + 2] * .5);
-        for (let k = j; k < j + 6; k += 2) {
-          uv[k] -= offset;
-          uv[k + 1] = tag < 0 ? uv[k + 1] + args[1] / UV_METRIC
-            : args[op === 'b' ? 4 : 7] / UV_METRIC - uv[k + 1];
-        }
-      }
+      if (finish) markSkylineGlass(g, start, finish, args[1] / UV_METRIC, args[op === 'b' ? 4 : 7] / UV_METRIC);
     }
     if (id === 'yongsan-station' && shapes.length === 25) yongsanSupports(A, shapes[0][7]);
   } else if (id === 'hyperion') {
@@ -770,7 +765,14 @@ function buildFarSilhouette(id, bounds = false) {
   } else {
     return null;
   }
-  return A.b.glass.toGeometry(bounds);
+  if (!scratch) return g.toGeometry();
+  // Only the current building owns a span. The next one overwrites the
+  // same double-precision working arrays after the UV adjustments above.
+  if (g.count) return [g.pos, g.nor, g.uv, g.col].map((values, i) => {
+    const out = new Float32Array(g.count * (i === 2 ? 2 : 3));
+    for (let j = 0; j < out.length; j++) out[j] = values[j];
+    return out;
+  });
 }
 
 // ── 동적 충돌 폴리곤 생성 (광화문 3홍예문 보행 통과 포함) ────────────────
@@ -1209,7 +1211,7 @@ export function* landmarkSteps({
     if (meta.far && focus) farMesh = { position: new THREE.Vector3() };
     else if (meta.far) {
       yield;
-      const g = buildFarSilhouette(meta.id, true);
+      const g = buildFarSilhouette(meta.id);
       if (g) farMesh = new THREE.Mesh(g, farMat);
     }
     if (farMesh) {
@@ -1292,7 +1294,10 @@ export function* landmarkSteps({
   const fars = entries.filter(e => e.farMesh), sources = [];
   let farBatch, trimMesh;
   if (fars.length) {
-    farBatch = yield* skylineBatch(fars, farMat, focus, buildFarSilhouette);
+    farBatch = yield* skylineBatch(fars, farMat, focus, () => {
+      const scratch = new LandmarkAssembler();
+      return id => buildFarSilhouette(id, scratch);
+    });
     root.add(farBatch.mesh);
     if (LM.skyline?.trim) {
       trimMesh = roofLights(LM.skyline.trim, fars, sources, farBatch.mesh._matricesTexture, farMat.emissive);

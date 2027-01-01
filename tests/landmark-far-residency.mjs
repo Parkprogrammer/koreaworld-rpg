@@ -1,7 +1,7 @@
 // A small resident batch must draw the same triangles, including on the
 // frame that crosses the visibility limit or interrupts an earlier trip.
 import assert from 'node:assert/strict';
-import { Scene } from 'three';
+import { BufferGeometry, Scene } from 'three';
 import { sampled } from './helpers/coverage.mjs';
 import { localLandmarkFiles } from './helpers/landmark-meshes.mjs';
 import '../scripts/lib/world-static.mjs';
@@ -22,18 +22,22 @@ try {
   const north = { x: -110120, z: -160120 }, seoul = { x: 0, z: 0 };
   // Interrupt a page while it still owns both the building and part of
   // the combined geometry. The catalog continues to own its original.
-  const original = songdo.farMesh.geometry, part = original.clone();
-  const staging = skylineBatch([{ ...songdo, farMesh: {} }], null, songdo, () => part);
-  let discarded = 0;
-  part.addEventListener('dispose', () => discarded++);
-  staging.next(); // before the building
-  staging.next(); // before the first attribute
-  staging.next(); // position copied, other attributes still to come
-  assert.ok(part.attributes.normal.array.byteLength);
-  staging.return();
-  assert.equal(discarded, 1);
-  if (ArrayBuffer.prototype.transfer)
-    for (const a of Object.values(part.attributes)) assert.equal(a.array.byteLength, 0);
+  const original = songdo.farMesh.geometry, part = Object.values(original.attributes).map(a => a.array.slice());
+  const staging = skylineBatch([{ ...songdo, farMesh: {} }], null, songdo, () => () => part);
+  const dispose = BufferGeometry.prototype.dispose, discarded = [];
+  try {
+    BufferGeometry.prototype.dispose = function () { discarded.push(this); dispose.call(this); };
+    staging.next(); // before the building
+    staging.next(); // before the first attribute
+    staging.next(); // position copied, other attributes still to come
+    assert.ok(part[1].byteLength);
+    staging.return();
+  } finally { BufferGeometry.prototype.dispose = dispose; }
+  assert.equal(discarded.length, 1, 'only the combined geometry needs disposal');
+  if (ArrayBuffer.prototype.transfer) {
+    for (const a of part) assert.equal(a.byteLength, 0);
+    assert.equal(discarded[0].attributes.position.array.byteLength, 0);
+  }
   assert.ok(original.attributes.position.array.byteLength);
   live = make(songdo);
   const batch = live.root.getObjectByName('lm-far-batch');

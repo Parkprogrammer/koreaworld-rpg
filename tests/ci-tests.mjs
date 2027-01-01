@@ -418,11 +418,16 @@ for (const file of ['scripts/build-bank-heights.mjs', 'scripts/lib/bank-heights-
   assert.ok(selected.includes('bank-heights.mjs'), file);
 }
 assert(!names(['public/chunks/height_notes.txt']).includes('bank-heights.mjs'));
-const skyline = names(['src/landmarks/skyline.js']);
-for (const test of ['landmark-far-residency', 'landmark-far-sleep', 'landmark-skyline'])
-  assert.ok(skyline.includes(test + '.mjs'), test);
+for (const module of ['index', 'skyline', 'glass-paint']) {
+  const checks = names(['src/landmarks/' + module + '.js']);
+  for (const test of ['landmark-far-residency', 'landmark-skyline'])
+    assert.ok(checks.includes(test + '.mjs'), module + ' ' + test);
+  if (module !== 'glass-paint') assert.ok(checks.includes('landmark-far-sleep.mjs'));
+  if (module === 'index') assert.ok(checks.includes('dmc-mbc.mjs'));
+}
 const highlights = names(['src/surface-highlights.js']);
 assert.ok(highlights.includes('landmark-skyline.mjs') && highlights.includes('evening-walls.mjs'));
+assert.ok(highlights.includes('dmc-mbc.mjs'));
 for (const file of ['src/region-travel.js', 'src/streamer.js', 'public/app-ext/crossing.js', 'public/data/frontier.bin'])
   assert.ok(names([file]).includes('region-no-answer.mjs'), file);
 assert.ok(names(['src/startup.js']).includes('first-street.mjs'));
