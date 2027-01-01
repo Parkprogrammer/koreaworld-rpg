@@ -25,10 +25,11 @@ node scripts/game-skills.mjs public/sights/picnic.js
 node scripts/game-skills.mjs public/places/bongeunsa-yard.js
 node scripts/game-skills.mjs public/interact/loose.js
 node scripts/game-skills.mjs --find "모바일 비행 중 두 손가락"
-node scripts/game-skills.mjs public/caves/walk.js
+node scripts/game-skills.mjs --examples public/caves/walk.js
 node scripts/game-skills.mjs scripts/bench-street-decks.mjs
 node scripts/game-skills.mjs public/data/peninsula.json
 node scripts/game-skills.mjs --changed
+node scripts/game-skills.mjs --examples --changed
 node scripts/game-skills.mjs --check
 ```
 
@@ -41,6 +42,8 @@ node scripts/game-skills.mjs --check
 예를 들어 상자를 옮긴 뒤 예전 위치에 설 수 있으면 상호작용과 충돌 두 절차를 쓴다. 같은 상자를 들기 전, 든 동안, 내려놓은 뒤의 원래 자리와 새 자리를 확인한다. 보이지 않는 상자가 여전히 발을 받치면 배치 갱신을 먼저 조사한다.
 
 `public/sights/picnic.js`처럼 방문자 확인 모듈 `public/lib/visitor.js`를 불러오는 파일은 폴더가 달라도 방문자와 결제 절차를 추천한다. 지정한 파일에서 가져오기 구문을 읽고, `public/places/`에서는 호출도 찾는다. 봉은사 마당은 `K.reward`와 `K.pay` 때문에 플레이와 결제를, `K.solid` 때문에 충돌도 함께 확인한다. 부분 체크아웃에 파일이 없으면 문서의 예제와 경로 규칙으로 찾는다.
+
+`--examples`를 경로나 `--changed` 앞에 붙이면 추천 목록 아래에 파일이 직접 언급된 줄을 보여 준다. 한 줄에 코드 경로와 확인 명령을 함께 적으면 다음 작업자가 둘을 바로 찾을 수 있다. 폴더나 공용 모듈로만 연결된 경우에는 문서에서 전제 조건을 먼저 확인한다. 예제는 출력만 한다.
 
 ### 절차를 고칠 때
 
@@ -61,6 +64,8 @@ Before editing, try a symptom or place name such as `node scripts/game-skills.mj
 For example, if an old parcel position still supports a walker, use both playtesting and collision. Probe the source and destination before pickup, during carry and after dropping the same parcel. If hidden geometry still supports the feet, check placement invalidation first.
 
 A file such as `public/sights/picnic.js` that imports `public/lib/visitor.js` leads to Visits and payments even outside the main activity folders. The guide reads imports from the supplied files and looks for calls in `public/places/`. At Bongeunsa, `K.reward` and `K.pay` lead to play and payment checks. `K.solid` adds collision. For files absent from a sparse checkout it uses the path rules and documented examples.
+
+Put `--examples` before paths or `--changed` to see the lines that name those files below the suggested guides. Put a source path and its check on the same line so the next contributor can find both. For a match based only on a directory or import, read the guide for prerequisites. Examples are only printed.
 
 ### Improving a skill
 

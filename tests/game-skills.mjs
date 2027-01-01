@@ -2,7 +2,21 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { check, languageIssues, exampleFiles, findExamples, suggest, needsGuideCheck } from '../scripts/game-skills.mjs';
+import { check, languageIssues, exampleFiles, pathExamples, findExamples, suggest, needsGuideCheck } from '../scripts/game-skills.mjs';
+
+// A pointer to a focused check must name the exact path, even in a group of tests.
+for (const [path, test] of [
+  ['public\\mobile\\mobile.js', 'mobile-gestures.mjs'],
+  ['./public/caves/walk.js', 'caves-build.mjs'],
+  [fileURLToPath(new URL('./visit-namsangol.mjs', import.meta.url)), 'visit-namsangol.mjs'],
+]) {
+  const matches = pathExamples([path, path]);
+  assert.ok(matches.some(hit => hit.text.includes(test)), path);
+  assert.deepEqual(matches, pathExamples([path]));
+  for (const hit of matches)
+    assert.equal(hit.text, readFileSync(new URL('../' + hit.file, import.meta.url), 'utf8').split(/\r?\n/)[hit.line - 1].trim());
+}
+assert.deepEqual(pathExamples(['public/mobile/mobile.js.old', 'tests/*', '../tests/caves-build.mjs']), []);
 
 // Find the checks from the symptom before there is a branch diff.
 const rails = findExamples('난간'.normalize('NFD'));
