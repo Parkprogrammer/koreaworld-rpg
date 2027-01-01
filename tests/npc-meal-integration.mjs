@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { create } from '../public/npc/npc-sim.js';
+import { createNeighbors } from '../public/npc/neighbors.js';
 import { interest, describe } from '../public/npc/neighbor-voice.js';
 import { addDays, realKey, setGameDay } from '../public/lib/game-day.js';
 
@@ -234,6 +235,14 @@ try {
   assert.match(await ask(both[1],fight),/서로 사과/,'the apology survives a reload');
   assert.equal(await ask(both[0],'우리 화해했어요?'),undefined,'the player was not in the argument');
   const resolved = new Map(records);
+  const memory = createNeighbors(), day = bond().day;
+  for (const edits of [{visits:2},{madeUp:day+1},{madeUp:String(day)}, {madeUp:undefined}]) {
+    const data = saved();
+    Object.assign(data.bonds.find(([k])=>k.includes('102'))[1],edits);
+    memory.load(data);
+    assert.equal(memory.friendship('census:101','census:102',day),undefined);
+    assert.equal(memory.save().bonds.length,data.bonds.length,'preserve an old bond without claiming an apology');
+  }
   for (const day of [6,10,11]) {
     load(day); both=pair(101,true); sim.tick(both,.6);
     const reply = await ask(both[0],'친구한테 사과했어요?');

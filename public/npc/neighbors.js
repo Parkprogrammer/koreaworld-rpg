@@ -120,7 +120,9 @@ export function createNeighbors() {
           !['walk', 'meal', 'news', 'quarrel', 'chat'].includes(r.topic)) continue;
       const { day, visits, conflict, affinity, fondness, envy, topic } = r;
       const bond = { day, visits, conflict, affinity, fondness, envy, topic };
-      if (!conflict && visits > 1 && Number.isSafeInteger(r.madeUp) && r.madeUp <= day && day - r.madeUp <= 3)
+      // A quarrel needs two outings after meeting. Making up is at least
+      // the fifth encounter. Ignore an impossible date on an old record.
+      if (!conflict && visits >= 5 && Number.isSafeInteger(r.madeUp) && r.madeUp <= day && day - r.madeUp <= 3)
         bond.madeUp = r.madeUp;
       bonds.set(key, bond);
     }

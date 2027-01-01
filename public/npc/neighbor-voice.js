@@ -4,9 +4,9 @@ const fields = { 사무: 'office work', 판매: 'sales', 서비스: 'service wor
 const factors = { pay: ['월급', 'the pay'], commute: ['출퇴근 시간', 'the commute'], fit: ['적성', 'the fit'] };
 
 // Keep questions about the player separate from another resident's story.
-const pairKo = /(?:(?:우리|저희)(?:는|도|가|끼리)?|우린|저흰|너랑 나|나랑 너|(?:^|\s)(?:나|저)(?:랑|와|하고))\s*(?:둘[이은]?\s*)?(?:(?:아직도?|이제|혹시|어제|왜|또|다시|좀|친한|좋은)\s*){0,3}(?:친구|사이|싸[웠우운]|다퉜|다투|서먹|갈등|화해)/;
+const pairKo = /(?:(?:우리|저희)(?:는|도|가|끼리)?|우린|저흰|너랑 나|나랑 너|(?:^|\s)(?:나|저)(?:랑|와|하고))\s*(?:둘[이은]?\s*)?(?:(?:아직도?|이제|혹시|어제|왜|또|다시|좀|친한|좋은|서로)\s*){0,3}(?:친구|사이|싸[웠우운]|다퉜|다투|서먹|갈등|화해|사과)/;
 const pairEn = /\b(?:(?:are we|(?:can|could|will|should) we be|let's be) (?:still )?(?:good |close |best )?friends|(?:are you|(?:can|will|would) you be) (?:still )?my friend|am i (?:still )?your friend)\b/i;
-const personal = /(?:남자|여자)\s*친구|친구\s*(?:하자|할래|해\s*줄래)|(?:나|저)(?:한테|에게)\s*사과|\b(?:apologi[sz]\w* to me|I apologi[sz]\w*|I (?:owe|give) you an apology)\b/i;
+const personal = /(?:남자|여자)\s*친구|친구\s*(?:하자|할래|해\s*줄래)|(?:나|저)(?:한테|에게)\s*사과|\b(?:apologi[sz]\w* to me|I apologi[sz]\w*|my apolog(?:y|ies)|I (?:owe|give) you an apology)\b/i;
 
 export function interest(text) {
   if (pairKo.test(text) || pairEn.test(text) || personal.test(text)) return;

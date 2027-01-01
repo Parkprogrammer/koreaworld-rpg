@@ -59,7 +59,8 @@ for (const q of ['우리 싸웠어요?', '저랑 다퉜나요?', '우리 둘은 
   '우리 다시 화해할까요?', 'Am I your friend?', 'Did I argue with you?', 'Have we made up with each other?',
   '우리 친한 사이야?', '우리 좀 화해하자', '우리 둘이 좋은 친구지?', '친구 할래?', '나한테 사과해', '우리 다시 친구하자',
   '남자친구 있어요?', '여자 친구 있어요?', '사과 얼마예요?', 'Are we still good friends?', 'Can we be friends?',
-  'Will you be my friend?', 'Did you apologize to me?', 'I apologize to you', 'I made up a story']) assert.equal(interest(q),undefined,q);
+  'Will you be my friend?', 'Did you apologize to me?', 'I apologize to you', 'I made up a story',
+  '우리 서로 사과하자', 'Will you accept my apology?']) assert.equal(interest(q),undefined,q);
 assert.equal(interest('친구가 이직을 권했어요?'),'career');
 assert.equal(interest('Did you make a friend here?'),'company');
 assert.equal(interest('우리 동네에 친구 있어요?'),'company');
