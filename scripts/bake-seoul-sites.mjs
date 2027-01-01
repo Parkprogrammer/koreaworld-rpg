@@ -17,7 +17,7 @@ const LIST = new URL('../public/grounds/construction/seoul-zones.js', import.met
 const sites = readSeoulSites().map((s, i) => {
   const box = [0, 1].flatMap(k => [Math.min(...s.ring.map(p => p[k])), Math.max(...s.ring.map(p => p[k]))]);
   const near = { flats: 9, high: (s.storeys - 2.5) * STOREY.tower, most: s.storeys + 2, homes: 9, shops: 9, works: 0, all: 99 };
-  return { id: s.key, ring: s.ring, size: Math.abs(area(s.ring)), kind: 'flats', near, box, seed: 7001 + 13 * i, share: s.share, said: true, dated: true, blocks: s.blocks, city: true };
+  return { id: s.key, ring: s.ring, size: Math.abs(area(s.ring)), kind: 'flats', near, box, seed: 7001 + 13 * i, share: s.share, said: true, dated: true, blocks: s.blocks, hoarding: s.hoarding, entry: s.gate, city: true };
 });
 const { rows, kept, count } = plan({ sites, count: { finished: 0, 'nothing free': 0 }, meta: {} });
 if (kept.length !== sites.length) throw Error('a zone still holds buildings: run node scripts/clear-building-sites.mjs first ' + JSON.stringify(count));
