@@ -19,6 +19,14 @@ A player starting in Busan should pay no simulation or drawing cost for a ride i
 - Stop local ticks, sounds, timers and listeners. Clear prompts, passengers, guests, lights and collisions owned by the visit. Remove scene nodes and dispose of owned geometry, skeletons, materials and textures. Leave shared resources with their owner.
 - Keep a teleport destination intact. A stale boarding or purchase must never take a player back or debit a second ticket. The browser may cache modules. Keep per-visit state out of module globals.
 
+### Street collision boxes
+
+Keep the same boxes when a new street survey leaves a prop exactly where it was. If its footprint or height changes, replace the old boxes with the new ones. On departure, remove the registered objects from the same collider. [Garage goods](../public/props-ext/garages.js) also skip buffer uploads when the rows and paint still match.
+
+Use `addExtra(boxes)` for local objects. The extra argument in [landmark loading](../src/landmarks/index.js) is reserved for the initial outlines. Their X and Z bounds stay fixed until removal. Ground fitting can still change the height. Use the original list on removal to release the reference.
+
+When fitting an item again, keep the old boxes solid for everyone else. `ChunkCollider.hits(point, radius, undefined, boxes)` skips this set of extra boxes by identity for that query. [Shop furniture](../public/props-ext/shop-ac.js) shares its current set with each placement job and only replaces it when the next layout is ready.
+
 ### Regional rendering
 
 - Keep the region's renderer out of the first download, including static imports of shared helpers. The [Gangnam entry](../public/app-ext/block-watch.js) provides the small shader probe used by cars throughout the country. Only the street clock near Gangnam Station requests the [building batches](../public/app-ext/block-draw.js). The sixteen matching blocks stand within about 430 m of the crossing and have 600 m detail ranges. The renderer starts within 1,200 m and leaves beyond 1,400 m or on entering the subway.
@@ -97,6 +105,14 @@ Run `node tests/ride-regions.mjs` for a late return from the worker, `node tests
 - 진행 중인 요청을 취소합니다. 모듈이나 디코딩 결과가 늦게 오면 적용하지 않고 이미 만든 자원도 회수합니다. 실패하면 매 프레임 재요청하지 않으면서 다시 시도할 수 있어야 합니다.
 - 해당 지역의 갱신, 소리, 타이머, 이벤트 구독을 멈춥니다. 이번 방문이 만든 안내, 탑승자, 방문객, 조명, 충돌을 정리합니다. 장면에서 모델을 빼고 직접 소유한 지오메트리, 골격, 재질과 텍스처를 해제합니다. 다른 기능과 공유하는 자원은 소유자에게 맡깁니다.
 - 순간이동한 위치를 유지합니다. 이전 방문에서 시작한 탑승이나 결제가 뒤늦게 플레이어를 되돌리거나 이용료를 중복 차감하면 안 됩니다. 브라우저가 모듈을 캐시할 수 있으므로 방문 중에만 필요한 상태는 모듈 전역에 두지 않습니다.
+
+### 거리 소품의 충돌 상자
+
+거리 정보를 다시 읽어도 소품의 자리가 같으면 등록된 충돌 상자를 유지합니다. 바닥 윤곽이나 높이가 바뀌면 기존 상자를 교체합니다. 구역을 떠날 때는 등록한 충돌 관리 객체에서 같은 상자를 제거합니다. [정비소 소품](../public/props-ext/garages.js)은 배치와 색상까지 그대로면 그래픽 버퍼도 다시 올리지 않습니다.
+
+지역 소품은 `addExtra(boxes)`로 등록합니다. [랜드마크 로딩 코드](../src/landmarks/index.js)의 두 번째 인수는 처음 불러온 건물 윤곽 전용입니다. 해제할 때까지 가로와 세로 경계는 고정되며 지면에 맞춰 높이는 바뀔 수 있습니다. 참조가 남지 않도록 등록한 목록을 그대로 넘겨 해제합니다.
+
+소품을 다시 배치할 때도 다른 사람에게는 기존 상자가 그대로 있어야 합니다. `ChunkCollider.hits(point, radius, undefined, boxes)`는 이 조회에서만 집합에 포함된 추가 상자 자체를 제외합니다. [가게 앞 소품](../public/props-ext/shop-ac.js)은 배치 작업과 현재 상자 집합을 공유하고 다음 배치가 완성된 뒤에만 교체합니다.
 
 ### 지역별 렌더링
 
