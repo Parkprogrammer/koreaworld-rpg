@@ -9,8 +9,9 @@ assert.deepEqual(suggest(['public/interact/loose.js', 'public/interact/loose.js'
 assert.deepEqual(suggest(['.\\src\\streamer.js']), ['koop-collision', 'koop-webgl-performance']);
 // The benchmark appears in both skills. No special case for its name in the router.
 assert.deepEqual(suggest(['scripts/bench-street-decks.mjs']), ['koop-collision', 'koop-webgl-performance']);
-for (const test of ['visit-ikseon-pay.mjs', 'visit-namsangol.mjs'])
+for (const test of ['visit-ikseon-pay.mjs', 'visit-namsangol.mjs', 'nearby-actions.mjs'])
   assert.deepEqual(suggest(['tests/' + test]), ['koop-playtest']);
+assert.deepEqual(suggest(['src/ui/exploration.css']), ['koop-playtest']);
 for (const file of ['public/caves/walk.js', 'public/caves/trail.js', 'tests/caves-build.mjs'])
   assert.deepEqual(suggest([file]), ['koop-collision']);
 for (const file of ['public/caves/room.js', 'tests/activity-phone.mjs'])
