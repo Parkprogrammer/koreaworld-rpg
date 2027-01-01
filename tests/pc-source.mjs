@@ -211,22 +211,25 @@ try {
     interface:['koopMessages'],
     connection:['seoulworld-rpg.community','seoulworld-rpg.community.allow'],
     private:['seoulworld-rpg.street-pairs.v1'],
-    session:['koop:rail-itinerary:1','seoulworld-rpg:day-trip:1','seoulworld-rpg.rural-preview.v1'],
-    localplay:['koop.sites','koreaworld.intermodal.visits.v1','seoulworld-rpg.ci.bowl',
+    session:['koop:rail-itinerary:1','seoulworld-rpg:day-trip:1',
+      'koreaworld.field-detectives.tab.v1','koreaworld.night-shifts.tab.v1','seoulworld-rpg.rural-preview.v1'],
+    localplay:[
+      'seoulworld-rpg.district-fair.v1','koop.thirty-seconds.v1','kw.railExpedition.v1.current',
+      'seoulworld-rpg.rural-tickets.v1',
+      'koop.sites','koreaworld.intermodal.visits.v1','seoulworld-rpg.ci.bowl',
       'koop.neighbor-stories.v1','koreaworld.county-life.v1',
       'seoulworld.journey.expeditions.v1','seoulworld-rpg.exhibitions.v1.',
-      'koop.thirty-seconds.v1','kw.railExpedition.v1.current',
-      'seoulworld-rpg.district-fair.v1','seoulworld-rpg.rural-tickets.v1',
       'seoulworld-rpg.haebangchon.v1','seoulworld-rpg.places.v1','seoulworld-rpg.seongsu-shoes.v1',
       'seoulworld-rpg.yeouido.ticket.v1','seoulworld.trail-plans.v1'],
     localactor:['seoulworld-rpg.islands.v1','seoulworld-rpg.rural.v1','seoulworld-rpg.journey.active.v1.',
-      'seoulworld-rpg.journey.plan.v1.','seoulworld-rpg.journey.regional.v1.','seoulworld-rpg.journey.trails.v1.']
+      'seoulworld-rpg.journey.plan.v1.','seoulworld-rpg.journey.regional.v1.','seoulworld-rpg.journey.trails.v1.',
+      'seoulworld-rpg.postcard.v1.']
   };
   write('data/streamer-shaders.json',{ui:{npc:{id:['npc']}}});
   for (const name of ['avatar-meta','quests-catalog','npc/templates']) write('data/'+name+'.json',{});
-  const hospital='seoulworld-rpg.er-debt.v1';
+  const hospital='seoulworld-rpg.er-debt.v1',pass='seoulworld-rpg:neungdong-rides-pass';
   const unreviewed='seoulworld-rpg.journey.plan.v2.', newRail='kw.railExpedition.v1.unreviewed';
-  writeFileSync(fixture('src/main.js'),[...Object.values(stays).flat(),hospital,unreviewed,newRail]
+  writeFileSync(fixture('src/main.js'),[...Object.values(stays).flat(),hospital,pass,unreviewed,newRail]
     .map(key=>'store.getItem('+JSON.stringify(key)+');').join('\n'));
   const audit=storageIndex(testFolder,['src/main.js']);
   const byKey=new Map(audit.rows.map(r=>[r.key,r.owner]));
@@ -236,6 +239,9 @@ try {
   }
   assert.equal(byKey.get(hospital),'citizen');
   assert.ok(slotKeys.includes(hospital));
+  // The park pass now follows the player across devices.
+  assert.equal(byKey.get(pass),'player');
+  assert.ok(slotKeys.includes(pass));
   assert.equal(byKey.get(unreviewed),'review');
   assert.equal(byKey.get(newRail),'review','only the reviewed rail selector is named');
   assert.equal(audit.total.review,2);
