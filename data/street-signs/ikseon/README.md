@@ -14,3 +14,5 @@ What really hangs there: wording, lettering, colours, size and place. Format: se
 - 골목의 `at`, `face`, `len`은 `scripts/bukchon/plan.mjs`가 그리는 한옥 나무벽입니다. 한옥을 다시 배치하면 함께 고칩니다.
 - `at`, `face`, `len` in the lanes are the timber walls of `scripts/bukchon/plan.mjs`. Update them when the hanok move.
 - 사진, 로고, 전화번호, 가격은 넣지 않았습니다. No pictures, logos, telephone numbers or prices.
+- 게임의 간판 계산이 빼놓는 벽 네 곳은 `len`을 적어 그 자리에 바로 겁니다. Four walls that the game's own planner leaves out carry `len`.
+- 익선동 골목 꾸밈(`public/visit/ikseon.js`)이 지어낸 간판과 천은 여기 적힌 벽에는 달지 않습니다. The made up boards and cloths of the lanes stay off every wall listed here.
