@@ -21,6 +21,8 @@ description: Measure and reduce KO-OP WebGL frame cost, streaming stalls, upload
 
 `scripts/boot-smoke.mjs`에서 제한 시간을 넘기면 게임 시작, W키 누르기, 키 떼기, 휴대폰 저장 위치 복귀 중 어디서 멈췄는지 기록한다. 로딩 비율과 `__game.worldFrames`가 함께 움직이는지 본다. 진단 중 나중에 성공했어도 원래 시간 초과를 기록하고, 같은 커밋의 원격 검사와 구분한다.
 
+평양 모바일 로딩 85%에서 멈추거나 W 키를 떼도 진행이 없으면 같은 빌드에서 `BOOT_TRACE=1 npm run smoke`를 실행한다. `phone`과 `desktop`을 나눠 마지막 두 `[load]` 줄을 비교한다. `world`가 늘고 `draw`가 그대로라면 로딩 화면 뒤에서 그림을 건너뛸 수 있다. `inFlight`와 `queued`가 0이어도 `work`가 남거나 `cars`, `npc`가 아직 준비되지 않을 수 있다. `public/ui/arrive.js`의 종료 조건을 확인한다. `[walk]`는 W 키 상태를 다음 월드 프레임에서 확인했을 때 찍힌다.
+
 ## English
 
 Find a reproducible stutter before optimizing. Pin the build, coordinates, camera, route, quality, viewport, device and renderer. Compare first visits and warm returns separately.
@@ -34,6 +36,8 @@ Find a reproducible stutter before optimizing. Pin the build, coordinates, camer
 If the crowd returns but the player is missing, change the profile in `public/avatar/avatar.js` during the retry delay. Run `node tests/avatar-recovery.mjs` to check that a late result cannot remove a replacement and only the latest profile is worn on recovery. With a build containing the model packs, run `node scripts/people-check.mjs missing` to check real recovery too.
 
 For a timeout in `scripts/boot-smoke.mjs` identify the stage that stopped progressing. Check startup, W press, W release and mobile location recovery separately. Compare the loading percentage with `__game.worldFrames`. Keep the original timeout in the report even if a diagnostic run eventually finishes. Give the remote result for the same commit separately.
+
+If Pyongyang mobile loading stalls at 85% or walking stalls on W release, run `BOOT_TRACE=1 npm run smoke` on the same build. Compare the last two `[load]` lines for `phone` and `desktop` separately. When `world` advances without `draw`, the cover can be skipping pictures. Even with `inFlight` and `queued` at zero, `work` can remain and `cars` or `npc` may still be loading. Check the exit conditions in `public/ui/arrive.js`. A `[walk]` line confirms the W key state in a later world frame.
 
 ## 검사 선택 / Choose checks
 
