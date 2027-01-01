@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Take the old houses and lanes off the redevelopment zones of Seoul that are building sites today (data/seoul-sites/sites.json).
-// A house goes when its middle lies in the zone, or when at least 6 of 10 corners do. With it go what clear-houses.mjs lists.
+// A house goes when its middle lies in the zone, when at least 6 of 10 corners do, or when its middle is listed under gone. With it go what clear-houses.mjs lists.
 // Lanes (class 4 and up) end EDGE metres inside the outline, so that the street along the zone stays whole. Wider roads stay.
 //   node scripts/clear-building-sites.mjs [--check]
 // Then: scripts/bake-seoul-sites.mjs. Running it again changes nothing.
@@ -109,7 +109,7 @@ for (const [ck, { dec }] of city.chunks) {
     for (let i = 0; i < n; i++) { cx += P[i * 2] / n; cz += P[i * 2 + 1] / n; }
     if (isHiddenFootprint(P)) return;
     const site = near.find(s => {
-      if (inRing(cx, cz, s.ring)) return true;
+      if (inRing(cx, cz, s.ring) || s.gone?.some(([x, z]) => Math.hypot(x - cx, z - cz) < 1)) return true;
       let k = 0; for (let i = 0; i < n; i++) k += inRing(P[i * 2], P[i * 2 + 1], s.ring);
       return k >= n * .6;
     });

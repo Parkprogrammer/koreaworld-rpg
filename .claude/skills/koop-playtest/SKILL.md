@@ -18,7 +18,7 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 4. 실제 장면에서는 `npm run dev`로 서버를 띄우고 새 브라우저 문맥을 쓴다. 좌표로 접근해도 마지막 행동은 플레이어 입력으로 한다. 로딩이 사라지고 프레임이 진행됐는지 확인한다. 소품도 배치된 뒤에 관찰한다. 화면 문제라면 입력 전후 같은 카메라로 캡처하고 조작 버튼이 대상을 가리는지 본다.
 5. 메뉴를 닫고 다시 움직인다. PC에서는 키를 뗀 뒤의 프레임, 터치에서는 버튼에서 손을 뗀 뒤의 프레임까지 본다. 같은 저장을 다시 불러와야 하는 기능은 새로 연 세션에서도 값을 확인한다. 기존 사용자의 저장을 바꾸지 않는다.
 
-장소별 놀이의 경우 `node scripts/ci-tests.mjs only visit-namsangol.mjs visit-ikseon-pay.mjs`로 판이 끝나는 순간을 확인한다. 제기차기는 3번으로 개인 기록 경험치를 받아도 재미는 그대로다. 10번과 12번을 연달아 성공하면 판마다 한 번씩 오른다. 인형 뽑기는 빈 집게, 첫 성공, 재성공 순으로 확인한다. 마지막 모금이 입에 닿기 직전에 일어나면 나가는 중에 보상이 생기지 않아야 한다.
+액티비티를 끝냈는데 재미가 오르지 않으면 `node scripts/ci-tests.mjs only visit-namsangol.mjs visit-ikseon-pay.mjs`로 판이 끝나는 순간을 확인한다. 제기차기는 3번으로 개인 기록 경험치를 받아도 재미는 그대로다. 10번과 12번을 연달아 성공하면 판마다 한 번씩 오른다. 인형 뽑기는 빈 집게, 첫 성공, 재성공 순으로 확인한다. 마지막 모금이 입에 닿기 직전에 일어나면 나가는 중에 보상이 생기지 않아야 한다.
 
 장소의 성공 처리가 한 번만 실행되는 지점에서 `K.fun()`을 호출한다. 일일 경험치 제한은 그 뒤에 확인한다. `K.reward()`는 기록 경신과 추가 보너스에도 쓰므로 각 지급을 따로 센다.
 
@@ -32,6 +32,7 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 
 연속 입력과 촬영은 중간 상태까지 본다.
 
+- 수원 화성 국궁은 `public/journey/visit/archery.js`에서 한 판에 열 발이다. `node tests/journey-visit.mjs`로 빠르게 두 번 결제해도 2,000원만 빠지는지 본다. 첫 화살이 닿아야 재미가 오르고 남은 화살에는 오르지 않는다. 지갑이 열리기 전 자리를 떠나거나 화살이 날아가는 동안 시민을 바꾸면 이전 조작이 새 시민에게 이어지면 안 된다.
 - `node tests/visit-jegi-input.mjs`에서 제기를 집다 취소한 뒤 다시 시작한다. 한 번 찬 직후 가까운 행동을 강제로 다시 찾지 말고 F, 화면 버튼, E를 번갈아 누른다. 유효한 판에서는 다음 입력이 이어져야 하고, 실패하거나 이동한 뒤에는 이전 버튼이 새 판을 건드리지 않아야 한다.
 - `node tests/visit-pause.mjs`로 셔터와 다음 화면 사이에 포즈를 취소하거나 촬영 지점을 벗어난다. 사진, 도장, 재미가 모두 없어야 한다. 마지막 북촌 사진이 완성되면 곧장 떠나도 완주 경험치를 받고, 같은 사진을 다시 찍으면 재미만 한 번 오른다.
 
@@ -66,6 +67,7 @@ For a missing street prompt, trace the following steps.
 
 Check the time between inputs and between the shutter and the captured frame.
 
+- A round of Suwon archery in `public/journey/visit/archery.js` has ten arrows. Use `node tests/journey-visit.mjs` to check that two quick starts charge 2,000 won once. Only the first arrow to land raises fun. Walk away while the wallet opens or switch players during flight. Check the new player keeps their own controls and rewards.
 - Use `node tests/visit-jegi-input.mjs` to cancel a pickup and start again. After a kick, alternate F, the on-screen button and E without forcing a nearby scan. Keep accepting beats in the same round. A missed kick or trip must retire the old button before another round.
 - Use `node tests/visit-pause.mjs` to cancel a pose or leave the viewpoint before the next frame. Expect no photo, stamp or fun. Finishing the last Bukchon view grants completion XP even on immediate departure. Repeating the shot earns fun once without the XP.
 
