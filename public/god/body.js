@@ -23,6 +23,8 @@ import { netPay, takeHome, yearEnd, YEAR_END, hiSettle, holBonus, eitc, npOn, NP
 import { CTC, childCredit, creditAsset } from '../lib/kr-paycheck.js';
 import { creditMonth, creditsIn, halfYearly } from '../lib/credit-paydays.js';
 export const STORE = 'seoulworld-rpg.body.v1';
+export const ER_DEBT = 'seoulworld-rpg.er-debt.v1';
+const validDebt = v => Number.isSafeInteger(v) && v >= 0;
 // 몸에 붙는 저장 키: '*' 는 값 전체, 배열은 그 객체의 필드만 (나머지 필드는 신 것)
 export const SCOPE = {
   'seoulworld-rpg.life.v1': '*',
@@ -43,6 +45,7 @@ export const SCOPE = {
   // 시민이 기억하는 '내가 한 일'(태워다 줌, 말벗, 차로 침)과 동네 소문은 그 일을 한 몸의 것이다 (신이 다른 몸으로 가면 모른다)
   'seoulsim.nim.key.deed': '*',
   'seoulsim.nim.key.rep': '*',
+  [ER_DEBT]: '*',
 };
 export const BUDGET = 600000; // 몸 저장 전체 글자 수 상한 (localStorage는 출처마다 약 500만 자. 넘으면 오래된 시민 몸부터 잊는다)
 export const KEEP = 12; // 'me' 말고 기억해 두는 시민 몸 수 (오래된 몸은 다음에 깃들 때 새로 시작)
@@ -77,6 +80,7 @@ const record = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 export function bodyFieldsFit(data) {
   return record(data) && Object.entries(data).every(([key, value]) => {
     if (!Object.hasOwn(SCOPE, key)) return false;
+    if (key === ER_DEBT) return validDebt(value);
     const scope = SCOPE[key];
     return scope === '*' || record(value) && Object.keys(value).every(field => scope.includes(field));
   });
@@ -87,7 +91,7 @@ function checkLiveBody(ls) {
     const raw = ls.getItem(key);
     if (raw == null) continue;
     const value = js(raw);
-    if (value === undefined || SCOPE[key] !== '*' && !record(value)) throw Error('Invalid live body record');
+    if (value === undefined || key === ER_DEBT && !validDebt(value) || SCOPE[key] !== '*' && !record(value)) throw Error('Invalid live body record');
   }
 }
 
@@ -119,10 +123,12 @@ export function swap(ls, to, seed, now = Date.now(), settle = null) {
   for (const k in SCOPE) {
     before[k] = ls.getItem(k);
     out[k] = take(before[k], SCOPE[k]);
+    if (k === ER_DEBT && before[k] != null && !validDebt(out[k])) throw Error('Invalid hospital balance');
   }
   s.by[prev] = { ...(s.by[prev] || {}), t: now, d: out };
   const slot = s.by[to], fresh = !slot?.d, away = slot?.t ? (now - slot.t) / 36e5 : 0;
   const d = fresh ? (to === 'me' ? {} : seed?.() || {}) : slot.d;
+  if (d[ER_DEBT] !== undefined && !validDebt(d[ER_DEBT])) throw Error('Invalid hospital balance');
   const st = !fresh && away > 0 && settle ? settle(d, away) : null; // 떠나 있던 동안 그 몸이 스스로 산 몫 (지갑)
   s.by[to] = { ...(slot || {}), t: now, d: null }; // 지금 깃든 몸의 진짜 값은 저장소 키들에 있다 (두 곳에 두지 않는다)
   if (fresh) s.by[to].at = now;
@@ -143,7 +149,10 @@ export function swap(ls, to, seed, now = Date.now(), settle = null) {
   const written = [];
   try {
     for (const k in SCOPE) {
-      put(ls, k, SCOPE[k], d[k]);
+      // Keep a zero once billing exists, so evicting the last inactive
+      // patient cannot downgrade a portable save.
+      const emptyBill = k === ER_DEBT && d[k] === undefined && out[k] !== undefined;
+      put(ls, k, SCOPE[k], emptyBill ? 0 : d[k]);
       written.push(k);
     }
     ls.setItem(STORE, txt);

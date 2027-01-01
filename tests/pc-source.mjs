@@ -212,7 +212,7 @@ try {
     connection:['seoulworld-rpg.community','seoulworld-rpg.community.allow'],
     private:['seoulworld-rpg.street-pairs.v1'],
     session:['koop:rail-itinerary:1','seoulworld-rpg:day-trip:1'],
-    localplay:['koop.sites','koreaworld.intermodal.visits.v1','seoulworld-rpg.ci.bowl','seoulworld-rpg.er-debt.v1',
+    localplay:['koop.sites','koreaworld.intermodal.visits.v1','seoulworld-rpg.ci.bowl',
       'koop.neighbor-stories.v1','koreaworld.county-life.v1',
       'seoulworld.journey.expeditions.v1','seoulworld-rpg.exhibitions.v1.',
       'seoulworld-rpg.haebangchon.v1','seoulworld-rpg.places.v1','seoulworld-rpg.seongsu-shoes.v1',
@@ -222,8 +222,9 @@ try {
   };
   write('data/streamer-shaders.json',{ui:{npc:{id:['npc']}}});
   for (const name of ['avatar-meta','quests-catalog','npc/templates']) write('data/'+name+'.json',{});
+  const hospital='seoulworld-rpg.er-debt.v1';
   const unreviewed='seoulworld-rpg.journey.plan.v2.';
-  writeFileSync(fixture('src/main.js'),[...Object.values(stays).flat(),unreviewed]
+  writeFileSync(fixture('src/main.js'),[...Object.values(stays).flat(),hospital,unreviewed]
     .map(key=>'store.getItem('+JSON.stringify(key)+');').join('\n'));
   const audit=storageIndex(testFolder,['src/main.js']);
   const byKey=new Map(audit.rows.map(r=>[r.key,r.owner]));
@@ -231,6 +232,8 @@ try {
     assert.equal(byKey.get(key),owner,key);
     assert.ok(reviewed.includes(key) && !slotKeys.includes(key),key);
   }
+  assert.equal(byKey.get(hospital),'citizen');
+  assert.ok(slotKeys.includes(hospital));
   assert.equal(byKey.get(unreviewed),'review');
   assert.equal(audit.total.review,1);
   assert.equal(audit.total.device,8);

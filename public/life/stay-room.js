@@ -137,6 +137,8 @@ async function enter(g, st, { kind = 'custody', signal, room, start, lights = []
   }
   const gone = why => { if (!over) { leave(); onGone?.(why); } };
   let shown = '';
+  // Either button may be pressed after the stay ended but before the next frame.
+  const guard = run => run && (() => { if (S.check()) return run(); });
   const S = {
     y, room, scene, crew, name, from, tick: null, pose: null, dist: 3.2, get over() { return over; }, get lx() { return lx; }, get lz() { return lz; }, seat,
     group: { position: { x: ox, y, z: oz } }, W: room.W, D: room.D, solid: room.solid, door: room.door, counter: room.counter,   // 미니맵(ui/indoor-map.js)이 읽는다
@@ -146,7 +148,15 @@ async function enter(g, st, { kind = 'custody', signal, room, start, lights = []
     /** 두 사람 사이에 창살이 있나: room.bars() 상자들 */
     barred(a, b) { const L = room.bars?.(); if (L) for (let k = 0; k <= 1; k += .04) if (inside(L, a.x + (b.x - a.x) * k - ox, a.z + (b.z - a.z) * k - oz, .02)) return true; return false; },
     walk(x, z, { speed = 1.3, yaw = null } = {}) { lead = { x, z, speed, yaw }; return hypot(lx - x, lz - z) < .1 && (yaw == null || abs(wrap(yaw - st.yaw)) < .15); },
-    offer(q) { asks = !!q?.alt; const k = q ? q.title + '|' + (q.button || '') : ''; if (q && k === shown) return card.text(q.title, q.line || ''); shown = k; q ? card.show({ title: q.title, line: q.line, button: q.button, onPress: q.run || null, alt: q.alt || null }) : card.hide(); },
+    offer(q) {
+      asks = !!q?.alt;
+      const k = q ? q.title + '|' + (q.button || '') : '';
+      if (q && k === shown) return card.text(q.title, q.line || '');
+      shown = k;
+      if (!q) return card.hide();
+      card.show({ title: q.title, line: q.line, button: q.button, onPress: guard(q.run),
+        alt: q.alt && { ...q.alt, run: guard(q.alt.run) } });
+    },
     focus(h) { seat.focusY = h; },
     /** 매 프레임: 다른 것이 몸을 가져갔으면(비행, 순간이동, 차) 방을 닫는다 */
     check() { if (!over && (signal?.aborted || st.mode !== 'walk' || st.seat !== seat)) gone('left'); return !over; },

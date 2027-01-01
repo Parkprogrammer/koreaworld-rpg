@@ -34,6 +34,91 @@ R.dispose();
   const { card } = await import('../public/life/carried.js'), hit = code => { for (const f of keys) f({ code, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} }); }; let L = '';
   card.show({ title: 'a', button: 'pay', onPress: () => { L += 'E'; }, alt: { button: 'run', run: () => { L += 'Q'; } } }); hit('KeyE'); hit('KeyQ'); hit('KeyW'); assert.equal(L, 'EQ'); assert.equal(buttons[1].hidden, false); assert.equal(spans[1].textContent, 'run');
   card.show({ title: 'b', button: 'pay', onPress: () => { L += 'E'; } }); hit('KeyQ'); assert.equal(L, 'EQ'); assert.equal(buttons[1].hidden, true); card.hide(); hit('KeyE'); hit('KeyQ'); assert.equal(L, 'EQ');
+
+  // Switch players with a treatment/exit button still up, or while the
+  // cashier awaits the wallet. A walk-in has no ambulance trip to cancel.
+  const { switchTo, ER_DEBT } = await import('../public/god/body.js');
+  const { createCasualties } = await import('../public/life/casualties.js');
+  const { createEr } = await import('../public/life/er-room.js');
+  document.body.classList = { add() {}, remove() {}, toggle() {} };
+  document.createElement = page.createElement; document.getElementById = () => box;
+  const prior = globalThis.__koopCasualties;
+  for (const action of ['skip', 'unpaid', 'walk-in', 'owe', 'retry', 'desk', 'balance']) {
+    const ev = new EventTarget(), db = new Map(), charges = [], wanted = [];
+    globalThis.addEventListener = ev.addEventListener.bind(ev); globalThis.dispatchEvent = ev.dispatchEvent.bind(ev);
+    globalThis.localStorage = { getItem: k => db.get(k) ?? null, setItem: (k, v) => db.set(k, String(v)), removeItem: k => db.delete(k) };
+    const st = { mode: 'walk', pos: new THREE.Vector3() }, C = globalThis.__koopCasualties = createCasualties();
+    let payNow, signal;
+    globalThis.__game = { THREE, st, renderer: { render() {} }, getPerson: () => null, heightAt: () => 0,
+      traffic: { wanted: { add: n => wanted.push(n) } },
+      ensureQuests: () => new Promise(r => { payNow = () => r({ stats: () => ({ won: 200000 }), addWon: v => charges.push(v) }); }) };
+    const walk = !['skip', 'unpaid'].includes(action), er = createEr();
+    switchTo('a');
+    if (!walk) {
+      const e = C.collapse({ who: 'player', key: 'player', pos: st.pos }); signal = e.rescue;
+      assert.ok(C.claim(e.id, 'amb') && C.finish(e.id, 'amb', { away: true }));
+    }
+    C.setHp('player', 40);
+    assert.ok(await er.arrive({ base: { name: '병원', grade: 2, x: 0, z: 0 }, by: walk ? 'walk' : 'ambulance', signal }));
+    const s = er.stay;
+    if (walk) { s.near = x => x === pay[0]; s.tick(.1); assert.equal(spans[0].textContent, '진료받기'); hit('KeyE'); }
+    s.tick(.1); assert.equal(spans[0].textContent, '건너뛰기');
+    if (action !== 'skip') {
+      hit('KeyE'); s.tick(3); s.near = x => x === DOOR[0]; s.tick(.1);
+      assert.equal(spans[0].textContent, '내고 나가기'); assert.equal(buttons[1].hidden, false);
+      if (action === 'balance') {
+        let wallet = 35000;
+        globalThis.__game.ensureQuests = async () => ({ stats: () => ({ won: wallet }), addWon: v => { charges.push(v); wallet += v; } });
+        s.near = x => x === pay[0]; s.tick(.1);
+        hit('KeyE'); await Promise.resolve();
+        assert.equal(db.get(ER_DEBT), '65000');
+        s.tick(.1);
+        assert.equal(spans[0].textContent, '갚기');
+        wallet = 200000;
+        hit('KeyE'); await Promise.resolve(); hit('KeyE'); await Promise.resolve();
+        assert.deepEqual(charges, [-35000, -65000]);
+        assert.equal(db.get(ER_DEBT), '0');
+        s.close(); continue;
+      }
+      if (action === 'desk') {
+        s.near = x => x === pay[0]; s.tick(.1);
+        assert.equal(spans[0].textContent, '병원비 내기');
+        globalThis.__game.ensureQuests = async () => ({ stats: () => ({ won: 200000 }), addWon: v => charges.push(v) });
+        // A second touch can arrive before the next rendered card.
+        hit('KeyE'); await Promise.resolve(); hit('KeyE'); await Promise.resolve();
+        assert.deepEqual(charges, [-100000]);
+        s.close(); continue;
+      }
+      if (action === 'owe') {
+        hit('KeyQ');
+        assert.equal(db.get(ER_DEBT), '100000');
+        assert.deepEqual(wanted, [1]);
+        switchTo('b');
+        assert.equal(db.get(ER_DEBT), '0');
+        switchTo('a');
+        assert.equal(db.get(ER_DEBT), '100000');
+        continue;
+      }
+      if (action === 'retry') {
+        const g = globalThis.__game, open = g.ensureQuests;
+        g.ensureQuests = async () => { throw Error('wallet offline'); };
+        hit('KeyE'); await new Promise(r => setImmediate(r));
+        assert.ok(!s.over && !charges.length);
+        g.ensureQuests = open;
+        s.tick(.1); hit('KeyE'); payNow(); await new Promise(r => setImmediate(r));
+        assert.deepEqual(charges, [-100000]);
+        assert.ok(s.over && !db.has(ER_DEBT));
+        continue;
+      }
+      if (walk) { hit('KeyE'); assert.ok(payNow); }
+    }
+    switchTo('b'); C.setHp('player', 31);
+    if (walk) { payNow(); await new Promise(r => setImmediate(r)); } else hit(action === 'skip' ? 'KeyE' : 'KeyQ');
+    er.frame();
+    assert.deepEqual([C.hp('player'), charges, wanted, db.get('seoulworld-rpg.er-debt.v1')], [31, [], [], undefined], action);
+    assert.ok(!st.seat, action);
+  }
+  delete globalThis.__game; delete globalThis.localStorage; delete globalThis.dispatchEvent; globalThis.__koopCasualties = prior;
   delete globalThis.document; delete globalThis.addEventListener;
 }
 // Cancel while the renderer is still preparing its first frame. The delayed
