@@ -691,6 +691,7 @@ for (const id of ['index', ...json('guide-boards/index.json').tiles]) buildConsu
 buildConsumers['skywatch/sites.json'] = ['public/skywatch/site.js']; // tests/skywatch-hours.mjs
 for (const path of files('public/data/museums', /\.json$/)) buildConsumers[path.slice('public/data/'.length)] = ['public/museums/index.js']; // tests/museums.mjs
 for (const f of ['index', 'towers', ...json('building-names/index.json').tiles.map(id => 't_' + id)]) buildConsumers[`building-names/${f}.json`] = ['public/props-ext/building-names/' + (f === 'towers' ? 'towers.js' : 'numbers.js')]; // tests/building-names-bake.mjs
+for (const path of files('public/data/raceways', /\.json$/)) buildConsumers[path.slice('public/data/'.length)] = ['public/raceways/read.js']; // tests/raceways-data.mjs
 assert.equal(deskRegister.href, new URL('../public/data/regional-desks.json', import.meta.url).href);
 assert.equal(deskServices.href, new URL('../public/data/desk-services.json', import.meta.url).href);
 attachDesks(validateDesks(json('regional-desks.json')), json('desk-services.json'));
