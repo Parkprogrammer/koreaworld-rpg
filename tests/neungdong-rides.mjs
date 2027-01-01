@@ -92,6 +92,12 @@ for (const [, items] of THINGS)
       }
     }
 move(booth);
+game.npc = { life: { n: { uuid: 'first' } } };
+const earlier = near()[0];
+game.npc.life.n.uuid = 'second';
+await earlier.run();
+assert.equal(won, 90000, 'a ticket desk offer cannot debit the next visitor');
+delete game.npc;
 const wait = Promise.withResolvers();
 game.ensureQuests = () => wait.promise;
 const buying = near()[0].run();
@@ -101,9 +107,9 @@ await buying;
 assert.equal(won, 90000);
 game.ensureQuests = wallet;
 move(booth);
-const earlier = near()[0];
+const beforeTrip = near()[0];
 st.tpFrom = [];
-await earlier.run();
+await beforeTrip.run();
 assert.equal(won, 90000, 'returning to the same booth invalidates the old offer');
 await Promise.all([near()[0].run(), near()[0].run()]);
 assert.equal(won, 60000);
