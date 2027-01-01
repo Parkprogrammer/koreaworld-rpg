@@ -67,6 +67,15 @@ assert.deepEqual(suggest(['src/ui/exploration.css']), ['koop-playtest']);
 for (const file of ['public/caves/walk.js', 'public/caves/trail.js', 'tests/caves-build.mjs'])
   assert.deepEqual(suggest([file]), ['koop-collision']);
 assert.deepEqual(suggest(['tests/activity-phone.mjs']), ['koop-playtest', 'koop-collision']);
+for (const report of ['도장대 위에 못 올라가', '한복 걸이 위에 못 올라가'])
+  assert.ok(findExamples(report)[0]?.text.includes('node tests/journey-visit.mjs'), report);
+assert.ok(findExamples('드론쇼 안내판')[0]?.text.includes('node tests/visit-east.mjs'));
+for (const report of ['수리취떡', '단오제 천막', '월영교 선착장'])
+  assert.ok(findExamples(report)[0]?.text.includes('node tests/visit-east2.mjs'), report);
+assert.deepEqual(suggest(['public/visit/east/danoje/index.js']), ['koop-playtest', 'koop-visit-state', 'koop-collision']);
+assert.deepEqual(suggest(['public/journey/visit/props.js']), ['koop-playtest', 'koop-collision']);
+assert.deepEqual(suggest(['public/journey/visit/stones.js']), ['koop-playtest', 'koop-visit-state', 'koop-collision']);
+assert.deepEqual(suggest(['public/journey/visit/core.js']), ['koop-playtest']);
 assert.deepEqual(suggest(['public/caves/room.js']), ['koop-playtest', 'koop-visit-state', 'koop-collision']);
 assert.deepEqual(suggest(['tests/nearby-actions.mjs']), ['koop-playtest', 'koop-visit-state']);
 assert.deepEqual(suggest(['public/lib/visitor.js']), ['koop-visit-state']);
