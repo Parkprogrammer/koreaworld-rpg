@@ -7,6 +7,7 @@ import { check, languageIssues, exampleFiles, pathExamples, findExamples, sugges
 // A pointer to a focused check must name the exact path, even in a group of tests.
 for (const [path, test] of [
   ['public\\mobile\\mobile.js', 'mobile-gestures.mjs'],
+  ['public/carjack/carjack.js', 'carjack-parked.mjs'],
   ['./public/caves/walk.js', 'caves-build.mjs'],
   [fileURLToPath(new URL('./visit-namsangol.mjs', import.meta.url)), 'visit-namsangol.mjs'],
 ]) {
@@ -23,6 +24,10 @@ const rails = findExamples('난간'.normalize('NFD'));
 const firstRail = rails.find(hit => hit.file.endsWith('koop-collision/SKILL.md'));
 assert.ok(firstRail?.example);
 assert.ok(findExamples('동굴 난간').some(hit => hit.file === firstRail.file && hit.text.includes('node tests/caves-build.mjs')));
+for (const report of ['자동차 지붕', 'car roof']) {
+  const [step] = findExamples(report);
+  assert.ok(step?.file === firstRail.file && step.text.includes('node tests/carjack-parked.mjs'), report);
+}
 assert.equal(firstRail.text, readFileSync(new URL('../' + firstRail.file, import.meta.url), 'utf8').split(/\r?\n/)[firstRail.line - 1].trim());
 assert.ok(findExamples('WEBGL').some(hit => hit.file.includes('koop-webgl-performance')));
 assert.ok(findExamples('sTuTtEr').some(hit => hit.file.includes('koop-webgl-performance')));
