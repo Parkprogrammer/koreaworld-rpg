@@ -89,19 +89,20 @@ function* arch(site, f, env, out) {
 }
 
 export function* gate(site, f, env, out) {
-  if (site.look >= PLAIN) return yield* arch(site, f, env, out);
+  const plain = site.look === PLAIN + 1; // two white leaves of sheet in the hoarding itself
+  if (site.look === PLAIN) return yield* arch(site, f, env, out);
   const at = seat(site, f, env, site.long, 1, 1.6);
   if (!at) return;
   const { far, near } = out;
   const [half, high] = [site.long / 2, site.high];
   stand(out, site, at.y);
   for (const e of [-1, 1]) {
-    far.box(e * (half + .15), -at.drop, 0, .3, at.drop + high + .5, .3, YELLOW);
-    for (let y = .3; y < high; y += .8) near.box(e * (half + .15), y, 0, .32, .4, .32, DARK);
+    far.box(e * (half + .15), -at.drop, 0, .3, at.drop + high + (plain ? 0 : .5), .3, plain ? CLEAN : YELLOW);
+    if (!plain) for (let y = .3; y < high; y += .8) near.box(e * (half + .15), y, 0, .32, .4, .32, DARK);
     block(out, f, e * (half + .15), 0, .3, .3, at.y + high);
   }
   const open = env.hour >= OPEN[0] && env.hour < OPEN[1];
-  const sheet = SHEETS[site.look % 4];
+  const sheet = plain ? CLEAN : SHEETS[site.look % 4];
   // the right leaf stands open into the yard in working hours
   for (const e of [-1, 1]) {
     const turned = open && e > 0;
@@ -113,9 +114,10 @@ export function* gate(site, f, env, out) {
     if (turned) block(out, f, half, -half / 2, .3, half, at.y + high);
     else {
       block(out, f, e * half / 2, 0, half, .3, at.y + high);
-      slants(near, e < 0 ? -half + .2 : .2, e < 0 ? -.2 : half - .2, .5, .4, .06);
+      if (!plain) slants(near, e < 0 ? -half + .2 : .2, e < 0 ? -.2 : half - .2, .5, .4, .06);
     }
   }
+  if (plain) return;
   yield;
   const [x, z] = f.world(-half / 2, .08);
   const [nx, nz] = [Math.sin(site.yaw), Math.cos(site.yaw)];
