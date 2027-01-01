@@ -6,7 +6,9 @@ export const SIGNED = {
   //
   // gangnam
   //
-  // hongdae
+  'hongdae-red-road': [-5300,-4400,1330,1610],
+  'hongdae-sangsu': [-5300,-4401,1610,2250],
+  'hongdae-station': [-5297,-4402,851,1328],
   //
   // ikseon
   //
