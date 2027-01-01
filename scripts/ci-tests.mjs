@@ -1004,6 +1004,8 @@ const owners = [
   [/^(?:public\/(?:nature\/(?:imun-[a-z]+|daejo-[a-z]+|kit)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/daejo-ground\.bin|scripts\/(?:imun|daejo)-estates?\/|scripts\/lib\/seoul-new-estates\.json|public\/chunks\/c_-10_-1[01]\.bin)/, ['daejo-estate', 'park-range']],
   // The same for Deungchon 1, with the outer walls of its blocks.
   [/^(?:public\/(?:nature\/(?:imun-[a-z]+|deungchon-[a-z]+|kit)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/deungchon-ground\.bin|scripts\/(?:imun-estates|deungchon-estate)\/|scripts\/lib\/seoul-new-estates\.json|public\/chunks\/c_-2(?:1_[34]|2_3)\.bin)/, ['deungchon-estate', 'park-range']],
+  // Haengdang 7, on a platform of its own, uses their modules and their build step.
+  [/^(?:public\/(?:nature\/(?:imun-[a-z]+|haengdang-[a-z]+|kit)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/haengdang-ground\.bin|scripts\/(?:imun-estates|haengdang-estate)\/|scripts\/lib\/seoul-new-estates\.json|public\/chunks\/(?:c_10_[12]|height_5_[01])\.bin)/, ['haengdang-estate', 'park-range']],
   [/^public\/(?:nature|data\/nature)\//, ['nature-details']],
   [/^public\/app-ext\/han-river\.js$/, ['banpo-fountain-season', 'sights-banpo']],
   [/^public\/lib\/aside(?:-worker)?\.js$/, ['aside', 'nature-details', 'hero-signs']],
