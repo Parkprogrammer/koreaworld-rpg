@@ -31,6 +31,8 @@ WebGPU 그림자가 어긋나거나 간판 글자가 깨지면 `node tests/webgp
 
 첫 실행을 줄일 때는 변경 전후 같은 Node 버전으로 `npm run perf:quick`을 실행한다. `tests/perf-budget.mjs`의 Entry + modulepreload에서 HTML이 요청하는 JS 개수와 압축 바이트를 읽는다. 시작 파일이 작아져도 공통 파일이 커질 수 있다. 워커를 포함하는 부팅 예산과 전체 JS도 대조하고 `npm run smoke`로 첫 이동을 확인한다. 파일 개수만으로 로딩 시간이 줄었다고 판단하지 않는다.
 
+데이터 절약 모드에서 시작을 눌러도 차가 늦게 뜨면 `node tests/first-files-return.mjs`로 `public/app-ext/first-files.js`가 누르기 전과 후에 도착하는 경우를 비교한다. 시작 전에는 거리 파일을 추가로 받지 않는다. 시작 단추가 이미 비활성화됐다면 다음 클릭을 기다리지 않고 사람과 차의 파일만 한 번 준비한다.
+
 `scripts/boot-smoke.mjs`에서 제한 시간을 넘기면 게임 시작, W키 누르기, 키 떼기, 휴대폰 저장 위치 복귀 중 어디서 멈췄는지 기록한다. 로딩 비율과 `__game.worldFrames`가 함께 움직이는지 본다. 진단 중 나중에 성공했어도 원래 시간 초과를 기록하고, 같은 커밋의 원격 검사와 구분한다.
 
 평양 모바일 로딩 85%에서 멈추거나 W 키를 떼도 진행이 없으면 같은 빌드에서 `BOOT_TRACE=1 npm run smoke`를 실행한다. `phone`과 `desktop`을 나눠 마지막 두 `[load]` 줄을 비교한다. `world`가 늘고 `draw`가 그대로라면 로딩 화면 뒤에서 그림을 건너뛸 수 있다. `inFlight`와 `queued`가 0이어도 `work`가 남거나 `cars`, `npc`가 아직 준비되지 않을 수 있다. `public/ui/arrive.js`의 종료 조건을 확인한다. `[walk]`는 W 키 상태를 다음 월드 프레임에서 확인했을 때 찍힌다.
@@ -58,6 +60,8 @@ Run `node --expose-gc scripts/north/profile-tiers.mjs` on both revisions with th
 If the crowd returns but the player is missing, change the profile in `public/avatar/avatar.js` during the retry delay. Run `node tests/avatar-recovery.mjs` to check that a late result cannot remove a replacement and only the latest profile is worn on recovery. With a build containing the model packs, run `node scripts/people-check.mjs missing` to check real recovery too.
 
 For startup changes run `npm run perf:quick` on both revisions with the same Node version. In `tests/perf-budget.mjs`, Entry + modulepreload reports JS files requested by the HTML and their gzip bytes. A smaller entry can hide a larger shared chunk. Compare the boot budget including workers and total JS too. Check first movement with `npm run smoke`. A count of requests cannot establish elapsed load time.
+
+If cars arrive late in data saver mode, run `node tests/first-files-return.mjs`. Load `public/app-ext/first-files.js` both before and after pressing Start. Check for no extra street downloads before the press. Once the press disables the button, the people and car files should start once without waiting for a second click.
 
 For a timeout in `scripts/boot-smoke.mjs` identify the stage that stopped progressing. Check startup, W press, W release and mobile location recovery separately. Compare the loading percentage with `__game.worldFrames`. Keep the original timeout in the report even if a diagnostic run eventually finishes. Give the remote result for the same commit separately.
 
