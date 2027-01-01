@@ -841,6 +841,25 @@ for (const mode of ['complete','interrupted','expired','other']) {
       s.dispose();
     }
 
+    // A work trip and a break can fall on the same short game day.
+    // Keep one talk on the card but let the second day change the walk.
+    rawSave = null;
+    for (const day of [0,1]) {
+      setGameDay(addDays(realKey(),day),true);
+      for (const rest of [false,true]) {
+        const both = neighbours(1211,rest ? 20 : 502), s = load();
+        hour = rest ? 14 : 12;
+        for (const [i,a] of both.entries())
+          change(a,rest ? ['park_leisure','cafe_break'][i] : 'commute_transit',16);
+        const lines = meet(s,both);
+        assert.equal(lines[0].meeting.personal, rest);
+        assert.equal(both[0].npc.met[both[1].npc.displayName] || 0, +!rest);
+        assert.equal(both[0]._cp === both[1], rest && day === 1);
+        s.dispose();
+        assert.equal(JSON.parse(rawSave).rows[0][2].filter(e=>e[2]==='talk').length,day+1);
+      }
+    }
+
     // A coworker and a relative of the same person, as in census tile
     // -9,18 slots 6,2,7. Control the footpath and time of arrival, use the
     // shipped chances. Neither the route nor these IDs are real residents.

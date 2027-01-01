@@ -153,6 +153,35 @@ assert.deepEqual(sharedHistory(ends,start+132).save(start+132),ends);
   assert.ok(!loaded.recognize(a,b,start+11*D,office));
 }
 
+// A short exchange en route must not take the day's only chance to
+// become friends. Keep the walk between the two talks when reordering.
+{
+  let h = sharedHistory();
+  for (let d = 0; d < 2; d++) {
+    const t = start+d*D, rest = t+H/4;
+    assert.equal(h.record(a,b,t,office,'talk',0), true);
+    assert.equal(h.hasFriend(a,t), false, 'commuting cannot deepen a bond');
+    assert.ok(h.record(a,b,t+H/8,office,'walk'));
+    assert.equal(h.record(b,a,rest,park,'talk',1,true), 'replaced');
+    assert.equal(h.record(a,b,rest+H,office,'talk',2,true), false);
+    const data = h.save(rest+H);
+    h = sharedHistory(data,rest+H);
+    assert.deepEqual(h.save(rest+H), data);
+    assert.equal(h.recognize(b,a,rest+H,park), d ? 'friend' : 'regular');
+    assert.deepEqual(h.recall(a,b,rest+H,park),
+      {talks:d+1,walks:d+1,familiar:true,ageMs:H,topic:2});
+    assert.equal(h.hasFriend(a,rest+H), !!d);
+  }
+}
+{
+  const h = sharedHistory();
+  assert.ok(h.record(a,b,late,office,'talk',0));
+  assert.equal(h.record(b,a,late+1001,park,'talk',1,true),false);
+  assert.equal(h.recognize(a,b,late+1001,park),undefined);
+  assert.ok(h.record(b,a,late+6*H,park,'talk',2,true));
+  assert.equal(h.recognize(a,b,late+6*H,park),'regular');
+}
+
 // Three later conversations on the way to work can fill the weekly
 // history. They do not replace the last time both had a break together.
 for (const close of [false,true]) {
