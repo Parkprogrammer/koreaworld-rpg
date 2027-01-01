@@ -32,7 +32,10 @@ const settings={
 const unported={
   // Shared by this player's characters. Includes one-time rewards, scores,
   // bills, entitlements, route plans and the timed stop visit journal.
-  localplay:['koop.sites','seoulworld-rpg.places.v1','seoulworld-rpg.haebangchon.v1','seoulworld-rpg.ci.bowl',
+  localplay:['seoulworld-rpg.kiln.v1.','seoulworld-rpg.kiln.v1.album',
+    'moonware.auction.v1','moonware.auction.shared.v1','moonware.comebacks.v1','moonware.sponsors.v1',
+    'moonware.depot.v1','moonware.rally.v1','moonware.excavation.v1','moonware.rim.v1',
+    'koop.sites','seoulworld-rpg.places.v1','seoulworld-rpg.haebangchon.v1','seoulworld-rpg.ci.bowl',
     // Street relationships, households and county visits belong to
     // the shared local world across changes of the active body.
     'koop.neighbor-stories.v1','koreaworld.county-life.v1',
