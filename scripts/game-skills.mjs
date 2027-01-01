@@ -78,6 +78,12 @@ export function check() {
     }
   }
   links(index, guide);
+  for (const [file, text] of [['AGENTS.md', agents], ['CLAUDE.md', read('CLAUDE.md')]]) {
+    for (const lang of ['한국어', 'English']) {
+      const target = index + '#' + lang.toLowerCase();
+      if (!text.includes('(' + target + ')') || !guide.includes('\n## ' + lang + '\n')) errors.push(file + ' -> ' + target);
+    }
+  }
   for (const dir of readdirSync(root + '.claude/skills')) {
     if (dir.startsWith('koop-') && !skills.some(([name]) => name === dir)) errors.push('Missing route for ' + dir);
   }

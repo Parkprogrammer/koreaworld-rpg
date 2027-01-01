@@ -19,6 +19,8 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 
 장소의 성공 처리가 한 번만 실행되는 지점에서 `K.fun()`을 호출한다. 일일 경험치 제한은 그 뒤에 확인한다. `K.reward()`는 기록 경신과 추가 보너스에도 쓰므로 각 지급을 따로 센다.
 
+거리에서 E키 안내가 보이지 않으면 `public/interact/city-interact.js`가 선택한 `__game.interact.current`와 화면의 `button.ci-prompt`를 비교한다. 버튼 가운데에서 `document.elementFromPoint`가 버튼이나 그 안의 요소를 가리키는지 확인한 뒤 실제 키와 터치로 조작한다.
+
 UI를 바꿨으면 [디자인 원칙](../../../design-principle/ui-ux/README.en.md)과 `AGENTS.md`의 검수를 따른다. 입력, 화면, 실제 상태, 저장값 중 처음 틀린 단계를 고친다. 화면만 갱신하고 보상 함수가 두 번 불리는 문제를 남기지 않는다.
 
 ## English
@@ -32,6 +34,8 @@ UI를 바꿨으면 [디자인 원칙](../../../design-principle/ui-ux/README.en.
 Run `node scripts/ci-tests.mjs only visit-namsangol.mjs visit-ikseon-pay.mjs` to check the end of a round. A three-kick personal best earns XP alone. Ten kicks and then twelve each earn one fun boost. Try an empty claw, a win and a repeat win. Get up just before the last sip reaches the mouth and check that the exit animation cannot award it.
 
 For visit games, call `K.fun()` once at the transition to success, before any daily XP limit. Track `K.reward()` separately because it also pays for personal records and extra bonuses.
+
+For a missing street prompt, compare `__game.interact.current` from `public/interact/city-interact.js` with the visible `button.ci-prompt`. Check that `document.elementFromPoint` at its center hits the button or a descendant. Then exercise the keyboard and touch controls.
 
 Follow [the design rules](../../../design-principle/ui-ux/README.en.md) and `AGENTS.md` for UI work. Isolate the first divergence among input, display, simulation and storage. Check that one interaction produces one effect.
 
