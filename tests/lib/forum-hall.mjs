@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as T from '../../src/three-ns.js';
 import { SITES } from '../../public/places/sites.js';
-import { THINGS } from '../../public/ui/things-to-do.js';
+import { goThing, THINGS } from '../../public/ui/things-to-do.js';
 
 const noop = () => ({ addColorStop() {} });
 const ctx = new Proxy({}, { get: (o, k) => o[k] ?? noop });
@@ -37,12 +37,21 @@ export async function inspect(id, create, venue, build, counts, seats, dimension
   visit.tick();
   assert.equal(group.children.length, 1, 'one exterior batch per site');
   const triangles = group.children.reduce((n, m) => n + m.geometry.index.count / 3, 0);
-  const [, , lon, lat, yaw] = world.jumpSpots.find(([name]) => name === venue.name + ' 정문');
-  assert.ok(
-    THINGS.some(([, items]) =>
-      items.some(([, , pins]) => pins?.some(([, a, b, , c]) => lat === a && lon === b && yaw === c)),
-    ),
+  const [gate, , lon, lat, yaw] = world.jumpSpots.find(([name]) => name === venue.name + ' 정문');
+  // Search applies a walking direction only when the name and coordinates
+  // handed over by Help match the same world pin.
+  const [what, , pins] = THINGS.flatMap(([, items]) => items).find(([, , to]) =>
+    to?.some(([, a, b]) => lat === a && lon === b),
   );
+  const pin = pins.find(([, a, b]) => lat === a && lon === b);
+  const visits = [];
+  const g = { st: { mode: 'walk' }, ensureSearch: async () => ({ visit: (row) => visits.push(row) }) };
+  assert.equal(await goThing(g, what, pin), true);
+  assert.equal(visits.length, 1);
+  const [[name, , type, px, pz]] = visits;
+  assert.equal(name, gate);
+  assert.equal(type, 'p');
+  assert.ok(Math.hypot(px - (lon - 126.978) * 88237.38, pz - (37.5665 - lat) * 110950) < 1);
   let landing = false;
   for (const d of venue.doors) {
     p.set(x + d.x + d.nx, d.y, z + d.z + d.nz);
