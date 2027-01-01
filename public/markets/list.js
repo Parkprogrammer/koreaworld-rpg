@@ -31,4 +31,5 @@ export const MARKETS = [
   ['market-nammun', 37.47386, 126.90078, 250, () => import('./nammun.js')], // Starlight Nam-Mun, Doksan-dong,
   ['market-taereung', 37.59851, 127.07736, 320, () => import('./taereung.js')], // Taereung
   ['market-gukje', 35.10262366, 129.02808354, 125, () => import('./gukje.js')],
+  ['market-dongwon', 37.59007, 127.09178, 300, () => import('./dongwon.js')], // Dongwon market at Myeonmok station
 ];
