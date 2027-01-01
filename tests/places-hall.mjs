@@ -35,11 +35,11 @@ try {
   };
   // The phone can switch back to the original citizen without teleporting.
   // The event fires while the room still belongs to the outgoing one.
-  const events = new EventTarget(), keys = ['addEventListener', 'removeEventListener'];
-  const descriptors = keys.map(k => Object.getOwnPropertyDescriptor(globalThis, k));
+  const events = new EventTarget(), listenerNames = ['addEventListener', 'removeEventListener'];
+  const descriptors = listenerNames.map(k => Object.getOwnPropertyDescriptor(globalThis, k));
   const enter = () => openHall(K, { name: '관람석', build: () => ({ group: new THREE.Group(), start: { x: 2, z: 3 } }) });
   try {
-    for (const k of keys) globalThis[k] = events[k].bind(events);
+    for (const k of listenerNames) globalThis[k] = events[k].bind(events);
     const visiting = enter(); await advance(360);
     const room = await visiting;
     room.move(6, -5, 2);
@@ -73,7 +73,7 @@ try {
     assert.equal(await interrupted, null);
     assert.equal(getEventListeners(events, 'koop:body').length, 0);
   } finally {
-    keys.forEach((k, i) => descriptors[i] ? Object.defineProperty(globalThis, k, descriptors[i]) : delete globalThis[k]);
+    listenerNames.forEach((k, i) => descriptors[i] ? Object.defineProperty(globalThis, k, descriptors[i]) : delete globalThis[k]);
   }
   const fading = open(); K.closed = true; await advance(360);
   assert.equal(await fading, null); assert.equal(builds, 0); assert.equal(await open(), null); outside();
