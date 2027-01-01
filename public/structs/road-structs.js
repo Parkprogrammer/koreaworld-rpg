@@ -44,7 +44,7 @@ const streets = streetWalls();
 
 // Browser workers fetch the north-bank paths only for the owning tiles.
 // Local survey tools also build tiles synchronously from file URLs.
-const seogangCell=(x,z)=>z===5 && (x===-10 || x===-9) || x===-9 && z===4;
+const seogangCell=(x,z)=>z===5 && (x===-10 || x===-9) || x===-9 && z===4 || x===-10 && (z===6 || z===7);
 let seogangAccess, loading;
 const seogang=()=>loading ??= import('./seogang-walk.js').then(m=>{seogangAccess=m;});
 if(import.meta.url.startsWith('file:'))await seogang();
@@ -231,7 +231,7 @@ export function mk(I, b, h) {
   const ranges=[];
   let seorae, hajung;
   let pavilion, fieldMarks;
-  let flares, forks, paint, umyeonNorth, crossings, wallPaint, platforms, below, nodeul, bank, zones, mapoNorth;
+  let flares, forks, paint, umyeonNorth, crossings, wallPaint, platforms, below, nodeul, sgRows, bank, zones, mapoNorth;
   const f = (ch, B, ways, hd, neighbours, dist, nearby, handed) => {
     ranges.length=0;
     fieldMarks=null;
@@ -246,6 +246,7 @@ export function mk(I, b, h) {
       B=>{bank=bankRamps(B,ranges,han[11]);} : null;
     mapoNorth=ch.tx===-7 && ch.tz===6 && han[8]?.mapo && han[8];
     nodeul=ch.tx===-4 && ch.tz===11 ? [] : null;
+    sgRows=ways && seogangCell(ch.tx,ch.tz) && han[7] ? [] : null;
     // One pavement along the outside. A second footway between the
     // ground lane and the viaduct would climb across the landing.
     const spur=ways && ch.tx===-5 && ch.tz===11 ? ways.findIndex(r=>r.w===4.4 && near(r.pts[0],-1985.4,5820.3)) : -1;
@@ -549,6 +550,10 @@ export function mk(I, b, h) {
   };
   f.curve = (r,pts,near) => {
     if (isBored(r.flags)) { if (near) bored.push({ r, pts }); return []; }
+    if(r.c===1 && pts[0]?.[0]<-4910 && pts[0][0]>-4980 && han[7]){
+      const arms=seogangAccess?.seogangRoad(han[7],r,pts);
+      if(arms){r.trace?.(arms);return arms;}
+    }
     prepareRamp(r,pts,near,han[15]);
     joinDeck(r,pts,han);
     const parts=outsidePavement(r,pts);
@@ -631,11 +636,13 @@ export function mk(I, b, h) {
     // profile and must keep their independent grade.
     if (typeof y==='number' && n>1) ranges.push(i,i+n,y);
     else if (nodeul && typeof y!=='number') nodeul.push([i,i+n]);
+    else if (sgRows && typeof y!=='number') sgRows.push([i,i+n]);
   };
   f.hd = (road, hd, transfers,tiles,flip,onRoad,house) => {
     const marked=fieldMarks;
     fieldMarks=null;
     if(nodeul && road)nodeulPaint(road,nodeul);
+    if(sgRows && road)seogangAccess?.seogangPaint(han[7],road,sgRows);
     if(road && seorae?.length)seoraePaint(road,seorae);
     if (!road || !hd && !paint && !umyeonNorth && !crossings && !ranges.length) {
       paint=forks=null;
@@ -734,7 +741,7 @@ export function mk(I, b, h) {
   // Walls of the shopping streets come by area, before the first tile that touches one is built.
   f.near=(tx,tz,job)=>{
     let walls=streets.want(tx*500+250,tz*500+250,350);
-    if (!seogangAccess && job?.lod==='near' && seogangCell(tx,tz)) {
+    if (!seogangAccess && (job?.lod==='near' && seogangCell(tx,tz) || tx===-10 && tz===7)) {
       const ready=seogang().catch(()=>{loading=null;});
       walls=walls ? Promise.all([walls,ready]) : ready;
     }
@@ -775,6 +782,8 @@ export function mk(I, b, h) {
   // A bridge that leads into a tunnel comes down to the ground its mouth stands on. The baked end heights still expect the
   // road to go on over the hill.
   f.deck = (r,P,paint) => {
+    // Keep the shallow slab even at the end touching the main deck.
+    if (r.pts?.arm)return [0,0];
     const grade=deckPaint(r,P,paint);
     if (!r.b || !mouths.length) return grade;
     const at=[P[0],P.at(-1)].map(p => mouths.some(m => hypot(p[0]-m[0],p[1]-m[1])<2));
@@ -797,9 +806,10 @@ export function mk(I, b, h) {
     }
     // Viaducts, bridges and ramps outside Seoul: the heights of the NGII HD road map.
     if (level && r.b && !(r.f & 128) && !underSeaDeck(P)) level(P,Y,TB[5][0],mouths);
+    if (r.pts?.arm)seogangAccess.seogangGrade(han[7],P,Y,r,ht);
     if (r.b) raiseSeaDeck(P,Y,r.w,r.c);
   };
-  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => P.joins || loop(P) || han[15] && donghoArm(P);
+  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => P.joins || P.arm || loop(P) || han[15] && donghoArm(P);
   const palaceFootprints=new Set([
     '834,1598.7,10','916.1,1617.1,8', // Namsan beacon and shelter, drawn by public/sites/namsan-summit.js
     '-42.8,-1099.6,8','-724,-338.7,8','-889,-586,12','-892.3,-590.7,16',
@@ -1751,11 +1761,15 @@ function build(items, ch, [B, ways], rg, overpass) {
   if (!openings?.length) openings=null;
   const vv = VETO[ch.tx + ',' + ch.tz]; curV = null;
   if (vv) { curV = new Set(); for (let i = 0; i < vv.length; i += 2) curV.add(vv[i] + ',' + vv[i + 1]); }
-  if (!mine.length || !near && mine.every(it => it.t != 2)) return;
+  const onSeogang=near && seogangCell(ch.tx,ch.tz) && han[7];
+  // The river tile owns the two short abutment walks even though it
+  // has no separate tunnel or footbridge in the structures file.
+  if (!onSeogang && (!mine.length || !near && mine.every(it => it.t != 2))) return;
   // 워커는 roadSegs를 ways.filter로 만든다: 이 청크의 ways 배열에서만 상판,계단 길을 덧붙여 돌려준다(본 루프가 평면 띠로 다시 그리지 않게 ways에는 넣지 않음)
   if (near) ways.filter = f => [...ways, ...out].filter(f);
-  if (near && seogangCell(ch.tx,ch.tz) && han[7])
-    seogangAccess?.seogangWalk(han[7],B,ways,out,{extrude,shells:steelwork.shells,ht,column});
+  if (onSeogang)
+    seogangAccess?.seogangWalk(onSeogang,B,ways,out,{extrude,shells:steelwork.shells,ht,column});
+  if (!mine.length) return;
   if (near && rg) boredWays(rg, out);
   const steel = TB[11], rail = TB[9], conc = TB[15], dark = [.012, .012, .014], ASP = TB[4][1].map(v => v ** 2.2), WHT = [.78, .78, .74], TILE = [.62, .6, .52], UPW = [.2, .2, .21], CEIL = [.1, .1, .11], LAMP = [1, .9, .66];
   // 터널 속 (이 청크에 드는 구간만): 노면,차선, 아래 밝은 타일 벽과 위 어두운 벽, 천장, 천장 양쪽 조명 줄,

@@ -9,7 +9,8 @@ import { createSwim } from '../public/swim/swim.js';
 import { BRIDGES } from '../public/nature/banpo.js';
 import { decodeTerrainTile, fineHeight } from '../src/chunk-format.js';
 import { sampleTri, decodeSurfaceTile, buildTerrainTileMesh } from '../src/streamer.js';
-import { HAN_BRIDGE_PROFILES, deckYAt, offsetAt } from '../src/han-geo.js';
+import { bridgeStone } from '../public/props-ext/sign-extras.js';
+import { HAN_BRIDGE_PROFILES, deckYAt, offsetAt, hanDecks } from '../src/han-geo.js';
 import { pierStations, mapoPiers } from '../public/app-ext/han-parts.js';
 import { mapoEdge } from '../src/mapo-section.js';
 import { mapoPath } from '../public/app-ext/mapo-bridge.js';
@@ -35,6 +36,38 @@ for(const [code,waves] of [[shader.f,riverRipples],[lake[1],ripples]]) {
 const raw=json('data/han-river.json');
 setHanRiverData(raw);
 setHanWaterShader(shader);
+// The name stones rest on each parapet even on a rising, turning or
+// flared deck. The opening of a slip road must stay clear.
+{
+  const geo = hanDecks();
+  assert.equal(geo.names, raw.bridges);
+  let count = 0;
+  for (const [i, b] of geo.profiles.entries()) {
+    if (/철교$/.test(geo.names[i][0])) continue;
+    const d = b.decks[0];
+    for (const dir of [1, -1]) for (const sg of [1, -1]) {
+      const q = bridgeStone(geo, b, sg, dir);
+      assert.ok(q, 'missing stone ' + [i, dir, sg]);
+      assert.ok(Math.abs(Math.hypot(q.ux,q.uz)-1)<1e-6);
+      const {s} = q, gaps = d.exits?.[+(sg > 0)] || [];
+      assert.ok(Math.abs(deckYAt(d,s)-q.y)<.01);
+      for (let k=0;k<gaps.length;k+=2) assert.ok(s+1.7<gaps[k] || s-1.7>gaps[k+1]);
+      for(const t of [-1.6,0,1.6]) {
+        const x = q.x + q.ux*t - b.x1, z = q.z + q.uz*t - b.z1;
+        const a = b.ux*x + b.uz*z, l = b.ux*z - b.uz*x - offsetAt(b.curve,a);
+        const h = d.mapo ? mapoEdge(a,sg,true)-.15 : geo.slabHalf(d,a,sg)-.25;
+        assert.ok(Math.abs(sg*l-h)<.1,'name missed rail '+[i,dir,sg,t,a,l,h]);
+      }
+      count++;
+    }
+  }
+  assert.equal(count,92);
+  const b=geo.profiles[7];
+  // Surveyed B2 501 midpoints and the two carriageway pairs at the joins.
+  for(const [s,l] of [[-92,-.05],[0,-.45],[220,-.65],[470,-.85],[640,-1.05],[810,-1.13],[890,-.945]])
+    assert.ok(Math.abs(offsetAt(b.curve,s)-l)<.12,'Seogang median '+s);
+}
+
 // The pier reflections of the water stand at the piers of the bridges, to a metre.
 for (const [i,row] of raw.packed.entries()) {
   const line=shader.f.split('\n').find(l=>l.includes('{c=') && l.includes('abs(o.x-('+row[2].toFixed(2)+'))'));
@@ -65,7 +98,9 @@ function bridgeViews(multi) {
   const g = shade.geometry, deck = river.group.getObjectByName('han-bridge-decks').geometry;
   assert.ok(shade.castShadow && shade.userData.still && shade.userData.farShadow);
   assert.equal(shade.layers.mask, (1<<29)|(1<<28));
-  assert.equal(g.attributes.position,deck.attributes.position);
+  assert.ok(g.attributes.position.count<g.index.count/3);
+  assert.notEqual(g.attributes.position,deck.attributes.position);
+  assert.ok(g.attributes.position.array.byteLength + g.index.array.byteLength <= 64*1024);
   assert.ok(!cam.layers.test(shade.layers) && g.index.array.byteLength<=40*1024);
   assert.ok(!shade.material.colorWrite && !shade.material.depthWrite);
   shade.updateMatrixWorld();
@@ -144,7 +179,7 @@ function bridgeViews(multi) {
   river.dispose();
   assert.equal(freed, multi ? 4 : 0);
   assert.equal(released,1);
-  assert.ok(!g.attributes.position && deck.attributes.position);
+  assert.ok(g.attributes.position && deck.attributes.position);
   assert.equal(parts[0].onAfterShadow, external);
   for (const m of parts) {
     assert.equal(m.onBeforeRender, Object.getPrototypeOf(m).onBeforeRender);
@@ -285,13 +320,13 @@ assert.ok(!('RIVER_MIRROR' in material.defines) && !u.uMirror);
     }
     const w=Math.round(c.getY(i)*255)*2.56+Math.round(c.getZ(i)*255)/100, k=Math.round(c.getX(i)*255);
     // Kinds 5 to 8 lie side by side on the deck of Gangdong Bridge, measured from their own yellow line.
-    assert.ok(k<=8 && w>=7 && w<=60 && (k>4 || Math.abs(Math.abs(uv.getX(i)-256)-w/2)<.006),'deck edge '+[k,w,uv.getX(i)]);
+    assert.ok(k<=9 && w>=7 && w<=60 && ((k>4 && k<9) || Math.abs(Math.abs(uv.getX(i)-256)-w/2)<.006),'deck edge '+[k,w,uv.getX(i)]);
     kinds.add(k);
   }
   assert.equal(bedEnd,HAN_BRIDGE_PROFILES[12].decks[0].sB);
   for(const sides of end) assert.deepEqual(sides.slice(2),[1448,1448,1448]);
   // Mapo uses two measured deck meshes instead of the procedural kind 3.
-  assert.deepEqual([...kinds].sort(),[0,1,2,4,5,6,7,8]);
+  assert.deepEqual([...kinds].sort(),[0,1,2,4,5,6,7,8,9]);
   const bridge=HAN_BRIDGE_PROFILES[14], deck=bridge.decks[0];
   const station=536, cx=bridge.x1+station*bridge.ux, cz=bridge.z1+station*bridge.uz;
   let cap=0;
@@ -410,29 +445,44 @@ assert.ok(!('RIVER_MIRROR' in material.defines) && !u.uMirror);
       for(const l of [-14,11.9]) assert.ok(!cast(s,l,26.5,2.2),'steel in a walkway at '+s);
     }
     geo.dispose();
-    const visit=()=>han.nearAt(b.x1+b.ux*1024,b.z1+b.uz*1024);
-    const shadow=()=>han.group.getObjectByName('han-seogang-shadow');
+    const cx=b.x1+b.ux*1024,cz=b.z1+b.uz*1024;
+    han.nearAt(cx,cz);
+    const caster=han.group.getObjectByName('han-deck-shadow');
+    const casts=()=>han.group.children.filter(o=>o.castShadow && o.layers.mask===((1<<29)|(1<<28)));
+    assert.deepEqual(casts().map(o=>o.name),[caster.name],'one draw for the arch and banks per light');
+    const g=caster.geometry, verts=g.attributes.position;
+    const probe=new Mesh(g,caster.material);
+    probe.position.copy(caster.position);
+    probe.updateMatrixWorld();
+    caster.updateMatrixWorld();
+    const light=new OrthographicCamera(-95,95,95,-95,.1,220);
+    const shadowAt=(x,z)=>{
+      light.position.set(x,150,z);
+      light.lookAt(x,0,z);
+      light.updateMatrixWorld();
+      caster.onBeforeShadow(null,null,null,light);
+      const range={...g.drawRange};
+      caster.onAfterShadow();
+      return range;
+    };
+    const span=shadowAt(cx,cz);
+    assert.ok(span.count>=416*3 && span.count<g.index.count/2);
+    const point=new Vector3();
+    for (let i=span.start; i<span.start+span.count; i++)
+      assert.ok(g.boundingSphere.containsPoint(point.fromBufferAttribute(verts,g.index.array[i])));
+    for (const side of [-1,1]) {
+      const at=-1.26+2*side;
+      const eye=new Vector3(cx-b.uz*at,60,cz+b.ux*at);
+      const hit=new Raycaster(eye,new Vector3(0,-1,0),0,4).intersectObject(probe,false)[0];
+      assert.ok(hit && Math.abs(hit.point.y-58.8)<.04,'crown shadow just inside the visible steel');
+      assert.ok(3*hit.faceIndex>=span.start && 3*hit.faceIndex<span.start+span.count);
+    }
+    assert.equal(shadowAt(1e6,1e6).count,0);
     han.nearAt(1e6,1e6);
-    assert.ok(!shadow());
-    visit();
-    const caster=shadow(), proxy=caster.geometry;
-    assert.equal(proxy.attributes.position,p);
-    assert.ok(proxy.index.count/3<=432 && proxy.index.count/3>=384);
-    assert.ok(caster.castShadow && caster.userData.still && caster.userData.farShadow);
-    assert.equal(caster.layers.mask,(1<<29)|(1<<28));
-    const vertex=new Vector3();
-    for (const i of proxy.index.array)
-      assert.ok(proxy.boundingSphere.containsPoint(vertex.fromBufferAttribute(p,i)));
-    let freed=0;
-    proxy.addEventListener('dispose',()=>freed++);
-    han.nearAt(b.x1+b.ux*980,b.z1+b.uz*980);
-    assert.equal(shadow(),caster);
-    han.nearAt(1e6,1e6);
-    assert.equal(freed,1);
-    assert.ok(!shadow() && !proxy.attributes.position);
-    visit();
-    assert.notEqual(shadow(),caster);
-    assert.equal(shadow().geometry.attributes.position,p);
+    han.nearAt(cx,cz);
+    assert.equal(casts().length,1);
+    assert.equal(caster.geometry,g);
+    assert.deepEqual(shadowAt(cx,cz),span);
   }
   // Both lookouts sit on lifts at the south end. The rail is cut
   // across exactly the walking link, not across the whole lay-by.
@@ -732,6 +782,8 @@ for(const low of [false,true]) {
     assert.equal(light.visible,k>0);
     // 분수는 가동 철(3월 15일 ~ 10월 31일)에만 켜진다. 게임 시각이 없는 여기서는 철 안이면 예전처럼 해 질 녘과 밤 (tests/banpo-fountain-season.mjs)
     assert.equal(fountain.visible,fountainOn(Date.now(),undefined,false)<0 && k>0 && !low);
+    assert.equal(u.uBanpo.value.z, Number(fountain.visible), 'only show the fountain reflection while the jets are visible');
+    assert.ok(u.uBanpo.value.y > u.uBanpo.value.x, 'the jet span follows increasing deck stations');
     assert.equal(fountain.material.uniforms.uN.value, tod === 'sunset' ? .6 : k);
     assert.equal(fountain.material.uniforms.uT.value, 43.25);
     assert.equal(u.uF.value.z,k);
@@ -872,34 +924,22 @@ for(let k=0;k<n;k++) {
     }
     g.addEventListener('dispose',()=>events.push(['dispose',g]));
   }
-  // Seogang falls within the wide sun map from Mapo. Retire its
-  // index separately, after disconnecting the shared steel positions.
-  let proxy;
-  const archived=[];
-  function watchArch() {
-    proxy=han.group.getObjectByName('han-seogang-shadow').geometry;
-    assert.ok(proxy.attributes.position && proxy.index);
-    proxy.addEventListener('dispose',()=>archived.push('dispose'));
-  }
+  const fixed=han.group.getObjectByName('han-deck-shadow').geometry;
+  let released=0;
+  fixed.addEventListener('dispose',()=>released++);
   watch(first);
-  watchArch();
   try {
-    globalThis.__koopRest={discard(g){
-      if(g===proxy){
-        assert.ok(!g.attributes.position);
-        archived.push('discard');
-      } else events.push(['discard',g]);
-    }};
+    globalThis.__koopRest={discard(g){ events.push(['discard',g]); }};
     han.nearAt(x,z);
     assert.equal(events.length,0);
     han.nearAt(1e6,1e6);
     assert(!near.visible);
     assert.deepEqual(events,[['discard',first],['dispose',first]]);
-    assert.deepEqual(archived,['discard','dispose']);
+    assert.equal(released,0);
     han.nearAt(x,z);
     const second=near.geometry;
     watch(second);
-    watchArch();
+    assert.equal(han.group.getObjectByName('han-deck-shadow').geometry,fixed);
     assert.notEqual(first,second);
     assert.deepEqual(second.attributes.position.array,first.attributes.position.array);
     han.dispose();
@@ -909,7 +949,7 @@ for(let k=0;k<n;k++) {
     han.dispose();
     assert(!near.visible);
     assert.deepEqual(events.slice(2),[['discard',second],['dispose',second]]);
-    assert.deepEqual(archived,['discard','dispose','discard','dispose']);
+    assert.equal(released,1);
   } finally {
     if(prior===undefined)delete globalThis.__koopRest;
     else globalThis.__koopRest=prior;

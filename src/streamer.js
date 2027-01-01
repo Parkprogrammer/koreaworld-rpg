@@ -4,7 +4,7 @@ import { restCanvas } from '../public/lib/canvas-rest.js';
 import { tileFiles, retrySources, waitForMap, trimLandHints } from './tile-files.js';
 import { steadyBuffer } from './steady-fetch.js';
 import { decodeSeoulCrossings } from './crossing-data.js';
-import { setSignFinish, loadSignFaces, setSignGlow } from './sign-glyphs.js';
+import { setSignFinish, loadSignFaces, setSignGlow, getSignAtlas } from './sign-glyphs.js';
 import { installPbrTextures, startScans } from './pbr-textures.js';
 import { WINDOW_LIGHT_RATES, restRates, windowRatesForHour, occK } from './night-windows.js';
 import { createShopSpill, SHOP_EDGES } from './shop-spill.js';
@@ -41,7 +41,7 @@ import {
   TERRAIN_TILE_SIZE, terrainTileKey,
   decodeTerrainTile, prepareSurvey, refineSteps, fineHeight, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
 } from './chunk-format.js';
-import { buildSignChunkMesh, createSignChunkTask, setSignBoards, setSignBrands, setSignFaces } from './signs.js';
+import { buildSignChunkMesh, createSignChunkTask, setRealSigns, setSignBoards, setSignBrands, setSignFaces } from './signs.js';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
 import { disposeObject3D } from './zero-hitch.js';
 import { getWorkerBridges, bridgeSurfaceAt, bridgeCeilAt, pushBridgeWalls, nearDeckWalls } from './han-geo.js';
@@ -1083,7 +1083,7 @@ const bcPut = (m, b) => { for (let i = Mf((b.x0 - 8) / 32), i1 = Mf((b.x1 + 8) /
 // The extra list (17,000 boxes in Gangnam) loses a few boxes in the middle about twice a second while the player drives. Take just those out of
 // the grid instead of filling it again (150 MB of garbage in 15 s). s: the list as the grid knows it, c: the cells each box went into.
 // Says false when a grid from scratch is simpler or a box has moved since: the buckets always equal those of a rebuild.
-const bcAt = (b, c, o) => { c[o] = Mf((b.x0 - 8) / 32); c[o + 1] = Mf((b.x1 + 8) / 32); c[o + 2] = Mf((b.z0 - 8) / 32); c[o + 3] = Mf((b.z1 + 8) / 32); }, _c4 = [0, 0, 0, 0];
+const bcAt = (b, c, o) => { c[o] = Mf((b.x0 - 8) / 32); c[o + 1] = Mf((b.x1 + 8) / 32); c[o + 2] = Mf((b.z0 - 8) / 32); c[o + 3] = Mf((b.z1 + 8) / 32); };
 const bcKeep = (G, list, from = 0) => {
   if (!G.c || G.c.length < list.length * 4) { const c = new Int32Array(list.length * 5 + 256); if (G.c) c.set(G.c); G.c = c; }
   for (let i = from; i < list.length; i++) { G.s[i] = list[i]; bcAt(list[i], G.c, i * 4); }
@@ -1092,20 +1092,35 @@ const bcKeep = (G, list, from = 0) => {
 // Compact a private copy or a cell in order. Owners can still hold the previous extra list.
 const bcDrop = (a, gone) => {
   let n = 0;
-  for (let i = 0; i < a.length; i++) if (i in a && !gone.has(a[i])) {
+  // In Seoul a few props usually leave from the final hundred of
+  // 70,000 boxes. Find the first affected slot before checking the
+  // suffix. Compact sparse lists and large batches in one pass.
+  if (a.length > 4096 && gone.size <= 4 && !a.includes(undefined)) {
+    n = a.length;
+    for (const b of gone) {
+      const i = a.indexOf(b);
+      if (i >= 0) n = Mn(n, i);
+    }
+  }
+  for (let i = n; i < a.length; i++) if (i in a && !gone.has(a[i])) {
     if (n !== i) a[n] = a[i];
     n++;
   }
   a.length = n;
   return a;
 };
-const bcSync = (G, list) => {
+const bcSync = (G, list, fixed) => {
+  const first = fixed?.at ?? 0, end = first + (fixed?.n ?? 0);
   const { s, c, m } = G, n = s.length, gone = [], limit = Mx(600, n >> 5);
   let j = 0;
   for (let i = 0; i < n; i++) {
     if (s[i] !== list[j]) { if (gone.push(i) > limit) return false; continue; }
-    bcAt(s[i], _c4, 0); const o = i * 4;
-    if (_c4[0] !== c[o] || _c4[1] !== c[o + 1] || _c4[2] !== c[o + 2] || _c4[3] !== c[o + 3]) return false;
+    const b = s[i], o = i * 4;
+    // Only the original landmark outlines stay fixed in XZ. Match
+    // each reference in case another owner spliced the shared list.
+    if (i >= first && i < end && b === fixed.boxes[i - first]) { j++; continue; }
+    if (Mf((b.x0 - 8) / 32) !== c[o] || Mf((b.x1 + 8) / 32) !== c[o + 1] ||
+        Mf((b.z0 - 8) / 32) !== c[o + 2] || Mf((b.z1 + 8) / 32) !== c[o + 3]) return false;
     j++;
   }
   // An entire elevated line can lose over 750 boxes at once, a small fraction of a city grid.
@@ -1130,7 +1145,15 @@ const bcSync = (G, list) => {
     }
   }
   for (let q = j; q < list.length; q++) bcPut(m, list[q]);
-  bcKeep(G, list, gone[0] ?? n);
+  // The survivors' cells were just checked, including boxes that moved.
+  // Slide each run once, now that the old slots are no longer needed for
+  // removal. Only newcomers at the end need new cell coordinates.
+  for (let k = 0; k < gone.length; k++) {
+    const start = gone[k] + 1, end = gone[k + 1] ?? n;
+    if (start < end) c.copyWithin((start - k - 1) * 4, start * 4, end * 4);
+  }
+  for (let i = gone[0] ?? j; i < j; i++) s[i] = list[i];
+  bcKeep(G, list, j);
   G.n = list.length; G.f = list[0]; G.l = list[list.length - 1];
   return true;
 };
@@ -1227,7 +1250,13 @@ const STEP = .26; // ordinary step, up to the handhold threshold in carjack/stre
 // A bicycle sprint or a long walking frame can cross a thin rail.
 // Only split actual travel, leaving relocations by entrances or props alone.
 export function pushWalker(coll, st, oldX, oldZ, travel) {
-  const p = st.pos, radius = .35, probe = p.y + .5, step = p.y + STEP + 1e-6;
+  // Feet can tuck in on the way up, but not above the peak of this jump.
+  // With 20 m/s² gravity the remaining rise is vy² / 40.
+  const rise = st.onGround ? STEP : st.vy > 0 ? Mn(STEP, st.vy * st.vy / 40) : 0;
+  const p = st.pos, radius = .35, probe = p.y + .5, step = p.y + rise + 1e-6;
+  // A flat walkable cap keeps its usual grounded approach. In the air it
+  // follows the same reach as a plain box. Ramps keep their slope probe.
+  const cap = st.onGround ? probe : step;
   if (travel) coll.streetDecks?.slide(p, oldX, oldZ, st.onGround ? STEP : 0);
   if (travel > radius && (st.bike || coll.extra?.length || coll.propObstacles?.length)) {
     const dx = p.x - oldX, dz = p.z - oldZ, distance = Mh(dx, dz);
@@ -1235,12 +1264,12 @@ export function pushWalker(coll, st, oldX, oldZ, travel) {
       const n = Math.ceil((distance - 1e-6) / radius);
       p.x = oldX + dx / n; p.z = oldZ + dz / n;
       for (let i = 1; i < n; i++) {
-        coll.push(p, radius, probe, probe, step);
+        coll.push(p, radius, probe, probe, step, cap);
         p.x += dx / n; p.z += dz / n;
       }
     }
   }
-  coll.push(p, radius, probe, probe, step);
+  coll.push(p, radius, probe, probe, step, cap);
 }
 
 // Query before gravity so a long downward frame cannot pass through a prop.
@@ -1644,8 +1673,16 @@ export class ChunkCollider {
     let best = Mn(bridgeCeilAt(x, z, y0, y1, true), this.solids?.ceil(x, z, y0, y1) ?? Infinity, this.streetDecks?.ceil(x, z, y0, y1) ?? Infinity), gh = NaN;
     this._sc(x, z, y => { const bot = y - 1.38; if (y0 < y - .35 && y1 > bot && bot < best) { if (gh !== gh) gh = this._terrainAt(x, z); if (y > gh + 1.8) best = bot; } }); return best;
   }
-  addExtra(list) { this.extra.push(...list); }
+  addExtra(list, fixedXZ) {
+    // The initial landmarks already have more than 65,535 boxes.
+    // Do not pass the entire country as arguments on a mobile browser.
+    const at = this.extra.length, n = list.length;
+    if (n > 8192) for (let i = 0; i < n; i++) this.extra.push(list[i]);
+    else this.extra.push(...list);
+    if (fixedXZ === true) this._fixedXZ = { at, n, boxes: list };
+  }
   removeExtra(list) {
+    if (list === this._fixedXZ?.boxes) this._fixedXZ = null;
     const gone = new Set(list);
     const old = this.extra, grid = this._bg.get(old);
     this.extra = bcDrop(old.slice(), gone);
@@ -1663,7 +1700,7 @@ export class ChunkCollider {
     if (list.length < 48 || r > margin) return list;
     let G = this._bg.get(list);
     if (!G || G.f !== list[0] || G.v !== list._v || list.length < G.n || G.l !== list[G.n - 1]) {
-      if (!G?.s || G.v !== list._v || !bcSync(G, list)) G = { n: list.length, f: list[0], l: list[list.length - 1], v: list._v, m: null };
+      if (!G?.s || G.v !== list._v || !bcSync(G, list, this._fixedXZ)) G = { n: list.length, f: list[0], l: list[list.length - 1], v: list._v, m: null };
       this._bg.set(list, G);
     } else if (G.n !== list.length) {
       // Only appended since the grid was built (landmark outlines, zones and street props arrive this way into the 11k extra list):
@@ -1772,7 +1809,7 @@ export class ChunkCollider {
     if (clipped) { target.x = q.x; target.z = q.z; }
     return clipped;
   }
-  push(p, r, y = -Infinity, fromY = y, stepY = y) {
+  push(p, r, y = -Infinity, fromY = y, stepY = y, capY = y) {
     let hit = null; const tx = Mf(p.x / CHUNK_SIZE), tz = Mf(p.z / CHUNK_SIZE), gOnly = y === -Infinity;
     // 지하의 차체를 지상 건물 평면으로 밀지 않는다. 실제 노면의 벽과 높이가 지정된 구조물은 계속 검사한다.
     const underground = !gOnly && this.onTunnelFloor?.(p.x, p.z, y);
@@ -1787,7 +1824,11 @@ export class ChunkCollider {
         if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r) continue;
         // A foot clears a low box. A landmark stair can span two risers
         // within the body radius, and a backrest rises above its seat.
-        const probe = li < k0 && !b0._landmark && !b0.walkableRoof && !this.streetTops?.THINGS[b0.kind] ? stepY : y;
+        let probe = y;
+        if (li < k0 && !b0._landmark && !this.streetTops?.THINGS[b0.kind]) {
+          if (!b0.walkableRoof) probe = stepY;
+          else if (!b0.ridge) probe = capY;
+        }
         if (probe > b0.top || li < k0 && y < (b0.low ?? -Infinity) || b0.ledge || b0.bx !== undefined && y < (b0.rt ?? b0.top - 3) || probe > slopeTop(b0, p.x, p.z)) continue;
         // A descending pilot can land on a roof from above. Raised signs,
         // bridge rails and walls without a roof still use the height at contact.
@@ -1853,7 +1894,7 @@ export class ChunkCollider {
           continue;
         }
         if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1 || b.top > limit || b.walkableRoof === false || b.ridge || b.in || b.ledge) continue;
-        if (!i && !this.standable(b, ground)) continue;
+        if (!i && (b.underDeck && b.top < ground + .2 || !this.standable(b, ground))) continue;
         if (pointInPoly(x, z, b.pts)) best = b.top;
       }
     }
@@ -2917,7 +2958,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // Share a file between shop lookups, arrivals and the sign queue. A
   // failed read stays pending for the next visit, never an empty street.
   // Real colours of the signs of a shopping street have to be there before the first of them hangs.
-  const boardsP = import(/* @vite-ignore */ new URL('props-ext/street-boards.js', document.baseURI).href).then(m => (setSignBoards(m.paintAt), m.want), () => 0);
+  const boardsP = import(/* @vite-ignore */ new URL('props-ext/street-boards.js', document.baseURI).href).then(m => (setSignBoards(m.paintAt), setRealSigns(m.real), m.want), () => 0);
   const seoulShops = tileFiles(UI.lods.high.cap, async (k, signal) => {
     const paint = boardsP.then(want => want && want(...k.split(',').map(Number)));
     const {sFile, s} = manifest.chunks[k];
@@ -3470,6 +3511,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (zeroHitch && lCam) { zeroHitch.updateFrustum(lCam); zeroHitch.cullChunkDetails(loaded, lCam, 520, isFast(), lPX, lPZ); }
     if (lSpd <= 28 && lAlt <= 160) for (const e of loaded.values()) {
       if (e.waitSources && now >= e.waitSources.next && !inFl.has(e.key)) void retrySources(e, loaded, now);
+      // Signs made while the letters of the street before still filled the sheet
+      if (e.lod === 'near' && e.signMesh?.userData.lacks && !e.redo && getSignAtlas().room >= Mn(e.signMesh.userData.lacks, 200)) { e.signMesh.userData.lacks = 0; e.redo = 1; e.ps = undefined; }
       if (e.lod !== 'near' || e.signMesh && !e.redo || e.ps === null || signQ.has(e.key) || distL(cMid(e.tx), cMid(e.tz)) > 620) continue;
       e.ps ? enqSign(e.key, e.tx, e.tz, e.ps) : (e.m?.sFile || commSignsMap.has(e.key)) && !e.sf && reqDefSigns(e.key, e);
     }

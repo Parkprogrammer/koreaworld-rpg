@@ -1,11 +1,12 @@
-// North channel at Bamseom. Exercise the actual worker, walking sampler
+// Bamseom north channel and the Yeouido end of Seogang Bridge. Exercise the actual worker, walking sampler
 // and rail collision grid together, including the tiles owning the ends.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { hdChunk } from '../public/traffic-ext/hd-roads.js';
 import { paintedCrossings } from '../public/npc/crosswalk.js';
+import { surveyCells, gridMesh } from '../public/hanriver/yeouido-grid.js';
 import { roadWorker, terrainY } from '../scripts/lib/seoul-road-worker.mjs';
-import { getWorkerBridges } from '../src/han-geo.js';
+import { getWorkerBridges, deckHeightAt as mainDeck, pushBridgeWalls } from '../src/han-geo.js';
 import { createDeckSampler, ChunkCollider, triHitY } from '../src/streamer.js';
 
 const { abs, hypot, ceil }=Math;
@@ -127,6 +128,135 @@ for(let z=2351;z<=2406;z++)for(let x=-4230;x<=-4182;x++){
     assert.ok(abs(h-y)<.101,'steep ground beside the turn '+[x,z]);
 }
 const [x,z]=walks[0].pts[0];
+// Yeouido. The two fragments of Gukhoe-daero touched in plan but
+// dropped more than four metres at the 6/7 tile boundary.
+{
+  const at=(a,d)=>[b.x1+a*b.ux-d*b.uz,b.z1+a*b.uz+d*b.ux];
+  // Use the visible YDM1 road and paint. The DEM is 13-16 cm below
+  // these surfaces and the underpass also runs below the same junction.
+  const cells=(await surveyCells()).filter(([x,z])=>x>=-101 && x<=-99 && z>=75 && z<=77)
+    .map(([x,z,,id])=>[x,z,Int16Array.from({length:2601},(_,i)=>
+      Math.round(terrainY(x*50+i%51,z*50+Math.floor(i/51))*100)),id,[]]);
+  const {p,ix,c}=(await gridMesh(cells)).value;
+  function surface(x,z){
+    let y=-Infinity, white=false;
+    for(let i=0;i<ix.length;i+=3){
+      const j=ix[i]*3,h=triHitY(p,j,ix[i+1]*3,ix[i+2]*3,x,z);
+      if(h>y){ y=h; white=c[j]>200 && c[j+1]>200 && c[j+2]>200; }
+    }
+    assert.ok(Number.isFinite(y));
+    return {y,white};
+  }
+  let south;
+  try {
+    globalThis.fetch=async url=>new Response(fs.readFileSync(new URL(url)));
+    south=await hdChunk({tx:-10,tz:7});
+  } finally { globalThis.fetch=fetchFile; }
+  const joins=[], surfaces=[], marks=[], links=[], toes=[];
+  for(const tz of [5,6,7]) {
+    const {road,roadSegs:rs}=build(-10,tz,true,tz===7 ? south : undefined);
+    const key='-10,'+tz;
+    tiles.set(key,{tx:-10,tz,lod:'near',rs});
+    collider.setRoad(key,road,rs);
+    for(const {pts,ys,bridge,c,w} of rs){
+      if(!bridge || !ys || !pts.some(([x,z])=>abs(s(x,z)+114)<27 && abs(l(x,z))<30)) continue;
+      if(c===7)links.push({pts,ys});
+      if(c!==1)continue;
+      for(const i of [0,pts.length-1]){
+        const [x,z]=pts[i],a=s(x,z);
+        if(abs(a+97)<1 && w===11)joins.push([x,z,ys[i],tz]);
+        if(abs(a+139)<.2)toes.push([x,z,ys[i]]);
+      }
+      for(let i=1;i<pts.length;i++) {
+        const [x,z]=pts[i];
+        assert.ok(abs(ys[i]-ys[i-1])<.09*hypot(x-pts[i-1][0],z-pts[i-1][1]),'bus ramp grade');
+      }
+    }
+    const {pos,idx,norm,uv,col,detail}=road;
+    for(let i=0;i<idx.length;i+=3) {
+      const a=idx[i]*3;
+      if(abs(s(pos[a],pos[a+2])+119)>53 || abs(l(pos[a],pos[a+2]))>28)continue;
+      surfaces.push([pos,a,idx[i+1]*3,idx[i+2]*3,norm[a+1]]);
+    }
+    for(let i=0;i<detail.length-1;i++){
+      const south=detail[i]===121*16+8+3/32;
+      if(!south && detail[i]!==118*16+8+3/32)continue;
+      const x=.5*(pos[3*i]+pos[3*i+3]),z=.5*(pos[3*i+2]+pos[3*i+5]);
+      const a=s(x,z),d=l(x,z),dir=Math.sign(d);
+      if(abs(a-(south ? -92 : 890))<8){
+        const offset=south ? 6.6 : 6.25;
+        assert.ok(abs(5*uv[2*i]-offset-5.5)<.01 && abs(5*uv[2*i+2]-offset+5.5)<.01);
+        assert.equal((Math.floor(-4*col[3*i])>>9),south ? 33 : 26);
+        assert.ok(Math.round(col[3*i+2])&32);
+        const phase=5*uv[2*i+1]-(dir>0 ? a-6 : 4.5-a);
+        assert.ok(abs(phase-8*Math.round(phase/8))<.07,'deck dash phase');
+        marks.push([south,dir]);
+      }
+      i++;
+    }
+  }
+  for(const south of [false,true])for(const dir of [-1,1])
+    assert.ok(marks.some(([bank,sign])=>bank===south && sign===dir),'yellow line reaches the bridge');
+  assert.equal(toes.length,4);
+  for(const [x,z,y] of toes)
+    assert.ok(abs(y-surface(x,z).y)<.06,'returns to grade before the crossing');
+  assert.equal(joins.length,4);
+  for(const [x,z,y,tz] of joins){
+    assert.ok(joins.some(([a,d,h,t])=>t!==tz && hypot(a-x,d-z)<.02 && abs(h-y)<.01),'same endpoint and grade');
+  }
+  // Both sidewalks meet the main deck without missing segments in
+  // the height sampler at the far edge of tile 6.
+  assert.equal(links.length,4);
+  for (const {pts,ys} of links)for(let j=1;j<pts.length;j++){
+    const [x,z]=pts[j-1],dx=pts[j][0]-x,dz=pts[j][1]-z,n=ceil(hypot(dx,dz)*2);
+    assert.ok(abs(ys[j]-ys[j-1])<=.1*hypot(dx,dz));
+    for(let i=0;i<=n;i++)for(const off of [-.4,0,.4]){
+      const len=hypot(dx,dz);
+      const a=x+dx*i/n-dz/len*off,d=z+dz*i/n+dx/len*off,y=ys[j-1]+(ys[j]-ys[j-1])*i/n;
+      assert.ok(abs(deck(a,d,y,1.6)-y)<.18,'on the upper walk');
+      assert.ok(!collider.push({x:a,z:d,y},.38,y+.12,y),'walk blocked at '+[a,d]);
+      // Sample the shared cross-section. Offsets normal to the sloping
+      // path can still be a few centimetres short of the deck.
+      if(s(a,d)>-92.12){
+        const [x,z]=at(-92,l(a,d));
+        assert.ok(abs(mainDeck(x,z,y)-y)<.2 && abs(deck(x,z,y)-y)<.18,'abuts the Han deck');
+      }
+      probes++;
+    }
+  }
+  for(const side of [-1,1])for(let a=-92;a< -82;a+=.25){
+    const [x,z]=at(a,side*12.7-.05),y=mainDeck(x,z);
+    assert.ok(abs(y-18.45)<.28,'missing deck surface');
+    assert.ok(!pushBridgeWalls({x,z},.38,y+.1,{}),'blocked by a bridge wall');
+    probes++;
+  }
+  // OSM 475190608 stays under the slab. Include its actual soffit
+  // triangles and the width of a bus, not just the route centre.
+  for(let d=-13;d<=13;d+=.5)for(const off of [-3.3,-1.65,0,1.65,3.3]) {
+    const [x,z]=at(-119.69+.133*d+off,d),ground=terrainY(x,z)+.1;
+    let low=Infinity;
+    for(const [p,a,e,f,ny] of surfaces){
+      if(ny>-.45)continue;
+      const h=triHitY(p,a,e,f,x,z);
+      if(h>ground)low=Math.min(low,h-ground);
+    }
+    assert.ok(low>4.2,'low clearance '+[d,off,low]);
+    if(abs(d)<10)assert.ok(Number.isFinite(low),'missing slab '+d);
+  }
+  // B323BG016316/017. Sample both white bands and the approach.
+  // An ordinary worker road flush with the survey hides paint on turns.
+  for(const [a,d] of [[-150.37,-2],[-150.37,0],[-154.52,-3.3],[-154.52,5],[-161,-5],[-161,5]]){
+    const [x,z]=at(a,d), {y,white}=surface(x,z);
+    assert.equal(white,a> -160,'missing stripe at '+[a,d]);
+    let high=-Infinity;
+    for(const [p,i,j,k,ny] of surfaces)if(ny>.45){
+      const h=triHitY(p,i,j,k,x,z);
+      if(h>high)high=h;
+    }
+    assert.ok(high<y-.01,'overlap with surveyed surface at '+[a,d,high,y]);
+  }
+}
+
 for(const k of tiles.keys()) collider.setRoad(k,null);
 tiles.clear();
 assert.equal(deck(x,z),-Infinity);

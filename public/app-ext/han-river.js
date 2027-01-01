@@ -38,9 +38,12 @@ void main(){
   plume=mix(plume,.5,smoothstep(.36,1.,max(px.x*3.7,px.y*9.)));
   float foam=.52*plume+.48*grains;
   // The solid core thins into filaments. Integrate its coverage when a pixel spans a row of jets.
-  float shift=(plume-.5)*(.025+.26*spread);
+  // The tail shears into strands. Average its coverage again when the
+  // camera can no longer separate adjacent nozzles.
+  float breakup=spread*smoothstep(.18,.82,foam)*(1.-smoothstep(.12,.65,px.x));
+  float shift=(plume-.5)*(.025+.26*spread)+(grains-.5)*.35*breakup;
   float f=abs(fract(v.x+shift)-.5);
-  float w=.043+.095*spread;
+  float w=.043+.095*spread*(.55+.72*foam);
   float blur=sqrt(w*w+.19*px.x*px.x);
   float core=exp(-f*f/(blur*blur))*w/blur;
   float mist=exp(-f*f/(.036+.13*spread));
@@ -50,7 +53,8 @@ void main(){
   float jet=core*mix(.96,.39,spread)+mist*(.08+.39*spread)*smoothstep(.19,.76,foam);
   // A broken fringe of pale spray at the river. No extra particles or transparent pass.
   float impact=1.-smoothstep(.04,.62+1.5*plume,z);
-  float spray=impact*(.30+.60*foam);
+  jet*=1.-.54*breakup;
+  float spray=impact*(.16+.66*foam)*mix(.38+.62*smoothstep(.26,.67,plume),1.,far);
   float a=clamp(uA*(jet*(1.-.63*impact)+spray),0.,1.);
   float hue=v.x/190.*2.+v.z*.05;
   vec3 lamp=clamp(abs(fract(hue+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);
@@ -64,6 +68,7 @@ void main(){
 // Roadway of the decks, drawn in metres like the streets on land. Until 2026-12 it was a picture of 120 pixels across the whole deck, 25 cm
 // each, so every line was a blurred band up close. A road quad carries its kind and width (cm) in the colour, see paved(), and
 // metres across and along in uv, see lanes().
+// Kind 9 follows the B2 survey on Seogang Bridge.
 // Kinds: 0 bare asphalt, 1 the usual deck, 2 Hangang, 3 Mapo, 4 Wonhyo, 5 bare slab, 6 to 8 a roadway of 2 to 4 lanes of its own (Gangdong Bridge). These follow the A2 lane centres of the road survey
 // (about 3.25 m apart, a little less here so that the edge line stays off the kerb). Lane counts of the others are estimates: as many
 // lanes of about 3.5 m as fit. The carriageway takes 5/6 of the width, as the kerbs of public/nature/han-bridge.js do. Dashes, line widths and paint colours are those of the streets (road.1.1.glsl).
@@ -84,6 +89,13 @@ if(vCast.z<-.5){
   // Gangdong: a slab between the roadways, then roadways of 2, 3 or 4 lanes measured from two metres before their yellow line
   if(kind>4.5){ edge=99.; inner=98.; first=99.; }
   if(kind>5.5){ first=2.; n=kind-4.; lane=(wide-4.)/n; inner=0.; }
+  if(kind>8.5){
+    // Seogang: keep the B2 501 and 503 spacing until the last
+    // transition to the two 11 m carriageways, each with 10 m of lanes.
+    float north=smoothstep(846.,886.,vCast.y), south=1.-smoothstep(-88.,-48.,vCast.y);
+    first=1.035+.22*north+.57*south; n=3.;
+    lane=mix(3.48,10./3.,north+south); edge=11.67+.08*north+.44*south; inner=.74+.36*south;
+  }
   if(kind<.5)edge=99.;
   float near=1.-smoothstep(.03,.2,far), mid=1.-smoothstep(.4,2.2,far);
   float patchy=castNoise(vCast.xy*vec2(.33,.045)), worn=castNoise(vCast.xy*vec2(2.1,.7)), grain=castNoise(vCast.xy*19.);
@@ -119,7 +131,9 @@ if(vCast.z<-.5){
       castRough=.83+.08*grain*near;
     }
   }else if(kind>.5){
-    base*=1.+.06*wheel*mid;
+    // Match the worn tracks of the approach, including the average at a distance.
+    if(kind>8.5)base*=vec3(3.37,3.25,3.02)*(1.-.18*mix(.54,wheel,mid));
+    else base*=1.+.06*wheel*mid;
     // Footway and the paved strip of a wide median: concrete slabs.
     float path=smoothstep(-.5*px.x,.5*px.x,x-edge);
     if(inner>0.)path+=1.-smoothstep(-.5*px.x,.5*px.x,x-inner);
@@ -127,11 +141,15 @@ if(vCast.z<-.5){
       vec2 cell=abs(fract(vCast.xy/vec2(.5,1.))-.5)*vec2(.5,1.);
       float joint=max(castLine(.25-cell.x,.004,px.x),castLine(.5-cell.y,.004,px.y));
       vec3 slab=vec3(.36,.365,.375)*(.93+.14*patchy+near*.1*(grain-.5)-.35*joint*mid);
+      if(kind>8.5 && x>2.)slab*=vec3(.93,.345,.252);
       base=mix(base,slab,min(1.,path));
     }
     // Paint, worn a little. A line thinner than a pixel keeps its weight.
     float wear=.9-.16*worn*mid-.25*near*smoothstep(.62,.9,.6*grain+.4*worn);
-    float k=floor(at+.5), dash=abs(fract(vCast.y/8.)-.5)*8.;
+    // On the north approach the dashed lines repeat every eight metres.
+    // Their phases differ on the two one-way roads.
+    float phase=kind>8.5 ? (vCast.x<0. ? 1. : -3.5) : 0.;
+    float k=floor(at+.5), dash=abs(fract((vCast.y+phase)/8.)-.5)*8.;
     float cut=mix(1.-smoothstep(1.5-.5*px.y,1.5+.5*px.y,dash),.375,smoothstep(2.,6.,px.y));
     float white=castLine(abs(x-first-lane*n),.075,px.x);
     if(k>.5 && k<n-.5)white=max(white,cut*castLine(abs(at-k)*lane,.075,px.x));
@@ -329,32 +347,65 @@ function mkBuf(hasUv, hasN, size = 8192) {
     return giveUp(geo);
   }, n0, box];
 }
-// Cover the bank with the deck shadow, so objects up on the road
-// do not cast isolated patches on the paths underneath.
-// The cached sun maps share the deck positions. Keep the road surface
-// plus the solid supports and lift towers at Dongjak. The copy sits
-// just inside the concrete so the road never shades itself.
-function deckShadow(deck, uv, index, {cuts, axes, bankStart, bankEnd}) {
-  const indices = [], ranges = [], spans = [];
-  for (let k=0; k<cuts.length; k+=8) {
-    const first=indices.length, end=cuts[k+3]+cuts[k+7];
+// The road, bank and arch share one cached shadow draw. Compact only
+// their solid quads. An index into the two full meshes would need two
+// draws per light and a new arch buffer whenever we returned to Mapo.
+// Keep the ribs next to their own river crossing for the range culler.
+function deckShadow(deck, uv, index, {cuts, axes, bankStart, bankEnd}, arch, steel) {
+  const faces = [], ranges = [], spans = [];
+  let from=0, to=0;
+  for (let k=0; k<=cuts.length; k+=8) {
+    if (k===arch?.at && steel) {
+      from=faces.length;
+      const bounds=new THREE.Box3();
+      for (const [a,b] of arch.faces) {
+        for (let i=a; i<b; i+=4) faces.push(i);
+        for (let i=a; i<b; i++) bounds.expandByPoint(_bp.fromBufferAttribute(steel.attributes.position,i));
+      }
+      to=faces.length;
+      const {min,max}=bounds;
+      ranges.push(min.x,min.y+.20,min.z,from*6,max.x,max.y+.20,max.z,(to-from)*6);
+      spans.push(1,0,min.x,min.z,max.x,max.z);
+    }
+    if (k===cuts.length) break;
+    const first=faces.length*6, end=cuts[k+3]+cuts[k+7];
     for (let i=cuts[k+3]; i<end; i+=6) {
       const v=index[i], u=uv[2*v];
       // Channel 1 is ordinary paving. Channel 2 is the full slab
       // under Mapo's two carriageways, including the cycleway.
-      if ((u>ROAD*.5 && u<ROAD*2.5) || (v>=bankStart && v<bankEnd)) {
-        for (let j=i;j<i+6;j++) indices.push(index[j]);
-      }
+      if ((u>ROAD*.5 && u<ROAD*2.5) || (v>=bankStart && v<bankEnd)) faces.push(v);
     }
-    if (indices.length===first) continue;
-    ranges.push(cuts[k],cuts[k+1],cuts[k+2],first,cuts[k+4],cuts[k+5],cuts[k+6],indices.length-first);
+    if (faces.length*6===first) continue;
+    ranges.push(cuts[k],cuts[k+1],cuts[k+2],first,cuts[k+4],cuts[k+5],cuts[k+6],faces.length*6-first);
     const a=k/8*6;
     for (let j=a;j<a+6;j++) spans.push(axes[j]);
   }
-  if (!indices.length) return;
+  if (!faces.length) return;
+  const points=new Float32Array(faces.length*12);
+  const Index=faces.length<16384 ? Uint16Array : Uint32Array;
+  const indices=new Index(faces.length*6);
+  // Neighbouring supports and road strips reuse corners. A short
+  // backwards search keeps the packed buffer small without a city map.
+  let used=0;
+  const corner=(p,j,dy)=>{
+    const x=p[j], y=Math.fround(p[j+1]+dy), z=p[j+2];
+    for (let k=used-3, end=Math.max(0,used-72); k>=end; k-=3)
+      if (x===points[k] && y===points[k+1] && z===points[k+2]) return k/3;
+    points[used++]=x; points[used++]=y; points[used++]=z;
+    return used/3-1;
+  };
+  for (let i=0; i<faces.length; i++) {
+    const rib=i>=from && i<to, src=(rib ? steel : deck).attributes.position.array;
+    // The shared mesh is inset by 32 cm. The steel needs only 12 cm.
+    const j=faces[i]*3, o=i*6, dy=rib ? .20 : 0;
+    indices[o]=indices[o+3]=corner(src,j,dy);
+    indices[o+1]=corner(src,j+3,dy);
+    indices[o+2]=indices[o+4]=corner(src,j+6,dy);
+    indices[o+5]=corner(src,j+9,dy);
+  }
   const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',deck.attributes.position);
-  geometry.setIndex(indices);
+  geometry.setAttribute('position',new THREE.BufferAttribute(points.slice(0,used),3));
+  geometry.setIndex(new THREE.BufferAttribute(indices,1));
   geometry.boundingSphere=deck.boundingSphere;
   const material=new THREE.MeshBasicMaterial({ side:THREE.DoubleSide, colorWrite:false, depthWrite:false });
   const mesh=new THREE.Mesh(geometry,material);
@@ -564,6 +615,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       uF: { value: new THREE.Vector3(0, 0.85, 0) }, tSeoulNight, uWave: SWAY_U.uWave, // 바람 따라 물결 (tree-wind.js waveK)
       uL: { value: new THREE.Vector3(0.3, 0.7, 0.5).normalize() },
       uC: { value: HAN_PAL }, uRows: { value: H._hanWater?.rows },
+      uBanpo: { value: new THREE.Vector3(JET[0], JET[1], 0) },
       uRiverSky: { value: null }, uRiverLight: { value: new THREE.Vector3() },
       uA: { value: new Float32Array(brA) }, uB: { value: new Float32Array(brB) }, uP: { value: new Float32Array(brC) },
     },
@@ -905,7 +957,7 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
         const [s0, y0] = KR[i], [s1, y1] = KR[i + 1];
         // Leave junction paint to the approaches until the median starts.
         if (d.roadways) { roadway(d, s0, y0, s1, y1, dhw); continue; }
-        const kind = d.junctionEnd != null && s0 < d.junctionEnd ? 0 : bi === 11 ? 2 : bi === 8 ? 3 : bi === 9 ? 4 : 1;
+        const kind = d.junctionEnd != null && s0 < d.junctionEnd ? 0 : bi === 11 ? 2 : bi === 8 ? 3 : bi === 9 ? 4 : bi === 7 ? 9 : 1;
         Dq(pt(s0, dhw, y0), pt(s1, dhw, y1), pt(s1, -dhw, y1), pt(s0, -dhw, y0), road ? paved(kind, d.w) : DK, [0, 1, 0], road && lanes(s0, s1, dhw));
       }
       for (const [i, dr] of [[0, -1], [KR.length - 1, 1]]) {
@@ -1076,13 +1128,13 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       // images, rise, profiles and colours estimated from photographs
       // (Commons: Seogang_Bridge_Seoul.jpg, Seoul-3215895.jpg).
       const start = 949, y = 24.04, red = 0xb3241e;
-      const centre = s => -1.2 - .0008 * (s - start);
+      const centre = s => -1.2 - .0008 * (s - start) - offsetAt(b.curve,s);
       const spring = (s, g, h) => pt(s, centre(s) + 16.2 * g, h);
       const rib = (t, g, l = 0, h = 0) => {
         const s = start + 150 * t, p = 4 * t * (1 - t);
         return pt(s, centre(s) + g * (16.2 - 14.2 * p) + l, y + 34 * p + h);
       };
-      seogang = { centre:pt(start+75,centre(start+75),y+17), faces:[] };
+      seogang = { at:decks.cuts.length, faces:[] };
       // Shared sections close the wedges left by separate straight beams.
       for (const g of S) {
         const first = An();
@@ -1247,7 +1299,8 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
 
   const addM = (g, m, o) => { if (!g) return null; const x = Object.assign(new THREE.Mesh(g, m), o); group.add(x); return x; };
   let shade;
-  const surface = Dg(false,(deck,uv,ix) => { shade=deckShadow(deck,uv,ix,decks); });
+  const steel = Ag();
+  const surface = Dg(false,(deck,uv,ix) => { shade=deckShadow(deck,uv,ix,decks,seogang,steel); });
   const deckMesh = addM(surface, deckMat, { receiveShadow: true, name: 'han-bridge-decks' });
   if (shade) group.add(shade);
   // Cross beams, brackets, bearings, railing posts and pipes of the two nearest bridges. One draw call, and none away from the river.
@@ -1266,7 +1319,6 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
     if (disposed) return;
     if (Math.hypot(x - nx0, z - nz0) < 15) return;
     nx0 = x; nz0 = z;
-    shadeArch(x,z);
     const list = near.map(([b, p], i) => {
       const d = b.decks[0], s = Math.min(d.sB, Math.max(d.sA, (x - b.x1) * b.ux + (z - b.z1) * b.uz));
       return [Math.hypot(b.x1 + b.ux * s - x, b.z1 + b.uz * s - z), i, p, p.station?.(x,z)];
@@ -1293,42 +1345,12 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
     // One continuous range keeps picking intact and needs no batch textures.
     if (g) viewRuns(THREE, nearMesh, new Float32Array(spans.cuts), false, new Float32Array(spans.axes));
   };
-  const steelMesh = addM(Ag(), accentMat, { receiveShadow: true });
+  const steelMesh = addM(steel, accentMat, { receiveShadow: true });
   function clip(mesh, ranges) {
     viewRuns(THREE, mesh, new Float32Array(ranges.cuts), multi, new Float32Array(ranges.axes));
   }
   clip(deckMesh, decks);
   if (steelMesh) clip(steelMesh, trusses);
-  // Only use the two heavy ribs and the four crown ties. Positions
-  // belong to the ordinary steel mesh, so a visit owns just the index.
-  // Activate outside the diagonal of the widest cached sunlight map
-  // (1400 m half-width). Looking around can never select the shadow.
-  let archShadow;
-  function shadeArch(x,z) {
-    if (!seogang || !shade || !steelMesh) return;
-    const [cx,y,cz] = seogang.centre;
-    const d2 = (x-cx)**2+(z-cz)**2;
-    if (archShadow) {
-      if (d2 < 2450**2) return;
-      group.remove(archShadow);
-      archShadow.geometry.deleteAttribute('position');
-      retireNear(archShadow.geometry);
-      archShadow = null;
-    } else if (d2 < 2200**2) {
-      const indices = [];
-      for (const [start,end] of seogang.faces)
-        for (let i=start; i<end; i+=4) indices.push(i,i+1,i+2,i,i+2,i+3);
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position',steelMesh.geometry.attributes.position);
-      g.setIndex(indices);
-      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx,y,cz),81);
-      archShadow = addM(g,shade.material,{name:'han-seogang-shadow',castShadow:true});
-      archShadow.position.y = -.12;
-      archShadow.layers.mask = (1<<29)|(1<<28);
-      archShadow.userData.still = archShadow.userData.farShadow = true;
-      archShadow.raycast = shade.raycast;
-    }
-  }
   const ribbons = { cuts: [], axes: [] };
   if (beams) Gb(0, ribbons, 1, 0);
   const lightMesh = addM(Gg(), lightMat, { name: 'han-bridge-lights', visible: false, renderOrder: 2 });
@@ -1345,9 +1367,6 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       retireNear(nearMesh.geometry);
       nearMesh.geometry = emptyNear;
       nearMesh.visible = false;
-      shadeArch(Infinity,Infinity);
-      // Only the road owns the shared position attribute.
-      shade?.geometry.deleteAttribute('position');
       shade?.material.dispose();
       group.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
       [waterMat, deckMat, accentMat, lightMat, fountainMat].forEach(x => x?.dispose());
@@ -1370,7 +1389,9 @@ function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer, eye) {
       if (lightMesh) { lightMesh.visible = lv > 0; lightMat.color?.setScalar(night ? 1 : 0.72); }
       if (fountainMesh) {
         const G = globalThis.__game, on = fountainOn(Date.now(), G?.hour ?? G?.clockH?.(), /rain|snow/.test(G?.weather?.mode));
-        fountainMesh.visible = !lowSpec && (on < 0 ? lv > 0 : on > 0); fountainMat.uniforms.uA.value = .9; fountainMat.uniforms.uN.value = night ? 1 : dusk ? .6 : 0;
+        fountainMesh.visible = !lowSpec && (on < 0 ? lv > 0 : on > 0);
+        u.uBanpo.value.z = Number(fountainMesh.visible);
+        fountainMat.uniforms.uA.value = .9; fountainMat.uniforms.uN.value = night ? 1 : dusk ? .6 : 0;
       }
       if (sunDir) u.uL.value.copy(sunDir);
       const pal = night ? [0x071324, 0x102542, 0x1c365c, 0x8ab2eb, 0.14] : dusk ? [0x2c3644, 0x41505f, 0xa9b0bc, 0xffd280, 0.08] : [0x3a5f62, 0x52787a, 0xb3c8d2, 0xfff7e2, 0]; // 낮: 실제 한강처럼 탁한 청회녹색(예전 남색은 바다 같았음)

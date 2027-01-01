@@ -122,6 +122,116 @@ export function overCrossing(b, hd, {pos,detail}, start, end, skip) {
   }
 }
 
+// In Yeouido the single westbound lane of Yeouiseo-ro passes BELOW
+// Gukhoe-daero (OSM 475190608). The DEM here follows that lower road.
+// Identify only the six pieces above it, in their direction of travel.
+function south(P) {
+  const point=([x,z],u,v)=>abs(x-u)<.15 && abs(z-v)<.15;
+  const a=P[0],e=P[P.length-1];
+  if(point(a,-4941.5,3792.7) && point(e,-4932.9,3775.7))return 1;
+  if(point(a,-4944.9,3770.1) && point(e,-4956.2,3792.8))return 2;
+  if(point(a,-4971.3,3831.3) && point(e,-4941.5,3792.7))return 3;
+  if(point(a,-4956.2,3792.8) && point(e,-4971.3,3831.3))return 4;
+  if(point(a,-4956.2,3792.8) && point(e,-4997.2,3814.4))return 5;
+  if(point(a,-4917.7,3851.4) && point(e,-4941.5,3792.7))return 6;
+}
+
+// Only the portion over the lower road is a bridge. End each upper
+// strip on the surveyed bank before the four B3 pedestrian crossings.
+export function seogangRoad(b,r,P) {
+  const n=south(P);
+  if(!n || (n<=2 ? r.flags!==(n===1?147:139) : r.flags!==2))return;
+  let deck=P,rows;
+  if(n>2){
+    const s=([x,z])=>(x-b.x1)*b.ux+(z-b.z1)*b.uz;
+    for(let i=1;i<P.length;i++){
+      const a=s(P[i-1]),d=s(P[i]);
+      if((a< -139)===(d< -139))continue;
+      const t=(-139-a)/(d-a),p=P[i-1].map((v,k)=>v+t*(P[i][k]-v));
+      if(n===3 || n===4){
+        const l=n===3 ? 5.96 : -5.57;
+        p[0]=b.x1-139*b.ux-b.uz*l; p[1]=b.z1-139*b.uz+b.ux*l;
+      }
+      rows=[[...P.slice(0,i),p],[p,...P.slice(i)]];
+      deck=rows[+(d>a)];
+      break;
+    }
+    if(!rows)return;
+  }
+  // Explicit shallow slab, one way. Continue the 11 m through roads
+  // and 5.5 m turning lanes only to the abutment.
+  deck.arm=n;
+  deck.flags=128 | 3<<5 | 2 | 1;
+  deck.w=n<5 ? 11 : 5.5;
+  P.arm=n;
+  return rows || [deck];
+}
+
+// NGII A2 links reach 18.2 m at the south abutment, 16.1 m at the
+// crossing 57 m back. Over the underpass allow extra height: its
+// terrain sits higher than the surveyed road. Leave room for a bus.
+function rampLevel(s,base) {
+  return s< -126 ? 18.31+(base-18.31)*((-126-s)/13) : 18.31+.04*min(1,(s+126)/28);
+}
+export function seogangGrade(b,P,Y,r,ht) {
+  const n=r.pts.arm;
+  const foot=P[n===3 || n===6 ? 0 : P.length-1];
+  // The metre-grid intersection carries 135 mm of asphalt with paint
+  // up to 176 mm. Meet the finished surface above the end of the line.
+  const base=ht(...foot)+.18;
+  for(let i=0;i<P.length;i++){
+    const [x,z]=P[i],s=(x-b.x1)*b.ux+(z-b.z1)*b.uz;
+    Y[i]=rampLevel(s,base);
+  }
+  r.piers=true;
+}
+
+// Two 11 m one-way ribbons meet the surveyed six-lane deck. Keep
+// the independent collision strips but measure paint from the shared
+// median. Both mesh rows start at the outside of their carriageway.
+export function seogangPaint(b,{pos,uv,col,detail},rows) {
+  const project=i=>{
+    const x=.5*(pos[3*i]+pos[3*i+3])-b.x1, z=.5*(pos[3*i+2]+pos[3*i+5])-b.z1;
+    return [x*b.ux+z*b.uz,z*b.ux-x*b.uz];
+  };
+  for(const [i,j] of rows) {
+    if(j-i<4 || detail[i]!==detail[j-1])continue;
+    if(detail[i]===457){
+      // Reproject the turn lane's inside edge onto the main slope.
+      // The centreline alone tilted the two surfaces through each other.
+      const [a]=project(i),[d]=project(j-2);
+      if(min(a,d)>-139.1 && min(a,d)<-138.9 && max(a,d)<-114 && max(a,d)>-124){
+        const foot=a<d ? i : j-2;
+        const base=pos[3*foot+1];
+        for(let k=i;k<j;k++){
+          const x=pos[3*k]-b.x1,z=pos[3*k+2]-b.z1;
+          const s=x*b.ux+z*b.uz,l=abs(z*b.ux-x*b.uz);
+          const bias=.044*max(0,min(1,(16-l)/3,(s+139)/3));
+          pos[3*k+1]=rampLevel(s,base)-bias;
+        }
+      }
+      continue;
+    }
+    if(detail[i]!==889)continue;
+    const [s,l]=project(i), [end,r]=project(j-2);
+    const a=min(s,end), c=max(s,end), north=a>885 && c<1140;
+    if(!north && !(a>-140 && c< -87))continue;
+    const sign=end>s ? 1 : -1;
+    if(min(l*sign,r*sign)<4 || max(l*sign,r*sign)>7.5)continue;
+    // One median code per 5 cm, plus one. Lane count and the double
+    // yellow bit use the same packing as the Nodeul approaches.
+    const mid=north ? 25 : 32, width=north ? 118 : 121;
+    const phase=((sign>0 ? s-6 : 4.5-s)*.2)-uv[2*i+1];
+    for(let k=i;k<j;k++){
+      uv[2*k]+=(5+mid*.05)*.2;
+      uv[2*k+1]+=phase;
+      detail[k]=width*16+8+3/32;
+      col[3*k]=-col[3*k]-(mid+1)*128;
+      col[3*k+2]=Math.round(col[3*k+2])|32;
+    }
+  }
+}
+
 export function seogangWalk(b, B, ways, out, {extrude, shells, ht, column}) {
   const at = (s,l) => [b.x1+b.ux*s-b.uz*l, b.z1+b.uz*s+b.ux*l];
   const point = (p,x,z) => abs(p[0]-x)<.23 && abs(p[1]-z)<.23;
@@ -250,6 +360,85 @@ export function seogangWalk(b, B, ways, out, {extrude, shells, ht, column}) {
   // rail one stair width before the end. The stair meets that opening
   // at the edge of the slab so there is no wall across the treads.
   const land=(s,l,kerb=.257)=>[s,l,ht(...at(s,l))+kerb];
+  // Yeouido. The OSM footways stop at the clipped abutment, not at
+  // the tunnel. Continue on the two outer edges of the elevated road.
+  // The two short OSM paths belong to tile 6 but lie more than 250 m
+  // from its edge. Continue them in tile 7 so the walking sampler and
+  // the rail grid both see the last metres.
+  take(-4947.27,3758.15,-4951.9,3766.9);
+  take(-4926.6,3778.7,-4922.67,3771.17);
+
+  // NGII A4239C700002 and 004. Stations, distances to the two edges,
+  // height of the paving. Preserve the wide walk round each turn and
+  // narrow it to meet the deck. Follow the fitted ramp in height.
+  function bank(road,side,rows) {
+    if(!road)return;
+    const pts=[],ys=[],fence=[],brickTop=brick.map(v=>v*.88);
+    const fill=[.137,.141,.144];
+    let prev;
+    for(const [s,i,o,h] of rows){
+      const centre=at(s,side*(i+o)/2), y=h ?? ht(...centre)+.21;
+      pts.push(centre);
+      ys.push(y);
+      fence.push(at(s,side*(o-.1)));
+      // A closed skirt between the kerb and the two diverging lanes.
+      // It stays below the existing paint and leaves the road below open.
+      function v(d,t,n,up,color=concrete){
+        const [x,z]=at(s,side*d);
+        return B.v(x,t,z,-b.uz*n*side,up,b.ux*n*side,color,-1,d,s);
+      }
+      const toe=s< -119 ? 9 : 11.6;
+      const top=y-(s===-139 ? .047 : s< -125 ? .35 : .27);
+      const rim=s===-139 ? top : top+.045;
+      const row=[v(i,y,0,1,brickTop),v(o,y,0,1,brickTop),
+        v(o,y,1,0),v(o,y-.52,1,0),v(o,y-.52,0,-1),v(toe,y-.52,0,-1),
+        v(toe,top,0,1,fill),v(i,rim,0,1,fill),v(i,rim,-1,0),v(i,y,-1,0)];
+      if(prev)for(let k=0;k<row.length;k+=2)B.q(prev[k],prev[k+1],row[k+1],row[k]);
+      prev=row;
+    }
+    edge(fence,ys,0,false);
+    const j=rows.length-3;
+    out.push({c:7,b:true,w:3.8,pts:pts.slice(0,j+1),ys:ys.slice(0,j+1)},
+      {c:7,b:true,w:1.8,pts:pts.slice(j),ys:ys.slice(j)});
+    // Keep the original connections on the park side of the crossings.
+    const rest=road.pts.filter(([x,z])=>(x-b.x1)*b.ux+(z-b.z1)*b.uz< -139);
+    road.pts=side<0 ? [pts[0],...rest] : [...rest,pts[0]];
+  }
+  bank(match(7,-4951.9,3766.9,-4991.2,3808),-1,[
+    [-139,21.46,26.33],[-134,18.6,23.35,17.86],[-130,16.8,21.3,18.16],
+    [-126,15.3,19.7,18.4],[-118,13.2,17.5,18.45],[-109,12.3,16.6,18.47],
+    [-97.2,12.32,16.5,18.48],[-94,12.32,14.3,18.48],[-92,12.25,14.05,18.48],
+  ]);
+  bank(match(7,-4988.2,3815.8,-4926.6,3778.7),1,[
+    [-139,26.5,33.2],[-134,21.8,27.5,17.86],[-130,18.9,24,18.16],
+    [-126,16.6,21.3,18.4],[-118,13.4,17.8,18.45],[-109,12.24,16.14,18.47],
+    [-96,12.12,15.5,18.48],[-94,12.12,14.05,18.48],[-92,12.15,13.95,18.48],
+  ]);
+  // Seal the open slot between the two slabs. The concrete strip
+  // tapers into the flush double line ahead of the stop bar.
+  if(ways.some(r=>r.pts.arm===3) && ways.some(r=>r.pts.arm===4)) {
+    const street=ht(...at(-139,0));
+    let prev;
+    for(const [s,a,d] of [
+      [-139,-.24,.57],[-134,-.32,.77],[-126,-.68,1.27],
+      [-122.87,-.75,1.32],[-115.93,-.89,1.5],[-108,-1.06,1.38],
+      [-100,-1.25,1.24],[-96,-1.34,1.21],
+    ]) {
+      // Flush with the junction, below its double yellow line.
+      const y=s===-139 ? street+.144 : rampLevel(s,street+.18)-.08;
+      const v=(l,h,up)=>{
+        const [x,z]=at(s,l);
+        return B.v(x,h,z,0,up,0,concrete,-1,.5,0);
+      };
+      const row=[v(a,y,1),v(d,y,1),v(a,y-.36,-1),v(d,y-.36,-1)];
+      if(prev) {
+        B.q(prev[0],prev[1],row[1],row[0]);
+        B.q(prev[2],row[2],row[3],prev[3]);
+      }
+      prev=row;
+    }
+  }
+
   function cap(a,b) {
     edge([at(...a),at(...b)],[a[2],b[2]],0,true);
   }

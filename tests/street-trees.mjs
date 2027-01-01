@@ -41,6 +41,25 @@ for (const head of trees.heads.filter(h => h.name !== 'plan-cut')) {
   }
 }
 
+// Sheltered shoots fork at their parent stem without extra faces or a second leaf-drop date.
+for (const head of trees.heads.filter(h => !['pine', 'plan-cut'].includes(h.name))) {
+  const { sprays } = growTree(trees, head, LEVELS.close);
+  assert.equal(sprays.index.length, 12 * head.sprays);
+  let forks = 0;
+  for (let i = 0; i < sprays.index.length; i += 12) {
+    const a = sprays.index[i], b = sprays.index[i + 6];
+    if (b !== a + 4) continue; // folded
+    forks++;
+    assert.equal(sprays.order[a], sprays.order[b]);
+    assert.ok(sprays.shade[b + 2] <= sprays.shade[a + 2]);
+    for (let k = 0; k < 3; k++) {
+      const foot = v => (sprays.position[3 * v + k] + sprays.position[3 * v + k + 3]) / 2;
+      assert.ok(Math.abs(foot(a) - foot(b)) < .00001);
+    }
+  }
+  assert.ok(forks > 0 && forks < head.sprays);
+}
+
 // 1b. Bare trees: branches hold every twig card at every level, for no more than a few hundred triangles over the crown in leaf.
 const bareBudget = { close: 12500, street: 6100, avenue: 4000, block: 1130 };
 // share of the cards whose stem starts away from the drawn wood (further than the thickest branch is wide)
@@ -197,6 +216,26 @@ assert.ok(!close.geometry.attributes.aNear);
   camera.position.set(15, 1.7, 0);
   const at = m => Array.from({ length: m.userData.all }, (_, i) => m.instanceMatrix.array[i * 16 + 12]), held = () => [close, far].map(m => at(m).sort((a, b) => a - b).join());
   assert.deepEqual(look(60, 0), [1, 2]); const both = held();
+  // The high detail branches cast different shadows from the pooled
+  // trees. Looking around in flight can change visibility, not detail.
+  const pilot = new THREE.Vector3(15, 32, 0);
+  globalThis.__game.st = { mode: 'fly', pos: pilot };
+  for (const distance of [13, 24, 45]) for (let k = 0; k < 36; k++) {
+    const a = k * Math.PI / 18;
+    camera.position.set(15 + Math.sin(a) * distance, 38, Math.cos(a) * distance);
+    look(15, 0);
+    assert.deepEqual([...near.value], [15, 0, 60]);
+    assert.deepEqual(held(), both, 'each tree casts with the same branches at every heading');
+  }
+  pilot.x = 48;
+  look(48, 0);
+  assert.deepEqual([...near.value], [48, 0, 60]);
+  assert.notDeepEqual(held(), both);
+  globalThis.__game.st.mode = 'walk';
+  camera.position.set(15, 1.7, 0);
+  assert.deepEqual(look(60, 0), [1, 2]);
+  assert.deepEqual([...near.value], [15, 0, 60]);
+  delete globalThis.__game.st;
   assert.deepEqual([at(close)[0], both], [30, ['0,2,30', '59,61']]);
   assert.deepEqual(look(-60, 0), [2, 0]);
   assert.deepEqual(at(close).slice(0, 2).sort(), [0, 2], 'the trees in view come first');

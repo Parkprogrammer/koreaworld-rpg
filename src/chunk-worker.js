@@ -239,13 +239,17 @@ function buildChunkMesh({ch, structures, lod, roofParts, caps, shops, arch:skip,
   const fromCenter = ([x,z]) => max(abs(x-hcx0-250),abs(z-hcz0-250));
   const ways = [], [gAdd, gAt] = grid25();
   for (const r of ch.roads) {
-    const pts = [], f = r.flags;
+    const pts = [];
     eachPt(r.pts, (x,z) => pts.push([x,z]));
     let parts = SM?.curve(r, pts, isNear) || [pts];
     if (hanHit) parts = survey.clipDeck(r, pts, hanHit, ht, sdir, lp, SM, parts);
     // Han deck clipping resamples even untouched roads every 8 m.
     // Retain the source for the paint key, including both outside cuts.
-    for (const p of parts) ways.push({ paintPath: p !== pts && pts, c: r.c, w: r.w, f, b: !!(f & RFLAG_BRIDGE), o: f >> 1 & 1, u: f >> 1 & 2 || f < 128 && f & 8 && 6, pts: p });
+    for (const p of parts) {
+      // A fitted approach can change level and width at an underpass.
+      const f = p.flags ?? r.flags;
+      ways.push({ paintPath: p !== pts && pts, c: r.c, w: p.w ?? r.w, f, b: !!(f & RFLAG_BRIDGE), o: f >> 1 & 1, u: f >> 1 & 2 || f < 128 && f & 8 && 6, pts: p });
+    }
   }
   // Trees use both street and footprint indices at either density. Only
   // near tiles transfer road segments and collision data to the renderer.
