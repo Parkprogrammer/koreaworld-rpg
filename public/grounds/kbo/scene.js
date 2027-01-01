@@ -95,6 +95,41 @@ export function picture(match,eyeRole=0) {
   return {players,batter,eye,look,target,step,active,wind,eyeRole,contact};
 }
 
+// Neighbouring triangles of a sleeve, cap or seat often repeat two
+// corners. Reuse a corner only when every packed attribute agrees. Scan a
+// short window in place so there is no second copy of the full crowd.
+export function* indexCast(T,g){
+  const attrs=Object.entries(g.attributes);
+  const count=g.attributes.position.count;
+  const indices=count<=65535?new Uint16Array(count):new Uint32Array(count);
+  let used=0;
+  function same(i,j){
+    for(let k=0;k<attrs.length;k++){
+      const {array,itemSize:n}=attrs[k][1];
+      for(let q=0;q<n;q++)if(array[i*n+q]!==array[j*n+q])return false;
+    }
+    return true;
+  }
+  for(let i=0;i<count;i++){
+    if(i&&i%3072===0)yield;
+    let j=used-1;
+    const stop=Math.max(0,used-12);
+    while(j>=stop&&!same(j,i))j--;
+    if(j<stop){
+      j=used++;
+      if(j!==i)for(let k=0;k<attrs.length;k++){
+        const {array,itemSize:n}=attrs[k][1];
+        for(let q=0;q<n;q++)array[j*n+q]=array[i*n+q];
+      }
+    }
+    indices[i]=j;
+  }
+  for(const [name,{array,itemSize:n,normalized}] of attrs){
+    g.setAttribute(name,new T.BufferAttribute(array.slice(0,used*n),n,normalized));
+  }
+  g.setIndex(new T.BufferAttribute(indices,1));
+}
+
 export function* troupe(T,clubs,park,low){
   const art=shapes(T),actors=[];
   art.lit=.54;
@@ -120,6 +155,8 @@ export function* troupe(T,clubs,park,low){
   }
   const night={value:0};
   const rig=puppet(T,art,base+4,{name:'kbo-diamond',x:0,y:0,z:0,reach:205,night});
+  yield;
+  yield* indexCast(T,rig.mesh.geometry);
   rig.mesh.castShadow=false;
   rig.mesh.rotation.y=park.turn;
   if(park.dome)rig.mesh.layers.enable(5);

@@ -6,10 +6,28 @@ import { buildDome } from '../public/places/gocheok-hall.js';
 import { teams, positions, hitter, fielder, orderOf, slot } from '../public/grounds/kbo/teams.js';
 import { initial, settle, play, autoPitch, autoBat, runner, pitchCode, swingCode, liveBall, location } from '../public/grounds/kbo/rules.js';
 import { trace, defense, distance, wallCrossing, BAGS } from '../public/grounds/kbo/diamond.js';
-import { picture, troupe } from '../public/grounds/kbo/scene.js';
+import { picture, troupe, indexCast } from '../public/grounds/kbo/scene.js';
 import { saveGame, resumeGame } from '../public/grounds/kbo/book.js';
 import { Match } from '../public/grounds/kbo/session.js';
 import { encode, decode } from '../public/grounds/kbo/wire.js';
+
+// A normal seam and the boundary between two bones can share a position.
+const mesh=new T.BufferGeometry();
+mesh.setAttribute('position',new T.BufferAttribute(new Float32Array([
+  1,2,3, 3,4,5, 5,6,7, 1,2,3, 3,4,5, 5,6,7,
+]),3));
+mesh.setAttribute('normal',new T.BufferAttribute(new Int8Array([1,2,3,1,8,3]),1,true));
+mesh.setAttribute('bone',new T.BufferAttribute(new Uint16Array([2,2,2,2,2,3]),1));
+const original=Object.entries(mesh.attributes).map(([k,a])=>[k,a.clone()]);
+for(const _ of indexCast(T,mesh)){ /* finish the geometry */ }
+assert.equal(mesh.attributes.position.count,5);
+for(const [key,before] of original){
+  const a=mesh.attributes[key];
+  assert.equal(a.normalized,before.normalized);
+  for(let i=0;i<mesh.index.count;i++)for(let k=0;k<a.itemSize;k++)
+    assert.equal(a.array[mesh.index.array[i]*a.itemSize+k],before.array[i*a.itemSize+k]);
+}
+mesh.dispose();
 
 const parks = new Map(), dir = new URL('../src/landmarks/parks/',import.meta.url);
 for(const name of readdirSync(dir).filter(s=>s.endsWith('.js'))){
@@ -104,6 +122,10 @@ for(const [home,team] of teams.entries()){
   let part;
   do part=job.next();while(!part.done);
   const cast=part.value;
+  const g=cast.mesh.geometry;
+  const bytes=Object.values(g.attributes).reduce((n,a)=>n+a.array.byteLength,
+    g.index.array.byteLength+cast.mesh.skeleton.boneMatrices.byteLength);
+  assert.ok(bytes<2000000&&g.index.count>g.attributes.position.count);
   for(const role of [0,11,2,12]){
     match.choose(role);
     match.tick(1500);
