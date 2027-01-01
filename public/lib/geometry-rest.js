@@ -87,6 +87,12 @@ function sum(a) {
   const n = a.byteLength >> 2, b = a.byteOffset % 4 ? new Uint8Array(a.buffer, a.byteOffset, a.byteLength) : new Uint32Array(a.buffer, a.byteOffset, n);
   let h = 7;
   for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619) ^ h >>> 13;
+  // Three Uint16 indices per triangle can leave two bytes outside b.
+  // Include the end of the view without reading the next packed attribute.
+  if (b.byteLength < a.byteLength) {
+    const tail = new Uint8Array(a.buffer, a.byteOffset + b.byteLength, a.byteLength - b.byteLength);
+    for (let i = 0; i < tail.length; i++) h = Math.imul(h ^ tail[i], 16777619) ^ h >>> 13;
+  }
   return h;
 }
 
@@ -305,10 +311,7 @@ function layDown() {
       if (!g.boundingSphere || !g.boundingBox) { if (!whole(g)) return; g.computeBoundingSphere(); g.computeBoundingBox(); } // nobody should measure it from empty numbers
       for (let a of [...Object.values(g.attributes), g.index]) {
         if (a?.isInterleavedBufferAttribute) a = a.data;
-        // A restore can finish off camera. Its private copy has no public
-        // view until somebody reads the attribute or draws the group.
-        const x = a?._r?.mine || a?._a;
-        if (!x || !still(a) || x.buffer.byteLength < LEAST || !x.byteLength) continue;
+        if (!a || !a._a || !still(a) || a._a.buffer.byteLength < LEAST || !a._a.byteLength) continue;
         const r = a._r ||= record(a, null, gl);
         if (r.keep || r.loading || r.hole || onCard(r) || now - r.at < HOLD) continue;
         if (a._own) take(a, r);
