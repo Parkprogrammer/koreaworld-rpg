@@ -91,7 +91,8 @@ function routeNames(stops, district, city, en) {
     if (district.includes(' ↔ ')) {
       const [first, last] = district.split(' ↔ ');
       const [area, name] = last.split(' ');
-      places.push(first, last, area, name, name.replace(/[시군]$/, ''));
+      const other = name.replace(/[시군]$/, '');
+      places.push(first, last, area, name, other, area + other);
     }
     const names = stops[0] === district ? stops.slice(1).map(stop => stop[0]) : stops.map(stop => stop.name);
     saved = { places, names, local: { areas: places.map(fold), sites: names.map(fold) } };
@@ -138,7 +139,8 @@ export function districtQuery(query, en) {
     const province = provinces[prefix];
     const regional = matchTerm(province + term.slice(prefix.length), en);
     return (district, city, stops) => literal(district, city, stops) ||
-      (district.startsWith(province + ' ') && regional(district, city, stops));
+      ((district.startsWith(province + ' ') || district.includes(' ↔ ' + province + ' ')) &&
+        regional(district, city, stops));
   }
   return literal;
 }
