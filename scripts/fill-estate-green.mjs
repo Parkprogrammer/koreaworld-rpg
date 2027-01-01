@@ -11,6 +11,7 @@
 //   Outside Seoul it stays lawn only.
 //   node scripts/fill-estate-green.mjs [--check] [--list]
 // Afterwards: node scripts/paint-estate-green.mjs && node scripts/build-playgrounds.mjs --dir public/chunks
+import { onPlot } from '../public/lib/imun-range.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { decodeChunk, CHUNK_SIZE } from '../src/chunk-format.js';
 import { TILE } from '../public/props-ext/park-planting.js';
@@ -75,7 +76,7 @@ for (const e of estates) {
     const X = P.filter((_, i) => i % 2 === 0), Z = P.filter((_, i) => i % 2);
     for (let i = ceil(min(...X) / STEP); i * STEP <= max(...X); i++) for (let j = ceil(min(...Z) / STEP); j * STEP <= max(...Z); j++) if (inside(i * STEP, j * STEP, P)) points.push({ i, j, x: i * STEP, z: j * STEP });
   }
-  if (!points.length) continue;
+  if (!points.length || points.every(p => onPlot(p.x, p.z, p.x, p.z))) continue; // the ground of these has a plan of its own (public/nature/imun-ground.js)
   const seoul = !points.some(p => regional[floor(p.x / CHUNK_SIZE) + ',' + floor(p.z / CHUNK_SIZE)]);
   let have = 0; const open = new Map(), lots = new Set();
   for (const p of points) {
