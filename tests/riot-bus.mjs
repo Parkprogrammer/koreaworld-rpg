@@ -226,6 +226,51 @@ W.tick = tickW;
     assert.equal(ag.yard, null);
     assert.equal(d.by.stats.back, 1);
   }, 152);
+  // A car stops across the nose during the next search. If the search
+  // fails just BEFORE it clears, the coach can still use the live gap.
+  for (const next of ['clear', 'blocked', 'moved', 'ended']) crossing(({ d, r, ag, cars, bus, step }) => {
+    for (let i = 0; i < 400 && !ag.yard?.retry; i++) step();
+    const Y = ag.yard, path = Y?.path, m = ag.motion;
+    assert.ok(path && Y.retry && Y.retry === r.search);
+    for (const car of cars) car.active = false;
+    const blocker = cars[3];
+    blocker.active = true;
+    blocker.motion[1] = 0; blocker.motion[6] = 2;
+    const frame = () => {
+      d.frame(DT, r.t + DT, 152, 2);
+      if (ag.yard) d.yard(ag, m, DT);
+    };
+    for (let i = 0; i < 400 && r.search; i++) frame();
+    assert.ok(!r.search && r.misses === 1, 'the stopped car closed the replacement route');
+    assert.equal(m[4], 30);
+    const attempts = d.by.stats.tries;
+    blocker.active = next === 'blocked';
+    if (next === 'moved' || next === 'ended') {
+      if (next === 'moved') r.aim(30, 60);
+      else r.state = 'end';
+      frame();
+      assert.equal(m[4], 30, 'do not set off for a stale destination');
+      assert.equal(ag.yard, null, 'handoff to dispatch in the original lane');
+      return;
+    }
+    for (let i = 0; i < 30; i++) frame();
+    assert.equal(bus.phase, 'come');
+    assert.equal(d.by.stats.tries, attempts, 'no extra search during the wait');
+    if (next === 'clear') {
+      assert.ok(m[4] > 32, 'resume along the same path when the gap opens after the result');
+      assert.equal(ag.yard?.path, path);
+      assert.equal(r.misses, 0);
+      assert.equal(r.rest, 0);
+    } else {
+      for (let i = 0; i < 400 && ag.yard; i++) {
+        frame();
+        assert.equal(m[4], 30, 'never cross the stopped car');
+      }
+      assert.equal(d.by.stats.tries, attempts + 1);
+      assert.equal(ag.yard, null, 'leave the blocked detour on a second failure');
+      assert.ok(!Y.trail?.length);
+    }
+  }, 152);
   crossing(({ d, r, ag, step }) => {
     // If the gap never opens, the replacement still takes over. Several
     // searches while stationary must not create a fictitious reverse path.
