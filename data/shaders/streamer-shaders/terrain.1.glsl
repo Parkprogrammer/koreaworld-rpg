@@ -717,6 +717,25 @@ if(seaK>.001&&(wM>.001||seaS.x>-14.)){
     tL*=(1.-.49*damp*(1.-.5*film))*(1.-.35*contact*sandy);
     seaWet=.8*damp*(1.-film);
     beach*=1.-.2*damp;
+    if(uTrace>1.5 && foot<.34){
+      // The last crest leaves an irregular capillary front behind the
+      // draining sheet. Keep grains anchored to the beach as water recedes.
+      float lastReach=(1.2+5.*surge)*(.75+.5*trN(r03(l,.031,1024.)+(floor(beat)-1.)*7.3));
+      float high=mix(lastReach,reach,S(.04,.34,s))*.59;
+      float grit=trN(r03(l,15.7,1024.)+tongue);
+      float runnel=trN(r03(l,.78,1024.)+6.2);
+      float mark=d+high+.37*(runnel-.5)+.09*(tongue-.5)+.048*(grit-.5);
+      float exposed=sandy*(1.-film)*(1.-S(.09,.34,foot))*(1.-trSn);
+      float tide=S(-.34,.14+spread,mark);
+      float seam=1.-S(.028,.144+spread,abs(mark));
+      float coarse=S(.63,.85,grit)*(1.-S(.018,.081,foot));
+      float residue=exposed*seam*S(.16,.75,tongue)*(.4+.6*runnel);
+      tL*=1.-exposed*tide*vec3(.18,.21,.23)-residue*(.29+.38*coarse);
+      tL+=vec3(.083,.072,.046)*coarse*exposed*(.24+.76*seam);
+      seaWet=clamp(seaWet+exposed*(.21*tide-.48*seam-.32*coarse),0.,1.);
+      // The backwash breaks into islands instead of a solid white rim.
+      late*=mix(1.,.35+.65*S(.18,.76,tongue*.56+grit*.44),1.-S(.055,.28,foot));
+    }
   }
   // The tide: ground above the level of the water is mud or wet sand, cut by creeks that drain it.
   float bare=0.,overM=0.,flatK=0.;vec3 mud=vec3(.1),riverBed=tL;
