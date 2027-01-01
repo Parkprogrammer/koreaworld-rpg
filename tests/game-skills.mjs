@@ -26,6 +26,9 @@ for (const path of ['scripts/lib/park-props/furniture.mjs', 'tests/promote-local
   assert.deepEqual(suggest([path]), ['koop-collision']);
 assert.deepEqual(suggest(['public/models/roof.glb']), ['korea-game-media']);
 assert.deepEqual(suggest(['data/ngii/README.md']), ['real-world-reconstruction']);
+assert.deepEqual(suggest(['src/landmarks/palace-grounds.js']), ['koop-collision', 'real-world-reconstruction']);
+for (const file of ['src/arrival.js', 'tests/landmark-raised-collision.mjs', 'scripts/regional-landmarks/gangwon/r3-caves.json'])
+  assert.deepEqual(suggest([file]), ['koop-collision']);
 assert.deepEqual(suggest(['src/districts.js']), ['add-city-rpg']);
 assert.deepEqual(suggest(['docs/unrelated.md']), []);
 assert.deepEqual(check(), []);
