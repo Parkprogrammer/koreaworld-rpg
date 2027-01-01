@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three';
+import { ChunkCollider } from '../src/streamer.js';
 import { activityNeeds } from '../public/life/life.js';
 import { SITES } from '../public/places/sites.js';
 import { shapes, underside } from '../public/places/shapes.js';
@@ -130,6 +131,29 @@ const { acts } = JSON.parse(src('../data/life.json'));
     const out = []; provider.near(0, 0, out); assert.deepEqual(out, ['열림']);
     step(.02); assert.equal(ticks, 1);
     const K = current.K;
+    // Place builders can supply a bottom and top in world coordinates.
+    // Walk under a raised slab, touch its side, then land on it from above.
+    {
+      const coll = game.streamer.collider = new ChunkCollider();
+      const box = { x0: 1, x1: 3, z0: -1, z1: 1, bottom: 3.5, top: 4.2 };
+      const slab = K.solid([box]), point = () => ({ x: 1.1, z: 0 });
+      try {
+        const below = point();
+        assert.equal(coll.push(below, .35, .5), null, 'clear below a raised solid');
+        assert.deepEqual(below, point());
+        const side = point();
+        assert.ok(coll.push(side, .35, 3.8));
+        assert.ok(side.x < 1);
+        assert.equal(coll.footingAt(point(), 0, 4.19), -Infinity);
+        assert.equal(coll.footingAt(point(), 0, 4.2), box.top);
+        assert.equal(coll.footingAt({ x: .95, z: 0 }, 0, 5), -Infinity);
+        K.unsolid(slab);
+        assert.equal(coll.footingAt(point(), 0, 5), -Infinity);
+        assert.equal(coll.push(point(), .35, 3.8), null);
+      } finally {
+        game.streamer.collider = collider;
+      }
+    }
     let paid = 0, finish, stopped = 0;
     game.ensureQuests = () => new Promise(r => { finish = r; });
     const bill = K.pay(500);

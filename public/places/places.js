@@ -61,7 +61,17 @@ function kitFor(s) {
       releaseMesh(m);
     },
     /** Solid boxes for walking: [{ x0, x1, z0, z1, top, bottom?, pts? }] in world metres */
-    solid(list) { if (K.closed) return list; for (const b of list) b.pts ||= [b.x0, b.z0, b.x1, b.z0, b.x1, b.z1, b.x0, b.z1]; solids.push(...list); K.coll()?.addExtra(list); return list; },
+    solid(list) {
+      if (K.closed) return list;
+      for (const b of list) {
+        b.pts ||= [b.x0, b.z0, b.x1, b.z0, b.x1, b.z1, b.x0, b.z1];
+        // ChunkCollider uses low for both side clearance and the height of a local prop.
+        if (b.low == null && Number.isFinite(b.bottom)) b.low = b.bottom;
+      }
+      solids.push(...list);
+      K.coll()?.addExtra(list);
+      return list;
+    },
     unsolid(list) { if (K.closed) return; for (const b of list) { const i = solids.indexOf(b); if (i >= 0) solids.splice(i, 1); } K.coll()?.removeExtra(list); },
     /** E prompt. q is one object kept by the place: { x, z, r, icon, label (Korean source), run }. Call from near() */
     prompt(out, q) {
