@@ -180,6 +180,26 @@ W.tick = tickW;
       assert.equal(d.stats.arrived,1);
     }
   }, 93);
+  // A second crossing blocks the coach after its tail has cleared the
+  // start of the bypass. It is aligned again, but still too far to walk.
+  crossing(({ d, r, ag, cars, bus, step }) => {
+    for (const a of cars) a.motion[4] = 44.7;
+    const m = ag.motion;
+    let stopped = 0;
+    for (let i = 0; i < 300 && !d.by.stats.back && d.by.stats.tries < 2; i++) {
+      step();
+      if (m[4] > 36 && !m[1]) stopped ||= m[4];
+      assert.ok(m[4] + ag.len / 2 <= 44.7 - cars[0].wid / 2, 'cross traffic retains its lane');
+    }
+    assert.ok(stopped && !m[1] && Math.abs(m[4] - stopped) < .01, 'return without jumping forward');
+    assert.equal(d.by.stats.back, 1, 'let ordinary traffic handle the next signal');
+    assert.equal(d.by.stats.tries, 1);
+    assert.equal(ag.yard, null);
+    assert.equal(r.search, null);
+    assert.equal(bus.phase, 'come');
+    assert.equal(d.stats.arrived, 0, 'still outside walking distance');
+  }, 152);
+
   // The nose stops 12 mm short of a fast crossing. Looking only 200 ms
   // ahead sees an empty lane while the rear bumper is still passing us.
   const { gap } = await import('../public/traffic-ext/bypass.js');
