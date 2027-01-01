@@ -144,7 +144,7 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/lib/picture-strips.js')).sendInStrips, 'function');
   } else if (f === 'public/app-ext/far-shadow.js') {
     // City-wide shade and lamp light patch the same shader text.
-    assert.deepEqual(imps, ['./street-glow.js', './lm-shadow.js', './still-shadow.js', './cloud-shade.js']);
+    assert.deepEqual(imps, ['./street-glow.js', './lm-shadow.js', './deck-shade.js', './still-shadow.js', './cloud-shade.js']);
     assert.equal(typeof (await import('../public/app-ext/street-glow.js')).createStreetGlow, 'function');
     assert.equal(typeof (await import('../public/app-ext/cloud-shade.js')).createCloudShade, 'function');
   } else if (f === 'public/app-ext/shade-eye.js') {
@@ -153,7 +153,7 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/app-ext/shade-eye.js')).start, 'function');
   } else if (f === 'public/app-ext/street-glow.js') {
     // By day the lamp map's place in the shader carries the shade of buildings. A phone that turns the sun's shadow on fetches the kept shadow.
-    assert.deepEqual(imps, ['./block-shade.js', './still-shadow.js']);
+    assert.deepEqual(imps, ['./block-shade.js', './still-shadow.js', './deck-shade.js']);
   } else if (f === 'public/app-ext/fleet-aircraft.js') {
     // The baked aircraft shapes, the cockpit instruments and the hull contact points are public siblings.
     assert.deepEqual(imps, ['./craft-pack.js', './fleet-contacts.js', './flight-panel.js', './small-cockpit.js']);
@@ -247,6 +247,16 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-haean-sheet.js']);
   } else if (f === 'public/app-ext/north-haean-play.js') {
     assert.deepEqual(imps, ['./north-display-kit.js', './north-haean-sheet.js', './north-haean-wheels.js', './north-haean-shade.js', './north-haean-notes.js', './north-haean-swings.js', './north-haean-grass.js']);
+  } else if (f === 'public/app-ext/north-onsong-post.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-onsong-paint.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-onsong-row.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-onsong.js') {
+    assert.deepEqual(imps, ['./north-onsong-cable.js', './north-display-kit.js', './north-onsong-row.js', './north-onsong-post.js', './north-onsong-paint.js']);
+  } else if (f === 'public/app-ext/north-onsong-cable.js') {
+    assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-chongjin-track.js') {
     // Shore levels and sand must both follow the same course.
     assert.deepEqual(imps, ['./north-display-kit.js', './north-chongjin-lakebed.js']);
@@ -1407,6 +1417,14 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-kowon-leaves.js', './north-kimchaek-kit.js', './north-kowon-boards.js']);
   } else if (f === 'public/app-ext/north-kowon-walk.js') {
     assert.deepEqual(imps, ['./north-kowon-paint.js']);
+  } else if (f === 'public/app-ext/north-jogang-flats.js') {
+    assert.deepEqual(imps, ['./north-homes.js', './north-rajin-masonry.js', './north-jogang-roof.js', './north-jogang-lime.js', './north-jogang-bays.js']);
+  } else if (f === 'public/app-ext/north-jogang-bays.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-jogang-roof.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-jogang-lime.js') {
+    assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-kowon-block.js') {
     assert.deepEqual(imps, ['./north-homes.js', './north-rajin-masonry.js', './north-kowon-row.js', './north-kowon-flats.js']);
   } else if (f === 'public/app-ext/north-kowon-sashes.js') {

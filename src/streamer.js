@@ -4,7 +4,7 @@ import { restCanvas } from '../public/lib/canvas-rest.js';
 import { tileFiles, retrySources, waitForMap, trimLandHints } from './tile-files.js';
 import { steadyBuffer } from './steady-fetch.js';
 import { decodeSeoulCrossings } from './crossing-data.js';
-import { setSignFinish, loadSignFaces, setSignGlow } from './sign-glyphs.js';
+import { setSignFinish, loadSignFaces, setSignGlow, getSignAtlas } from './sign-glyphs.js';
 import { installPbrTextures, startScans } from './pbr-textures.js';
 import { WINDOW_LIGHT_RATES, restRates, windowRatesForHour, occK } from './night-windows.js';
 import { createShopSpill, SHOP_EDGES } from './shop-spill.js';
@@ -41,7 +41,7 @@ import {
   TERRAIN_TILE_SIZE, terrainTileKey,
   decodeTerrainTile, prepareSurvey, refineSteps, fineHeight, encodeTerrainTile, decodeTerrainOverview, COVER_COL, groundMottle, ROOF_PALETTE, rnd, quadFlip, quadH,
 } from './chunk-format.js';
-import { buildSignChunkMesh, createSignChunkTask, setSignBoards, setSignBrands, setSignFaces } from './signs.js';
+import { buildSignChunkMesh, createSignChunkTask, setRealSigns, setSignBoards, setSignBrands, setSignFaces } from './signs.js';
 import { SEOUL_HERO_LANDMARKS, SEOUL_ORIGIN, heroLandmarkExclusion, inHeroLandmarkExclusion } from './districts.js';
 import { disposeObject3D } from './zero-hitch.js';
 import { getWorkerBridges, bridgeSurfaceAt, bridgeCeilAt, pushBridgeWalls, nearDeckWalls } from './han-geo.js';
@@ -1227,7 +1227,13 @@ const STEP = .26; // ordinary step, up to the handhold threshold in carjack/stre
 // A bicycle sprint or a long walking frame can cross a thin rail.
 // Only split actual travel, leaving relocations by entrances or props alone.
 export function pushWalker(coll, st, oldX, oldZ, travel) {
-  const p = st.pos, radius = .35, probe = p.y + .5, step = p.y + STEP + 1e-6;
+  // Feet can tuck in on the way up, but not above the peak of this jump.
+  // With 20 m/s² gravity the remaining rise is vy² / 40.
+  const rise = st.onGround ? STEP : st.vy > 0 ? Mn(STEP, st.vy * st.vy / 40) : 0;
+  const p = st.pos, radius = .35, probe = p.y + .5, step = p.y + rise + 1e-6;
+  // A flat walkable cap keeps its usual grounded approach. In the air it
+  // follows the same reach as a plain box. Ramps keep their slope probe.
+  const cap = st.onGround ? probe : step;
   if (travel) coll.streetDecks?.slide(p, oldX, oldZ, st.onGround ? STEP : 0);
   if (travel > radius && (st.bike || coll.extra?.length || coll.propObstacles?.length)) {
     const dx = p.x - oldX, dz = p.z - oldZ, distance = Mh(dx, dz);
@@ -1235,12 +1241,12 @@ export function pushWalker(coll, st, oldX, oldZ, travel) {
       const n = Math.ceil((distance - 1e-6) / radius);
       p.x = oldX + dx / n; p.z = oldZ + dz / n;
       for (let i = 1; i < n; i++) {
-        coll.push(p, radius, probe, probe, step);
+        coll.push(p, radius, probe, probe, step, cap);
         p.x += dx / n; p.z += dz / n;
       }
     }
   }
-  coll.push(p, radius, probe, probe, step);
+  coll.push(p, radius, probe, probe, step, cap);
 }
 
 // Query before gravity so a long downward frame cannot pass through a prop.
@@ -1772,7 +1778,7 @@ export class ChunkCollider {
     if (clipped) { target.x = q.x; target.z = q.z; }
     return clipped;
   }
-  push(p, r, y = -Infinity, fromY = y, stepY = y) {
+  push(p, r, y = -Infinity, fromY = y, stepY = y, capY = y) {
     let hit = null; const tx = Mf(p.x / CHUNK_SIZE), tz = Mf(p.z / CHUNK_SIZE), gOnly = y === -Infinity;
     // 지하의 차체를 지상 건물 평면으로 밀지 않는다. 실제 노면의 벽과 높이가 지정된 구조물은 계속 검사한다.
     const underground = !gOnly && this.onTunnelFloor?.(p.x, p.z, y);
@@ -1787,7 +1793,11 @@ export class ChunkCollider {
         if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r) continue;
         // A foot clears a low box. A landmark stair can span two risers
         // within the body radius, and a backrest rises above its seat.
-        const probe = li < k0 && !b0._landmark && !b0.walkableRoof && !this.streetTops?.THINGS[b0.kind] ? stepY : y;
+        let probe = y;
+        if (li < k0 && !b0._landmark && !this.streetTops?.THINGS[b0.kind]) {
+          if (!b0.walkableRoof) probe = stepY;
+          else if (!b0.ridge) probe = capY;
+        }
         if (probe > b0.top || li < k0 && y < (b0.low ?? -Infinity) || b0.ledge || b0.bx !== undefined && y < (b0.rt ?? b0.top - 3) || probe > slopeTop(b0, p.x, p.z)) continue;
         // A descending pilot can land on a roof from above. Raised signs,
         // bridge rails and walls without a roof still use the height at contact.
@@ -1853,7 +1863,7 @@ export class ChunkCollider {
           continue;
         }
         if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1 || b.top > limit || b.walkableRoof === false || b.ridge || b.in || b.ledge) continue;
-        if (!i && !this.standable(b, ground)) continue;
+        if (!i && (b.underDeck && b.top < ground + .2 || !this.standable(b, ground))) continue;
         if (pointInPoly(x, z, b.pts)) best = b.top;
       }
     }
@@ -2917,7 +2927,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // Share a file between shop lookups, arrivals and the sign queue. A
   // failed read stays pending for the next visit, never an empty street.
   // Real colours of the signs of a shopping street have to be there before the first of them hangs.
-  const boardsP = import(/* @vite-ignore */ new URL('props-ext/street-boards.js', document.baseURI).href).then(m => (setSignBoards(m.paintAt), m.want), () => 0);
+  const boardsP = import(/* @vite-ignore */ new URL('props-ext/street-boards.js', document.baseURI).href).then(m => (setSignBoards(m.paintAt), setRealSigns(m.real), m.want), () => 0);
   const seoulShops = tileFiles(UI.lods.high.cap, async (k, signal) => {
     const paint = boardsP.then(want => want && want(...k.split(',').map(Number)));
     const {sFile, s} = manifest.chunks[k];
@@ -3470,6 +3480,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (zeroHitch && lCam) { zeroHitch.updateFrustum(lCam); zeroHitch.cullChunkDetails(loaded, lCam, 520, isFast(), lPX, lPZ); }
     if (lSpd <= 28 && lAlt <= 160) for (const e of loaded.values()) {
       if (e.waitSources && now >= e.waitSources.next && !inFl.has(e.key)) void retrySources(e, loaded, now);
+      // Signs made while the letters of the street before still filled the sheet
+      if (e.lod === 'near' && e.signMesh?.userData.lacks && !e.redo && getSignAtlas().room >= Mn(e.signMesh.userData.lacks, 200)) { e.signMesh.userData.lacks = 0; e.redo = 1; e.ps = undefined; }
       if (e.lod !== 'near' || e.signMesh && !e.redo || e.ps === null || signQ.has(e.key) || distL(cMid(e.tx), cMid(e.tz)) > 620) continue;
       e.ps ? enqSign(e.key, e.tx, e.tz, e.ps) : (e.m?.sFile || commSignsMap.has(e.key)) && !e.sf && reqDefSigns(e.key, e);
     }
