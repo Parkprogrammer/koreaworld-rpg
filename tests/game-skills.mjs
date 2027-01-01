@@ -52,6 +52,8 @@ for (const [skill, test, ko, en] of [
   ['playtest', 'activity-phone', '낚시로 오른 재미가 저장이 안 돼요', 'The HUD showed fun after fishing but I lost it on reload'],
   ['game-input', 'mobile-gestures', '휴대폰에서 손가락을 떼면 카메라가 돌아요', 'Phone camera flips when I lift the other finger'],
   ['north-scenes', 'check_places.py', '평양에서 검색한 위치에 건물이 안 보여요', 'Pyongyang search pin is on the wrong building'],
+  ['webgl-performance', 'webgpu-hooks.mjs --target --frames', 'WebGPU 유리 반사', 'WebGPU hooks for glass reflections'],
+  ['webgl-performance', 'webgpu-hooks.mjs --target --models', 'WebGPU 그림자', 'WebGPU shadows'],
   ['webgl-performance', 'npm run smoke', '평양으로 돌아오면 로딩이 멈춰요', 'Pyongyang mobile loading hangs on return'],
 ]) {
   for (const report of [ko, en]) {

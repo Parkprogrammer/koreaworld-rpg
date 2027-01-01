@@ -9,6 +9,10 @@ description: Measure and reduce KO-OP WebGL frame cost, streaming stalls, upload
 
 ## 한국어
 
+WebGPU 유리 반사나 가느다란 난간이 사라지면 `node tests/webgpu-hooks.mjs --target --frames`로 확인한다. 같은 장면을 `node tests/webgpu-hooks.mjs --gl --frames`로 비교한다. 이전 물체의 잔상, 그리기 직전 호출과 늦게 도착한 텍스처도 여기서 검사한다.
+
+WebGPU 그림자가 어긋나거나 간판 글자가 깨지면 `node tests/webgpu-hooks.mjs --target --models`와 `node tests/webgpu-hooks.mjs --gl --models`를 비교한다. 제한 시간에 걸리면 마지막으로 끝난 항목과 그다음 항목을 구분한다. 예를 들어 `bent` 다음은 `points`다. 어댑터가 없어 건너뛴 실행은 통과로 세지 않는다.
+
 비행 중 FPS가 낮으면 `npm run perf -- --flight-only`로 프레임 시간과 GPU 업로드를 측정한다. 버전, 좌표, 카메라 방향, 이동 경로, 품질, 화면 크기, 기기와 렌더러를 고정한다. 처음 로드한 구간과 다시 지나는 구간은 따로 비교한다.
 
 휴대폰 메모리 문제는 `node tests/phone-memory.mjs`로 버퍼 크기와 텍스처 압축을 확인한다. 압축 목록에서 `wide`만 빠지면 `public/lib/tex-pack.js`의 작업이 30초 뒤에도 남았는지 `stats.waiting()`으로 확인한다. 같은 브라우저에서 이 검사만 다시 실행하고, 생략된 항목과 시간 초과를 구분해 기록한다.
@@ -32,6 +36,10 @@ description: Measure and reduce KO-OP WebGL frame cost, streaming stalls, upload
 평양 모바일 로딩 85%에서 멈추거나 W 키를 떼도 진행이 없으면 같은 빌드에서 `BOOT_TRACE=1 npm run smoke`를 실행한다. `phone`과 `desktop`을 나눠 마지막 두 `[load]` 줄을 비교한다. `world`가 늘고 `draw`가 그대로라면 로딩 화면 뒤에서 그림을 건너뛸 수 있다. `inFlight`와 `queued`가 0이어도 `work`가 남거나 `cars`, `npc`가 아직 준비되지 않을 수 있다. `public/ui/arrive.js`의 종료 조건을 확인한다. `[walk]`는 W 키 상태를 다음 월드 프레임에서 확인했을 때 찍힌다.
 
 ## English
+
+WebGPU hooks for glass reflections or disappearing thin rails belong to `node tests/webgpu-hooks.mjs --target --frames`. Compare the same scene with `node tests/webgpu-hooks.mjs --gl --frames`. This group also checks trails, callbacks before a draw and late textures.
+
+For broken WebGPU shadows or sign letters, compare `node tests/webgpu-hooks.mjs --target --models` with `node tests/webgpu-hooks.mjs --gl --models`. On a timeout, separate the last completed sample from the next one. For example, `points` runs after `bent`. Report a missing adapter as a skipped run.
 
 For low FPS while flying, use `npm run perf -- --flight-only` to measure frame times and GPU uploads. Pin the build, coordinates, camera, route, quality, viewport, device and renderer. Compare first visits and warm returns separately.
 
