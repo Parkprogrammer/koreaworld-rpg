@@ -31,7 +31,7 @@ export const SIGNED = {
   'myeongdong-toegye18': [638,682,655,676],
   'myeongdong-toegyero': [400,716,598,680],
   //
-  // seongsu
+  seongsu: [6600,7284,2371,2877],
   //
   // sinchon
 };
