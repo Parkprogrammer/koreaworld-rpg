@@ -12,7 +12,7 @@ import { isHiddenFootprint } from './lib/carriageway-buildings.mjs';
 import { clearHouses } from './lib/clear-houses.mjs';
 import { inRing, readSeoulSites, toRing } from './lib/seoul-sites.mjs';
 
-const EDGE = 6, SHORT = 3; // metres; a stub of a lane shorter than SHORT goes too
+const EDGE = 6, SHORT = 12, GRAZE = 25; // metres; a stub of a lane shorter than SHORT goes too, a lane that dips into a zone for less than GRAZE stays
 const ROOT = path.resolve(import.meta.dirname, '..'), at = f => path.join(ROOT, 'public', f), CHECK = process.argv.includes('--check');
 const MAN = at('chunks/manifest.json'), ARCH = at('data/arch-map/index.json');
 const sites = readSeoulSites().map(s => ({ ...s, box: [0, 1].flatMap(k => [Math.min(...s.ring.map(p => p[k])), Math.max(...s.ring.map(p => p[k]))]) }));
@@ -28,6 +28,12 @@ export function outside(pts) {
   }
   fine.push([pts.at(-2), pts.at(-1), true]);
   const off = fine.map(([x, z]) => deep(x, z));
+  for (let i = 0; i < off.length; i++) {
+    let j = i; while (off[j]) j++;
+    if (j === i) continue;
+    if (i && j < off.length && j - i < GRAZE) off.fill(false, i, j);
+    i = j;
+  }
   if (!off.includes(true)) return null;
   let run = [];
   const close = () => {
