@@ -23,6 +23,27 @@ export function onShopWall(list, x, z) {
   }
   return false;
 }
+/** 수레 [x, z, yaw] 목록에서 (x, z)가 어느 수레의 것인지: 그 수레가 불을 끄는 차례(.25 ~ 1), 수레 밖이면 0 */
+export function stallShare(stalls) {
+  const near = new Map(), key = (i, j) => i * 100003 + j;
+  // 3 m 안의 수레는 같은 3 m 칸이나 그 옆 칸에 있다. 정점마다 모든 수레를 물으면 명동에서 한 번에 46 ms 걸린다
+  stalls.forEach(([x, z, yaw], i) => {
+    const s = [x, z, Math.cos(yaw), Math.sin(yaw), .25 + .75 * ((Math.imul(i + 7, 2654435761) >>> 8) % 1000) / 1000];
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) {
+      const k = key(Math.floor(x / 3) + a, Math.floor(z / 3) + b), list = near.get(k);
+      if (list) list.push(s); else near.set(k, [s]);
+    }
+  });
+  return (x, z, pad) => {
+    for (const s of near.get(key(Math.floor(x / 3), Math.floor(z / 3))) || []) {
+      const dx = x - s[0], dz = z - s[1];
+      if (dx * dx + dz * dz > 9) continue;
+      // fit-myeongdong-stalls.mjs rect: u = dx cos - dz sin (반 폭 1.1), v = dx sin + dz cos (반 깊이 .58)
+      if (Math.abs(dx * s[2] - dz * s[3]) < 1.1 + pad && Math.abs(dx * s[3] + dz * s[2]) < .58 + pad) return s[4];
+    }
+    return 0;
+  };
+}
 export default function make(__lib) {
 const { THREE, tex, createLevelPage, attachLevels, assetUrl, pointInPoly, loadGlbGeometries, createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, J } = __lib;
 const { wearProp = m => m, soften = g => g, importExt } = __lib; // a page kept open over an update hands over neither
@@ -447,15 +468,10 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     const g = mesh.geometry, P = g?.attributes?.position;
     if (!P || g.attributes.aStall) return;
     const a = new Float32Array(P.count), e = mesh.matrixWorld.elements, pad = mesh.material?.transparent ? 1.6 : .55;
-    const S = stallAll.map(([x, z, yaw], i) => [x, z, Math.cos(yaw), Math.sin(yaw), .25 + .75 * ((Math.imul(i + 7, 2654435761) >>> 8) % 1000) / 1000]);
+    const at = stallShare(stallAll);
     for (let i = 0; i < P.count; i++) {
-      const lx = P.getX(i), ly = P.getY(i), lz = P.getZ(i), wx = e[0] * lx + e[4] * ly + e[8] * lz + e[12], wz = e[2] * lx + e[6] * ly + e[10] * lz + e[14];
-      for (const s of S) {
-        const dx = wx - s[0], dz = wz - s[1];
-        if (dx * dx + dz * dz > 9) continue;
-        // fit-myeongdong-stalls.mjs rect: u = dx cos - dz sin (반 폭 1.1), v = dx sin + dz cos (반 깊이 .58)
-        if (Mabs(dx * s[2] - dz * s[3]) < 1.1 + pad && Mabs(dx * s[3] + dz * s[2]) < .58 + pad) { a[i] = s[4]; break; }
-      }
+      const lx = P.getX(i), ly = P.getY(i), lz = P.getZ(i);
+      a[i] = at(e[0] * lx + e[4] * ly + e[8] * lz + e[12], e[2] * lx + e[6] * ly + e[10] * lz + e[14], pad);
     }
     g.setAttribute('aStall', new THREE.BufferAttribute(a, 1));
     for (const m of [].concat(mesh.material)) {
@@ -717,7 +733,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     const boxes = meta.obstacles[i];
     if (!boxes) return;
     const e = m4.elements;
-    for (const [cx, cz, hx, hz, h] of boxes) {
+    for (const bounds of boxes) {
+      const [cx, cz, hx, hz, h] = bounds;
       // the box is kept as an obstacle: an array of exactly 8 doubles (push grew it to 17 slots); .5 makes the literal a double array
       const pts = [.5, .5, .5, .5, .5, .5, .5, .5];
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -728,7 +745,10 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         x0 = Mmin(x0, wx); x1 = Mmax(x1, wx);
         z0 = Mmin(z0, wz); z1 = Mmax(z1, wz);
       }
-      const box = { pts, x0, x1, z0, z1, top: y + h * sy, base: y, kind: boxes[0][0] === cx && boxes[0][1] === cz ? meta.files[i] : '' }; // base, kind: carjack/street-tops.js (kind on the first box only)
+      const box = { pts, x0, x1, z0, z1, top: y + h * sy, base: y, kind: bounds === boxes[0] ? meta.files[i] : '' };
+      // The mechanical room belongs to its roof, a stepping stone to its
+      // stream bed. Neither is a wall through the storeys below it.
+      if (i === 1 || i === 38) box.low = y - 1.7;
       if (i === 11) box.hydrant = Math.round(x*4) + ',' + Math.round(z*4);
       // A fence stops people and cars (push) but not the arm of a street lamp above it (hits, which knows no height): as a rail, with bx and rt.
       if (i === 10) { box.bx = 0; box.rt = y - 1; }
@@ -743,11 +763,32 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     const r = meta.cr[sl - 38], c = Mcos(yaw) * r, s = Msin(yaw) * r, h0 = heightAt(x, z), h1 = heightAt(x + c, z - s), h2 = heightAt(x - c, z + s);
     return (sl > 42 ? Mmin(h0, h1, h2) - .015 : Mmin(Mmax(h0, h1, h2), Mmin(h0, h1, h2) + .25));
   };
+  function placeBatch(m, i, reuseSeats = false) {
+    const attr = m.instanceMatrix, n = Mmin(shN[i] | 0, attr.count);
+    const sameCount = m.count === n;
+    m.count = n;
+    if (!n) return false;
+    // At most four nearby seats. A terrain commit or a short walk often keeps all four.
+    const src = shM[i], len = n * 16;
+    if (reuseSeats && sameCount) {
+      let k = 0;
+      while (k < len && attr.array[k] === src[k]) k++;
+      if (k === len) return false;
+    }
+    attr.array.set(src.subarray(0, len));
+    // A batch can be hidden for several rebuilds. The latest prefix replaces all older writes.
+    attr.clearUpdateRanges();
+    if (n < attr.count) attr.addUpdateRange(0, len);
+    attr.needsUpdate = true;
+    return true;
+  }
   // Same instance matrices and obstacle boxes as the full street. Keep
   // occupied benches when walking away, including a change of quality.
   let nearCount = -1, nearX, nearZ, nearDEM;
   const nearbySeats = (px, pz) => {
     if (nearCount === seats.length && nearDEM === streamer.committedCount && d2(px,pz,nearX,nearZ) < 16) return;
+    // On entry from a combined street batch the individual sphere may be stale.
+    const reuse = nearCount >= 0;
     nearCount = seats.length; nearX = px; nearZ = pz; nearDEM = streamer.committedCount;
     const npc = globalThis.__game?.npc, held = [], near = [];
     for (const list of [npc?.active, npc?.crowd]) if (list) for (const a of list) if (a.st?.trail) held.push(a.st);
@@ -770,11 +811,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     obstacles._v = (obstacles._v | 0) + 1; // 충돌 격자(streamer _bc)가 다시 만들어지게
     for (const i of [15,69,148]) {
       const m = meshes[i];
-      if (m && (m.count = shN[i] | 0)) {
-        m.instanceMatrix.array.set(shM[i].subarray(0, m.count*16));
-        m.instanceMatrix.needsUpdate = true;
-        m.computeBoundingSphere();
-      }
+      if (m && placeBatch(m, i, reuse)) m.computeBoundingSphere();
     }
   };
 
@@ -1105,10 +1142,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     const bound = new Set();
     for (let i = 0; i < meshes.length; i++) {
       const m = meshes[i]; if (!m) continue;
-      const n = Mmin(shN[i] | 0, m.instanceMatrix.count);
-      m.count = n; if (n) m.instanceMatrix.array.set(shM[i].subarray(0, n * 16));
-      m.instanceMatrix.needsUpdate = true;
-      if (n && !m.streetBatch) { m.computeBoundingSphere(); bound.add(m); }
+      if (placeBatch(m, i) && !m.streetBatch) { m.computeBoundingSphere(); bound.add(m); }
       if (over()) yield;
     }
     detail?.sync();
@@ -1179,6 +1213,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       if (ready) runFountains(p, !lite);
       detail?.show(!lite);
       streets?.show(!lite);
+      coll.streetTops = __lib.streetTops;
       coll.propObstacles = lite && !obstacles.length ? null : obstacles;
     },
     dispose() {

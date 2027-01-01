@@ -30,6 +30,56 @@ const cz = await encode(full), cj = await encode(full, { compress: false });
 assert.ok(cz.startsWith(`SWJ${VERSION}z.`) && cj.startsWith(`SWJ${VERSION}j.`)); assert.match(cz, /^[A-Za-z0-9._-]+$/, 'clipboard-safe characters');
 assert.ok(cz.length < cj.length * 0.8, `compressed ${cz.length} < plain ${cj.length}`);
 for (const c of [cz, cj, `  ${cz.slice(0, 50)}\n${cz.slice(50)} \n`]) { const d = await decode(c); assert.deepEqual(d.data, full); assert.deepEqual(d.dropped, []); assert.equal(d.version, 1); }
+// A browser may expose compression streams but only accept gzip and
+// wrapped deflate. Preserve the v1 plain export and distinguish an absent
+// decoder from a broken compressed payload.
+{
+  const zip = globalThis.CompressionStream, unzip = globalThis.DecompressionStream;
+  class Unsupported {
+    constructor(format) {
+      assert.equal(format, 'deflate-raw');
+      throw new TypeError('unsupported compression format');
+    }
+  }
+  try {
+    for (const stream of [undefined, Unsupported]) {
+      globalThis.CompressionStream = stream;
+      globalThis.DecompressionStream = stream;
+      assert.equal(await encode(full), cj);
+      assert.deepEqual((await decode(cj)).data, full);
+      await rej(cz, 'nozip');
+      await assert.rejects(encode(full, { compress: true }), { code: 'nozip' });
+    }
+    globalThis.CompressionStream = zip;
+    assert.equal(await encode(full), cj, 'default backups must reopen on this device');
+    globalThis.DecompressionStream = unzip;
+    globalThis.CompressionStream = Unsupported;
+    assert.deepEqual((await decode(cz)).data, full);
+  } finally {
+    globalThis.CompressionStream = zip;
+    globalThis.DecompressionStream = unzip;
+  }
+  const { deflateRawSync } = await import('node:zlib');
+  const oversized = deflateRawSync(Buffer.alloc(SC.MAX_JSON + 1)).toString('base64url');
+  await rej('SWJ1z.' + oversized + '.00000000', 'size');
+  await rej('SWJ1z._w.00000000', 'damaged');
+}
+// Largest complete plain payload, then one more byte (base64 has no padding).
+{
+  const cities = Object.fromEntries(Array.from({ length: 2009 }, (_, i) => [String(i).padStart(107, '0'), 1]));
+  const limit = Math.floor((SC.MAX_CODE - 15) * 3 / 4);
+  const key = Object.keys(cities)[0];
+  const delta = limit - JSON.stringify({ cities }).length;
+  delete cities[key];
+  const edge = 'x'.repeat(key.length + delta);
+  cities[edge] = 1;
+  const code = await encode({ cities }, { compress: false });
+  assert.equal(code.length, SC.MAX_CODE - 1); // Unpadded base64 cannot have length 1 mod 4.
+  assert.deepEqual((await decode(code)).data.cities, cities);
+  delete cities[edge];
+  cities[edge + 'x'] = 1;
+  await assert.rejects(encode({ cities }, { compress: false }), { code: 'size' });
+}
 // 모르는 칸(더 새 게임 기록)은 버리고 알림
 { const d = await decode(plain(JSON.stringify({ cities: { 부산: 1 }, futureThing: { a: 1 } }))); assert.deepEqual(d.data, { cities: { 부산: 1 } }); assert.deepEqual(d.dropped, ['futureThing']); }
 assert.deepEqual((await decode(await encode({ cities: { 부산: 1 }, junk: 5 }))).data, { cities: { 부산: 1 } }, 'export drops unknown fields too');
@@ -152,6 +202,29 @@ const toasts = [];
 const { createCityDiscovery } = await import('../public/journey/city-discovery.js');
 const cd = createCityDiscovery({ toast: m => toasts.push(m), toXZ, G });
 const sunRef = cd.sun.saved;
+// The public trip summary never includes the letter. Exporting a private
+// save asks before the clipboard changes, even while the letter is sealed.
+{
+  const letter = journeyActivities(T0).capsule;
+  const oldConfirm = globalThis.confirm, previousClip = clip;
+  cd.core.saved.capsule = letter;
+  try {
+    const summary = await cd.copyShare();
+    assert.ok(!summary.includes(letter.note));
+    globalThis.confirm = () => false;
+    assert.equal(await cd.exportCode(), null);
+    assert.equal(clip, summary);
+    globalThis.confirm = () => true;
+    const exported = await cd.exportCode();
+    assert.equal(clip, exported);
+    assert.deepEqual((await decode(exported)).data.capsule, letter);
+  } finally {
+    if (oldConfirm === undefined) delete globalThis.confirm;
+    else globalThis.confirm = oldConfirm;
+    delete cd.core.saved.capsule;
+    clip = previousClip;
+  }
+}
 // Export records made through the live game and resume on another device.
 // The shelf is a derived display, rebuilt by the shelf core.
 {
