@@ -256,6 +256,9 @@ export const sindo={x:-242668,z:-250309.98,y:3,angle:-17.984,lat:39.823,
     [69.15,-66.49,68.7,19.4,2.75,7.91,-6.18],
     [0,.041,20.2,14.7,4.72,5.8,0,.0298]],
 };
+// The lower edge of the Jangdok fan at w799294166.
+export const jangdokBank={x:40882.5679724,z:-178465.666895,y:0,angle:7.1921663674};
+
 // A harvest scene off the farm track west of Posang-ri. No grading.
 export const taehongdan={x:165276.16157,z:-493340.51871,y:935,angle:-21.13348473};
 // Footpath near Ondaejin, farm track near Tosong and a yard in Chongsong.
@@ -2286,6 +2289,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const potatoField=streetDisplays([taehongdan],'north-taehongdan.js',214);
   const reeds=streetDisplays([sindo],'north-sindo.js',254);
   const wellViews=streetDisplays(wellCourts,'north-well-courts.js',96,32);
+  const tidal=streetDisplays([jangdokBank],'north-foreshore-pools.js',162,49);
   const posang=streetDisplays([posangField],'north-posang.js',178);
   const cargoTruck=streetDisplays([manpoCargo],'north-manpo-yard.js',106,36);
   const manpo=streetDisplays([manpoHomes],'north-manpo.js',485);
@@ -2657,6 +2661,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     potatoField.current?.frame(now,pos);
     oxLane.current?.frame(now,pos,light);
     jade.current?.frame(now,pos,light);
+    tidal.current?.frame(now,pos,light);
     cargoTruck.current?.frame(now,pos);
     diners.current?.frame(now,pos,light);
     intercity.current?.frame(now,pos,light);
@@ -2716,6 +2721,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(marsh)work.push(marsh);
     const well=wellViews.refresh(x,z,collider);
     if(well)work.push(well);
+    const ebb=tidal.refresh(x,z,collider);
+    if(ebb)work.push(ebb);
     const oxCart=posang.refresh(x,z,collider);
     if(oxCart)work.push(oxCart);
     const cargo=cargoTruck.refresh(x,z,collider);
@@ -3045,6 +3052,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       potatoField.release();
       reeds.release();
       wellViews.release();
+      tidal.release();
       posang.release();
       cargoTruck.release();
       manpo.release();
@@ -3170,6 +3178,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
         ||unhungYard.current||kowonCourt.current||kowonShops.current||chilboCourt.current
         ||chilboYards.current||terracedHomes.current||riceWorks.current||insamField.current||teaPlot.current
         ||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current
+        ||tidal.current
         ||portHomes.current||tileAlley.current||grazing.current||cargoTruck.current||diners.current
         ||fanDance.current||jade.current||chongjinYard.current||oxLane.current
         ||pegaeSlope.current||pegaeLift.current||plaza?.frame||gliders?.frame||rollers?.frame

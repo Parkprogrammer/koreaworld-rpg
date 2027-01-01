@@ -171,6 +171,9 @@ import { createScenery as wellScene } from '../public/app-ext/north-well-courts.
 import { taehongdan } from '../public/app-ext/north-world.js';
 import { createScenery as potatoes } from '../public/app-ext/north-taehongdan.js';
 import { createScenery as rimhanCourts } from '../public/app-ext/north-rimhan-courts.js';
+import { landmarkContacts } from '../public/app-ext/pyongyang.js';
+import { jangdokBank } from '../public/app-ext/north-world.js';
+import { createScenery as shoalScene } from '../public/app-ext/north-foreshore-pools.js';
 import { createScenery as posang } from '../public/app-ext/north-posang.js';
 import { manpoCargo } from '../public/app-ext/north-world.js';
 import { createScenery as cargoView } from '../public/app-ext/north-manpo-yard.js';
@@ -341,6 +344,7 @@ try{
   points.push([huichon.x,huichon.z],[huichon.x-19,huichon.z+33]);
   points.push([namyang.x,namyang.z]);
   points.push([rimhanLane.x,rimhanLane.z],[rimhanLane.x+60,rimhanLane.z]);
+  points.push([jangdokBank.x,jangdokBank.z],[jangdokBank.x-35,jangdokBank.z-12]);
   points.push([posangField.x,posangField.z]);
   points.push([-69108,-393166],[-69131,-393255]);
   points.push([tanchonStation.x,tanchonStation.z]);
@@ -1091,6 +1095,123 @@ try{
     assert.equal(collider.extra.length,base);
     assert.equal(scene.children.length,0);
     console.log('[PASS] Rimhan lane, 16 gates and 52 flights',tris,'triangles',bytes+first.count*2,'bytes');
+  }
+
+  // Walk off the sea wall toward the stranded boat. The wet part
+  // follows the bank triangles and the neighbouring open water stays open.
+  {
+    const {x,z,angle}=jangdokBank,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const pt=(u,v)=>({x:x+c*u-s*v,z:z+s*u+c*v});
+    const prior=globalThis.__game,media=globalThis.matchMedia,still={matches:false};
+    const sky={mode:'clear',feelsC:17};
+    let hour=13;
+    try{
+      globalThis.__game={clockH:()=>hour,weather:sky};
+      globalThis.matchMedia=()=>still;
+      const view=shoalScene({T,scene,sites:[jangdokBank],collider});
+      const tread=(u,v)=>{
+        const p=pt(u,v);
+        return view.surface.floor(p.x,p.z);
+      };
+      const hit=(u,v)=>!!collider.push(pt(u,v),.27,(tread(u,v)??0)+.28);
+      const at=pt(0,-7);
+      collider.warm(2714,x,z);
+      assert.equal(scene.children.length,1);
+      const [boat]=scene.children;
+      assert.equal(boat.name,'KP Jangdok shoal');
+      assert.equal(collider.extra.length,base+21);
+      assert.equal(tread(0,7),undefined);
+      assert.ok(Math.abs(tread(-1,-2.1)-.478)<.002);
+      assert.ok(tread(0,.41)<tread(0,.06)&&tread(0,.41)>.06);
+      assert.ok(hit(-1,-1.38)&&hit(3.07,1.13));
+      view.frame(1,pt(0,-120));
+      assert.equal(boat.children.length,0);
+      view.frame(2,pt(1.29,-3.2));
+      assert.equal(boat.children.length,0);
+      view.frame(10,at);
+      assert.equal(collider.extra.length,base+23);
+      const [pair]=boat.children;
+      assert.ok(pair.visible&&pair.isSkinnedMesh&&hit(1.29,-3.2)&&hit(1.87,1.52));
+      const img=boat.material.map.image;
+      let bytes=img.width*img.height*4*7/3,tri=0;
+      for(const {geometry:g} of [boat,pair]){
+        tri+=g.index.count/3;
+        for(const attr of [g.index,...Object.values(g.attributes)]){
+          assert.ok(attr.array.every(Number.isFinite));
+          bytes+=attr.array.byteLength*2;
+        }
+      }
+      pair.skeleton.computeBoneTexture();
+      bytes+=2*pair.skeleton.boneTexture.image.data.byteLength;
+      assert.ok(bytes<1900000&&tri<12500);
+      const pose=ms=>{
+        view.frame(ms,at);
+        pair.skeleton.update();
+        return pair.skeleton.boneMatrices.slice();
+      };
+      // Activate the same pier treads and kerbs that load with the
+      // lighthouse. At the lip the higher of the two floors wins.
+      const island=world.north.sites.find(p=>p.key==='jangdok');
+      const buf=inflateRawSync(read('north/wonsan.bin'));
+      const dir=JSON.parse(buf.subarray(4,4+buf.readUInt32LE(0)));
+      const wall=landmarkContacts(island,dir.find(a=>a.key==='jangdok'),
+        (q,rise)=>world.north.registerTread(q,island,rise));
+      collider.addExtra(wall);
+      try{
+        const foot=(u,v)=>{
+          const p=pt(u,v);
+          const y=Math.max(world.north.deck(p.x,p.z)??0,tread(u,v)??0);
+          assert.ok(!collider.push(p,.35,y+.5));
+          return y;
+        };
+        for(const u of [6.32,6.75,7.18]){
+          let previous=foot(u,-14.23);
+          assert.ok(Math.abs(previous-3.2)<.02);
+          for(let v=-14.22;v<=-4.4;v+=.034){
+            const current=foot(u,v);
+            assert.ok(Math.abs(current-previous)<.18);
+            previous=current;
+          }
+          assert.ok(previous<.82);
+        }
+        for(let u=-6;u<10;u+=.065)foot(u,-14.26);
+      }finally{
+        collider.removeExtra(wall);
+        world.north.releaseTreads(island);
+      }
+      const before=pose(412);
+      assert.ok(before.every(Number.isFinite));
+      assert.notDeepEqual(before,pose(901));
+      still.matches=true;
+      assert.deepEqual(pose(1055),pose(3488));
+      for(let u=-6;u<6;u+=.073)assert.ok(!hit(u,-4.45));
+      for(let v=-6;v<-.28;v+=.05)assert.ok(!hit(-4.51,v)&&!hit(3.62,v));
+      function check(ms,on){
+        view.frame(ms,at);
+        assert.equal(pair.visible,on);
+        assert.equal(collider.extra.length,base+(on?23:21));
+        assert.equal(hit(1.29,-3.2),on);
+        assert.ok(hit(-1,-1.38));
+      }
+      for(const mode of ['rain','snow','storm']){
+        sky.mode=mode;check(3600,false);
+        sky.mode='clear';check(3850,true);
+      }
+      sky.feelsC=2;check(4100,false);
+      sky.feelsC=16;check(4330,true);
+      hour=21;check(4750,false);
+      hour=9;check(5120,true);
+      view.dispose();view.dispose();view.frame(5488,at);
+      assert.equal(collider.extra.length,base);
+      assert.equal(scene.children.length,0);
+      assert.ok(!hit(-1,-1.38));
+      console.log('[PASS] Jangdok shoal, sand, weather and mending',tri,Math.ceil(bytes));
+    }finally{
+      if(media===undefined)delete globalThis.matchMedia;
+      else globalThis.matchMedia=media;
+      if(prior===undefined)delete globalThis.__game;
+      else globalThis.__game=prior;
+    }
   }
 
   // Stop on the existing farm track. Only the figures and the ox
