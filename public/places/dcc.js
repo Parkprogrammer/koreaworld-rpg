@@ -1,4 +1,3 @@
-import { shapes } from './shapes.js';
 import { arrivals, gateway } from './forum-entry.js';
 
 // Door centres and outward normals in the local frame of civic-daejeon-convention.
@@ -6,6 +5,7 @@ export const venue = {
   id: 'civic-daejeon-convention',
   code: 'DCC',
   building: 1,
+  forecourt,
   color: '#233861',
   name: '대전컨벤션센터 제1전시장',
   label: '대전컨벤션센터 제1전시장 들어가기',
@@ -21,8 +21,7 @@ export const venue = {
 
 // The deck and glazing are part of the landmark. Add the close-up
 // thresholds, push bars and paving only at walking distance.
-function forecourt(K) {
-  const S = shapes(K.THREE);
+function forecourt(S) {
   const steel = '#c0c9c9',
     shadow = '#495965',
     dark = '#223749';
@@ -79,22 +78,8 @@ function forecourt(K) {
       }
     }
   }
-  return K.add(S.mesh(new K.THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58 }), 'DCC-forecourt'));
 }
 
 export function create(K) {
-  const access = arrivals(K, venue, () => import('./dcc-inside.js'));
-  let detail;
-  return {
-    ...access,
-    tick() {
-      const m = K.g.landmarks?.get(venue.id);
-      if (m?.nearLoaded) {
-        detail ??= forecourt(K);
-        detail.position.set(m.x, m.y, m.z);
-        detail.visible = true;
-      } else if (detail) detail.visible = false;
-      access.tick();
-    },
-  };
+  return arrivals(K, venue, () => import('./dcc-inside.js'));
 }

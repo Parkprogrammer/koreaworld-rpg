@@ -12,7 +12,6 @@ await inspect(
   [4, 1],
   1500,
   Array.from({ length: 4 }, () => [16.56125, 36.66, 10.3]),
-  2,
 );
 await inspect('dcc-2', site1.create, site1.venue, build, [4], 0, [
   [32.54, 75, 12],
