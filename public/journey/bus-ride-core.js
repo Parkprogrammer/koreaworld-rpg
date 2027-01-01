@@ -55,7 +55,7 @@ function announcedRepeat(r, out, edge, index, distance) {
 // A loop can cross a platform road before serving it. Follow the same
 // linked visits as bus-service, without building a second stop index.
 function serves(calls, edge, index) {
-  if (!calls.get) return calls.has(edge);
+  if (!calls || !calls.get) return calls.has(edge);
   let call = calls.get(edge);
   if (!call || call.k == null) return !!call;
   while (call.k < index && call.nextVisit) call = call.nextVisit;
