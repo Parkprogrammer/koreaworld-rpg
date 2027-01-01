@@ -149,6 +149,7 @@ import { musanCentre } from '../public/app-ext/north-world.js';
 import { createScenery as musanShops } from '../public/app-ext/north-musan-centre.js';
 import { musanMarket } from '../public/app-ext/north-world.js';
 import { createScenery as musanStalls } from '../public/app-ext/north-musan-stalls.js';
+import { createScenery as musuFuel } from '../public/app-ext/north-musu-fuel.js';
 import { createScenery as queueAtMusu } from '../public/app-ext/north-musu.js';
 import { createScenery as riverShops } from '../public/app-ext/north-hadan.js';
 import { createScenery as greenhouses } from '../public/app-ext/north-wihwa.js';
@@ -2890,6 +2891,74 @@ try{
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
     console.log('[PASS] Chongsan Store and drying court',tris,'triangles',bytes,'bytes, doors, rake and cleanup');
+  }
+  // The back of the Musu block, reached by the alley at its east end.
+  {
+    const {x,y,z,angle}=musuStore,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const at=(u,v)=>({x:x+c*(15.1-u)+s*(12.88+v),z:z+s*(15.1-u)-c*(12.88+v)});
+    const old=globalThis.__game,work=globalThis.__koopWork;
+    const options={T,scene,sites:[musuStore],collider};
+    const mode={mode:'clear'},here=at(-1,3.55),jobs=[];
+    try{
+      globalThis.__game={weather:mode};
+      globalThis.__koopWork={run(job){jobs.push(job);}};
+      const pending=musuFuel(options);
+      const start=jobs.shift();
+      for(let i=0;i<15;i++)assert.equal(start.next().done,false);
+      pending.dispose();await pending.ready;
+      assert.equal(start.next().done,true);
+      assert.equal(scene.children.length,0);
+      assert.equal(collider.extra.length,base);
+      globalThis.__koopWork=undefined;
+      const yard=musuFuel(options);
+      await yard.ready;
+      const [shed]=scene.children,[row]=shed.children;
+      const read=(season,hour,pos=here)=>yard.watch(()=>({k:season}),hour,pos);
+      read('autumn',8);
+      assert.equal(shed.name,'KP Musu fuel yard');
+      assert.ok(row.isInstancedMesh&&row.count===61);
+      const {tris,bytes,getReleased}=measure(scene);
+      // measure includes the mip chain. Only level zero also lives on the CPU.
+      const full=2*bytes-Math.ceil(512*64*4/3);
+      assert.ok(tris<53000&&full<1500000);
+      const g=shed.geometry,bare=g.drawRange.count;
+      assert.ok(bare>0&&bare<g.index.count);
+      let passage=0;
+      for(const [u,v,w,d]of [[-7.5,4,9,4],[-7.4,-17,-7.4,5],[-4.58,4,-4.58,1.346]]){
+        for(let i=0;i<=512;i++){
+          const p=at(u+(w-u)*i/512,v+(d-v)*i/512);
+          const h=surfaceAt(p.x,p.z);
+          assert.ok(Math.abs(h-y)<.01);
+          assert.ok(!collider.push(p,.32,h+.14));
+          passage++;
+        }
+      }
+      const roof=at(2.77,1.22);
+      assert.ok(Math.abs(collider.roofAt(roof.x,roof.z,Infinity)-y-2.436)<.01);
+      for(const [u,v]of [[1.75,1.012],[-.102,1.303],[4.55,1.36]]){
+        assert.ok(collider.push(at(u,v),.2,y+.346));
+      }
+      for(const sky of ['clear','storm','rain','snow']){
+        mode.mode=sky;
+        read('autumn',12);
+        assert.equal(row.count,mode.mode==='clear'?61:15);
+        assert.equal(g.drawRange.count,mode.mode==='clear'?bare:g.index.count);
+        read('autumn',17);assert.equal(row.count,15);
+        read('bare',12);assert.equal(row.count,15);
+        read('spring',12);assert.equal(row.count,0);
+        assert.equal(g.drawRange.count,bare);
+      }
+      mode.mode='clear';read('autumn',11,at(50,0));assert.equal(row.count,0);
+      read('autumn',11);assert.equal(row.count,61);
+      yard.dispose();yard.dispose();
+      assert.equal(getReleased(),5);
+      assert.equal(scene.children.length,0);
+      assert.equal(collider.extra.length,base);
+      console.log('[PASS] Musu back yard',tris,'triangles',full,'bytes, roof, weather, disposal and',passage,'clearances');
+    }finally{
+      globalThis.__game=old;
+      globalThis.__koopWork=work;
+    }
   }
   // Sinuiju. The two street displays use different ground and are
   // over three kilometres apart. Test each one in a fresh scene.

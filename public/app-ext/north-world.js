@@ -2416,6 +2416,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const lattice=streetDisplays([songhak],'north-songhak-walls.js',454);
   const smallPlots=streetDisplays([ryonphoGardens],'north-ryonpho-gardens.js',254);
   const dryingCourt=streetDisplays([chongsanStore],'north-chongsan.js',209);
+  const fuelYard=streetDisplays([musuStore],'north-musu-fuel.js',84,29);
   const porters=streetDisplays([musuStore],'north-musu.js',185);
   const marketRows=streetDisplays([musanMarket],'north-musan-stalls.js',203);
   const arcade=streetDisplays([hadanQuay],'north-hadan.js',355);
@@ -2935,6 +2936,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(lowWalls)work.push(lowWalls);
     const court=dryingCourt.refresh(x,z,collider);
     if(court)work.push(court);
+    const fuels=fuelYard.refresh(x,z,collider);
+    if(fuels)work.push(fuels);
     const shopFront=porters.refresh(x,z,collider);
     if(shopFront)work.push(shopFront);
     const tables=marketRows.refresh(x,z,collider);
@@ -3206,6 +3209,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       lattice.release();
       smallPlots.release();
       dryingCourt.release();
+      fuelYard.release();
       porters.release();
       marketRows.release();
       arcade.release();
@@ -3461,6 +3465,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       manpo.current?.watch(treeSeason);
       smallPlots.current?.watch(treeSeason);
       dryingCourt.current?.watch(treeSeason,light,pos);
+      fuelYard.current?.watch(treeSeason,light,pos);
       porters.current?.watch(treeSeason,light,pos);
       marketRows.current?.watch(treeSeason,light,pos);
       arcade.current?.watch(treeSeason,light,pos);
