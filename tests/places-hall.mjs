@@ -270,6 +270,14 @@ try {
     assert.deepEqual(hall.posed.at, { x: right[0], z: right[1], yaw: right[2] });
     hall.stand();
     assert.ok([hall.at.x, hall.at.z].every(Number.isFinite));
+    const again = seatOffer(right);
+    again.run(again);
+    // A pending stand-up normally steps half a metre into the aisle.
+    // An independent move has already placed us outside the room.
+    pos.set(101, 5, 18);
+    keys.dispatchEvent(new Event('koop:body'));
+    assert.equal(hall.closed, true);
+    assert.deepEqual(pos.toArray(), [101, 5, 18]);
     hall.exit();
 
 

@@ -38,6 +38,8 @@ export function createSeat({ THREE, g, say, park, gateOf, ticket, riders, now, s
       if (finishRide(r, now(kind), G.keys, leave)) return false;
       step(st); return true;
     };
+    // The phone can return to the player's own body without teleporting.
+    globalThis.addEventListener?.('koop:body', r.view.dispose);
     r.ctl.reservesKey = true; // Keep F on the ride without allowing a map jump.
     r.ctl.focusY = 1.15; r.ctl.doing = { sit: SIT }; st.seat = r.ctl; st.airView = r.view; step(st); st.camYaw = r.yaw + PI;
     const touch = globalThis.document?.body?.classList?.contains('mb-touch');

@@ -96,6 +96,7 @@ export function nextSeatView(g, ride, outside) {
 
 // Another seat or a teleport may have taken over during the last frame.
 export function releaseSeat(game, ride, landing) {
+  globalThis.removeEventListener?.('koop:body', ride.view.dispose);
   const st = game.st, seated = st.seat === ride.ctl, looking = st.airView === ride.view;
   if (!seated && !looking) return;
   const returning = atSeat(st, ride);

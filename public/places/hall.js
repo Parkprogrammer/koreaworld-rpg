@@ -191,7 +191,8 @@ export async function openHall(K, o) {
     if (cur !== H) return;
     company?.();
     unlisten();
-    const p = pose; pose = null; p?.onEnd?.(); cur = null; H.active = false; H.closed = true;
+    // Close the room before a seat's stand-up callback can move the player.
+    const p = pose; pose = null; cur = null; H.active = false; H.closed = true; p?.onEnd?.();
     if (N && N.guests === guests) { N.guests = []; N.guestOnly = false; }
     if (R.render?.__hall) R.render = R0;
     if (cam.layers.mask === (1 << LAYER)) cam.layers.mask = mask;

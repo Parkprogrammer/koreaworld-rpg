@@ -1,12 +1,13 @@
 // The frame loop stops in a hidden tab, but the ride timetable follows Date.now().
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { setImmediate as tick } from 'node:timers/promises';
 import * as THREE from 'three';
 import { interruptVisitors } from '../public/lib/visitor.js';
 import { createRides } from '../public/rides/index.js';
 
-const old = ['__game','localStorage','dispatchEvent','matchMedia','fetch'].map(k => [k,Object.getOwnPropertyDescriptor(globalThis,k)]);
+const old = ['__game','localStorage','dispatchEvent','addEventListener','removeEventListener','matchMedia','fetch'].map(k => [k,Object.getOwnPropertyDescriptor(globalThis,k)]);
 const real = Date.now, scene = new THREE.Scene(), pos = new THREE.Vector3(), person = new THREE.Object3D();
 const st = { pos, mode: 'walk', camPitch: .1, camYaw: 0, camDist: 5, onGround: true };
 const providers = [], bills = [], events = [];
@@ -19,6 +20,9 @@ const game = globalThis.__game = {
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw Error('private'); } });
 globalThis.fetch = async url => new Response(readFileSync('public/' + url));
 globalThis.matchMedia = () => ({ matches: false });
+const bodies = new EventTarget();
+globalThis.addEventListener = bodies.addEventListener.bind(bodies);
+globalThis.removeEventListener = bodies.removeEventListener.bind(bodies);
 globalThis.dispatchEvent = event => events.push(event.detail.fx);
 let ms = Date.UTC(2026,11,26,3);
 Date.now = () => ms;
@@ -165,6 +169,25 @@ try {
       ms += 600000; landed();
       assert.equal(bills.length, n + 1, p.name + ' one pass for the player today');
       assert.equal(events.length, count + 1);
+    }
+    // The feed's return-to-self does not teleport. body.switchTo commits
+    // before liveAs clears npc.life. Leave safely even atop the drop tower.
+    for (const elapsed of [0, gate ? 6000 : 48000]) {
+      await board(); ms += elapsed;
+      assert.ok(st.seat());
+      const control = st.seat;
+      if (!gate && elapsed) assert.ok(pos.y > origin.y + 50);
+      bodies.dispatchEvent(new Event('koop:body-save')); // saving can still fail
+      assert.equal(st.seat, control);
+      bodies.dispatchEvent(new Event('koop:body'));
+      visitor.life = null;
+      assert.ok(!st.seat && !st.airView && person.visible && pos.equals(origin), p.name);
+      assert.equal(getEventListeners(bodies, 'koop:body').length, 0);
+      assert.equal(control(), false);
+      assert.equal(events.length, count + 1);
+      assert.equal(bills.length, n + 1);
+      visitor.life = { n: { uuid: 'two' } };
+      ms += 600000;
     }
     delete game.npc; st.camDist = 5;
     pos.set(0,0,0); step();

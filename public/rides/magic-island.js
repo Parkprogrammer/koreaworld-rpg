@@ -169,6 +169,8 @@ export async function createIsland({ THREE, scene, assetUrl, signal, data }) {
       if (finishRide(r, now(kind), G.keys, leave)) return false;
       step(st); return true;
     };
+    // The phone can return to the player's own body without teleporting.
+    globalThis.addEventListener?.('koop:body', r.view.dispose);
     r.ctl.reservesKey = true; // Keep F on the ride without allowing a map jump.
     r.ctl.focusY = 1.15; r.ctl.doing = { sit: SIT }; st.seat = r.ctl; st.airView = r.view; step(st); st.camYaw = r.yaw + PI;
     say(told++ ? '{n}초 뒤에 출발해요.' : '{n}초 뒤에 출발해요. C 키로 밖에서 볼 수 있고, 출발 전에 움직이면 내려요.', { n: max(1, ceil(s.left)) });
