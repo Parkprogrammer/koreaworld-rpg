@@ -122,7 +122,7 @@ export function board({tr,fill},game,actions) {
   const top = box(root,'top'), strip = box(top,'strip');
   const timeButton = button(strip,'',()=>{ record.hidden=false; },'jf-time');
   const time = node(timeButton,'div');
-  const caption = node(timeButton,'small','',tr('경기 기록'));
+  const caption = node(timeButton,'small','',tr('경기 통계'));
   node(strip,'b','jf-red',tr(teams[0]));
   const red = node(strip,'strong');
   node(strip,'i','','|');
@@ -147,7 +147,7 @@ export function board({tr,fill},game,actions) {
   node(title,'b','',tr(teams[0]));
   const total = node(title,'strong');
   node(title,'b','',tr(teams[1]));
-  const stats = [['control','점유율'],['shots','슈팅'],['saves','선방'],['passes','패스 성공'],['corners','코너킥'],['offside','오프사이드'],['fouls','파울']].map(([key,label])=>{
+  const stats = [['control','점유율'],['shots','슈팅'],['saves','선방'],['passes','패스 성공'],['corners','코너킥'],['offside','오프사이드'],['fouls','반칙 수']].map(([key,label])=>{
     const item = node(record,'div'), line = box(item,'line');
     const left = node(line,'b');
     node(line,'span','',tr(label));
@@ -234,11 +234,11 @@ export function board({tr,fill},game,actions) {
     const s = game.s, live = s.tick>=0, end = finished(s), playing = me>=0;
     const half = interval(s), second = halfIndex(s);
     root.classList.toggle('jf-playing',playing);
-    const period = !live ? '잠실 축구' : end ? '경기 종료' : half ? '하프타임' : second ? '후반' : '전반';
+    const period = !live ? '잠실 축구' : end ? '후반 종료' : half ? '하프타임' : second ? '후반' : '전반';
     const stamp = timeOf(s);
     const clockText = tr(period)+(live ? ' '+clock(half ? stamp.remaining : stamp.clock) : '');
     text(time,clockText);
-    text(caption,stamp.extra && !half ? '+'+clock(stamp.extra)+'  '+tr('기록') : tr('경기 기록'));
+    text(caption,stamp.extra && !half ? '+'+clock(stamp.extra)+'  '+tr('기록') : tr('경기 통계'));
     if (period!==shown) {
       record.hidden = !half && !end;
       if (half || end) menu.hidden = true;
