@@ -74,11 +74,12 @@ export function findExamples(query) {
 function git(...args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 32 << 20 }).split('\0').filter(Boolean);
 }
-// Documentation-only edits do not launch a build. Catch a broken example as
-// soon as the author asks which skills changed. Keep gameplay-only lookups light.
-export function touchesGuide(files) {
+// A moved example can break the guide without touching any Markdown. --no-renames
+// includes the old path. check() distinguishes a sparse checkout from a removal.
+export function needsGuideCheck(files, present = file => existsSync(root + file)) {
   return files.some(file => file === index || file === 'AGENTS.md' || file === 'CLAUDE.md'
-    || file === 'scripts/game-skills.mjs' || file.startsWith('.claude/skills/koop-'));
+    || file === 'package.json' || file === 'scripts/game-skills.mjs'
+    || file.startsWith('.claude/skills/koop-') || !present(file));
 }
 
 function changed() {
@@ -141,7 +142,7 @@ export function check() {
       }
     }
   }
-  return errors;
+  return [...new Set(errors)];
 }
 
 function reportCheck(verbose = false) {
@@ -175,6 +176,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const files = byDiff ? changed() : args;
     const names = args.length ? suggest(files) : skills.map(([name]) => name);
     console.log([index, ...names.map(fileOf)].join('\n'));
-    if (byDiff && touchesGuide(files)) reportCheck();
+    if (byDiff && needsGuideCheck(files)) reportCheck();
   }
 }
