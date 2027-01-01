@@ -144,17 +144,20 @@ export function splitChecks({ render, flight, ui, selected }) {
   return jobs;
 }
 
-// When the build already runs both scene and memory probes, use the
-// existing render build for the other long browser checks. flightGroups
-// still gives the 20 s flight the runner to itself. Never request a job here.
+// Reuse a build that already exists. Run the timed flight alone after
+// rendering or the short home route. A full UI check needs all 15 minutes.
 export function testsFor(job, checks) {
   const names = [...checks.selected.keys()];
-  const share = checks.render && checks.selected.has('scene-cost.mjs') && checks.selected.has('memory-growth.mjs');
-  const onRender = name => share && (name === 'flight-waste.mjs' || name === 'people-fallback.mjs');
+  const heavy = checks.selected.has('scene-cost.mjs') && checks.selected.has('memory-growth.mjs');
+  const onRender = name => heavy && checks.render && (name === 'flight-waste.mjs' || name === 'people-fallback.mjs');
+  // In run 53204673474 the build hit 15 min. The home job took 7.5 min.
+  const onHome = name => heavy && !checks.render && checks.ui && checks.areas === 'home' &&
+    checks.selected.has('people-fallback.mjs') && name === 'flight-waste.mjs';
   if (job === 'render') return names.filter(onRender);
+  if (job === 'ui') return names.filter(onHome);
   if (job === 'build') {
     const sharded = splitChecks(checks).some(j => j.startsWith('tests-'));
-    return names.filter(n => !onRender(n) && (!sharded || needsBuild.has(n)));
+    return names.filter(n => !onRender(n) && !onHome(n) && (!sharded || needsBuild.has(n)));
   }
   const group = shards(names)[Number(/^tests-([1-9]\d*)$/.exec(job)?.[1]) - 1];
   if (!group) throw new Error('Unknown test job ' + job);
@@ -1832,7 +1835,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
         console.log('No matching feature tests. Review the mapping. The workflow still runs the common checks.');
       }
     }
-    const checks = { render, flight, ui, selected };
+    const checks = { render, flight, ui, areas, selected };
     const event = process.env.GITHUB_EVENT_PATH ? JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')) : {};
     if (rides(event)) for (const name of leftToTrain(files, checks)) {
       if (!selected.delete(name)) checks[name] = false;

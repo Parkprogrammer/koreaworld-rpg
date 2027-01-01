@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkoutPaths } from '../tools/review/fresh.mjs';
-import { extraQueue, shards, testsFor, splitChecks, browserChecks, executionPlan, leftToTrain, rides, overnight, plan as buildPlan, phaseFor, regressionGroups, flightGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
+import { extraQueue, shards, narrow, testsFor, splitChecks, browserChecks, executionPlan, leftToTrain, rides, overnight, plan as buildPlan, phaseFor, regressionGroups, flightGroups, webgpuScenes } from '../scripts/ci-tests.mjs';
 import { representativeStations, sampled, spread } from './helpers/coverage.mjs';
 
 const pool = executionPlan(['traffic-drive.mjs', 'unknown.mjs', 'regional-late-taxis.mjs', 'fixture-writer.mjs']);
@@ -180,15 +180,24 @@ assert.deepEqual(splitChecks({ selected: pick('regional-beach-nights') }), ['tes
   const action = readFileSync('.github/actions/verify/action.yml', 'utf8');
   const renderStep = action.split(/^ +- name: /m).find(step => step.includes("if: inputs.job == 'render'"));
   assert.ok(renderStep?.includes('node scripts/ci-tests.mjs related HEAD^1 render'), 'run the shared checks on the render build');
+  const homeStep = action.split(/^ +- name: /m).find(step => step.includes("inputs.job == 'ui' && inputs.areas == 'home'"));
+  assert.ok(homeStep?.includes('node scripts/ci-tests.mjs related HEAD^1 ui'), 'run the sample on the home build');
   const heavy = ['scene-cost', 'memory-growth', 'flight-waste', 'people-fallback'];
-  for (const render of [false, true]) for (let bits = 0; bits < 16; bits++) for (const sharded of [false, true]) {
+  for (const areas of ['', 'home', 'home,screens', 'all']) for (const render of [false, true])
+  for (let bits = 0; bits < 16; bits++) for (const sharded of [false, true]) {
     const selected = pick(...heavy.filter((_, i) => bits & (1 << i)), 'temple-bell', ...(sharded ? ['autopilot-drive'] : []));
-    const checks = { render, selected };
+    const checks = { render, ui: !!areas, areas, selected };
     const jobs = splitChecks(checks);
-    assert.deepEqual(jobs, [...(render ? ['render'] : []), ...(sharded ? ['tests-1'] : [])]);
+    assert.deepEqual(jobs, [...(render ? ['render'] : []), ...(areas ? ['ui'] : []), ...(sharded ? ['tests-1'] : [])]);
     const moved = render && (bits & 3) === 3
       ? ['flight-waste.mjs', 'people-fallback.mjs'].filter(name => selected.has(name)) : [];
     assert.deepEqual(testsFor('render', checks), moved);
+    const home = !render && areas === 'home' && bits === 15;
+    assert.deepEqual(testsFor('ui', checks), home ? ['flight-waste.mjs'] : []);
+    if (home && !sharded) {
+      const again = narrow(checks, 'Only: ' + JSON.stringify({ phases: [], tests: [...selected.keys()], build: true }));
+      assert.ok(testsFor('build', again).includes('flight-waste.mjs'), 'a narrowed run has no UI job');
+    }
     const ran = ['build', ...jobs].flatMap(job => testsFor(job, checks));
     assert.deepEqual(ran.sort(), [...selected.keys()].sort(), 'each selected check exactly once');
   }
