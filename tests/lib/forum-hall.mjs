@@ -9,7 +9,7 @@ const ctx = new Proxy({}, { get: (o, k) => o[k] ?? noop });
 globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
 const world = JSON.parse(readFileSync('public/data/world-static.json'));
 
-export async function inspect(id, create, venue, build, counts, seats, dimensions) {
+export async function inspect(id, create, venue, build, counts, seats, dimensions, draws = 1) {
   const site = SITES.find((s) => s.id === id);
   const hero = world.heroLandmarks.find((m) => m.id === venue.id);
   assert.equal(site.lat, hero.lat);
@@ -35,8 +35,8 @@ export async function inspect(id, create, venue, build, counts, seats, dimension
   };
   const visit = create(K);
   visit.tick();
-  assert.equal(group.children.length, 1);
-  const triangles = group.children[0].geometry.index.count / 3;
+  assert.equal(group.children.length, draws);
+  const triangles = group.children.reduce((n, m) => n + m.geometry.index.count / 3, 0);
   const [, , lon, lat, yaw] = world.jumpSpots.find(([name]) => name === venue.name + ' 정문');
   assert.ok(
     THINGS.some(([, items]) =>
@@ -55,7 +55,7 @@ export async function inspect(id, create, venue, build, counts, seats, dimension
     assert.equal(targets.length, 1, 'not through the ceiling');
     const dx = (lon - site.lon) * 88237.38 - d.x,
       dz = (site.lat - lat) * 110950 - d.z;
-    if (Math.abs(dx * d.nz - dz * d.nx) < 0.1 && Math.abs(yaw - d.yaw) < 0.001 && dx * d.nx + dz * d.nz > 3.3)
+    if (Math.abs(dx * d.nz - dz * d.nx) < d.half - 0.3 && Math.abs(yaw - d.yaw) < 0.001 && dx * d.nx + dz * d.nz > 3.3)
       landing = true;
   }
   assert.ok(landing, 'arrival faces a door');

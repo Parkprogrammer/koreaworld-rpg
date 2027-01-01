@@ -9,6 +9,8 @@ export const venue = {
   name: '벡스코 제1전시장',
   label: '벡스코 제1전시장 들어가기',
   welcome: '1~3홀과 오디토리움이 있어요. 로비 승강기로 객석에 갈 수 있어요.',
+  // The light box sits forward of the mullions, above the clear opening.
+  mount: [1.92, 0.62],
   doors: [
     gateway(-84.125536, 10.850278, -1.041312, 3.25, 0.046875, 4, 'BEXCO    3B'),
     gateway(-80.148187, 17.652308, -1.043754, 3.25, 0.046875, 3, 'BEXCO    3A'),
