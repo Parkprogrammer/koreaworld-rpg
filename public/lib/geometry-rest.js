@@ -194,6 +194,9 @@ function wake(a) {
 function load(a) {
   const r = a._r;
   r.laid = false;
+  // A caller may still be editing the original view when a GL buffer
+  // goes away. A disk copy predates those edits. Detached views are empty.
+  if (r.asleep && wide(r.weak?.deref())) { wake(a); return; }
   return r.loading ||= r.read().then(data => {
     stats.loads++;
     // Only attributes registered by sleep() own a separate slice from store().
@@ -267,9 +270,11 @@ function whole(g, pending) {
     if (a?.isInterleavedBufferAttribute) a = a.data;
     const r = a?._r;
     if (!r || !pending && onCard(r) && !r.hole) return;
-    if (pending && r.asleep && wide(r.weak?.deref())) { wake(a); return; } // keep a live, possibly edited array
     r.at = performance.now(); r.laid = false;
-    if (r.hole || r.asleep) { const ready = load(a); pending?.push(ready); all = false; }
+    if (r.hole || r.asleep) {
+      const ready = load(a);
+      if (ready) { pending?.push(ready); all = false; }
+    }
   };
   for (const k in g.attributes) look(g.attributes[k]);
   look(g.index);
@@ -300,7 +305,10 @@ function layDown() {
       if (!g.boundingSphere || !g.boundingBox) { if (!whole(g)) return; g.computeBoundingSphere(); g.computeBoundingBox(); } // nobody should measure it from empty numbers
       for (let a of [...Object.values(g.attributes), g.index]) {
         if (a?.isInterleavedBufferAttribute) a = a.data;
-        if (!a || !a._a || !still(a) || a._a.buffer.byteLength < LEAST || !a._a.byteLength) continue;
+        // A restore can finish off camera. Its private copy has no public
+        // view until somebody reads the attribute or draws the group.
+        const x = a?._r?.mine || a?._a;
+        if (!x || !still(a) || x.buffer.byteLength < LEAST || !x.byteLength) continue;
         const r = a._r ||= record(a, null, gl);
         if (r.keep || r.loading || r.hole || onCard(r) || now - r.at < HOLD) continue;
         if (a._own) take(a, r);
