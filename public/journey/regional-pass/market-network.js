@@ -93,12 +93,12 @@ export function prepareNodes(routes, options) {
 }
 
 // Cache geometry only.
-let lastKey, graph;
+let lastKey, cachedRows;
 export function connections(nodes, maxKm) {
   const key = nodes.length <= 160 && [maxKm, ...nodes.map(({pickup:a,delivery:b}) =>
     [a[2],a[3],b[2],b[3]])].join();
-  const rows = key && key === lastKey ? graph : [];
-  if (key) { lastKey = key; graph = rows; }
+  const rows = key && key === lastKey ? cachedRows : [];
+  if (key) { lastKey = key; cachedRows = rows; }
   const cache = new Map();
   return function from(node) {
     if (cache.has(node)) return cache.get(node);
