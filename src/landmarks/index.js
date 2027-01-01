@@ -1364,7 +1364,7 @@ export function* landmarkSteps({
     e.bowl = e.visitBowl = null;
     if (e.groves) for (const g of e.groves) g.free();
     e.groves = null;
-    if (e.glb) { disposeGlb(e.nearGroup); e.glbMats = null; }
+    if (e.glb) { e.laid?.release?.(); disposeGlb(e.nearGroup); e.glbMats = null; }
     else e.nearGroup.traverse(o => o.geometry?.dispose());
     e.nearGroup.removeFromParent();
     e.nearGroup.clear();

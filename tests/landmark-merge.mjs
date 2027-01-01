@@ -125,7 +125,29 @@ for (const s of ['mix(sampledDiffuseColor, vec4(1.), lmP[li].w)', 'mix(emissiveC
     assert.ok(site.merged > 0 && warmed.size > 0, 'fixture merges several parts');
     assert.ok([...warmed].every(m => site.glbMats.has(m)), 'only linked materials still in use');
     assert.equal(warmed.size, site.glbMats.size);
-    lm.dispose();
+    // Eviction must return the private slices before three deletes any
+    // buffers. Cancelling twice cannot release the same visit twice.
+    const saved = globalThis.__koopRest;
+    let returns = 0, disposals = 0;
+    try {
+      globalThis.__koopRest = { ...saved, lay(group) {
+        assert.equal(group, site.nearGroup);
+        group.traverse(o => o.geometry?.addEventListener('dispose', () => disposals++));
+        return Object.assign(() => true, { release() {
+          assert.equal(disposals, 0);
+          assert.ok(group.children.length);
+          returns++;
+        } });
+      } };
+      lm.update(site);
+      lm.dispose();
+      lm.dispose();
+      assert.equal(returns, 1);
+      assert.ok(disposals > 0);
+    } finally {
+      if (saved) globalThis.__koopRest = saved;
+      else delete globalThis.__koopRest;
+    }
 
     const cancelled = createLandmarkManager({ scene, heightAt: () => 12, mergeParts: () => true });
     const other = cancelled.get('coex');
