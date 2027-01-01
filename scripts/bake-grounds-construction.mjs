@@ -15,7 +15,7 @@ import { HOARDING } from '../public/grounds/construction/rules.js';
 import { createAround } from './lib/grounds/barriers/around.mjs';
 import { createTwins } from './lib/grounds/barriers/clip.mjs';
 import { bodiesOn } from './lib/grounds/construction/bodies.mjs';
-import { DRIVE, besideHomes, gateOf, piecesRound, runsRound } from './lib/grounds/construction/hoarding.mjs';
+import { DRIVE, besideHomes, gateOf, linksOf, piecesRound, runsRound } from './lib/grounds/construction/hoarding.mjs';
 import { NOW, kindOf, neighbours, progress, stageOf, strip, yearOf } from './lib/grounds/construction/kinds.mjs';
 import { createOthers } from './lib/grounds/construction/others.mjs';
 import { createRoom } from './lib/grounds/construction/room.mjs';
@@ -119,7 +119,8 @@ function* edges(site, { room, around, twins, others, lines, ok }) {
   const low = kind === 'road' || (kind === 'earth' && size > 20000);
   const gate = low ? null : gateOf(runs, lines, ring);
   const look = Math.floor(hash(seed, 4, 65) * 16);
-  for (const points of piecesRound(runs, gate)) {
+  const links = city ? linksOf(runs, ring, { around, why: others.why }) : [];
+  for (const points of piecesRound([...runs, ...links], gate)) {
     for (let i = 1; i < points.length; i++) {
       const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
       room.take({ x: (ax + bx) / 2, z: (az + bz) / 2, yaw: Math.atan2(az - bz, bx - ax), long: Math.hypot(bx - ax, bz - az), wide: .3 }, .5);
