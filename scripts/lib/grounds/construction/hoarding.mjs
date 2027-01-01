@@ -109,7 +109,24 @@ export function closedRound(ring, { around, why }) {
     runs.splice(j, 1);
     if (j < i) i--;
   }
-  return runs;
+  return runs.map(unlooped);
+}
+
+const LOOP = 30; // metres; in a sharp corner the line can cross itself and close a small ring of fence there
+
+/** A line without such rings: it turns where it meets itself */
+function unlooped(P) {
+  for (let i = 1; i < P.length; i++) {
+    for (let j = P.length - 1; j > i + 1; j--) {
+      const [[ax, az], [bx, bz], [cx, cz], [dx, dz]] = [P[i - 1], P[i], P[j - 1], P[j]];
+      const by = (bx - ax) * (dz - cz) - (bz - az) * (dx - cx);
+      const t = ((cx - ax) * (dz - cz) - (cz - az) * (dx - cx)) / by, u = ((cx - ax) * (bz - az) - (cz - az) * (bx - ax)) / by;
+      if (!(t > 0 && t < 1 && u > 0 && u < 1) || lengthOf(P.slice(i, j)) > LOOP) continue;
+      P = [...P.slice(0, i), [ax + (bx - ax) * t, az + (bz - az) * t], ...P.slice(j)];
+      break;
+    }
+  }
+  return P;
 }
 
 /**

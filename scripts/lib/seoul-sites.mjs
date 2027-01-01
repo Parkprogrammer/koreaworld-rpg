@@ -1,4 +1,6 @@
 // Redevelopment zones of Seoul that are building sites today: data/seoul-sites/sites.json
+// Optional, where a site was seen in street pictures: hoarding (height in metres), look (its colour, 12 to 15 have no band along the top), gate [x, z],
+// edge: 0 (the ring is the line of the hoarding, so lanes stop in front of it), soil: 4 (sandy earth up to the hoarding)
 import { readFileSync } from 'node:fs';
 
 const json = f => JSON.parse(readFileSync(new URL('../../' + f, import.meta.url)));
