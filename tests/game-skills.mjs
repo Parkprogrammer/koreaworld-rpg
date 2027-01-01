@@ -66,6 +66,18 @@ assert.deepEqual(suggest(['public/visit/kit.js']), ['koop-playtest', 'koop-visit
 assert.deepEqual(suggest(['tests/market-jungbu.mjs']), ['koop-visit-state']);
 assert.deepEqual(suggest(['tests/neungdong-houses.mjs']), ['koop-visit-state']);
 assert.deepEqual(suggest(['public/sights/nonexistent.js', 'tests/harbour-body-tickets.mjs']), []);
+// Give a new place the same guidance as the existing examples, without a directory-wide match.
+assert.deepEqual(suggest(['public/places/haebangchon-market.js']), ['koop-playtest', 'koop-visit-state']);
+assert.deepEqual(suggest(['public/places/haebangchon-stairs.js']), ['koop-collision']);
+assert.deepEqual(suggest(['public/places/bongeunsa-yard.js']), ['koop-playtest', 'koop-visit-state', 'koop-collision']);
+assert.deepEqual(suggest(['public/places/haebangchon-art.js', 'public/places/nonexistent.js']), []);
+assert.deepEqual(suggest(['public/places/haebangchon-stairs.js', 'public/places/haebangchon-market.js']),
+  ['koop-playtest', 'koop-visit-state', 'koop-collision']);
+for (const phrase of ['재미가 안 오른다', '재미가 안오른다', '재미가안오른다']) {
+  const [first] = findExamples(phrase);
+  assert.ok(first?.file.includes('koop-playtest') && first.text.includes('places.mjs'), phrase);
+}
+
 assert.deepEqual(suggest(['scripts/boot-smoke.mjs']), ['koop-webgl-performance']);
 assert.deepEqual(suggest(['scripts/bench-stream-commits.mjs']), ['koop-webgl-performance']);
 assert.deepEqual(exampleFiles('node tests/new-motion.mjs --quick'), ['tests/new-motion.mjs']);
