@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mock } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { arrive as atActivity } from '../public/ui/activity-arrival.js';
+import { arrive as atActivity, requestActivity } from '../public/ui/activity-arrival.js';
 
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const code = main.slice(main.indexOf('let changingWorld ='), main.indexOf('\n// A place that is not on screen'));
@@ -88,4 +88,70 @@ console.log('Taxi cancellation and supersession around ground, coast, landmarks 
   const later = performance.now() + 15001, clock = mock.method(performance, 'now', () => later);
   try { assert.ok(!hot.pending() && !hot.preparing(), 'a missed scan cannot trap the player'); }
   finally { clock.mock.restore(); }
+}
+
+// A second scan is not guaranteed between a new choice and the last
+// movement check. Keep the new trip and do not pause a different bike.
+for (const change of ['walk', 'body', 'replace', 'bike', 'door', 'new', 'before', 'fall']) {
+  const pos = { x: 3, z: 4 }, st = { pos, mode: 'walk', bike: true };
+  let stops = 0, moves = 0;
+  st.parkBike = () => { stops++; st.bike = false; return true; };
+  const door = { x: 9, z: 4, r: 1, label: '문', pauseBike: true };
+  const g = { st, visit: { get: () => ({ destination: () => door }) },
+    async teleport(x, z, _, opts) {
+      if (change === 'walk') pos.x += 40;
+      if (change === 'body') g.npc = { life: { n: { uuid: 'new' } } };
+      if (change === 'replace') atActivity(g, 'surf', 'surf', pos);
+      if (change === 'bike') st.parkBike = () => { stops++; return true; };
+      if (change === 'door') door.x += 10;
+      if (change === 'new') requestActivity(g);
+      if (change === 'fall') st.bike = false;
+      if (opts.beforeMove() === false) return false;
+      moves++;
+    } };
+  const trip = atActivity(g, 'dcc', 'DCC', pos);
+  const step = trip.select([]);
+  if (change === 'before') requestActivity(g);
+  await step.run();
+  assert.deepEqual([moves, stops, st.bike], [0, 0, change !== 'fall'], change);
+  if (change === 'replace') assert.equal(st.activityTrip.id, 'surf');
+}
+
+// A visit from Activities waits for the skyline inside the normal search
+// jump. A superseded visit may neither move the player nor enter recents.
+{
+  const { default: makeSearch } = await import('../public/app-ext/search.js');
+  const { goThing } = await import('../public/ui/things-to-do.js');
+  const element = () => ({ dataset: { k: 'recent' }, style: {}, classList: { toggle: noop, contains: () => false, remove: noop },
+    addEventListener: noop, querySelector() { return this; }, querySelectorAll: () => [],
+    previousElementSibling: {}, nextElementSibling: {}, setAttribute: noop, replaceChildren: noop });
+  globalThis.document = { body: element(), getElementById: element, createElement: element };
+  globalThis.window = {};
+  globalThis.addEventListener = noop;
+  for (const change of ['person', 'seat', 'walk', 'request', 'train', 'none']) {
+    const st = { mode: 'walk', pos: { x: 1, z: 2 } }, g = { st };
+    if (change === 'train') st.metro = {};
+    let records = 0, moves = 0;
+    const { createSearchManager } = makeSearch({
+      getSh: () => ({ ui: { srch: { ids: 'srch,inp,list,c,n,k,t' } } }), ldJ: () => [], svJ: () => records++,
+    });
+    const search = createSearchManager({
+      st, manifest: { origin: { lat: 37.5665, lon: 126.978, kx: 88237.38, kz: 110950 } }, map: {},
+      async teleport(x, z, name, lat, lon, opts) {
+        assert.ok(opts.search && opts.approach);
+        if (change === 'person') g.npc = { life: { n: { uuid: 'other' } } };
+        if (change === 'seat') st.seat = () => true;
+        if (change === 'walk') st.pos.x += 40;
+        if (change === 'request') requestActivity(g);
+        if (change === 'train') st.metro = null;
+        if (opts.beforeMove() === false) return false;
+        st.pos = { x, z }; st.tpFrom = []; moves++;
+        return true;
+      },
+    });
+    g.ensureSearch = async () => search;
+    const ok = await goThing(g, '전시 관람', ['벡스코', 35.1687, 129.1352, 'bexco']);
+    const proceed = change === 'none' || change === 'train';
+    assert.deepEqual([ok, moves, records, !!st.activityTrip], [proceed, +proceed, +proceed, proceed], change);
+  }
 }

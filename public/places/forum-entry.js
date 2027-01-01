@@ -65,7 +65,7 @@ export function arrivals(K, place, load) {
       return [dx * d.nz - dz * d.nx, dx * d.nx + dz * d.nz];
     };
     const atDoor = () => {
-      if (K.closed || hall || !K.onFoot() || st.bike) return false;
+      if (K.closed || hall || !K.onFoot()) return false;
       const [side, depth] = local();
       const m = K.g.landmarks?.get?.(id);
       return (
@@ -76,11 +76,12 @@ export function arrivals(K, place, load) {
         Math.abs(K.p.y - m.y - d.y) < 1.55
       );
     };
-    p.ok = () => !pending && atDoor();
+    const walking = () => !st.bike && !st.parkBike && atDoor();
+    p.ok = () => !pending && walking();
     p.run = async () => {
       if (!p.ok()) return;
       const current = visitor({ G: () => K.g, signal: K.signal }), trip = st.activityTrip;
-      const canEnter = () => current() && st.activityTrip === trip && atDoor();
+      const canEnter = () => current() && st.activityTrip === trip && walking();
       pending = canEnter;
       armed = false;
       try {
@@ -107,8 +108,23 @@ export function arrivals(K, place, load) {
         pending = false;
       }
     };
-    const target = { x: p.x + d.nx * 2, z: p.z + d.nz * 2, r: 1, label, via: '정문 앞으로 이동' };
-    return { d, p, local, target };
+    // Riding past a door must not pause a rental or open the hall.
+    let rider, lastPark;
+    function offer() {
+      const park = st.parkBike;
+      if (!st.bike || !park) return p;
+      if (park !== lastPark) {
+        lastPark = park;
+        const ok = () => !pending && st.bike && st.parkBike === park && atDoor();
+        rider = {
+          ...p, label: '자전거 세우고 입장', ok,
+          run() { if (ok() && park() && !st.bike) return p.run(); },
+        };
+      }
+      return rider;
+    }
+    const target = { x: p.x + d.nx * 2, z: p.z + d.nz * 2, r: 1, label, via: '정문 앞으로 이동', pauseBike: true };
+    return { d, p, offer, local, target };
   });
   return {
     get busy() { return !!(pending && pending()); },
@@ -123,7 +139,7 @@ export function arrivals(K, place, load) {
       }
     },
     near(x, z, out) {
-      for (const { p } of points) K.prompt(out, p);
+      for (const { offer } of points) K.prompt(out, offer());
     },
     tick() {
       const m = K.g.landmarks?.get?.(id);

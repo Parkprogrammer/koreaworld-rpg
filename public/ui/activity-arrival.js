@@ -11,11 +11,19 @@ const failure = '순간이동에 실패했어요. 다시 시도해 주세요.';
 export function requestActivity(g) {
   const { st } = g, key = {}, ctx = { G: () => g };
   const same = samePlayer(ctx), here = visitor(ctx), metro = st.metro;
+  const origin = st.mode === 'walk' && !metro && !st.seat && !g.traffic?.riding && valid(st.pos)
+    ? { x: st.pos.x, z: st.pos.z } : null;
   starts.set(st, key);
   const latest = () => starts.get(st) === key && same();
   // A jump already selected on a train may leave it. A trip begun while
   // search was loading cancels the old request, even after coming back.
-  return { latest, ready: () => latest() && (metro ? st.metro === metro : here()) };
+  // Teleport releases the original train before it loads the last terrain.
+  // Check the person and seat again at the actual movement boundary.
+  return {
+    latest, ready: () => latest() && (metro ? st.metro === metro : here()),
+    beforeMove: () => latest() && here() && (!st.seat || !!st.seat.jump) &&
+      (!origin || distance(st.pos, origin) < 24),
+  };
 }
 
 // A search result can be 40 m from the rack. Accept the matching map
@@ -36,9 +44,13 @@ export function arrive(g, id, name, at, shop, board = false) {
   const { st } = g, origin = st.pos;
   if (!valid(origin) || !valid(at) || distance(origin, at) > 81) return;
   const context = { G: () => g }, same = samePlayer(context);
+  // A second choice starts before search finishes loading. Its destination
+  // may be the same building. The first invitation must still stand down.
+  const selection = starts.get(st);
   let owner = visitor(context), moving, entering = false, left = false;
   const start = { x: origin.x, z: origin.z };
-  const alive = () => st.activityTrip === trip && owner() && st.mode === 'walk' &&
+  const alive = () => st.activityTrip === trip && starts.get(st) === selection &&
+    owner() && st.mode === 'walk' &&
     !st.home?.active && !g.interact?.inside && !g.traffic?.riding;
   function clear() {
     if (st.activityTrip === trip) st.activityTrip = null;
@@ -99,13 +111,11 @@ export function arrive(g, id, name, at, shop, board = false) {
         return { kind: 'visit', quick: true, x: start.x, z: start.z, d: 0, r: 1,
           icon: '🚀', label: tr('나로호 타기'), async run() {
             if (entering || !trip.close()) return;
-            const request = starts.get(st);
-            const current = () => starts.get(st) === request && trip.close();
             entering = true;
             try {
               // Keep F and the retry button until the launch module takes over.
               // A successful launch has no return value.
-              if (await globalThis.__spaceGo(current) !== false) clear();
+              if (await globalThis.__spaceGo(trip.close) !== false) clear();
             } finally { entering = false; }
           } };
       }
@@ -169,20 +179,39 @@ export function arrive(g, id, name, at, shop, board = false) {
       // A press moves to the actual entrance. Payment and play still
       // require the live action at the new location.
       const shown = { x: target.x, z: target.z, label: target.label };
-      const label = packed ? tr('반납하러 가기') : target.via ? tr(target.via) : tr('{action} 위치로 이동').replace('{action}', shown.label);
+      const park = target.pauseBike && st.bike ? st.parkBike : null;
+      const label = packed ? tr('반납하러 가기') : park ? tr('자전거 세우고 정문으로') :
+        target.via ? tr(target.via) : tr('{action} 위치로 이동').replace('{action}', shown.label);
+      const matches = point => valid(point) && distance(point, shown) <= .5 &&
+        point.label === shown.label && point.pauseBike === target.pauseBike;
       return { kind: 'visit', icon: '📍', label, x: target.x, z: target.z, d: 0, r: 1, low: -3,
         async run() {
           if (!canJump()) return;
           const now = dest();
-          if (!valid(now) || distance(now, shown) > .5 || now.label !== shown.label) return;
+          if (!matches(now)) return;
+          let retry = false;
           moving = new AbortController();
           try {
             // Only this jump may replace tpFrom. A later trip must release
             // the controls even while the old scenery is still loading.
             const ok = await g.teleport(now.x, now.z, false, {
               signal: moving.signal,
+              beforeMove() {
+                // Ground and landmarks may arrive between two scans. Keep the
+                // original visitor, entrance and rental until the move commits.
+                if (!alive() || st.seat || (packed ? !atMat() : left || distance(st.pos, start) >= 24)) return false;
+                if (!matches(dest())) return false;
+                if (!now.pauseBike) return true;
+                if (!park && !st.bike && !st.parkBike) return true;
+                if (!park || !st.bike || st.parkBike !== park || !park() || st.bike) {
+                  retry = true;
+                  return false;
+                }
+                return true;
+              },
               onMove() { if (same()) owner = visitor(context); },
             });
+            if (ok === false && retry && alive()) return;
             if (ok === false && atMat()) { g.toast?.(tr(failure), true); return; }
             if (ok === false || !alive() || st.seat || distance(st.pos, now) > 12) return clear();
             if (id === 'swim') clear();

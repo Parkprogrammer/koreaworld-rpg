@@ -65,6 +65,7 @@ export async function inspect(id, create, venue, build, counts, seats, dimension
       Math.abs((px - x - d.x) * d.nz - (pz - z - d.z) * d.nx) < d.half);
     assert.ok(door);
     g.teleport = (tx, tz, _, opts) => {
+      if (opts.beforeMove() === false) return false;
       jumps++;
       g.st.tpFrom = [];
       opts.onMove();
@@ -101,6 +102,53 @@ export async function inspect(id, create, venue, build, counts, seats, dimension
       await step.run();
       assert.equal(jumps, pass, 'a stale shortcut cannot teleport again');
     }
+    // From a bike the final press is explicit. Losing the save must
+    // leave us on the plaza with a retry, never in a hidden entrance.
+    const { st } = g;
+    let ok = false, writes = 0;
+    st.bike = true;
+    st.parkBike = () => {
+      writes++;
+      if (!ok) return false;
+      st.bike = false;
+      st.parkBike = null;
+      return true;
+    };
+    assert.ok(await goThing(g, what, pin));
+    const atPin = p.clone(), ride = st.activityTrip;
+    const park = ride.select([other]);
+    assert.match(park.label, /자전거.*정문/);
+    assert.equal(writes, 0, 'looking at the entrance cannot pause a rental');
+    await park.run();
+    assert.ok(st.bike && st.activityTrip === ride && p.equals(atPin));
+    assert.equal(jumps, 2);
+    ok = true;
+    const retry = ride.select([other]);
+    await Promise.all([retry.run(), retry.run()]);
+    assert.equal(writes, 2, 'one rejected write, then one successful pause');
+    assert.equal(jumps, 3);
+    assert.ok(!st.bike);
+    const onFoot = [];
+    visit.near(p.x, p.z, onFoot);
+    assert.equal(onFoot[0]?.label, venue.label);
+    await park.run();
+    assert.equal(jumps, 3);
+    st.bike = true;
+    st.parkBike = () => { writes++; return false; };
+    const onBike = [];
+    visit.near(p.x, p.z, onBike);
+    assert.match(onBike[0]?.label, /자전거.*입장/);
+    assert.ok(!onFoot[0].ok(), 'a walking prompt cannot park a different rental');
+    st.parkBike = () => { writes++; return false; };
+    await onBike[0].run();
+    assert.equal(writes, 2, 'an old invitation must not pause the next rental');
+    const fresh = [];
+    visit.near(p.x, p.z, fresh);
+    await fresh[0].run();
+    assert.equal(writes, 3, 'the new invitation works');
+    st.bike = false;
+    assert.ok(!onBike[0].ok() && !onFoot[0].ok(), 'a fall is not a dismount');
+    st.parkBike = null;
   }
   let landing = false;
   for (const d of venue.doors) {
