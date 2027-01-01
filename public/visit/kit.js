@@ -49,7 +49,9 @@ export function makeKit({ THREE, scene, place }) {
   const K = {
     THREE, scene, place, G, xz, signal: visit.signal, shapes: () => shapes(THREE), keepDoing,
     L: (s, slots) => { let t = globalThis.__i18n?.tr?.(s) ?? s; for (const k in slots || {}) t = t.replaceAll('{' + k + '}', slots[k]); return t; },
-    say: (s, slots) => !visit.signal.aborted && G().toast?.(K.L(s, slots)),
+    // Holding a direction several seconds after launch is no longer a
+    // button press. Let an activity identify its next input or result.
+    say: (s, slots, reply) => !visit.signal.aborted && G().toast?.(K.L(s, slots), reply === true),
     /** adds to the world and gives it back in clear() */
     show(o) { scene.add(o); made.push(o); return o; },
     drop(o) { o.removeFromParent(); o.traverse?.(q => { q.geometry?.dispose(); for (const m of [q.material].flat()) { m?.map?.dispose(); m?.dispose?.(); } }); const i = made.indexOf(o); if (i >= 0) made.splice(i, 1); },

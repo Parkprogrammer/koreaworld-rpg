@@ -268,6 +268,58 @@ first().run(); assert.match(w.said.at(-1), /빌려주지 않습니다/); assert.
   const other = w.P.me.a;
   hold('', 1); hold('KeyD', 3);
   assert.ok(w.P.me.a < other - .3, 'release and turn again to aim along the beach');
+  // Getting back onto the same board after a fall starts a new approach.
+  // Keep the day's rental and the touch controls from the app visit above.
+  {
+    w.P.ride.stop();
+    weather.liveData = { live: true, waveM: .6 };
+    // Test what the message gate actually admits. A held direction does
+    // not extend the 800 ms reply window from the tap at the kiosk.
+    const { createMessages } = await import('../public/ui/messages.js');
+    const { makeKit } = await import('../public/visit/kit.js');
+    const say = w.K.say, toast = w.G.toast, visible = [];
+    let ms = 0;
+    const messages = createMessages({ store: null, now: () => ms });
+    w.K.say = makeKit(w.K).say;
+    w.G.toast = (line, priority) => { if (messages.gate(line, priority, ms < 800)) visible.push(line); };
+    await goThing(w.G, name, pin);
+    await first().run();
+    const rider = w.P.me, lineup = R.breakAt(w.P.sea.H * 1.3) + 4;
+    assert.ok(rider && st.seat, 'relaunch at Jukdo from the touch app');
+    const cues = re => visible.filter(t => re.test(t)).length;
+    function until(done, ...keys) {
+      w.G.keys = new Set(keys);
+      for (let i = 0; i < 1600 && st.seat && !done(); i++) {
+        ms += 50;
+        st.seat(.05);
+        w.run(.05);
+      }
+      assert.ok(done(), 'reach the next surfing phase with the same rented board');
+    }
+    function approach(n) {
+      until(() => rider.u >= lineup, 'KeyW');
+      assert.equal(cues(/이제 스틱.*해변/), n, 'one turn cue per approach');
+      until(() => Math.cos(rider.a) < -.995, 'KeyA');
+      until(() => rider.standing, 'KeyW');
+      assert.equal(cues(/해변을 향했어요.*스틱/), n, 'one forward cue per turn');
+    }
+    approach(1);
+    until(() => rider.mode === 'swim', 'KeyW', 'KeyA');
+    assert.equal(rider.last.why, 'foam');
+    until(() => rider.mode === 'paddle', 'KeyW');
+    assert.equal(cues(/이제 스틱.*해변/), 1, 'do not ask a swimmer to steer');
+    approach(2);
+    until(() => rider.mode === 'out', 'KeyW');
+    assert.equal(rider.last.why, 'beach');
+    assert.equal(st.seat, null);
+    assert.equal(cues(/이제 스틱.*해변/), 2);
+    assert.equal(cues(/해변을 향했어요.*스틱/), 2);
+    assert.equal(cues(/위로 밀어 일어서고.*좌우/), 2);
+    assert.equal(w.won, cash - R.RENT, 'the second wave uses the same board');
+    w.K.say = say; w.G.toast = toast;
+    w.G.keys.clear();
+    weather.liveData = savedWaves;
+  }
   classList.contains = saved;
 }
 w.P.dispose(); assert.equal(w.shown.size, 0);
