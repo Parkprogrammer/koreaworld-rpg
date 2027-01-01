@@ -2,7 +2,7 @@ import { checkAbort } from '../abort.js';
 import { endpoint } from './local-rides.js';
 import { findTransfer } from './local-transfer.js';
 import { button, itinerary } from './view.js';
-import { appendStop, copyStop, matches, samePlace, units } from './plan.js';
+import { appendStop, copyStop, matches, units } from './plan.js';
 
 const back = button('back', '뒤로');
 const legs = button('local', '다른 구간 선택');
@@ -20,14 +20,7 @@ function pick(value, length) {
 export function transferStops(stops, via, pins, full, auto = false) {
   const end = via + (auto ? 1 : 2);
   const a = stops[via], b = stops[end];
-  // Rounded pins may describe one visit even when both kerbs are shown.
   const middle = pins.slice(1, -1);
-  if (middle.length === 2 && samePlace(middle[0], middle[1])) {
-    // At a tile boundary only the boarding side may list the onward bus.
-    const onward = middle[1][6]?.bus;
-    if (onward && onward !== middle[0][6]?.bus) middle[0] = middle[1];
-    middle.pop();
-  }
   if (full) {
     const start = endpoint(pins[0], a), end = endpoint(pins.at(-1), b);
     if (start[3] !== a[3] || start[4] !== a[4]) middle.unshift(start);
@@ -109,8 +102,7 @@ export async function transferGuide(command, value, state, context) {
   const preview = full => {
     try { return transferStops(stops, via, pins, full, auto); } catch { return null; }
   };
-  const change = preview(false);
-  const route = first.start || second.end ? preview(true) : change;
+  const change = preview(false), route = preview(true);
   if (change && !matches(stops, change)) {
     html += button('localchange:' + selected, auto ? '환승 정류장 넣기' : '가운데 장소를 환승 정류장으로 교체');
   }

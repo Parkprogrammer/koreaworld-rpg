@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as T from '../src/three-ns.js';
 import { gateDisplays } from '../public/airports/displays.js';
+import { seats } from '../public/airports/cabin.js';
 import { airports } from '../public/airports/layout.js';
 import { hubOf } from '../public/airports/hub-flights.js';
 import { schedule, closes, opens, departure, period, followTimetable } from '../public/airports/service.js';
@@ -13,8 +14,11 @@ const start = schedule(field, t, 1800000000000).start;
 const flight = elapsed => schedule(field, t, (start + elapsed) * 1000);
 const ticket = f => ({slot:f.slot, number:f.number, to:f.dest.code, label:'12A'});
 const rows = [];
+const cushions = [];
 const context = {
-  fillRect() {},
+  fillRect(x,y,w,h) {
+    if(y===135 && w===26 && h===16)cushions.push({x,chosen:this.fillStyle==='#65f3c1'});
+  },
   fillText(value,x,y,size) { rows.push({value,x,y,size}); }
 };
 const originalDocument = globalThis.document;
@@ -42,6 +46,7 @@ function createBoard(hub, site = field, terminal = t) {
   };
   const paint = (run,state) => {
     rows.length=0;
+    cushions.length=0;
     return render(run,state);
   };
   return {stand, texture, paint};
@@ -51,6 +56,21 @@ try {
   const {stand, texture, paint} = createBoard();
   const run = flight(30);
   const pass = ticket(run);
+  // Compare every diagram with the real cabin, including the narrower
+  // first and business rows. Positive cabin x is on the aircraft left.
+  for(const seat of seats){
+    const ordered=seats.filter(s=>s.row===seat.row).sort((a,b)=>b.x-a.x);
+    paint(run,{pass:{...pass,label:seat.label}});
+    assert.equal(cushions.length,ordered.length);
+    assert.deepEqual(cushions.map(c=>c.chosen),ordered.map(s=>s===seat));
+    assert.ok(cushions.every((c,i)=>!i || c.x>cushions[i-1].x+26));
+    const half=ordered.length/2;
+    assert.ok(cushions[half].x-cushions[half-1].x>50);
+  }
+  for(const label of ['1B','3E','12AA','0F']){
+    paint(run,{pass:{...pass,label}});
+    assert.equal(cushions.length,0);
+  }
   const state = {pass, open:true, checking:0};
   let read = paint(run,state);
   assert.ok(read(0).includes(run.number));
@@ -68,6 +88,7 @@ try {
   assert.ok(rows.every(r=>r.y<576),'tag changes leave the departure list in place');
   read = paint(flight(31),state);
   assert.ok(read(2).includes('71s'));
+  assert.ok(rows.every(r=>r.y>=192),'a countdown leaves the scanner and printed pass intact');
   assert.ok(rows.every(r=>r.y<576),'countdown does not repaint three departure rows');
   assert.ok(!rows.some(r=>r.value.includes(pass.tag)),'claim number stays private');
   read = paint(run,{...state,pass:{...pass,label:'18C'}});
@@ -76,6 +97,15 @@ try {
   assert.ok(read(0).includes('수속 만료') && read(1).includes('수속 만료'));
   assert.ok(!read(0).includes('수하물 접수'));
 
+  // When boarding closes before departure, the lounge shows the next
+  // departure. Those already on the bridge still see their own flight.
+  const closed = flight(closes);
+  const next = flight(period);
+  read = paint(closed,{pass});
+  assert.ok(read(3).includes(next.number),'closing switches the departure list');
+  assert.ok(read(1).includes(next.number) && read(1).includes('수속 만료'));
+  assert.ok(!read(1).includes(pass.label));
+  const nextPass = ticket(next);
   // A later pass keeps its seat and baggage receipt while the gate shows the active flight.
   const gateLaterTicket={...nextPass,label:'18D',tag:'KO987654'};
   read=paint(run,{pass:gateLaterTicket});
@@ -89,18 +119,9 @@ try {
   read=paint(closed,{pass:nextPass});
   assert.ok(read(0).includes('기체 왼쪽 / 창가') && !read(0).includes('수하물 접수'));
   read=paint(closed,{pass:{...gateLaterTicket,to:'XXX'}});
+  assert.equal(cushions.length,0);
   assert.ok(read(0).includes('수속 만료') && !read(0).includes('18D'));
   assert.ok(!read(0).includes('기체 오른쪽') && !read(0).includes('수하물 접수'));
-
-  // When boarding closes before departure, the lounge shows the next
-  // departure. Those already on the bridge still see their own flight.
-  const closed = flight(closes);
-  const next = flight(period);
-  read = paint(closed,{pass});
-  assert.ok(read(3).includes(next.number),'closing switches the departure list');
-  assert.ok(read(1).includes(next.number) && read(1).includes('수속 만료'));
-  assert.ok(!read(1).includes(pass.label));
-  const nextPass = ticket(next);
   // A server clock correction can reopen the previous gate. The kiosk
   // keeps the later departure's seat and receipt until that gate closes.
   const waiting = {...nextPass, tag:'KO321654'};
@@ -161,10 +182,22 @@ try {
     const afterReload=texture.version;
     stand.status(live,{open:true,checking:0});
     assert.equal(texture.version,afterReload,'same revision reuses the refreshed texture');
+    let calls=0, number='8902';
+    const closedPicker=()=>{ calls++; return {...pick(),no:number}; };
+    followTimetable(closedPicker);
     const waiting=flight(closes);
     const snapshot={...waiting};
-    paint(waiting);
+    assert.ok(paint(waiting)(1).includes('KO8902'));
+    const lookups=calls;
+    for(let second=1;second<period-closes;second++){
+      const countdown=paint({...waiting,left:waiting.left-second,next:waiting.next-second});
+      assert.ok(countdown(2).includes((waiting.left+period-second)+'s'));
+      assert.equal(calls,lookups,'the next flight is already on the board');
+    }
     assert.deepEqual(waiting,snapshot,'next-service countdown leaves the stand clock intact');
+    number='8903';
+    followTimetable(closedPicker);
+    assert.ok(paint(waiting)(1).includes('KO8903'),'a reload replaces the cached next flight');
   } finally {
     followTimetable(undefined);
   }

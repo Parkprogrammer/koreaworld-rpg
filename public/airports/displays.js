@@ -1,6 +1,6 @@
 import {scanSeconds} from './checkpoint.js';
 import {seatByLabel} from './seat-allocation.js';
-import {seatLocation} from './seat-guidance.js';
+import {seatLocation,drawTicketRow} from './seat-guidance.js';
 import {monitors,cabinLength} from './cabin.js';
 import {sill,jetX,elbow} from './boarding.js';
 import {closes,period,schedule,boardRow,timetableVersion} from './service.js';
@@ -74,11 +74,12 @@ export function gateDisplays(T,root,stand,pt,field) {
       last.slot!==run.slot || last.number!==run.number || last.to!==run.dest?.code ||
       last.time!==run.time || last.open!==open || last.exit!==exit || last.boarded!==boarded ||
       (!exit && last.closed!==(run.elapsed>=closes));
-    if(!refresh && (exit || last.left===run.left && last.next===run.next) &&
+    const steady=!refresh &&
        last.screened===screened && last.step===step && last.gate===run.gate &&
        last.manual===manual && last.occupied===occupied && last.incoming===incoming &&
        last.passSlot===pass?.slot && last.passNumber===pass?.number &&
-       last.passTo===pass?.to && last.seat===pass?.label && last.checked===checked)return;
+       last.passTo===pass?.to && last.seat===pass?.label && last.checked===checked;
+    if(steady && (exit || last.left===run.left && last.next===run.next))return;
     last.closed=run.elapsed>=closes;
     last.version=timetableVersion;last.real=run.real;
     last.english=english;last.slot=run.slot;last.left=run.left;
@@ -88,39 +89,46 @@ export function gateDisplays(T,root,stand,pt,field) {
     last.number=run.number;last.to=run.dest?.code;last.time=run.time;
     last.passSlot=pass?.slot;last.passNumber=pass?.number;last.passTo=pass?.to;
     last.seat=pass?.label;last.checked=checked;
+    // Reuse one private next departure during the closed part of a cycle.
+    // The stand clock and any printed pass must remain independent.
+    if(refresh)last.upcoming=null;
     if(!run.hub && !boarded && !exit && run.elapsed>=closes) {
-      // schedule returns a private row. Carry the clock across without
-      // cloning that row again or mutating the stand's shared departure.
       const current=run;
-      run=schedule(field,t,(current.start+period)*1000);
+      run=last.upcoming??=schedule(field,t,(current.start+period)*1000);
       run.next=current.next;
       run.left=current.left+period;
     }
     const valid=pass && pass.slot===run.slot && pass.number===run.number && pass.to===run.dest.code;
-    // Clock sync may reopen an earlier gate. Keep the later ticket on
-    // the scanner, but never attach its seat to the aircraft at the gate.
+    // A clock correction can reopen an earlier flight. Only the scanner
+    // shows the later ticket. The gate still describes the aircraft here.
     const waiting=pass && pass.slot>run.slot;
     const seat=valid?tr('탑승권 좌석')+'  '+pass.label:waiting?tr('탑승 준비 중'):pass?tr('수속 만료'):'';
-    ctx.fillStyle='#0a1b31';ctx.fillRect(0,0,canvas.width,hub||refresh?canvas.height:576);
+    // A ticking clock changes only the gate and cabin bands. The scanner
+    // above them keeps the exact same pass, bag and progress pixels.
+    const top=!hub&&steady?192:0;
+    ctx.fillStyle='#0a1b31';ctx.fillRect(0,top,canvas.width,hub||refresh?canvas.height:576-top);
     ctx.textBaseline='middle';ctx.textAlign='left';
-    for(let row=first;row<3;row++){
+    for(let row=top?1:first;row<3;row++){
       ctx.fillStyle=(row===0?screened:open)?green:amber;
       ctx.fillRect(0,(row-first)*192,13,192);
     }
-    if(!hub){
+    if(!hub&&!steady){
       label(english?'SECURITY  /  01':'보안검색   SECURITY',36,52,pass?39:53,'white',pass?352:700);
       label(tr(screened?'통과 ↑':step?'검색 중':'노란 선에서 잠시 정지'),36,132,39,screened?green:amber,pass?352:700);
     }
-    if(pass){
+    if(pass&&!steady){
       ctx.fillStyle='#19354c';ctx.fillRect(410,16,338,143);
       const held=valid||waiting;
       const place=held&&seatByLabel(pass.label);
-      label(held?pass.number+'  '+pass.to:seat,426,place?42:53,37,held?'white':amber,304);
+      label(held?pass.number+'  '+pass.to:seat,426,place?39:53,37,held?'white':amber,304);
       label(held?pass.label+(checked?'   ✓ '+tr('수하물 접수'):''):run.number+'  '+run.dest.code,
-        426,place?88:122,36,held?green:'white',304);
-      if(place)label(seatLocation(place,tr),426,132,29,'white',304);
+        426,place?78:122,36,held?green:'white',304);
+      if(place){
+        label(seatLocation(place,tr),426,114,29,'white',304);
+        drawTicketRow(ctx,place,582,135);
+      }
     }
-    if(!hub){ctx.fillStyle=green;ctx.fillRect(16,174,749*(screened?1:step/10),10);}
+    if(!hub&&!steady){ctx.fillStyle=green;ctx.fillRect(16,174,749*(screened?1:step/10),10);}
     const no=String(run.gate||1).padStart(2,'0'), name=a=>english?a.en:a.name.replace('국제','').replace('공항','');
     const dest=name(run.dest);
     const headline=run.number+'   '+dest+'   '+run.dest.code;

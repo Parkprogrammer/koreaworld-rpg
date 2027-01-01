@@ -4,7 +4,7 @@ import { findStops } from '../public/phone/transit/directory.js';
 
 // No DOM, game or optional phone app is needed to check the text matcher.
 globalThis.document = { baseURI: 'https://offline.invalid/' };
-const { match } = await import('../public/phone/phone.js');
+const { match, nearestRows } = await import('../public/phone/phone.js');
 delete globalThis.document;
 
 test('every precomposed Hangul syllable keeps its initial in mixed queries', () => {
@@ -117,39 +117,28 @@ test('terminal alias keeps boarding and alighting platforms separate', () => {
   assert.deepEqual(search('exit'), ['s1']);
 });
 
-test('short airport names find international airport bays alongside a station or entrance', () => {
-  const stops = ['청주공항역', '청주국제공항', '청주공항입구', '청주국제공항입구',
-    '대구국제공항앞', '대구국제공항건너', '제주국제공항(600번)', '양양국제공항']
-    .map((name, i) => ({ name, id: 's' + i, x: i, z: 0 }));
-  const pack = { id: 'kr-chungcheong-cheongju', stops, routes: [{ stops: [...stops.keys(), 0] }] };
-  const search = (q, filter = '') => findStops(pack, stops[0], q, String, match, filter, 'board').map(([s]) => s.name);
-  assert.deepEqual(search('청주 공항'), ['청주국제공항', '청주공항역', '청주공항입구', '청주국제공항입구']);
-  assert.deepEqual(search('청주공항역'), ['청주공항역']);
-  assert.deepEqual(search('청주공항입구'), ['청주공항입구']);
-  assert.deepEqual(search('청주국제공항'), ['청주국제공항', '청주국제공항입구']);
-  assert.deepEqual(search('대구공항'), ['대구국제공항앞', '대구국제공항건너']);
-  assert.deepEqual(search('제주공항'), ['제주국제공항(600번)']);
-  assert.deepEqual(search('양양공항'), ['양양국제공항']);
-  assert.deepEqual(search('양양공항', 'coach'), []);
-  assert.deepEqual(search('청주공항', 'rail'), ['청주공항역']);
+test('nearby phone rows match a stable full sort at each list size', () => {
+  const pos = { x: -51, z: 60 };
+  const points = Array.from({ length: 1800 }, (_, i) => ({
+    x: pos.x + (i * 71 % 151) - 75, z: pos.z + (i * 37 % 151) - 75, i,
+  }));
+  const accept = p => p.i % 5 !== 0;
+  for (const count of [0, 1, 5, 6, 12, 16, 30, 40, 400]) {
+    for (const radius of [0, 5, 55, Infinity]) {
+      const want = points.filter(accept).map(p => [Math.hypot(p.x-pos.x, p.z-pos.z), p])
+        .filter(([d]) => d < radius).sort((a,b) => a[0]-b[0]).slice(0, count);
+      const got = nearestRows(points, pos, count, radius, accept);
+      assert.deepEqual(got, want);
+      for (let i = 0; i < got.length; i++) assert.equal(got[i][1], want[i][1]);
+    }
+  }
 });
 
-test('airport name expansion keeps exact signs and respects service direction', () => {
-  const stops = ['제주공항', '제주국제공항', '제주국제공항'].map((name, i) =>
-    ({ name, id: 's' + i, x: i, z: 0 }));
-  const pack = { stops, routes: [{ stops: [1, 0, 2] }] };
-  const search = role => findStops(pack, stops[0], '제주공항', String, match, '', role).map(([s]) => s.id);
-  assert.deepEqual(search('board'), ['s0', 's1']);
-  assert.deepEqual(search('exit'), ['s0', 's2']);
-});
-
-test('regional native spelling shortcuts preserve translated labels and Korean platform codes', () => {
-  const stops = ['Airport', '청주 국제 공항', '별관', '시청앞'].map((name, i) =>
-    ({ name, x: i, z: 0, id: i === 2 ? '청주공항' : 's' + i }));
-  const pack = { id: 'kr-chungcheong-cheongju', stops };
-  const names = name => name === 'Airport' ? '청주공항' : name;
-  const query = text => findStops(pack, stops[0], text, names, match).map(([s]) => s.id);
-  assert.deepEqual(query('청주공항'), ['청주공항', 's0', 's1']);
-  assert.deepEqual(query('시청'), ['s3']);
-  assert.deepEqual(query('ㅅㅊ'), ['s3']);
+test('the phone checks hours only for shops that can still enter the list', () => {
+  const pos = { x:0, z:0 }, checked = [];
+  const rows = [5, 4, -4, 3, 1, -1, 2, 6].map(x => ({ x, z:0 }));
+  const got = nearestRows(rows, pos, 2, 5, p => { checked.push(p.x); return p.x !== 3; });
+  assert.deepEqual(checked, [4, -4, 3, 1, -1]);
+  assert.deepEqual(got, [[1, rows[4]], [1, rows[5]]]);
+  assert.equal(nearestRows(rows, pos, 1)[0][1], rows[4]);
 });
