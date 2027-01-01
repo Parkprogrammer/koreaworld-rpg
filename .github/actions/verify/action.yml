@@ -35,7 +35,7 @@ runs:
       shell: bash
       run: |
         # A move can retire a documented command without touching its guide.
-        if ! git diff --quiet HEAD^1 HEAD -- AGENTS.md CLAUDE.md docs/GAME-SKILLS.md .claude/skills/ package.json ||
+        if ! git diff --quiet HEAD^1 HEAD -- AGENTS.md CLAUDE.md docs/GAME-SKILLS.md .agents/skills/koop .claude/skills/ package.json ||
            ! git diff --quiet --no-renames --diff-filter=D HEAD^1 HEAD -- tests/ scripts/ public/ src/ docs/ design-principle/ui-ux/; then
           node scripts/game-skills.mjs --check
         fi

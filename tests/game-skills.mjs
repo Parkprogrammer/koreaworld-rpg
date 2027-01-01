@@ -34,7 +34,7 @@ assert.deepEqual(findExamples('can you help with this'), []);
 assert.deepEqual(findExamples('난간.* 환선굴'), []);
 assert.deepEqual(findExamples('  '), []);
 assert.deepEqual(findExamples('.*[never-match]'), []);
-for (const file of ['AGENTS.md', 'CLAUDE.md', 'docs/GAME-SKILLS.md', 'package.json', 'scripts/game-skills.mjs', '.claude/skills/koop-playtest/SKILL.md'])
+for (const file of ['.agents/skills/koop', 'AGENTS.md', 'CLAUDE.md', 'docs/GAME-SKILLS.md', 'package.json', 'scripts/game-skills.mjs', '.claude/skills/koop-playtest/SKILL.md'])
   assert.equal(needsGuideCheck(['src/main.js', file], () => true), true);
 // Present files model an ordinary edit, even in a sparse checkout.
 assert.equal(needsGuideCheck(['src/walking.js', 'docs/unrelated.md'], () => true), false);

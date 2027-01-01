@@ -1,13 +1,14 @@
 // Local guide to the existing skills. Reads paths, imports and Markdown, never executes
 // a command from a skill. Run from the repository root.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync, realpathSync, statSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = file => readFileSync(root + file, 'utf8').replaceAll('\r\n', '\n');
 const index = 'docs/GAME-SKILLS.md';
+const catalog = '.agents/skills/koop';
 const skills = [
   ['koop-playtest', /^(?:public\/(?:ui|phone|interact|visit|life|people)\/|src\/(?:main|walking|input)|tests\/(?:activity|save-activities|loose-things))/],
   ['koop-visit-state', /^public\/lib\/visitor\.js$/],
@@ -145,7 +146,7 @@ function git(...args) {
 // A moved example can break the guide without touching any Markdown. --no-renames
 // includes the old path. check() distinguishes a sparse checkout from a removal.
 export function needsGuideCheck(files, present = file => existsSync(root + file)) {
-  return files.some(file => file === index || file === 'AGENTS.md' || file === 'CLAUDE.md'
+  return files.some(file => file === catalog || file === index || file === 'AGENTS.md' || file === 'CLAUDE.md'
     || file === 'package.json' || file === 'scripts/game-skills.mjs'
     || file.startsWith('.claude/skills/koop-') || !present(file));
 }
@@ -204,6 +205,23 @@ export function check() {
     }
   }
   links(index, guide);
+  // Check the actual entry point. Git writes the link target as text on
+  // checkouts without symlinks. Only accept that form for an indexed link.
+  if (!sparse.has(catalog)) {
+    const stat = lstatSync(root + catalog, { throwIfNoEntry: false });
+    const target = '../../.claude/skills';
+    const valid = stat?.isSymbolicLink() ? readlinkSync(root + catalog) === target
+      : stat?.isFile() && stat.size === target.length && read(catalog) === target
+        && git('ls-files', '-s', '-z', '--', catalog).some(entry => entry.startsWith('120000 '));
+    if (!valid) errors.push(catalog + ' -> ' + target);
+  }
+  // The quick start contains real source paths as well as free-text searches.
+  for (const [, args] of guide.matchAll(/^node scripts\/game-skills\.mjs (.+)$/gm)) {
+    const words = args.trim().split(/\s+/);
+    if (words[0] !== '--find') {
+      for (const word of words) if (!word.startsWith('--')) verifyPath(index, word);
+    }
+  }
   for (const [file, text] of [['AGENTS.md', agents], ['CLAUDE.md', read('CLAUDE.md')]]) {
     for (const lang of ['한국어', 'English']) {
       const target = index + '#' + lang.toLowerCase();

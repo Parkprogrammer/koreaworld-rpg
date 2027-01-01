@@ -4,7 +4,7 @@
 
 Read this before you change anything, whichever model or tool you are. Repository details (data rules, performance budgets, checks) are in [CLAUDE.md](CLAUDE.md), and the direction of the project is in [docs/VISION.md](docs/VISION.md).
 
-Before editing, use `node scripts/game-skills.mjs --find "cave rails"` with a short symptom or place name. Read the matching example and check its prerequisites.
+Before editing, use `node scripts/game-skills.mjs --find "cave rails"` with a short symptom or place name. Read the matching example and check its prerequisites. Codex can discover the same skills through `.agents/skills/koop`. Edit the originals in `.claude/skills/` so both tools pick up the correction.
 
 For asset comparisons, environmental audio, music timing and gameplay video checks, use [KO-OP game media](.claude/skills/korea-game-media/SKILL.md).
 
@@ -181,7 +181,7 @@ Who contributed how much is recorded in [CONTRIBUTORS.md](CONTRIBUTORS.md), with
 
 도로 작업은 [가공 자료](data/ngii/README.md#한국어)와 [3D 자료 및 API](docs/ROAD-SOURCES.md#한국어)에서 시작합니다. 별도 브랜치 `data-hdmap`은 유지합니다.
 
-수정 전에는 `node scripts/game-skills.mjs --find 난간`처럼 짧은 증상이나 장소명으로 검색한다. 찾은 사례에서 재현 조건을 먼저 확인한다.
+수정 전에는 `node scripts/game-skills.mjs --find 난간`처럼 짧은 증상이나 장소명으로 검색한다. 찾은 사례에서 재현 조건을 먼저 확인한다. Codex는 `.agents/skills/koop`를 통해 같은 스킬을 찾는다. 두 도구에 수정이 반영되도록 `.claude/skills/`의 원본을 고친다.
 
 에셋 비교, 환경음, 음악 동기화, 플레이 영상 검수에는 [게임 미디어 작업 절차](.claude/skills/korea-game-media/SKILL.md)를 사용한다.
 
