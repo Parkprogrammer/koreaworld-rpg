@@ -26,4 +26,5 @@ export const MARKETS = [
   ['market-yongmun', 37.53715, 126.96010, 260, () => import('./yongmun.js')], // Yongmun
   ['market-yeongdeungpo', 37.52017, 126.90728, 280, () => import('./yeongdeungpo.js')], // Yeongdeungpo
   ['market-gukje', 35.10262366, 129.02808354, 125, () => import('./gukje.js')],
+  ['market-dongwon', 37.59007, 127.09178, 300, () => import('./dongwon.js')], // Dongwon market at Myeonmok station
 ];

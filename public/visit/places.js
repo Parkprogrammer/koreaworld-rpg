@@ -27,6 +27,7 @@ export const PLACES = [
   ...[['buam', 37.5936, 126.9641, 520], ['seongbuk', 37.5918, 126.9994, 620], ['eunpyeong', 37.6391, 126.9376, 420]] // shopkeepers at their doors
     .map(([k, lat, lon, r]) => at('door-' + k, lat, lon, r, () => import('./hill-villages.js').then(m => m[k]))),
   ...MARKETS.map(p => at(...p)),          // the famous markets of Seoul
+  at('myeonmok-square', 37.58864, 127.08709, 260, () => import('../sites/myeonmok-square.js')), // the square of Myeonmok station
   ...CABLEWAYS.map(p => at(...p)),          // cable cars and rail bikes of the regions
   ...WEST.map(place => at(...place)),          // Jeolla and Chungcheong
   ...EAST.map(p => at(...p)),          // Gyeongsang and Gangwon
