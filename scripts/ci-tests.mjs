@@ -623,6 +623,7 @@ const owners = [
   [/^(?:(?:public\/)?data\/road-furniture\/.+|public\/props-ext\/(?:road-furniture.*|stop-signs|height-bars|parking-entrances|sign-plates|speed-humps)\.js|scripts\/(?:bake-road-furniture|road-furniture\/.+)\.mjs|tests\/helpers\/furniture-world\.mjs)$/, ['road-furniture', 'road-furniture-live', 'road-furniture-seoul']],
   // Surveyed signals outside Seoul: the survey reading, the fit to the street graph, cars at the lights.
   [/^(?:public\/(?:data\/road-signs\/.+|props-ext\/(?:road-signs\/.+|route-shields|sign-plates)\.js)|scripts\/(?:bake-road-signs|lib\/road-signs\/.+)\.mjs)$/, ['road-signs-bake', 'road-signs-live', 'road-signs-packed']],
+  [/^(?:public\/(?:data\/(?:guide-boards|road-signs)\/.+|app-ext\/guide-signs\.js|props-ext\/(?:road-signs\/.+|route-shields|sign-plates)\.js)|scripts\/(?:bake-guide-boards|lib\/(?:guide-boards|road-signs)\/.+)\.mjs)$/, ['guide-boards-bake', 'guide-boards-live']],
   // Apartment block numbers and tower names outside Seoul stand on the regional building tiles.
   [/^(?:public\/(?:data\/building-names\/.+|props-ext\/(?:building-names\/.+|sign-extras)\.js|korea\/m_-?\d+_-?\d+\.bin)|src\/(?:apt-numbers|apt-end-walls)\.js|scripts\/(?:bake-regional-names|lib\/building-names\/.+)\.mjs)$/, ['building-names-bake', 'building-names-live']],
   [/^(?:public\/(?:data\/junction-names\/.+|traffic-ext\/junction-names\/.+\.js)|scripts\/(?:bake-junction-names|build-intersections|lib\/(?:junction-names\/.+|junction-roman|bessel-tm|tm5186))\.mjs)$/, ['junction-names-bake', 'junction-names-live']],
@@ -1006,6 +1007,8 @@ const owners = [
   [/^(?:public\/(?:nature\/(?:imun-[a-z]+|daejo-[a-z]+|kit)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/daejo-ground\.bin|scripts\/(?:imun|daejo)-estates?\/|scripts\/lib\/seoul-new-estates\.json|public\/chunks\/c_-10_-1[01]\.bin)/, ['daejo-estate', 'park-range']],
   // The same for Deungchon 1, with the outer walls of its blocks.
   [/^(?:public\/(?:nature\/(?:imun-[a-z]+|deungchon-[a-z]+|kit)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/deungchon-ground\.bin|scripts\/(?:imun-estates|deungchon-estate)\/|scripts\/lib\/seoul-new-estates\.json|public\/chunks\/c_-2(?:1_[34]|2_3)\.bin)/, ['deungchon-estate', 'park-range']],
+  // Haengdang 7, on a platform of its own, uses their modules and their build step.
+  [/^(?:public\/(?:nature\/(?:imun-[a-z]+|haengdang-[a-z]+|kit)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/haengdang-ground\.bin|scripts\/(?:imun-estates|haengdang-estate)\/|scripts\/lib\/seoul-new-estates\.json|public\/chunks\/(?:c_10_[12]|height_5_[01])\.bin)/, ['haengdang-estate', 'park-range']],
   [/^public\/(?:nature|data\/nature)\//, ['nature-details']],
   [/^public\/app-ext\/han-river\.js$/, ['banpo-fountain-season', 'sights-banpo']],
   [/^public\/lib\/aside(?:-worker)?\.js$/, ['aside', 'nature-details', 'hero-signs']],
