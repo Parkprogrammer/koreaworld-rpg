@@ -10,7 +10,8 @@ export const venue = {
   name: '대전컨벤션센터 제1전시장',
   label: '대전컨벤션센터 제1전시장 들어가기',
   welcome: '정면은 109~112호예요. 승강기로 2층 그랜드볼룸에 갈 수 있어요.',
-  mount: [3.32, 0.37],
+  // Clear the projecting colonnade at z = 44.2 on the east wing.
+  mount: [3.97, 0.37],
   doors: [
     gateway(-51, 55.85, 0, 5, 2.1, 0, 'DCC   109 / 110'),
     gateway(30, 40.5, 0, 4, 2.1, 3, 'DCC   111 / 112'),
