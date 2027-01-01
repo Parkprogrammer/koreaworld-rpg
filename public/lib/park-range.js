@@ -40,6 +40,9 @@ export const estates = {
   'imun-estates': [1700, () => import('../nature/imun-estates.js'), [37.59742, 127.06186]],
   // 힐스테이트 메디알레 (대조1구역)
   'daejo-estate': [1700, () => import('../nature/daejo-estate.js'), [37.6112, 126.9242]],
+  // 힐스테이트 등촌역 (등촌1구역): the ground, and the outer walls of its blocks
+  'deungchon-estate': [1700, () => import('../nature/deungchon-estate.js'), [37.5489, 126.8598]],
+  'deungchon-walls': [1000, () => import('../nature/deungchon-walls.js'), [37.5489, 126.8598]],
 };
 
 // One shared file for the courts, plazas, parking and riverside furniture.
