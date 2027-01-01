@@ -1,6 +1,6 @@
 # 프로야구 선수 / Pro baseball player
 
-- Before `1fb2dc41b0b9753ab26a9ddcab7420f62edd1348` on origin/main
+- Before `439de23bd358a15c9b2a6b0cbf865dc1dde18849` on origin/main
 - After `d2c6bbbad946a46b3aa12e467305e25745438176` on feat/kbo-player-career
 - Chrome, ko-KR, Asia/Seoul, 1280 x 720 keyboard and mouse, 390 x 844 touch, DPR 1, low graphics.
 
