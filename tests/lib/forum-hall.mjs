@@ -164,9 +164,21 @@ export async function inspect(id, create, venue, build, counts, seats, dimension
           const c = rows[0],
             near = [];
           plan.near({ x: c.x, z: c.z + 0.75, y: c.y }, near);
-          near.find((a) => a.label === '자리에 앉기').run();
+          const st = h.K.g.st;
+          Object.assign(st, { mode: 'walk', pos: c, home: h, seat: null, camDist: 4.15, camPitch: .16, camYaw: Math.PI });
+          const sit = near.find((a) => a.label === '자리에 앉기');
+          sit.run();
           assert.equal(pose.o.seat, 0.46);
           assert.equal(pose.c, c);
+          pose.o.onEnd();
+          assert.deepEqual([st.camDist, st.camPitch, st.camYaw], [4.15, .16, Math.PI]);
+          assert.deepEqual(moved, [c.x, c.z + .75, c.y]);
+          moved = null;
+          sit.run();
+          Object.assign(st, { seat: () => true, camDist: 8.45, camPitch: .48, camYaw: .75 });
+          pose.o.onEnd();
+          assert.equal(moved, null, 'an old seat cannot move a new controller');
+          assert.deepEqual([st.camDist, st.camPitch, st.camYaw], [8.45, .48, .75]);
         }
       }
     }

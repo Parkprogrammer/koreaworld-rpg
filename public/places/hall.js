@@ -44,13 +44,26 @@ export async function openHall(K, o) {
     g.interact?.inside || st.mode !== 'walk' || o.canEnter?.() === false;
   if (cur || blocked()) return null;
   const fade = curtain(), H = cur = { K, active: true, closed: false };
-  const cancel = () => {
+  const unlisten = () => {
     signal?.removeEventListener('abort', leave);
+    globalThis.removeEventListener?.('koop:body', changeBody);
+  };
+  const cancel = () => {
+    unlisten();
     if (cur === H) { H.active = false; H.closed = true; cur = null; fade.style.opacity = 0; }
     return null;
   };
   const leave = () => H.exit ? H.exit(true, true) : cancel();
+  // Returning to yourself in the phone feed does not teleport. Exit before
+  // life changes hands, but never replace a position another action set.
+  const changeBody = () => {
+    if (!H.exit) return cancel();
+    const atRoom = st.home === H && st.seat === control && st.mode === 'walk' &&
+      st.tpFrom === from && !st.metro && hypot(st.pos.x - px, st.pos.y - O.y - y, st.pos.z - pz) < .1;
+    H.exit(true, !atRoom);
+  };
   signal?.addEventListener('abort', leave, { once: true });
+  globalThis.addEventListener?.('koop:body', changeBody);
   fade.style.opacity = 1; K.cue('door', .5); await wait(360);
   // 화면이 어두워지는 동안 이미 떠났으면 실내를 만들지 않는다.
   if (cur !== H || blocked()) return cancel();
@@ -152,12 +165,17 @@ export async function openHall(K, o) {
   H.exit = (quick, keep) => {
     if (cur !== H) return;
     company?.();
-    signal?.removeEventListener('abort', leave);
+    unlisten();
     const p = pose; pose = null; p?.onEnd?.(); cur = null; H.active = false; H.closed = true;
     if (N && N.guests === guests) { N.guests = []; N.guestOnly = false; }
     R.render = R0; cam.layers.mask = mask; const b = person(); b?.traverse(q => q.layers.disable(LAYER));
-    if (st.home === H) st.home = null; if (st.seat === control) st.seat = null; D.body.classList.remove('hm-in', 'pl-in'); st.camDist = ent.camDist; st.camPitch = ent.camPitch;
-    if (!keep) { st.pos.set(ent.x, ent.y, ent.z); st.yaw = ent.yaw + PI; st.camYaw = ent.camYaw + PI; }
+    if (st.home === H) st.home = null;
+    if (st.seat === control) st.seat = null;
+    D.body.classList.remove('hm-in', 'pl-in');
+    if (!st.seat && !st.home?.active) {
+      st.camDist = ent.camDist; st.camPitch = ent.camPitch;
+      if (!keep) { st.pos.set(ent.x, ent.y, ent.z); st.yaw = ent.yaw + PI; st.camYaw = ent.camYaw + PI; }
+    }
     disposePlan(plan);
     if (!quick) K.cue('door', .5); fade.style.opacity = 1; setTimeout(() => { if (!cur) fade.style.opacity = 0; }, 120); o.onExit?.();
   };

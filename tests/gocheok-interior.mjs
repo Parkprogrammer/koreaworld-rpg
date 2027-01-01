@@ -171,6 +171,14 @@ try {
   assert.equal(st.camDist, 4);
   move = null;
   prompts.find((o) => o.label.includes('앉기')).run();
+  const other = () => true;
+  Object.assign(st, { seat: other, camDist: 8.45, camPitch: .48, camYaw: .75 });
+  pose.onEnd();
+  assert.equal(move, null, 'a new controller owns the position');
+  assert.deepEqual([st.camDist, st.camPitch, st.camYaw], [8.45, .48, .75]);
+  Object.assign(st, { seat: null, camDist: 4, camPitch: .16, camYaw: Math.PI });
+  move = null;
+  prompts.find((o) => o.label.includes('앉기')).run();
   st.pos.z += 900;
   pose.onEnd();
   assert.equal(move, null, 'standing during a jump must preserve the destination');
