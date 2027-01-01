@@ -25,5 +25,7 @@ export const MARKETS = [
   ['market-yeongcheon', 37.57042, 126.96157, 270, () => import('./yeongcheon.js')], // Yeongcheon
   ['market-yongmun', 37.53715, 126.96010, 260, () => import('./yongmun.js')], // Yongmun
   ['market-yeongdeungpo', 37.52017, 126.90728, 280, () => import('./yeongdeungpo.js')], // Yeongdeungpo
+  ['market-usijang', 37.46686, 126.89604, 260, () => import('./usijang.js')], // Doksan Usijang
+  ['market-nammun', 37.47386, 126.90078, 250, () => import('./nammun.js')], // Starlight Nam-Mun, Doksan-dong
   ['market-gukje', 35.10262366, 129.02808354, 125, () => import('./gukje.js')],
 ];
