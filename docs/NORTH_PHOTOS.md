@@ -131,6 +131,19 @@ Raymond Cunningham photographed the two scenes on 10 August 2010. His caption pl
 
 OpenStreetMap contributors supply the road and town references. Contains modified Copernicus Sentinel data (2024, 2025, 2026). The 10 m visible bands of S2A_52TCK_20241013_0_L2A, S2B_52TCK_20250526_0_L2A, S2B_52TCK_20261008_0_L2A and S2B_52TCK_20260928_0_L2A help distinguish broad fields from buildings. They cannot locate a small wooden shade shelter. No photographs or satellite pixels ship with the game.
 
+<a id="unbong"></a>
+#### 평원군 운봉리 김장마당 / Unbong Kimchi Yard, Phyongwon
+
+[2023년 운봉리 전경](https://koreaisone.wordpress.com/2023/12/30/video-agricultural-workers-in-south-pyongan-province-move-into-new-free-homes/)의 지명을 보고 붉은 기와와 돌출된 박공, 노란 벽과 흰 난간, 길 건너 녹색 외벽을 그렸다. [2025년 평원군 기사](https://regimewatch.com/nk/article/new-houses-built-in-phyongwon-county-ec5942a4)는 삼봉리도 함께 소개해 집 한 채의 위치를 특정하는 데 쓰지 않았다. 사진으로 확인할 수 없는 건물 뒷면과 현관, 벼 이삭 장식은 새로 구성했다. [태천군 룡흥농장](https://kfausa.org/more-people-move-into-better-houses-in-dprk/)의 붉은 담과 어린 침엽수도 참고했다.
+
+[평원군의 배추밭](https://www.theguardian.com/world/gallery/2015/dec/09/north-korea-prepares-for-harsh-winter-in-pictures)과 [운봉리 농장원의 김장 이야기](https://assets.korearisk.com/uploads/sites/5/2024/12/pyongyang-times-2024-1207.pdf#page=7)에서 수확한 자리가 남은 이랑과 여럿이 배추를 다루는 모습을 가져왔다. [마당의 대야와 장갑](https://www.fnnews.com/news/202311200601377838), [마당에 세운 독](https://sisaweekly.com/news/articleView.html?idxno=42738), [꽃무늬 단지](https://www.seoul.co.kr/news/politics/north/2022/11/22/20221122800003)는 다른 집들의 예다. 작황과 작업 시간은 게임에 맞춰 정했다.
+
+[OpenStreetMap 운봉리](https://www.openstreetmap.org/node/11752190562)와 [마을길](https://www.openstreetmap.org/way/111694387), [GeoNames](https://www.geonames.org/1867398/)를 대조했다. 유럽연합 코페르니쿠스 Sentinel-2의 10 m 화소로는 개별 지붕과 현관의 경계를 알 수 없다. 길을 기준으로 건물과 마당의 자리를 어림했다. 그림과 영상은 게임 파일에 넣지 않았다.
+
+The 2023 Unbong panorama informs the gables, recessed balconies and green walls. The 2025 report covers two villages. Pyongwon harvest photographs and a December 2024 account from Unbong inform the crop rows and salting scene. The basins, gloves, jar designs and young conifers draw on the other homes linked above. The rear elevations, rice panels, garden layout, working hours and seasonal changes are interpretations.
+
+OpenStreetMap contributors supply the village and road references. Contains modified Copernicus Sentinel data (2024, 2025, 2026), used to compare the broad roof and field patches along the lanes. Scenes S2A_51SYD_20241026_0_L2A, S2B_51SYD_20250429_0_L2A, S2A_51SYD_20261028_1_L2A and S2B_51SYD_20261001_0_L2A have 10 m pixels in the visible bands. Individual footprints and doors remain estimates. No photographs or satellite pixels ship with the game.
+
 <a id="gyenam"></a>
 #### 계남리 물가놀이터 / Gyenam-ri Riverside Playground
 
@@ -2032,6 +2045,15 @@ The marker selects one stretch of ponds south of Hwado Station, west of the road
 The hotel guide describes four floors and private balconies. The front view shows a step in the wall, narrow balcony partitions, compressors, pale curtains, pots on the landing and a checkerboard pattern between the doors. The glass panel carries two vertical lines of lettering.
 
 The wall outline fixes the kink, the return hall and the rear wing. Four satellite views help locate the open ground by the road. Individual windows, the exact rise of the steps, the slope of the side paths and the far side of the hotel cannot be measured from them. The small relief patterns stand in for indistinct lettering. The cloth folds, blooms and reflected trees are illustrative. The game includes neither source photographs nor satellite pixels.
+
+<a id="kaesong-harvest"></a>
+### 개성 서쪽 강냉이 건조마당 / Maize drying yard west of Kaesong
+
+OpenStreetMap의 [농장 부지](https://www.openstreetmap.org/way/1052336363)와 [진입로](https://www.openstreetmap.org/way/1023997485)를 따라 배치했다. 2025년 6월 22일과 2026년 10월 8일의 Sentinel-2 영상으로 주변 밭과 산자락을 확인했다. 사진에 나온 농장과 같은 곳인지는 확인할 수 없다.
+
+[개성에서 강냉이를 말리는 AP 사진](https://www.voakorea.com/a/7293875.html)의 낮은 천막, 입구를 묶은 자루, 뜨락또르와 그 뒤의 짐칸을 참고했다. [개성 농로 사진](https://www.flickr.com/photos/mytripsmypics/39892921661)에서 천 위로 흩어진 낟알을, [사리원 미곡협동농장 사진](https://www.voanews.com/a/1513970.html)에서 코스모스가 핀 길 가장자리를 참고했다. 작업자의 모습과 손동작, 천막 속 걸상, 견인 장치, 작업 시간은 게임을 위해 그려 넣었다.
+
+OpenStreetMap provides a farmyard and access road. Sentinel-2 L2A scenes S2A_52SBH_20250622_0_L2A and S2A_52SBH_20261008_1_L2A show the surrounding fields and wooded slopes. The location is approximate. AP's Kaesong harvest photo informed the wide yellow bed, tied sacks, sheet shelter and farm vehicles. The flowers come from a different place, Migok Cooperative Farm in Sariwon. The seated worker, gesture, bench, hitch and hours are interpretations. The models and texture sheet are original.
 
 <a id="chongsan-store"></a>
 

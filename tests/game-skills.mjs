@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { check, exampleFiles, findExamples, suggest, needsGuideCheck } from '../scripts/game-skills.mjs';
+import { check, languageIssues, exampleFiles, findExamples, suggest, needsGuideCheck } from '../scripts/game-skills.mjs';
 
 // Find the checks from the symptom before there is a branch diff.
 const rails = findExamples('난간'.normalize('NFD'));
@@ -22,6 +22,14 @@ assert.equal(cave[0].text, readFileSync(new URL('../' + cave[0].file, import.met
 assert.ok(findExamples('I cannot jump onto the cave rails')[0]?.file.includes('koop-collision'));
 assert.equal(firstRail.matched, undefined, 'an exact match takes precedence');
 assert.deepEqual(findExamples('난간 난간을'), [], 'repeated clues count once');
+for (const [ko, en, test] of [
+  ['제기차기', 'jegi kicking', 'jegi-kicking.mjs'],
+  ['물수제비', 'stone skipping', 'stone-skipping.mjs'],
+  ['연날리기', 'kite flying', 'kite-flying.mjs'],
+  ['윷놀이', 'yut nori', 'yut-nori.mjs'],
+]) {
+  for (const name of [ko, en]) assert.ok(findExamples(name).some(h => h.text.includes(test)), name);
+}
 assert.deepEqual(findExamples('can you help with this'), []);
 assert.deepEqual(findExamples('난간.* 환선굴'), []);
 assert.deepEqual(findExamples('  '), []);
@@ -75,5 +83,17 @@ assert.deepEqual(exampleFiles('python3 scripts/north/atlas.py'), ['scripts/north
 for (const text of ['python3 scripts/../outside.py', 'python3 -c exit()', 'python3 scripts/*.py', 'python3 /tmp/test.py'])
   assert.deepEqual(exampleFiles(text), []);
 assert.deepEqual(suggest(['docs/unrelated.md']), []);
+// A renamed test may still exist under both names. Catch a stale translation.
+const walkCommand = '`node tests/walking-bike-rail.mjs`', caveCommand = '`node tests/caves-build.mjs`';
+const pair = (ko, en) => ['## 한국어', ko, '## English', en, '## 검사 선택 / Choose checks', '`npm run smoke`'].join('\n');
+assert.deepEqual(languageIssues(pair(walkCommand + ' ' + caveCommand, caveCommand + '\n### Rails\n' + walkCommand)), []);
+assert.deepEqual(languageIssues(pair('검사표 참고', 'See the table.')), []);
+const drift = languageIssues(pair(walkCommand, caveCommand));
+assert.equal(drift.length, 2);
+assert.ok(drift.some(s => s.includes('English') && s.includes('walking-bike-rail.mjs')));
+assert.ok(drift.some(s => s.includes('한국어') && s.includes('caves-build.mjs')));
+assert.match(languageIssues(pair(walkCommand, ''))[0], /English/);
+assert.match(languageIssues('## English\n' + walkCommand)[0], /한국어/);
+assert.deepEqual(suggest(['tests/flight-waste.mjs']), ['koop-webgl-performance']);
 assert.deepEqual(check(), []);
 console.log('Game skill routes, links and commands OK');

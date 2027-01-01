@@ -17,6 +17,8 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 4. 옆으로 접근해 멈추기, 앞으로 걸으며 점프하기, 위에서 빠르게 내려오기, 가장자리로 걸어 나가기를 검사한다. `Shift`를 누른 채 뛰어넘는 동작도 따로 본다. 고정된 한 프레임 외에 10, 20, 60fps 중 문제에 맞는 간격을 비교한다.
 5. 한 번 치우거나 접고 같은 위치를 다시 검사한다. 예를 들어 겨울 덮개가 있는 그늘막에서는 장식 위에 서고, 치운 뒤에는 원래 그늘막 높이가 남아야 한다. 통로는 열리고 각 기둥은 막혀야 한다. 거리 소품에서 건물 옥상 보상을 받으면 안 된다.
 
+발판 아래에 보이지 않는 벽이 있으면 `node tests/places.mjs`로 높이를 확인한다. `public/places/places.js`의 `K.solid`는 아랫면 `bottom`을 충돌에 쓰는 `low`로 옮긴다. 둘 다 월드 좌표다. 아랫면 3.5m, 윗면 4.2m인 발판 아래를 걸어서 통과하고 옆면에 닿아 멈추며, 위에서 내려오면 4.2m에 선다. 치운 뒤에는 같은 자리의 두 판정이 모두 사라진다.
+
 난간을 뚫고 지나가면 손으로 짚어 오르는 동작과 일반 점프를 따로 본다. `node tests/walking-bike-rail.mjs`에서 폭 8cm인 비스듬한 경계로 달려가며 점프한다. 일반 점프의 초기 속도 7m/s와 중력 20m/s²에서 발의 최고점은 1.225m다. 1.12m는 넘고 1.35m는 막혀야 한다. 떨어지는 중에는 땅에서 쓰는 26cm 턱 허용치를 더하지 않는다. 이동과 함께 검사해야 한 프레임에 반대편으로 넘어가는 오류를 잡을 수 있다.
 
 여의도에서 재현하려면 로컬 게임 주소 끝에 `?lat=37.526013&lon=126.922064&touch=0&server=off`를 붙인다. 소품이 다 나타나면 긴 의자와 평행하게 걸어 보고, 의자로 돌아서서 앞으로 걸으며 점프한다. 좌판은 모형 원점에서 약 46cm 높이다. 천장을 확인할 때는 빈 통로에 서서 의자를 등지거나 통로를 바라본다. 의자를 보면 제자리 점프도 올라서기로 이어질 수 있다. 점프 전후의 수평 위치, 정점의 머리 높이와 지붕 아랫면을 함께 비교한다. 속도가 0으로 바뀐 프레임에도 머리가 올라갔는지 확인한다.
@@ -39,6 +41,8 @@ Probe the side and top on level ground first. Test the underside separately on a
 4. Walk into a side, jump towards it, descend fast, stand still, then walk off. Test a running vault separately. Compare time steps relevant to the bug, including 10, 20 or 60 fps.
 5. Remove or fold the item, then revisit. A decorated shade carries a walker at the decoration height. Removing it leaves only the shade. Pass through a shelter between its solid posts. Check that a prop grants no building roof reward.
 
+For an invisible wall under a platform, run `node tests/places.mjs`. In `public/places/places.js`, `K.solid` passes the underside (`bottom`) to the collider as `low`. Both are world heights. A slab from 3.5 to 4.2 m allows walking underneath, blocks a side approach and supports a landing at 4.2 m. Remove the slab and check that the side and top are both gone.
+
 If someone passes through a railing, separate the handhold from an ordinary jump. In `node tests/walking-bike-rail.mjs`, sprint at an angled barrier 8 cm thick. A launch at 7 m/s with 20 m/s² gravity peaks at 1.225 m. Clear 1.12 m and stop at 1.35 m. Descending feet have no 26 cm ground step allowance. Check horizontal travel too, since the runner may cross the whole barrier in one frame.
 
 To reproduce in Yeouido, append `?lat=37.526013&lon=126.922064&touch=0&server=off` to the local game URL. After placement, walk parallel to the bench. Turn towards it and jump while walking forward. The seat is about 46 cm above the model origin. For a ceiling check, stand in the aisle and face along it or away from the seat. Facing the seat can trigger a climb even from rest. Compare the horizontal position before and after the jump as well as the peak head height and underside. Check for upward travel on the frame that ends at zero velocity.
@@ -50,6 +54,8 @@ For a missing wall grip, use `node tests/street-tops.mjs` to load a wall, replac
 If a visitor gets pushed away from a ticket booth, measure position and foot height before and after `settleArrival` in `src/arrival.js`. The collision outlines in model coordinates are rotated by `src/landmarks/palace-grounds.js`. Vertices in `plat` are already offsets along world axes. Apply the rotation only once. For raised yards like Hwaam compare the source in `scripts/regional-landmarks/gangwon/r3-caves.json` with `public/data/landmarks-meta.json`. Recheck the entrance, neighbouring yard and outside ground after terrain updates.
 
 Start with the closest row. When changing geometry, compare the predicted height with vertical ray hits on the actual model.
+
+## 검사 선택 / Choose checks
 
 | Symptom / 증상 | Focused check / 검사 |
 | --- | --- |
