@@ -1759,6 +1759,14 @@ From **Sariwon Folk Street Entrance**, look for the griddle under the eaves. The
 
 [사진과 추정한 부분 / Photographs and estimates](NORTH_PHOTOS.md#sariwon-food)
 
+### 청천강 굽이의 써레 / A harrow on the Chongchon floodplain
+
+[강 굽이의 농로](https://www.openstreetmap.org/way/401717983)에서 두 줄로 눌린 흙을 따라가면 붉은 깃발이 보인다. 파란 운전실과 붉은 엔진 덮개를 단 뜨락또르 뒤에 써레를 걸었다. 앞바퀴에는 고무가 둘렸지만 뒤쪽은 쇠살 사이로 들판이 보인다. 써레의 두 줄 이빨은 앞뒤가 어긋나 있다.
+
+From the [track inside the river bend](https://www.openstreetmap.org/way/401717983), follow two wheel marks to a red flag. The tractor has a blue cab, a red bonnet and small front tyres. You can see the field through the open cage wheels at the back. Walk around to the hitch to see the two staggered rows of teeth on the harrow.
+
+[사진과 위치 / Photographs and location](NORTH_PHOTOS.md#chongchon-field)
+
 ### 안변과 철산 논길 / Paddy paths in Anbyon and Cholsan
 
 **안변 상음리 부근 논길**에서 농로를 건너면 곧게 뻗은 논둑이 나온다. **철산 수부리 부근 논길**은 두 논 사이의 굽은 길로 이어진다. 봄에는 물결 위로 어린 모가 비치고 여름이면 잎이 자란다. 가을에는 물 빠진 논에 누렇게 익은 이삭이 고개를 숙인다. 수확이 끝나고 나면 짧은 그루터기가 남는다.

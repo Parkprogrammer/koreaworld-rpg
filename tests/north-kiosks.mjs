@@ -119,6 +119,8 @@ import { createScenery as riverside } from '../public/app-ext/north-kimchaek-riv
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
 import { roadDepth } from '../src/surface-highlights.js';
+import { harrowSite } from '../public/app-ext/north-world.js';
+import { createScenery as harrowScene } from '../public/app-ext/north-paddy-road.js';
 import { ricePaths } from '../public/app-ext/north-world.js';
 import { createScenery as loadRice } from '../public/app-ext/north-rice-fields.js';
 import { samjigang } from '../public/app-ext/north-world.js';
@@ -363,6 +365,7 @@ try{
   points.push([48766,-248006],[48842,-247970]);
   points.push([232738,-443418],[232750,-443520]);
   points.push([234292.11, -442374.66],[48218.16, -247048.16]);
+  points.push([harrowSite.x,harrowSite.z],[harrowSite.x-26,harrowSite.z-36]);
   for(const {x,z} of ricePaths)points.push([x,z],[x-52,z-61],[x+109,z-41],[x+105,z+59],[x-48,z+62]);
   points.push([samjigang.x,samjigang.z],[samjigang.x+48,samjigang.z-92]);
   points.push([migok.x,migok.z],[migok.x-176,migok.z]);
@@ -8243,6 +8246,58 @@ try{
       console.log('[PASS] Chongjin beach',tris,'triangles',winter,'winter',bytes,'bytes',samples,'footfalls');
     }finally{ Date.now=real; }
   }
+  // The curved track leads from an existing field road into the plot.
+  {
+    const {x,y,z,angle}=harrowSite,t=angle*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const bump=(u,v)=>{
+      const [x,z]=at(u,v);
+      return !!collider.push({x,z},.29,surfaceAt(x,z)+.49);
+    };
+    collider.warm(2172,x,z);
+    const h=surfaceAt(x,z);
+    assert.ok(Math.abs(h-y)<.07);
+    assert.equal(coverAt(x,z),11);
+    const config={T,scene,sites:[harrowSite],collider,terrain:world.north.terrain};
+    const early=harrowScene(config);
+    early.dispose();await early.ready;
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    const view=harrowScene(config);
+    await view.ready;
+    assert.equal(scene.children.length,1);
+    assert.equal(collider.extra.length,base+3);
+    const [{geometry:g,material:m,name}]=scene.children;
+    assert.equal(name,'KP field harrow');
+    assert.equal(m.alphaTest,.41);
+    const tri=g.index.count/3;
+    assert.ok(tri>10800&&tri<13900);
+    let bytes=m.map.image.width*m.map.image.height*4*7/3;
+    for(const b of [...Object.values(g.attributes),g.index]){
+      assert.ok(b.array.every(Number.isFinite));
+      bytes+=2*b.array.byteLength;
+    }
+    assert.ok(bytes<1920000);
+    assert.ok(bump(.98,-.88)&&bump(-.98,-.88));
+    assert.ok(bump(.72,1.25)&&bump(-1.098,-2.46));
+    for(const side of [-1,1]){
+      for(let v=-3.58;v<2.36;v+=.083)assert.ok(!bump(1.63*side,v));
+    }
+    for(let v=-33;v<17;v+=1.24){
+      assert.ok(!bump(-44,v));
+      assert.ok(Number.isFinite(collider.roadAt(...at(-44,v))));
+    }
+    for(let u=-40;u<-3;u+=.72)assert.ok(!bump(u,-18));
+    let count=0;
+    for(const o of [g,m,m.map])o.addEventListener('dispose',()=>count++);
+    view.dispose();view.dispose();
+    assert.equal(count,3);
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    assert.ok(!bump(.72,1.25)&&!bump(-1.098,-2.46));
+    console.log('[PASS] Chongchon field harrow, access and release',tri,Math.ceil(bytes));
+  }
+
   // Leave room to walk along the road, through the field and between
   // the sheaves. The bank must meet the field even at the angled path.
   for(const site of ricePaths){
