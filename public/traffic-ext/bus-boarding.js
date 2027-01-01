@@ -162,7 +162,7 @@ export function createBusBoarding(c) {
     const T3 = trees(e, active);
     let best = null, bd = LOOK + 4 * RED;
     for (const [k, tree] of T3) for (const a of buses) {
-      if (k >= 0 && a.krt !== k || !usable(a) || guided(a) || !fits(a) || a.edge === e && a.servedStop || coachRetryActive(now(), retry, e)) continue;
+      if (k >= 0 && a.krt !== k || !usable(a) || guided(a) || !fits(a) || a.edge === e && a.servedStop || a === retry?.bus && coachRetryActive(now(), retry, e)) continue;
       const d = left(a, tree, e) + (tree.get(a.edge)?.q || 0) * RED;
       if (d >= 0 && d < bd && !(call?.bad === a)) { bd = d; best = [a, tree, k]; }
     }
