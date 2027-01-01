@@ -6,10 +6,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { TILE, tileRows } from '../public/grounds/format.js';
 import { decode, footprint } from '../public/grounds/construction/format.js';
 import { SEOUL_SITES } from '../public/grounds/construction/seoul-range.js';
-import { ZONES } from '../public/grounds/construction/seoul-zones.js';
+import { GATEWAYS, ZONES } from '../public/grounds/construction/seoul-zones.js';
 import * as seoul from '../public/grounds/construction/seoul.js';
 import { scenery } from '../public/lib/park-range.js';
-import { inRing, readSeoulSites } from '../scripts/lib/seoul-sites.mjs';
+import { inRing, readSeoulSites, toRing } from '../scripts/lib/seoul-sites.mjs';
 
 const run = f => execFileSync(process.execPath, [f, '--check'], { encoding: 'utf8' });
 assert.match(run('scripts/clear-building-sites.mjs'), /\] 0 lanes cut, 0 posts of asphalt, 0 houses still stand/);
@@ -23,9 +23,30 @@ const rows = readdirSync(DIR).filter(f => /^seoulsites_/.test(f)).flatMap(f => {
 assert.deepEqual(Object.keys(ZONES), sites.filter(s => !s.with).map(s => s.key));
 for (const s of sites) {
   assert(s.ring.length > 8 && s.share >= 0 && s.share <= 1 && s.state, s.key);
-  const own = rows.filter(r => inRing(r.x, r.z, s.ring));
+  const own = rows.filter(r => inRing(r.x, r.z, s.ring)), zone = s.with || s.key;
   const kinds = new Set(own.map(r => r.kind));
   assert(kinds.has('hoarding') && kinds.has('gate'), s.key + ' is fenced and has a gate');
+  // the outline is the hoarding: it goes all round but for the gate, in the colour that was seen
+  if (s.edge === 0) {
+    const walls = rows.filter(r => r.kind === 'hoarding' && toRing(r.x, r.z, s.ring) < 15); // the middle of a piece round a corner lies off the line
+    const length = P => P.slice(1).reduce((l, p, i) => l + Math.hypot(p[0] - P[i][0], p[1] - P[i][1]), 0);
+    assert(walls.reduce((l, r) => l + length(r.points), 0) > .9 * length([...s.ring, s.ring[0]]) && walls.every(r => r.look === s.look && r.high === s.hoarding), s.key + ' is closed');
+  }
+  // a zone known from pictures of the street: its hoarding is closed but for the gates, as high as seen, and the gates face the street
+  if (s.fence) {
+    const [cx, cz, cr] = ZONES[zone]; // a straight piece across a bend of the outline may lie just outside it
+    const walls = rows.filter(r => r.kind === 'hoarding' && Math.hypot(r.x - cx, r.z - cz) < cr + 40), gates = own.filter(r => r.kind === 'gate');
+    const long = walls.reduce((sum, r) => sum + r.points.slice(1).reduce((l, p, i) => l + Math.hypot(p[0] - r.points[i][0], p[1] - r.points[i][1]), 0), 0);
+    const round = s.ring.reduce((l, p, i) => l + Math.hypot(p[0] - s.ring.at(i - 1)[0], p[1] - s.ring.at(i - 1)[1]), 0);
+    assert(long > .95 * round, `${s.key}: ${Math.round(long)} m of hoarding round ${Math.round(round)} m`);
+    assert(walls.every(r => s.fence.flat().some(h => Math.abs(h - r.high) < .06)) && own.filter(r => r.kind === 'heap' && r.look >= 16).length === s.covered.length);
+    assert.equal(gates.length, s.gates.length);
+    for (const g of gates) {
+      const [a, b] = [Math.sin(g.yaw), Math.cos(g.yaw)];
+      assert(s.gates.some(([x, z]) => Math.hypot(x - g.x, z - g.z) < 20 && (x - g.x) * a + (z - g.z) * b > 0), `${g.k} faces the street`);
+      assert(GATEWAYS.some(p => Math.hypot(p.x - g.x - 2.5 * a, p.z - g.z - 2.5 * b) < 1), `${g.k} is kept free`);
+    }
+  }
   // what is big stands inside with all its corners
   for (const r of own.filter(r => ['tower', 'raft', 'office'].includes(r.kind))) {
     const [l, w] = footprint(r), [a, b] = [Math.sin(r.yaw), Math.cos(r.yaw)];
@@ -33,7 +54,7 @@ for (const s of sites) {
   }
   // the modules of the zone start before the first thing of it can be seen
   for (const [id, pick] of [['seoul-site-', seoul.yard], ['seoul-site-far-', seoul.skyline]]) {
-    const zone = s.with ?? s.key, [reach, load, { x, z }] = SEOUL_SITES[id + zone], m = pick(zone);
+    const [reach, load, { x, z }] = SEOUL_SITES[id + zone], m = pick(zone);
     assert.equal(m.id, id + zone);
     assert(!scenery[m.id] && typeof load === 'function');
     const tall = new Set(['rig', 'tower', 'frame', 'hall', 'crane']);
