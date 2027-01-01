@@ -1540,6 +1540,14 @@ Search **Rajin Waterfront Landing**. Follow the path past two people spreading a
 
 [어선과 부두 사진 / Fishing boat and pier photographs](NORTH_PHOTOS.md#rajin-landing)
 
+### 온성역 부근 어린이교통공원 / Children's traffic park near Onsong Station
+
+[온성역 부근](https://www.openstreetmap.org/way/1183790040)에서 큰길을 따라 바퀴 모양의 문을 찾는다. 빨강과 파랑으로 칠한 울타리 사이를 걸어가면 신호등 너머에 둥근 화단이 보인다. 왼쪽으로 돌면 어린이용 차가 작은 길을 한 바퀴 돈다. 맑은 낮에 차 앞으로 다가가면 차가 기다린다. 반대편에는 주차 연습 칸이 있다. 온성의 부지에 평양의 교통공원을 참고해 만든 장면이다.
+
+Look for two painted wheels by [the avenue near Onsong Station](https://www.openstreetmap.org/way/1183790040). Walk between red and blue rails to the flowers at the little roundabout. In dry daylight, a small car follows the oval to the left. Approach it and it waits for you. Parking bays lie on the opposite side. The design adapts photographs from Pyongyang to the mapped park in Onsong.
+
+[공원 사진과 위치 / Photographs and location](NORTH_PHOTOS.md#onsong-traffic-park)
+
 ### 함흥 마전해수욕장 / Majon Beach, Hamhung
 
 **함흥 마전해수욕장**을 찾으면 모래밭에서 건물의 날개 문양을 올려다본다. 왼편에는 천이 벗겨진 파라솔이, 오른편에는 초록색 주름 지붕을 두른 둥근 식당이 보인다. 모래 위의 발자국을 따라가면 나무 사이로 계단이 나타난다. 돌축대를 지나 열여섯 계단을 오르고 해변을 따라 난 길을 건너면 현관이다. 식당 아래에서는 바깥쪽으로 기운 기둥 사이를 걸을 수 있다.

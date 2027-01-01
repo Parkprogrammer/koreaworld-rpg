@@ -1970,6 +1970,15 @@ Ray Cunningham's [photograph of a fishing boat off Rason](https://www.flickr.com
 
 Copernicus Sentinel-2 L2A, 10 m, 2026-06-02 `S2C_52TFM_20260602_0_L2A` and 2026-09-12 `S2A_52TFM_20260912_0_L2A`.
 
+<a id="onsong-traffic-park"></a>
+
+### 온성 어린이교통공원 / Onsong traffic park
+
+- [OpenStreetMap 기여자가 표시한 교통공원](https://www.openstreetmap.org/way/1183790040) 안에서 큰길과 주변 건물 사이의 빈 땅을 골랐다. Copernicus Sentinel-2 영상 S2B_52TEN_20261008_0_L2A와 S2B_52TEN_20261028_0_L2A에서 역과 시가지 방향을 대조했다. 한 화소가 10m라 작은 도로나 놀이 기구는 판독할 수 없다.
+- [KTG의 평양 어린이교통공원 사진](https://www.north-korea-travel.com/pyongyang-childrens-traffic-park.html)에서 문 양쪽의 바퀴 장식, 색 글자, 신호등 가림판, 건널목과 어린이용 차를 살폈다. [고려여행사 사진](https://koryogroup.com/travel-guide/dprk-north-korea-guide-pyongyang-childrens-traffic-park)에서 회전교차로의 꽃과 길 가장자리의 흰 선을 참고했다.
+- 온성의 문과 내부 배치를 확인할 만한 거리 사진은 찾지 못했다. 문과 신호등의 크기, 꽃밭과 순환도로의 모양, 차의 색과 움직임은 추정이다. 두 바퀴 안의 자동차와 자전거 그림은 새로 그렸다. 사진과 위성 영상은 게임에 싣지 않았다.
+- The OpenStreetMap outline fixes the site. The two Sentinel-2 scenes show the area around the station at 10 m resolution. We could not verify the entrance or the small roads from street photographs of Onsong. The two Pyongyang galleries informed the wheel arch, striped poles, signal hoods, painted lanes, children's cars and central flower bed. Their layout and dimensions here are estimates. The wheel emblems are original drawings.
+
 <a id="majon-guest-house"></a>
 
 ### 함흥 마전해수욕장 / Majon Beach, Hamhung

@@ -286,6 +286,9 @@ export const hotelSteps={x:-112124.05078125,z:-52712.599609375,angle:-72.8346841
 export const taebong={x:-112529.9,z:-52789.42,angle:14.22,y:54.565,lat:38.0423,
   clear:[[0,0,16.84,12.94]]};
 
+// OpenStreetMap w1183790040. The arch and road layout draw on Pyongyang.
+export const practicePark={x:266050.14,z:-597656.73,y:89.498,angle:14.22};
+
 // Majon Guest House w1420038895. The centre and bearing are the
 // midpoint and direction of the mapped wall facing the beach.
 export const majon={x:62064.0078125,z:-251075.15625,y:6.64,angle:-68.344823285,lat:39.82946,
@@ -2265,6 +2268,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
   const stationSquare=streetDisplays([sinanju],'north-sinanju-square.js',331);
   const parkGate=streetDisplays([haeanGate],'north-haean.js',420);
   const shoreFences=streetDisplays([shoreYards],'north-rajin-yards.js',334);
+  const practice=streetDisplays([practicePark],'north-onsong-park.js',192,47);
   const foreshore=streetDisplays([majon],'north-majon-beach.js',224);
   const concourse=streetDisplays([tanchonStation],'north-tanchon-platform.js',322);
   const inshore=streetDisplays([rajinLanding],'north-rajin-landing.js',265);
@@ -2571,6 +2575,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     bus?.frame(now,pos,light);
     cycles?.frame(now,pos,light);
     potatoField.current?.frame(now,pos);
+    practice.current?.frame(now,pos,light);
     oxLane.current?.frame(now,pos,light);
     jade.current?.frame(now,pos,light);
     cargoTruck.current?.frame(now,pos);
@@ -2743,6 +2748,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     if(tiledGate)work.push(tiledGate);
     const washing=shoreFences.refresh(x,z,collider);
     if(washing)work.push(washing);
+    const onTrack=practice.refresh(x,z,collider);
+    if(onTrack)work.push(onTrack);
     const stairs=foreshore.refresh(x,z,collider);
     if(stairs)work.push(stairs);
     const apron=concourse.refresh(x,z,collider);
@@ -3009,6 +3016,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       stationSquare.release();
       parkGate.release();
       shoreFences.release();
+      practice.release();
       foreshore.release();
       concourse.release();
       inshore.release();
@@ -3076,6 +3084,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
         ||chilboYards.current||terracedHomes.current||riceWorks.current||insamField.current||teaPlot.current
         ||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current
         ||portHomes.current||tileAlley.current||grazing.current||cargoTruck.current||diners.current
+        ||practice.current
         ||fanDance.current||jade.current||chongjinYard.current||oxLane.current
         ||pegaeSlope.current||pegaeLift.current||plaza?.frame||gliders?.frame||rollers?.frame
         ||brook.current||pens.current||intercity.current||potatoField.current ? fleet : vehicles;

@@ -526,6 +526,26 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, []);
   } else if (f === 'public/app-ext/north-field-edges.js') {
     assert.deepEqual(imps, ['./north-cosmos.js']);
+  } else if (f === 'public/app-ext/north-onsong-letters.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-onsong-lessons.js') {
+    assert.deepEqual(imps, ['./north-onsong-circuit.js', './north-onsong-letters.js', './north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-onsong-wheel.js') {
+    assert.deepEqual(imps, ['./north-onsong-letters.js', './north-onsong-circuit.js', './north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-onsong-circuit.js') {
+    assert.deepEqual(imps, []);
+  } else if (f === 'public/app-ext/north-onsong-island.js') {
+    assert.deepEqual(imps, ['./north-onsong-circuit.js', './north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-onsong-park.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-onsong-circuit.js', './north-onsong-letters.js', './north-onsong-wheel.js', './north-onsong-lessons.js', './north-onsong-drive.js', './north-onsong-grounds.js', './north-onsong-island.js']);
+  } else if (f === 'public/app-ext/north-onsong-cars.js') {
+    assert.deepEqual(imps, ['./north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-onsong-rider.js') {
+    assert.deepEqual(imps, ['./north-pegae-tube.js']);
+  } else if (f === 'public/app-ext/north-onsong-drive.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-onsong-cars.js', './north-onsong-rider.js', './north-onsong-circuit.js']);
+  } else if (f === 'public/app-ext/north-onsong-grounds.js') {
+    assert.deepEqual(imps, ['./north-onsong-circuit.js', './north-pegae-tube.js']);
   } else if (f === 'public/app-ext/north-samjigang-beds.js') {
     assert.deepEqual(imps, ['./north-samjigang-paint.js']);
   } else if (f === 'public/app-ext/north-samjigang-paint.js') {
