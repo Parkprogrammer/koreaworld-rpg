@@ -1,5 +1,8 @@
 // Replace only the survey blocks at ride, ticket and food court sites.
 // Keep the indices, neighbouring houses, service buildings and Palgakdang.
+// After changing the chunk, refresh its dependants in this order:
+// node scripts/bake-real-shops.mjs && node scripts/gen-worker-tables.mjs
+// node scripts/build-playgrounds.mjs
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -59,6 +62,9 @@ const file = join(ROOT, 'public/data/landmark-tree-clear.json'),
   table = JSON.parse(readFileSync(file));
 const label = '서울어린이대공원 놀이시설';
 table.circles = table.circles.filter((c) => c[3] !== label);
+// Keep the park together. bake-gardens owns the block just before the last row.
+let at = table.circles.findIndex((c) => c[3] === '어린이대공원 음악분수');
+assert(at >= 0, 'check fountain clearing');
 for (const [x, z, r] of [
   [9268, 1767, 11],
   [9281, 1767, 11],
@@ -79,6 +85,6 @@ for (const [x, z, r] of [
   [9400, 1607, 11],
   [9394, 1684, 10],
 ]) {
-  table.circles.push([+(37.5665 - z / 110950).toFixed(7), +(126.978 + x / 88237.380641).toFixed(7), r, label]);
+  table.circles.splice(at++, 0, [+(37.5665 - z / 110950).toFixed(7), +(126.978 + x / 88237.380641).toFixed(7), r, label]);
 }
 writeFileSync(file, JSON.stringify(table, null, 2) + '\n');
