@@ -5,6 +5,7 @@ import { hypot } from '../lib/hyp.js';
 import { visitOffer, visitor } from '../lib/visitor.js';
 import * as shopHours from '../lib/shop-hours.js';
 import { cityRules, signPatterns } from '../lib/city-rules.js';
+import { emptiedKey } from '../lib/emptied-zones.js';
 import { isMeal, mealBoard, mealPrice } from '../lib/meal-options.js';
 import { REGIONS, transitAt } from '../lib/kr-life-economy.js';
 import { kpassAdd, kpassRefund, kpassCat, kpassHome } from '../lib/kpass.js';
@@ -171,9 +172,9 @@ export function shopTrades(J, rules = () => J) {
   // Resolve the sign once on entering the street. The clock may change
   // while we stand still, including past midnight or through a day off.
   function shopSchedule(sign, fallback) {
-    const k = sign ? tradeOf(sign).k : fallback;
+    const k = sign ? tradeOf(sign).k : fallback, id = sign ? shopHours.signClockId(sign) : '';
+    if (emptiedKey(id)) return () => false; // also offices, which have no hours of their own
     if (!k || k === 'info') return null;
-    const id = sign ? shopHours.signClockId(sign) : '';
     return (h, t) => isOpenAt(k, h, rules(k), t, id);
   }
   return { shopRe, tradeOf, shopSchedule };
@@ -1364,7 +1365,7 @@ export async function createCityInteract(g) {
         return show(c.icon + ' ' + c.name, tab.map(t => (t.served ? '' : '⏳ ') + t.name + ' ' + won(t.price)),
           [[fmt(T.tabPay, { n: tab.length }), w, () => { if (inside !== r || !tab.length) return true; const t = live(); if (!t) return settle(r); t.sale({ items: [], sum: w, confirm: () => settle(r) }); return true; }]], link);
       }
-      if (!isOpen(k, c)) { const id = shopHours.shopClockId(c); const ok = J.open[subKind(k, J, c.name)] || J.open[k], s = hoursFor(k, acadJ(k), undefined, id), lb = lunchOf(k, undefined, id), hn = hourNow(); if (s && lb && hn >= lb[0] && hn < lb[1] && hn >= s[0] && hn < s[1]) return show(c.icon + ' ' + c.name, fmt(LUNCH[k] ? T.closedLunch : T.closedBreak, { a: lb[0], b: lb[1] }), [], link); return show(c.icon + ' ' + c.name, s === null && martOff(subKind(k, J, c.name), undefined, undefined, id) ? fmt(T.closedMart, { d: martRuleOf(id).say, a: ok[0], b: ok[1] % 24 }) : s === null && weeklyOff(k, id) ? fmt(T.closedWeekly, { a: ok[0], b: ok[1] % 24 }) : s === null ? fmt(T.closedDay, { a: ok[0], b: ok[1] % 24 }) : fmt(T.closed, { a: s[0], b: s[1] % 24 }), k === 'lib' ? library.returnRow(c, true) : [], link); }
+      if (!isOpen(k, c)) { const id = shopHours.shopClockId(c); const ok = J.open[subKind(k, J, c.name)] || J.open[k], s = hoursFor(k, acadJ(k), undefined, id), lb = lunchOf(k, undefined, id), hn = hourNow(); if (s && lb && hn >= lb[0] && hn < lb[1] && hn >= s[0] && hn < s[1]) return show(c.icon + ' ' + c.name, fmt(LUNCH[k] ? T.closedLunch : T.closedBreak, { a: lb[0], b: lb[1] }), [], link); if (emptiedKey(id)) return show(c.icon + ' ' + c.name, T.closedEmptied, [], link); return show(c.icon + ' ' + c.name, s === null && martOff(subKind(k, J, c.name), undefined, undefined, id) ? fmt(T.closedMart, { d: martRuleOf(id).say, a: ok[0], b: ok[1] % 24 }) : s === null && weeklyOff(k, id) ? fmt(T.closedWeekly, { a: ok[0], b: ok[1] % 24 }) : s === null ? fmt(T.closedDay, { a: ok[0], b: ok[1] % 24 }) : fmt(T.closed, { a: s[0], b: s[1] % 24 }), k === 'lib' ? library.returnRow(c, true) : [], link); }
       const offer = shopOffer(c);
       const meal0 = J.meal[k], E = window.__game?.econ, ec = E?.shopLine?.(c); // 경제 시뮬레이션: 외식 물가 지수와 가게 추정치
       // 식당 안: 자리에 앉아 메뉴판에서 고르면 홀 직원이 주문을 받고 음식을 가져온다. 돈은 다 먹고 계산대에서 (한국 식당 대부분이 후불)
