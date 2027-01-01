@@ -82,8 +82,10 @@ export function createSite(K, site) {
     /** something that takes a while and that only one can do at a time */
     async act(run, stay) {
       if (dead || S.busy || !S.on) return;
-      const current = visitor(K), day = S.day.n;
-      const valid = () => current() && (!stay || (K.onFoot() && S.day.n === day && stay()));
+      // A wallet can already own F before the first calendar tick.
+      if (stay && !S.day) return;
+      const current = visitor(K), day = S.day?.n;
+      const valid = () => current() && (!stay || (K.onFoot() && S.day?.n === day && stay()));
       if (!valid()) return;
       const me = S.busy = { stay: stay && valid };
       try { await run(() => !dead && S.on && S.busy === me && valid()); }
