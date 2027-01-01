@@ -133,6 +133,8 @@ padding:0!important;border:0!important;background:none!important;box-shadow:none
 body:has(#npc-life-btn) ${LINE}{top:calc(var(--follow-y,180px) + 42px)!important}
 body.mb-port ${LINE}{top:max(calc(var(--mb-stack,190px) - 38px + var(--mb-nav,0px)),calc(var(--col-top,0px) + var(--col-q,0px) + var(--col-w,0px) - 6px))!important}
 body.mb-port:has(${LINE}){--line-gap:var(--line-h,40px)}
+/* 접힌 버스 줄의 누름 칸은 글자 아래로 9px 더 뻗는다. 안내를 닫아도 대기 단추는 제자리에 둔다. */
+body.mb-port:has(#bus-bar${ON.fold}) #ui-coach.open{margin-top:calc(var(--line-gap) + 6px)}
 /* 세로 보행 중 오른쪽 상황 단추(여백 14 + 지하철 최대 82)와 버스 단추의 누름 칸(좌우 7, 상하 9)을 비운다. */
 body.mb-port:not(:has(#speed[style*="block"])) #bus-bar${ON.fold}{max-width:min(330px,calc(100vw - var(--edge-x,12px) - 104px - var(--mb-r,0px)))!important;overflow-wrap:anywhere}
 body.mb-port:not(:has(#speed[style*="block"])) #bus-bar${ON.fold} div{flex-wrap:wrap;row-gap:18px!important}

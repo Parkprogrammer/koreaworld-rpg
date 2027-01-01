@@ -373,6 +373,31 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
     assert.equal(await page.locator('#uc-n').textContent(), '1/3');
     await page.evaluate(() => { __game.st.pos.x += 4; });
     await page.waitForFunction(() => document.getElementById('uc-n').textContent === '2/3');
+    if (touch) {
+      // A folded bus wait used to intercept Skip during the first walk.
+      await page.evaluate(async () => {
+        const { installMessages } = await import('/ui/messages.js');
+        installMessages();
+        document.body.style.setProperty('--follow-y', 'calc(var(--hud-top) + 64px)');
+        const follow = document.createElement('button');
+        follow.id = 'npc-life-btn';
+        const bar = document.createElement('div');
+        bar.id = 'bus-bar';
+        bar.dataset.fold = '1';
+        bar.style.position = 'fixed';
+        bar.innerHTML = '<span>서울역버스환승센터<small>7016번 버스 약 4분 뒤 도착</small></span><div><button class="go">버스가 오면 타기</button></div>';
+        bar.querySelector('button').onclick = () => { bar.hidden = true; };
+        document.body.append(follow, bar);
+      });
+      const wait = page.locator('#bus-bar');
+      await page.waitForFunction(() => document.body.style.getPropertyValue('--line-h'));
+      const line = await wait.boundingBox(), guide = await coach.boundingBox();
+      assert.ok(line && guide && line.y + line.height + 9 <= guide.y, 'leave the bus button touch area above the guide');
+      await coach.locator('#uc-skip').tap();
+      assert.equal(await coach.isVisible(), false);
+      await wait.locator('button').tap();
+      assert.equal(await wait.isVisible(), false);
+    }
     // On a quiet beach the folded heading is the only sign of the game.
     // Use a clean shoreline so that an earlier tour cannot supply any cards.
     await page.goto(url);
