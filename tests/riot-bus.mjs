@@ -114,7 +114,10 @@ W.tick = tickW;
     G.traffic = { wanted: { level: 3 } };
     try {
       bus.frame(RULE.wait + DT, 0);
-      const r = bus.run; assert.ok(r); assert.ok(r.left > 28); assert.equal(r.left < r.walk, x - 43 < r.walk);
+      const r = bus.run;
+      assert.ok(r);
+      assert.equal(r.walk, 60);
+      assert.equal(r.left, ({85:42, 93:50, 152:108})[x], 'the approach to the planned parking point');
       const step = () => {
         cars.forEach((a, i) => { a.motion[6] = (i - 3) * 7 + r.t * 3 % 7; });
         d.frame(DT, r.t + DT, st.pos.x, st.pos.z);
@@ -154,7 +157,6 @@ W.tick = tickW;
   // outside it. One short detour changes that only if the crew has a safe walk.
   for (const blocked of [false,true]) crossing(({ d, bus, r, ag, cars, c, step }) => {
     const m = ag.motion;
-    assert.equal(r.left,50);
     assert.equal(r.x - m[4],63);
     cars.forEach(a => { a.motion[4] = 42.5; });
     if (blocked) c.coll.push = p => Math.abs(p.x - 65) < .3;
