@@ -20,7 +20,9 @@ description: Reproduce KO-OP gameplay bugs through player input and verify the e
 
 액티비티를 끝냈는데 재미가 오르지 않으면 `node scripts/ci-tests.mjs only visit-namsangol.mjs visit-ikseon-pay.mjs`로 판이 끝나는 순간을 확인한다. 제기차기는 3번으로 개인 기록 경험치를 받아도 재미는 그대로다. 10번과 12번을 연달아 성공하면 판마다 한 번씩 오른다. 인형 뽑기는 빈 집게, 첫 성공, 재성공 순으로 확인한다. 마지막 모금이 입에 닿기 직전에 일어나면 나가는 중에 보상이 생기지 않아야 한다.
 
-장소의 성공 처리가 한 번만 실행되는 지점에서 `K.fun()`을 호출한다. 일일 경험치 제한은 그 뒤에 확인한다. `K.reward()`는 기록 경신과 추가 보너스에도 쓰므로 각 지급을 따로 센다.
+재미가 안 오른다는 제보를 받으면 먼저 장소 코드를 찾는다. `public/places/places.js`에서는 `node tests/places.mjs`로 `K.reward`에 넘긴 `fx`가 `public/data/life.json`의 `acts`에 있는지 확인한다. 지갑이나 자리를 바꾼 뒤에도 보상이 나오면 [방문자와 결제](../koop-visit-state/SKILL.md#한국어)를 따른다.
+
+`public/visit/kit.js`를 쓰는 놀이에서는 성공 처리가 한 번만 실행되는 지점에서 `K.fun()`을 호출한다. 일일 경험치 제한은 그 뒤에 확인한다. `K.reward()`는 기록 경신과 추가 보너스에도 쓰므로 각 지급을 따로 센다.
 
 수집은 새 기록과 다시 보기를 나눈다. `node tests/visit-tickets.mjs`에서 궁궐 매표, 검표, 도장 찍기, 수첩 보기를 순서대로 한다. 새 도장이 찍힐 때만 재미가 한 번 오른다. 마지막 도장으로 한 쪽을 다 채워도 같다. 도장을 찍기 전에 캐릭터를 바꾸면 아무것도 남지 않고, 찍은 뒤에 바꾸면 다음 사람에게 수첩이 뜨지 않아야 한다.
 
@@ -55,7 +57,9 @@ UI를 바꿨으면 [디자인 원칙](../../../design-principle/ui-ux/README.en.
 
 Run `node scripts/ci-tests.mjs only visit-namsangol.mjs visit-ikseon-pay.mjs` to check the end of a round. A three-kick personal best earns XP alone. Ten kicks and then twelve each earn one fun boost. Try an empty claw, a win and a repeat win. Get up just before the last sip reaches the mouth and check that the exit animation cannot award it.
 
-For visit games, call `K.fun()` once at the transition to success, before any daily XP limit. Track `K.reward()` separately because it also pays for personal records and extra bonuses.
+When fun stays flat, identify the place code first. For `public/places/places.js`, run `node tests/places.mjs` and check the `fx` passed to `K.reward` against `acts` in `public/data/life.json`. Follow [Visits and payments](../koop-visit-state/SKILL.md#english) if a reward follows a change of wallet or seat.
+
+For games using `public/visit/kit.js`, call `K.fun()` once at the transition to success, before any daily XP limit. Track `K.reward()` separately because it also pays for personal records and extra bonuses.
 
 Separate collecting an item from viewing it. Use `node tests/visit-tickets.mjs` to buy a palace ticket, show it, stamp the book and reopen it. Only a new imprint grants fun, once even if it completes a page. Switch characters before contact to cancel. Switch after contact to check the delayed page stays with the original visitor.
 

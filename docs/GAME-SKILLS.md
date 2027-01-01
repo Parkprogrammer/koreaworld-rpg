@@ -16,10 +16,12 @@
 ```sh
 node scripts/game-skills.mjs --help
 node scripts/game-skills.mjs --find 난간
+node scripts/game-skills.mjs --find '재미가 안오른다'
 node scripts/game-skills.mjs --find "cave rails"
 node scripts/game-skills.mjs --find "액티비티 할 때 재미가 안 오른다"
 node scripts/game-skills.mjs src/walking.js
 node scripts/game-skills.mjs public/sights/picnic.js
+node scripts/game-skills.mjs public/places/bongeunsa-yard.js
 node scripts/game-skills.mjs public/interact/loose.js
 node scripts/game-skills.mjs public/caves/walk.js
 node scripts/game-skills.mjs scripts/bench-street-decks.mjs
@@ -32,11 +34,11 @@ node scripts/game-skills.mjs --check
 
 저장소 루트에서 [공통 지침](../AGENTS.md)을 읽고 필요한 절차만 고른다. 파일을 직접 주거나 `--changed`로 현재 브랜치와 작업 중인 파일을 함께 본다. `origin/main`, 로컬 `main` 순으로 공통 이력을 찾고, 둘 다 없으면 작업 중인 파일만 표시한다. 이때 이미 커밋한 경로는 직접 지정한다. 공통 지침, 이 문서, `koop-` 스킬, 추천기나 `package.json`을 바꾸면 `--changed`가 문서 연결과 명령 경로도 점검한다. 파일을 옮기거나 지우면 문서에 예전 경로가 남았는지도 확인한다. 잘못된 예제가 있으면 경로를 출력하고 실패로 종료한다. 추천기는 로컬 파일만 읽고 문서 속 명령은 실행하지 않는다.
 
-코드를 열기 전에는 `node scripts/game-skills.mjs --find 난간`처럼 짧은 증상이나 장소명으로 시작해도 된다. 스킬마다 그 문구가 있는 줄을 최대 세 개 보여 준다. 명령이 있는 줄이 먼저 나온다. 문장 전체가 없으면 서로 다른 단어 두 개 이상이 겹치는 스킬 중 가장 많이 겹치는 곳을 표시한다. 절반 넘는 스킬에 나오는 흔한 단어는 이때 제외한다. 파일과 줄 번호를 열어 실행 조건을 확인한다. 본문에 재현 예를 고치면 다음 검색에 바로 반영된다.
+코드를 열기 전에는 `node scripts/game-skills.mjs --find 난간`처럼 짧은 증상이나 장소명으로 시작해도 된다. 스킬마다 그 문구가 있는 줄을 최대 세 개 보여 준다. 명령이 있는 줄이 먼저 나온다. 한글 네 글자 이상으로 된 문구는 정확히 일치하는 줄이 없을 때 띄어쓰기를 무시하고 다시 찾는다. 그래도 문장 전체가 없으면 서로 다른 단어 두 개 이상이 겹치는 스킬 중 가장 많이 겹치는 곳을 표시한다. 절반 넘는 스킬에 나오는 흔한 단어는 이때 제외한다. 파일과 줄 번호를 열어 실행 조건을 확인한다. 본문에 재현 예를 고치면 다음 검색에 바로 반영된다.
 
 예를 들어 상자를 옮긴 뒤 예전 위치에 설 수 있으면 상호작용과 충돌 두 절차를 쓴다. 같은 상자를 들기 전, 든 동안, 내려놓은 뒤의 원래 자리와 새 자리를 확인한다. 보이지 않는 상자가 여전히 발을 받치면 배치 갱신을 먼저 조사한다.
 
-`public/sights/picnic.js`처럼 방문자 확인 모듈 `public/lib/visitor.js`를 불러오는 파일은 폴더가 달라도 방문자와 결제 절차를 추천한다. 지정한 게임 코드와 테스트의 가져오기 구문만 읽는다. 부분 체크아웃에 파일이 없으면 문서의 예제와 경로 규칙으로 찾는다.
+`public/sights/picnic.js`처럼 방문자 확인 모듈 `public/lib/visitor.js`를 불러오는 파일은 폴더가 달라도 방문자와 결제 절차를 추천한다. 지정한 파일에서 가져오기 구문을 읽고, `public/places/`에서는 호출도 찾는다. 봉은사 마당은 `K.reward`와 `K.pay` 때문에 플레이와 결제를, `K.solid` 때문에 충돌도 함께 확인한다. 부분 체크아웃에 파일이 없으면 문서의 예제와 경로 규칙으로 찾는다.
 
 ### 절차를 고칠 때
 
@@ -52,11 +54,11 @@ node scripts/game-skills.mjs --check
 
 Read [the shared instructions](../AGENTS.md) at the repository root, then pick the relevant procedure. Pass paths directly or use `--changed` for the branch and working files. It looks for shared history with `origin/main`, then local `main`. If neither is available it reports only working changes. Pass committed paths explicitly in that case. When the shared instructions, this guide, a `koop-` skill, the helper or `package.json` changes, `--changed` also checks links and command paths. Moving or deleting a file triggers the same check for stale references. It reports broken examples and exits with a failure status. It reads local files and never executes a command from a skill.
 
-Before editing, try a symptom or place name such as `node scripts/game-skills.mjs --find "cave rails"`. This literal search shows up to three matching lines per skill and puts command examples first. If a sentence has no exact match, the guides sharing the most words are shown as related examples. That takes two distinct clues, excluding words in more than half of the guides. Open the file at the indicated line and check the prerequisites. Changes to a reproduction example appear in the next search.
+Before editing, try a symptom or place name such as `node scripts/game-skills.mjs --find "cave rails"`. This literal search shows up to three matching lines per skill and puts command examples first. For a phrase of four or more Hangul syllables, a miss also triggers a second pass without spaces. If there is still no match, the guides sharing the most words are shown as related examples. That takes two distinct clues, excluding words in more than half of the guides. Open the file at the indicated line and check the prerequisites. Changes to a reproduction example appear in the next search.
 
 For example, if an old parcel position still supports a walker, use both playtesting and collision. Probe the source and destination before pickup, during carry and after dropping the same parcel. If hidden geometry still supports the feet, check placement invalidation first.
 
-A file such as `public/sights/picnic.js` that imports `public/lib/visitor.js` leads to Visits and payments even outside the main activity folders. The guide checks imports in the supplied game and test files. For files absent from a sparse checkout it uses the path rules and documented examples.
+A file such as `public/sights/picnic.js` that imports `public/lib/visitor.js` leads to Visits and payments even outside the main activity folders. The guide reads imports from the supplied files and looks for calls in `public/places/`. At Bongeunsa, `K.reward` and `K.pay` lead to play and payment checks. `K.solid` adds collision. For files absent from a sparse checkout it uses the path rules and documented examples.
 
 ### Improving a skill
 
