@@ -840,6 +840,7 @@ const owners = [
   [/^public\/places\/(?:bexco(?:-2|-inside)?|forum-[\w-]+)\.js$/, ['bexco-halls']],
   [/^public\/traffic-ext\/(?:scooter-people|cycle-rider)\.js$/, ['people-places']],
   [/^(?:public\/places\/[\w-]+\.js|public\/models\/heroes\/bongeunsa\.glb|scripts\/move-bongeunsa-maitreya\.mjs)$/, ['places']],
+  [/^public\/places\/(?:places|express-terminal-hall|starfield-library|haebangchon-(?:market|games))\.js$/, ['places-hall']],
   [/^public\/places\/gocheok(?:-\w+)?\.js$/, ['gocheok-interior']],
   [/^public\/(?:(?:sights|nature)\/banpo(?:-\w+)?\.js|data\/(?:sights|nature)\/banpo\.json)$/, ['sights-banpo']],
   [/^public\/(?:(?:sights|nature)\/hyundai-seoul(?:-\w+)?\.js|data\/(?:sights|nature)\/hyundai-seoul\.json)$/, ['sights-hyundai-seoul']],
@@ -992,6 +993,8 @@ const owners = [
   [/^(?:public\/(?:heritage-kr|data\/heritage-kr)\/|scripts\/heritage-kr\/|data\/heritage\/|public\/nature\/(?:index|kit)\.js$)/, ['heritage-kr', 'heritage-kr-temple', 'heritage-kr-figures', 'heritage-kr-timber', 'heritage-kr-earth', 'heritage-kr-trees', 'data-contracts']],
   // Ground, planting and furniture of the new estates of Imun and Hwigyeong.
   [/^(?:public\/(?:nature\/(?:imun-[a-z]+|kit|surfaces|play-parks|forestpath-shapes)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/imun-ground\.bin|scripts\/imun-estates\/)/, ['imun-estates', 'park-range']],
+  // The same for Daejo 1, which uses their modules and their build step.
+  [/^(?:public\/(?:nature\/(?:imun-[a-z]+|daejo-[a-z]+|kit)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/daejo-ground\.bin|scripts\/(?:imun|daejo)-estates?\/|scripts\/lib\/seoul-new-estates\.json|public\/chunks\/c_-10_-1[01]\.bin)/, ['daejo-estate', 'park-range']],
   [/^public\/(?:nature|data\/nature)\//, ['nature-details']],
   [/^public\/app-ext\/han-river\.js$/, ['banpo-fountain-season', 'sights-banpo']],
   [/^public\/lib\/aside(?:-worker)?\.js$/, ['aside', 'nature-details', 'hero-signs']],
@@ -1369,6 +1372,8 @@ const owners = [
   [/^(?:scripts\/(?:pangyo-towers\/.+|lib\/(?:civic-detail|severance-towers|myeong-retail|namsan-hotels)\.mjs)|public\/(?:props\/pangyo-walks-data\.js|models\/heroes\/(?:bundang-green-factory|bundang-1784|pangyo-(?:agit|alphadom|department-store|gate-office|museum-offices|twin-offices))\.glb))$/, ['pangyo-towers']],
   [/^(?:scripts\/(?:gen-seoul-icons|lib\/(?:seoul-icons\/[a-z-]+|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail|sign-strokes))\.mjs|public\/models\/heroes\/(?:council-hall|cheondogyo-temple|jangchung-arena|yoido-gospel-church|jeoldusan|photography-museum|robot-museum|kukkiwon|oil-tank-park|ahn-memorial|palgakdang|kkummaru|hangeul-museum|arko-art-center|arko-theater|national-library|aviation-museum|salvation-army-hall|kimkoo-museum|baekje-museum|soma-museum|blue-square|assembly-library|gyeonggyojang|baejae-hall|buk-seoul-museum|sewoon-plaza|nam-seoul-museum|constitutional-court|gugak-center|dilkusha|jungmyeongjeon|daehan-hospital|seoul-science-center|heojun-museum|beonsachang|yundongju-hall|craft-museum|eunpyeong-hanok-museum|jeongdok-library|folk-flea-market|sohn-memorial|kyungdong-church|youngnak-church)\.glb|public\/chunks\/c_(?:-1_-1|1_-2|5_1|-10_7|-12_4|12_-20|9_14|-15_-2|-16_-2|0_2|18_3|17_3|0_10|4_-4|4_15|-30_2|-4_4|25_11|24_10|24_11|4_5|-11_7|-2_-1|-1_0|15_-17|3_-1|0_20|1_-3|5_19|-3_-2|3_-3|0_-3|17_-17|-23_-1|0_-5|-2_-6|-8_-17|0_-4|8_-2|-3_2|5_0|1_0)\.bin)$/, ['seoul-icons']],
   [/^(?:scripts\/(?:gen-gwanak-gu-office|lib\/(?:civic-detail|mapo-office|dobong-office|severance-towers|myeong-retail|slab-site|namsan-hotels))\.mjs|public\/models\/heroes\/gwanak-gu-office\.glb|public\/chunks\/c_-5_19\.bin)$/, ['gwanak-gu-office','district-offices']],
+  [/^(?:scripts\/(?:gen-gangdong-gu-office|lib\/(?:civic-detail|severance-towers|slab-site|namsan-hotels))\.mjs|public\/models\/heroes\/gangdong-gu-office\.glb|public\/chunks\/c_25_8\.bin)$/, ['gangdong-gu-office']],
+  [/^(?:scripts\/cartoon-street\/.+|public\/(?:visit\/cartoon-street(?:-line)?\.js|textures\/cartoon-street\.webp|chunks\/(?:bake(?:_13_3)?\.json|c_2[67]_6\.bin)))$/, ['cartoon-street']],
   [/^(?:public\/rides\/(?:neungdong\/|index\.js|regional\/(?:park|parts)\.js)|scripts\/fit-neungdong-rides\.mjs)/, ['neungdong-rides']],
   [/^(?:public\/(?:rides\/|hanriver\/han-water\.js|models\/heroes\/magic-island\.glb)|scripts\/blender\/gen_a79_magic_island\.py)/, ['magic-island','magic-island-rides','magic-island-visitors','magic-island-sound']],
   [/^(?:scripts\/(?:gen-lotte-adventure|lib\/(?:civic-detail|severance-towers|namsan-hotels|slab-site|retail-install|myeong-retail))\.mjs|public\/models\/heroes\/lotte-adventure\.glb|public\/chunks\/c_21_12\.bin)$/, ['lotte-adventure','magic-island']],

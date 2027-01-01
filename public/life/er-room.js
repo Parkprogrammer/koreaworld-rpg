@@ -180,7 +180,6 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     }
     let J = null;
     const s = await openStay({ kind: 'er', signal, name: base.name, site: base, room: R, hemi: 3.1, sun: .9, start: sick ? { x: lie.x, z: lie.z, yaw: lie.yaw } : { x: DOOR[0], z: DOOR[1] - .3, yaw: PI }, lights: [], covered, onGone: () => done(), ready: setup });
-    if (!s) R.dispose();
     return !!s;
     // 나가면 병원 건물의 문 앞이다: 구급차가 내려 준 길가가 아니라
     function exit() { const d = doorway(base, true); s.close(d && hypot(d.x - g.st.pos.x, d.z - g.st.pos.z) < 400 ? d : undefined); }
