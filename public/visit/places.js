@@ -12,6 +12,7 @@ import { LIGHTHOUSES } from '../lighthouses/list.js';
 export const xz = (lat, lon) => [(lon - 126.978) * 88237.38, (37.5665 - lat) * 110950];
 const at = (id, lat, lon, r, load) => { const [x, z] = xz(lat, lon); return { id, lat, lon, x, z, r, load }; };
 export const PLACES = [
+  at('stay-haeundae', 35.160155, 129.16306, 200, () => import('../journey/lodging/haeundae.js')),
   at('hanbok', 37.5768, 126.9822, 1500, () => import('./hanbok.js')),        // hanbok shops round Gyeongbokgung, Bukchon and Insadong
   at('guards', 37.5762, 126.9769, 420, () => import('./guards.js')),        // palace guard at Gwanghwamun
   at('tickets', 37.5762, 126.985, 2400, () => import('./tickets.js')),       // palace gates: ticket, opening hours, stamps
