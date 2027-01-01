@@ -89,7 +89,7 @@ const files = ['tickets.js', 'tickets-core.js'].map(f => 'public/visit/' + f).fi
     globalThis.setTimeout = fn => timers.push(fn);
     site = create(K); game.visit = {get: id => id === 'tickets' ? site : null};
     K.reward = () => { rewards++; };
-    const tick = async () => { flush(); site.step(8); flush(); await Promise.resolve(); };
+    const tick = async (dt = 8) => { flush(); site.step(dt); flush(); await Promise.resolve(); };
     const pick = () => {
       const out = []; site.near(pos.x,pos.z,out);
       return st.activityTrip.select(out.map(o => ({ ...o, placeId:'tickets' })));
@@ -109,7 +109,8 @@ const files = ['tickets.js', 'tickets-core.js'].map(f => 'public/visit/' + f).fi
       assert.ok(trip.pending(), 'the palace still owns input immediately after its own move');
       await moving;
       assert.ok(st.activityTrip && st.activityTrip !== trip, 'next palace action is attached');
-      await tick();
+      // Arrive in the first frame, while the previous ticket can still be visible.
+      await tick(.05);
       return pick();
     };
 
@@ -140,14 +141,16 @@ const files = ['tickets.js', 'tickets-core.js'].map(f => 'public/visit/' + f).fi
       assert.ok(site.show.card);
       assert.equal(pick()?.icon,'📍','no dead time behind the ticket receipt');
       const show = await follow();
+      assert.equal(site.show.card,null,'put away the receipt on arrival at the gate');
       assert.equal(show?.label,en?'Show your ticket':'표 보여 주기');
       await press(show);
       assert.equal(pick()?.icon,'📍','the torn ticket already points to the stamp');
-      await tick();
+      await tick(.05);
       assert.equal(K.kept.shown[id],'2026-12-24');
       const after = rewards;
       await show.run(); assert.equal(rewards,after);
       const stamp = await follow();
+      assert.equal(site.show.card,null,'put away the torn ticket on arrival at the desk');
       if (id === 'gyeongbokgung') assert.ok(Math.hypot(stamp.s.X - stamp.s.x, stamp.s.Z - stamp.s.z) >= 2.5);
       assert.equal(stamp?.label,en?'Press the stamp':'기념 도장 찍기');
       await press(stamp);

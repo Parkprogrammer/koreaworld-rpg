@@ -91,11 +91,11 @@ export function create(K) {
   // The receipt is feedback. The next step of this same visit can be
   // offered immediately, while a stamp book still keeps the hand free.
   let receipt;
-  const reviewing = () => card && !(receipt && close?.id === receipt &&
-    G().st.activityTrip?.id === 'tickets' && G().st.activityTrip.name === NAMES[receipt]);
+  const reviewing = () => card && !(receipt && close?.id === receipt.id &&
+    G().st.activityTrip?.id === 'tickets' && G().st.activityTrip.name === NAMES[receipt.id]);
   function showCard(w, h, draw, { torn = false, label = '', s = 5, palace } = {}) {
     if (dead) return; if (!D.getElementById('vt-css')) { const c = D.createElement('style'); c.id = 'vt-css'; c.textContent = CSS; D.head.append(c); }
-    receipt = palace;
+    receipt = palace && {id:palace, x:P().x, z:P().z};
     card?.remove(); const k = min(1, (innerWidth - 24) / w, innerHeight * .46 / h), W = w * k, H = h * k, [x, y] = freeSpot(W, H, fixedBoxes()), r = min(2, devicePixelRatio || 1);
     card = D.createElement('div'); card.id = 'vt-page'; card.setAttribute('role', 'status'); card.setAttribute('aria-label', label); card.style.cssText = `left:${x | 0}px;top:${y | 0}px;width:${W | 0}px;height:${H | 0}px`;
     const page = D.createElement('div'); page.className = 'p'; card.append(page);
@@ -340,7 +340,14 @@ export function create(K) {
 
   // ---- E key and frame
   function near(x, z, out) {
-    if (dead || busy || reviewing() || !K.onFoot()) return; const y = P().y;          // no offer under an open page
+    if (dead) return;
+    // Continuing the guided visit puts the last ticket away. A stamp
+    // book or a walk-in ticket still blocks new actions while open.
+    if (card && !reviewing() && hypot(x - receipt.x, z - receipt.z) > 1.5) {
+      card.remove();
+      card = null;
+    }
+    if (busy || card || !K.onFoot()) return; const y = P().y;          // no offer under an open page
     if (desk?.mesh) { const s = desk, q = local(s, 0, 0, .6), d = hypot(x - q.x, z - q.z); if (d < 1.5 && abs(y - s.H) < 1.2) { const has = K.kept.stamps?.[s.id]; out.push({ kind: 'visit', s, x: q.x, z: q.z, d, r: 1.4, low: -1, icon: has ? '📖' : '🔖', label: K.L(has ? '도장 수첩 보기' : '기념 도장 찍기'), run: has ? look(s) : stampIt(s) }); } }
     const p = close; if (!p) return;
     for (const w of windowsOf(p)) { const d = hypot(x - w.x, z - w.z); if (d > 1.5 || abs(y - w.y) > 1.6) continue; const label = windowLabel(w); if (label) out.push({ kind: 'visit', s: w, x: w.x, z: w.z, d, r: 1.35, low: -1, icon: w.combi ? '🎫' : '🎟️', label, run: buy(w, label) }); }
