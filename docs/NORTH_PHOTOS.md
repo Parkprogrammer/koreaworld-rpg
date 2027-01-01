@@ -1832,6 +1832,21 @@ The front view shows a recessed entrance, blue-green tiles, pale columns and rai
 
 An overhead view published in 2013 and two 10 m Sentinel-2 scenes from May and August 2026 helped orient the settlement along the river. The three footprints have no recorded use. Their functions, heights, floral reliefs, paving, planting and laundry are estimates. Indoor displays inspired the outdoor counter. The vendor, stall location and opening hours are fictional.
 
+<a id="kumya-maize"></a>
+### 금야읍 강냉이밭길 / Maize lane in Kumya
+
+[Ray Cunningham의 금야 소달구지 사진](https://www.flickr.com/photos/zaruka/4963614693/)에서 짙은 반소매 차림의 사람, 갈색 소, 두 바퀴 달린 빈 수레와 뒤쪽 강냉이를 참고했다. [2024년 금야읍농장 사진](https://regimewatch.com/nk/article/agricultural-workers-in-kumya-county-of-dprk-move-into-new-houses-b901cbdb)에서 낮은 살림집의 황토색 외벽, 현관 위로 교차하는 지붕, 구멍담과 흰 기둥, 뒤쪽 공동주택의 붉은 난간을 골랐다. 두 사진의 촬영 지점이 같다고 보지는 않았다.
+
+[농로 옆 언덕 사진](https://www.flickr.com/photos/zaruka/4949219028)에서 나무 기둥에 올린 원두막과 사다리를, [수확철 밭 사진](https://www.asiapress.org/rimjin-gang/2023/10/photo/poor-harvest3/)에서 짚을 엮은 처마와 옆벽을 살폈다. 서로 다른 곳의 모습이다. 금야읍에서 원두막의 위치는 확인하지 못했다. 게임에서는 강냉이밭 여섯 이랑을 짧게 끝내고 그 자리에 원두막을 놓았다. 버팀목과 짚을 동여맨 띠, 안쪽의 나무의자와 돗자리는 추정이다. 사다리는 올라갈 수 없다.
+
+[읍 서쪽 도로](https://www.openstreetmap.org/way/731248939)와 주변 건물 윤곽은 OpenStreetMap 기여자 자료다. 2025년 6월 22일과 2026년 5월 1일의 Copernicus Sentinel-2 L2A 영상(52SCJ, 10m)은 논밭과 강의 방향을 보는 데 썼다. 사진 속 집의 주소, 작물의 종류와 실제 운행 경로를 위성에서 확인할 수 없어서 게임에서는 추정한 배치와 동선을 쓴다.
+
+[Ray Cunningham's Kumya photograph](https://www.flickr.com/photos/zaruka/4963614693/) shows a driver in dark short sleeves, a brown ox and an empty two-wheeled cart with maize beyond. [Photos of Kumya Township Farm in 2024](https://regimewatch.com/nk/article/agricultural-workers-in-kumya-county-of-dprk-move-into-new-houses-b901cbdb) informed the ochre walls, short roofs crossing the main ridges, white piers, pierced brick panels and red balcony rails. The pictures may show different parts of town.
+
+The raised platform and ladder come from the farm road photograph. The woven side panels and overhanging straw draw on a separate harvest photograph. The game places the shelter at the ends of six shortened ridges. Its location, braces, lashings, bench and mat are estimates. The ladder is decorative.
+
+[The road west of town](https://www.openstreetmap.org/way/731248939) and building outlines come from OpenStreetMap contributors. Copernicus Sentinel-2 L2A scenes for 22 June 2025 and 1 May 2026 (52SCJ, 10 m) give the general orientation of fields and river. The addresses, crops on these plots and cart route are estimates. The game includes original geometry and procedural textures.
+
 <a id="rajin-shore-homes"></a>
 
 ### 라진 어촌길 / Rajin Fishing Village Lane

@@ -110,6 +110,9 @@ import { sasum } from '../public/app-ext/north-world.js';
 import { createScenery as sasumView } from '../public/app-ext/north-sasum-lane.js';
 import { changsonggak } from '../public/app-ext/north-world.js';
 import { createScenery as courtView } from '../public/app-ext/north-changsonggak-lane.js';
+import { kumyaLane } from '../public/app-ext/north-world.js';
+import { createScenery as kumyaCart } from '../public/app-ext/north-kumya-lane.js';
+import { locate as kumyaAt,lap as kumyaLap } from '../public/app-ext/north-kumya-loop.js';
 import { createScenery as riverside } from '../public/app-ext/north-kimchaek-river.js';
 import { createScenery as tiledHomes } from '../public/app-ext/north-kimchaek-lane.js';
 import { createScenery as beach } from '../public/app-ext/north-beach.js';
@@ -317,6 +320,7 @@ try{
   points.push([pegae.x,pegae.z],[pegae.x+62,pegae.z-29],[pegae.x-799,pegae.z-76]);
   points.push([sasum.x,sasum.z],[sasum.x-39,sasum.z-57],[sasum.x+63,sasum.z+59]);
   points.push([changsonggak.x,changsonggak.z],[changsonggak.x-38,changsonggak.z-73],[changsonggak.x+47,changsonggak.z+39]);
+  points.push([kumyaLane.x,kumyaLane.z],[kumyaLane.x-93,kumyaLane.z-73],[kumyaLane.x+47,kumyaLane.z+39]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
@@ -7709,6 +7713,85 @@ try{
     assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
     assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
     console.log('[PASS] Changsonggak stairs, service and release',tris,'triangles',bytes,'bytes',count,'steps');
+  }
+  // The west row stands above the lane. Cross each open gate,
+  // then check the cart on the asphalt and on the return path.
+  {
+    const n=world.north,place=n.places.find(p=>p.name==='금야읍 강냉이밭길 (위치 추정)');
+    assert.equal(place?.en,'Maize lane in Kumya (approximate location)');
+    const [X,Z,yaw]=n.view(place.name,place.x,place.z);
+    assert.ok(Math.hypot(X-21126.94338,Z+219858.59001)<.066);
+    assert.ok(Math.cos(yaw+65.65864*Math.PI/180)>.999);
+    const {x,z,angle}=kumyaLane,r=angle*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+    const view=kumyaCart({T,scene,collider,sites:[kumyaLane],terrain:n.terrain});
+    await view.ready;
+    const mesh=scene.getObjectByName('KP Kumya maize lane');
+    const crew=scene.getObjectByName('KP Kumya oxcart');
+    const g=mesh.geometry,h=g.attributes.color,still=measure(mesh,true,false,true);
+    const moving=measure(crew,false,false,true);
+    const tris=still.tris+moving.tris,bytes=still.bytes+moving.bytes;
+    assert.ok(tris<36400&&bytes<1558000);
+    assert.ok(g.index.array instanceof Uint16Array&&g.attributes.position.count<65535);
+    const pos={x:X,z:Z};
+    const visit=(k,t=0,p=pos)=>{view.watch(()=>({k}),12);view.frame(t,p);};
+    visit('summer');
+    assert.equal(g.drawRange.count,g.index.count);
+    assert.ok(crew.visible&&crew.material.opacity>.95);
+    const green=h.array.slice(),full=g.attributes.position.array.slice();
+    visit('bare');
+    assert.ok(!crew.visible&&g.drawRange.count>0&&g.drawRange.count<g.index.count);
+    // The hut and its four feet stay in the winter batch. There
+    // must be headroom along the path between the maize strips.
+    const xyz=g.attributes.position,posts=new Set();
+    let high=-Infinity;
+    for(let j=0;j<g.drawRange.count;j++){
+      const i=g.index.getX(j),u=xyz.getX(i)*mesh.scale.x;
+      const v=xyz.getZ(i)*mesh.scale.z,y=xyz.getY(i)*mesh.scale.y;
+      if(u<5.7||u>9.6||v< -3.6||v>3.3)continue;
+      if(v>1.26)assert.ok(y<.96);
+      high=Math.max(high,y);
+      const a=u-7.525,b=v+.769;
+      if(Math.abs(Math.abs(a)-.806)<.084&&Math.abs(Math.abs(b)-.926)<.084&&y<.148){
+        posts.add((a>0?2:0)+(b>0?1:0));
+      }
+    }
+    assert.ok(high>5.12&&high<5.65);
+    assert.equal(posts.size,4);
+    visit('spring');assert.notDeepEqual(full,g.attributes.position.array);
+    visit('autumn');assert.deepEqual(full,g.attributes.position.array);
+    assert.notDeepEqual(green,h.array);
+    visit('summer');assert.deepEqual(green,h.array);
+    let count=0;
+    function clear(x,z){
+      const y=Math.max(surfaceAt(x,z),view.surface.floor(x,z)??-Infinity);
+      assert.ok(Number.isFinite(y)&&!collider.push({x,z},.4,y+.47));
+      count++;
+    }
+    for(const [x,z] of [[21126.94338,-219858.59001],[21133.298,-219861.465]])clear(x,z);
+    for(let j=0;j<=84;j++)for(const v of [1.819,2.327,2.884])clear(...at(5.21+j*.173,v));
+    const a=.738*Math.PI/180;
+    for(let i=-2;i<=2;i++)for(let j=0;j<=100;j++){
+      for(const side of [-.453,0,.453]){
+        const u=i*77.606/5+side,v=6.665+.118*j;
+        clear(21082.25+u*Math.cos(a)-v*Math.sin(a),-219924.102+u*Math.sin(a)+v*Math.cos(a));
+      }
+    }
+    const path={};
+    for(let j=0;j<=640;j++){
+      const d=kumyaLap*j/640;
+      kumyaAt(path,d);
+      const [x,z]=at(path.x,path.z);
+      clear(x,z);
+      visit('summer',(d+kumyaLap-20.537)*1000/.852,{x,z});
+      assert.ok(crew.visible&&crew.material.opacity<.001);
+      assert.ok(crew.skeleton.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)));
+    }
+    visit('summer',320000,{x:x+103,z});assert.ok(!crew.visible);
+    view.dispose();view.dispose();
+    assert.equal(still.getReleased(),3);assert.equal(moving.getReleased(),2);
+    assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
+    console.log('[PASS] Kumya gates, seasons and cart',tris,'triangles',bytes,'bytes',count,'steps');
   }
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.
