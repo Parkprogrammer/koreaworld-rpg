@@ -310,3 +310,16 @@ for (const slug of ['wasu', 'nammyeon', 'dangye', 'jindong', 'yeonil', 'nampyeon
   assert.ok(result.daysUsed < 12 || result.daysUsed === 12 && result.transferKm < 108);
   assert.deepEqual(planDeliveries(full.toReversed(), settings), result);
 }
+
+// Consecutive plans can share geometry, never stale route or date metadata.
+{
+  const changed = structuredClone(jobs);
+  const before = plan({ days: 5 }, changed);
+  const fresh = structuredClone(changed);
+  const repeated = plan({ days: 5, done: ['a'] }, fresh);
+  assert.equal(repeated.newTrips, before.newTrips - 1);
+  assert.equal(repeated.legs[0].route, fresh[1]);
+  fresh[2].stops[0][3] += 1;
+  assert.ok(!plan({ days: 5 }, fresh).complete);
+  assert.deepEqual(plan({ days: 5 }, changed), before);
+}
