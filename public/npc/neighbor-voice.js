@@ -6,13 +6,16 @@ const factors = { pay: ['월급', 'the pay'], commute: ['출퇴근 시간', 'the
 // Keep questions about the player separate from another resident's story.
 const pairKo = /(?:(?:우리|저희)(?:는|도|가|끼리)?|우린|저흰|너랑 나|나랑 너|(?:^|\s)(?:나|저)(?:랑|와|하고))\s*(?:둘[이은]?\s*)?(?:(?:아직도?|이제|혹시|어제|왜|또|다시|좀|친한|좋은|서로)\s*){0,3}(?:친구|사이|싸[웠우운]|다퉜|다투|서먹|갈등|화해|사과)/;
 const pairEn = /\b(?:(?:are we|(?:can|could|will|should) we be|let's be) (?:still )?(?:good |close |best )?friends|(?:are you|(?:can|will|would) you be) (?:still )?my friend|am i (?:still )?your friend)\b/i;
-const personal = /(?:남자|여자)\s*친구|친구\s*(?:하자|할래|해\s*줄래)|(?:나|저)(?:한테|에게)\s*사과|\b(?:apologi[sz]\w* to me|I apologi[sz]\w*|my apolog(?:y|ies)|I (?:owe|give) you an apology)\b/i;
+const personal = /(?:남자|여자)\s*친구|친구\s*(?:하자|할래|해\s*줄래)/;
+const apologyKo = /(?:^|[\s,?!])(?:(?:내가|제가|나도|저도|(?:(?:나|저)(?:한테|에게)|(?:내|제)게)(?:도|는)?)\s*(?:먼저\s*)?사과|(?:내|제)\s*사과(?:를)?\s*받아)/;
+const apologyEn = /\b(?:apologi[sz]\w* to me|I (?:(?:want to|need to|have to|should|must) )?apologi[sz]\w*|my apolog(?:y|ies)|I (?:owe|give) you an apology|owe me an apology)\b/i;
 
 export function interest(text) {
-  if (pairKo.test(text) || pairEn.test(text) || personal.test(text)) return;
+  if (pairKo.test(text) || pairEn.test(text) || personal.test(text) || apologyEn.test(text)) return;
   // A workplace can simply be where the disagreement happened.
   if (/갈등|불편한 사람|싸[웠우운]|다퉜|다투|서먹|어색한 사람|화해|사과(?:를)?\s*(?:했|하|해|드[렸리]|받)|\b(?:apologi[sz]\w*|apolog(?:y|ies)|fights?|fighting|fought|argu\w*|disagree\w*|conflicts?|ma(?:ke|de) up(?=\s*(?:with\b|yet\b|already\b|[?!.]|$))|reconcil\w*)\b/i.test(text)) {
     if (/(?:^|[\s,])(?:나|저)(?:랑|와|하고)|\b(?:we|with me|between us|you and I|I (?:ever )?(?:fight|fought|argu\w*|disagree\w*|ma(?:ke|de) up) with you)\b/i.test(text)) return;
+    if (apologyKo.test(text)) return;
     return 'strain';
   }
   if (/이직|일자리|직장|직업|구직|취업|무슨 일|어떤 일|\b(?:jobs?|work|career)\b/i.test(text)) return 'career';

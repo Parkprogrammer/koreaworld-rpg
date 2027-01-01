@@ -189,7 +189,7 @@ try {
       assert.match(await ask(a,company),/아직 화해/);
       assert.match(await ask(a,'Did you have a fight?',true),/haven't made up/);
       for (const q of ['우리 다퉜어요?', '우리 다시 화해할까요?', '우린 아직 친구야?', '우리 친한 사이야?', '친구 할래?',
-        '여자친구 있어요?', 'Am I your friend?', 'Did I argue with you?', 'Can we be friends?'])
+        '여자친구 있어요?', '저한테 먼저 사과하세요', 'You owe me an apology.', 'Am I your friend?', 'Did I argue with you?', 'Can we be friends?'])
         assert.equal(await ask(a,q),undefined,'not about the player: ' + q);
     }
     hide();
@@ -234,6 +234,8 @@ try {
   assert.ok(both[0]._cp===both[1] && !sim.so.say.length,'friends can walk directly again');
   assert.match(await ask(both[1],fight),/서로 사과/,'the apology survives a reload');
   assert.equal(await ask(both[0],'우리 화해했어요?'),undefined,'the player was not in the argument');
+  assert.equal(await ask(both[0],'제 사과를 받아 주세요'),undefined);
+  assert.equal(await ask(both[1],'I want to apologize to you.',true),undefined);
   const resolved = new Map(records);
   const memory = createNeighbors(), day = bond().day;
   for (const edits of [{visits:2},{madeUp:day+1},{madeUp:String(day)}, {madeUp:undefined}]) {
