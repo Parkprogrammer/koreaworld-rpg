@@ -353,6 +353,8 @@ const shared = new Map(Object.entries({
   'scripts/lib/crossing-outlines.mjs': ['data-contracts','hd-roads','hd-zebra-clearance'],
   'data/roads/donhwamun-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
   'data/roads/saetgang-lines.json': ['road-paint','hd-traffic','hd-zebra-clearance'],
+  'scripts/nature/han-arrows.mjs': ['nature-details', 'han-bridges'],
+  'scripts/nature/han-bridge.mjs': ['nature-details', 'han-bridges'],
   'scripts/lib/han-river.mjs': ['han-bridges', 'han-bank-clearance'],
   'scripts/lib/world-static.mjs': ['data-contracts', 'landmark-anchors'],
 }));
@@ -524,6 +526,7 @@ const owners = [
   [/^src\/streamer\.js$/, ['webgpu-far-city']],
   [/^(?:src\/webgpu\/ports\/facade-glsl(?:-parse)?|public\/countryside\/paddy\/plants)\.js$/, ['webgpu-varying-functions']],
   [/^(?:src\/han-geo\.js|public\/data\/han-river\.json)$/, ['han-bridges','han-rail-continuity']],
+  [/^(?:scripts\/fit-hajung\.mjs|public\/(?:structs\/(?:road-structs|seogang-walk)\.js|chunks\/(?:c_(?:-10_[567]|-9_[45])|height_-5_[23])\.bin)|src\/(?:han-geo|chunk-worker)\.js)$/, ['seogang-deck']],
   [/^public\/people\/(?:materials|batch|ground)\.js$/, ['webgpu-parity']],
   [/^(?:src\/webgpu\/|tests\/webgpu\/|scripts\/(?:vite-webgpu|webgpu-page)\.mjs$|vite\.webgpu\.config\.js$)/, ['webgpu-parity', 'webgpu-cull', 'webgpu-pipeline', 'webgpu-guard', 'webgpu-street-glass', 'webgpu-hooks', 'webgpu-pictures', 'webgpu-shader-room', 'webgpu-shelf', 'webgpu-webkit', 'webgpu-memory', 'webgpu-pace', 'webgpu-air', 'webgpu-far-city']],
   [/^(?:src\/(?:sign-glyphs|window-interior)|public\/(?:people\/dogs|props-ext\/(?:facade-relief|office-rooms)|lib\/(?:fresh-sheet|strip-upload)))\.js$/, ['webgpu-hooks']],
@@ -643,6 +646,7 @@ const owners = [
   // exactly but leave a steep step a few metres before that seam.
   [/^(?:scripts\/naksan\/(?:ground|paths|plan)\.mjs|public\/(?:visit\/naksan(?:-build|-line|-signs)?\.js|chunks\/(?:c_5_-[34]|height_2_-2)\.bin))$/, ['naksan', 'naksan-steps']],
   [/^(?:scripts\/naksan\/(?:ground|line)\.mjs|data\/naksan\/wall\.json|public\/chunks\/height_2_-[12]\.bin)$/, ['naksan', 'han-bank-edges', 'han-bank-survey']],
+  [/^(?:scripts\/haengdang-estate\/(?:level|cover)\.mjs|public\/chunks\/height_5_[01]\.bin)$/, ['han-bank-edges', 'han-bank-survey']],
   // Campus paving is a model cut to this ground.
   [/^public\/(?:chunks\/height_-[23]_1[0-3]\.bin|zones\/snu(?:-roads\.glb|\.json))$/, ['snu-roads']],
   [/^(?:scripts\/paint-yards-seoul\.mjs|data\/overture-yards\.json|public\/chunks\/height_7_[56]\.bin)$/, ['station-gbc']],

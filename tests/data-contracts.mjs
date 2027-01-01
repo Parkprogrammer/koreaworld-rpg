@@ -222,7 +222,7 @@ const staticConsumers = {
   'stars-bsc5.json': ['src/environment.js'],
   'guide-sign-dests.json': ['src/props/guide-signs.js'],
   'guide-masts.json': ['src/props/guide-signs.js'],
-  'han-river.json': ['public/props-ext/sign-extras.js', 'src/seoul-boot.js'],
+  'han-river.json': ['src/seoul-boot.js'],
   'hangang-lanes.json': ['public/hanriver/han-water.js'],
   'hangang-water.json': ['public/hanriver/han-water.js'],
   'hangang-pools.json': ['public/hanriver/han-water.js'],
