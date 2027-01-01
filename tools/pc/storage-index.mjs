@@ -32,7 +32,10 @@ const settings={
 const unported={
   // Shared by this player's characters. Includes one-time rewards, scores,
   // bills, entitlements, route plans and the timed stop visit journal.
-  localplay:['seoulworld-rpg.district-fair.v1',
+  localplay:['seoulworld-rpg.kiln.v1.','seoulworld-rpg.kiln.v1.album',
+    'moonware.auction.v1','moonware.auction.shared.v1','moonware.comebacks.v1','moonware.sponsors.v1',
+    'moonware.depot.v1','moonware.rally.v1','moonware.excavation.v1','moonware.rim.v1',
+    'seoulworld-rpg.district-fair.v1',
     // Shared books and the last selected expedition, independent of the avatar.
     'koop.thirty-seconds.v1','kw.railExpedition.v1.current','seoulworld-rpg.rural-tickets.v1',
     'koop.sites','seoulworld-rpg.places.v1','seoulworld-rpg.haebangchon.v1','seoulworld-rpg.ci.bowl',
@@ -42,7 +45,7 @@ const unported={
     // One shared expedition book, one exhibition ledger per region.
     // Record only the static prefix of the latter. Neither travels with a save.
     'seoulworld.journey.expeditions.v1','seoulworld-rpg.exhibitions.v1.',
-    'seoulworld-rpg.er-debt.v1','seoulworld-rpg.seongsu-shoes.v1','seoulworld-rpg.yeouido.ticket.v1',
+    'seoulworld-rpg.seongsu-shoes.v1','seoulworld-rpg.yeouido.ticket.v1',
     'seoulworld.trail-plans.v1','koreaworld.intermodal.visits.v1'],
   // Island and rural books nest entries by actor. The other four append an
   // encoded actor ID. Only the literal prefixes belong in a source report.

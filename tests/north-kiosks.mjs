@@ -45,6 +45,8 @@ import { pasture } from '../public/app-ext/north-world.js';
 import { createScenery as sheepFarm } from '../public/app-ext/north-sepho-pasture.js';
 import { namphoLane } from '../public/app-ext/north-world.js';
 import { createScenery as namphoPupils } from '../public/app-ext/north-nampho-gate.js';
+import { unjongPitch } from '../public/app-ext/north-world.js';
+import { tasting } from '../public/app-ext/north-unjong-table.js';
 import { pukan } from '../public/app-ext/north-world.js';
 import { createScenery as tileLane } from '../public/app-ext/north-pukan-lane.js';
 import { ragwon } from '../public/app-ext/north-world.js';
@@ -151,6 +153,7 @@ import { musanCentre } from '../public/app-ext/north-world.js';
 import { createScenery as musanShops } from '../public/app-ext/north-musan-centre.js';
 import { musanMarket } from '../public/app-ext/north-world.js';
 import { createScenery as musanStalls } from '../public/app-ext/north-musan-stalls.js';
+import { createScenery as musuFuel } from '../public/app-ext/north-musu-fuel.js';
 import { createScenery as queueAtMusu } from '../public/app-ext/north-musu.js';
 import { createScenery as riverShops } from '../public/app-ext/north-hadan.js';
 import { createScenery as greenhouses } from '../public/app-ext/north-wihwa.js';
@@ -359,6 +362,8 @@ try{
   points.push([kumyaLane.x,kumyaLane.z],[kumyaLane.x-93,kumyaLane.z-73],[kumyaLane.x+47,kumyaLane.z+39]);
   points.push([squareDesk.x,squareDesk.z]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
+  const unjongHall=world.north.sites.find(p=>p.key==='unjong');
+  points.push([unjongHall.x,unjongHall.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
   points.push([stationCourt.x,stationCourt.z],[stationWalk.x,stationWalk.z]);
@@ -2897,6 +2902,74 @@ try{
     assert.equal(scene.children.length,0);
     assert.equal(collider.extra.length,base);
     console.log('[PASS] Chongsan Store and drying court',tris,'triangles',bytes,'bytes, doors, rake and cleanup');
+  }
+  // The back of the Musu block, reached by the alley at its east end.
+  {
+    const {x,y,z,angle}=musuStore,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const at=(u,v)=>({x:x+c*(15.1-u)+s*(12.88+v),z:z+s*(15.1-u)-c*(12.88+v)});
+    const old=globalThis.__game,work=globalThis.__koopWork;
+    const options={T,scene,sites:[musuStore],collider};
+    const mode={mode:'clear'},here=at(-1,3.55),jobs=[];
+    try{
+      globalThis.__game={weather:mode};
+      globalThis.__koopWork={run(job){jobs.push(job);}};
+      const pending=musuFuel(options);
+      const start=jobs.shift();
+      for(let i=0;i<15;i++)assert.equal(start.next().done,false);
+      pending.dispose();await pending.ready;
+      assert.equal(start.next().done,true);
+      assert.equal(scene.children.length,0);
+      assert.equal(collider.extra.length,base);
+      globalThis.__koopWork=undefined;
+      const yard=musuFuel(options);
+      await yard.ready;
+      const [shed]=scene.children,[row]=shed.children;
+      const read=(season,hour,pos=here)=>yard.watch(()=>({k:season}),hour,pos);
+      read('autumn',8);
+      assert.equal(shed.name,'KP Musu fuel yard');
+      assert.ok(row.isInstancedMesh&&row.count===61);
+      const {tris,bytes,getReleased}=measure(scene);
+      // measure includes the mip chain. Only level zero also lives on the CPU.
+      const full=2*bytes-Math.ceil(512*64*4/3);
+      assert.ok(tris<53000&&full<1500000);
+      const g=shed.geometry,bare=g.drawRange.count;
+      assert.ok(bare>0&&bare<g.index.count);
+      let passage=0;
+      for(const [u,v,w,d]of [[-7.5,4,9,4],[-7.4,-17,-7.4,5],[-4.58,4,-4.58,1.346]]){
+        for(let i=0;i<=512;i++){
+          const p=at(u+(w-u)*i/512,v+(d-v)*i/512);
+          const h=surfaceAt(p.x,p.z);
+          assert.ok(Math.abs(h-y)<.01);
+          assert.ok(!collider.push(p,.32,h+.14));
+          passage++;
+        }
+      }
+      const roof=at(2.77,1.22);
+      assert.ok(Math.abs(collider.roofAt(roof.x,roof.z,Infinity)-y-2.436)<.01);
+      for(const [u,v]of [[1.75,1.012],[-.102,1.303],[4.55,1.36]]){
+        assert.ok(collider.push(at(u,v),.2,y+.346));
+      }
+      for(const sky of ['clear','storm','rain','snow']){
+        mode.mode=sky;
+        read('autumn',12);
+        assert.equal(row.count,mode.mode==='clear'?61:15);
+        assert.equal(g.drawRange.count,mode.mode==='clear'?bare:g.index.count);
+        read('autumn',17);assert.equal(row.count,15);
+        read('bare',12);assert.equal(row.count,15);
+        read('spring',12);assert.equal(row.count,0);
+        assert.equal(g.drawRange.count,bare);
+      }
+      mode.mode='clear';read('autumn',11,at(50,0));assert.equal(row.count,0);
+      read('autumn',11);assert.equal(row.count,61);
+      yard.dispose();yard.dispose();
+      assert.equal(getReleased(),5);
+      assert.equal(scene.children.length,0);
+      assert.equal(collider.extra.length,base);
+      console.log('[PASS] Musu back yard',tris,'triangles',full,'bytes, roof, weather, disposal and',passage,'clearances');
+    }finally{
+      globalThis.__game=old;
+      globalThis.__koopWork=work;
+    }
   }
   // Sinuiju. The two street displays use different ground and are
   // over three kilometres apart. Test each one in a fresh scene.
@@ -5902,6 +5975,85 @@ try{
     }finally{
       lane.dispose();globalThis.__game=prior;globalThis.matchMedia=media;
     }
+  }
+
+  // Pongsan. Use the same 179 contact rings as the built gallery.
+  // The service apron and the pedestrian routes are in the site frame.
+  {
+    const site=unjongHall,{x,z,y}=site,[u,v]=unjongPitch(site);
+    const pack=inflateRawSync(read('north/unjong.bin'));
+    const [spec]=JSON.parse(pack.subarray(4,4+pack.readUInt32LE()).toString());
+    const hall=landmarkContacts(site,spec),before=collider.extra.length;
+    collider.addExtra(hall);
+    const a=site.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const at=(h,k)=>({x:x+c*h-s*k,z:z+s*h+c*k,y});
+    const market=new T.Group(),outside=at(16.2,26.36);
+    const prior=globalThis.__game,media=globalThis.matchMedia;
+    const weather={mode:'clear',feelsC:23},pref={matches:false};
+    globalThis.__game={weather};globalThis.matchMedia=()=>pref;
+    const display=tasting({T,scene:market,site,collider,x:u,z:v});
+    try{
+      await display.ready;
+      const table=market.getObjectByName('KP Unjong folding table');
+      const staff=market.getObjectByName('KP Unjong shop attendants');
+      const one=measure(table,false),two=measure(staff,false);
+      assert.equal(market.children.length,2);
+      staff.skeleton.computeBoneTexture();
+      const bytes=2*(one.bytes+two.bytes+staff.skeleton.boneTexture.image.data.byteLength);
+      assert.ok(bytes<2000000,bytes);
+      const count=before+hall.length;
+      function visible(active){
+        assert.equal(staff.visible,active);assert.equal(table.visible,active);
+        assert.equal(collider.extra.length,count+(active?3:0));
+      }
+      display.frame(1000,at(13.1,26.33),12);
+      visible(false);
+      display.frame(1100,outside,12);
+      visible(true);
+      assert.ok(Math.abs(table.position.y-y)<1e-5);
+      for(const path of site.walks){
+        for(let i=2;i<path.length;i+=2){
+          const [h,k,l,m]=path.slice(i-2,i+2),n=Math.ceil(Math.hypot(l-h,m-k)/.14);
+          for(let j=0;j<=n;j++)assert.ok(!collider.push(at(h+(l-h)*j/n,k+(m-k)*j/n),.35,y+.5));
+        }
+      }
+      for(const off of [-1.488,0,1.488]){
+        assert.ok(collider.push(at(13.973,26.32+off),.35,y+.5));
+      }
+      const slot=id=>staff.skeleton.bones.find(p=>p.name===id);
+      let high=0,low=2;
+      for(let i=0;i<=110;i++){
+        display.frame(1200+i*100,outside,13);
+        const box=slot('case').position;
+        high=Math.max(high,box.y);low=Math.min(low,box.y);
+        for(const n of [-1,1])for(const j of [0,1]){
+          const tag=j+'_'+n,w=slot('wrist'+tag).position,h=slot('palm'+tag).position;
+          assert.ok(Math.abs(w.distanceTo(slot('arm'+tag).position)-.31)<1e-5);
+          assert.ok(Math.abs(w.distanceTo(h)-.279)<1e-5);
+          if(j===0)assert.ok(Math.abs(h.distanceTo(box)-.18544)<.001);
+        }
+      }
+      assert.ok(high-low>.11);
+      pref.matches=true;
+      display.frame(13000,outside,14);
+      const pose=slot('drink').matrixWorld.clone();
+      display.frame(18112,outside,14);
+      assert.ok(pose.equals(slot('drink').matrixWorld));
+      for(const [h,mode,temp,show]of [[12,'rain',20,false],[15,'clear',5,false],
+        [7,'clear',23,false],[11,'clear',22,true],[18,'clear',22,false],[15,'clear',22,true]]){
+        weather.mode=mode;weather.feelsC=temp;
+        display.frame(20100,outside,h);
+        visible(show);
+      }
+      console.log('Pongsan sales table',one.tris+two.tris,'triangles',bytes,'bytes');
+    }finally{
+      display.dispose();
+      collider.removeExtra(hall);
+      if(prior===undefined)delete globalThis.__game;else globalThis.__game=prior;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+    assert.equal(collider.extra.length,before);
+    assert.equal(market.children.length,0);
   }
 
   // Kaesong. The open gate faces a cobbled T junction. Check both
