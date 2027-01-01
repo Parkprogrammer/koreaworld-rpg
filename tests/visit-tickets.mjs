@@ -128,15 +128,22 @@ const files = ['tickets.js', 'tickets-core.js'].map(f => 'public/visit/' + f).fi
       assert.equal(ticket?.s, palace.windows[0], id);
       assert.ok(ticket.d < .02 && ticket.label.includes(price.toLocaleString('en-US')), ticket.label);
       assert.equal(spent,before);
+      if (id === 'gyeongbokgung') {
+        player.uuid = 'other'; await press(ticket); player.uuid = 'one';
+        assert.equal(spent,before,'the window still belongs to the visitor who saw the price');
+      }
       await press(ticket);
       assert.equal(spent,before+price);
       assert.equal(K.kept.day[id],'2026-12-24');
       await ticket.run();
       assert.equal(spent,before+price,'a stale ticket cannot charge twice');
-      await tick();
+      assert.ok(site.show.card);
+      assert.equal(pick()?.icon,'📍','no dead time behind the ticket receipt');
       const show = await follow();
       assert.equal(show?.label,en?'Show your ticket':'표 보여 주기');
-      await press(show); await tick();
+      await press(show);
+      assert.equal(pick()?.icon,'📍','the torn ticket already points to the stamp');
+      await tick();
       assert.equal(K.kept.shown[id],'2026-12-24');
       const after = rewards;
       await show.run(); assert.equal(rewards,after);
@@ -169,9 +176,15 @@ const files = ['tickets.js', 'tickets-core.js'].map(f => 'public/visit/' + f).fi
     await abandoned;
     assert.equal(spent, total, 'leaving before card contact cancels payment');
     player.age = 20;
-    const free = await jump(pins[0]); assert.equal(free.label,'무료 입장권 받기');
+    const freePath = await jump(pins[0]);
+    assert.equal(freePath.icon,'📍','a qualifying visitor can bypass the window');
+    assert.match(freePath.label,/검표원/);
+    const windowOffers = [];
+    site.near(pos.x,pos.z,windowOffers);
+    const free = windowOffers.find(o => o.label === '무료 입장권 받기');
+    assert.ok(free,'a visitor can still choose a paper ticket in person');
     player.age = 32; await press(free); assert.equal(spent,total,'a stale free offer must not charge');
-    player.age = 20; await press(pick()); assert.equal(spent,total);
+    player.age = 20; await press(free); assert.equal(spent,total);
     assert.equal(K.kept.day.gyeongbokgung,'2027-02-04');
 
     // The combined ticket covers each palace once. Go through the real
