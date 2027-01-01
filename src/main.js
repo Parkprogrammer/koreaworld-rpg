@@ -189,9 +189,9 @@ try {
 const O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
 const B = bounds(), WB = KOREA_WORLD_BOUNDS, inCore = (x, z) => x >= B.x0 + 1500 && x <= B.x1 - 1500 && z >= B.z0 + 1500 && z <= B.z1 - 1500;
 const clampW = p => { p.x = Mn(WB.x1 - 50, Mx(WB.x0 + 50, p.x)); p.z = Mn(WB.z1 - 50, Mx(WB.z0 + 50, p.z)); };
-const surfaceAt = (x, z, c = Infinity, s = 2.8) => {
+const surfaceAt = (x, z, c = Infinity, s = 2.8, contact) => {
   const g = cgcUnder(x, z, c) ?? heightAt(x, z); // 청계천 다리 밑
-  return Mx(g, R.landmarks?.platformAt(x, z, c, s) ?? g, pickY(pickY(coll?.surfaceAt?.(x, z, c, s) ?? g, streamer?.deckHeightAt?.(x, z, c, s), c), hanRiver?.deckHeightAt?.(x, z, c, s), c));
+  return Mx(g, R.landmarks?.platformAt(x, z, c, s, false, contact) ?? g, pickY(pickY(coll?.surfaceAt?.(x, z, c, s) ?? g, streamer?.deckHeightAt?.(x, z, c, s), c), hanRiver?.deckHeightAt?.(x, z, c, s), c));
 };
 const tch = () => D.body.classList.contains('mb-touch'), T = UI.t, LSK = UI.lsK, HP = UI.hudP, upCam = () => camera.updateProjectionMatrix();
 
@@ -891,6 +891,7 @@ function updateCamera(dt) {
   const feel = st.mode === 'fly' && !suitCine.on && flightFx?.feel;
   if (feel) feel.view(camera, tgt, st, dt, coll);
   if (R.hw?.ride?.area) R.hw.ride.view(st,camera,tgt);
+  st.watchAnimal?.(camera, tgt, dt);
   camera.lookAt(tgt);
   if (feel) feel.lean(camera, st, dt);
   if (drv) fleet.view.apply(camera);
@@ -1230,8 +1231,10 @@ function stepWorld(dt, fdt, live, brief) {
   part('streetlights', R.streetlights, dt, P, env.tod); part('busStops', R.busStops, dt, P, env.tod); part('rooftops', R.rooftops, dt, P, env.tod);
   part('mountainDecks', R.mountainDecks, dt, P, env.tod); part('tunnels', R.tunnels, dt, P, env.tod);
   part('subway', subway, dt, P, env.tod); part('weather', weather, dt, P, env.tod); part('interact', R.interact, dt, P, env.tod); part('carjack', R.cj, dt, P, env.tod); st.window?.();
+  piece('snow crew', streamer.updateSnowCrew, dt, P, weather, R.streetlights);
   env.setOvercast(Mx(weather.wet || 0, (weather.snow || 0) * .95, weather.cloudO || 0), false, weather.dust || 0, weather.dustY, weather.air);
-  { const f = weather.flash || 0; if (hemi.intensity !== flashI) flashB = hemi.intensity; flashI = hemi.intensity = flashB * (1 + 3 * f); } // 번개: 환경이 바꾼 값(flashB)에 곱해 다시 둠 // 비,눈: 흐린 하늘,부드러운 빛. 비 없이 구름만 낀 날도 실황 전운량만큼 (app-ext/weather.js cloudO)
+  { const f = weather.flash || 0; if (hemi.intensity !== flashI) flashB = hemi.intensity; const snowBounce = Math.min(1,weather.snowCover || 0)*nightUniform.value;
+    flashI = hemi.intensity = flashB * (1 + 3 * f + .135 * snowBounce); } // 번개: 환경이 바꾼 값(flashB)에 곱해 다시 둠 // 비,눈: 흐린 하늘,부드러운 빛. 비 없이 구름만 낀 날도 실황 전운량만큼 (app-ext/weather.js cloudO)
   for (let i = 0; i < streetProps.length; i++) part(propNames[i] ||= 'props ' + i, streetProps[i], dt, P);
   if (palaceGuide) part('palace', palaceGuide, dt);
   else if (!palaceLoading && Math.abs(P.x-palaceX)<1750 && Math.abs(P.z-palaceZ)<1550 && performance.now()>palaceRetry) {
