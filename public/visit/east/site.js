@@ -42,8 +42,8 @@ export function createSite(K, site) {
     get P() { return G().st.pos; },
     get touch() { return document.body.classList.contains('mb-touch'); },
     ground: (x, z) => K.ground(x, z), free: openGround(G()),
-    /** the finished shapes become the mesh of the sight. at: world place of its frame */
-    mesh(count, x, y, z, options) { S.R = puppet(THREE, T, count, { ...options, name: 'visit-' + K.place.id, x, y, z, night }); S.triangles = T.triangles; K.show(S.R.mesh); S.R.mesh.updateMatrixWorld(); },
+    /** the finished shapes become the mesh of the sight. x, y, z: world place of its frame. options.shapes: others than those handed to build() */
+    mesh(count, x, y, z, options) { const made = options?.shapes || T; S.R = puppet(THREE, made, count, { ...options, name: 'visit-' + K.place.id, x, y, z, night }); S.triangles = made.triangles; K.show(S.R.mesh); S.R.mesh.updateMatrixWorld(); },
     show(o) { S.extra.push(o); K.show(o); o.updateMatrixWorld(); return o; },
     /** level of the water at the nearest place that the map calls water: a bank that is lower or higher in the terrain does not count */
     water(x, z, reach = 60) { for (let i = 0; i < 400; i++) { const d = reach * Math.sqrt(i / 400), a = i * 2.39996, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (G().coverAt(px, pz) === 3) return G().heightAt(px, pz); } return G().heightAt(x, z); },
