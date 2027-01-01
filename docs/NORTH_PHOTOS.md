@@ -352,6 +352,20 @@ At the left of the [station photograph](https://commons.wikimedia.org/?curid=141
 
 Both OpenStreetMap apartment outlines carry the three-storey and 9 m tags. The Copernicus Sentinel-2 views (S2C_51SXC_20250623_0_L2A and S2A_51SXC_20261028_0_L2A) help separate the fields from the salt ponds. The 10 m pixels cannot resolve a window or a path. Moravius photographed other streets in Nampho. The first view informs the pale blue top floor and shallow hip roof, the second the balcony returns and cornice. The third shows two pupils with satchels beside squat concrete posts with light caps. Openings, quilts, planters, the path and the pupils' movements are interpretations. The game distributes none of the photographs.
 
+<a id="unjong-tasting"></a>
+
+### 봉산 은정휴계소의 야외 매대
+
+[고려투어의 매점 사진](https://koryogroup.com/travel-guide/reunification-highway-unjong-resthouse-shop-north-korea-travel-guide)에 있는 야외 매대에서 연한 하늘색 긴소매와 흰 반소매, 짙은 치마, 앞줄의 작은 갈색 병과 그 옆의 납작한 선물갑을 참고했습니다. 사탕 양끝의 꼬임과 포장 무늬는 새로 그렸습니다. 사람 수를 둘로 줄였고 두 사람이 상자와 음료를 들어 보이는 동작과 진열 순서는 추정입니다.
+
+[2006년부터 2017년까지 찍은 외관](https://koryogroup.com/blog/before-after-pyongyang-kaesong-highway-highway-rest-stop) 중 분홍색 띠가 보이는 사진을 기존 건물과 대조했습니다. [회랑 건물](https://www.openstreetmap.org/way/178687939)과 [길 한쪽](https://www.openstreetmap.org/way/477403953), [맞은편 차도](https://www.openstreetmap.org/way/477403954)는 OpenStreetMap을 따릅니다. 2025년 6월 22일과 2026년 10월 8일 Sentinel-2 L2A의 52SBH 타일에서 도로와 양쪽 들판을 비교했습니다. 영상 해상도로 매대 위치를 알 수 없어 시민 동선을 비켜 남쪽 휴게 마당에 놓았습니다.
+
+### Outdoor counter at Unjong Rest House, Pongsan
+
+The [Koryo Tours shop photographs](https://koryogroup.com/travel-guide/reunification-highway-unjong-resthouse-shop-north-korea-travel-guide) show pale blue and white shirts, dark skirts, small brown bottles and shallow gift boxes. The wrappers and labels are original. The two attendants, gestures and spacing are an interpretation of a larger group.
+
+The pink trim in [the later exterior photographs](https://koryogroup.com/blog/before-after-pyongyang-kaesong-highway-highway-rest-stop) also appears on the game's existing gallery. OpenStreetMap records the building and both carriageways. Sentinel-2 L2A scenes S2A_52SBH_20250622_0_L2A and S2A_52SBH_20261008_1_L2A show the road and fields. Neither resolves a stall. Its place on the south apron leaves the existing pedestrian route open.
+
 <a id="nampho-stands"></a>
 
 ### 남포역 광장과 대로의 두 매대 / The forecourt and boulevard in Nampho
@@ -2227,6 +2241,16 @@ The Musan site, road, dike and roof extent come from OpenStreetMap, market surve
 - [손수레를 끄는 짐꾼](https://www.asiapress.org/rimjin-gang/2014/07/news/handcart-porter-business/)은 수레의 바퀴와 손잡이, 짐을 싣는 방법을 참고한 별도 자료다. 세 사람이 이곳에 모이는 시간과 복장은 게임용 설정이다.
 
 The [Musu street photograph](https://www.flickr.com/photos/kernbeisser/2412113082/) by Kernbeisser informed the blue name, four round enamel panels, tile facing and braces. The sequence around the trolleybus depot offers only a clue to the district. We selected a matching frontage from © OpenStreetMap contributors and kept its existing road, wall and collision. The address and the people waiting here are reconstructions.
+
+<a id="sinuiju-fuel"></a>
+
+### 신의주 구멍탄 마당 / A fuel yard in Sinuiju
+
+- [신의주의 가을철 구멍탄 건조에 관한 보도와 자료사진](https://www.dailynk.com/english/urban-beautification-projects-eliminate-public-drying-spaces-for-homemade-heating-fuel/)에서 벽을 따라 옆으로 세운 구멍탄과 나무판을 참고했다. 건조 공간이 줄었다는 기사 내용에 따라 큰길과 화단을 비우고 마당 하나에만 놓았다.
+- [구멍탄 틀과 삽이 보이는 사진](https://www.dailynk.com/english/wp-content/uploads/sites/2/2018/01/DNKF00014940_List.jpg), [가정의 월동 준비에 관한 MBC 설명](https://imnews.imbc.com/replay/unity/6059772_29114.html), [골목의 비닐 덮개에 관한 보도](https://www.aljazeera.com/features/2014/5/13/north-korea-sanctions-luxury-and-aid)를 함께 참고했다.
+- [신의주의 살림집](https://www.flickr.com/photos/kernbeisser/2412569280/)과 [남민상점 출입구](https://www.flickr.com/photos/kernbeisser/3310838374/)에서 나뉜 창틀과 낮은 차양, 아랫벽 얼룩과 두 단의 층계를 보았다. [무수식료상점](#sinuiju-musu)의 뒷면은 확인하지 못했다. [위성영상](https://www.arcgis.com/home/webmap/viewer.html?basemap=satellite&center=124.38804,40.09776&level=18)으로 큰길과 건물 사이 공간을 대조했다. 도구와 구멍탄의 위치는 추정했다.
+
+The Daily NK images show briquettes on edge, timber drying boards, a long-handled mould and a shovel. Reports on household heating informed the clay basin and winter covering. The window divisions, shallow hood and two steps refer to Kernbeisser's street and Nammin Store photos. The back of Musu was reconstructed. Aerial reference for the street and yard was Esri World Imagery, Esri, Vantor, Earthstar Geographics and the GIS User Community. The site, lean-to, sizes, nineteen flues, quantities and changes with the weather are estimates. The game includes none of the source imagery.
 
 <a id="sinuiju-hadan"></a>
 
