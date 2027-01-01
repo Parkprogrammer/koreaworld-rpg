@@ -7,6 +7,7 @@
 | 입력, 안내, 보상, 저장 / Input, prompts, rewards, saves | [플레이 검증 / Playtest](../.claude/skills/koop-playtest/SKILL.md) |
 | 벽 통과, 낙하, 공중에 뜨는 발 / Clipping, falls, floating feet | [보행과 충돌 / Collision](../.claude/skills/koop-collision/SKILL.md) |
 | 화면 끊김, 로딩, 메모리 / Stutter, loading, memory | [WebGL 성능 / Performance](../.claude/skills/koop-webgl-performance/SKILL.md) |
+| 북부 장면이나 검색 위치 누락 / Missing northern scene or search pin | [북부 장면과 검색 / Northern scenes and search](../.claude/skills/koop-north-scenes/SKILL.md) |
 | 실측 지형과 건물 복원 / Real streets and buildings | [실측 복원 / Reconstruction](../.claude/skills/real-world-reconstruction/SKILL.md) |
 | 도시와 장소 추가 / Adding a city or place | [도시 제작 / City workflow](../.claude/skills/add-city-rpg/SKILL.md) |
 | 모델, 소리, 영상 비교 / Model, sound and video review | [게임 미디어 / Game media](../.claude/skills/korea-game-media/SKILL.md) |
@@ -17,6 +18,7 @@ node scripts/game-skills.mjs src/walking.js
 node scripts/game-skills.mjs public/interact/loose.js
 node scripts/game-skills.mjs public/caves/walk.js
 node scripts/game-skills.mjs scripts/bench-street-decks.mjs
+node scripts/game-skills.mjs public/data/peninsula.json
 node scripts/game-skills.mjs --changed
 node scripts/game-skills.mjs --check
 ```
