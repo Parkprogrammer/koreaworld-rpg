@@ -662,6 +662,14 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-taehongdan-paint.js', './north-arm-poses.js', './north-pedestrian.js']);
   } else if (f === 'public/app-ext/north-taehongdan-machines.js') {
     assert.deepEqual(imps, ['./north-moorings.js']);
+  } else if (f === 'public/app-ext/north-unjong-table.js') {
+    assert.deepEqual(imps, ['./north-display-kit.js', './north-pedestrian.js', './north-unjong-goods.js', './north-unjong-uniforms.js', './north-unjong-shift.js']);
+  } else if (f === 'public/app-ext/north-unjong-uniforms.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-arm-poses.js', './north-pedestrian.js']);
+  } else if (f === 'public/app-ext/north-unjong-goods.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-moorings.js', './north-arm-poses.js']);
+  } else if (f === 'public/app-ext/north-unjong-shift.js') {
+    assert.deepEqual(imps, ['./north-pedestrian.js']);
   } else if (f === 'public/app-ext/north-rimhan.js') {
     assert.deepEqual(imps, ['./north-homes.js', './north-rimhan-steps.js']);
     assert.equal(typeof (await import('../' + f)).default, 'function');

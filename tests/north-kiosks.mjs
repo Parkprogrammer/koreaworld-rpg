@@ -39,6 +39,9 @@ import { foodStreet } from '../public/app-ext/north-world.js';
 import { createScenery as noodleHouse } from '../public/app-ext/north-hoeryong-row.js';
 import { pasture } from '../public/app-ext/north-world.js';
 import { createScenery as sheepFarm } from '../public/app-ext/north-sepho-pasture.js';
+import { unjongPitch } from '../public/app-ext/north-world.js';
+import { tasting } from '../public/app-ext/north-unjong-table.js';
+import { landmarkContacts } from '../public/app-ext/pyongyang.js';
 import { pukan } from '../public/app-ext/north-world.js';
 import { createScenery as tileLane } from '../public/app-ext/north-pukan-lane.js';
 import { ragwon } from '../public/app-ext/north-world.js';
@@ -333,6 +336,8 @@ try{
   points.push([changsonggak.x,changsonggak.z],[changsonggak.x-38,changsonggak.z-73],[changsonggak.x+47,changsonggak.z+39]);
   points.push([kumyaLane.x,kumyaLane.z],[kumyaLane.x-93,kumyaLane.z-73],[kumyaLane.x+47,kumyaLane.z+39]);
   points.push([washingStones.x,washingStones.z],[tiledLane.x,tiledLane.z]);
+  const unjongHall=world.north.sites.find(p=>p.key==='unjong');
+  points.push([unjongHall.x,unjongHall.z]);
   const stationCourt=world.north.sites.find(p=>p.key==='namphoStation');
   const stationWalk=world.north.sites.find(p=>p.key==='namphoStreet');
   points.push([stationCourt.x,stationCourt.z],[stationWalk.x,stationWalk.z]);
@@ -5314,6 +5319,85 @@ try{
       if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
     }
   }
+  // Pongsan. Use the same 179 contact rings as the built gallery.
+  // The service apron and the pedestrian routes are in the site frame.
+  {
+    const site=unjongHall,{x,z,y}=site,[u,v]=unjongPitch(site);
+    const pack=inflateRawSync(read('north/unjong.bin'));
+    const [spec]=JSON.parse(pack.subarray(4,4+pack.readUInt32LE()).toString());
+    const hall=landmarkContacts(site,spec),before=collider.extra.length;
+    collider.addExtra(hall);
+    const a=site.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const at=(h,k)=>({x:x+c*h-s*k,z:z+s*h+c*k,y});
+    const market=new T.Group(),outside=at(16.2,26.36);
+    const prior=globalThis.__game,media=globalThis.matchMedia;
+    const weather={mode:'clear',feelsC:23},pref={matches:false};
+    globalThis.__game={weather};globalThis.matchMedia=()=>pref;
+    const display=tasting({T,scene:market,site,collider,x:u,z:v});
+    try{
+      await display.ready;
+      const table=market.getObjectByName('KP Unjong folding table');
+      const staff=market.getObjectByName('KP Unjong shop attendants');
+      const one=measure(table,false),two=measure(staff,false);
+      assert.equal(market.children.length,2);
+      staff.skeleton.computeBoneTexture();
+      const bytes=2*(one.bytes+two.bytes+staff.skeleton.boneTexture.image.data.byteLength);
+      assert.ok(bytes<2000000,bytes);
+      const count=before+hall.length;
+      function visible(active){
+        assert.equal(staff.visible,active);assert.equal(table.visible,active);
+        assert.equal(collider.extra.length,count+(active?3:0));
+      }
+      display.frame(1000,at(13.1,26.33),12);
+      visible(false);
+      display.frame(1100,outside,12);
+      visible(true);
+      assert.ok(Math.abs(table.position.y-y)<1e-5);
+      for(const path of site.walks){
+        for(let i=2;i<path.length;i+=2){
+          const [h,k,l,m]=path.slice(i-2,i+2),n=Math.ceil(Math.hypot(l-h,m-k)/.14);
+          for(let j=0;j<=n;j++)assert.ok(!collider.push(at(h+(l-h)*j/n,k+(m-k)*j/n),.35,y+.5));
+        }
+      }
+      for(const off of [-1.488,0,1.488]){
+        assert.ok(collider.push(at(13.973,26.32+off),.35,y+.5));
+      }
+      const slot=id=>staff.skeleton.bones.find(p=>p.name===id);
+      let high=0,low=2;
+      for(let i=0;i<=110;i++){
+        display.frame(1200+i*100,outside,13);
+        const box=slot('case').position;
+        high=Math.max(high,box.y);low=Math.min(low,box.y);
+        for(const n of [-1,1])for(const j of [0,1]){
+          const tag=j+'_'+n,w=slot('wrist'+tag).position,h=slot('palm'+tag).position;
+          assert.ok(Math.abs(w.distanceTo(slot('arm'+tag).position)-.31)<1e-5);
+          assert.ok(Math.abs(w.distanceTo(h)-.279)<1e-5);
+          if(j===0)assert.ok(Math.abs(h.distanceTo(box)-.18544)<.001);
+        }
+      }
+      assert.ok(high-low>.11);
+      pref.matches=true;
+      display.frame(13000,outside,14);
+      const pose=slot('drink').matrixWorld.clone();
+      display.frame(18112,outside,14);
+      assert.ok(pose.equals(slot('drink').matrixWorld));
+      for(const [h,mode,temp,show]of [[12,'rain',20,false],[15,'clear',5,false],
+        [7,'clear',23,false],[11,'clear',22,true],[18,'clear',22,false],[15,'clear',22,true]]){
+        weather.mode=mode;weather.feelsC=temp;
+        display.frame(20100,outside,h);
+        visible(show);
+      }
+      console.log('Pongsan sales table',one.tris+two.tris,'triangles',bytes,'bytes');
+    }finally{
+      display.dispose();
+      collider.removeExtra(hall);
+      if(prior===undefined)delete globalThis.__game;else globalThis.__game=prior;
+      if(media===undefined)delete globalThis.matchMedia;else globalThis.matchMedia=media;
+    }
+    assert.equal(collider.extra.length,before);
+    assert.equal(market.children.length,0);
+  }
+
   // Kaesong. The open gate faces a cobbled T junction. Check both
   // approaches and the interior paving, changes of time and departure.
   {

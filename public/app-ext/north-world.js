@@ -1450,6 +1450,12 @@ export function lightHour(preset=globalThis.__game?.env?.pinnedTod){
   }
 }
 
+// The south wing of Unjong Rest House, across the footway from its windows.
+export function unjongPitch(site){
+  const a=site.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  return [site.x+12.478*c-26.32*s,site.z+12.478*s+26.32*c];
+}
+
 export const districtName = p => p.pack ? 'KP '+p.pack : p.city || '평양';
 
 // The browser shares live materials per provider. The offline cooker
@@ -2506,6 +2512,8 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     }
     return {watch,clear,get frame(){return actor?.frame;}};
   }
+  const southShop=districts.get('KP unjong');
+  const counter=streetFigure('unjong',unjongPitch,'north-unjong-table.js',null,'tasting',8.25,18,true,null,72,91);
   const plaza=streetFigure('pohangPlaza',p=>[p.x,p.z],
     'north-plaza.js',null,'plazaCyclists',6.5,19,true);
   // Ice under cover, open pavement in the next block. Load each set of
@@ -2701,6 +2709,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
     changsonggakYard.current?.frame(now,pos,light);
     kumyaCart.current?.frame(now,pos,light);
     plaza?.frame?.(now,pos,light);
+    counter?.frame?.(now,pos,light);
     gliders?.frame?.(now,pos);
     brook.current?.frame(now,pos,light);
     rollers?.frame?.(now,pos);
@@ -3032,6 +3041,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       panel?.then(bitmap => bitmap?.close());
       vehicles?.dispose();
       regional?.dispose();
+      counter?.clear();
       plaza?.clear();
       releaseStreetWalls();
       gliders?.clear();
@@ -3191,7 +3201,7 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
         ||onjongLane.current||jangjaLanding.current||hyoksinSquare.current||hillFarms.current
         ||portHomes.current||tileAlley.current||grazing.current||cargoTruck.current||diners.current
         ||fanDance.current||broth.current||jade.current||chongjinYard.current||oxLane.current
-        ||pegaeSlope.current||pegaeLift.current||plaza?.frame||gliders?.frame||rollers?.frame
+        ||pegaeSlope.current||pegaeLift.current||plaza?.frame||counter?.frame||gliders?.frame||rollers?.frame
         ||brook.current||pens.current||intercity.current||potatoField.current ? fleet : vehicles;
     },
     ...(!scene && {registerTread,releaseTreads}),
@@ -3397,6 +3407,9 @@ export async function loadNorth({ toXZ, scene, sampleTri, loadScenery, loadTrans
       guideBoard.current?.watch(hotel?.city&&hotel.detail.get((meta.detailPlanes||meta.detail)?.folkhotel)?.data);
       shelters?.watch(pos,light);
       if(seating && !seating.bound)seating.bind(globalThis.__game?.interact);
+      if(southShop?.city&&southShop.detail.get(meta.detailPlanes?.unjong)?.data)
+        counter?.watch(pos,light,collider);
+      else counter?.clear();
       plaza?.watch(pos,light,collider);
       square?.watch(treeSeason,seasonTint,light??globalThis.__game.clockH?.()??12);
       if(skating?.city&&skating.detail.get(meta.detailPlanes?.outdoorRink)?.data)
