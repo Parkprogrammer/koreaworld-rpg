@@ -1,16 +1,15 @@
 import { withParks, loadPark, clearPark, olympicSeating } from './ballpark-entry.js';
-import { giveUp } from '../spent.js';
+import { skylineBatch } from './skyline.js';
 import { runAll, work } from '../frame-work.js';
 import { meshoptModule, modelModule, modelTask } from '../model-module.js';
 import {addBridgePlatforms, authoredFootprints, localPolyFootprint, schedulePalaceTextures} from './palace-grounds.js';
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
-import { wetFrontage, streetIrradiance, eveningWall, prepareLandmarkMaterial, measurePanes } from '../surface-highlights.js';
+import { wetFrontage, streetIrradiance, eveningWall, prepareLandmarkMaterial, measurePanes, roofLights, skylineMaterial, installLandmarkStoneAshlar } from '../surface-highlights.js';
 import { WATER_UV, paintGlass, clearGlassCaps } from './glass-paint.js';
 import { warmObj, registerCutaway } from '../zero-hitch.js';
 import { approachHeight, hasFixedGround } from './ground-reference.js';
 import { glowName, prepareGlow, skylineGain } from './glow.js';
-import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
 import { ballparks, SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, GOCHEOK_DOME_FOOTPRINT, GOCHEOK_DOME_PLINTH_SCALE, LANDMARK_DEM_Y } from '../districts.js';
 
 const LM = await fetch('data/landmarks-meta.json').then(r => {
@@ -29,6 +28,8 @@ const heroes = new Map(SEOUL_HERO_LANDMARKS.map(l => [l.id, l]));
 // Flat boxes a few centimetres in front of an ordinary building, which by now has real windows and night lights. Never loaded.
 const COVERS = /^(ara-tower|pagoda-tower)$/;
 export const SEOUL_TOP15_META = LM.meta.map(({ inline, ...m }) => (inline ? m : { ...heroes.get(m.id), ...m }));
+// All consumers use the joined catalog. Release the parser's original row objects.
+LM.meta = null;
 
 // The landmark manager and nearby street layers need the same packed
 // footprints. Share in-flight reads and successful results, never failures.
@@ -67,28 +68,6 @@ function createGlassFacadeTextures() {
   return tiles;
 }
 
-// Push 5: World-space Korean granite ashlar masonry (장대석/화강석) + mortar normal/roughness relief + base weathering AO (0 extra textures, 0 extra DC)
-function installLandmarkStoneAshlar(mat) {
-  const S = LM.ashlar;
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', S.vCommon)
-      .replace('#include <project_vertex>', S.vProj);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', S.fCommon)
-      .replace('#include <color_fragment>', S.fColor)
-      .replace('#include <roughnessmap_fragment>', S.fRough)
-      .replace('#include <normal_fragment_maps>', S.fNorm);
-  };
-  mat.customProgramCacheKey = () => 'seoul-landmark-granite-ashlar-v1';
-  mat.clone = function () {
-    const c = Object.getPrototypeOf(this).clone.call(this);
-    c.onBeforeCompile = this.onBeforeCompile;
-    c.customProgramCacheKey = this.customProgramCacheKey;
-    return c;
-  };
-}
-
 function createSharedMaterials(glassTex) {
   const out = {};
   for (const k of BUCKETS) {
@@ -102,7 +81,7 @@ function createSharedMaterials(glassTex) {
     out[k] = new THREE.MeshStandardMaterial(o);
     if (k === 'glass' || k === 'metal') prepareLandmarkMaterial(out[k], k === 'glass');
   }
-  installLandmarkStoneAshlar(out.stone);
+  installLandmarkStoneAshlar(out.stone, LM.ashlar);
   return out;
 }
 
@@ -145,14 +124,14 @@ class BucketGeo {
       this.col.push(C[t][0], C[t][1], C[t][2]);
     }
   }
-  toGeometry() {
+  toGeometry(bounds = true) {
     if (!this.pos.length) return null;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    geo.computeBoundingSphere();
+    if (bounds) geo.computeBoundingSphere();
     return geo;
   }
 }
@@ -730,7 +709,7 @@ function yongsanSupports(A, ry) {
     (u, v) => height(u, v) + 2);
 }
 
-function buildFarSilhouette(id, mat) {
+function buildFarSilhouette(id, bounds = false) {
   const A = new LandmarkAssembler();
   const shapes = LM.farShapes[id];
   // gen_a62_jongno_tower.py uses three cores and a hollow upper floor.
@@ -808,8 +787,7 @@ function buildFarSilhouette(id, mat) {
   } else {
     return null;
   }
-  const geo = A.b.glass.toGeometry();
-  return geo && new THREE.Mesh(geo, mat);
+  return A.b.glass.toGeometry(bounds);
 }
 
 // ── 동적 충돌 폴리곤 생성 (광화문 3홍예문 보행 통과 포함) ────────────────
@@ -1076,6 +1054,8 @@ export const createLandmarkManager = opt => runAll(landmarkSteps(opt));
 // The same manager a piece at a time (src/frame-work.js).
 export function* landmarkSteps({
   scene, renderer,
+  // The game supplies a moving focus. Catalog tools without one need all the individual meshes.
+  focus = null,
   origin = SEOUL_ORIGIN,
   heightAt,
   hasTerrainAt = null,
@@ -1133,17 +1113,7 @@ export function* landmarkSteps({
       .replace('#include <common>', '#include <common>\nuniform float uNightGlowTint;')
       .replace('#include <emissivemap_fragment>', LM.ashlar.glowFrag);
   };
-  const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.25 });
-  prepareLandmarkMaterial(farMat);
-  if (LM.skyline) {
-    const shade = farMat.onBeforeCompile;
-    farMat.defines.USE_UV = '';
-    farMat.onBeforeCompile = shader => {
-      shade(shader);
-      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', LM.skyline.lights);
-      if (LM.skyline.haze) shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', LM.skyline.haze);
-    };
-  }
+  const farMat = skylineMaterial(LM.skyline);
   const allMats = [...Object.values(mats), farMat];
 
   // Poly Haven CC0 PBR 노멀/거칠기 아틀라스 공유 바인딩 (추가 VRAM 0, 추가 Draw Call 0, 무누수 분리)
@@ -1252,8 +1222,13 @@ export function* landmarkSteps({
     const yOff = meta.yOff || 0;
 
     // Near 메시는 근접 시 loadNear()가 채운다 (그룹,좌표,충돌 풋프린트는 즉시 확정)
-    if (meta.far) yield;
-    const farMesh = meta.far ? buildFarSilhouette(meta.id, farMat) : null;
+    let farMesh = null;
+    if (meta.far && focus) farMesh = { position: new THREE.Vector3() };
+    else if (meta.far) {
+      yield;
+      const g = buildFarSilhouette(meta.id, true);
+      if (g) farMesh = new THREE.Mesh(g, farMat);
+    }
     if (farMesh) {
       farMesh.name = `lm-far-${meta.id}`;
       farMesh.position.set(x, demY + yOff, z);
@@ -1330,81 +1305,15 @@ export function* landmarkSteps({
     coll.addExtra(footprints);
   }
 
-  // 원거리 실루엣(전부 farMat,비인덱스,같은 속성)을 멀티 드로우 메시 1개로: DC 17~21 → 1(보이는 실루엣 0이면 0).
-  // 렌더러 isBatchedMesh 경로, 실루엣 i의 행렬 = 이동(farMesh.position), 그리기 목록 = update()가 정한 farMesh.visible(기존 거리,절두체 규칙 그대로).
   yield;
-  const fars = entries.filter(e => e.farMesh);
-  const sources=[];
-  let farBatch = null, trimMesh;
+  const fars = entries.filter(e => e.farMesh), sources = [];
+  let farBatch, trimMesh;
   if (fars.length) {
-    const n = fars.length, G = new THREE.BufferGeometry(), S = [], C = [];
-    let nv = 0;
-    for (const e of fars) { const c = e.farMesh.geometry.attributes.position.count; S.push(nv); C.push(c); nv += c; }
-    for (const k of ['position', 'normal', 'uv', 'color']) {
-      const sz = fars[0].farMesh.geometry.attributes[k].itemSize, A = new Float32Array(nv * sz);
-      fars.forEach((e, i) => A.set(e.farMesh.geometry.attributes[k].array, S[i] * sz));
-      G.setAttribute(k, new THREE.BufferAttribute(A, sz));
-    }
-    giveUp(G);
-    // The batch holds these points now. In the page each silhouette gives its own copy back (`_a`: public/lib/geometry-rest.js empties
-    // arrays there anyway). Plain three, which the checks use, keeps them.
-    for (const { farMesh: { geometry: g } } of fars) {
-      g.dispose();
-      if ('_a' in g.attributes.position) for (const k in g.attributes) g.deleteAttribute(k);
-    }
-    const mT = tex(n, 4), idT = tex(n, 1, 1), MD = mT.image.data, ids = idT.image.data;
-    // tex()는 모든 원소를 1로 채운다. 단위 행렬과 자리를 처음 한 번 쓰고, 뒤로는 높이만 바뀐다.
-    const M = fars.map(e => e.farMesh);
-    M.forEach((f, i) => { f.updateMatrix(); f.matrix.toArray(MD, i * 16); });
-    const fb = farBatch = new THREE.Mesh(G, farMat);
-    root.add(Object.assign(fb, {
-      name: 'lm-far-batch', isBatchedMesh: true, frustumCulled: false, raycast() {},
-      _matricesTexture: mT, _indirectTexture: idT, _colorsTexture: null, _multiDrawStarts: new Int32Array(n), _multiDrawCounts: new Int32Array(n), _multiDrawCount: 0,
-      onBeforeRender() {
-        let k = 0;
-        // 높이나 보이는 목록이 바뀐 때만 표를 다시 올린다
-        for (let i = 0; i < n; i++) {
-          const f = M[i], y = Math.fround(f.position.y), o = i * 16 + 13;
-          if (MD[o] !== y) { MD[o] = y; mT.needsUpdate = true; }
-          if (f.visible) {
-            if (ids[k] !== i) { ids[k] = i; idT.needsUpdate = true; }
-            fb._multiDrawStarts[k] = S[i]; fb._multiDrawCounts[k++] = C[i];
-          }
-        }
-        if (fb._multiDrawCount !== k) { fb._multiDrawCount = k; idT.needsUpdate = true; }
-      },
-    }));
-    // Selected rooftop lamps and facade ribs share the far batch's live
-    // translations, including DEM corrections, through both levels of detail.
-    const trim = LM.skyline?.trim;
-    if (trim) {
-      const pos=[], axis=[], uv=[], rgb=[], ix=[];
-      for (const [i,e] of fars.entries()) {
-        const lines=trim.lines[e.id];
-        if (!lines) continue;
-        sources.push(e);
-        for (const [x,y,z,X,Y,Z,c,r] of lines) {
-          const k=pos.length/3;
-          ix.push(k,k+1,k+2,k,k+2,k+3);
-          for (let j=0;j<4;j++) {
-            const end=j===1||j===2;
-            pos.push(end?X:x,end?Y:y,end?Z:z);
-            axis.push(X-x,Y-y,Z-z);
-            uv.push(j<2?-r:r,i*2+Number(end));
-            rgb.push(c>>16,c>>8&255,c&255);
-          }
-        }
-      }
-      const g=new THREE.BufferGeometry();
-      for (const [key,a] of Object.entries({position:pos,normal:axis,uv,color:rgb}))
-        g.setAttribute(key,new THREE.BufferAttribute(new Float32Array(a),key==='uv'?2:3));
-      g.setIndex(ix);
-      trimMesh=new THREE.Mesh(g,new THREE.ShaderMaterial({
-        vertexShader:trim.v,fragmentShader:trim.f,vertexColors:true,
-        uniforms:{anchors:{value:mT},gain:{value:farMat.emissive}},
-        side:THREE.DoubleSide,forceSinglePass:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
-      }));
-      root.add(Object.assign(trimMesh,{name:'lm-roof-lights',visible:false,frustumCulled:false,renderOrder:2,raycast(){}}));
+    farBatch = yield* skylineBatch(fars, farMat, focus, buildFarSilhouette);
+    root.add(farBatch.mesh);
+    if (LM.skyline?.trim) {
+      trimMesh = roofLights(LM.skyline.trim, fars, sources, farBatch.mesh._matricesTexture, farMat.emissive);
+      root.add(trimMesh);
     }
   }
 
@@ -1714,6 +1623,7 @@ export function* landmarkSteps({
       area.r = 0;
       for (const sleep of sleepers) sleep.r = 0;
     }
+    farBatch?.update(px, pz);
     const local = asleep(area, px, pz);
     for (const sleep of local ? active : sleepers) {
       if (asleep(sleep, px, pz)) {
@@ -1892,7 +1802,7 @@ export function* landmarkSteps({
       if (e.farMesh) e.farMesh.geometry?.dispose?.();
     }
     if (trimMesh) { trimMesh.geometry.dispose(); trimMesh.material.dispose(); }
-    if (farBatch) for (const r of [farBatch.geometry, farBatch._matricesTexture, farBatch._indirectTexture]) r.dispose();
+    farBatch?.dispose();
     root.clear();
     // 공유 차용한 streamer PBR 텍스처는 소유권이 streamer에 있으므로 슬롯만 분리(dispose 금지)
     for (const detach of borrowedBindings) detach();
@@ -1991,6 +1901,7 @@ export function* landmarkSteps({
     stats,
     dispose,
     ensureNear,
+    prepareFar: farBatch?.prepare,
     get(id) { return entries.find(e => e.id === id) || null; },
   };
 }
