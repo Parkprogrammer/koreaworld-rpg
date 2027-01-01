@@ -40,21 +40,21 @@ Search Help for BEXCO, jump to the entrance and walk towards the glass doors. Ex
 
 The captures compare the same search in the existing Help menu with the field blurred. Both use Chrome at scale 1 and reduced motion. The game background and external fonts were excluded to isolate the menu. Percentages show changed pixels.
 
-- Before `e150688c932988fd9d9f2f93af34c17b385bc8d1`
-- After `53b68c38b4e124cb4ef88acab9646b5e97704efb`
+- Before `540ca5c8cb73d50da423a378fd708a3456a48adc`
+- After `2b45b20b6682e5afd5f736f5c8238a969e2afc97`
 
 ### 한국어
 
 | View | Before | After | Diff |
 | --- | --- | --- | --- |
-| 1280 x 720, 3.82% | ![pc before](ko/pc-before.png) | ![pc after](ko/pc-after.png) | ![pc diff](ko/pc-diff.png) |
+| 1280 x 720, 4.00% | ![pc before](ko/pc-before.png) | ![pc after](ko/pc-after.png) | ![pc diff](ko/pc-diff.png) |
 | 390 x 844, 22.22% | ![mobile before](ko/mobile-before.png) | ![mobile after](ko/mobile-after.png) | ![mobile diff](ko/mobile-diff.png) |
-| 844 x 390, 30.43% | ![landscape before](ko/landscape-before.png) | ![landscape after](ko/landscape-after.png) | ![landscape diff](ko/landscape-diff.png) |
+| 844 x 390, 30.61% | ![landscape before](ko/landscape-before.png) | ![landscape after](ko/landscape-after.png) | ![landscape diff](ko/landscape-diff.png) |
 
 ### English
 
 | View | Before | After | Diff |
 | --- | --- | --- | --- |
-| 1280 x 720, 4.62% | ![pc before](en/pc-before.png) | ![pc after](en/pc-after.png) | ![pc diff](en/pc-diff.png) |
-| 390 x 844, 26.33% | ![mobile before](en/mobile-before.png) | ![mobile after](en/mobile-after.png) | ![mobile diff](en/mobile-diff.png) |
-| 844 x 390, 31.22% | ![landscape before](en/landscape-before.png) | ![landscape after](en/landscape-after.png) | ![landscape diff](en/landscape-diff.png) |
+| 1280 x 720, 5.02% | ![pc before](en/pc-before.png) | ![pc after](en/pc-after.png) | ![pc diff](en/pc-diff.png) |
+| 390 x 844, 26.31% | ![mobile before](en/mobile-before.png) | ![mobile after](en/mobile-after.png) | ![mobile diff](en/mobile-diff.png) |
+| 844 x 390, 31.64% | ![landscape before](en/landscape-before.png) | ![landscape after](en/landscape-after.png) | ![landscape diff](en/landscape-diff.png) |
