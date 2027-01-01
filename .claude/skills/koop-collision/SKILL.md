@@ -11,6 +11,8 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 
 먼저 평지에서 같은 물체의 옆면과 윗면을 따로 확인한다. 지붕이 있으면 아랫면도 확인한다. 통과가 성공해도 이동 경로를 모형과 대조한다. 예를 들어 `scripts/lib/park-props/furniture.mjs`의 비가림막에서는 앞쪽 통로를 따라 걷고, 뒤쪽 긴 의자에 걸어가면 멈추며, 뛰면 좌판 위에 올라서야 한다.
 
+거리의 물체 위에 못 올라가면 `node tests/street-tops.mjs`로 고체 판정을 확인한다. `src/streamer.js`에서 옆면이 몸을 막는지, `public/carjack/street-tops.js`에서 착지한 발이 실제 윗면 높이에 머무는지 따로 본다. 벤치의 좌판과 등받이처럼 높이가 다른 곳도 짚는다.
+
 1. 실제 배치가 끝난 뒤 물체 이름, 인스턴스 행렬, 발 좌표, 수직 속도, 지면 접촉 상태를 기록한다. 멈춘 채로 몇 프레임 더 본다. 처음에만 밀리면 주변 물체와 몸 반경이 겹치는지, 나중에 떨어지면 소품의 위치나 표시 상태가 바뀌었는지 본다.
 2. `src/walking.js`에서 입력과 수직 이동을 따라간다. `src/streamer.js`에서 옆으로 미는 `push`, 바닥 후보, 머리 위의 `roadCeilAt`을 따로 살핀다. 기존 경기장, 실내, 도로, 터널, 경사로 진입 경로를 보존한다.
 3. 소품은 `public/app-ext/rooftops.js`의 배치와 `public/data/rooftop-props-meta.json`의 충돌 범위를 비교한다. 넓은 사각형은 주변 후보를 찾는 데 쓴다. 최종 판정은 물체의 실제 회전, 가로와 세로 배율, 높이를 반영한다. 등받이와 좌판, 기둥과 지붕, 서로 떨어진 돌을 구분한다.
@@ -34,6 +36,8 @@ description: Diagnose KO-OP walking, jumping, landing, shelter clearance, handho
 ## English
 
 Probe the side and top on level ground first. Test the underside separately on a roof. Compare a successful route with the model. In the shelter from `scripts/lib/park-props/furniture.mjs`, walk along the front aisle, turn towards the back bench and stop against it, then jump onto the seat.
+
+If you cannot jump onto street furniture, use `node tests/street-tops.mjs`. Check side blocking in `src/streamer.js` and compare resting foot height in `public/carjack/street-tops.js` with the visible top. Check the bench seat and the taller back separately.
 
 1. Let placement settle. Record the instance transform, feet, vertical speed and grounded state, then watch several idle frames. An immediate horizontal correction can be a neighbouring collider. A delayed fall can be a replacement instance or visibility change.
 2. Trace input and vertical movement in `src/walking.js`. Separate lateral pushes, support selection and `roadCeilAt` in `src/streamer.js`. Preserve the stadium, interior, road, tunnel and bank routes.

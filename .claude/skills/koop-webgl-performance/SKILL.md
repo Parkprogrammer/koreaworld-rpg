@@ -11,6 +11,8 @@ description: Measure and reduce KO-OP WebGL frame cost, streaming stalls, upload
 
 최적화 전에 화면이 버벅이는 지점을 정한다. 버전, 좌표, 카메라 방향, 이동 경로, 품질, 화면 크기, 기기와 렌더러를 고정한다. 처음 로드한 구간과 다시 지나는 구간은 따로 비교한다.
 
+휴대폰 메모리 문제는 `node tests/phone-memory.mjs`로 버퍼 크기와 텍스처 압축을 확인한다. 압축 목록에서 `wide`만 빠지면 `public/lib/tex-pack.js`의 작업이 30초 뒤에도 남았는지 `stats.waiting()`으로 확인한다. 같은 브라우저에서 이 검사만 다시 실행하고, 생략된 항목과 시간 초과를 구분해 기록한다.
+
 1. 아래 표에서 증상에 맞는 검사를 고른다. 빌드를 읽는 검사는 현재 커밋으로 빌드한 뒤 실행한다. `npm run perf:quick`은 정적 예산을 확인한다. 프레임 속도는 브라우저에서 별도로 잰다.
 2. 끊기는 프레임은 CPU 프로필과 GPU 작업을 구분해 본다. `renderer.info.render.calls`와 `triangles`로 장면을 비교한다. 여러 패스를 그리면 같은 프레임의 같은 구간에서 측정한다. 텍스처와 지오메트리 개수만으로 사용 바이트를 단정하지 않는다.
 3. 한 가지 원인만 바꾼다. 근처 물체를 반복 조회한다면 후보 수와 실제 판정 수를 먼저 센다. 후보를 좁힌 뒤 기존 방식과 같은 접촉 결과가 나오는지 비교한다. 이동, 재배치, 숨김, 지역 이탈 때 캐시가 오래된 물체를 가리키지 않게 한다.
@@ -24,6 +26,8 @@ description: Measure and reduce KO-OP WebGL frame cost, streaming stalls, upload
 ## English
 
 Find a reproducible stutter before optimizing. Pin the build, coordinates, camera, route, quality, viewport, device and renderer. Compare first visits and warm returns separately.
+
+For mobile memory issues, run `node tests/phone-memory.mjs` to check buffer sizes and texture compression. If only `wide` is missing from the list, inspect `stats.waiting()` after 30 seconds for pending work in `public/lib/tex-pack.js`. Rerun in isolation on the same browser and record skips separately from timeouts.
 
 1. Pick the relevant check below. Rebuild the current commit before a check that reads the build. `npm run perf:quick` measures static budgets. Measure actual frames in a browser.
 2. Separate CPU traces from GPU work. Compare `renderer.info.render.calls` and `triangles` at the same point in the frame across render passes. Texture and geometry counts alone cannot tell you the bytes held.

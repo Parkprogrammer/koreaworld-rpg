@@ -111,7 +111,7 @@ export function findExamples(query) {
   const term = query.normalize().trim().toLowerCase();
   if (hits.length || !/\s/.test(term) || /[^\p{L}\p{N}\s.,?!'-]/u.test(term)) return hits;
   const clues = new Set(term.split(/[\s.,?!'-]+/).map(word =>
-    word.replace(/^([가-힣]{2,}?)(?:이랑|이나|에서|으로|은|는|이|가|을|를|와|과|에|도|의|만)$/, '$1')
+    word.replace(/^([가-힣]{2,}?)(?:뿐만|들도|들이|이랑|이나|에서|으로|은|는|이|가|을|를|와|과|에|도|의|만)$/, '$1')
   ).filter(word => /^[가-힣]{2,}$|^[a-z]{4,}$/.test(word)));
   if (clues.size < 2 || clues.size > 24) return [];
   const guides = new Map();
@@ -123,14 +123,18 @@ export function findExamples(query) {
       if (!guides.has(hit.file)) guides.set(hit.file, { words: new Set(), lines: new Map() });
       const { words, lines } = guides.get(hit.file);
       words.add(clue);
-      if (!lines.has(hit.line)) lines.set(hit.line, { ...hit, matches: 0 });
-      lines.get(hit.line).matches++;
+      if (!lines.has(hit.line)) lines.set(hit.line, { ...hit, matches: 0, letters: 0 });
+      const line = lines.get(hit.line);
+      line.matches++;
+      line.letters += clue.length;
     }
   }
   const best = Math.max(2, ...Array.from(guides.values(), g => g.words.size));
   for (const { words, lines } of guides.values()) if (words.size === best) {
+    // Break ties by specificity. A named site like 환선굴 beats a generic 위에.
     const ranked = [...lines.values()].sort((a, b) => Number(b.example) - Number(a.example) ||
-      b.matches - a.matches || a.line - b.line);
+      b.matches - a.matches || b.letters - a.letters ||
+      Number(a.text.startsWith('description:')) - Number(b.text.startsWith('description:')) || a.line - b.line);
     for (const hit of ranked.slice(0, 3)) hits.push({ ...hit, matched: [...words] });
   }
   return hits;

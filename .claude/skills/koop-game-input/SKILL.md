@@ -9,6 +9,8 @@ description: Reproduce KO-OP missed taps, stuck movement and sudden camera turns
 
 모바일 비행 중 두 손가락으로 가속 버튼을 누르면 시점이 튄다. `public/mobile/mobile.js`의 이 동작은 `node tests/mobile-gestures.mjs`에서 먼저 재현한다. 버튼이 눌린 표시와 실제 이동, 회전, 액션 실행 횟수를 따로 본다.
 
+가속 버튼을 누르고 손 떼도 계속 가속하면 `node tests/mobile-gestures.mjs`로 `ShiftLeft` 상태를 확인한다. 두 손가락 중 하나만 취소하면 가속이 유지되고 마지막 손가락을 떼면 끝나야 한다. `blur`나 `pagehide` 뒤에 늦게 도착한 탭이 액션을 실행하는지도 본다.
+
 1. 비행 모드와 기본 감도로 시작한다. 같은 버튼의 두 접점을 가로 100px와 142px에 놓는다. 첫 접점만 102px로 움직이면 수평 회전량은 -0.0092rad다. +0.184rad가 나오면 다른 손가락 위치를 빼고 있다. 이동할 때마다 해당 `pointerId`의 좌표만 갱신한다.
 2. 두 번째 손가락에 `pointercancel`과 `lostpointercapture`를 차례로 보낸다. 첫 손가락이 가속을 유지해야 한다. 반대 순서로 손을 떼고, 상승과 하강도 확인한다. 걷기 달리기는 한 번 눌러 켜는 방식이다. `public/mobile/drive.js`의 페달은 손가락을 바꿀 때 현재 압력에서 이어져야 한다.
 3. 스틱을 누른 채 다른 손가락으로 액션 버튼을 누른다. 합성 클릭 직후 같은 입력에 브라우저 클릭이 와도 한 번만 실행한다. 새로 누르거나 키보드로 실행하면 즉시 반응해야 한다. 누른 뒤 탭을 바꾸거나 지도를 열고 돌아와 손을 떼면 실행 횟수는 0이다.
@@ -18,6 +20,8 @@ description: Reproduce KO-OP missed taps, stuck movement and sudden camera turns
 ## English
 
 For a camera jump while two fingers hold boost in mobile flight, check `public/mobile/mobile.js` with `node tests/mobile-gestures.mjs`. Check the pressed appearance, motion, camera rotation and action count separately.
+
+If boost stays on after release, check `ShiftLeft` in `node tests/mobile-gestures.mjs`. Cancelling one of two touches must keep boost active. Releasing the last one must stop it. A late tap after `blur` or `pagehide` must leave the action count unchanged.
 
 1. Start in flight at default sensitivity. Place contacts on the same button at horizontal positions 100px and 142px. Moving just the first to 102px should change yaw by -0.0092rad. A result of +0.184rad means the drag used the other finger's position. Update only the coordinates for the moving `pointerId`.
 2. Send `pointercancel` and then `lostpointercapture` for the second finger. The first must keep boosting. Reverse the release order and check ascent and descent. Running on foot is a toggle. In `public/mobile/drive.js`, handing a pedal to another finger should preserve its current pressure.
