@@ -384,6 +384,22 @@ for (const f of walk('public/app-ext')) {
     assert.deepEqual(imps, ['./north-sinhung-form.js', './north-sinhung-paint.js', './north-moorings.js']);
   } else if (f === 'public/app-ext/north-sinhung-garden.js') {
     assert.deepEqual(imps, ['./north-sinhung-form.js', './north-sinhung-paint.js']);
+  } else if (f === 'public/app-ext/north-kaesong-kernels.js') {
+    assert.deepEqual(imps, ['./north-kaesong-verge.js', './north-kimchaek-kit.js']);
+  } else if (f === 'public/app-ext/north-kaesong-mat.js') {
+    assert.deepEqual(imps, ['./north-kaesong-kernels.js']);
+  } else if (f === 'public/app-ext/north-kaesong-ears.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js', './north-display-kit.js', './north-kaesong-kernels.js', './north-kaesong-mat.js']);
+  } else if (f === 'public/app-ext/north-kaesong-shade.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-arm-poses.js', './north-kimchaek-kit.js']);
+  } else if (f === 'public/app-ext/north-kaesong-trailer.js') {
+    assert.deepEqual(imps, ['./north-moorings.js', './north-sindo-tractor.js']);
+  } else if (f === 'public/app-ext/north-kaesong-harvest.js') {
+    assert.deepEqual(imps, ['./north-kaesong-verge.js', './north-pedestrian.js', './north-kaesong-worker.js', './north-display-kit.js', './north-kaesong-kernels.js', './north-kaesong-mat.js', './north-kaesong-ears.js', './north-kaesong-shade.js', './north-kaesong-trailer.js']);
+  } else if (f === 'public/app-ext/north-kaesong-worker.js') {
+    assert.deepEqual(imps, ['./north-arm-poses.js', './north-kimchaek-kit.js', './north-pedestrian.js', './north-kaesong-ears.js']);
+  } else if (f === 'public/app-ext/north-kaesong-verge.js') {
+    assert.deepEqual(imps, ['./north-kimchaek-kit.js']);
   } else if (f === 'public/app-ext/north-sinhung-street.js') {
     assert.deepEqual(imps, ['./north-sinhung-form.js', './north-display-kit.js', './north-sinhung-joinery.js', './north-sinhung-paint.js', './north-sinhung-garden.js']);
   } else if (f === 'public/app-ext/north-jangsusan-yard.js') {

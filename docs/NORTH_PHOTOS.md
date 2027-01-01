@@ -1951,6 +1951,15 @@ The hotel guide describes four floors and private balconies. The front view show
 
 The wall outline fixes the kink, the return hall and the rear wing. Four satellite views help locate the open ground by the road. Individual windows, the exact rise of the steps, the slope of the side paths and the far side of the hotel cannot be measured from them. The small relief patterns stand in for indistinct lettering. The cloth folds, blooms and reflected trees are illustrative. The game includes neither source photographs nor satellite pixels.
 
+<a id="kaesong-harvest"></a>
+### 개성 서쪽 강냉이 건조마당 / Maize drying yard west of Kaesong
+
+OpenStreetMap의 [농장 부지](https://www.openstreetmap.org/way/1052336363)와 [진입로](https://www.openstreetmap.org/way/1023997485)를 따라 배치했다. 2025년 6월 22일과 2026년 10월 8일의 Sentinel-2 영상으로 주변 밭과 산자락을 확인했다. 사진에 나온 농장과 같은 곳인지는 확인할 수 없다.
+
+[개성에서 강냉이를 말리는 AP 사진](https://www.voakorea.com/a/7293875.html)의 낮은 천막, 입구를 묶은 자루, 뜨락또르와 그 뒤의 짐칸을 참고했다. [개성 농로 사진](https://www.flickr.com/photos/mytripsmypics/39892921661)에서 천 위로 흩어진 낟알을, [사리원 미곡협동농장 사진](https://www.voanews.com/a/1513970.html)에서 코스모스가 핀 길 가장자리를 참고했다. 작업자의 모습과 손동작, 천막 속 걸상, 견인 장치, 작업 시간은 게임을 위해 그려 넣었다.
+
+OpenStreetMap provides a farmyard and access road. Sentinel-2 L2A scenes S2A_52SBH_20250622_0_L2A and S2A_52SBH_20261008_1_L2A show the surrounding fields and wooded slopes. The location is approximate. AP's Kaesong harvest photo informed the wide yellow bed, tied sacks, sheet shelter and farm vehicles. The flowers come from a different place, Migok Cooperative Farm in Sariwon. The seated worker, gesture, bench, hitch and hours are interpretations. The models and texture sheet are original.
+
 <a id="chongsan-store"></a>
 
 ### 청산상점과 말리는 옥수수 / Chongsan Store and corn drying

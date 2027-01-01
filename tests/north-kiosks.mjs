@@ -22,6 +22,8 @@ import { createScenery as furrows } from '../public/app-ext/north-furrows.js';
 import { N, seaMap } from '../public/nature/sea.js';
 import { createScenery as waterfront } from '../public/app-ext/north-chongjin-lake.js';
 import { site as sinhung } from '../public/app-ext/north-sinhung-form.js';
+import { harvestYard } from '../public/app-ext/north-world.js';
+import { createScenery as dryingYard } from '../public/app-ext/north-kaesong-harvest.js';
 import { createScenery as restaurant } from '../public/app-ext/north-sinhung-street.js';
 import { jangsusan } from '../public/app-ext/north-world.js';
 import { createScenery as hotelCourt } from '../public/app-ext/north-jangsusan-yard.js';
@@ -288,6 +290,7 @@ try{
     const {x,z,angle}=chongjinBeach,a=angle*Math.PI/180;
     points.push([x+Math.cos(a)*u,z+Math.sin(a)*u]);
   }
+  points.push([harvestYard.x,harvestYard.z],[harvestYard.x-72,harvestYard.z+49],[harvestYard.x+46,harvestYard.z+75]);
   points.push([sinhung.x,sinhung.z],[sinhung.x+60,sinhung.z+55]);
   for(const d of [-80,0,80])points.push([kaesongExit.x+d,kaesongExit.z]);
   points.push([jangsusan.x,jangsusan.z]);
@@ -8012,6 +8015,82 @@ try{
     assert.equal(scene.children.length,0);assert.equal(collider.extra.length,base);
     console.log('[PASS] Kumya gates, seasons and cart',tris,'triangles',bytes,'bytes',count,'steps');
   }
+  // Check the arrival, farm access, tractor, bench, and dry-weather cut.
+  {
+    const n=world.north,pin=n.places.find(p=>p.name==='개성 서쪽 강냉이 건조마당 (위치 추정)');
+    assert.equal(pin?.en,'Maize drying yard west of Kaesong (approximate location)');
+    const [px,pz,yaw]=n.view(pin.name,pin.x,pin.z);
+    const {x,z,angle,y}=harvestYard,a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    const at=(u,v)=>({x:x+c*u-s*v,z:z+s*u+c*v});
+    const look=at(.872,-5.872);
+    assert.ok(Math.cos(Math.atan2(look.x-px,pz-look.z)+yaw)>.999);
+    const make=(terrain=n.terrain)=>dryingYard({T,scene,collider,terrain,sites:[harvestYard]});
+    const cycle=make();
+    await cycle.ready;
+    collider.warm(2768,x,z);
+    assert.equal(scene.children.length,2);
+    const [mesh,cobs]=scene.children,{tris,bytes,getReleased}=measure(scene);
+    assert.ok(mesh.isSkinnedMesh&&cobs.isInstancedMesh&&cobs.count===1066);
+    assert.equal(collider.extra.length-base,10);
+    mesh.skeleton.computeBoneTexture();
+    assert.ok(tris<=46500&&2*(bytes+mesh.skeleton.boneTexture.image.data.byteLength)<1950000);
+    const floor=({x,z})=>cycle.surface.floor(x,z)??surfaceAt(x,z);
+    const blocks=p=>!!collider.push({...p},.35,floor(p)+.5);
+    assert.ok(!blocks({x:px,z:pz}));
+    for(const [u,v] of [[.207,-7.262],[.207,-11.574],[-2.711,-5.071],[-4.141,-4.14]]){
+      assert.ok(blocks(at(u,v)),[u,v].join(','));
+    }
+    const away=at(95,5),here=at(3.957,10.14),mat=at(4.21,1.28);
+    const when=k=>()=>({k});
+    const cut=()=>mesh.geometry.drawRange.count;
+    const winter=cut(),isBare=()=>{
+      assert.equal(cycle.surface.floor(mat.x,mat.z),undefined);
+      assert.ok(!cobs.visible&&cut()===winter);
+    };
+    isBare();
+    cycle.watch(when('autumn'),11,away);
+    const maize=cut();
+    assert.ok(maize>winter&&maize<mesh.geometry.index.count&&!cobs.visible);
+    const h=cycle.surface.floor(mat.x,mat.z);
+    assert.ok(h>y-.5&&h<y+.5);
+    cycle.watch(when('autumn'),11,here);
+    assert.ok(cobs.visible&&cut()===mesh.geometry.index.count);
+    cycle.frame(0,here);
+    const hand=mesh.skeleton.bones.find(b=>b.name==='palm1');
+    const first=hand.position.clone();
+    cycle.frame(2049,here);
+    assert.ok(hand.position.distanceTo(first)>.15);
+    const walk=(l,t,r,b)=>{
+      const k=Math.ceil(Math.hypot(l-r,t-b)/.18);
+      let h=floor(at(l,t));
+      for(let i=0;i<=k;i++){
+        const p=at(l+(r-l)*i/k,t+(b-t)*i/k);
+        assert.ok(!blocks(p)&&Math.abs(floor(p)-h)<.28);
+        h=floor(p);
+      }
+    };
+    for(const d of [-1,0,1]){
+      walk(10.13+d,-11,10.13+d,14);
+      walk(.11+d,10,.11+d,-3.5);
+      walk(9,2+d,-3,2+d);
+    }
+    cycle.watch(when('autumn'),20,here);
+    assert.ok(cobs.visible&&cut()===maize);
+    cycle.watch(when('spring'),9,here);
+    isBare();
+    cycle.dispose();cycle.dispose();
+    assert.equal(getReleased(),5);
+    assert.equal(mesh.parent,null);
+    let resume;
+    const late=make(()=>new Promise(done=>{resume=done;}));
+    late.dispose();
+    resume(await n.terrain(Math.floor(x/1000),Math.floor(z/1000)));
+    await late.ready;
+    assert.equal(scene.children.length,0);
+    assert.equal(collider.extra.length,base);
+    console.log('[PASS] Kaesong maize yard, clear road, close harvest, bench and return');
+  }
+
   // Kimchaek. Local relief, the two curbs, and the bridge still come
   // from the packed world. Keep both approaches clear at walking height.
   for(const [origin,make,key,en] of [

@@ -1543,6 +1543,14 @@ Choose **Huichon Hotel** to face the pink balconies across the forecourt. Look f
 
 The [front photograph](NORTH_PHOTOS.md#huichon) and building outline guide the exterior. Storey heights, side and rear walls, ramps, planting and summer flowers are estimates. The doors stay closed.
 
+### 개성 서쪽 강냉이 건조마당 / Maize drying yard west of Kaesong
+
+북한 지도에서 **개성 서쪽 강냉이 건조마당 (위치 추정)**을 찾으면 농로 옆에 선다. 뒤쪽 천막 안에는 포대와 나무 걸상이 있고, 곁에 짐칸을 단 뜨락또르가 서 있다. 가을에 비나 눈이 그치면 코스모스 옆에 강냉이를 널어 말린다. 낮에는 천막에 앉은 사람이 두 손으로 이삭을 돌려 본다. 가까이 다가가면 이삭 끝과 알갱이가 보이고, 그 위를 밟으면 발이 낟알 높이까지 올라간다.
+
+Search the northern map for **Maize drying yard west of Kaesong (approximate location)**. A tractor and trailer stand beside a canvas shelter all year. Walk between the sacks and the parked tractor. On dry autumn days, look past the cosmos flowers for yellow ears of maize. A seated worker turns one in the light. The foot surface follows the drying bed. The exact farm in the photograph remains unknown.
+
+[사진과 위치 근거 / Photographs and placement](NORTH_PHOTOS.md#kaesong-harvest)
+
 ### 청산리 청산상점 / Chongsan Store, Chongsan-ri
 
 **청산리 청산상점**을 검색하면 길가 상점 앞에 도착한다. 간판은 붉은 글자 네 자를 따로 세웠다. 녹색 무늬 담을 따라 건물 뒤로 가면 박 넝쿨 아래 파란 문 다섯 개와 돌계단이 있다. 맞은편 살림집 벽 옆에는 고무신이 놓였다. 겨울이면 담 너머로 나뭇가지가 드러난다. 길 건너 늘어선 상록수를 따라 흰 탑이 있는 굽이까지 걸어갈 수 있다.

@@ -187,6 +187,7 @@ def main():
                  ['은파군 대청리 살림집', 'Taechong-ri Houses, Unpha County', 38.435678695, 125.793341759, 'l'],
                  ['광량만염전', 'Kwangnyang Bay Salt Pans', 38.814936233, 125.214779029, 'l'],
                  ['희천려관', 'Huichon Hotel', 40.192203596, 126.243351735, 'l'],
+                 ['개성 서쪽 강냉이 건조마당 (위치 추정)', 'Maize drying yard west of Kaesong (approximate location)', 37.964247917, 126.478055137, 'l'],
                  ['청산리 청산상점', 'Chongsan Store, Chongsan-ri', 38.928184038, 125.504230028, 'l'],
                  ['원산 연유판매소 (외관 추정)', 'Wonsan Fuel Station (estimated exterior)', 39.139393168, 127.382172495, 'l'],
                  ['사리원 문명 연유판매소', 'Sariwon Munmyong Fuel Station', 38.531009145, 125.739045751, 'l'],
