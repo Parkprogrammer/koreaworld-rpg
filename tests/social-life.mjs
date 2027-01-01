@@ -144,6 +144,18 @@ for (const [context,need] of [[A,'cheer'],[B,'joke'],[{...B,busy:true},'quiet'],
   [{...B,raining:true},'cheer'],[{...B,stressed:true},'quiet'],[{...A,outgoing:-1},'quiet']]) {
   let book = {};
   assert.equal(choose(book,context,'listen').bond.need,need);
+  // A clarification costs the first try. Closing the card cannot erase the hint
+  // but keep the penalty, even on the first meeting after a weekend.
+  const retryBook = reload(book);
+  const hint = choose(retryBook,context,need === 'joke' ? 'quiet' : 'joke').line;
+  assert.notEqual(hint,bondMenu(book,context).greeting);
+  for (const days of [0,3]) {
+    const saved = reload(retryBook);
+    const later = {...context,at:context.at + days * day,busy:false,stressed:false};
+    if (days) assert.equal(choose(saved,later,'listen').line,hint);
+    assert.equal(bondMenu(reload(saved),later).greeting,hint);
+    assert.equal(choose(saved,later,need).bond.status,'friendly');
+  }
   // The request still stands even if the weather or the actor's mood changes.
   book = reload(book);
   const response = {...context,busy:!context.busy};

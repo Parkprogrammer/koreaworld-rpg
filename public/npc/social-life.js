@@ -39,6 +39,7 @@ const clarify = {
   cheer:'이번엔 할 수 있다고 말해 주시면 좋겠어요.',
   joke:'기운은 나는데요, 오늘은 좀 웃고 싶어요.',
 };
+const requestLine = b => (b.retry ? clarify : cues)[b.need];
 const accepted = {
   quiet:'고개를 살짝 끄덕여 주시네요. 저도 조용히 인사할게요.',
   cheer:'저까지 응원해 주시다니! 두 분 다 힘내세요!',
@@ -91,7 +92,7 @@ export function bondMenu(book, c) {
   } else if (status === 'cooling') {
     greeting = '조금만 더 혼자 있을게요. 몇 분 뒤에 봐요.';
   } else if (today && Object.hasOwn(cues,b.need)) {
-    greeting = cues[b.need];
+    greeting = requestLine(b);
     actions.push('quiet','cheer','joke');
   } else if (b.ask) {
     greeting = '우리, 이제 친구라고 불러도 될까요?';
@@ -181,7 +182,7 @@ export function bondTurn(book, c, event) {
     const resume = canResume(old,c);
     b.need = resume ? old.need : wish(c);
     if (resume && old.retry) b.retry = true;
-    line = (b.retry ? clarify : cues)[b.need];
+    line = requestLine(b);
   } else if (Object.hasOwn(answers,action)) {
     if (action !== old.need && old.retry) {
       b.status = 'cooling';
@@ -192,7 +193,7 @@ export function bondTurn(book, c, event) {
     } else if (action !== old.need) {
       b.retry = true;
       b.need = old.need;
-      line = clarify[old.need];
+      line = requestLine(b);
     } else {
       b.listened = true;
       b.trust += 2;

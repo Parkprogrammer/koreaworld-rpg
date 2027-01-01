@@ -775,7 +775,7 @@ try {
 
   // The optional choices load only on first tap, even with the drawer open.
   const bondButton = action => page.locator(`#ni-st [data-bond="${action}"]`);
-  const tapBond = async (action,text) => {
+  const tapBond = async (action,text,hint) => {
     const item = text ? bondButton(action).filter({hasText:text}) : bondButton(action);
     await item.scrollIntoViewIfNeeded({timeout:9000});
     const {x,y,width,height,hit} = await item.evaluate(button => {
@@ -787,8 +787,9 @@ try {
       JSON.stringify({action,size,x,y,width,height}));
     assert.ok(hit,`covered touch target ${action} at ${size.width}x${size.height}`);
     await item.tap({timeout:9000});
-    // Every action exercised below replaces its choices or closes the drawer.
-    await item.waitFor({state:'hidden',timeout:9000});
+    // Asking for a different response keeps the same three choices.
+    if (hint) await replies.last().filter({hasText:hint}).waitFor({timeout:9000});
+    else await item.waitFor({state:'hidden',timeout:9000});
   };
   let loads = 0;
   page.on('request', req => { if (req.url().endsWith('/npc/social-life.js')) loads++; });
@@ -924,6 +925,12 @@ try {
   await tapBond('open');
   await tapBond('apology');
   await tapBond('listen');
+  await tapBond('quiet',null,/할 수 있다고/);
+  const clarification = await replies.last().innerText();
+  assert.match(clarification,/할 수 있다고/);
+  await tapBond('back');
+  await tapBond('open');
+  assert.equal(await replies.last().innerText(),clarification,'the last hint survives ordinary chat');
   await tapBond('cheer');
   await tapBond('invite');
   assert.equal(await page.evaluate(() => window.bonds.actor.wt),75);
