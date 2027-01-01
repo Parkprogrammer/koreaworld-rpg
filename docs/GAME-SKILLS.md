@@ -32,6 +32,8 @@ node scripts/game-skills.mjs --check
 
 ## 한국어
 
+저장소에서 새 Codex 세션을 열면 `.agents/skills/koop`가 가리키는 `.claude/skills/`의 절차를 찾을 수 있다. 예를 들어 발이 난간을 통과하면 `$koop-collision`을 쓴다. 심볼릭 링크가 꺼진 환경이나 스킬 목록이 없는 도구에서는 위 표와 검색 명령으로 같은 원문을 연다. 별도 설치는 필요 없다.
+
 저장소 루트에서 [공통 지침](../AGENTS.md)을 읽고 필요한 절차만 고른다. 파일을 직접 주거나 `--changed`로 현재 브랜치와 작업 중인 파일을 함께 본다. `origin/main`, 로컬 `main` 순으로 공통 이력을 찾고, 둘 다 없으면 작업 중인 파일만 표시한다. 이때 이미 커밋한 경로는 직접 지정한다. 공통 지침, 이 문서, `koop-` 스킬, 추천기나 `package.json`을 바꾸면 `--changed`가 문서 연결과 명령 경로도 점검한다. 파일을 옮기거나 지우면 문서에 예전 경로가 남았는지도 확인한다. 잘못된 예제가 있으면 경로를 출력하고 실패로 종료한다. 추천기는 로컬 파일만 읽고 문서 속 명령은 실행하지 않는다.
 
 코드를 열기 전에는 `node scripts/game-skills.mjs --find 난간`처럼 짧은 증상이나 장소명으로 시작해도 된다. 스킬마다 그 문구가 있는 줄을 최대 세 개 보여 준다. 명령이 있는 줄이 먼저 나온다. 한글 네 글자 이상으로 된 문구는 정확히 일치하는 줄이 없을 때 띄어쓰기를 무시하고 다시 찾는다. 그래도 문장 전체가 없으면 서로 다른 단어 두 개 이상이 겹치는 스킬 중 가장 많이 겹치는 곳을 표시한다. 절반 넘는 스킬에 나오는 흔한 단어는 이때 제외한다. 파일과 줄 번호를 열어 실행 조건을 확인한다. 본문에 재현 예를 고치면 다음 검색에 바로 반영된다.
@@ -51,6 +53,8 @@ node scripts/game-skills.mjs --check
 5. `node scripts/game-skills.mjs --check`로 연결과 명령을 점검하고 바뀐 예제도 실행한다. `koop-` 스킬에서 한국어와 영어 설명에 나온 실행 명령이 다르면 빠진 쪽을 알려 준다. 두 언어가 공유하는 명령표는 별도 소제목 `## 검사 선택 / Choose checks` 아래에 한 번만 둔다. PR 검사와 병합은 공통 지침을 따른다.
 
 ## English
+
+A new Codex session in the repository can discover the original guides in `.claude/skills/` through the `.agents/skills/koop` directory link. For example, use `$koop-collision` for feet passing through a railing. With symlinks disabled or no skill picker, use the table and search commands above to open the same guides. No installation is needed.
 
 Read [the shared instructions](../AGENTS.md) at the repository root, then pick the relevant procedure. Pass paths directly or use `--changed` for the branch and working files. It looks for shared history with `origin/main`, then local `main`. If neither is available it reports only working changes. Pass committed paths explicitly in that case. When the shared instructions, this guide, a `koop-` skill, the helper or `package.json` changes, `--changed` also checks links and command paths. Moving or deleting a file triggers the same check for stale references. It reports broken examples and exits with a failure status. It reads local files and never executes a command from a skill.
 
@@ -76,6 +80,7 @@ Write a literal path such as `public/caves/walk.js` or a command such as `node t
 
 | 원본 / Reference | 적용한 방법 / Local use | License |
 | --- | --- | --- |
+| [Codex project roots](https://github.com/openai/codex/blob/cfbdbdcc4a6308425c91e70d30fca332f1bdd530/codex-rs/ext/skills/src/host_roots.rs#L193-L257), [skill discovery](https://github.com/openai/codex/blob/cfbdbdcc4a6308425c91e70d30fca332f1bdd530/codex-rs/ext/skills/src/loader/discovery_tests.rs#L70-L124) | 한 폴더를 공유하고 원본만 수정 / Share one skill directory across tools | Apache-2.0 |
 | [OpenAI Game Studio, Playtest](https://github.com/openai/plugins/blob/e9ae26d8afef9899c8e7cf6b3d50b1755d337cf3/plugins/game-studio/skills/game-playtest/SKILL.md), [Three WebGL](https://github.com/openai/plugins/blob/e9ae26d8afef9899c8e7cf6b3d50b1755d337cf3/plugins/game-studio/skills/three-webgl-game/SKILL.md) | 입력부터 화면과 상태까지 확인 / Follow an action through rendering and simulation | [MIT](https://github.com/openai/plugins/blob/e9ae26d8afef9899c8e7cf6b3d50b1755d337cf3/plugins/game-studio/.codex-plugin/plugin.json) |
 | [Three.js performance](https://github.com/CloudAI-X/threejs-skills/blob/9dd1234d3a3bbc23be6d0d46bce63c2962b940c6/skills/threejs-performance/SKILL.md) | 렌더 패스와 비용 분리 / Compare equivalent render passes | MIT |
 | [Three.js Octree](https://github.com/mrdoob/three.js/blob/a4b7d83da139eb98d1db64a93deef319751abfc4/examples/jsm/math/Octree.js), [Box2D collision](https://github.com/erincatto/box2d/blob/3fb7f9d72d4c0ac653cce9f184add2610074ebe3/docs/collision.md) | 주변 후보를 좁히고 실제 접촉 판정 / Filter candidates before exact contact tests | MIT |
