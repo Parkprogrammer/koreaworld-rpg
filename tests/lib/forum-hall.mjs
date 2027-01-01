@@ -54,7 +54,7 @@ export async function inspect(id, create, venue, build, counts, seats, dimension
   assert.ok(Math.hypot(px - (lon - 126.978) * 88237.38, pz - (37.5665 - lat) * 110950) < 1);
   // Keep the published front gate and its viewing direction. A second
   // action can take the visitor to the door, but never into a hall.
-  if (id === 'dcc' || id === 'dcc-2') {
+  if (id === 'dcc' || id === 'dcc-2' || id === 'ueco') {
     const { g } = K;
     Object.assign(g.st, { mode: 'walk', pos: p });
     g.ensureSearch = async () => ({ visit(row) { p.set(row[3], 0, row[4]); return true; } });
@@ -80,7 +80,11 @@ export async function inspect(id, create, venue, build, counts, seats, dimension
       const trip = g.st.activityTrip;
       const step = trip.select([other]);
       assert.ok(step?.label.includes('정문') && trip.waypoint);
-      assert.ok(Math.hypot(p.x - step.x, p.z - step.z) > 3);
+      const hop = Math.hypot(p.x - step.x, p.z - step.z);
+      if (id === 'ueco') {
+        assert.equal(door.bay, 1, 'the UECO plaza faces A2');
+        assert.ok(Math.abs(hop - 2.95) < .05, 'from the plaza at 4.95 m to 2 m outside the door');
+      } else assert.ok(hop > 3);
       await Promise.all([step.run(), step.run()]);
       assert.equal(jumps, pass);
       const at = [];

@@ -44,7 +44,9 @@ export function createPass({ g, say, hour, people, signal, storage, fare }) {
     const here = () => same() && game.st.activityTrip === trip && date === day();
     const valid = () => here() && (saved.get(storage) === date || (due !== null && due === price())) &&
       (!now || !!now().shut === closed);
-    if (due !== null) label += ' (' + tr('종합이용권 {n}원', { n: due.toLocaleString() }) + ')';
+    // A ticket counter names the pass itself. Give it the very same quote as the gate.
+    if (typeof label === 'function') label = label(due);
+    else if (due !== null) label += ' (' + tr('종합이용권 {n}원', { n: due.toLocaleString() }) + ')';
     return { label, run() {
       if (waiting) {
         const s = here() && now();
