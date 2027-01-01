@@ -1,5 +1,5 @@
 // Covered market streets of Seoul that stand on a mapped street but had no arcade there: Mangwon with World Cup market, Tongin, Yeongcheon, Gyeongdong
-//   with its neighbours in Cheongnyangni, Jungang (Sindang), Majang, Jungbu and Yeongdeungpo markets. One market's rows begin with its name.
+//   with its neighbours in Cheongnyangni, Gwanak Sinsa, Jungang (Sindang), Majang, Jungbu and Yeongdeungpo markets. One market's rows begin with its name.
 //   line: the middle of the street in game metres [x, z], from the game's own road data (OSM via Overture, ODbL). Which streets are
 //   covered, and from where to where, was read off satellite pictures by eye (nothing of them is stored).
 //   Tongin, east part: the middle between the house fronts, where public/visit/seochon.js has its counters (the mapped street touches the southern houses).
@@ -29,6 +29,8 @@ export const LOOKS = {
   ribs: { arch: 1, side: [.3, .32, .33], crown: CLEAR, steel: [.2, .21, .22] },
   film: { arch: 1, side: [.74, .75, .73], crown: [.8, .82, .82], steel: [.5, .51, .5] },
   mint: { arch: 1, side: [.60, .74, .62], crown: [.80, .84, .76], steel: [.10, .42, .27], slats: [GREY, GREY, GREY] },
+  // Gwanak Sinsa: read by eye from road view at its three crossings, 2026-08: dark steel, milky sheets, grey louvres over the boards
+  louvre: { arch: 1, side: [.66, .69, .7], crown: CLEAR, steel: [.055, .07, .085], slats: [GREY, GREY, GREY, GREY] },
   // Sinchang market in Beon-dong and Changdong alley market, road view under the roof 2026-06 and 2025-06
   flag: { side: [.66, .61, .5], wing: [.66, .61, .5], crown: CLEAR, steel: [.6, .58, .52] },
   rose: { arch: 1, side: [.68, .71, .72], crown: CLEAR, steel: [.56, .36, .36] },
@@ -48,6 +50,7 @@ export const LANES = [
   { id: 'gyeongdong-wide', look: 'cream', w: 8, eave: 6, open: [92], line: [[5570.2, -1448.4], [5583.5, -1453.7], [5657.3, -1479.5]] },
   { id: 'gyeongdong-m1', w: 5.6, eave: 5, open: [], line: [[5552.7, -1467.2], [5643.8, -1503.4]] },
   { id: 'gyeongdong-m2', w: 5.6, eave: 5, open: [], line: [[5547.3, -1488.2], [5637.1, -1522.7]] },
+  { id: 'gwanaksinsa', look: 'louvre', whole: 1, w: 6, eave: 6, open: [50, 87], line: [[-5408.5, 8842.4], [-5397.2, 8891], [-5385.7, 8940.7]] },
   { id: 'jungang', look: 'rust', whole: 1, w: 10.5, eave: 7, skirt: 2.6, open: [25, 52, 79, 106, 133, 158, 184, 193, 230], was: [[3674.6, -197], [3674.4, -172.3], [3674.2, -145], [3673.9, -118.3], [3673.9, -110.2], [3674, -92.2], [3674.2, -63.7], [3674.4, -39.2], [3674.6, -13.2], [3674.6, -4], [3674.6, -1.4], [3674.8, 33], [3674.9, 37.4], [3675.1, 75], [3675.6, 79]], line: [[3675.2, -197], [3676.3, -60], [3677.5, 0], [3679.3, 79]] },
   { id: 'majang-w', look: 'red', w: 7, eave: 5.8, line: [[5278.1, -398.3], [5326.8, -387.5], [5440.1, -362.7], [5448.8, -360]] },
   { id: 'majang-e', look: 'red', w: 7, eave: 5.8, line: [[5464.6, -354.9], [5507.1, -331], [5530.3, -317.9], [5560.4, -300.8]] },
@@ -79,6 +82,7 @@ export const CROSSINGS = [
   [5326.8, -387.5, 8, 1], [5443, -361.8, 6, 1], [5604.8, -371.2, 6, 1], [5563.5, -299, 8, 1],
   [1968.3, 30.5, 7], [1971.3, 78, 7], [1973.9, 122, 7], [1976.6, 168.5, 7],
   [-6243.4, 5156.7, 7],
+  [-5408.5, 8842.4, 6], [-5397.2, 8891, 6], [-5385.7, 8940.7, 6],
   [5188.2, -8149.3, 6.5], [5229.1, -8118.1, 6.5], [5271.4, -8085.7, 6.5], [5407.3, -7985.6, 6.5],
 ];
 // The two covered alleys of Gwangjang market. Their roof and stalls belong to the street model (gwangjang-street.glb), and no road is stored
