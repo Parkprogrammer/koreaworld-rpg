@@ -475,7 +475,7 @@ const owners = [
   // Walls of real buildings: the registry, the pattern code in the worker data, the shader and the relief share one table.
   [/^(?:data\/real-walls\.json|scripts\/add-real-walls\.mjs|public\/data\/building-colors\.json|public\/props-ext\/facade-relief\.js|src\/worker-init-data\.js|data\/shaders\/streamer-shaders\/)/, ['real-walls', 'facade-relief']],
   // Redevelopment zones of Seoul under construction: their list, what was cleared there and what the bake puts there.
-  [/^(?:data\/seoul-sites\/|scripts\/(?:(?:clear-building-sites|bake-seoul-sites|paint-yards-seoul|bake-grounds-construction)|lib\/(?:seoul-sites|clear-houses))\.mjs|public\/(?:grounds\/construction\/|data\/grounds\/seoulsites_|lib\/park-range\.js|chunks\/(?:c_|height_)))/, ['seoul-sites']],
+  [/^(?:data\/seoul-sites\/|scripts\/(?:(?:clear-building-sites|bake-seoul-sites|paint-yards-seoul|bake-grounds-construction)|lib\/(?:seoul-sites|clear-houses))\.mjs|scripts\/lib\/seoul-new-estates\.json|public\/(?:grounds\/construction\/|data\/grounds\/seoulsites_|lib\/park-range\.js|chunks\/(?:c_|height_)))/, ['seoul-sites']],
   // New apartment estates: their registry, the columns in shader and relief, their roofs, and the towers they stand for.
   [/^(?:data\/new-estate-walls\.json|scripts\/add-estate-walls\.mjs|scripts\/lib\/regional-new-estates\.json|public\/chunks\/c_|public\/data\/building-colors\.json|public\/props-ext\/facade-relief\.js|public\/structs\/roof-gear\.js|src\/worker-init-data\.js|data\/shaders\/streamer-shaders\/)/, ['estate-walls']],
   [/^(?:public\/(?:structs\/house-types|props-ext\/facade-relief)\.js|src\/chunk-worker\.js|data\/shaders\/streamer-shaders\/wall\.[01]\.1\.glsl)$/, ['house-types', 'facade-relief', 'estate-walls']],
@@ -994,6 +994,8 @@ const owners = [
   [/^(?:public\/(?:nature\/(?:imun-[a-z]+|kit|surfaces|play-parks|forestpath-shapes)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/imun-ground\.bin|scripts\/imun-estates\/)/, ['imun-estates', 'park-range']],
   // The same for Daejo 1, which uses their modules and their build step.
   [/^(?:public\/(?:nature\/(?:imun-[a-z]+|daejo-[a-z]+|kit)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/daejo-ground\.bin|scripts\/(?:imun|daejo)-estates?\/|scripts\/lib\/seoul-new-estates\.json|public\/chunks\/c_-10_-1[01]\.bin)/, ['daejo-estate', 'park-range']],
+  // And for Trinione in Banpo, which also takes two pieces from Daejo 1.
+  [/^(?:public\/(?:nature\/(?:imun-[a-z]+|daejo-shapes|trinione-[a-z]+|kit)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/trinione-ground\.bin|scripts\/(?:imun-estates|banpo-estate)\/|scripts\/lib\/seoul-new-estates\.json|data\/seoul-sites\/|public\/chunks\/c_[12]_14\.bin)/, ['trinione-estate', 'park-range']],
   [/^public\/(?:nature|data\/nature)\//, ['nature-details']],
   [/^public\/app-ext\/han-river\.js$/, ['banpo-fountain-season', 'sights-banpo']],
   [/^public\/lib\/aside(?:-worker)?\.js$/, ['aside', 'nature-details', 'hero-signs']],
