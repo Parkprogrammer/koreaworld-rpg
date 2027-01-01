@@ -6,6 +6,7 @@ import { check, languageIssues, exampleFiles, pathExamples, findExamples, sugges
 
 // A pointer to a focused check must name the exact path, even in a group of tests.
 for (const [path, test] of [
+  ['public/ui/messages.js', 'ui:verify'],
   ['public\\mobile\\mobile.js', 'mobile-gestures.mjs'],
   ['./public/caves/walk.js', 'caves-build.mjs'],
   [fileURLToPath(new URL('./visit-namsangol.mjs', import.meta.url)), 'visit-namsangol.mjs'],
@@ -45,6 +46,7 @@ for (const [skill, test, ko, en] of [
   ['collision', 'caves-build', '환선굴에서 점프하면 난간 아래로 떨어져요', 'I slid off a railing inside Hwanseon Cave'],
   ['visit-state', 'arrival-cancel', '택시 취소했는데 요금이 빠져요', 'My wallet was charged for a cancelled taxi'],
   ['playtest', 'activity-phone', '낚시로 오른 재미가 저장이 안 돼요', 'The HUD showed fun after fishing but I lost it on reload'],
+  ['game-input', 'ui:verify', '가로 화면에서 버스 단추가 주먹과 겹쳐요', 'Bus buttons overlap Punch in landscape'],
   ['game-input', 'mobile-gestures', '휴대폰에서 손가락을 떼면 카메라가 돌아요', 'Phone camera flips when I lift the other finger'],
   ['north-scenes', 'check_places.py', '평양에서 검색한 위치에 건물이 안 보여요', 'Pyongyang search pin is on the wrong building'],
   ['webgl-performance', 'npm run smoke', '평양으로 돌아오면 로딩이 멈춰요', 'Pyongyang mobile loading hangs on return'],

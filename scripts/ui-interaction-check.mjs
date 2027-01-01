@@ -49,9 +49,9 @@ async function checkBusLine(page, portrait) {
       const at = bar.getBoundingClientRect();
       const parts = [text, ...row.children].map(e => {
         const r = e.getBoundingClientRect();
-        if (!port || e === text) return r;
-        // Nearby pedestrians can add Greet and Punch above View at any frame.
-        // Include the expanded tap target, even when those buttons are absent.
+        if (e === text) return r;
+        // A landscape label can clear Punch while its tap target covers it.
+        // Check the expanded targets in both orientations.
         if (!e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
           found.push('unreachable bus button ' + e.textContent);
         const tap = getComputedStyle(e, '::after');
@@ -59,6 +59,14 @@ async function checkBusLine(page, portrait) {
           r.width - parseFloat(tap.left) - parseFloat(tap.right), r.height - parseFloat(tap.top) - parseFloat(tap.bottom));
       });
       if (!at.width || at.top < 0 || at.bottom > innerHeight) found.push('bus line outside viewport');
+      const taps = parts.slice(1);
+      for (const [i, b] of taps.entries()) {
+        if (!(b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight))
+          found.push('bus tap target outside viewport');
+        for (const a of taps.slice(0, i))
+          if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+            found.push('bus tap targets overlap');
+      }
       if (port) {
         const edge = document.querySelector('#mb-ctx').getBoundingClientRect().left;
         for (const b of parts) if (!(b.left >= 0 && b.right <= edge && b.bottom <= innerHeight)) found.push('bus line crosses context column ' + [b.left, b.right, edge]);
