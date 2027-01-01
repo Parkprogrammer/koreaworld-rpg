@@ -115,7 +115,7 @@ export function passportPanel(root, ui, db, book, helpers, mode, leave, travel) 
     top(tr('여권 백업', 'Passport backup'));
     add(root, 'p', tr('관람 도장과 진행 중인 여정을 담습니다. 최고 기록과 편집 중인 표는 포함하지 않습니다.',
       'Includes stamps and active trips. Excludes personal bests and unconfirmed itineraries.'));
-    const status = add(root, 'p', tr('도장 ', 'Stamps ') + book.stamps.size + tr(' / 진행 중 ', ' / In progress ') + book.active.size);
+    const status = add(root, 'p', tr('공연 도장 ', 'Show stamps ') + book.stamps.size + tr(' / 진행 중 ', ' / In progress ') + book.active.size);
     status.setAttribute('role', 'status');
     status.dataset.key = 'passStatus';
     const box = add(root, 'article');
