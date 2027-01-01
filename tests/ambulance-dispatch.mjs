@@ -27,13 +27,17 @@ const A = road(0, 1, 2, 0, 0, 200, 0), B = road(1, 2, 3, 200, 0, 400, 0), side =
 
 // ---- 출동 한 번: 부르고, 달리고, 서고, 떠난다 ----
 const doc = globalThis.document; globalThis.__game = {};
-{
+function dispatchFixture() {
   const ag = { kind: 'ambulance', active: false, motion: new Float64Array(16), len: 5.3 }, ended = [], P = { x: 300, y: 0, z: 6 };
   const D = createDispatch({
     THREE, scene: new THREE.Scene(), st: { pos: P }, agents: [ag], sample, eachNear: (x, z, fn) => roads.forEach(fn), surf: () => 0, ground: () => 0, ready: () => true, closed: () => true,
     unseen: () => true, canRetire: () => true, rider: () => null, barNow() {},
     spawnAgent(a, px, pz, n, _, __, [e, s]) { a.active = true; a.edge = e; a.motion[0] = s; a.spawnN = (a.spawnN || 0) + 1; },
   });
+  return { ag, ended, P, D };
+}
+{
+  const { ag, ended, P, D } = dispatchFixture();
   assert.equal(D.call({ kind: 'firetruck', x: 300, z: 6 }), null); assert.equal(D.why, 'busy');
   let stopped = 0; const run = D.call({ kind: 'ambulance', x: 300, z: 6, along: -7, min: 3.2, onStop: () => stopped++, onEnd: (r, why) => ended.push(why) });
   assert.ok(run && ag.sr && ag.em === run && run.left > 150, '안 보이는 데서 출발한다');
@@ -47,6 +51,33 @@ const doc = globalThis.document; globalThis.__game = {};
   }
   assert.equal(run.state, 'there'); assert.equal(stopped, 1); assert.ok(run.quiet, '서면 사이렌을 끈다'); assert.ok(Math.abs(ag.motion[4] - 307) < 3); assert.equal(D.speed(ag, ag.edge, 0, 14), 0);
   run.release({ siren: true }); assert.deepEqual(ended, ['done']); assert.ok(ag.sr && !ag.em && ag.motion[2] < 1); run.release(); assert.equal(ended.length, 1);
+  D.dispose();
+}
+
+// 우회 재시도와 정체 처리 시점이 같은 프레임에 겹친다. 실제 탐색을
+// 시작한 첫 프레임만 보므로 CPU 속도나 벽시계에 의존하지 않는다.
+for (const near of [false, true]) {
+  const { ag, P, D } = dispatchFixture(), m = ag.motion;
+  const r = D.call({ kind: 'ambulance', x: P.x, z: P.z }), spawn = ag.spawnN;
+  assert.ok(r && r.left > 150);
+  if (near) { ag.edge = r.plan.e; m[0] = r.plan.s - 50; r.left = r.d0 = 50; }
+  const pose = []; sample(ag.edge, m, pose); [m[4], m[6], m[7], m[8]] = pose;
+  ag.ru = true; m[1] = 0; r.rest = .01; r.jam = r.still = near ? 14 : 18;
+  if (near) r.misses = 2;
+  D.frame(.05, 20, P.x, P.z);
+  assert.equal(D.by.stats.tries, 1);
+  if (near) {
+    assert.equal(r.state, 'there');
+    assert.ok(!r.search && !r.jam, '도착한 구급차의 우회 탐색이 다음 이송에 남아 있다');
+    assert.ok(r.goTo({ x: 380, z: 0 }));
+    assert.ok(!r.search && !r.jam && !r.rest && !r.misses && !r.turn);
+  } else {
+    assert.ok(r.search && r.state === 'drive');
+    assert.equal(ag.spawnN, spawn, '우회를 찾는 중에는 정체 구간 너머로 옮기지 않는다');
+    r.search = null; ag.ru = false;
+    D.frame(.05, 20.05, P.x, P.z);
+    assert.equal(D.stats.hops, 1, '탐색 중이 아니면 시야 밖 정체 복구를 유지한다');
+  }
   D.dispose();
 }
 
