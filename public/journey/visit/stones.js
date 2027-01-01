@@ -2,6 +2,7 @@
 // tower stands is a matter of its middle over the stone below (core.js gives()). All stones are one instanced mesh, there only while one builds.
 import './moves.js';
 import { byHand } from './kit.js';
+import { standFootprint } from './props.js';
 import { STACK, swayAt, gives, stackReward } from './core.js';
 const { sin, cos, PI, min, max } = Math, TONES = [0x8f8a80, 0xa39d91, 0x7f7b74, 0xb0a898], h = i => STACK.r[i] * STACK.flat;
 
@@ -9,7 +10,7 @@ export function createStones(kit, site, ll) {
   const { G, P, st } = kit, THREE = G.THREE, at = { x: 0, z: 0 }; [at.x, at.z] = kit.toXZ(...ll); let on = null, mesh = null; const TOP = .085;          // of the flat rock
   function step() {
     if (at.y != null) return; const q = kit.place(at.x, at.z, 1.5); if (!q) return; Object.assign(at, q); let best = -1; for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI; let f = 0; for (let r = 1; r < 6; r += 1) { if (G.streamer.collider.hits?.({ x: q.x + sin(a) * r, z: q.z + cos(a) * r }, .3)) break; f = r; } if (f > best) { best = f; at.yaw = a; } }
-    const a = sin(at.yaw), b = cos(at.yaw); at.prop = kit.props.add({ id: 'cairns', kind: 'cairns', redo() { if (on) return false; kit.props.remove(this); at.y = null; }, x: q.x, y: q.y, z: q.z, yaw: at.yaw, dy: (x, z) => { const y = G.surfaceAt(q.x + x * b + z * a, q.z - x * a + z * b, q.y + 1, 2); return Number.isFinite(y) ? max(-.4, min(.4, y - q.y)) : 0; } });
+    const a = sin(at.yaw), b = cos(at.yaw); at.prop = kit.props.add({ id: 'cairns', kind: 'cairns', redo() { if (on) return false; left?.(); kit.props.remove(this); at.y = null; }, x: q.x, y: q.y, z: q.z, yaw: at.yaw, dy: (x, z) => { const y = G.surfaceAt(q.x + x * b + z * a, q.z - x * a + z * b, q.y + 1, 2); return Number.isFinite(y) ? max(-.4, min(.4, y - q.y)) : 0; } });
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   // x: along the player's right hand, seen from the front. The rock is the origin
@@ -55,7 +56,13 @@ export function createStones(kit, site, ll) {
     if (n && r.xs.length) {
       m.count = r.xs.length; m.instanceMatrix.needsUpdate = true;
       let t = 0;
-      const clear = left = () => { left = null; gone(); };
+      const base = at.prop;
+      kit.props.stack(base, r.xs.map((x, i) => {
+        const radius = STACK.r[i];
+        return standFootprint({ ...world(x, 0), yaw: at.yaw + i * 2.4 },
+          0, 0, 2 * radius, 1.72 * radius, level(i) + h(i));
+      }));
+      const clear = left = () => { left = null; kit.props.stack(base, []); gone(); };
       kit.loop(dt => {
         if (left !== clear) return false;
         if (kit.away(at) <= 25 && (t += dt) <= 120) return;

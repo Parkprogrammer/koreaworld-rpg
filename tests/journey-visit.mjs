@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import * as THREE from 'three';
+import { ChunkCollider, pushWalker, walkSupport } from '../src/streamer.js';
+import { createProps } from '../public/journey/visit/props.js';
 import { personDouble } from './helpers/person-double.mjs';
 import * as C from '../public/journey/visit/core.js';
 import { SITES, TOURS, STAIRS } from '../public/journey/visit/sites.js';
@@ -41,6 +43,71 @@ assert.ok(C.tremble(1) < C.tremble(5) && C.power(.5) === .5 && C.power(3) === 1)
 for (let t = 0; t < 2e5; t += 700) assert.ok(Math.abs(C.windAt(t)[0]) < 2.9);
 assert.ok(C.archeryReward(50)[0] > C.archeryReward(18)[0]);
 
+// Check the same cap and side queries the walker uses. Painted marks remain clear.
+{
+  const doc = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {} }) }) };
+  const scene = new THREE.Scene(), first = new ChunkCollider();
+  let c = first, y = 12;
+  const props = createProps(THREE, scene, () => y, () => c);
+  try {
+    const a = Math.PI / 4, s = Math.sin(a), b = Math.cos(a);
+    const add = (kind, x, options = {}) => props.add({ id: kind, x, y, z: -15, yaw: a, kind, ...options });
+    const point = (p, x, z) => ({ x: p.x + x*b + z*s, z: p.z - x*s + z*b });
+    const top = (p, x, z, h) => {
+      const pos = { ...point(p, x, z), y: y + 3 };
+      const foot = walkSupport(c, { pos }, pos.x, pos.z, 0, y, -Infinity);
+      assert.ok(Math.abs(foot - (p.y + h)) < 1e-6, p.kind + ' at ' + [x, z, foot]);
+    };
+    const board = add('board', -20), line = add('line', -10), rack = add('hanbok', 0, { sets: [] });
+    const target = add('target', 10, { board: C.BOW.board }), photo = add('photo', 20, { mark: [0, 0, 2] });
+    const pig = add('pig', 30), stones = add('cairns', 40), post = add('stamp', 50, {
+      redo() { props.remove(this); },
+    });
+    props.step(0, 0);
+    assert.equal(scene.children.length, 1);
+    top(board, .45, 0, 2);
+    assert.ok(!c.hits(point(board, 0, .44), .01), 'outside the diagonal sign, inside its bounding box');
+    top(line, -2.7, .2, 1.06);
+    assert.ok(!c.hits(line, .35));
+    top(rack, .9, 0, 1.91);
+    top(rack, 2.05, .13, 1.56);
+    top(target, 0, -.6, C.BOW.board.low + C.BOW.board.h * Math.cos(.262));
+    top(photo, .2, .03, 1.42);
+    assert.ok(!c.hits(point(photo, 0, 2), .35));
+    top(pig, .28, .28, .36);
+    top(pig, 0, .25, .89);
+    top(stones, 0, 0, .09);
+    top(post, 0, .18, .95);
+    top(post, 0, -.15, 1.56);
+    const pos = { ...point(rack, 0, .25), y };
+    pushWalker(c, { pos, onGround: true }, pos.x + s*.3, pos.z + b*.3, .3);
+    assert.ok(Math.hypot(pos.x - rack.x, pos.z - rack.z) >= .35);
+    const mesh = props.meshes[0], count = c.extra.length;
+    props.step(0, 0);
+    assert.equal(props.meshes[0], mesh, 'a prop should never displace itself');
+    c = new ChunkCollider();
+    props.step(0, 0);
+    assert.equal(first.extra.length, 0);
+    assert.equal(c.extra.length, count);
+    assert.equal(props.meshes[0], mesh);
+    y += .25;
+    props.step(0, 0);
+    assert.ok(!c.hits(post, .12), 'the old post disappears on the same step as a ground correction');
+    props.step(500, 0);
+    assert.equal(c.extra.length, 0);
+    assert.equal(scene.children.length, 0);
+    props.step(0, 0);
+    assert.ok(c.hits(board, .12));
+  } finally {
+    props.dispose();
+    if (doc === undefined) delete globalThis.document;
+    else globalThis.document = doc;
+  }
+  assert.equal(c.extra.length, 0);
+  assert.equal(scene.children.length, 0);
+}
+
 // Releasing the string launches the arrow immediately. The right wrist
 // follows through past the cheek instead of chasing the string forward.
 {
@@ -78,7 +145,7 @@ assert.ok(C.archeryReward(50)[0] > C.archeryReward(18)[0]);
     const { interruptVisitors } = await import('../public/lib/visitor.js');
     // Use the real completion callbacks. Each case captures the owner at the
     // start, so an old frame cannot pay the next citizen or keep their seat.
-    function activity() {
+    function activity(withStands = false) {
       const pos = new THREE.Vector3(), st = { mode: 'walk', pos, yaw: 0, camYaw: 0, camPitch: 0 };
       const fun = [], awards = [], saved = {}, npc = { life: { n: { uuid: 'a' } } };
       const G = { THREE, st, npc, scene: new THREE.Scene(), streamer: { collider: {} },
@@ -88,7 +155,7 @@ assert.ok(C.archeryReward(50)[0] > C.archeryReward(18)[0]);
       const frames = new Set();
       kit.loop = f => frames.add(f);
       kit.place = (x, z) => ({ x, y: 0, z });
-      kit.props.add = () => ({});
+      if (!withStands) kit.props.add = () => ({});
       function advance(seconds) {
         for (let i = 0; i < Math.round(seconds * 20); i++)
           for (const frame of [...frames]) if (frame(.05) === false) frames.delete(frame);
@@ -118,11 +185,18 @@ assert.ok(C.archeryReward(50)[0] > C.archeryReward(18)[0]);
       }
       const { createStones } = await import('../public/journey/visit/stones.js');
       {
-        const { kit, st, G, awards, fun, advance } = activity();
+        const { kit, st, G, awards, fun, advance } = activity(true);
+        const c = G.streamer.collider = new ChunkCollider();
+        const create = document.createElement;
+        document.createElement = tag => tag === 'canvas' ? { getContext: () => ({ fillRect() {} }) } : create(tag);
         const tower = createStones(kit, {}, [0, 0]);
         tower.step();
+        kit.props.step(0, 0);
+        const base = c.extra.length;
+        assert.equal(base, 10);
         function stack(n) {
           tower.start();
+          assert.equal(c.extra.length, base);
           for (let i = 0; i < n; i++) {
             advance(Math.PI / (1.9 + .22 * i));
             tower.press();
@@ -132,7 +206,14 @@ assert.ok(C.archeryReward(50)[0] > C.archeryReward(18)[0]);
         }
         stack(0); tower.end();
         stack(1); tower.end();
+        assert.equal(c.extra.length, base + 1);
         stack(3); tower.end();
+        kit.props.step(0, 0);
+        assert.equal(c.extra.length, base + 3);
+        assert.ok(c.footingAt({ x: 0, z: 0 }, 0, 1) > .3);
+        advance(121);
+        assert.equal(c.extra.length, base);
+        assert.equal(G.scene.getObjectByName('visit-stones'), undefined);
         assert.deepEqual(awards, [C.stackReward(1), C.stackReward(3)], 'one stone must not consume the three-stone milestone');
         assert.deepEqual(fun, ['fun', 'fun']);
         // Old saves put even a single stone in the three-stone tier.
@@ -151,6 +232,9 @@ assert.ok(C.archeryReward(50)[0] > C.archeryReward(18)[0]);
         G.npc.life.n.uuid = 'b';
         tower.end();
         tower.dispose();
+        kit.props.dispose();
+        document.createElement = create;
+        assert.equal(c.extra.length, 0);
         advance(1);
         assert.deepEqual(fun, ['fun', 'fun', 'fun']);
         assert.equal(awards.length, 3);
