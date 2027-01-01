@@ -10,4 +10,7 @@ export const ZONES = {
   susaek8: [-6956, -1921, 191],
   sadang155: [-169, 8940, 194],
   sillim2: [-4237, 11473, 453],
+  yangpyeong1: [-7876, 4932, 101],
+  yangpyeong2: [-8186, 4870, 36],
+  mullae3: [-6864, 5270, 65],
 };

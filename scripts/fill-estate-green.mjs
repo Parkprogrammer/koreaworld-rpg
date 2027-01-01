@@ -4,6 +4,7 @@
 // trees of an estate finished a year or two before were still thin, so they came out at 6 to 20 % green.
 //   How much: 28 % of the lot, 추정 (estimated). Published shares of new estates: 23 % (Daemyung Xi Grand City, dt.co.kr 11604360),
 //   31 % and 37 % (two estates in Busan, hankyung.com 202512179076i). Estates that already have 28 % stay as measured.
+//   A row of the list may ask for another share (green), where pictures show how much is planted.
 //   Where: 추정. Points of the 10 m grid beside ground that is green already come first, off buildings, ways and porches.
 //   New ground is lawn (data/regional-estate-lawn.bin). About an eighth of it also gets beds and trees (seoul-estate-green.bin): each
 //   planted yard tree costs about 1,000 triangles in the picture and in the shadow map, so all of it came to 100,000 more in one view.
@@ -87,7 +88,7 @@ for (const e of estates) {
   }
   // keep the ground in front of the porches open
   for (const b of lots) for (const d of doorSpots(b, () => true)) for (const [k, p] of open) if (hypot(d.x + d.nx * 4 - p.x, d.z + d.nz * 4 - p.z) < 7) open.delete(k);
-  const want = round(points.length * TARGET) - have, green = new Set(points.filter(p => p.green).map(p => p.i + ',' + p.j)), before = have;
+  const want = round(points.length * (e.green ?? TARGET)) - have, green = new Set(points.filter(p => p.green).map(p => p.i + ',' + p.j)), before = have;
   for (let n = 0; n < want && open.size; n++) {
     let best = null, top = -1;
     for (const [k, p] of open) {
