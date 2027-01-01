@@ -646,6 +646,7 @@ const owners = [
   // exactly but leave a steep step a few metres before that seam.
   [/^(?:scripts\/naksan\/(?:ground|paths|plan)\.mjs|public\/(?:visit\/naksan(?:-build|-line|-signs)?\.js|chunks\/(?:c_5_-[34]|height_2_-2)\.bin))$/, ['naksan', 'naksan-steps']],
   [/^(?:scripts\/naksan\/(?:ground|line)\.mjs|data\/naksan\/wall\.json|public\/chunks\/height_2_-[12]\.bin)$/, ['naksan', 'han-bank-edges', 'han-bank-survey']],
+  [/^(?:scripts\/haengdang-estate\/(?:level|cover)\.mjs|public\/chunks\/height_5_[01]\.bin)$/, ['han-bank-edges', 'han-bank-survey']],
   // Campus paving is a model cut to this ground.
   [/^public\/(?:chunks\/height_-[23]_1[0-3]\.bin|zones\/snu(?:-roads\.glb|\.json))$/, ['snu-roads']],
   [/^(?:scripts\/paint-yards-seoul\.mjs|data\/overture-yards\.json|public\/chunks\/height_7_[56]\.bin)$/, ['station-gbc']],
