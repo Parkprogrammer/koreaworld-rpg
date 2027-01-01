@@ -400,6 +400,7 @@ for (const [file, expected] of [
   ['public/chunks/terrain_overview.bin', ['regress-playgrounds']],
   ['public/data/landmarks-meta.json', ['han-reflections', 'project-atlas']],
   ['public/project/img/landmarks-full.webp', ['project-atlas']],
+  ['public/project/img/landmarks-24.webp', ['project-atlas']],
   ['public/data/traffic-meta.json', ['regional-night-lights']],
   ['public/models/traffic-pack.fmb', ['regional-night-lights']],
   ['scripts/lib/fleet-bake/models.js', ['regional-night-lights']],
