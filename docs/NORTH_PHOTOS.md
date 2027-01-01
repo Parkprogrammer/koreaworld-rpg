@@ -1418,6 +1418,16 @@ The construction view and the photograph across Boldung Island show the three-st
 Contains modified Copernicus Sentinel data (2023 to 2026).
 <a id="haeju-hotel"></a>
 
+<a id="suyang-row"></a>
+
+### 해주 리발점 골목 / A barber's shop in Haeju
+
+- [해주에서 촬영한 리발점](https://www.flickr.com/photos/kernbeisser/8532575494/)의 크림색 띠와 황갈색 타일, 1층 아치창, 철제 간판틀, 자전거, 아래를 하얗게 칠한 전주를 참고했다. 위쪽의 작은 글자는 수양으로 읽었다. [같은 시내의 정류장 사진](https://www.flickr.com/photos/kernbeisser/8535203196/)에서 길가의 창틀과 포장 폭을 더 살폈다.
+- OpenStreetMap 기여자의 [건물 윤곽](https://www.openstreetmap.org/way/117164703)과 [동쪽 길](https://www.openstreetmap.org/way/104675779)을 따랐다. 사진 속 점포의 주소는 확인되지 않았다. 이 건물에 가게가 있는지, 창 수와 지붕의 굴뚝, 전선의 연결과 건물 뒤편은 추정이다.
+- Copernicus Sentinel-2 L2A 장면 S2C_51SYC_20250623_0_L2A, S2A_51SYC_20261008_1_L2A에서 큰길과 시가지 가장자리를 살폈다. 10m 해상도에서는 개별 가게를 식별할 수 없다.
+
+The [Haeju shop photo](https://www.flickr.com/photos/kernbeisser/8532575494/) shows the alternating tile courses, fanlights, steel rack, bicycle and whitewashed pole. We read the small blue name as Suyang. A second [street view](https://www.flickr.com/photos/kernbeisser/8535203196/) shows typical windows and paving in the city. The game follows the mapped footprint and road above. The address is unknown. The placement, bay count, back wall, flues and wiring are estimates. The two 10 m satellite scenes give context for the street grid.
+
 ### 해주려관과 광장 / Haeju Hotel and the square
 
 [광장에서 본 사진](https://commons.wikimedia.org/wiki/File:Haeju_Hotel_%285063726586%29.jpg)에서 화단의 검고 흰 턱, 기둥 줄과 낮은 돌기둥, 길쭉한 게시대, 그 앞의 두 사람과 자전거를 확인했다. [비 오는 날 찍은 사진](https://koryogroup.com/travel-guide/haeju-hotel-north-korea-travel-guide)도 참고해 보도블록 모양과 가로등의 비례를 잡았다. 광장 폭과 각 물건의 위치, 조명이 켜지는 시간은 추정했다. 게시물의 그림과 소식란 제목은 게임용으로 직접 만들었다. 두 독자는 배경 인물로만 보이며 인구에는 들어가지 않는다.
@@ -1493,6 +1503,18 @@ The [October 2015 photograph of Rajin](https://www.flickr.com/photos/32681890%40
 A photograph in the train journey above shows a barbershop with four seats, mirrors, flowers and a mint cape. Its location beside the shop, the customer's movements, the stock on display and the opening hours are estimates. The buildings follow OpenStreetMap ways `1159667062` and `1159667045`. The angle between them and the length of the frontage suggest a possible match. The camera location, floor count and roof heights are uncertain.
 
 Copernicus Sentinel-2 L2A, tile `52TFM`, 10 m. 2025-09-18, 2026-05-11, 2026-06-02 and 2026-09-12. These images allow a comparison of street and block orientation.
+
+<a id="hoeryong-turn"></a>
+
+### 회령 광장 앞 네거리 / The junction at Hoeryong square
+
+- [거리의 두 기둥](https://www.flickr.com/photos/zaruka/9165867332) 사진에서 넓은 기단과 몸체의 폭, 별 장식, 흰 칠을 한 가로수를 살폈다.
+- [광장 계단에서 본 거리](https://theramblingwombat.com/wp-content/uploads/2019/07/118.jpg)와 [길 안쪽](https://theramblingwombat.com/wp-content/uploads/2019/07/317.jpg) 사진에서 키가 다른 나무와 아래로 처진 가지, 기둥 윗단을 확인했다.
+- [큰길](https://www.openstreetmap.org/way/125410087)과 [남서쪽 길](https://www.openstreetmap.org/way/203371205)이 만나는 곳을 기준으로 삼았다. [Sentinel-2, 2026년 10월 28일](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_52TEN_20261028_0_L2A) 가시광 영상에서 강과 큰길 방향을 대조했다. 해상도는 10 m이다.
+
+거리의 축은 OpenStreetMap 기여자 자료(ODbL)를 따랐다. 위치와 치수, 나무의 수종과 간격, 포장 무늬는 추정했다. 사진의 세로 글씨는 온전히 읽을 수 없어 게임용 지명 '함경북도 회령시'를 새로 그렸다.
+
+The OpenStreetMap junction sets the alignment. The Copernicus Sentinel-2 image shows the river and main avenue at 10 m per pixel. Street photographs show the two stepped bases, finials, pale trunks and hanging branches. Placement, dimensions, species, spacing and paving are estimates. The red lettering gives the city and province for this game. The original wording could not be read in full.
 
 <a id="hoeryong-food"></a>
 ### 회령 음식점거리 / Hoeryong Food Street
@@ -2075,6 +2097,15 @@ The [mapped outline](https://www.openstreetmap.org/way/1283011346) measures 47.6
 Ray Cunningham's [photograph of a fishing boat off Rason](https://www.flickr.com/photos/zaruka/9247160191/) on 22 June 2013 shows a raised bow, dark hull, short mast and green cover. A [view of a different landing in Rason](https://koryogroup.com/travel-guide/daehung-trading-company-rason-north-korea-travel-guide) informed the net, boots and crates. The mooring, number and poses of people, boat dimensions, baskets, fish, lines and fenders are estimates. Only the skiff moves.
 
 Copernicus Sentinel-2 L2A, 10 m, 2026-06-02 `S2C_52TFM_20260602_0_L2A` and 2026-09-12 `S2A_52TFM_20260912_0_L2A`.
+
+<a id="onsong-traffic-park"></a>
+
+### 온성 어린이교통공원 / Onsong traffic park
+
+- [OpenStreetMap 기여자가 표시한 교통공원](https://www.openstreetmap.org/way/1183790040) 안에서 큰길과 주변 건물 사이의 빈 땅을 골랐다. Copernicus Sentinel-2 영상 S2B_52TEN_20261008_0_L2A와 S2B_52TEN_20261028_0_L2A에서 역과 시가지 방향을 대조했다. 한 화소가 10m라 작은 도로나 놀이 기구는 판독할 수 없다.
+- [KTG의 평양 어린이교통공원 사진](https://www.north-korea-travel.com/pyongyang-childrens-traffic-park.html)에서 문 양쪽의 바퀴 장식, 색 글자, 신호등 가림판, 건널목과 어린이용 차를 살폈다. [고려여행사 사진](https://koryogroup.com/travel-guide/dprk-north-korea-guide-pyongyang-childrens-traffic-park)에서 회전교차로의 꽃과 길 가장자리의 흰 선을 참고했다.
+- 온성의 문과 내부 배치를 확인할 만한 거리 사진은 찾지 못했다. 문과 신호등의 크기, 꽃밭과 순환도로의 모양, 차의 색과 움직임은 추정이다. 두 바퀴 안의 자동차와 자전거 그림은 새로 그렸다. 사진과 위성 영상은 게임에 싣지 않았다.
+- The OpenStreetMap outline fixes the site. The two Sentinel-2 scenes show the area around the station at 10 m resolution. We could not verify the entrance or the small roads from street photographs of Onsong. The two Pyongyang galleries informed the wheel arch, striped poles, signal hoods, painted lanes, children's cars and central flower bed. Their layout and dimensions here are estimates. The wheel emblems are original drawings.
 
 <a id="majon-guest-house"></a>
 
