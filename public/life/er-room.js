@@ -14,7 +14,7 @@ import { citizenAvatar } from '../npc/citizen-avatar.js';
 import { visitor } from '../lib/visitor.js';
 import { logSpend } from '../lib/spend-log.js';
 import { GRADES, erWon, gradeNo } from '../lib/er-copay.js';
-import { ER_DEBT as DEBT, cur, onLivelihood } from '../god/body.js';
+import { ER_DEBT as DEBT, billingBody, selectedBody, onLivelihood } from '../god/body.js';
 
 const { PI, hypot, min, max, atan2, round, sin, cos } = Math;
 const G = () => globalThis.__game;
@@ -57,16 +57,19 @@ const waitingBills = new Map();
 // An unreadable body index is not the default player. Never debit a
 // wallet after another tab has changed the owner of the live records.
 function owner() {
-  try { return cur(globalThis.localStorage); } catch { return null; }
+  try { return billingBody(globalThis.localStorage); } catch { return null; }
 }
-const pending = id => (waitingBills.get(id) || 0) + (id ? waitingBills.get(null) || 0 : 0);
+function visitorId() {
+  try { return selectedBody(globalThis.localStorage) ?? owner(); } catch { return null; }
+}
+const pending = id => waitingBills.get(id) || 0;
 function settleBill(patient, fee, wallet, cash) {
   try {
     const id = owner();
-    if (!id || patient && patient !== id) return;
+    if (!id || patient !== id) return;
     const result = receipt(fee + pending(id), wallet, cash);
     if (!result || !waitingBills.size) return result;
-    waitingBills.delete(id); waitingBills.delete(null);
+    waitingBills.delete(id);
     if (!waitingBills.size) {
       globalThis.removeEventListener?.('koop:body-save', retryBill);
       globalThis.removeEventListener?.('pagehide', retryBill);
@@ -76,7 +79,7 @@ function settleBill(patient, fee, wallet, cash) {
 }
 function retryBill(event) {
   const patient = owner();
-  // Resolve a fee held without an id before allowing a local body change.
+  // A fee with no proven owner must never follow a different body.
   if ((!patient || pending(patient) && !settleBill(patient, 0)) && event.type === 'koop:body-save') event.preventDefault();
 }
 function holdBill(patient, fee) {
@@ -173,16 +176,14 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     const bed = BEDS[mine], sick = by !== 'walk', lie = lying(bed);
     // A second tab can replace the live balance while the first still
     // shows this patient's receipt. Read storage on changes, not per frame.
-    const patient = owner();
-    let balance = debt() + pending(patient);
+    const patient = visitorId();
+    let balance = (patient && patient === owner() ? debt() : 0) + pending(patient);
     function refreshBill(event) {
       if (event.key === DEBT && patient && owner() === patient) balance = debt() + pending(patient);
     }
     let J = null;
     const s = await openStay({ kind: 'er', signal, name: base.name, site: base, room: R, hemi: 3.1, sun: .9, start: sick ? { x: lie.x, z: lie.z, yaw: lie.yaw } : { x: DOOR[0], z: DOOR[1] - .3, yaw: PI }, lights: [], covered, onGone: () => done(), ready: setup });
     return !!s;
-    // 나가면 병원 건물의 문 앞이다: 구급차가 내려 준 길가가 아니라
-    function exit() { const d = doorway(base, true); s.close(d && hypot(d.x - g.st.pos.x, d.z - g.st.pos.z) < 400 ? d : undefined); }
     function record(...args) {
       const result = settleBill(patient, ...args);
       if (result) { balance = result.owe; return result; }
@@ -202,6 +203,10 @@ export function createEr({ dispatch = null, toast = null } = {}) {
         toast?.('미납액을 이 탭에만 보관해요. 저장 공간을 확인해 주세요.');
       }
     }
+    async function setup(s) {
+    S = s;
+    // 나가면 병원 건물의 문 앞이다: 구급차가 내려 준 길가가 아니라
+    function exit() { const d = doorway(base, true); s.close(d && hypot(d.x - g.st.pos.x, d.z - g.st.pos.z) < 400 ? d : undefined); }
     function skipBill(later) {
       if (J.paid || s.over) return;
       if (later) postOrHold();
@@ -209,8 +214,6 @@ export function createEr({ dispatch = null, toast = null } = {}) {
       J.paid = true; exit();
       if (!later) g.traffic?.wanted?.add?.(1, globalThis.__i18n?.tr?.(UNPAID) ?? UNPAID);
     }
-    async function setup(s) {
-    S = s;
     // who comes in for the player: the guards an emergency centre has day and night, then the police (npc/room-help.js)
     s.indoor = () => s.over || J && J.phase !== 'free' ? null : { kind: 'shop', where: { type: 'hospital' }, nurse: WEAR.nurse, o: s.group.position, W: s.W, D: s.D, solid: s.solid, door: s.door, scene: s.scene, call: s.from, out: () => exit() };
 
@@ -314,7 +317,7 @@ export function createEr({ dispatch = null, toast = null } = {}) {
     const posed = s.pose; function again() { s.pose = posed; begin(); }
     if (!sick) s.pose = null;
     // 사람들이 옷을 입고 나타난 뒤에 화면을 연다
-    for (let t = performance.now(); performance.now() - t < 3000 && !s.crew.list.every(m => m.ready);) await new Promise(ok => setTimeout(ok, 50));
+    for (let t = performance.now(); !s.over && performance.now() - t < 3000 && !s.crew.list.every(m => m.ready);) await new Promise(ok => setTimeout(ok, 50));
     }
     function done() {
       if (!J || signal?.aborted) return void (S = null);

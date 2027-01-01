@@ -129,6 +129,38 @@ for (const [name, act] of Object.entries({ fly: w => { w.st.mode = 'fly'; }, tel
     return j.room;
   }
   try {
+    // A second citizen does not inherit a pending fine, a cell or its exit camera.
+    for (const phase of ['outside', 'waiting', 'cell']) {
+      const { w, g } = setup();
+      const ev = new EventTarget(), billed = [];
+      const { addEventListener, removeEventListener } = globalThis;
+      let wallet = 'first';
+      try {
+        globalThis.addEventListener = ev.addEventListener.bind(ev);
+        globalThis.removeEventListener = ev.removeEventListener.bind(ev);
+        assert.ok(w.arrest({ settle: () => billed.push(wallet) }));
+        const j = w.S.job;
+        if (phase !== 'outside') {
+          j.skip = true; w.S.frame(.05, 0, () => {});
+          if (phase === 'cell') { await j.room; assert.ok(staying()); }
+        }
+        ev.dispatchEvent(new Event('koop:body-save', { cancelable: true }));
+        // A save can be retried before the body actually changes.
+        ev.dispatchEvent(new Event('koop:body-save', { cancelable: true }));
+        wallet = 'second';
+        w.st.pos.x = 129; w.st.camDist = 18;
+        ev.dispatchEvent(new Event('koop:body'));
+        await j.room;
+        assert.deepEqual(billed, ['first'], phase);
+        assert.ok(!w.S.busy && !staying() && !w.st.seat && !w.st.stay, phase);
+        assert.equal(w.st.pos.x, 129);
+        assert.equal(w.st.camDist, 18);
+        assert.equal(g.renderer.render, render);
+      } finally {
+        w.S.dispose();
+        Object.assign(globalThis, { addEventListener, removeEventListener });
+      }
+    }
     for (const how of ['dispose', 'fly', 'travel']) {
       const { w, g } = setup();
       await skip(w);

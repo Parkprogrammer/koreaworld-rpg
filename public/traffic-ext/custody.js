@@ -376,6 +376,18 @@ export function createService(c) {
     if (active()) { S.close(j.front); over(j, 'done'); }
   }
 
+  // Settle while the old wallet is live. An aborted switch leaves the
+  // arrest in place, with that payment already recorded.
+  function beforeChange(event) {
+    if (job && !event.defaultPrevented) pay(job);
+  }
+  function changed() {
+    if (!job) return;
+    // Even a forced change without body-save cannot bill the new citizen.
+    job.paid = true;
+    over(job, 'changed');
+  }
+
   // ---- 끝 ----
   function clear(j) {
     j.run?.release?.({ siren: false }); j.run = null; if (j.van?.state !== 'end') j.van?.release({ siren: false }); j.van = null; j.call?.cancel(); j.call = null;
@@ -385,6 +397,10 @@ export function createService(c) {
   }
   function over(j, why) {
     if (j.end) return; j.end = why; if (job === j) job = null; if (j.amb) { j.amb.held = null; j.amb = null; }
+    globalThis.removeEventListener?.('koop:body-save', beforeChange);
+    globalThis.removeEventListener?.('koop:body', changed);
+    // Invalidate the seat before closing, so the new body keeps its position.
+    if (why === 'changed') j.entry?.abort();
     if (j.S?.check()) j.S.close(j.front);
     j.entry?.abort();
     if (j.ride && !j.ride.over) j.ride.end('lost');
@@ -408,6 +424,8 @@ export function createService(c) {
       if (job || st.metro || !['walk', 'drive'].includes(st.mode)) return false;
       const base = dispatch.nearest?.('police', st.pos.x, st.pos.z, FAR); if (!base) return false;
       job = { id: 'custody' + ++serial, lv, o: { ready: () => st.mode === 'walk', fine: 0, ...o }, base, title: `${base.name}로 이동 중`, crew: [], inside: [], also: [], dt: 0, end: null, car: null, skip: false, cuffs: 'cuffed', lie: 0 };
+      globalThis.addEventListener?.('koop:body-save', beforeChange);
+      globalThis.addEventListener?.('koop:body', changed);
       job.why = g()?.traffic?.wanted?.reason || ''; { const e = D.lying(); job.beaten = !!e && e.felled === 'police' && e.by == null; job.down = !!e && !job.beaten; } job.tale = job.down ? fallen(job) : story(job); return true;
     },
     frame(dt, now, addOb) {

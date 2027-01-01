@@ -44,7 +44,7 @@ R.dispose();
   document.body.classList = { add() {}, remove() {}, toggle() {} };
   document.createElement = page.createElement; document.getElementById = () => box;
   const prior = globalThis.__koopCasualties;
-  for (const action of ['skip', 'unpaid', 'walk-in', 'owe', 'retry', 'desk', 'balance', 'handoff', 'storage', 'defer', 'delayed', 'forced', 'recover', 'escort', 'blocked-id', 'other-tab']) {
+  for (const action of ['skip', 'unpaid', 'walk-in', 'owe', 'retry', 'desk', 'balance', 'handoff', 'storage', 'defer', 'delayed', 'forced', 'recover', 'escort', 'blocked-id', 'other-tab', 'both-tabs', 'early-exit']) {
     const ev = new EventTarget(), db = new Map(), charges = [], wanted = [];
     globalThis.addEventListener = ev.addEventListener.bind(ev); globalThis.dispatchEvent = ev.dispatchEvent.bind(ev);
     globalThis.removeEventListener = ev.removeEventListener.bind(ev);
@@ -58,7 +58,7 @@ R.dispose();
     switchTo('a');
     if (action === 'other-tab') db.set(ER_DEBT, '60000');
     const ls = globalThis.localStorage, read = ls.getItem;
-    if (action === 'blocked-id') ls.getItem = k => {
+    if (action === 'blocked-id' || action === 'both-tabs') ls.getItem = k => {
       if (k === STORE) throw Error('permission denied');
       return read(k);
     };
@@ -68,7 +68,22 @@ R.dispose();
     }
     C.setHp('player', 40);
     const onSave = () => getEventListeners(ev, 'koop:body-save'), count = onSave().length;
-    assert.ok(await er.arrive({ base: { name: '병원', grade: 2, x: 0, z: 0 }, by: walk ? 'walk' : 'ambulance', signal }));
+    const opening = er.arrive({ base: { name: '병원', grade: 2, x: 0, z: 0 }, by: walk ? 'walk' : 'ambulance', signal });
+    if (action === 'early-exit') {
+      // The seat already accepts E while the staff are still getting dressed.
+      for (let i = 0; i < 32 && !er.stay?.tick; i++) await Promise.resolve();
+      const first = er.stay;
+      assert.ok(first?.tick);
+      first.tick(.1);
+      assert.equal(spans[0].textContent, '밖으로 나가기');
+      hit('KeyE');
+      await opening;
+      assert.ok(first.over && !st.seat);
+      assert.equal(onSave().length, count);
+      assert.deepEqual(charges, []);
+      continue;
+    }
+    assert.ok(await opening);
     const s = er.stay;
     assert.equal(onSave().length, count + 1);
     if (walk) { s.near = x => x === pay[0]; s.tick(.1); assert.equal(spans[0].textContent, '진료받기'); hit('KeyE'); }
@@ -76,10 +91,11 @@ R.dispose();
     if (action !== 'skip') {
       hit('KeyE'); s.tick(3); s.near = x => x === DOOR[0]; s.tick(.1);
       assert.equal(spans[0].textContent, '내고 나가기'); assert.equal(buttons[1].hidden, false);
-      if (['escort','blocked-id','other-tab'].includes(action)) {
+      if (['escort','blocked-id','other-tab','both-tabs'].includes(action)) {
         db.set(ER_DEBT, '60000');
         hit('KeyE');
-        if (action === 'other-tab') {
+        if (action === 'other-tab' || action === 'both-tabs') {
+          ls.getItem = read;
           // Another tab replaced the live wallet without a local body-save event.
           swap(ls, 'b', () => ({ [ER_DEBT]: 9000 }));
           dispatchEvent(Object.assign(new Event('storage'), { key: ER_DEBT }));
@@ -91,7 +107,7 @@ R.dispose();
           assert.ok(!s.over); s.tick(.1);
           if (action === 'other-tab') assert.equal(b.textContent, '본인 부담 160,000원');
           assert.equal(spans[1].textContent, '나중에 내기'); hit('KeyQ');
-          if (action === 'other-tab') {
+          if (action === 'other-tab' || action === 'both-tabs') {
             dispatchEvent(new Event('pagehide'));
             assert.equal(db.get(ER_DEBT), '9000');
             swap(ls, 'a');
@@ -290,6 +306,30 @@ R.dispose();
     assert.equal(staying(), admitted);
     assert.equal(st.pos.x, 820);
     assert.ok(admitted && st.seat); admitted.close(); assert.equal(renderer.render, render); assert.equal(freed, 4);
+    // Preparing a room must not displace a new seat or teleport.
+    for (const field of ['seat','tpFrom']) {
+      const before = freed, lost = enter();
+      await tick();
+      const replacement = st[field] = {};
+      st.pos.x += 10; const x = st.pos.x;
+      finish();
+      assert.equal(await lost, null);
+      assert.equal(st[field], replacement);
+      assert.equal(st.pos.x, x);
+      assert.equal(renderer.render, render);
+      assert.ok(!staying()); assert.equal(freed, before + 1);
+      delete st[field];
+    }
+    const before = freed, travel = new AbortController();
+    const last = enter(null, travel.signal); await tick(); finish();
+    const current = await last;
+    let closed = 0;
+    current.onClose = () => closed++;
+    travel.abort(); st.pos.x = 900;
+    assert.equal(current.check(), false);
+    current.close();
+    assert.equal(st.pos.x, 900); assert.equal(closed, 1);
+    assert.equal(freed, before + 1); assert.ok(!st.seat && !staying());
   } finally {
     for (const [k, d] of old) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k];
   }

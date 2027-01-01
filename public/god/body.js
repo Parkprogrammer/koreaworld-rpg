@@ -522,6 +522,12 @@ export function seedOf(n, ctx = {}, now = Date.now()) {
 }
 
 // ===== 브라우저 =====
+// A delayed receipt must match this tab's visitor as well as the live wallet.
+// Keep the last successful selection in memory, never in another save slot.
+const selection = new WeakMap();
+export const selectedBody = ls => selection.get(ls);
+export const billingBody = ls => writableIndex(ls.getItem(STORE), 'me').cur;
+
 /** 몸을 바꾼다. 같은 몸이면 이어하기 키만 맞춘다. n: 시민(또는 'me' 일 때 없음) */
 export function switchTo(id, n = null, ctx = {}) {
   const ls = globalThis.localStorage;
@@ -555,7 +561,10 @@ export function switchTo(id, n = null, ctx = {}) {
   try {
     mark(ctx.lifeKey, id === 'me' ? null : id);
     if (id === 'me') mark(ctx.contKey, null);
-    if (same) return { prev: id, fresh: false, away: 0, same: true };
+    if (same) {
+      selection.set(ls, id);
+      return { prev: id, fresh: false, away: 0, same: true };
+    }
     now = Date.now();
     r = swap(ls, id, () => n && seedOf(n, ctx, now), now, n && id !== 'me' ? (d, h) => {
       if (nextMidnight(now, h) > now) return null;
@@ -572,6 +581,7 @@ export function switchTo(id, n = null, ctx = {}) {
     }
     throw error;
   }
+  selection.set(ls, id);
   dispatchEvent(new CustomEvent('koop:body', { detail: { id, prev: r.prev, n, fresh: r.fresh, away: r.away, at: now } }));
   return r;
 }
