@@ -132,7 +132,11 @@ for (const path of ['README.md', 'public/npc/npc.js', 'public/phone/phone.js', '
 assert.deepEqual(splitChecks(plan(['README.md'])), []);
 assert.deepEqual(splitChecks(plan(['public/app-ext/street-ao.js'])), ['render']);
 assert.equal(plan(['scripts/ci-tests.mjs']).ui, false, 'a new mapping line needs no screen check');
-assert.ok(['render', 'flight', 'ui'].every(k => plan(['.github/workflows/ci.yml'])[k]));
+for (const workflow of ['.github/workflows/ci.yml', '.github/actions/verify/action.yml']) {
+  const checks = plan([workflow]);
+  assert.ok(['render', 'flight', 'ui'].every(k => checks[k]), workflow);
+}
+assert.deepEqual(browserChecks(['.github/actions/verify/fonts.sh']), { render: false, flight: false });
 const main = plan(['src/main.js']);
 assert.deepEqual(main, buildPlan(['src/main.js']), 'same selection as the default file reader');
 // The tests that read src/main.js grow as features land. Exercise the
