@@ -88,6 +88,6 @@ export function stationMap(ui,card,board,state,place) {
   for (const { a,b,ticks,stepFree,closed } of board.hall.links) {
     add(details,'div',place(a)+' ↔ '+place(b)+' / '+ticks*30+tr('초',' s')+
       (stepFree ? tr(' / 평면',' / Step-free') : tr(' / 계단',' / Stairs'))+
-      (closed ? tr(' / 통제 ',' / Closed ')+closed.map(platformClock).join('–') : ''));
+      (closed ? tr(' / 통제 ',' / Closed ')+closed.map(platformClock).join(' ~ ') : ''));
   }
 }

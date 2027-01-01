@@ -41,7 +41,7 @@ export function rescuePanel(env,desk) {
   for (const [g,legs] of fixed.entries()) {
     const start = scene.starts[g];
     add(header,'div',guideName(g)+' / '+person(board.volunteers[g])+' / '+place(start.at)+' '+clock(start.time));
-    add(header,'small',tr('고정 ','Locked ')+(legs.map(l => '#'+(l.id+1)).join(' → ') || '—'));
+    add(header,'small',tr('고정 ','Locked ')+(legs.map(l => '#'+(l.id+1)).join(' → ') || '-'));
   }
   const status = add(root,'article');
   add(status,'strong',tr('배정 유지 시 총 대기 ','Original holds ')+seconds(original.hold));

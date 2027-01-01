@@ -5,7 +5,7 @@ import { roster,nightDispatch } from './night-plan.js';
 import { nightChart } from './night-chart.js';
 import { platformClock } from './platform-log.js';
 
-const queue = a => a.map(id => '#'+id).join(' → ') || '—';
+const queue = a => a.map(id => '#'+id).join(' → ') || '-';
 
 export async function watchPanel(env,file,title,label) {
   const { ui,root,live,seconds,station,person,line,guideName } = env;

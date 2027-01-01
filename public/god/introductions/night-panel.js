@@ -12,7 +12,7 @@ const files = new Map();
 const bests = new Map();
 const arrow = ' → ';
 const stops = r => r.stations.map(h => h.station);
-const queue = values => values.map(n => '#'+n).join(arrow) || '—';
+const queue = values => values.map(n => '#'+n).join(arrow) || '-';
 
 export function nightPanel(env) {
   const { ui,root,index,hubs,graph,area,station,line,guideName,person,seconds,action,pick,leave } = env;
