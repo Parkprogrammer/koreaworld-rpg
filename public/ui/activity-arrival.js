@@ -49,6 +49,8 @@ export function arrive(g, id, name, at, shop, board = false) {
   const sight = id === 'pedalo' || id === 'picnic' || id === 'seoulham' || id === 'neungdong-zoo';
   const entrance = !id || id === 'rides';
   let until = !shop && id !== 'swim' && id !== 'naro' ? performance.now() + 15000 : 0;
+  let scanned = false;
+  const canWait = () => until && trip.close() && performance.now() < until && distance(st.pos, start) <= 1;
   // The previous offer disappears as soon as it is accepted. Its action
   // still owns input while a payment or the local jump is in flight.
   function pending() {
@@ -58,6 +60,9 @@ export function arrive(g, id, name, at, shop, board = false) {
       return false;
     }
     if (entering) return trip.close();
+    // A return visit can be loaded before the city replaces the previous
+    // street's actions. Reserve E and F without queuing a purchase.
+    if (!scanned && canWait()) return true;
     if (entrance || shop || !trip.close()) return false;
     // Walk-in halls such as Gocheok live in the places registry.
     const site = g.visit?.get?.(id) ?? g.places?.live?.get?.(id)?.part;
@@ -65,7 +70,7 @@ export function arrive(g, id, name, at, shop, board = false) {
   }
   function preparing() {
     if (pending()) return true;
-    if (!until || !trip.close() || performance.now() >= until || distance(st.pos, start) > 1) return false;
+    if (!canWait()) return false;
     if (entrance) return true;
     if (sight) return !g.scene?.userData?.sights?.destination?.(id);
     const site = g.visit?.get(id);
@@ -84,6 +89,7 @@ export function arrive(g, id, name, at, shop, board = false) {
       trip.waypoint = null;
       if (!alive() || moving && st.seat) return clear();
       if (moving || st.seat) return;
+      scanned = true;
       const away = distance(st.pos, start);
       if (away >= 24) left = true;
       if (away > 650) return clear();

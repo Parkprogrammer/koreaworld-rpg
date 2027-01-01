@@ -2,7 +2,9 @@
 // ground load but before the rest of the scenery. An aborted taxi must not move.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { mock } from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { arrive as atActivity } from '../public/ui/activity-arrival.js';
 
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const code = main.slice(main.indexOf('let changingWorld ='), main.indexOf('\n// A place that is not on screen'));
@@ -48,3 +50,39 @@ await arrive('ground', 'refuse');
 for (const wait of ['coast', 'ground', 'border', 'zones'])
   for (const action of ['cancel', 'replace', null]) await arrive(wait, action);
 console.log('Taxi cancellation and supersession around ground, coast and movement commit OK');
+
+// The city scans every 150 ms. Revisit a loaded site between scans, while
+// E could still talk to the previous citizen and F could summon a vehicle.
+{
+  const pos = { x: 3, z: 8 }, st = { pos, mode: 'walk' }, site = { on: true };
+  const person = { uuid: 'first' }, notes = [];
+  const g = { st, npc: { life: { n: person } }, visit: { get: () => site }, toast: s => notes.push(s) };
+  const land = id => atActivity(g, id, id, pos);
+  for (const id of ['surf', 'icefish', 'zip']) {
+    const trip = land(id);
+    assert.ok(trip.pending(), id + ' holds E until the first scan');
+    assert.ok(trip.preparing(), id + ' holds F even when the site is ready');
+    const action = { placeId: id, quick: true, d: 0, r: 1, run: assert.fail };
+    assert.equal(trip.select([action]), action, 'the first offer needs no extra scan');
+    assert.ok(!trip.pending() && !trip.preparing(), 'no automatic activation or input lock');
+  }
+  const empty = land('zip');
+  assert.equal(empty.select([]), undefined, 'a ready but empty site is not loading');
+  assert.ok(!empty.pending() && !empty.preparing());
+  const step = land('surf');
+  pos.x += 1.1;
+  assert.ok(!step.pending() && !step.preparing(), 'walking away restores ordinary inputs');
+  const swap = land('zip');
+  person.uuid = 'next';
+  assert.ok(!swap.pending() && !swap.preparing(), 'the new visitor is free to act');
+  site.on = false;
+  const cold = land('icefish'), wait = cold.select([]);
+  assert.equal(wait.icon, '⌛');
+  wait.run();
+  assert.equal(notes.length, 1, 'the loading prompt still explains the wait');
+  const hot = land('surf');
+  site.on = true;
+  const later = performance.now() + 15001, clock = mock.method(performance, 'now', () => later);
+  try { assert.ok(!hot.pending() && !hot.preparing(), 'a missed scan cannot trap the player'); }
+  finally { clock.mock.restore(); }
+}
