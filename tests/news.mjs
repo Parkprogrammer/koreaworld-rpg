@@ -1,7 +1,7 @@
 // 도시 뉴스,이벤트 (public/news/news.js): 달력, 시뮬레이션 정체, 결정성, 데이터 모양
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import { dayEvents, kstDay, pulseAt } from '../public/news/news.js';
+import { dayEvents, kstDay, pulseAt, wxCityFactor } from '../public/news/news.js';
 
 const J = JSON.parse(fs.readFileSync('public/data/news/events.json', 'utf8'));
 const PU = JSON.parse(fs.readFileSync('public/data/news/pulse.json', 'utf8'));
@@ -219,3 +219,14 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'stockday').length, 0, '
   const g0 = globalThis.__game; globalThis.__game = { weather: { liveData: { planDay: '2026-12-16' } } }; assert.equal(kv('2026-12-15T09:00').find(e => e.k === 'dplan').fk, 'dplanEve'); globalThis.__game = g0; }
 // 서울 연말 막차 연장 소식(12/15~31 월~토, 공휴일 빼고)
 { const n = d => kv(d + 'T21:00').filter(e => e.k === 'yeBus'); assert.equal(n('2026-12-16').length, 1); assert.equal(n('2026-12-16')[0].sd, '서울'); assert.equal(n('2026-12-20').length, 0, '일요일'); assert.equal(n('2026-12-25').length, 0, '성탄절'); assert.equal(n('2026-12-10').length, 0); console.log('news yeBus ok'); }
+// 실황 강수 용량 반응(Hill, k=1.5 mm/h) 및 평일/주말 상호작용(wxCityFactor)
+{ const we1 = wxCityFactor('wxRain', { live: true, precipMm: 1, rest: true });
+  const we15 = wxCityFactor('wxRainL', { live: true, precipMm: 15, rest: true });
+  const wd1 = wxCityFactor('wxRain', { live: true, precipMm: 1, rest: false });
+  const wd15 = wxCityFactor('wxRainL', { live: true, precipMm: 15, rest: false });
+  assert.ok(we15 < we1 && we1 < 1, `weekend rain dose: ${we15} < ${we1}`);
+  assert.ok(wd15 < wd1 && wd1 < 1, `weekday rain dose: ${wd15} < ${wd1}`);
+  assert.ok(we1 < wd1 && we15 < wd15, 'weekday rain elasticity is smaller than weekend');
+  assert.ok(wxCityFactor('wxCold', { rest: true }) < wxCityFactor('wxCold', { rest: false }) && wxCityFactor('wxCold', { rest: false }) < 1);
+  assert.equal(wxCityFactor('wxDust', { rest: false }), .8);
+  console.log('wxCityFactor dose-response OK', { we1, we15, wd1, wd15 }); }

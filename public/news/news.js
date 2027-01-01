@@ -20,6 +20,18 @@ const u01 = s => hs(s) / 4294967296;
 // id 는 종류, KST 날짜, 시도, gen: 같은 날씨가 이어지는 동안은 구가 바뀌어도 같은 id(뉴스 띠는 id 마다 한 번)
 export const wxGen = (st, k) => { if (k !== st.k) { st.k = k; if (k) st.gen = (st.gen || 0) + 1; } return st.gen || 0; };
 export const wxId = (k, day, sd, gen) => `${k}:${day}:${sd}:${gen}`;
+// 실황 강수량(mm/h) Hill 포화 용량 반응(k_half=1.5 mm/h)과 평일/주말 상호작용(평일 0.4, 주말/공휴일 1.0)
+export function wxCityFactor(k, { live = false, precipMm = 0, rest = true } = {}) {
+  const base = k === 'wxRainL' ? .86 : k === 'wxRain' ? .93 : k === 'wxSnowL' ? .84 : k === 'wxSnow' ? .91 : k === 'wxHaze' || k === 'wxDust' || k === 'wxDustV' || k === 'wxYellow' ? .8 : k === 'wxHeat' || k === 'wxHeatX' ? .75 : k === 'wxCold' ? .88 : k === 'wxWind' ? .85 : k === 'wxOzone' ? .9 : k === 'wxIcy' || k === 'wxFog' ? .9 : k === 'wxDry' ? .95 : k === 'wxFirstIce' ? .95 : 1;
+  const w = rest ? 1 : .4;
+  if (k === 'wxRain' || k === 'wxRainL') {
+    const p = live && Number.isFinite(precipMm) && precipMm > 0 ? precipMm : 0;
+    const drop = p > 0 ? .15 * (p / (p + 1.5)) : (1 - base);
+    return +(1 - drop * w).toFixed(3);
+  }
+  if (k === 'wxSnow' || k === 'wxSnowL' || k === 'wxCold') return +(1 - (1 - base) * w).toFixed(3);
+  return base;
+}
 export const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const esc = escHtml;
 const fmt = (s, v = {}) => String(s).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
@@ -336,7 +348,8 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     const sp = spots?.[hs(K.key + k) % spots.length];
     const v = { p: sp?.[0] || '', c: c != null ? round(k === 'wxHeat' || k === 'wxHeatX' ? L.feelsLive ?? c : c) : (k === 'wxHeat' ? 33 : -12), /* 무더위는 체감온도로 알림 */ s: R0[0], w: live ? round(L.windSpeedMs) : '', a: live ? round(L.pm25 ?? 0) : '', r: live ? round(L.precipMm ?? 0) : '', n: live ? round((L.snowCm ?? 0) * 10) / 10 : '', m: live ? round(L.pm10 ?? 0) : '', o: live ? ((L.o3 ?? 0) / 1963).toFixed(3) : '', g: live && typeof L.waveM === 'number' ? L.waveM.toFixed(1) : '', d: live && typeof W.anomC === 'number' ? Math.abs(W.anomC).toFixed(1) : '', h: live ? round(L.rhLive ?? 0) : '' }; // s: 지금 있는 시도 (실황은 그 자리 값)
     const [x, z] = !sp ? [] : inSeoul ? toXZ(sp[1], sp[2]) : [R0[2], R0[3]];
-    return (wx.cur = { k: 'wx', wk: k, rg: R0[1], sd: R0[0], id: wxId(k, K.key, R0[0], wx.gen), e: tx[0], n: fmt(tx[1], v), b: fmt(tx[2], v), s: t, t: t + 6 * H, ...(sp ? { x, z, r: 380, jam: .6 } : {}), city: k === 'wxRainL' ? .86 : k === 'wxRain' ? .93 : k === 'wxSnowL' ? .84 : k === 'wxSnow' ? .91 : k === 'wxHaze' || k === 'wxDust' || k === 'wxDustV' || k === 'wxYellow' ? .8 : k === 'wxHeat' || k === 'wxHeatX' ? .75 : k === 'wxCold' ? .88 : k === 'wxWind' ? .85 : k === 'wxOzone' ? .9 : k === 'wxIcy' || k === 'wxFog' ? .9 : k === 'wxDry' ? .95 : k === 'wxFirstIce' ? .95 : 1, p: 3, live: 1 });
+    const rest = K.dow === 0 || K.dow === 6 || isRestDay(K.t0 + 12 * H);
+    return (wx.cur = { k: 'wx', wk: k, rg: R0[1], sd: R0[0], id: wxId(k, K.key, R0[0], wx.gen), e: tx[0], n: fmt(tx[1], v), b: fmt(tx[2], v), s: t, t: t + 6 * H, ...(sp ? { x, z, r: 380, jam: .6 } : {}), city: wxCityFactor(k, { live, precipMm: L?.precipMm, rest }), p: 3, live: 1 });
   }
   // 실황(그 자리 실제 날씨)을 받은 곳에서는 그 시도의 놀이용 지역 특보(korea.json wx 확률)를 내지 않음: 실제로는 맑은데 폭염,호우 특보가
   // 뜨는 엇갈림을 막는다. 그 시도 특보는 weatherEvent(실황)가 맡고, 다른 시도 특보는 그대로

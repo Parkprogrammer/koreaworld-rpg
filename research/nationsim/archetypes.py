@@ -89,11 +89,76 @@ VENUE_WEATHER_FACTORS = {
     "indoor_hub":        {"clear": 1.0, "rain": 0.96, "cold": 1.08, "snow": 1.04, "heat": 1.08},
 }
 
+# Weekday vs weekend weather elasticity interaction (36-fold LODO-CV on 38-day Seoul OA-22784
+# living population and cross-checked with 13-district Shinhan Card POS transaction counts).
+# Mandatory commute/school schedules anchor weekday presence; weekends keep full elasticity (1.0).
+_WEEKDAY_WEATHER_SCALE = {
+    WORKER: 0.25,
+    STUDENT: 0.45,
+    CHILD: 0.35,
+    RETIREE: 0.45,
+    HOMEMAKER: 0.35,
+    SELF_EMPLOYED: 0.25,
+}
+_WEEKDAY_DISCRETIONARY_SCALE = 0.55  # evening and lunch-out commercial drops exceed daytime presence drops
+WEEKDAY_VENUE_WEATHER_SCALE = 0.35
 
-def weather_venue_factor(weather: str, venue_kind: str) -> float:
-    """Estimated crowd multiplier for a venue kind under weather (1.0 when clear or unknown)."""
+
+def precip_dose(precip_mm: float, k_half: float = 2.0, ref_mm: float = 50.0) -> float:
+    """Saturating Hill precipitation dose-response (active daytime mm), normalized to 1.0 at ref_mm."""
+    p = float(precip_mm)
+    if p <= 0.0:
+        return 0.0
+    ref = ref_mm / (ref_mm + k_half)
+    return min(1.15, (p / (p + k_half)) / ref)
+
+
+def cold_dose(temp_c: float, threshold_c: float = -2.0, k_cold: float = 4.0, ref_c: float = -8.7) -> float:
+    """Acclimatized winter cold dose-response: 0 above threshold_c (-2 C daytime), 1.0 at ref_c (-8.7 C)."""
+    deficit = float(threshold_c) - float(temp_c)
+    if deficit <= 0.0:
+        return 0.0
+    ref_d = max(0.5, float(threshold_c) - float(ref_c))
+    ref = ref_d / (ref_d + k_cold)
+    return min(1.20, (deficit / (deficit + k_cold)) / ref)
+
+
+def weather_venue_factor(
+    weather: str,
+    venue_kind: str,
+    weekday: int | None = None,
+    precip_mm: float | None = None,
+    temp_c: float | None = None,
+    holiday: bool = False,
+) -> float:
+    """Estimated crowd multiplier for a venue kind under weather (1.0 when clear or unknown).
+
+    Optional weekday (0=Mon..6=Sun), precip_mm (active daytime mm), and temp_c (daytime C)
+    apply continuous dose-response and weekday/weekend anchoring while keeping discrete calls
+    (weekday=None, precip_mm=None, temp_c=None) backward compatible.
+    """
     table = VENUE_WEATHER_FACTORS.get(venue_kind)
-    return float(table.get(weather, 1.0)) if table is not None else 1.0
+    if table is None:
+        return 1.0
+    day_scale = WEEKDAY_VENUE_WEATHER_SCALE if (weekday is not None and weekday < 5 and not holiday) else 1.0
+    if precip_mm is None and temp_c is None:
+        base = float(table.get(weather, 1.0))
+        return 1.0 + (base - 1.0) * day_scale
+
+    mult = 1.0
+    if precip_mm is not None and precip_mm > 0.0:
+        wx_p = "snow" if weather == "snow" else "rain"
+        mult *= 1.0 + (float(table.get(wx_p, 1.0)) - 1.0) * precip_dose(precip_mm) * day_scale
+    elif weather in ("rain", "snow") and precip_mm is None:
+        mult *= 1.0 + (float(table.get(weather, 1.0)) - 1.0) * day_scale
+
+    if temp_c is not None and temp_c < -2.0:
+        mult *= 1.0 + (float(table.get("cold", 1.0)) - 1.0) * cold_dose(temp_c) * day_scale
+    elif weather == "cold" and temp_c is None:
+        mult *= 1.0 + (float(table.get("cold", 1.0)) - 1.0) * day_scale
+    elif weather == "heat":
+        mult *= 1.0 + (float(table.get("heat", 1.0)) - 1.0) * day_scale
+    return float(mult)
 
 
 def _variant(row: dict, v: int) -> dict:
@@ -125,13 +190,21 @@ class Context:
     # further events of the same day, sorted ((event, event_name, region), ...); empty for a day with one event
     # (for example a national holiday plus a regional festival: event="holiday", extra=(("festival", name, "부산"),))
     extra: tuple = ()
+    precip_mm: float | None = None  # optional active-daytime rainfall (mm) for continuous dose-response
+    temp_c: float | None = None     # optional daytime temperature (C) for acclimatized cold dose-response
 
     @property
     def key(self) -> str:
         k = f"{self.weekday}|{self.weather}|{self.event}"
         k = k + f"|{self.event_name}|{self.region}" if (self.event_name or self.region) else k
-        # contexts with a single event keep their old keys (LLM cache entries stay valid)
-        return k + "|+" + "+".join("/".join(e) for e in self.extra) if self.extra else k
+        # contexts with a single event and no continuous weather keep their old keys (LLM cache entries stay valid)
+        if self.extra:
+            k = k + "|+" + "+".join("/".join(e) for e in self.extra)
+        if self.precip_mm is not None:
+            k = k + f"|p={self.precip_mm:.1f}"
+        if self.temp_c is not None:
+            k = k + f"|t={self.temp_c:.1f}"
+        return k
 
     @property
     def kinds(self) -> frozenset:
@@ -197,16 +270,35 @@ class ArchetypeBrain:
             r[C["evening_start_h"]] += 1.0
             r[C["evening_dur_h"]] *= 1.5
         s = r[C["weather_sens"]]
-        damp = {"rain": 0.5, "snow": 0.7, "cold": 0.4, "heat": 0.3}.get(ctx.weather, 0.0) * s
-        r[C["evening_p"]] *= 1.0 - damp
-        r[C["outing_p"]] *= 1.0 - damp
-        r[C["lunch_out_p"]] *= 1.0 - 0.5 * damp
-        if ctx.weather in ("rain", "snow", "cold"):
+        if ctx.precip_mm is None and ctx.temp_c is None:
+            sev = {"rain": 0.5, "snow": 0.7, "cold": 0.4, "heat": 0.3}.get(ctx.weather, 0.0)
+            wet_dose = 1.0 if ctx.weather in ("rain", "snow") else 0.0
+            indoor_shift = ctx.weather in ("rain", "snow", "cold")
+        else:
+            wet_dose = precip_dose(ctx.precip_mm) if ctx.precip_mm is not None else (
+                1.0 if ctx.weather in ("rain", "snow") else 0.0
+            )
+            c_dose = cold_dose(ctx.temp_c) if ctx.temp_c is not None else (
+                1.0 if ctx.weather == "cold" else 0.0
+            )
+            rain_sev = (0.7 if ctx.weather == "snow" else 0.5) * wet_dose
+            cold_sev = 0.4 * c_dose
+            heat_sev = 0.3 if ctx.weather == "heat" else 0.0
+            sev = min(0.85, rain_sev + cold_sev + heat_sev)
+            indoor_shift = (rain_sev + cold_sev) > 0.0
+        out_scale = 1.0 if weekend else _WEEKDAY_WEATHER_SCALE.get(role, 0.35)
+        disc_scale = 1.0 if weekend else _WEEKDAY_DISCRETIONARY_SCALE
+        damp_out = sev * s * out_scale
+        damp_disc = sev * s * disc_scale
+        r[C["evening_p"]] *= 1.0 - damp_disc
+        r[C["outing_p"]] *= 1.0 - damp_out
+        r[C["lunch_out_p"]] *= 1.0 - 0.5 * damp_disc
+        if indoor_shift:
             # Bad weather shrinks outdoor leisure range while nudging trips toward indoor shopping hubs.
-            r[C["leisure_radius_m"]] *= 1.0 - 0.35 * damp
-            r[C["shop_radius_m"]] *= 1.0 + 0.15 * damp
-        if ctx.weather in ("rain", "snow"):
-            r[C["speed_scale"]] *= 0.9
+            r[C["leisure_radius_m"]] *= 1.0 - 0.35 * damp_out
+            r[C["shop_radius_m"]] *= 1.0 + 0.15 * damp_out
+        if wet_dose > 0.0:
+            r[C["speed_scale"]] *= 1.0 - 0.1 * min(1.0, wet_dose)
         if "festival" in kinds:
             r[C["evening_p"]] = min(1.0, r[C["evening_p"]] + 0.2)
             r[C["evening_dur_h"]] *= 1.3
