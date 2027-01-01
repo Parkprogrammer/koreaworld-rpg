@@ -49,10 +49,10 @@
     "version": 2,
     "path": "data/arch-inst/{tx}_{tz}.bin",
     "files": 2624,
-    "records": 160136,
+    "records": 159157,
     "headerBytes": 48,
     "recordBytes": 28,
-    "bytes": 4609760
+    "bytes": 4582348
   },
   "safetyAudit": {
     "checked": 349263,
@@ -657,11 +657,11 @@
     }
   },
   "activation": {
-    "additional": 60855,
+    "additional": 60433,
     "shrunk": 89815,
-    "additionalPercentagePoints": 9.24,
-    "combined": 160136,
-    "combinedPercent": 24.33
+    "additionalPercentagePoints": 9.18,
+    "combined": 159157,
+    "combinedPercent": 24.18
   },
   "tallCoverage": {
     "checked": 37535,
@@ -697,9 +697,9 @@
       "building": 5180
     },
     "additionalPercentagePointsFromRecovery": 1.06,
-    "accepted": 5587,
-    "activated": 5587,
-    "additionalPercentagePoints": 0.85
+    "accepted": 5543,
+    "activated": 5543,
+    "additionalPercentagePoints": 0.84
   },
   "archetypes": [
     {
@@ -3921,7 +3921,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 28904,
+      "activatedAdditional": 28700,
       "estimatedAdditional": 87965,
       "estimatedAdditionalPercentOfAll": 13.36,
       "estimatedAdditionalPercentOfResidual": 22.97
@@ -4065,7 +4065,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 10875,
+      "activatedAdditional": 10824,
       "estimatedAdditional": 33648,
       "estimatedAdditionalPercentOfAll": 5.11,
       "estimatedAdditionalPercentOfResidual": 8.79
@@ -4353,7 +4353,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 15934,
+      "activatedAdditional": 15779,
       "estimatedAdditional": 37467,
       "estimatedAdditionalPercentOfAll": 5.69,
       "estimatedAdditionalPercentOfResidual": 9.78
@@ -4641,7 +4641,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 2828,
+      "activatedAdditional": 2825,
       "estimatedAdditional": 6777,
       "estimatedAdditionalPercentOfAll": 1.03,
       "estimatedAdditionalPercentOfResidual": 1.77
@@ -4785,7 +4785,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 1061,
+      "activatedAdditional": 1060,
       "estimatedAdditional": 1617,
       "estimatedAdditionalPercentOfAll": 0.25,
       "estimatedAdditionalPercentOfResidual": 0.42
@@ -4929,7 +4929,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 412,
+      "activatedAdditional": 411,
       "estimatedAdditional": 1599,
       "estimatedAdditionalPercentOfAll": 0.24,
       "estimatedAdditionalPercentOfResidual": 0.42
@@ -5073,7 +5073,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 478,
+      "activatedAdditional": 473,
       "estimatedAdditional": 1367,
       "estimatedAdditionalPercentOfAll": 0.21,
       "estimatedAdditionalPercentOfResidual": 0.36
@@ -5217,7 +5217,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 363,
+      "activatedAdditional": 361,
       "estimatedAdditional": 851,
       "estimatedAdditionalPercentOfAll": 0.13,
       "estimatedAdditionalPercentOfResidual": 0.22
@@ -5940,8 +5940,8 @@
       "kind": 2,
       "status": "ready",
       "count": 851,
-      "safetyAccepted": 222,
-      "activatedAdditional": 222,
+      "safetyAccepted": 221,
+      "activatedAdditional": 221,
       "stats": {
         "w": {
           "p10": 8.589,
@@ -6044,8 +6044,8 @@
       "kind": 2,
       "status": "ready",
       "count": 6846,
-      "safetyAccepted": 1489,
-      "activatedAdditional": 1489,
+      "safetyAccepted": 1473,
+      "activatedAdditional": 1473,
       "stats": {
         "w": {
           "p10": 7.818,
@@ -6148,8 +6148,8 @@
       "kind": 2,
       "status": "ready",
       "count": 3913,
-      "safetyAccepted": 444,
-      "activatedAdditional": 444,
+      "safetyAccepted": 442,
+      "activatedAdditional": 442,
       "stats": {
         "w": {
           "p10": 8.633,
@@ -7012,8 +7012,8 @@
       "kind": 2,
       "status": "ready",
       "count": 2891,
-      "safetyAccepted": 197,
-      "activatedAdditional": 197,
+      "safetyAccepted": 196,
+      "activatedAdditional": 196,
       "stats": {
         "w": {
           "p10": 9.463,
@@ -7116,8 +7116,8 @@
       "kind": 2,
       "status": "ready",
       "count": 2695,
-      "safetyAccepted": 107,
-      "activatedAdditional": 107,
+      "safetyAccepted": 105,
+      "activatedAdditional": 105,
       "stats": {
         "w": {
           "p10": 9.206,
@@ -7220,8 +7220,8 @@
       "kind": 2,
       "status": "ready",
       "count": 2691,
-      "safetyAccepted": 107,
-      "activatedAdditional": 107,
+      "safetyAccepted": 105,
+      "activatedAdditional": 105,
       "stats": {
         "w": {
           "p10": 8.941,
@@ -7324,8 +7324,8 @@
       "kind": 2,
       "status": "ready",
       "count": 6441,
-      "safetyAccepted": 1256,
-      "activatedAdditional": 1256,
+      "safetyAccepted": 1245,
+      "activatedAdditional": 1245,
       "stats": {
         "w": {
           "p10": 8.632,
@@ -7428,8 +7428,8 @@
       "kind": 2,
       "status": "ready",
       "count": 5972,
-      "safetyAccepted": 1101,
-      "activatedAdditional": 1101,
+      "safetyAccepted": 1093,
+      "activatedAdditional": 1093,
       "stats": {
         "w": {
           "p10": 8.557,
@@ -7532,8 +7532,8 @@
       "kind": 2,
       "status": "ready",
       "count": 2245,
-      "safetyAccepted": 187,
-      "activatedAdditional": 187,
+      "safetyAccepted": 186,
+      "activatedAdditional": 186,
       "stats": {
         "w": {
           "p10": 9.416,

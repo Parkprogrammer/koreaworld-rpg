@@ -620,6 +620,7 @@ const owners = [
   [/^(?:(?:public\/)?data\/road-furniture\/.+|public\/props-ext\/(?:road-furniture.*|stop-signs|height-bars|parking-entrances|sign-plates|speed-humps)\.js|scripts\/(?:bake-road-furniture|road-furniture\/.+)\.mjs|tests\/helpers\/furniture-world\.mjs)$/, ['road-furniture', 'road-furniture-live', 'road-furniture-seoul']],
   // Surveyed signals outside Seoul: the survey reading, the fit to the street graph, cars at the lights.
   [/^(?:public\/(?:data\/road-signs\/.+|props-ext\/(?:road-signs\/.+|route-shields|sign-plates)\.js)|scripts\/(?:bake-road-signs|lib\/road-signs\/.+)\.mjs)$/, ['road-signs-bake', 'road-signs-live', 'road-signs-packed']],
+  [/^(?:public\/(?:data\/(?:guide-boards|road-signs)\/.+|app-ext\/guide-signs\.js|props-ext\/(?:road-signs\/.+|route-shields|sign-plates)\.js)|scripts\/(?:bake-guide-boards|lib\/(?:guide-boards|road-signs)\/.+)\.mjs)$/, ['guide-boards-bake', 'guide-boards-live']],
   // Apartment block numbers and tower names outside Seoul stand on the regional building tiles.
   [/^(?:public\/(?:data\/building-names\/.+|props-ext\/(?:building-names\/.+|sign-extras)\.js|korea\/m_-?\d+_-?\d+\.bin)|src\/(?:apt-numbers|apt-end-walls)\.js|scripts\/(?:bake-regional-names|lib\/building-names\/.+)\.mjs)$/, ['building-names-bake', 'building-names-live']],
   [/^(?:public\/(?:data\/junction-names\/.+|traffic-ext\/junction-names\/.+\.js)|scripts\/(?:bake-junction-names|build-intersections|lib\/(?:junction-names\/.+|junction-roman|bessel-tm|tm5186))\.mjs)$/, ['junction-names-bake', 'junction-names-live']],
@@ -966,6 +967,10 @@ const owners = [
   [/^src\/(?:streamer|chunk-decode|meter-mesh|survey-surface)\.js$/, ['terrain-steps']],
   [/^(?:public\/retreats\/|public\/data\/country\/retreats\.json|data\/retreats\/|scripts\/(?:bake-retreats\.mjs|lib\/retreats\/)|public\/countryside\/stream\/(?:calendar|parts)\.js|public\/industry\/air\.js)/, ['retreats-calendar', 'retreats-places', 'retreats-shapes']],
   [/^(?:public\/countryside\/(?:works|field)\/|public\/countryside\/town\/(?:forms|goods|truck)\.js|public\/props\/block-yards\.js|public\/data\/(?:country\/works\.json|works-veh\/)|scripts\/(?:bake-rural-works\.mjs|rural-works\/|small-stations\/(?:tiles|pick-building)\.mjs|lib\/country\/(?:town-)?ground\.mjs))/, ['countryside-works']],
+  [/^scripts\/lib\/country-stops\/clear\.mjs$/, ['countryside-termini', 'countryside-relics']],
+  [/^(?:public\/countryside\/(?:termini|works|field)\/|public\/countryside\/(?:village\/stones|roadside\/mirror)\.js|public\/traffic-ext\/parked-spots\.js|public\/data\/(?:country\/(?:termini|works)\.json|turn-veh\/|depot-veh(?:-[23])?\/)|scripts\/(?:bake-bus-termini\.mjs|bus-termini\/|rural-works\/(?:land|satellite)\.mjs|lib\/country-stops\/))/, ['countryside-termini']],
+  [/^(?:public\/countryside\/(?:relics\/|works\/yards\.js|field\/ground\.js|village\/forms\.js)|public\/heritage-kr\/(?:place\.js|stone\.js|parts\/|kinds\/(?:beacon|dolmen|gate|stele)\.js)|public\/data\/country\/relics\.json|scripts\/(?:bake-country-relics\.mjs|relics\/|rural-works\/land\.mjs|lib\/country-stops\/))/, ['countryside-relics']],
+  [/^(?:public\/countryside\/(?:freight|works)\/|public\/countryside\/workshops\/(?:stacks|metal|station)\.js|public\/countryside\/animals\/(?:beasts|loft)\.js|public\/countryside\/town\/(?:goods|truck|calendar)\.js|public\/fivedays\/calendar\.js|public\/data\/country\/(?:freight|works|workshops)\.json|scripts\/(?:bake-freight\.mjs|freight\/|rural-works\/|lib\/country-stops\/|lib\/grounds\/pits\/taken\.mjs))/, ['countryside-freight']],
   [/^(?:public\/countryside\/birds\/|public\/data\/country\/birds\.json|data\/country-birds\/|scripts\/bake-country-birds\.mjs)/, ['countryside-birds']],
   [/^(?:public\/countryside\/(?:dryfield|paddy)\/|public\/nature\/farmland(?:-\w+)?\.js|data\/shaders\/streamer-shaders\/terrain\.[01]\.glsl)/, ['countryside-dryfield']],
   [/^(?:public\/countryside\/(?:workshops|town)\/|public\/data\/country\/workshops\.json|scripts\/(?:bake-country-works\.mjs|lib\/country\/works-))/, ['countryside-workshops', 'data-contracts']],
@@ -991,10 +996,16 @@ const owners = [
   [/^(?:data\/heritage\/(?:protected-trees|tree-coordinate-repairs)\.csv|scripts\/journey\/tree-(?:directory|register)\.mjs|public\/data\/(?:tree-local\/|heritage-kr\/t_))/,
     ['tree-coordinate-repairs', 'tree-directory', 'district-walk-data']],
   [/^(?:public\/(?:heritage-kr|data\/heritage-kr)\/|scripts\/heritage-kr\/|data\/heritage\/|public\/nature\/(?:index|kit)\.js$)/, ['heritage-kr', 'heritage-kr-temple', 'heritage-kr-figures', 'heritage-kr-timber', 'heritage-kr-earth', 'heritage-kr-trees', 'data-contracts']],
+  // The same ground modules serve Seongdong Xi Riverview in Yongdap-dong.
+  [/^(?:public\/(?:nature\/(?:imun-[a-z]+|yongdap-[a-z]+|kit)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/yongdap-ground\.bin|scripts\/(?:imun-estates|yongdap-estate)\/|scripts\/lib\/seoul-new-estates\.json|public\/chunks\/c_12_(?:-1|0)\.bin|public\/data\/site-(?:veh|big)\/p_1_(?:-1|0)\.bin)/, ['yongdap-estate', 'park-range']],
   // Ground, planting and furniture of the new estates of Imun and Hwigyeong.
   [/^(?:public\/(?:nature\/(?:imun-[a-z]+|kit|surfaces|play-parks|forestpath-shapes)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/imun-ground\.bin|scripts\/imun-estates\/)/, ['imun-estates', 'park-range']],
   // The same for Daejo 1, which uses their modules and their build step.
   [/^(?:public\/(?:nature\/(?:imun-[a-z]+|daejo-[a-z]+|kit)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/daejo-ground\.bin|scripts\/(?:imun|daejo)-estates?\/|scripts\/lib\/seoul-new-estates\.json|public\/chunks\/c_-10_-1[01]\.bin)/, ['daejo-estate', 'park-range']],
+  // The same for Deungchon 1, with the outer walls of its blocks.
+  [/^(?:public\/(?:nature\/(?:imun-[a-z]+|deungchon-[a-z]+|kit)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/deungchon-ground\.bin|scripts\/(?:imun-estates|deungchon-estate)\/|scripts\/lib\/seoul-new-estates\.json|public\/chunks\/c_-2(?:1_[34]|2_3)\.bin)/, ['deungchon-estate', 'park-range']],
+  // Haengdang 7, on a platform of its own, uses their modules and their build step.
+  [/^(?:public\/(?:nature\/(?:imun-[a-z]+|haengdang-[a-z]+|kit)|lib\/(?:imun-range|park-range)|props-ext\/park-planting|props\/underground-areas)\.js|public\/data\/nature\/haengdang-ground\.bin|scripts\/(?:imun-estates|haengdang-estate)\/|scripts\/lib\/seoul-new-estates\.json|public\/chunks\/(?:c_10_[12]|height_5_[01])\.bin)/, ['haengdang-estate', 'park-range']],
   [/^public\/(?:nature|data\/nature)\//, ['nature-details']],
   [/^public\/app-ext\/han-river\.js$/, ['banpo-fountain-season', 'sights-banpo']],
   [/^public\/lib\/aside(?:-worker)?\.js$/, ['aside', 'nature-details', 'hero-signs']],

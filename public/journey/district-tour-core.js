@@ -1,6 +1,6 @@
-import { loopLen, MIN_STOPS, MAX_STOPS } from './tour-core.js';
+import { localDepartures, loopLen, MIN_STOPS, MAX_STOPS } from './tour-core.js';
 import { districtRows } from './district-tour-data.js';
-import { linkedRows } from './district-links.js';
+import { crossingRows, linkedRows } from './district-links.js';
 
 const icons = { p: '📸', f: '🍲', l: '📍', tree: '🌳', h: '🏛️' };
 
@@ -40,7 +40,8 @@ export function resolveDistrict(id, cities, toXZ, signal) {
     if (signal?.aborted) return null;
     const [a, b, extra] = id.slice('district:link:'.length).split(' ↔ ');
     if (!a || !b || extra !== undefined) return null;
-    const [pair] = linkedRows(districtRows(), (from, to) => from === a && to === b);
+    const read = a.split(' ')[0] === b.split(' ')[0] ? linkedRows : crossingRows;
+    const [pair] = read(districtRows(), (from, to) => from === a && to === b);
     if (!pair) return null;
     const row = pair[2];
     const city = linkCity(pair, cities.find(c => c.id === a), cities.find(c => c.id === b));
@@ -65,13 +66,18 @@ export function circuitIndex(cities, position, toXZ, done) {
     };
   }
   const cards = rows.map(row => card(row, byId.get(row[0]), 'district:' + row[0]));
-  if (Object.keys(done).some(id => id.startsWith('district:walk:'))) {
-    const unlocked = (a, b) => Object.hasOwn(done, 'district:walk:' + a) || Object.hasOwn(done, 'district:walk:' + b);
-    for (const pair of linkedRows(rows, unlocked)) {
+  function append(pairs) {
+    for (const pair of pairs) {
       const [a, b, row] = pair;
       const city = linkCity(pair, byId.get(a), byId.get(b));
       if (city) cards.push(card(row, city, 'district:link:' + city.id));
     }
+  }
+  const departures = localDepartures(done);
+  if (departures.size) append(crossingRows(rows, a => departures.has(a)));
+  if (Object.keys(done).some(id => id.startsWith('district:walk:'))) {
+    const unlocked = (a, b) => Object.hasOwn(done, 'district:walk:' + a) || Object.hasOwn(done, 'district:walk:' + b);
+    append(linkedRows(rows, unlocked));
   }
   return cards.sort((a, b) => a.distance - b.distance);
 }
@@ -138,7 +144,7 @@ export function districtQuery(query, en) {
     const province = provinces[prefix];
     const regional = matchTerm(province + term.slice(prefix.length), en);
     return (district, city, stops) => literal(district, city, stops) ||
-      (district.startsWith(province + ' ') && regional(district, city, stops));
+      ((district.startsWith(province + ' ') || district.includes(' ↔ ' + province + ' ')) && regional(district, city, stops));
   }
   return literal;
 }
