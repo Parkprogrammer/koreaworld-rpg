@@ -1,4 +1,4 @@
-import { BufferAttribute, CanvasTexture, BufferGeometry, Mesh, MeshStandardMaterial, ShaderMaterial, DoubleSide, AdditiveBlending } from './three-ns.js';
+import { BufferAttribute, CanvasTexture, BufferGeometry, Color, Vector2, Mesh, MeshStandardMaterial, ShaderMaterial, DoubleSide, AdditiveBlending } from './three-ns.js';
 import { officeInterior, useRooms } from './window-interior.js';
 import { seoulHour } from './session-time.js';
 
@@ -7,7 +7,7 @@ import { STRIPS, softenHighlights, facade, officeNight, roadDepth, wetFrontage, 
 export { STRIPS, softenHighlights, facade, officeNight, roadDepth, wetFrontage, streetLight, streetIrradiance, tracePass, windowRates, eveningFill };
 
 // World-space Korean granite ashlar masonry (장대석/화강석) + mortar normal/roughness relief + base weathering AO (0 extra textures, 0 extra DC)
-export function installLandmarkStoneAshlar(mat, S) {
+function installLandmarkStoneAshlar(mat, S) {
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', S.vCommon)
@@ -25,6 +25,23 @@ export function installLandmarkStoneAshlar(mat, S) {
     c.customProgramCacheKey = this.customProgramCacheKey;
     return c;
   };
+}
+
+export function landmarkMaterials(buckets, { matCfg, ashlar }, glassTex) {
+  const out = {};
+  for (const k of buckets) {
+    const [em, ei, roughness, metalness, ns, env] = matCfg[k];
+    const o = { vertexColors: true, roughness, metalness };
+    if (em != null) { o.emissive = new Color(em); o.emissiveIntensity = ei; }
+    if (ns != null) o.normalScale = new Vector2(ns, ns);
+    if (env != null) o.envMapIntensity = env;
+    if (k === 'glass') [o.map, o.emissiveMap] = glassTex;
+    if (k === 'metal') o.roughness = Math.max(.42, roughness);
+    out[k] = new MeshStandardMaterial(o);
+    if (k === 'glass' || k === 'metal') prepareLandmarkMaterial(out[k], k === 'glass');
+  }
+  installLandmarkStoneAshlar(out.stone, ashlar);
+  return out;
 }
 
 // Keep the district lighting and haze on the same material as vertex colors.

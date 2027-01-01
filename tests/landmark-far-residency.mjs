@@ -13,12 +13,28 @@ const bytes = mesh => Object.values(mesh.geometry.attributes).reduce((sum, a) =>
 let catalog, live;
 try {
   const { createLandmarkManager } = await import('../src/landmarks/index.js');
+  const { skylineBatch } = await import('../src/landmarks/skyline.js');
   const make = focus => createLandmarkManager({ scene: new Scene(), focus, heightAt: () => 31 });
   catalog = make();
   const far = catalog.entries.filter(e => e.farMesh);
   const seen = new Set();
   const songdo = catalog.get('songdo-campustown-rise-a'), jeju = catalog.get('jeju-dream-tower');
   const north = { x: -110120, z: -160120 }, seoul = { x: 0, z: 0 };
+  // Interrupt a page while it still owns both the building and part of
+  // the combined geometry. The catalog continues to own its original.
+  const original = songdo.farMesh.geometry, part = original.clone();
+  const staging = skylineBatch([{ ...songdo, farMesh: {} }], null, songdo, () => part);
+  let discarded = 0;
+  part.addEventListener('dispose', () => discarded++);
+  staging.next(); // before the building
+  staging.next(); // before the first attribute
+  staging.next(); // position copied, other attributes still to come
+  assert.ok(part.attributes.normal.array.byteLength);
+  staging.return();
+  assert.equal(discarded, 1);
+  if (ArrayBuffer.prototype.transfer)
+    for (const a of Object.values(part.attributes)) assert.equal(a.array.byteLength, 0);
+  assert.ok(original.attributes.position.array.byteLength);
   live = make(songdo);
   const batch = live.root.getObjectByName('lm-far-batch');
   const full = bytes(catalog.root.getObjectByName('lm-far-batch'));
@@ -64,8 +80,13 @@ try {
   assert.notEqual(retry, cancelled, 'an abandoned destination must not stay resident');
   await retry;
   assert.equal(batch.geometry, first, 'leave the current view intact until the player moves');
+  assert.equal(live.prepareFar(songdo.x, songdo.z), undefined, 'return to the current neighbourhood');
+  const again = live.prepareFar(jeju.x, jeju.z);
+  assert.notEqual(again, retry, 'a trip close to home releases the other destination immediately');
+  await again;
   check(jeju);
   assert.equal(retired, 1);
+  if (ArrayBuffer.prototype.transfer) assert.equal(bytes({ geometry: first }), 0);
   assert.ok(bytes(batch) < full / 20);
   await live.prepareFar(north.x, north.z);
   assert.equal(check(north), 0);
@@ -96,6 +117,10 @@ try {
   live = null;
   await pending;
   assert.equal(retired, 2);
+  if (ArrayBuffer.prototype.transfer) {
+    assert.equal(bytes(trim), 0, 'the roof lights leave with their anchors');
+    assert.equal(trim.geometry.index.array.byteLength, 0);
+  }
   console.log('landmark-far-residency ok', seen.size, 'of', far.length, 'catalog silhouettes');
 } finally {
   live?.dispose();

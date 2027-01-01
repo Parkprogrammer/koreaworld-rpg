@@ -1,11 +1,11 @@
 import { withParks, loadPark, clearPark, olympicSeating } from './ballpark-entry.js';
-import { skylineBatch } from './skyline.js';
+import { retireSkyline, skylineBatch } from './skyline.js';
 import { runAll, work } from '../frame-work.js';
 import { meshoptModule, modelModule, modelTask } from '../model-module.js';
 import {addBridgePlatforms, authoredFootprints, localPolyFootprint, schedulePalaceTextures} from './palace-grounds.js';
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
-import { wetFrontage, streetIrradiance, eveningWall, prepareLandmarkMaterial, measurePanes, roofLights, skylineMaterial, installLandmarkStoneAshlar } from '../surface-highlights.js';
+import { wetFrontage, streetIrradiance, eveningWall, prepareLandmarkMaterial, measurePanes, roofLights, skylineMaterial, landmarkMaterials } from '../surface-highlights.js';
 import { WATER_UV, paintGlass, clearGlassCaps } from './glass-paint.js';
 import { warmObj, registerCutaway } from '../zero-hitch.js';
 import { approachHeight, hasFixedGround } from './ground-reference.js';
@@ -66,23 +66,6 @@ function createGlassFacadeTextures() {
   });
   tiles[0].anisotropy = 4;
   return tiles;
-}
-
-function createSharedMaterials(glassTex) {
-  const out = {};
-  for (const k of BUCKETS) {
-    const [em, ei, roughness, metalness, ns, env] = LM.matCfg[k];
-    const o = { vertexColors: true, roughness, metalness };
-    if (em != null) { o.emissive = new THREE.Color(em); o.emissiveIntensity = ei; }
-    if (ns != null) o.normalScale = new THREE.Vector2(ns, ns);
-    if (env != null) o.envMapIntensity = env;
-    if (k === 'glass') [o.map, o.emissiveMap] = glassTex;
-    if (k === 'metal') o.roughness = Math.max(.42, roughness);
-    out[k] = new THREE.MeshStandardMaterial(o);
-    if (k === 'glass' || k === 'metal') prepareLandmarkMaterial(out[k], k === 'glass');
-  }
-  installLandmarkStoneAshlar(out.stone, LM.ashlar);
-  return out;
 }
 
 // ── 단일 BufferGeometry 버킷 빌더 (선형 RGB 정점색 + 복합 조형 프리미티브) ──────
@@ -1104,7 +1087,7 @@ export function* landmarkSteps({
     return frontage;
   }
   const glassTex = createGlassFacadeTextures();
-  const mats = createSharedMaterials(glassTex);
+  const mats = landmarkMaterials(BUCKETS, LM, glassTex);
   // Restore the authored LED and floodlight colors in the existing shared glow pass.
   const nightGlowTint = { value: 0 }, screenTime = { value: 0 };
   mats.glow.onBeforeCompile = shader => {
@@ -1801,7 +1784,7 @@ export function* landmarkSteps({
       if (e.nearObj || e.nearPromise) clearNear(e);
       if (e.farMesh) e.farMesh.geometry?.dispose?.();
     }
-    if (trimMesh) { trimMesh.geometry.dispose(); trimMesh.material.dispose(); }
+    if (trimMesh) { retireSkyline(trimMesh.geometry); trimMesh.material.dispose(); }
     farBatch?.dispose();
     root.clear();
     // 공유 차용한 streamer PBR 텍스처는 소유권이 streamer에 있으므로 슬롯만 분리(dispose 금지)

@@ -7,7 +7,9 @@ import { giveUp, spent } from '../spent.js';
 // index. Only the vertex ranges move when the player changes neighbourhoods.
 const pad = 5000, cruise = 36000, lead = 2000;
 const within = (p, x, z, r) => p && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r;
-function retire(g) {
+export function retireSkyline(g) {
+  // The desktop source renderer uses plain attributes without the rest hook.
+  for (const a of [...Object.values(g.attributes), g.index]) if (a && !('_a' in a)) spent(a.array);
   globalThis.__koopRest?.discard?.(g);
   g.dispose();
 }
@@ -44,31 +46,40 @@ export function* skylineBatch(fars, material, focus, build) {
 
     let vertices = 0;
     const parts = [];
-    for (const row of rows) {
-      yield;
-      const g = row.far.geometry || build(fars[row.i].id);
-      // An older catalog can list a landmark without its silhouette.
-      if (!g) continue;
-      rows[parts.length] = row;
-      parts.push(g);
-      row.start = vertices;
-      row.count = g.attributes.position.count;
-      vertices += row.count;
-    }
-    rows.length = parts.length;
     const geometry = new THREE.BufferGeometry();
-    if (vertices) for (const key of ['position', 'normal', 'uv', 'color']) {
-      yield;
-      const size = parts[0].attributes[key].itemSize, array = new Float32Array(vertices * size);
-      for (let j = 0; j < parts.length; j++) {
-        const src = parts[j].attributes[key].array;
-        array.set(src, rows[j].start * size);
-        if (focus) spent(src);
+    try {
+      for (const row of rows) {
+        yield;
+        const g = focus ? build(fars[row.i].id) : row.far.geometry;
+        // An older catalog can list a landmark without its silhouette.
+        if (!g) continue;
+        rows[parts.length] = row;
+        parts.push(g);
+        row.start = vertices;
+        row.count = g.attributes.position.count;
+        vertices += row.count;
       }
-      geometry.setAttribute(key, new THREE.BufferAttribute(array, size));
+      rows.length = parts.length;
+      if (vertices) for (const key of ['position', 'normal', 'uv', 'color']) {
+        yield;
+        const size = parts[0].attributes[key].itemSize, array = new Float32Array(vertices * size);
+        for (let j = 0; j < parts.length; j++) {
+          const src = parts[j].attributes[key].array;
+          array.set(src, rows[j].start * size);
+          if (focus) spent(src);
+        }
+        geometry.setAttribute(key, new THREE.BufferAttribute(array, size));
+      }
+      page.rows = rows;
+      page.geometry = giveUp(geometry);
+    } finally {
+      // A second destination can interrupt the build at any yield, even
+      // halfway through copying attributes. No card owns these arrays yet.
+      if (!page.geometry && focus) {
+        for (const g of parts) retireSkyline(g);
+        retireSkyline(geometry);
+      }
     }
-    page.rows = rows;
-    page.geometry = giveUp(geometry);
   }
 
   const initial = { x: focus?.x, z: focus?.z };
@@ -101,7 +112,7 @@ export function* skylineBatch(fars, material, focus, build) {
   function cancel() {
     if (!next) return;
     next.steps.return();
-    if (next.geometry && next.geometry !== current.geometry) retire(next.geometry);
+    if (next.geometry && next.geometry !== current.geometry) retireSkyline(next.geometry);
     next = null;
   }
   function target(x, z) {
@@ -113,7 +124,7 @@ export function* skylineBatch(fars, material, focus, build) {
     return next;
   }
   function prepare(x, z) {
-    if (!focus || within(current, x, z, current.pad - lead)) return;
+    if (!focus || within(current, x, z, current.pad - lead)) return cancel();
     const p = target(x, z);
     return p.ready ||= work.run(p.steps);
   }
@@ -134,7 +145,7 @@ export function* skylineBatch(fars, material, focus, build) {
       }
       runAll(p.steps);
     }
-    if (next.geometry !== current.geometry) retire(current.geometry);
+    if (next.geometry !== current.geometry) retireSkyline(current.geometry);
     current = p;
     next = null;
     mesh.geometry = current.geometry;
@@ -144,7 +155,7 @@ export function* skylineBatch(fars, material, focus, build) {
   function dispose() {
     cancel();
     focus = null;
-    retire(current.geometry);
+    retireSkyline(current.geometry);
     matrices.dispose();
     indirect.dispose();
   }
