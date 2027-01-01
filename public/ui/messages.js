@@ -149,7 +149,7 @@ body.mb-land:not(:has(#speed[style*="block"])) #bus-bar${ON.fold}{
 top:calc(var(--mb-t,0px) + clamp(56px,100vh - var(--mb-b,0px) - var(--mb-t,0px) - 296px,120px))!important;
 max-width:calc(var(--bus-room) - 136px)!important;overflow-wrap:anywhere;line-height:1.2}
 body.mb-land:not(:has(#speed[style*="block"])) #bus-bar${ON.fold} div{max-width:calc(var(--bus-room) - 283px);row-gap:18px!important}
-body.mb-land:not(:has(#speed[style*="block"])) #bus-bar${ON.fold} button{max-width:100%;white-space:normal}
+body.mb-land:not(:has(#speed[style*="block"])) #bus-bar${ON.fold} button{max-width:100%;white-space:normal;word-break:keep-all;text-wrap:balance;text-align:start}
 /* 인사 단추가 보이면 상황 단추들이 맨 아래 가로 한 줄이 된다. */
 body.mb-land:not(:has(#speed[style*="block"])):has(#mb-btn-greet:not([style*="none"])) #bus-bar${ON.fold} div{max-width:calc(var(--bus-room) - 174px)}
 /* 운전 중에는 지금 자리(#spd-w)가 한 줄이라 바로 그 아래. 가로 화면의 운전대와 스틱 단추를 비킨다 */
