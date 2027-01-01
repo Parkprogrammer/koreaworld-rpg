@@ -51,6 +51,15 @@ function box(kind, x = 0, y = 0, z = 0, yaw = 0, sx = 1, sy = 1, sz = 1) {
   }
   for (const [kind, t] of Object.entries(THINGS)) {
     const i = meta.files.indexOf(kind); assert.ok(i >= 0, `${kind} is still placed`); assert.deepEqual(meta.obstacles[i][0], t.box, kind);
+    // Keep the broad rejection in footing() conservative for every new profile.
+    const [cx, cz, hx, hz] = t.box;
+    for (const [x, z, hl, hw] of t.tops)
+      assert.ok(Math.abs(x - cx) + hl <= 2 * hx && Math.abs(z - cz) + hw <= 2 * hz, kind + ' exceeds the search span');
+    const placed = box(kind, 42, 3, -36, .47, 1.7, .8, .56);
+    for (const f of topsOf(placed)) {
+      const q = spot(f, f.hl * .9, -f.hw * .9);
+      near(footing(placed, q.x, q.z, f.y + f.h), f.y + f.h, 1e-6, kind + ' rotated and scaled');
+    }
     const high = await modelTop(kind);
     for (const f of topsOf(box(kind))) {
       const seen = []; for (const a of [-.8, -.45, -.1, .1, .45, .8]) for (const s of [-.6, -.2, .2, .6]) { const q = spot(f, a * f.hl, s * f.hw); seen.push(high(q.x, q.z)); } seen.sort((a, b) => a - b);
