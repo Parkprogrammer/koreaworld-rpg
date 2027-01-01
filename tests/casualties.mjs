@@ -72,7 +72,10 @@ C.claim(g.id, 2); log.length = 0; assert.ok(C.drop('c')); assert.deepEqual(log, 
     Object.assign(globalThis, globals);
     save('a');
     const first = rescue(); await tick(); assert.equal(moves.length, 1);
-    save('b'); C.setHp('player', 94); pos.x = 800; st.mode = 'drive';
+    assert.equal(C.hp('player'), 40, '탑승한 환자는 응급치료를 기다린다');
+    save('b');
+    assert.equal(C.hp('player'), 100, '새 시민은 이전 환자의 이송 중 체력을 물려받지 않는다');
+    C.setHp('player', 94); pos.x = 800; st.mode = 'drive';
     moves[0](true); await first;
     assert.deepEqual([C.hp('player'), pos.x, pos.z, messages.length], [94, 800, 0, 0], '이전 이송이 새 시민을 옮기거나 치료하지 않는다');
     st.mode = 'walk';
@@ -87,7 +90,9 @@ C.claim(g.id, 2); log.length = 0; assert.ok(C.drop('c')); assert.deepEqual(log, 
     const self = rescue(); await tick();
     events.addEventListener('koop:body-save', e => e.preventDefault(), { once: true });
     assert.throws(() => save('b')); fail = true; assert.throws(() => save('b'), /disk full/);
-    assert.ok(save('a').same); moves[3](true); await self;
+    assert.ok(save('a').same);
+    assert.equal(C.hp('player'), 40, '이송 중 전환이 취소되거나 같은 시민이면 환자의 체력을 유지한다');
+    moves[3](true); await self;
     assert.equal(pos.x, 800); assert.equal(C.hp('player'), 80, '몸이 그대로면 이송 실패 시 응급처치한다');
     assert.match(messages.at(-1), /치료해 주었습니다/);
     let away = 0;
@@ -95,6 +100,8 @@ C.claim(g.id, 2); log.length = 0; assert.ok(C.drop('c')); assert.deepEqual(log, 
     assert.equal(await before, false); assert.equal(away, 1); assert.equal(C.of('player'), null);
     assert.ok(await rescue({ arrive: async () => true })); assert.equal(C.hp('player'), 40);
     assert.match(messages.at(-1), /의식을 잃은.*병원까지 옮겼습니다/);
+    save('c');
+    assert.equal(C.hurt('player', 45), 55, '이송 완료 후에도 시민의 첫 충격을 독립적으로 처리한다');
   } finally {
     for (const [k, desc] of old) if (desc) Object.defineProperty(globalThis, k, desc); else delete globalThis[k];
   }

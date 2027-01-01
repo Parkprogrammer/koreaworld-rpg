@@ -72,6 +72,7 @@ export function createCasualties() {
     const e = list.find(q => q.rescue === patient.signal);
     patient.abort();
     if (e) end(e, 'gone', 100); // also release the old knock-down seat
+    else setHp('player', 100); // Boarding already removed the patient from the list.
   }
   function collapse({ who, key, name = '', why = '', pos, feet = false, onUp, onAway }) {
     const old = list.find(e => e.key === key); if (old) return old;
