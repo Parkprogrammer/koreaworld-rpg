@@ -51,6 +51,7 @@ import { taechon } from '../../public/app-ext/north-world.js';
 import { sasum } from '../../public/app-ext/north-world.js';
 import { changsonggak } from '../../public/app-ext/north-world.js';
 import { kumyaLane } from '../../public/app-ext/north-world.js';
+import { harvestYard } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { kioskSites, taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -7349,6 +7350,29 @@ assert.ok(!fleet.children.some(m=>m.visible));
     assert.equal(local.railPlatform(a,b),undefined);
     assert.equal(mesh.parent,null);
     assert.ok(boxes.length<count);
+  }
+}
+// Cancel before the harvest arrives. On both visits keep the worker,
+// vehicle and cloth shelter in one draw, with loose ears in the other.
+{
+  const {x,z}=harvestYard,name='KP Kaesong tractor and field shelter';
+  const [px,pz]=[x+7.03,z+8.31];
+  assert.ok(!scene.getObjectByName(name));
+  const early=local.prime(px,pz,collider);
+  await local.prime(0,0,collider);
+  await early;
+  assert.ok(!scene.getObjectByName(name));
+  for(let i=0;i<2;i++){
+    const before=boxes.length;
+    await local.prime(px,pz,collider);
+    const mesh=scene.getObjectByName(name);
+    assert.ok(mesh?.isSkinnedMesh&&mesh.geometry.index.count>20000);
+    const ears=scene.getObjectByName("KP Kaesong loose ears");
+    assert.ok(ears?.isInstancedMesh&&ears.count===1066);
+    await local.prime(0,0,collider);
+    assert.equal(ears.parent,null);
+    assert.equal(mesh.parent,null);
+    assert.equal(boxes.length,before);
   }
 }
 // The winter leaf cut and the gate collisions follow one local display.
