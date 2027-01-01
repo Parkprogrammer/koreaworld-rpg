@@ -2242,6 +2242,16 @@ The Musan site, road, dike and roof extent come from OpenStreetMap, market surve
 
 The [Musu street photograph](https://www.flickr.com/photos/kernbeisser/2412113082/) by Kernbeisser informed the blue name, four round enamel panels, tile facing and braces. The sequence around the trolleybus depot offers only a clue to the district. We selected a matching frontage from © OpenStreetMap contributors and kept its existing road, wall and collision. The address and the people waiting here are reconstructions.
 
+<a id="sinuiju-fuel"></a>
+
+### 신의주 구멍탄 마당 / A fuel yard in Sinuiju
+
+- [신의주의 가을철 구멍탄 건조에 관한 보도와 자료사진](https://www.dailynk.com/english/urban-beautification-projects-eliminate-public-drying-spaces-for-homemade-heating-fuel/)에서 벽을 따라 옆으로 세운 구멍탄과 나무판을 참고했다. 건조 공간이 줄었다는 기사 내용에 따라 큰길과 화단을 비우고 마당 하나에만 놓았다.
+- [구멍탄 틀과 삽이 보이는 사진](https://www.dailynk.com/english/wp-content/uploads/sites/2/2018/01/DNKF00014940_List.jpg), [가정의 월동 준비에 관한 MBC 설명](https://imnews.imbc.com/replay/unity/6059772_29114.html), [골목의 비닐 덮개에 관한 보도](https://www.aljazeera.com/features/2014/5/13/north-korea-sanctions-luxury-and-aid)를 함께 참고했다.
+- [신의주의 살림집](https://www.flickr.com/photos/kernbeisser/2412569280/)과 [남민상점 출입구](https://www.flickr.com/photos/kernbeisser/3310838374/)에서 나뉜 창틀과 낮은 차양, 아랫벽 얼룩과 두 단의 층계를 보았다. [무수식료상점](#sinuiju-musu)의 뒷면은 확인하지 못했다. [위성영상](https://www.arcgis.com/home/webmap/viewer.html?basemap=satellite&center=124.38804,40.09776&level=18)으로 큰길과 건물 사이 공간을 대조했다. 도구와 구멍탄의 위치는 추정했다.
+
+The Daily NK images show briquettes on edge, timber drying boards, a long-handled mould and a shovel. Reports on household heating informed the clay basin and winter covering. The window divisions, shallow hood and two steps refer to Kernbeisser's street and Nammin Store photos. The back of Musu was reconstructed. Aerial reference for the street and yard was Esri World Imagery, Esri, Vantor, Earthstar Geographics and the GIS User Community. The site, lean-to, sizes, nineteen flues, quantities and changes with the weather are estimates. The game includes none of the source imagery.
+
 <a id="sinuiju-hadan"></a>
 
 ### 신의주 위화도 하단동 상가 / Hadan Shops, Wihwa Island
