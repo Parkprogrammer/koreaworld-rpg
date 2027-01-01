@@ -5,6 +5,7 @@
 | 증상 / Symptom | 먼저 읽을 파일 / Start here |
 | --- | --- |
 | 입력, 안내, 보상, 저장 / Input, prompts, rewards, saves | [플레이 검증 / Playtest](../.claude/skills/koop-playtest/SKILL.md) |
+| 터치 누락, 시점 튐, 키 고정 / Missed taps, camera jumps, stuck keys | [조작과 카메라 / Input and camera](../.claude/skills/koop-game-input/SKILL.md) |
 | 중복 결제, 사라진 표, 시민 변경 / Double payment, lost tickets, player changes | [방문자와 결제 / Visits and payments](../.claude/skills/koop-visit-state/SKILL.md) |
 | 벽 통과, 낙하, 공중에 뜨는 발 / Clipping, falls, floating feet | [보행과 충돌 / Collision](../.claude/skills/koop-collision/SKILL.md) |
 | 화면 끊김, 로딩, 메모리 / Stutter, loading, memory | [WebGL 성능 / Performance](../.claude/skills/koop-webgl-performance/SKILL.md) |
@@ -21,6 +22,7 @@ node scripts/game-skills.mjs --find "액티비티 할 때 재미가 안 오른�
 node scripts/game-skills.mjs src/walking.js
 node scripts/game-skills.mjs public/sights/picnic.js
 node scripts/game-skills.mjs public/interact/loose.js
+node scripts/game-skills.mjs --find "모바일 비행 중 두 손가락"
 node scripts/game-skills.mjs public/caves/walk.js
 node scripts/game-skills.mjs scripts/bench-street-decks.mjs
 node scripts/game-skills.mjs public/data/peninsula.json
@@ -79,5 +81,6 @@ Write a literal path such as `public/caves/walk.js` or a command such as `node t
 | [Three.js Octree](https://github.com/mrdoob/three.js/blob/a4b7d83da139eb98d1db64a93deef319751abfc4/examples/jsm/math/Octree.js), [Box2D collision](https://github.com/erincatto/box2d/blob/3fb7f9d72d4c0ac653cce9f184add2610074ebe3/docs/collision.md) | 주변 후보를 좁히고 실제 접촉 판정 / Filter candidates before exact contact tests | MIT |
 | [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh/blob/37ea8d772c9260e73df9f9731a4935d6b015836d/README.md) | 로컬 좌표와 변경된 범위 / Local coordinates and invalidation when geometry changes | MIT |
 | [Game Studio, Web Game Foundations](https://github.com/openai/plugins/blob/e9ae26d8afef9899c8e7cf6b3d50b1755d337cf3/plugins/game-studio/skills/web-game-foundations/SKILL.md), [Phaser Scene](https://github.com/phaserjs/phaser/blob/b53cd9cd86a1d30d99249bd3f7d4b7025af08d91/src/scene/Systems.js#L762-L803) | 표의 저장 시점과 화면 종료 구분 / Save a ticket independently of scene cleanup | MIT |
+| [PlayCanvas touch IDs](https://github.com/playcanvas/engine/blob/c76b6ff5c608484d46be0047803697ef97634b68/src/platform/input/touch-event.js), [device events](https://github.com/playcanvas/engine/blob/c76b6ff5c608484d46be0047803697ef97634b68/src/platform/input/touch-device.js) | 접점별 식별자와 취소 처리 / Track each contact by ID through cancellation | MIT |
 | [XState promises](https://github.com/statelyai/xstate/blob/84348436e97f3ce09c041a64ad977ea6d7d1aa14/packages/core/src/actors/promise.ts#L536-L562) | 응답이 올 때도 활동이 유효한지 확인 / Check that the action is still active when a promise settles | MIT |
 | [Phaser Arcade Physics](https://github.com/phaserjs/phaser/blob/b53cd9cd86a1d30d99249bd3f7d4b7025af08d91/src/physics/arcade/World.js) | 시간 간격과 정적 물체 분리 / Compare simulation steps and separate static geometry | MIT |

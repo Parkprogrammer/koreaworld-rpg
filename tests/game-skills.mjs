@@ -69,6 +69,11 @@ for (const text of ['public/../outside.js', 'src/*.js', 'node ../outside.mjs', '
   assert.deepEqual(exampleFiles(text), []);
 for (const path of ['scripts/lib/park-props/furniture.mjs', 'tests/promote-local-assets.mjs'])
   assert.deepEqual(suggest([path]), ['koop-collision']);
+for (const file of ['public/mobile/mobile.js', 'public/mobile/drive.js', 'src/mobile-touch.css',
+  'tests/mobile-gestures.mjs', 'public/pad/pad.js', 'tests/gamepad.mjs'])
+  assert.deepEqual(suggest([file]), ['koop-game-input']);
+for (const clue of ['모바일 비행 중 두 손가락', 'camera jump while two fingers'])
+  assert.ok(findExamples(clue)[0].file.includes('/koop-game-input/'), clue);
 assert.deepEqual(suggest(['public/models/roof.glb']), ['korea-game-media']);
 assert.deepEqual(suggest(['data/ngii/README.md']), ['real-world-reconstruction']);
 assert.deepEqual(suggest(['src/landmarks/palace-grounds.js']), ['koop-collision', 'real-world-reconstruction']);
