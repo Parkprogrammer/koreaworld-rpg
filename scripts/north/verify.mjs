@@ -49,6 +49,7 @@ import { pegae } from '../../public/app-ext/north-world.js';
 import { taechon } from '../../public/app-ext/north-world.js';
 import { sasum } from '../../public/app-ext/north-world.js';
 import { changsonggak } from '../../public/app-ext/north-world.js';
+import { kumyaLane } from '../../public/app-ext/north-world.js';
 import { rimhanLane } from '../../public/app-ext/north-world.js';
 import { kioskSites, taebong, hotelSteps } from '../../public/app-ext/north-world.js';
 import { kilju } from '../../public/app-ext/north-world.js';
@@ -164,9 +165,54 @@ console.log(active.size,'verified pages');
 if (compareTiles) console.log({ checkedBytes, previousBytes, publishedBytes });
 const avenue=['ryomyong','ryomyong70','ryomyong55','ryomyong50','ryomyong40','ryomyong35'];
 const central=new Set(['tv','unha','study','arch','station','juche','rungrado','ryugyong','theatre','park','island','koryo','yanggakdo','science','atom',...avenue]);
+// Keep the approach mask and the actual street wall file in sync. In
+// particular, check the south and west edges against floor, not truncation.
+{
+  const data=inflate('street-walls');
+  assert.equal(data.toString('ascii',0,4),'KCW1');
+  assert.equal(data.length,4+331*17);
+  const cells=new Set(),positions=new Set(),counts=[0,0,0,0];
+  for(let i=4;i<data.length;i+=17){
+    const x=data.readInt32LE(i)/10,z=data.readInt32LE(i+8)/10;
+    assert.ok(!positions.has(x+','+z));
+    positions.add(x+','+z);
+    cells.add(Math.floor(x/256)*8192+Math.floor(z/256));
+    ++counts[data[i+16]];
+    const dm=data[i+14];
+    assert.ok(dm>=55&&dm<=174);
+    assert.ok(Math.abs(data.readInt8(i+15))<=.745*dm);
+  }
+  assert.deepEqual(counts,[174,56,40,61]);
+  const src=read('app-ext/north-world.js').toString();
+  const gate=src.match(/const courtWallCells=new Set\(\[([^\]]+)\]\)/);
+  assert.deepEqual(gate[1].split(',').map(Number),[...cells].sort((a,b)=>a-b));
+}
+
+
 const movingParts=new Map();
 const crowns=new Map();
 const grassRanges=new Map();
+// Keep the approach mask and the actual farmyard file in sync. In
+// particular, check the south and west edges against floor, not truncation.
+{
+  const data=inflate('grain-yards');
+  assert.equal(data.toString('ascii',0,4),'KGY1');
+  assert.equal(data.length,4+919*17);
+  const cells=new Set(),positions=new Set(),counts=[0,0,0];
+  for(let i=4;i<data.length;i+=17){
+    const x=data.readInt32LE(i)/10,z=data.readInt32LE(i+8)/10;
+    assert.ok(!positions.has(x+','+z));
+    positions.add(x+','+z);
+    cells.add(Math.floor(x/256)*8192+Math.floor(z/256));
+    ++counts[data[i+16]];
+    assert.ok(Math.hypot(data.readInt8(i+14),data.readInt8(i+15))<=28);
+  }
+  assert.deepEqual(counts,[299,318,302]);
+  const src=read('app-ext/north-world.js').toString();
+  const gate=src.match(/const yardCells=new Set\(\[([^\]]+)\]\)/);
+  assert.deepEqual(gate[1].split(',').map(Number),[...cells].sort((a,b)=>a-b));
+}
+
 // An older loader should never mistake a delta plane for raw geometry.
 assert.equal(atlas.detail,undefined);
 assert.throws(()=>unpackDetail(new Uint8Array(13)),/length/);
@@ -885,6 +931,7 @@ const local = await loadNorth({ toXZ:xy, scene, land, sampleTri,
     if(name==='north-inpungwon.js')return import('../../public/app-ext/north-inpungwon.js');
     if(name==='north-jangchonwon.js')return import('../../public/app-ext/north-jangchonwon.js');
     if(name==='north-cycles.js')return import('../../public/app-ext/north-cycles.js');
+    if(name==='north-court-walls.js')return import('../../public/app-ext/north-court-walls.js');
     if(name==='north-signals.js')return import('../../public/app-ext/north-signals.js');
     if(name==='north-fair.js')return import('../../public/app-ext/north-fair.js');
     if(name==='north-seafood.js')return import('../../public/app-ext/north-seafood.js');
@@ -892,6 +939,7 @@ const local = await loadNorth({ toXZ:xy, scene, land, sampleTri,
     if(name==='north-forecourt.js')return import('../../public/app-ext/north-forecourt.js');
     if(name==='north-park.js')return import('../../public/app-ext/north-park.js');
     if(name==='north-waiting.js')return import('../../public/app-ext/north-waiting.js');
+    if(name==='north-grain-yards.js')return import('../../public/app-ext/north-grain-yards.js');
     if(name==='north-trains.js')return import('../../public/app-ext/north-trains.js');
     if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
     // Count painted panels without dropping the factories used on approach.
@@ -1608,6 +1656,7 @@ seasonalSites.push({...chongjinLake,key:'chongjinLake'},{...chongbongWalk,key:'c
   {...taechon,key:'taechon'},
   {...sasum,key:'sasum'},
   {...changsonggak,key:'changsonggak'},
+  {...kumyaLane,key:'kumyaLane'},
   {...sinhung,key:'sinhung'},
   {...hotelSteps,key:'hotelSteps'});
 seasonalSites.push({...musanCentre,key:'musanCentre'});
@@ -5966,6 +6015,51 @@ for(const p of heritage) {
       assert.equal(floor(0,11.824),undefined);
       assert.equal(floor(0,15.664),undefined);
       assert.ok(!row.parent&&!crew.parent&&!scene.getObjectByName(name));
+    }
+  }finally{
+    if(env===undefined)delete game.env;else game.env=env;
+    if(weather===undefined)delete game.weather;else game.weather=weather;
+    displayHour=saved;
+  }
+}
+// Cancellation, separation of weather and season, two visits.
+{
+  const {x,z}=kumyaLane,pos={x:21126.94338,z:-219858.59001};
+  const name='KP Kumya maize lane',game=globalThis.__game;
+  const a=kumyaLane.angle*Math.PI/180;
+  const floor=(u,v)=>local.railPlatform(x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a)+v*Math.cos(a));
+  const pending=local.prime(x,z,collider);
+  await local.prime(0,0,collider);
+  await pending;
+  assert.ok(!scene.getObjectByName(name));
+  const saved=displayHour,env=game.env,weather=game.weather;
+  try{
+    for(const start of [9,15]){
+      displayHour=start;
+      game.env=undefined;game.weather={mode:'clear'};
+      await local.prime(x,z,collider);
+      function update(k){
+        local.update(pos,new Map(),collider,()=>({k}));
+        local.vehicles.frame(280,pos);
+      }
+      update('summer');
+      const row=scene.getObjectByName(name),cart=scene.getObjectByName('KP Kumya oxcart');
+      assert.ok(row&&cart.visible&&cart.material.opacity>.95);
+      const g=row.geometry,total=g.index.count;
+      assert.equal(g.drawRange.count,total);
+      assert.ok(Number.isFinite(floor(-20.899,0)));
+      assert.equal(floor(0,0),undefined);
+      game.weather.mode='rain';update('summer');assert.ok(!cart.visible);
+      game.weather.mode='clear';update('bare');
+      assert.ok(!cart.visible&&g.drawRange.count>0&&g.drawRange.count<total);
+      for(const h of [6.49,6.5,17.99,18]){
+        displayHour=h;update('autumn');
+        assert.equal(cart.visible,h>=6.5&&h<18);
+        assert.equal(g.drawRange.count,total);
+      }
+      await local.prime(0,0,collider);
+      assert.equal(floor(-20.899,0),undefined);
+      assert.ok(!row.parent&&!cart.parent&&!scene.getObjectByName(name));
     }
   }finally{
     if(env===undefined)delete game.env;else game.env=env;
