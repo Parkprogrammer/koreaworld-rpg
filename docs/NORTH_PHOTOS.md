@@ -352,6 +352,20 @@ At the left of the [station photograph](https://commons.wikimedia.org/?curid=141
 
 Both OpenStreetMap apartment outlines carry the three-storey and 9 m tags. The Copernicus Sentinel-2 views (S2C_51SXC_20250623_0_L2A and S2A_51SXC_20261028_0_L2A) help separate the fields from the salt ponds. The 10 m pixels cannot resolve a window or a path. Moravius photographed other streets in Nampho. The first view informs the pale blue top floor and shallow hip roof, the second the balcony returns and cornice. The third shows two pupils with satchels beside squat concrete posts with light caps. Openings, quilts, planters, the path and the pupils' movements are interpretations. The game distributes none of the photographs.
 
+<a id="unjong-tasting"></a>
+
+### 봉산 은정휴계소의 야외 매대
+
+[고려투어의 매점 사진](https://koryogroup.com/travel-guide/reunification-highway-unjong-resthouse-shop-north-korea-travel-guide)에 있는 야외 매대에서 연한 하늘색 긴소매와 흰 반소매, 짙은 치마, 앞줄의 작은 갈색 병과 그 옆의 납작한 선물갑을 참고했습니다. 사탕 양끝의 꼬임과 포장 무늬는 새로 그렸습니다. 사람 수를 둘로 줄였고 두 사람이 상자와 음료를 들어 보이는 동작과 진열 순서는 추정입니다.
+
+[2006년부터 2017년까지 찍은 외관](https://koryogroup.com/blog/before-after-pyongyang-kaesong-highway-highway-rest-stop) 중 분홍색 띠가 보이는 사진을 기존 건물과 대조했습니다. [회랑 건물](https://www.openstreetmap.org/way/178687939)과 [길 한쪽](https://www.openstreetmap.org/way/477403953), [맞은편 차도](https://www.openstreetmap.org/way/477403954)는 OpenStreetMap을 따릅니다. 2025년 6월 22일과 2026년 10월 8일 Sentinel-2 L2A의 52SBH 타일에서 도로와 양쪽 들판을 비교했습니다. 영상 해상도로 매대 위치를 알 수 없어 시민 동선을 비켜 남쪽 휴게 마당에 놓았습니다.
+
+### Outdoor counter at Unjong Rest House, Pongsan
+
+The [Koryo Tours shop photographs](https://koryogroup.com/travel-guide/reunification-highway-unjong-resthouse-shop-north-korea-travel-guide) show pale blue and white shirts, dark skirts, small brown bottles and shallow gift boxes. The wrappers and labels are original. The two attendants, gestures and spacing are an interpretation of a larger group.
+
+The pink trim in [the later exterior photographs](https://koryogroup.com/blog/before-after-pyongyang-kaesong-highway-highway-rest-stop) also appears on the game's existing gallery. OpenStreetMap records the building and both carriageways. Sentinel-2 L2A scenes S2A_52SBH_20250622_0_L2A and S2A_52SBH_20261008_1_L2A show the road and fields. Neither resolves a stall. Its place on the south apron leaves the existing pedestrian route open.
+
 <a id="nampho-stands"></a>
 
 ### 남포역 광장과 대로의 두 매대 / The forecourt and boulevard in Nampho

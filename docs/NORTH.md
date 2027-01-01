@@ -140,6 +140,12 @@ Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pock
 
 Find the pale blue upper floor at 38.724377, 125.322912. Look up from the lane for open casements, a drying rack and four vents along the shallow hip roof. On a warm dry day two pupils walk together along the dirt path behind the low stone caps. The longer building about 490 m to the southeast has balconies with quilts and planter boxes. The footprints and heights follow OpenStreetMap. The finishes are interpretations of [other streets in Nampho](NORTH_PHOTOS.md#nampho-homes).
 
+### 봉산 은정휴계소의 바깥 매대 / Outdoor sales at Unjong Rest House
+
+**봉산 은정휴계소**를 검색해서 고속도로 위 회랑의 남쪽 계단으로 내려갑니다. 큰 창이 난 건물 동쪽에 천을 덮은 접이식 매대가 있습니다. 맑고 따뜻한 낮에는 두 판매원이 번갈아 선물갑과 음료를 들어 보입니다. [매점 사진과 위치 추정 근거](NORTH_PHOTOS.md#unjong-tasting)를 함께 볼 수 있습니다.
+
+Search for **Unjong Rest House, Pongsan**. From the bridge over the highway, take the south stairs and walk along the east side of the shop. Two attendants take turns showing a gift box and a drink at a folding table. Look for them in warm, dry daylight. See the [photographs and placement notes](NORTH_PHOTOS.md#unjong-tasting).
+
 ### 남포역의 자전거 수리와 청량음료 매대 / Bicycle repair and drinks outside Nampho Station
 
 [남포역 앞](NORTH_PHOTOS.md#nampho-stands)에서 자전거 네 대가 서 있는 광장 북쪽으로 가면 나무 상자에 앉은 수리공이 보인다. 바퀴 너머로 스패너를 돌리고 손바닥으로 타이어를 밀어 본다. 펌프 옆에는 헝겊 자루와 고무관, 땜질 재료를 넣은 작은 통이 있다.
