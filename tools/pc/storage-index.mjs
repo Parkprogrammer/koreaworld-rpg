@@ -36,12 +36,15 @@ const unported={
     // Street relationships, households and county visits belong to
     // the shared local world across changes of the active body.
     'koop.neighbor-stories.v1','koreaworld.county-life.v1',
+    // One shared expedition book, one exhibition ledger per region.
+    // Record only the static prefix of the latter. Neither travels with a save.
+    'seoulworld.journey.expeditions.v1','seoulworld-rpg.exhibitions.v1.',
     'seoulworld-rpg.er-debt.v1','seoulworld-rpg.seongsu-shoes.v1','seoulworld-rpg.yeouido.ticket.v1',
     'seoulworld.trail-plans.v1','koreaworld.intermodal.visits.v1'],
   // Island and rural books nest entries by actor. The other four append an
   // encoded actor ID. Only the literal prefixes belong in a source report.
   localactor:['seoulworld-rpg.islands.v1','seoulworld-rpg.rural.v1','seoulworld-rpg.journey.active.v1.',
-    'seoulworld-rpg.journey.plan.v1.','seoulworld-rpg.journey.regional.v1.','seoulworld-rpg.journey.trails.v1.'],
+    'seoulworld-rpg.journey.plan.v1.','seoulworld-rpg.journey.regional.v1.','seoulworld-rpg.journey.trails.v1.','seoulworld-rpg.postcard.v1.'],
   // Tab-scoped navigation pins. Neither pin proves completion.
   session:['koop:rail-itinerary:1','seoulworld-rpg:day-trip:1']
 };
