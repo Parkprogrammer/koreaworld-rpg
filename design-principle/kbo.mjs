@@ -25,11 +25,15 @@ export async function run({page,url,device,capture}){
     await document.fonts.ready;
     return true;
   },device!=='pc');
-  for(const [name,role] of [['entry',0],['seat',0],['pitcher',11],['batter',2],['lineup',0]]){
+  for(const [name,role] of [['entry',0],['seat',0],['pitcher',11],['batter',2],['lineup',0],['book',0]]){
     if(ready){
       if(name==='seat')await page.click('.kb-open');
       await page.evaluate(role=>window.kboView(role),role);
       if(name==='lineup')await page.click('.kb-lineup');
+      if(name==='book'){
+        await page.click('.kb-line button');
+        await page.click('.kb-book');
+      }
       const collisions=await page.evaluate(()=>{
         const rects=[...document.querySelectorAll('.kb-nav,.kb-play,.kb-strip,.kb-grid,.kb-right,.kb-tags')]
           .map(x=>x.getBoundingClientRect()).filter(r=>r.width);

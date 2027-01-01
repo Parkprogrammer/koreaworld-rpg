@@ -49,7 +49,7 @@ export function picture(match,eyeRole=0) {
   const release=[MOUND-throwing*.91,.03,1.58];
   const target=active?p.ball(t):[release[0]-.45,arm*.37,1.59+.51*arm];
   const players=[];
-  const contact=p?.field && p.kind!=='foul';
+  const contact=p?.field&&!p.field.steal&&p.field.kind!=='foul';
   const step=p?.swing ? clamp((t+.17-p.timing*.06)/.35) : 0;
   let batter;
   for(let i=0;i<9;i++) {
@@ -64,7 +64,12 @@ export function picture(match,eyeRole=0) {
       const grasp=clamp(1-Math.abs(t-d.pickup)/.43),toss=clamp(1-Math.abs(t-d.release)/.36);
       pose={arm:-.5-grasp*clamp(d.point[2]*1.5,0,2.47),crouch:grasp*clamp(1-d.point[2]),arm2:toss*(t<d.release?2.5:-1.85)};
     }
-    if(i===d?.receiver&&Math.abs(t-d.arrival)<.5)pose={arm:-1.15,crouch:.19};
+    const relay=d?.legs?.find(l=>l.receiver===i&&Math.abs(t-l.arrival)<.32);
+    const pivot=d?.legs?.[1];
+    if(relay||i===d?.receiver&&Math.abs(t-d.arrival)<.5)pose={arm:-1.15,crouch:.19};
+    if(pivot?.from===i&&t>pivot.time&&t<pivot.release+.3){
+      pose={arm:-1.05,arm2:t<pivot.release?2.5:-1.85,crouch:.16};
+    }
     players.push({i:(1-h)*13+i,role:fielder(s,i),u,v,y,aim:t>0?target:i===1?FIELD[0]:[0,0],pose});
   }
   for(const [i,id] of [hitter(s),...s.on].entries()){
@@ -81,8 +86,11 @@ export function picture(match,eyeRole=0) {
   // inside the backstop on a line above home, never a broadcast cutaway.
   let eye=eyeRole?[-.4,eyeRole>10?21:-21,1.63]:match.park.seat;
   if(self)eye=[self.u,self.v,self.y+(self.pose?.crouch===1?1.18:1.615)];
-  const flight=contact&&t>.04;
-  const follow=flight?target:self?.i%13===0?[0,0,.86]:[MOUND,0,1.33];
+  const flight=(contact||p?.field?.steal)&&t>.04;
+  const face=eyeRole===match.pitcher||self&&self.i%13>1&&self.i%13<9?[0,0,.86]:[MOUND,0,1.33];
+  const near=flight&&self&&Math.hypot(target[0]-eye[0],target[1]-eye[1])<2.2;
+  const bag=p?.field?.legs?.find(l=>l.from===self?.i%13&&t<=l.release)?.target;
+  const follow=near?(bag?[...bag,1.12]:face):flight?target:face;
   const look=self?follow:flight?lerp([12,0,1],target,clamp(t*1.9)*.84):[12,0,1];
   return {players,batter,eye,look,target,step,active,wind,eyeRole,contact};
 }
@@ -136,7 +144,7 @@ export function* troupe(T,clubs,park,low){
       rig.hide(base+1,3);
       if(batter){
         const fp=eyeRole===batter.role;
-        const cut=sin(step*PI),a=PI*(.5+1.36*(step-.5));
+        const cut=p?.bunt?clamp(step*3):sin(step*PI),a=p?.bunt?PI/2:PI*(.5+1.36*(step-.5));
         const x=batter.v+(fp?-.10:.23)+cut*(fp?.33:0);
         const z=-batter.u-(fp?.59:.10)+cut*(fp?.38:-.11);
         const y=1.414-.44*cut,tilt=.27+cut*(1.31+(.97-(p?.pitch.h??.97))*.99);

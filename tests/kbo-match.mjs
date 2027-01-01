@@ -4,9 +4,10 @@ import * as T from '../src/three-ns.js';
 import { planPark, matchLayout } from '../src/landmarks/ballpark-plan.js';
 import { buildDome } from '../public/places/gocheok-hall.js';
 import { teams, positions, hitter, fielder, orderOf, slot } from '../public/grounds/kbo/teams.js';
-import { initial, settle, play, autoPitch, autoBat, runner, pitchCode, swingCode } from '../public/grounds/kbo/rules.js';
+import { initial, settle, play, autoPitch, autoBat, runner, pitchCode, swingCode, liveBall, location } from '../public/grounds/kbo/rules.js';
 import { trace, defense, distance, wallCrossing, BAGS } from '../public/grounds/kbo/diamond.js';
 import { picture, troupe } from '../public/grounds/kbo/scene.js';
+import { saveGame, resumeGame } from '../public/grounds/kbo/book.js';
 import { Match } from '../public/grounds/kbo/session.js';
 import { encode, decode } from '../public/grounds/kbo/wire.js';
 
@@ -139,3 +140,101 @@ for(const [home,team] of teams.entries()){
 for(const k of ['strike','miss','strikeout','ball','walk','foul','single','double','ground','fly','homer'])assert.ok(calls.has(k),k);
 console.log('[PASS] 10 clubs, 9 parks,',total,'pitches and',calls.size,'calls');
 dome.dispose();
+
+// A relay, tag and close force play must reach the same bags as the calls.
+const loaded={...start,next:[3,0],on:[4,3,2]};
+const dp=liveBall(loaded,out,2);
+assert.equal(dp.kind,'doublePlay');
+assert.deepEqual(dp.field.legs.map(l=>l.bag),[2,1]);
+for(const leg of dp.field.legs){
+  const spot=dp.field.ball(leg.arrival);
+  assert.ok(distance(spot,BAGS[leg.bag])<.001);
+  assert.ok(distance(spot,defense(leg.receiver,dp,leg.arrival))<.001);
+}
+assert.equal(settle(loaded,dp.kind,dp.plan).runs,1);
+const third=settle({...loaded,outs:1},dp.kind,dp.plan);
+assert.equal(third.runs,0);
+assert.equal(third.s.half,1);
+assert.equal(liveBall(loaded,out).field.legs[0].bag,4);
+const slower=liveBall(loaded,{...out,pickup:2.25},2);
+assert.equal(slower.kind,'choice');
+assert.deepEqual(settle(loaded,slower.kind,slower.plan).s.on,[5,0,3]);
+assert.equal(liveBall(loaded,out,1,true).kind,'sacBunt');
+const deep=liveBall(loaded,trace(jamsil,[42,0,14]));
+assert.equal(deep.kind,'sacFly');
+assert.equal(deep.plan.starts[3],deep.field.pickup);
+assert.equal(settle(loaded,deep.kind,deep.plan).runs,1);
+assert.equal(liveBall({...loaded,outs:2},deep.field).kind,'fly');
+const sprint={...start,next:[1,0],on:[2,0,0]};
+const safe=play(sprint,jamsil,fast,1,3*194541,true);
+assert.equal(safe.steal,'stolen');
+assert.equal(safe.s.strikes,1);
+assert.deepEqual(safe.s.on,[0,2,0]);
+const caught=play({...sprint,outs:2},jamsil,fast,1,5*194541,true);
+assert.equal(caught.steal,'caught');
+assert.equal(caught.s.half,1);
+assert.deepEqual(caught.s.next,[1,0]);
+assert.equal(caught.s.strikes,0);
+const strikeDouble=play({...sprint,outs:1,strikes:2},jamsil,fast,1,5*194541,true);
+assert.equal(strikeDouble.s.half,1);
+assert.deepEqual(strikeDouble.s.next,[2,0]);
+assert.equal(play({...sprint,balls:3},jamsil,1,1,1,true).kind,'walk');
+assert.ok(Array.from({length:60},(_,seed)=>play({...start,strikes:2},jamsil,fast,93,seed*719))
+  .some(p=>p.kind==='strikeout'&&p.field.kind==='foul'));
+const pitches=new Set();
+for(let i=0;i<5;i++){
+  const p=play(start,jamsil,pitchCode(i,2,2),1,12);
+  pitches.add(p.ball(-p.pitch.flight/2).join());
+}
+assert.equal(pitches.size,5);
+assert.equal(encode(loaded,0,20,true,125,95,1,4).length,16);
+console.log('[PASS] Relays, force outs, sacrifice, steal, third out, bunt foul and five flights');
+
+// Feed the same commands as the UI for the entire game, holding one slot
+// through changes of sides. Also leave mid-game and restore the saved book.
+const memory=new Map(),storage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
+for(const role of [11,2,0]){
+  let game=new Match(jamsil,0,1),throws=0,swings=0,count=0;
+  game.start(1,0,0);game.choose(role);
+  const halves=new Set();
+  while(!game.s.over){
+    assert.ok(++count<750);
+    halves.add(game.s.half);
+    if(game.pitcher===role){
+      game.tick(game.t+20000);
+      assert.equal(game.pitch,0);
+      assert.ok(game.throw(pitchCode(throws++%5,1+count%3,2),game.t-3100));
+    }
+    game.tick(game.t-400);
+    if(game.batter===role){
+      const q=location(game.pitch);
+      if(q.inside)assert.ok(game.swing((q.y-1)*3+q.x-1,game.t-50,swings++%3));
+    }
+    game.tick(game.t+210);
+    assert.ok(game.result);
+    game.tick(game.t+Math.ceil(game.result.duration*1000)+1);
+    assert.equal(game.role,role);
+    assert.equal(game.book.pitches,count);
+    if(count===93){
+      saveGame(game,storage);
+      const next=new Match(jamsil,game.t,3);
+      assert.ok(resumeGame(next,game.t,storage));
+      assert.deepEqual(next.s,game.s);
+      assert.deepEqual(next.book,game.book);
+      assert.equal(next.role,role);
+      game=next;
+    }
+  }
+  assert.ok(halves.size>=17);
+  assert.equal(game.book.players[1].p+game.book.players[11].p,count);
+  for(const i of [0,1]){
+    assert.equal(game.book.lines[i].reduce((a,b)=>a+b,0),game.s.score[i]);
+    const arms=game.book.players[slot(1-i,0)];
+    const lineup=game.book.players.slice(slot(i,1),slot(i,9)+1);
+    for(const key of ['h','hr','bb','k'])assert.equal(arms[key],lineup.reduce((n,b)=>n+b[key],0));
+  }
+  if(role===11)assert.equal(throws,game.book.players[11].p);
+  if(role===2)assert.ok(swings>1);
+  console.log('[PASS] Role',role,halves.size,'halves',count,'pitches',throws,'deliveries',swings,'swings',game.s.score);
+}
+assert.ok(!resumeGame(new Match(jamsil,0,0),0,{getItem:()=>'{bad'}));

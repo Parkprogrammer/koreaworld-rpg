@@ -102,3 +102,42 @@ body.kb-playing > :not(#c,#kbo-view,script,style,link) {visibility:hidden!import
   #kbo-view .kb-call{font-size:17px}
   #kbo-view .kb-go{min-width:90px;min-height:44px}
 }
+
+#kbo-view .kb-tags{padding:0 0 0 10px;align-items:center;gap:8px}
+#kbo-view .kb-book,#kbo-view .kb-zoom{font-size:12px;padding:6px 10px;min-height:36px;border-radius:7px}
+#kbo-view .kb-box{width:min(530px,96vw);font-variant-numeric:tabular-nums}
+#kbo-view .kb-table{border-collapse:collapse;width:100%;margin:0 0 14px;font-size:13px;text-align:center}
+#kbo-view .kb-table th{color:#99b6cb;font-size:11px}
+#kbo-view .kb-table td,#kbo-view .kb-table th{padding:5px 1px;border-bottom:1px solid #ffffff17}
+#kbo-view .kb-table tr:nth-child(even){background:#ffffff06}
+#kbo-view .kb-table tr.kb-current{color:var(--lime);background:#39826445}
+#kbo-view .kb-arm{color:var(--lime);padding:5px 0;font-size:13px}
+#kbo-view .kb-history{border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:2px;
+  font-size:12px;padding:8px 0;font-weight:450}
+#kbo-view .kb-history strong{text-align:right;color:#ffda82}
+#kbo-view .kb-history small{grid-column:1/-1;color:#c7dbe9;font-size:12px}
+#kbo-view .kb-tactics{position:absolute;bottom:calc(var(--end) + 98px);left:50%;transform:translateX(-50%)}
+#kbo-view .kb-bags{display:flex;gap:4px;white-space:nowrap}
+#kbo-view .kb-types{display:grid;grid-template-columns:repeat(3,1fr)}
+#kbo-view .kb-types button{font-size:13px;padding:7px}
+@media(max-width:740px){
+  #kbo-view .kb-types{grid-template-columns:repeat(2,1fr)}
+  #kbo-view .kb-types button{font-size:12px;padding:5px 3px}
+  #kbo-view .kb-right{width:min(38vw,175px)}
+  #kbo-view .kb-tactics{bottom:calc(var(--end) + 111px)}
+  #kbo-view .kb-bags button{padding:7px 10px}
+}
+@media(max-height:510px){
+  #kbo-view .kb-types{grid-template-columns:repeat(2,1fr)}
+  #kbo-view .kb-right{width:150px}
+  #kbo-view .kb-types button{font-size:12px;padding:5px}
+  #kbo-view .kb-tactics{bottom:calc(var(--end) + 88px)}
+  #kbo-view .kb-play{font-size:12px}
+}
+@media(max-width:610px) and (max-height:510px){
+  #kbo-view .kb-input{bottom:var(--end)}
+  #kbo-view .kb-grid button{width:24px;height:24px}
+  #kbo-view .kb-play{width:calc(100vw - 318px);font-size:11px}
+  #kbo-view .kb-right{width:128px}
+  #kbo-view .kb-nav button{padding:4px;font-size:11px}
+}

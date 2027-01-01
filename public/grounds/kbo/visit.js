@@ -1,3 +1,4 @@
+import { saveGame, resumeGame } from './book.js';
 import { Match } from './session.js';
 import { panel } from './panel.js';
 import { board } from './board.js';
@@ -28,7 +29,7 @@ function range(park,[u,v,y]){
 // The dome already owns its seat and renderer, so use the hall's shot hook.
 function camera(g,park,hall,close){
   const st=g.st,from=st.tpFrom,body=g.getPerson?.(),visible=body?.visible;
-  const before={yaw:st.camYaw,pitch:st.camPitch,dist:st.camDist,fov:g.camera.fov};
+  const before={yaw:st.camYaw,pitch:st.camPitch,dist:st.camDist,fov:g.camera.fov,zoom:g.camera.zoom};
   const spot=st.pos.clone();
   let eye,look,yaw=0,pitch=0;
   const seat=()=>{g.velVec?.set(0,0,0);return true;};
@@ -46,6 +47,10 @@ function camera(g,park,hall,close){
       st.seat===seat&&st.airView===view&&st.pos.distanceTo(spot)<3),
     pan(x,y){yaw-=x*.004;pitch=clamp(pitch+y*.004,-1.06,1.06);},
     center(){yaw=pitch=0;},
+    magnify(factor){
+      const zoom=before.zoom*factor;
+      if(g.camera.zoom!==zoom){g.camera.zoom=zoom;g.camera.updateProjectionMatrix();}
+    },
     move(pic){
       eye=range(park,pic.eye);
       const target=range(park,pic.look);
@@ -60,6 +65,7 @@ function camera(g,park,hall,close){
       if(st.seat===seat)st.seat=null;
       if(st.airView===view)st.airView=null;
       if(body)body.visible=visible;
+      g.camera.zoom=before.zoom;g.camera.updateProjectionMatrix();
       if(st.tpFrom===from && (!hall||!hall.closed)){
         st.camYaw=before.yaw;st.camPitch=before.pitch;st.camDist=before.dist;
         g.camera.fov=before.fov;g.camera.updateProjectionMatrix();
@@ -72,17 +78,26 @@ function game(g,T,parent,park,hall){
   const clock=serviceClock();
   let time=Date.now(), rate=1, eye=null, can=false, dead=false, net=false;
   const match=new Match(park,time,Math.floor((time+32400000)/86400000));
+  let paused=resumeGame(match,time),savedRole=match.role,lastSaved=match.s;
+  if(paused)match.choose(0);
   const score=board(park),voice=createVoice();
   const low=g.mobile?.lowSpecActive||g.env?.quality==='low';
   let actors,job,kit='',last=performance.now();
   const night=g.scene.getObjectByName('streetlight-pools')?.material?.uniforms?.uGlow;
   function close(){
+    if(eye&&!net){
+      savedRole=match.role;
+      saveGame(match);
+      paused=true;
+    }
     eye?.stop();eye=null;
     match.choose(0);rate=1;ui.toggle(false);
   }
   function open(){
     if(dead||eye||!can||(!hall&&(g.st.seat||g.st.airView)))return;
     document.exitPointerLock?.();
+    if(!net&&paused)match.choose(savedRole);
+    paused=false;
     eye=camera(g,park,hall,close);
     ui.toggle(true);
   }
@@ -91,7 +106,12 @@ function game(g,T,parent,park,hall){
     cycle:()=>{if(!match.online)rate=rate===1?3:rate===3?8:1;},
     now:()=>match.online?clock.now():time,
     speed:()=>rate,
-    restart:(away,home)=>match.start(away,home,net?clock.now():time),
+    restart(away,home){
+      if(!match.start(away,home,net?clock.now():time))return false;
+      eye?.center();
+      return true;
+    },
+    zoom:factor=>eye?.magnify(factor),
     pan:(x,y)=>eye?.pan(x,y),center:()=>eye?.center(),
   });
   function build(){
@@ -123,15 +143,28 @@ function game(g,T,parent,park,hall){
       const now=performance.now(),elapsed=clamp(now-last,0,250);
       last=now;
       if(link){
-        if(!net){clock.sync();match.begin(clock.now()+5500);}
+        if(!net){
+          if(eye)saveGame(match);
+          paused=false;
+          clock.sync();
+          match.start(...match.s.clubs,clock.now());
+          match.begin(clock.now()+5500);
+        }
         net=true;time=clock.now();
       }else{
-        const me=match.role && (match.batter===match.role || match.pitcher===match.role);
-        if(net){time=clock.now();net=false;}
-        if(!ui.menu)time+=elapsed*(me?1:rate);
+        if(net){
+          time=clock.now();net=false;match.disconnect();
+          if(!resumeGame(match,time))match.start(...match.s.clubs,time);
+          if(!eye){paused=true;savedRole=match.role;match.choose(0);}
+        }
+        const me=match.role&&(match.batter===match.role||match.pitcher===match.role||match.s.on.includes(match.role));
+        if(!ui.menu&&!paused)time+=elapsed*(me?1:rate);
       }
       if(!visible){if(actors)actors.mesh.visible=false;match.disconnect();voice.stop();return;}
       match.tick(time,link);
+      if(eye&&!link&&lastSaved!==match.s){
+        saveGame(match);lastSaved=match.s;
+      }
       build();
       if(!actors)return;
       actors.mesh.visible=true;
@@ -141,7 +174,7 @@ function game(g,T,parent,park,hall){
       const light=park.dome?0:clamp((night?.value||0)*1.4);
       actors.draw(match,pic,dt,light);
       score.update(match.shown);
-      voice.set(match.s.over?0:.85,match.result?.runs&&match.time>0?.94:0,far);
+      voice.set(match.s.over||paused?0:.85,match.result?.runs&&match.time>0?.94:0,far);
       ui.step();
     },
     dispose(){

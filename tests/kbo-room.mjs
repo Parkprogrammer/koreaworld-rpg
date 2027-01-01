@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { Match } from '../public/grounds/kbo/session.js';
 import { encode, decode } from '../public/grounds/kbo/wire.js';
-import { pitchCode, location, swingCode } from '../public/grounds/kbo/rules.js';
+import { pitchCode, location, swingCode, initial, play } from '../public/grounds/kbo/rules.js';
+import { fielder } from '../public/grounds/kbo/teams.js';
 import { planPark, matchLayout } from '../src/landmarks/ballpark-plan.js';
 import site from '../src/landmarks/parks/jamsil.js';
 
@@ -116,3 +117,53 @@ for(const {client} of clients){
   assert.equal(client.owners.size,20);
 }
 console.log('[PASS] 20 distinct lineup slots and 2 spectators in a simulated room');
+
+for(const {client} of [...clients])leave(client);
+
+// Remote runner and infielder choices are owned by different clients.
+// The scorekeeper validates the role before broadcasting the outcome.
+const keeper=enter('k'),player=enter('n',2),viewer2=enter('z'),bat2=enter('p',3);
+advance(1800);
+const onFirst=()=>({...initial(1,0),on:[2,0,0],next:[1,0]});
+keeper.s=onFirst();
+keeper.begin(now+7500);
+advance(1500);
+assert.ok(player.stealBase());
+assert.ok(!bat2.stealBase());
+advance(4500);
+assert.equal(keeper.steal,1);
+advance(3400);
+for(const {client} of clients){
+  assert.equal(client.steal,1);
+  assert.equal(client.result.steal,keeper.result.steal);
+  assert.deepEqual(client.result.s,keeper.result.s);
+}
+advance(4500);
+assert.equal(keeper.book.history[0].steal,player.book.history[0].steal);
+assert.equal(keeper.book.history[0].steal,viewer2.book.history[0].steal);
+const arm=enter('m',11);
+advance(1500);
+keeper.s=onFirst();
+let count=0,planned;
+do{
+  keeper.begin(now+7150+50*count++);
+  planned=play(keeper.s,park,13,swingCode(4,2),keeper.seed);
+  assert.ok(count<170);
+}while(planned.kind!=='doublePlay'||planned.field.glove===0);
+const glove=fielder(keeper.s,planned.field.glove);
+assert.ok(viewer2.choose(glove));
+advance(2100);
+assert.ok(viewer2.aim(1));
+assert.ok(!viewer2.aim(5)&&!player.aim(1));
+assert.ok(arm.throw(13,now));
+advance(keeper.t-now-50);
+assert.ok(bat2.swing(4,now));
+advance(1700);
+assert.equal(keeper.bag,1);
+assert.equal(keeper.result.kind,'ground');
+for(const {client} of clients){
+  assert.equal(client.bag,1);
+  assert.deepEqual(client.result.s,keeper.result.s);
+  assert.deepEqual(client.result.ball(2),keeper.result.ball(2));
+}
+console.log('[PASS] Runner and fielder command ownership, synchronized steal and throw to first');

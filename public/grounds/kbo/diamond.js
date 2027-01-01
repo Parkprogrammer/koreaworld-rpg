@@ -103,12 +103,48 @@ export function trace(park, velocity, height=.87) {
     kind:caught?'fly':out?'ground':['','single','double','triple'][bases]};
 }
 
+// Bag numbers run 1..4 with 4 for home. A covering infielder has to
+// arrive too, even when a hard grounder gets to the glove very early.
+export function relay(field,bags) {
+  let point=field.point,from=field.glove,time=field.pickup;
+  const legs=[];
+  for(const bag of bags){
+    const target=BAGS[bag%4];
+    const receiver=bag===4?(from===1?0:1):bag===1?(from===2||field.glove===2?0:2):bag===2?
+      (from===3||from!==4&&point[1]>0?4:3):(from===5?4:5);
+    const span=distance(point,target);
+    const transfer=legs.length?.38:field.kind==='fly'?.78:field.steal?.7:.43;
+    const release=time+transfer;
+    const arrival=Math.max(release+Math.max(.14,span/33),.18+distance(FIELD[receiver],target)/7.8);
+    legs.push({from,point,time,receiver,target,release,arrival,bag});
+    time=arrival;point=[...target,1.12];from=receiver;
+  }
+  const ball=t=>{
+    if(t<field.pickup)return field.ball(t);
+    const leg=legs.find(l=>t<l.arrival)||legs[legs.length-1];
+    const {point,time,target,release,arrival}=leg, hand=[point[0],point[1],1.48];
+    if(t<release)return lerp(point,hand,(t-time)/(release-time));
+    const f=clamp((t-release)/(arrival-release)),q=lerp(hand,[...target,1.12],f);
+    q[2]+=4.9*(arrival-release)**2*f*(1-f);
+    return q;
+  };
+  const {target,receiver,arrival}=legs[legs.length-1];
+  return {...field,legs,release:legs[0].release,arrival,target,receiver,ball};
+}
+
 export function defense(i,play,t) {
   const a=FIELD[i], d=play.field;
-  if(!d || t<=0 || i!==d.glove && i!==d.receiver)return a;
+  if(!d || d.glove<0 || t<=0)return a;
   const taking=i===d.glove;
-  const b=taking?d.point:d.target;
-  const stop=taking?d.pickup:d.arrival;
-  const f=clamp((t-.23)/Math.max(.04,stop-.23));
+  const cover=d.legs?.find(l=>i===l.receiver) || (i===d.receiver?d:null);
+  if(!taking&&!cover){
+    // Back up a throw or shade towards the batted ball.
+    const shade=i>=6?12:i>=2?4:1.5;
+    return lerp(a,d.point,Math.min(.31,shade/Math.max(1,distance(a,d.point)))*
+      clamp((t-.35)/1.9)*(1-clamp((t-d.arrival)/2)));
+  }
+  const b=taking?d.point:cover.target;
+  const stop=taking?d.pickup:cover.arrival;
+  const f=clamp((t-.18)/Math.max(.04,stop-.18));
   return lerp(a,b,f*(1-clamp((t-d.arrival-.25)/Math.max(.6,distance(a,b)/7))));
 }

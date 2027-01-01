@@ -32,3 +32,10 @@ The [visual scenario](../../kbo.mjs) for `npm run ui:visual` isolates the new co
 | 타격 / Batter | PC | [Before](batter/pc-before.png) | [After](batter/pc-after.png) | [Diff](batter/pc-diff.png) |
 | 타격 / Batter | 세로 / Portrait | [Before](batter/mobile-before.png) | [After](batter/mobile-after.png) | [Diff](batter/mobile-diff.png) |
 | 타격 / Batter | 가로 / Landscape | [Before](batter/landscape-before.png) | [After](batter/landscape-after.png) | [Diff](batter/landscape-diff.png) |
+| 경기 기록 / Box score | PC | [Before](book/pc-before.png) | [After](book/pc-after.png) | [Diff](book/pc-diff.png) |
+| 경기 기록 / Box score | 세로 / Portrait | [Before](book/mobile-before.png) | [After](book/mobile-after.png) | [Diff](book/mobile-diff.png) |
+| 경기 기록 / Box score | 가로 / Landscape | [Before](book/landscape-before.png) | [After](book/landscape-after.png) | [Diff](book/landscape-diff.png) |
+
+실제 게임 화면은 한국어 PC 1366 x 768과 모바일 터치 390 x 844에서 확인했다. 관람석에서 확대하고 원래 배율로 돌아온 뒤 투구와 타격을 확인했다. [9회말 끝내기 기록](box-final.png)은 모바일에서 경기를 빠르게 진행해 촬영했다.
+
+The live Korean views use a 1366 x 768 desktop and a 390 x 844 touch viewport. The checks cover zooming from the same seat, resetting zoom, pitching and swinging. The [final scorebook](box-final.png) is from an accelerated mobile game ending in a walk-off in the bottom of the ninth.
