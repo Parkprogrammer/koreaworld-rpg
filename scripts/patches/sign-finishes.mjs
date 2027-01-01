@@ -144,8 +144,8 @@ if(old>0.){
   }
   float tone=dot(paint,vec3(.3,.59,.11)), bleach=old*(.36+.34*patina)*(letter?.6:1.);
   paint=mix(paint,vec3(tone)*vec3(1.04,1.,.93)+.035,bleach*(paint.b>max(paint.r,paint.g)?.85:1.));
-  paint=mix(paint,vec3(.21,.195,.165),old*(.10+.20*patina)*(letter?.4:1.)); // a film of dust
-  paint*=mix(vec3(1.),vec3(.90,.81,.62),old*smoothstep(.25,.6,tone)*(.55+.45*patina));
+  paint=mix(paint,vec3(.21,.195,.165),old*(.07+.13*patina)*(letter?.4:1.)); // a film of dust
+  paint*=mix(vec3(1.),vec3(.93,.88,.76),old*smoothstep(.25,.6,tone)*(.55+.45*patina));
   if(!letter && sheet==0){ // film that has peeled to the sheet behind, with a lifted dark edge
     float gone=.92-.20*smoothstep(.75,1.,old), aa=.02+footprint*3.;
     float bared=smoothstep(gone-aa,gone+aa,worn);
@@ -178,6 +178,8 @@ roughnessFactor=mix(roughnessFactor,.42,rim);
 // Dark letters are matt film: a glossy face in full sun turned them as pale as the board (sheen by eye).
 roughnessFactor=mix(roughnessFactor,.74,inkFace*(1.-smoothstep(.04,.14,dot(diffuseColor.rgb,vec3(.3,.59,.11)))));
 float sgE=sheet>0?0.:max(vSgEm,0.)*(1.-rim);
+float allDay=step(2.5,sgE); // letters that burn by day too, under a market roof
+if(allDay>0.)sgE=2.*sgE-5.;
 if(sgE>1.5)sgE=(sgE-1.)*(.3+.7*step(.28,fract(uSgT*.55+vSgPh)));
 float night=smoothstep(.12,.79,emissive.r);
 roughnessFactor=mix(roughnessFactor,.86,.75*old);
@@ -198,7 +200,7 @@ if(letter && !guide){
 float gain=guide?.15+.38*pow(front,5.):mix(.95,mix(1.75,mix(2.4,5.,smoothstep(.03,.25,min(paint.r,min(paint.g,paint.b)))),night),inkFace);
 // White and pale boards are light boxes, the brightest signs of a Korean street at night.
 if(!letter && !guide && sgE<.6)gain=mix(gain,2.3,night*smoothstep(.15,.5,dot(paint,vec3(.3,.59,.11))));
-totalEmissiveRadiance=paint*sgE*emissive.r*gain*diffuser;
+totalEmissiveRadiance=paint*sgE*mix(emissive.r*gain,max(emissive.r*gain,1.5),allDay)*diffuser;
 // Lit letters also light the board behind them. The board keeps its colour.
 if(!letter && !guide && sgE>.1)totalEmissiveRadiance+=(paint*1.1+vec3(.019,.018,.015))*(1.-rim)*night*max(0.,1.-3.*max(paint.r,max(paint.g,paint.b)));
 // A small amount of light escapes through the two existing return faces.

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { decode } from '../public/phone/intermodal/service.js';
 import assert from 'node:assert/strict';
 import { prepare } from '../public/phone/intermodal/route.js';
 import { latest, nearbyDeadlines } from '../public/phone/intermodal/arrive.js';
@@ -130,3 +132,115 @@ for (const patch of [{ transfers: 0 }, { minute: 19 }, { maxWalk: 65 }, { mode: 
 area.stops[1][1]++;
 assert.deepEqual(nearbyDeadlines(area, graph, nearby), []);
 console.log('[PASS] alternative arrivals honour distance, deadline, transfer and walk limits');
+
+// Eight closer terminals have incoming routes but no arrival in the window.
+// The ninth is served by a train from the previous service day.
+{
+  const stops = [['Origin', 0, 0], ...Array.from({ length: 9 }, (_, i) => ['', 10000 + i * 50, 0])];
+  const district = { stops, walks: [], modes: [{ base: 0 }, { base: 0 }] };
+  const inactive = Array.from({ length: 8 }, (_, i) => ride(0, 0, i + 1, 30, 1));
+  const overnight = ride(0, 0, 9, 1450, 64);
+  const timetable = prepare(district, [[], [...inactive, overnight]], true);
+  const request = { ...q, to: 1, mode: 'rail', transfers: 0 };
+  const [expected] = latest(timetable, { ...request, to: 9 });
+  assert.equal(expected.arrive, request.minute);
+  assert.deepEqual(nearbyDeadlines(district, timetable, request),
+    [{ from: 0, to: 9, fromMeters: 0, toMeters: 400, journey: expected }]);
+  assert.deepEqual(nearbyDeadlines(district, timetable, { ...request, minute: 19 }), []);
+
+  // Daily trains from a distant station do not use up the direct search
+  // budget. A later intermediate stop must not hide a nearby boarding.
+  stops.push(['Distant', 30000, 0]);
+  const distant = inactive.map((_, i) => ride(0, 10, i + 1, 5));
+  const through = { ...overnight, calls: [0, 0, 0, 10, 4, 5, 9, 10, 10] };
+  const daily = prepare(district, [[], [...distant, through]], true);
+  assert.deepEqual(nearbyDeadlines(district, daily, request),
+    [{ from: 0, to: 9, fromMeters: 0, toMeters: 400, journey: latest(daily, { ...request, to: 9 })[0] }]);
+}
+
+// Compare a single direct search against every endpoint pair. Distinct
+// distances make the ordering independent of iteration order for this grid.
+{
+  const stops = Array.from({ length: 16 }, (_, i) => ['', i < 4 ? i : 15000 + (i - 4) * 100, 0]);
+  const grid = { stops, walks: [], modes: [{ base: 0 }, { base: stops.length }] };
+  const rows = Array.from({ length: 70 }, (_, index) => ({
+    line: String(index), base: 0, days: 1 + roll(127), flags: roll(4),
+    calls: [roll(4), 0, 0, roll(4), 11, 13, 4 + roll(12), 29, 32, 4 + roll(12), 61, 61],
+    runs: [roll(120), 620 + roll(300), 1440 + roll(80), 2800]
+  }));
+  const network = prepare(grid, [rows], true);
+  for (const mode of ['coach', 'any', 'rail']) {
+    for (let weekday = 0; weekday < 7; weekday++) {
+      for (const minute of [0, 46, 720, 1439]) {
+        const request = { from: 0, to: 4, transfers: 0, weekday, minute, mode };
+        const all = [];
+        for (let from = 0; from < 4; from++) {
+          for (let to = 4; to < 16; to++) {
+            if (from === request.from && to === request.to) continue;
+            const [journey] = latest(network, { ...request, from, to });
+            if (journey) all.push({ from, to, fromMeters: from, toMeters: (to - 4) * 100, journey });
+          }
+        }
+        all.sort((a, b) => b.journey.depart - a.journey.depart ||
+          (a.fromMeters + a.toMeters) - (b.fromMeters + b.toMeters));
+        assert.deepEqual(nearbyDeadlines(grid, network, request), all.slice(0, 3));
+      }
+    }
+  }
+  for (const patch of [{ minute: 1440 }, { weekday: -1 }, { mode: 'boat' }, { maxWalk: 751 }]) {
+    assert.throws(() => nearbyDeadlines(grid, network, { ...q, to: 4, transfers: 0, ...patch }), RangeError);
+  }
+}
+console.log('[PASS] direct alternatives match exhaustive endpoint searches across 84 arrival windows');
+
+// The ninth terminal is the only one reachable after a short interchange
+// walk. Compare the full alternatives with separate destination searches,
+// including two possible boarding points on the same service.
+{
+  const stops = [['Start', 0, 0], ['Next', 100, 0], ['Coach', 10000, 0], ['Rail', 10066, 0],
+    ...Array.from({ length: 9 }, (_, i) => ['', 20000 + i * 50, 0]), ['Elsewhere', 40000, 0]];
+  const directory = { stops, modes: [{ base: 0 }, { base: 3 }], walks: [[2, 3, 66]] };
+  const feeder = { ...ride(0, 0, 2, 1430, 64), calls: [0, 0, 0, 1, 4, 5, 2, 10, 10] };
+  const trains = Array.from({ length: 9 }, (_, i) => ride(3, i === 8 ? 0 : 10, i + 1, 10, 1));
+  const network = prepare(directory, [[feeder], trains], true);
+  const request = { ...q, to: 4 };
+  for (const patch of [{}, { transfers: 2 }, { minute: 19 }, { maxWalk: 65 }, { mode: 'rail' }]) {
+    const options = [];
+    for (const from of [0, 1]) {
+      for (let to = 4; to <= 12; to++) {
+        const [journey] = latest(network, { ...request, ...patch, from, to });
+        if (journey) options.push({ from, to, fromMeters: from * 100, toMeters: (to - 4) * 50, journey });
+      }
+    }
+    options.sort((a, b) => b.journey.depart - a.journey.depart);
+    assert.deepEqual(nearbyDeadlines(directory, network, { ...request, ...patch }), options);
+  }
+}
+
+// Snapshot regression: the Dongnae coach stop is tenth by proximity to
+// Centum. Other terminals have services, but none from these origins with
+// a single change before Monday 18:00.
+{
+  const read = name => readFileSync(new URL('../public/data/intermodal/' + name, import.meta.url));
+  const directory = JSON.parse(read('directory.json'));
+  const tables = ['coach', 'rail'].map((mode, i) => {
+    const bytes = read(mode + '.bin');
+    return decode(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      directory.modes[i], undefined, true);
+  });
+  const network = prepare(directory, tables, true);
+  const station = name => directory.stops.findIndex(([label]) => label === name);
+  const to = station('센텀'), dongnae = station('동래');
+  for (const name of ['해인사', '용원', '하단역']) {
+    const from = station(name);
+    const request = { from, to, minute: 1080, weekday: 1, transfers: 1, mode: 'any', maxWalk: 750 };
+    assert.deepEqual(latest(network, request), []);
+    const [trip] = latest(network, { ...request, to: dongnae });
+    assert.equal(trip.transfers, 1);
+    const [choice] = nearbyDeadlines(directory, network, request);
+    assert.equal(choice.from, from);
+    assert.equal(choice.to, dongnae);
+    assert.deepEqual(choice.journey, trip);
+  }
+}
+console.log('[PASS] nearby deadlines include distant transfers in dense station areas');

@@ -275,7 +275,7 @@
       "name": "eetaekim",
       "github": "eetaekim",
       "kind": "human",
-      "match": ["713d53fb28315a38"],
+      "match": ["713d53fb28315a38", "782e0c20dd5cb15a"],
       "notes": [
         {
           "date": "2026-12-12",
@@ -484,6 +484,11 @@
           "date": "2026-12-22",
           "ko": "서울역 광장에서 대합실과 개찰구를 지나 기차에 오르고 도시철도로 갈아탈 수 있게 해 주셨습니다. 같은 표로 승강장 사이를 오가는 길까지 살펴 주셔서 고맙습니다.",
           "en": "Thank you for connecting Seoul Station Square to the concourse, gates, intercity trains and metro. You also checked that travelers can walk between platforms on one ticket."
+        },
+        {
+          "date": "2026-12-31",
+          "en": "Thank you for giving Seoul’s markets their own shopfronts, voices and things to do, from a lunch box at Tongin to a night auction at Garak. You also reduced the work needed to draw crowds, rooftops, railways and riverside birds.",
+          "ko": "통인시장에서 엽전으로 도시락을 채우고 가락시장에서 밤 경매를 구경할 수 있게 가게와 상인, 골목을 세심하게 만들어 주셔서 감사합니다. 군중과 옥상, 철길과 물가의 새를 그리는 부담도 줄여 주셨습니다."
         }
       ]
     },
@@ -600,6 +605,11 @@
           "date": "2026-12-27",
           "en": "Thank you for fitting 182 km of Seoul's elevated roads and ramps to the national road survey, and for giving Hannam Bridge its real slope, piers and green girders.",
           "ko": "서울 고가도로와 램프 182km를 정밀도로지도의 실측 높이에 맞추고 한남대교의 경사, 교각과 초록색 거더를 실제대로 고쳐 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-30",
+          "en": "Thank you for setting sixteen Han bridges at their surveyed deck height, bringing the Hangang parks and Seoul Forest close to what stands there, down to the shelters and the letters at the gates.",
+          "ko": "한강 다리 열여섯 개를 실측 높이에 맞추고, 한강공원과 서울숲을 쉼터와 출입구 글자까지 실제 모습에 가깝게 고쳐 주셔서 감사합니다."
         }
       ]
     },
@@ -623,6 +633,13 @@
       "github": "YeonwooSung",
       "kind": "human",
       "match": ["11c3a1db8a198b72"]
+    },
+    {
+      "id": "codex",
+      "name": "codex",
+      "github": "codex",
+      "kind": "human",
+      "match": ["36ff0f7ce728f9e5"]
     }
   ]
 }

@@ -11,9 +11,12 @@
 // The street above the walls (railing gaps at the bridges, railings along the decks, cycle tracks): data/cheonggye-track.json, made by
 //   scripts/lib/cheonggye-street.mjs. The place of the tracks is surveyed; their colour, lines and symbols are estimates.
 // Textures: scripts/textures/build-cheonggye.mjs (drawn, no photographs). Loaded by sign-extras.js, follows the player by itself.
+import { cullToView } from './view-cull.js';
+import { uploadTransforms } from '../npc/instance-uploads.js';
 import { fold, reeds } from './brook-mesh.js';
 import { arch, edges, mouth } from './stream-mouth.js';
 import { bareAt, foliageAt } from '../lib/tree-season.js';
+import { nextTurn } from '../lib/build-turn.js';
 const { floor, min, max, sin, cos, abs, hypot, PI, round } = Math;
 
 // The model of Mojeongyo carries the railings of the plaza section up to here (public/data/landmarks-meta.json).
@@ -415,6 +418,31 @@ export function trackMesh(C, a, b) {
   return { pos, col, idx };
 }
 
+/** The cycle track of the whole stream as one shape, a slice of SLICE metres at a time. No corner is shared between two faces,
+ *  so the normals of a slice are those of the whole. Returns { geometry, starts }: where each slice begins in the index. */
+export function* layTrack(T, C, length = 6000) {
+  const parts = [], starts = [0], lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  let corners = 0, far = 0, o = 0;
+  for (let a = 0; a < length; a += SLICE) {
+    const t = trackMesh(C, a, a + SLICE), g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(t.pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(t.col, 3)); g.setIndex(t.idx); g.computeVertexNormals();
+    const p = g.attributes.position.array;
+    for (let i = 0; i < p.length; i++) { const k = i % 3; if (p[i] < lo[k]) lo[k] = p[i]; if (p[i] > hi[k]) hi[k] = p[i]; }
+    parts.push(g); corners += p.length / 3; starts.push(starts.at(-1) + t.idx.length); yield;
+  }
+  const mid = lo.map((v, k) => corners ? (v + hi[k]) * .5 : 0), all = { position: new Float32Array(corners * 3), color: new Float32Array(corners * 3), normal: new Float32Array(corners * 3) }, order = new (corners > 65535 ? Uint32Array : Uint16Array)(starts.at(-1));
+  for (const [n, g] of parts.entries()) {
+    const p = g.attributes.position.array, ix = g.index.array;
+    for (const k in all) all[k].set(g.attributes[k].array, o * 3);
+    for (let i = 0; i < ix.length; i++) order[starts[n] + i] = o + ix[i];
+    for (let i = 0; i < p.length; i += 3) far = max(far, (mid[0] - p[i]) ** 2 + (mid[1] - p[i + 1]) ** 2 + (mid[2] - p[i + 2]) ** 2);
+    o += p.length / 3; if (n % 8 === 7) yield;
+  }
+  const geometry = new T.BufferGeometry(); for (const k in all) geometry.setAttribute(k, new T.BufferAttribute(all[k], 3)); geometry.setIndex(new T.BufferAttribute(order, 1));
+  geometry.boundingSphere = new T.Sphere(new T.Vector3(...mid), Math.sqrt(far));
+  return { geometry, starts };
+}
+
 const ROOF = [[-3.2, 1.35], [-3.2, 3.4], [3.2, 1.35], [3.2, 3.4]], roofs = C => C.D.plaza ? [1111.2, 1118.4, 1125.6] : [];
 /** Everything solid that starts in piece k (PIECE metres of stream); far pieces leave out railings and small stones. Pure. */
 export function solids(C, k, far = false) {
@@ -561,17 +589,30 @@ const PLANT_V = `#include <begin_vertex>
   transformed.x+=sway;transformed.z+=sway*.6;
 }`;
 
+// PLANT_V shrinks each card before adding wind. Its horizontal radius is at most
+// hypot(.5, .1) + .05 * 1.45 * hypot(1, .6) before the clump's yaw and scale.
+export function plantView(scene, leaves) {
+  return cullToView(scene, leaves, { count: () => leaves.count, boxOf(i, b) {
+    const a = leaves.instanceMatrix.array, o = i * 16, x = a[o + 12], y = a[o + 13], z = a[o + 14];
+    const r = .62 * Math.hypot(a[o], a[o + 2]) + .02;
+    b[0] = x - r; b[1] = y - .02; b[2] = z - r;
+    b[3] = x + r; b[4] = y + a[o + 5] + .02; b[5] = z + r;
+  } });
+}
+
 // the two streams wear the same pictures: loaded once, given back with the last of them
 const sheets = new Map();
 export function createCheonggyeStream({ THREE: T0 }, scene, name = 'cheonggyecheon') {
   const main = name === 'cheonggyecheon';
   const U = { tCg: { value: null }, tCgArt: { value: null }, uCgNight: { value: 0 }, uCgGreen: { value: 0 }, uCgTime: { value: 0 }, uCgWet: { value: 0 }, uCgSnow: { value: 0 } };
   const base = document.baseURI, solid = new Map(), plant = new Map();
-  let C = null, dead = false, timer = 0, body = null, leaves = null, atS = NaN, job = null, asked = false, art = 0, blank = null, old = null, fence = [], fenceAt = NaN, owner = null, lane = null, starts = [], paint = null;
+  let C = null, dead = false, timer = 0, body = null, leaves = null, leafView = null, atS = NaN, job = null, asked = false, art = 0, blank = null, old = null, fence = [], fenceAt = NaN, owner = null, lane = null, starts = [], paint = null, road = null;
   // the street above the walls: without the file the railing stops at the street masks and there is no cycle track
   let street = null; if (main) fetch(new URL('data/cheonggye-track.json', base)).then(r => r.ok ? r.json() : null).then(d => { street = d; if (C && d) { C.street = d; fenceAt = NaN; } }, () => {});
-  const pave = (d, s) => { if (!street || dead) return; if (!paint) { paint = new T0.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); paint.name = 'cgc-cycle-track'; const all = { pos: [], col: [], idx: [] }; for (let a = 0; a < 6000; a += SLICE) { const t = trackMesh(C, a, a + SLICE), o = all.pos.length / 3; starts.push(all.idx.length); for (const v of t.pos) all.pos.push(v); for (const v of t.col) all.col.push(v); for (const v of t.idx) all.idx.push(o + v); } starts.push(all.idx.length);
-      const g = new T0.BufferGeometry(); g.setAttribute('position', new T0.Float32BufferAttribute(all.pos, 3)); g.setAttribute('color', new T0.Float32BufferAttribute(all.col, 3)); g.setIndex(all.idx); g.computeVertexNormals(); g.computeBoundingSphere(); lane = new T0.Mesh(g, paint); lane.name = 'cgc-cycle-track'; lane.receiveShadow = true; lane.raycast = () => {}; scene.add(lane); }
+  // 22,000 corners. In one go this was a frame of 80 ms on the way into Jongno and Myeongdong, so it takes its turns like the rest.
+  const laying = () => { if (dead || !road) return; const t = performance.now(); let r; do r = road.next(); while (!r.done && performance.now() - t < 2); if (!r.done) { nextTurn(laying); return; } road = null; starts = r.value.starts; lane = new T0.Mesh(r.value.geometry, paint); lane.name = 'cgc-cycle-track'; lane.receiveShadow = true; lane.raycast = () => {}; lane.visible = false; scene.add(lane); };
+  const pave = (d, s) => { if (!street || dead) return; if (!paint) { paint = new T0.MeshStandardMaterial({ vertexColors: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); paint.name = 'cgc-cycle-track'; road = layTrack(T0, C); nextTurn(laying); }
+    if (!lane) return;
     // one mesh in the order of the stream: only the slices within LANES m of the eye are drawn
     const n = starts.length - 1, lo = min(n, max(0, floor((s - LANES) / SLICE))), hi = min(n, max(0, floor((s + LANES) / SLICE) + 1)); lane.geometry.setDrawRange(starts[lo], starts[hi] - starts[lo]); lane.visible = d < LANES && hi > lo && starts[hi] > starts[lo] && !scene.userData.underRoof; const w = U.uCgWet.value; paint.roughness = .9 - .4 * w; paint.color.setScalar(1 - .35 * w); };
   // the figure sheet of the procession is only on the graphics card while its wall is near
@@ -616,6 +657,7 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
     m.customProgramCacheKey = () => 'cgc-plant-1';
     leaves = new T0.InstancedMesh(g, m, CAP); leaves.name = 'cgc-plants-levels'; leaves.count = 0; leaves.visible = false; leaves.frustumCulled = false; leaves.receiveShadow = true; leaves.raycast = () => {};
     leaves.setColorAt(0, new T0.Color(0, 0, 0)); scene.add(leaves);
+    leafView = plantView(scene, leaves);
   }
   function* rebuild(s) {
     const a = floor((s - RANGE) / PIECE), b = floor((s + RANGE) / PIECE), list = []; let nv = 0, ni = 0;
@@ -641,11 +683,13 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
     for (let k = a; k <= b; k++) { const away = abs((k + .5) * PIECE - s); for (const p of plant.get(k)) if (away < RANGE * .5 || p[8] < .6) all.push([p[8] * (.35 + away / RANGE), p]); }
     all.sort((p, r) => p[0] - r[0]);
     const n = min(CAP, all.length); for (let i = 0; i < n; i++) { const [x, y, z, t, w, h, card, shade] = all[i][1]; leaves.setMatrixAt(i, M.compose(V.set(x, y, z), Q.setFromAxisAngle(Y, t), Z.set(w, h, w))); leaves.setColorAt(i, K.setRGB(card / 8, shade, 0)); }
-    leaves.count = n; leaves.visible = n > 0; leaves.instanceMatrix.needsUpdate = leaves.instanceColor.needsUpdate = true;
+    leaves.count = n; leaves.visible = n > 0;
+    if (n) uploadTransforms(leaves, n);
+    leafView.changed();
     api.stats = { triangles: ni / 3 + n * 12, plants: n, solids: ni / 3 };
   }
   const strip = () => { if (tub && !bare) { job = null; tub.set(0, [], -1); bare = true; } }; // nobody near: walls and water in long pieces
-  const pump = () => { if (dead || !job) return; const t = performance.now(); while (performance.now() - t < 2) if (job.next().done) { job = null; return; } setTimeout(pump, 16); };
+  const pump = () => { if (dead || !job) return; const t = performance.now(); while (performance.now() - t < 2) if (job.next().done) { job = null; return; } nextTurn(pump); };
   const api = {
     stats: null, get ready() { return (!!body || dressed) && !job; }, get pictures() { return art === 2; },
     update() {
@@ -665,7 +709,7 @@ diffuseColor.rgb=mix(cgT.rgb*.66,vec3(.3,.52,.12)*(.12+cgL*1.15),uCgGreen*(1.-sm
       if (d > 160 || scene.userData.underRoof) { if (body) body.visible = leaves.visible = false; atS = NaN; strip(); return; }
       if (!job && (!(abs(s - atS) < MOVE) || tub && stood !== (scene.userData.streamTrees || stood))) { atS = s; job = rebuild(s); pump(); }
     },
-    dispose() { dead = true; clearInterval(timer); for (const m of [body, leaves]) if (m) { m.removeFromParent(); m.geometry.dispose(); if (m === leaves) m.material.dispose(); } if (lane) { lane.removeFromParent(); lane.geometry.dispose(); } paint?.dispose(); for (const u of [U.tCg, U.tCgArt]) if (u.value && u.value !== blank) give(u.value); blank?.dispose(); unfence(); },
+    dispose() { dead = true; clearInterval(timer); leafView?.dispose(); for (const m of [body, leaves]) if (m) { m.removeFromParent(); m.geometry.dispose(); if (m === leaves) m.material.dispose(); } if (lane) { lane.removeFromParent(); lane.geometry.dispose(); } paint?.dispose(); for (const u of [U.tCg, U.tCgArt]) if (u.value && u.value !== blank) give(u.value); blank?.dispose(); unfence(); },
   };
   timer = setInterval(api.update, 400);
   return api;

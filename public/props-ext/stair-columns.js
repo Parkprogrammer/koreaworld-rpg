@@ -10,6 +10,7 @@ import { hash } from './alley-life.js';
 import { bayLines, wallTone } from './civic-fronts.js';
 import { FACE, wallClass } from './facade-relief.js';
 import { wallSigns } from './wall-signs.js';
+import { dropTurn, nextTurn } from '../lib/build-turn.js';
 
 const FAR = 230, FAR_LOW = 110, MAX = 1600, GLASS = .0627; // depth of window glass in box-surface.js
 export const LEAST = [18, 6]; // metres of wall, storeys
@@ -41,6 +42,11 @@ export function* columnWalls(F, road) {
     const L = Math.hypot(F[o + 2] - F[o], F[o + 3] - F[o + 1]), storeys = F[o + 9] - F[o + 8], h = F[o + 5] - F[o + 4];
     const small = L < LEAST[0] || storeys < LEAST[1] - .2;
     if (L < LOW[0] || storeys < LOW[1] - 1.2 || storeys > 5.4 && small || h / storeys < 2.5 || h / storeys > 4.6 || F[o + 10] >= 5000) continue;
+    // On a low house the wall starts below grade. Its buried foot can
+    // make two floors look like three and cover the front gate. Odd window
+    // blocks use the residential grid, with row 16 at ground level.
+    const v = F[o + 9];
+    if (small && (v >> 9 & 1) && F[o + 10] < 0 && F[o + 11] < 0 && v % 512 - 16 < LOW[1] - .2) continue;
     const c = wallClass(F[o + 17], F[o + 18], F[o + 19], 0, F[o + 20], F[o], F[o + 1], F[o + 4] - F[o + 10])[0], bay = L / Math.abs(F[o + 7] - F[o + 6]);
     if (c === 0 || c === 3 || c === 8 || small && c === 2 || !(bay > 1.8 && bay < 4.8)) continue;
     yield;
@@ -107,7 +113,7 @@ export function createStairColumns({ THREE }, scene, relief) {
     work: for (const t of tiles.values()) while (t.job) {
       const r = t.job.next();
       if (r.done) { t.job = null; t.list = r.value; changed = true; }
-      if (performance.now() - t0 > 1) { if (t.job) again = setTimeout(pump, 30); break work; }
+      if (performance.now() - t0 > 1) { if (t.job) again = nextTurn(pump); break work; }
     }
     const next = Math.round(P.x / 25) + ',' + Math.round(P.z / 25);
     if (changed || next !== key) { key = next; draw(P.x, P.z); }
@@ -115,5 +121,5 @@ export function createStairColumns({ THREE }, scene, relief) {
   }
   let again = 0;
   const timer = setInterval(() => { if (!again) pump(); }, 700);
-  return { dispose() { clearInterval(timer); clearTimeout(again); tiles.clear(); if (pool) { pool.clear('stair-columns'); pool.release(); pool = null; } delete scene.userData.stairColumns; } };
+  return { dispose() { clearInterval(timer); dropTurn(again); tiles.clear(); if (pool) { pool.clear('stair-columns'); pool.release(); pool = null; } delete scene.userData.stairColumns; } };
 }

@@ -6,6 +6,34 @@ import { gameNow } from './game-day.js'; // 31차: 가게 날짜 규칙(쉬는 �
 import { bokOf, holidayOf, isRestDay, isSuneung, kstDate, lunarEve, lunarPhase, schoolCeremony, summerPeak } from './kr-holidays.js';
 import { closesOn, martRule, SUNDAY } from './mart-days.js';
 import { bigHospital } from './hospital-tier.js';
+import { emptiedKey } from './emptied-zones.js';
+
+// Opening hours use the shop pin, including when only shopsAt is loaded.
+// Older sign rows have only the visible entrance. Never use these keys
+// to move a door, change a receipt or identify a saved transaction.
+const scheduleKey = (name, x, z) => name + '@' + Math.round(x) + ',' + Math.round(z);
+export const signClockId = r => scheduleKey(r[3], r.pinX ?? r[0], r.pinZ ?? r[1]);
+export const shopClockId = s => s.clockId ?? scheduleKey(s.name, s.sx ?? s.x, s.sz ?? s.z);
+
+// Compile each register once. A shop described as food can have a name
+// that also matches a gallery or a flower shop. Use the same fallback
+// whether choosing a destination on foot or ordering from its menu.
+const tradeLists = new WeakMap();
+export function tradeList(J) {
+  let re = tradeLists.get(J);
+  if (!re) {
+    re = J.shop.map(([k, r]) => [k, r && new RegExp(r, 'i')]);
+    tradeLists.set(J, re);
+  }
+  return re;
+}
+export function kindOf(re, notFood, name, cat) {
+  let hit = re.find(([, r]) => !r || r.test(name));
+  if (cat === 0 && notFood?.includes(hit?.[0])) hit = re.at(-1);
+  return hit && (hit[1] || cat === 0 ? hit[0] : 'info');
+}
+
+
 
 // 'wd' 평일, 'sat' 토요일, 'rest' 일요일과 공휴일(토요일인 공휴일 포함). __game.weekday(0 일 .. 6 토)가 있으면 그 요일로 본다 (점검용)
 // 시내 도로 속도(km/h, city-interact.json taxiSpeed): 쉬는 날이면 휴일 값, 평일이면 출퇴근 시간대 값 또는 평일 평균. 여름 휴가 절정(kr-holidays summerPeak,
@@ -134,6 +162,7 @@ export const NIGHT_PHARM = { share: 0.008, end: 25, restStart: 10 };
 export const ALL_DAY = /24시|24h|무인(?!민원)/i;
 const ALL_DAY_NOT = ['civic', 'lib', 'martBig'];
 export function hoursFor(k, J, t = gameNow(), id = '', g = globalThis.__game?.weekday) {
+  if (emptiedKey(id)) return null; // moved out, waiting for demolition
   k = subKind(k, J, id);
   if (id && ALL_DAY.test(id.split('@')[0]) && !ALL_DAY_NOT.includes(k)) return [0, 24];
   if (k === 'pharm' && id && fnv(id + ':npm') < NIGHT_PHARM.share) { const o = J?.openDay?.[dayType(t, g)]?.pharm, b = o === undefined ? J?.open?.pharm : o; return [b ? b[0] : NIGHT_PHARM.restStart, NIGHT_PHARM.end]; }

@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join as join_ } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { overlap, plan, readsBuild } from './ci-tests.mjs';
-import { alignShaderKeys, groupOf, isSharedList, keepParts, mergeShared, recountRegistry, REGISTRY } from './lib/json-merge.mjs';
+import { alignShaderKeys, DICTIONARY, sayOnce, groupOf, isSharedList, keepParts, mergeShared, recountRegistry, REGISTRY } from './lib/json-merge.mjs';
 
 export const label = 'ready to merge';
 // Works on branches that are older than the script too.
@@ -166,7 +166,7 @@ export function missing(ours, theirs) {
 
 const ownFile = e => /not our ref/.test(e.stderr);
 
-function join(base, head, message, waits = false) {
+function join(base, head, message) {
   let tree;
   try { tree = git('-c', 'merge.renames=false', 'merge-tree', '--write-tree', '--no-messages', '-z', base, head).split('\0')[0]; }
   catch (e) {
@@ -180,8 +180,10 @@ function join(base, head, message, waits = false) {
     if (!tree) return null;
   }
   const said = tidy(base, head, tree);
-  if (said.clash) console.log(`Two English texts for ${said.clash} with ${head}`);
-  if (said.clash && waits) return null;
+  if (said.clash !== undefined) {
+    console.log(`Two English texts for ${JSON.stringify(said.clash)} with ${head}`);
+    return null;
+  }
   return git('commit-tree', said.tree, '-p', base, '-p', head, '-m', message);
 }
 
@@ -251,25 +253,7 @@ export function within(commit, base) {
   try { git('merge-base', '--is-ancestor', commit, base); return true; } catch (e) { if (e.status === 1) return false; throw e; }
 }
 
-// Two PRs can each add the same Korean text to the dictionary. Git joins that without a word, on two lines apart, and the tests of the
-// dictionary then fail for the whole group (2026-12-24: PR 1417 with 1424, and 1441). The same line twice is kept once. With two
-// different English texts the second PR waits (`clash`).
-const DICTIONARY = 'public/i18n/en.json';
-export function sayOnce(text) {
-  const seen = new Map(), lines = [];
-  let clash;
-  for (const line of text.split('\n')) {
-    const [, key, value, comma] = /^\s*("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*")(,?)\s*$/.exec(line) || [];
-    if (key && seen.get(key) === value) {
-      if (!comma) lines.push(lines.pop().replace(/,\s*$/, '')); // the last entry went, so the one before it ends the list
-      continue;
-    }
-    if (key && seen.has(key)) clash ??= JSON.parse(key);
-    if (key) seen.set(key, value);
-    lines.push(line);
-  }
-  return { text: lines.join('\n'), clash };
-}
+export { sayOnce };
 // Count shared entries even if Git joined the lines cleanly. Read no new
 // registry blob when the result is already the file of one side.
 function tidy(base, head, tree) {
@@ -305,7 +289,7 @@ export function assemble(base, prs) {
   const aboard = [], alone = [], later = [];
   let tip = base;
   for (const pr of prs) {
-    const next = join(tip, pr.head.sha, `Merge pull request #${pr.number} from ${pr.head.label.replace(':', '/')}\n\n${pr.title}`, tip !== base);
+    const next = join(tip, pr.head.sha, `Merge pull request #${pr.number} from ${pr.head.label.replace(':', '/')}\n\n${pr.title}`);
     if (next) { tip = next; aboard.push(pr); }
     else if (tip === base || !join(base, pr.head.sha, 'try')) alone.push(pr);
     else later.push(pr);
@@ -333,7 +317,7 @@ export function clashes(base, a, b) {
   if (!pairs.has(key)) {
     const files = pr => new Set(git('diff', '--name-only', base + '...' + pr.head.sha).split('\n')), mine = files(a);
     const first = [...files(b)].some(f => mine.has(f)) && join(base, a.head.sha, 'try');
-    pairs.set(key, !!first && !!join(base, b.head.sha, 'try') && !join(first, b.head.sha, 'try', true));
+    pairs.set(key, !!first && !!join(base, b.head.sha, 'try') && !join(first, b.head.sha, 'try'));
   }
   return pairs.get(key);
 }
@@ -491,6 +475,20 @@ export function settled(jobs) {
   return passed('plan') && passed('build') && others.every(j => j.conclusion === 'success' || j.name === 'checks' && j.conclusion === 'skipped') ? 'success' : 'failure';
 }
 
+// A runner can spend its whole 15-minute budget in checkout (job 161975169422).
+// Only retry a single stranded worker. Never retry a test failure or a cancelled workflow.
+export function stalledCheckout(run, jobs) {
+  if (run.run_attempt !== 1 || !['failure', 'timed_out', null].includes(run.conclusion)) return;
+  if (!jobs.some(j => j.name === 'plan' && j.conclusion === 'success') || !jobs.some(j => j.name === 'verify')) return;
+  const rest = jobs.filter(j => j.name !== 'verify' && j.conclusion !== 'success' && !(j.name === 'checks' && j.conclusion === 'skipped'));
+  if (rest.length !== 1) return;
+  const [j] = rest;
+  if (!/^(build|checks \(.+\))$/.test(j.name) || !['cancelled', 'timed_out'].includes(j.conclusion)) return;
+  if (!(Date.parse(j.completed_at) - Date.parse(j.started_at) >= 15 * 60e3)) return;
+  if (j.steps?.some(s => /^Run actions\/checkout@/.test(s.name) && ['cancelled', 'timed_out'].includes(s.conclusion)) &&
+      j.steps.some(s => s.name === 'Run ./.github/actions/verify' && s.conclusion === 'skipped')) return j.id;
+}
+
 // Start a workflow on one commit and wait for its result. When somebody aboard leaves, nothing can land from it any more,
 // so it is stopped and the others ride again at once.
 async function dispatch(workflow, branch, commit, aboard, lost = () => false) {
@@ -498,16 +496,35 @@ async function dispatch(workflow, branch, commit, aboard, lost = () => false) {
   api(`actions/workflows/${workflow}/dispatches`, '-X', 'POST', '-f', 'ref=' + branch);
   // Only the time in which its jobs run counts. On a busy day they wait an hour for a runner, and giving up then lost the group.
   const end = Date.now() + 3 * 3600e3;
-  let jobs = [], ran = 0;
+  let jobs = [], ran = 0, retry;
   for (let i = 1; ran < 40 * 60e3 && Date.now() < end; i++) {
     await wait(15e3);
     if (jobs.some(j => j.status === 'in_progress')) ran += 15e3;
     publish(false);
-    const run = api(`actions/workflows/${workflow}/runs?event=workflow_dispatch&head_sha=${commit}&per_page=5`).workflow_runs[0];
-    if (run?.status === 'completed') return run;
-    if (run && i % 2 === 0) jobs = api(`actions/runs/${run.id}/jobs?per_page=100`).jobs;
-    const early = run && i % 2 === 0 && settled(jobs);
-    if (early) return { ...run, conclusion: early };
+    const run = retry ? api(`actions/runs/${retry.id}`) :
+      api(`actions/workflows/${workflow}/runs?event=workflow_dispatch&head_sha=${commit}&per_page=5`).workflow_runs[0];
+    // GitHub can still return the old attempt just after accepting the rerun.
+    if (retry && !(run.run_attempt >= 2)) {
+      if (i % 4 === 0 && (lost() || left(aboard, labelled()).length)) return { ...retry, conclusion: 'cancelled' };
+      continue;
+    }
+    const done = run?.status === 'completed';
+    const candidate = workflow === 'checks.yml' && !retry && run?.run_attempt === 1;
+    if (done && (!candidate || !['failure', 'timed_out'].includes(run.conclusion))) return run;
+    if (run && (done || i % 2 === 0)) jobs = api(`actions/runs/${run.id}/jobs?per_page=100`).jobs;
+    const early = !retry && run && i % 2 === 0 && settled(jobs);
+    const worker = candidate && (done || early === 'failure') && stalledCheckout(run, jobs);
+    if (done) {
+      if (!worker || lost() || left(aboard, labelled()).length) return run;
+      try {
+        api(`actions/jobs/${worker}/rerun`, '-X', 'POST');
+      } catch { return run; }
+      say(`Retrying checkout on job ${worker} and its dependent verify job: ${run.html_url}`);
+      retry = run;
+      jobs = [];
+      continue;
+    }
+    if (early && !worker) return { ...run, conclusion: early };
     const gone = run && i % 4 === 0 ? left(aboard, labelled()) : []; // once a minute, the hourly number of requests is limited
     if (gone.length || lost()) {
       say(gone.length ? gone.map(n => '#' + n).join(', ') + ' left during the checks. The others ride again.' : 'The group ahead did not land. Everyone rides again: ' + aboard.map(p => '#' + p.number).join(', '));

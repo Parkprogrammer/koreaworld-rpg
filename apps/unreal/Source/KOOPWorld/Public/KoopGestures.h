@@ -32,11 +32,27 @@ struct Gesture
         return FittedLegs ? Read<KoopOutfit::Basis>(FittedLegs+24*FittedStance) : KoopOutfit::Basis{};
     }
     const Byte* Device=nullptr;
-    bool IsFlyer() const { return H.Moving==9u; }
-    HandsetPose Prop(bool Fitted) const
+    // Bits 0..8 keep the original action. A nonzero bag number
+    // occupies only the right hand, never a third grip.
+    U32 Load() const { return (H.Moving>>9)&7u; }
+    bool Reading() const { return !!(H.Moving&4096u); }
+    U32 Action() const { return H.Moving&511u; }
+    bool IsFlyer() const { return Action()==9u; }
+    bool IsSkewer() const { return Action()==17u; }
+    bool IsUmbrella() const { return Action()==33u; }
+    bool IsCup() const { return Action()==129u || Action()==131u; }
+    bool IsIced() const { return Action()==257u || Action()==259u; }
+    bool WithPhone() const { return Action()==131u || Action()==259u; }
+    bool OnlyBag() const { return Load() && Action()==1u; }
+    bool TwoProps() const { return WithPhone() || (Load() && !OnlyBag()); }
+    bool IsFolding() const { return Action()==65u; }
+    CanopyStyle Canopy;
+    // For each rig the second prop immediately follows the first.
+    HandsetPose Prop(bool Fitted,bool Second=false) const
     {
-        return Device && (!Fitted || Hands) ?
-            Read<HandsetPose>(Device+(Fitted?sizeof(HandsetPose):0)) : HandsetPose{};
+        if (!Device || (Fitted && !Hands) || (Second && !TwoProps())) return {};
+        const U32 Index=(Fitted ? (TwoProps()?2u:1u) : 0u)+(Second?1u:0u);
+        return Read<HandsetPose>(Device+Index*sizeof(HandsetPose));
     }
     static float Value(const Byte* Data,U32 I)
     {
@@ -60,31 +76,37 @@ struct Batch
             if (List[I].H.Index==Index) return List+I;
         return nullptr;
     }
-    bool Open(const Byte* Data,std::size_t Size,bool Handsets=false,bool Bending=false,bool Flyers=false)
+    bool Open(const Byte* Data,std::size_t Size,char Layer='1')
     {
         *this=Batch{};
         if (!Data || !Size || Size>Limit*(sizeof(Header)+24*(Arms+FingersAndArms+Stance+FittedStance)+
             sizeof(KoopOutfit::Basis)+2*sizeof(HandsetPose))) return false;
         Batch Next;
-        bool HasDevice=false,HasStance=false,HasFlyer=false;
+        char Required='1';
         while (Size)
         {
             if (Next.Count>=Limit || Size<sizeof(Header)) return false;
             Gesture& G=Next.List[Next.Count];
             const Header H=Read<Header>(Data);
-            // GST4 can carry earlier records beside the flyer. A flyer
-            // has an arm pose and exactly one prop, never a handset too.
-            const bool Paper=Flyers && H.Moving==9u;
-            if (!H.Id || (H.Moving && !Paper && (!(H.Moving&1u) || H.Moving>7)) ||
-                ((H.Moving&4u) && !Bending && !Flyers) || ((H.Moving&2u) && !Handsets && !Bending && !Flyers) ||
+            // The block version is the highest one used by any record.
+            // A closed grip has arms but no prop.
+            G.H=H;
+            const bool Paper=G.IsFlyer(),Skewer=G.IsSkewer(),Rain=G.IsUmbrella(),Closed=G.IsFolding();
+            const bool Drink=G.IsCup() || G.IsIced(),Bag=G.Load()!=0;
+            const U32 Action=G.Action();
+            if (H.Moving>=8192u || (G.Reading() && Action!=3u)) return false;
+            if (G.Load()>4 || (Bag && !(G.OnlyBag() || Action==3u || Rain || (Drink && !G.WithPhone())))) return false;
+            if (!H.Id || (Action && !Drink && !Paper && !Skewer && !Rain && !Closed && (!(Action&1u) || Action>7)) ||
                 (H.Revision && !H.Moving) ||
                 !KoopLive::Level(H.Brow) || !KoopLive::Level(H.Jaw) ||
                 (Next.Count && H.Index<=Next.List[Next.Count-1].H.Index)) return false;
-            G.H=H;
             ++Next.Count;
             Data+=sizeof(Header);
             Size-=sizeof(Header);
             if (!H.Moving) continue;
+            const char Needs=G.Reading()?'9':Bag?'8':Drink?'7':(Rain || Closed)?'6':Skewer?'5':Paper?'4':(H.Moving&4u)?'3':(H.Moving&2u)?'2':'1';
+            if (Needs>Layer) return false;
+            if (Needs>Required) Required=Needs;
             const U32 Upper=24*(Arms+(H.Revision?FingersAndArms:0));
             const U32 N=Upper+((H.Moving&4u)?24*(Stance+(H.Revision?FittedStance:0)):0);
             if (Size<N) return false;
@@ -95,7 +117,6 @@ struct Batch
             if (H.Moving&4u)
             {
                 G.Legs=Data+Upper;
-                HasStance=true;
                 if (H.Revision)
                 {
                     G.FittedLegs=G.Legs+Stance*24;
@@ -106,19 +127,26 @@ struct Batch
             }
             Size-=N;
             Data+=N;
-            if ((H.Moving&2u) || Paper)
+            if ((H.Moving&2u) || Paper || Skewer || Rain || Drink || Bag)
             {
-                const U32 Extra=U32(sizeof(HandsetPose))*(H.Revision?2u:1u);
+                const U32 Extra=U32(sizeof(HandsetPose))*(H.Revision?2u:1u)*(G.TwoProps()?2u:1u);
                 if (Size<Extra) return false;
                 G.Device=Data;
                 if (!G.Prop(false).Valid() || (H.Revision && !G.Prop(true).Valid())) return false;
-                if (Paper) HasFlyer=true;
-                else HasDevice=true;
+                if (G.TwoProps() && (!G.Prop(false,true).Valid() || (H.Revision && !G.Prop(true,true).Valid()))) return false;
                 Data+=Extra;
                 Size-=Extra;
+                if (Rain)
+                {
+                    if (Size<sizeof(CanopyStyle)) return false;
+                    G.Canopy=Read<CanopyStyle>(Data);
+                    if (!G.Canopy.Valid()) return false;
+                    Data+=sizeof(CanopyStyle);
+                    Size-=sizeof(CanopyStyle);
+                }
             }
         }
-        if (Flyers ? !HasFlyer : HasStance!=Bending || (!Bending && HasDevice!=Handsets)) return false;
+        if (Required!=Layer) return false;
         *this=Next;
         return true;
     }

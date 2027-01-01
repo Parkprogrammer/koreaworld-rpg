@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { judge, lastGood } from '../scripts/live-check.mjs';
+import { stalledCheckout } from '../scripts/merge-train.mjs';
 import { admit, answered, assemble, blame, failedTests, left, missing, nextTrials, onward, publishing, rank, repeatTests, settled, shuttle, split, tooCostly, withdrawn, within, sayOnce, reserve, clashes } from '../scripts/merge-train.mjs';
 import { narrow, plan, splitChecks } from '../scripts/ci-tests.mjs';
 
@@ -32,6 +33,24 @@ assert.ok(admit({ ...pr, mergeable: null }, []).wait);
   const job = (name, conclusion) => ({ name, conclusion, status: conclusion ? 'completed' : 'queued' });
   const good = [job('plan', 'success'), job('build', 'success'), job('checks (ui)', 'success')], verify = job('verify');
   assert.equal(settled([...good, verify]), 'success');
+  const stuck = {
+    ...job('checks (tests-5)', 'cancelled'), id: 161975169422,
+    started_at: '2026-12-28T19:28:44Z', completed_at: '2026-12-28T19:43:47Z',
+    steps: [job('Run actions/checkout@v7', 'cancelled'), job('Run ./.github/actions/verify', 'skipped')],
+  };
+  const first = { run_attempt: 1, conclusion: 'failure' };
+  const retry = (change = {}, attempt = {}, extra = []) =>
+    stalledCheckout({ ...first, ...attempt }, [...good, { ...stuck, ...change }, ...extra, verify]);
+  assert.equal(retry({}, { conclusion: null }), stuck.id, 'wait for verify before requesting a rerun');
+  assert.equal(retry(), stuck.id);
+  assert.equal(retry({ name: 'build', conclusion: 'timed_out' }), stuck.id);
+  assert.equal(retry({}, { conclusion: 'cancelled' }), undefined);
+  assert.equal(retry({}, { run_attempt: 2 }), undefined);
+  assert.equal(retry({ completed_at: '2026-12-28T19:30:00Z' }), undefined);
+  assert.equal(retry({ steps: [job('Run actions/checkout@v7', 'success'), job('Run ./.github/actions/verify', 'cancelled')] }), undefined);
+  assert.equal(retry({ steps: undefined }), undefined);
+  assert.equal(retry({}, {}, [job('checks (render)', 'failure')]), undefined);
+  assert.equal(retry({}, {}, [{ ...stuck, id: 2 }]), undefined);
   assert.equal(settled(good), undefined, 'without verify in the list more jobs may follow');
   assert.equal(settled([...good, job('checks (render)'), verify]), undefined);
   assert.equal(settled([...good, job('verify', 'success')]), undefined, 'then the run itself tells');
@@ -394,6 +413,28 @@ try {
   const said = assemble(spoken, [say(30, '  "산": "Mountain",'), say(31, '', '  "산": "Hill",'), say(32, '', '  "산": "Mountain",')]);
   assert.deepEqual([said.aboard, said.later, said.alone].map(l => l.map(p => p.number)), [[30, 32], [31], []]);
   assert.equal(execFileSync('git', ['show', said.tip + ':public/i18n/en.json'], { encoding: 'utf8' }), words('  "산": "Mountain",')['public/i18n/en.json'], 'once, and the rest as it was');
+  // Main already landed the first translation. The conflicting PR must leave even at the front of a fresh group.
+  const onto = said.aboard[0].head.sha, conflict = said.later[0], same = said.aboard[1];
+  for (const queue of [[conflict, same], [same, conflict]]) {
+    const group = assemble(onto, queue);
+    assert.deepEqual([group.aboard, group.later, group.alone].map(l => l.map(p => p.number)), [[32], [], [31]]);
+    assert.equal(git('show', group.tip + ':public/i18n/en.json'), words('  "산": "Mountain",')['public/i18n/en.json'].trim());
+  }
+  assert.equal(clashes(onto, conflict, same), false, 'a PR that conflicts with main cannot hold another PR');
+  assert.equal(sayOnce('{\n "a": "one",\n "\\u0061": "two"\n}\n').clash, 'a');
+  assert.deepEqual(sayOnce('{\n "a": "one",\n "\\u0061": "\\u006fne"\n}\n'), { text: '{\n "a": "one"\n}\n', clash: undefined });
+  // A local merge uses the same rule. Matching translations leave one entry. A conflict stays visible for review.
+  const mergeOnto = pr => {
+    git('checkout', '-q', '--detach', pr.head.sha);
+    return execFileSync(process.execPath, [join(start, 'scripts/merge-main.mjs'), onto], { encoding: 'utf8' });
+  };
+  mergeOnto(same);
+  assert.equal(git('show', 'HEAD:public/i18n/en.json'), words('  "산": "Mountain",')['public/i18n/en.json'].trim());
+  assert.throws(() => mergeOnto(conflict), e => e.status === 1 && e.stdout.includes('two translations for "산"'));
+  assert.equal(git('rev-parse', 'HEAD'), conflict.head.sha);
+  assert.equal(git('rev-parse', 'MERGE_HEAD'), onto);
+  assert.equal(git('show', ':public/i18n/en.json'), words('  "산": "Mountain",', '  "산": "Hill",')['public/i18n/en.json'].trim());
+  git('merge', '--abort');
   // Main moved under a group that passed: it rides on from the new main at once, and only when nobody aboard conflicts.
   const d1 = branch(5, { 'x.md': '1' }), d2 = branch(6, { 'y.md': '1' }), docs = assemble(old, [d1, d2]);
   git('checkout', '-q', '--detach', old);

@@ -11,8 +11,9 @@ export const CAP = 640, WAKES = 4, SEGS = 40, STEP = 4; // 물살: 배 4척, 4 m
 const WATER = 3, SOFT = new Set([1, 2, 4, 5, 7, 8, 9, 10, 11, 12, 15]); // 지표 피복 번호는 sfx-core.js groundSurface 와 같은 뜻
 
 // 땅 상태: 'water' | 'snow' | 'wet' | 'dust'(마른 흙, 풀) | 'hard'(마른 포장)
-export function groundState(cover, W) {
+export function groundState(cover, W, surface) {
   if (cover === WATER) return 'water';
+  if (surface) return surface.snow>.35?'snow':surface.wet>.3?'wet':'hard';
   if ((W?.snowCover || 0) > .35) return 'snow';
   if (max(W?.wet || 0, W?.wetCover || 0) > .3) return 'wet';
   return SOFT.has(cover) ? 'dust' : 'hard';
@@ -108,6 +109,16 @@ export function createVehicleFx(THREE, scene, src = movers()) {
   // 물(1 ~ 2)보다 뒤에 그린다. 물살이 먼저, 알갱이가 그 위
   for (const [o, k] of [[wake, 3], [puffs, 4]]) { o.frustumCulled = false; o.visible = false; o.renderOrder = k; scene.add(o); }
   puffs.onBeforeRender = (r, s, c) => { px.value = (r.getRenderTarget()?.height || r.domElement.height) * .5 * c.projectionMatrix.elements[5]; };
+
+  // Every drawn slot (including any expired gaps) is current in the arrays.
+  // Replace the range even if rendering skipped the previous update.
+  function upload(g, start, count) {
+    for (const a of Object.values(g.attributes)) {
+      a.clearUpdateRanges();
+      if (count < a.count) a.addUpdateRange(start * a.itemSize, count * a.itemSize);
+      a.needsUpdate = true;
+    }
+  }
 
   let next = 0, alive = 0, low = false;
   const col = {}, tint = hex => (col[hex] ||= new THREE.Color(hex));
@@ -228,15 +239,15 @@ export function createVehicleFx(THREE, scene, src = movers()) {
     const st = g.st, W = g.weather, c = st.car;
     if (st.mode === 'drive' && !g.fleet?.isAircraft && !g.fleet?.isBoat && c?.pos && !c.wrecked) {
       const s = g.fleet.currentSpec, v = abs(c.speed || 0), sl = max(c.slip ?? abs(c.drift || 0), (g.fleet.motion?.spin || 0) * .3), road = g.streamer?.collider?.roadAt?.(c.pos.x, c.pos.z, c.pos.y + 1.6, c.pos.y) > c.pos.y - 1;
-      const ground = groundState(g.coverAt?.(c.pos.x, c.pos.z) ?? 0, W), sg = c.speed < 0 ? -1 : 1;
+      const ground = groundState(g.coverAt?.(c.pos.x, c.pos.z) ?? 0, W, W?.winter?.at(c.pos.x,c.pos.y,c.pos.z)), sg = c.speed < 0 ? -1 : 1;
       if (v > 4 || sl > .2) wheels('me', c.pos.x, c.pos.y, c.pos.z, -sin(c.yaw) * sg, -cos(c.yaw) * sg, v, (v > 6 || g.fleet.motion?.spin > .3) && sl > .12 ? sl - .12 : 0, ground === 'dust' && (road || c.pos.y > (g.heightAt?.(c.pos.x, c.pos.z) ?? c.pos.y) + .6) ? 'hard' : ground, s?.width || 1.8, s?.length || 4.5, dt);
     }
-    if (max(W?.wet || 0, W?.wetCover || 0) <= .3) return;
+    if (!W?.winter && max(W?.wet || 0, W?.wetCover || 0) <= .3) return;
     let n = 0;
     for (const a of g.traffic?.agents || []) {
       const m = a.motion; if (!m || !a.active || abs(m[1]) < 7 || abs(m[4] - P.x) > 70 || abs(m[6] - P.z) > 70) continue;
       if (++n > (low ? 4 : 10)) break;
-      wheels(a.slot != null ? 'a' + a.kind + a.slot : 'a' + n, m[4], m[5], m[6], sin(m[9]), cos(m[9]), abs(m[1]), 0, 'wet', a.wid || 1.8, a.len || 4.5, dt);
+      wheels(a.slot != null ? 'a' + a.kind + a.slot : 'a' + n, m[4], m[5], m[6], sin(m[9]), cos(m[9]), abs(m[1]), 0, W?.winter ? groundState(0,W,W.winter.at(m[4],m[5],m[6])) : 'wet', a.wid || 1.8, a.len || 4.5, dt);
     }
   }
 
@@ -289,24 +300,33 @@ export function createVehicleFx(THREE, scene, src = movers()) {
       }
     }
     wake.visible = any;
-    if (any) for (const a of Object.values(wg.attributes)) a.needsUpdate = true;
+    const strips = any ? min(near.length, WAKES) : 0;
+    wg.setDrawRange(0, strips * (SEGS - 1) * 6);
+    if (strips) upload(wg, 0, strips * SEGS * 2);
   }
 
-  function move(dt, W) {
+  function move(dt, W, offset) {
     // 떠 있는 알갱이는 바람에 밀린다(기상 자료의 10 m 풍속, 방향을 모르면 그대로)
     const ws = min(12, +W?.liveData?.windSpeedMs || 0) * .45, wd = (+W?.liveData?.windDirDeg || 0) * PI / 180, bx = -sin(wd) * ws, bz = cos(wd) * ws;
+    let first = CAP, end = 0;
     alive = 0;
     for (let i = 0; i < CAP; i++) {
       if (!life[i]) continue;
       const t = (age[i] += dt) / life[i], j = i * 3;
       if (t >= 1) { life[i] = 0; look[i * 4 + 3] = 0; dim[i] = 0; pos[j + 1] = -1e4; continue; }
+      if (!alive) first = i;
+      end = i + 1;
       const k = min(1, drag[i] * dt);
       vel[j] += (bx - vel[j]) * k; vel[j + 2] += (bz - vel[j + 2]) * k; vel[j + 1] += ((fall[i] ? 0 : .25) - vel[j + 1]) * k - fall[i] * dt;
       pos[j] += vel[j] * dt; pos[j + 1] = max(floor[i], pos[j + 1] + vel[j + 1] * dt); pos[j + 2] += vel[j + 2] * dt;
       dim[i] = s0[i] + (s1[i] - s0[i]) * (1 - (1 - t) ** 2); look[i * 4 + 3] = a0[i] * min(1, t * 12) * (1 - t) ** 1.3; alive++;
     }
     puffs.visible = alive > 0;
-    if (alive) for (const a of Object.values(geo.attributes)) a.needsUpdate = true;
+    // Keep ring order for blending, including the frame it wraps. WebGPU
+    // renders points as instanced quads starting at instance zero.
+    const start = alive && offset ? first : 0;
+    geo.setDrawRange(start, end - start);
+    if (alive) upload(geo, start, end - start);
   }
 
   return {
@@ -319,7 +339,7 @@ export function createVehicleFx(THREE, scene, src = movers()) {
       used.clear();
       const m = src.update(performance.now(), P);
       if (m.craft) craft(m.craft, g, dt);
-      cars(g, P, dt); smoke(m, dt, P); wakes(m, dt, P); move(dt, g.weather);
+      cars(g, P, dt); smoke(m, dt, P); wakes(m, dt, P); move(dt, g.weather, g.renderer?.isWebGLRenderer);
       if (owe.size > 64) for (const k of owe.keys()) if (!used.has(k)) owe.delete(k);
     },
     dispose() { for (const o of [puffs, wake]) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); } },

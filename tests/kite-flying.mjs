@@ -69,6 +69,8 @@ const scene = new THREE.Scene();
 const G = { THREE, scene, st: { pos: { x: hd.x + 30, z: hd.z }, mode: 'walk' }, env: { tod: 'noon' }, weather: { mode: 'clear' }, heightAt: () => 2, coverAt: () => 1, streamer: { collider: { kindAt: () => 0, roofAt: () => -Infinity } }, traffic: { riding: null, agents: [] } };
 const all = [], paid = [];
 const { createCityDiscovery } = await import('../public/journey/city-discovery.js');
+const fun = [];
+G.life = { act: name => fun.push(name) };
 const cd = createCityDiscovery({ toast: m => all.push(m), toXZ, G, reward: (x, w) => paid.push([x, w]), teleport: () => {} });
 const box = els.find(o => o.id === 'journey-kite'); assert.ok(box);
 const key = (o = {}) => win.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code: 'KeyN', key: 'N', shiftKey: true, ctrlKey: false, metaKey: false, altKey: false, repeat: false }, o));
@@ -94,6 +96,7 @@ for (let i = 0; i < 200 && !all.length; i++) { run(500); poll(); if (cd.kite.kit
 assert.deepEqual(all, [`🪁 부산 하늘에 연을 ${HOLD_S}초 띄웠어요 (연날리기 도시 1곳) +${KITE_XP} XP`]); assert.deepEqual(paid, [[KITE_XP, 0]]);
 assert.ok(JSON.parse(mem.get([...mem.keys()].find(k => mem.get(k).includes('"kite"')))).kite.cities['부산']);
 assert.ok(cd.kite.kite, 'keeps flying after the stamp');
+assert.deepEqual(fun, ['fun'], 'poll and animation frame share one result');
 // 안 당기면 떨어짐: 칸 안내, 메시 치움, 프레임 멈춤
 for (let i = 0; i < 400 && cd.kite.kite; i++) { run(500); poll(); }
 assert.equal(cd.kite.kite, null); assert.equal(scene.getObjectByName('journey-kite'), undefined); assert.equal(rafQ.length, 0);
@@ -133,4 +136,66 @@ assert.equal(tr('💨 바람이 약해요! Shift+N 로 줄 당기기'), '💨 Th
 for (const s of ['🪁 높이 22m', 'Shift+N 로 연을 띄워 보세요', '연날리기 하는 곳을 벗어났어요', '버틴 시간 12/60초', '🪢 줄 당기기', '🪁 내리기', '🪁 띄우기']) assert.ok(!/[가-힣]/.test(tr(s)), s + ' -> ' + tr(s));
 
 console.log(`[PASS] kite flying: ${sites.length} sites (beach, lake and riverside parks plus hilltop parks; all 6 metro cities) in the daytime (${DAY_H[0]} to ${DAY_H[1]} h, not in rain or snow); Shift+N launches (claimed only near a site, plain N keeps the weather key), the kite rises to ${TOP_H} m, the wind drops every ${DIP_EVERY[0]} to ${DIP_EVERY[1]} s and a tug within ${DIP_S} s lifts it again, else it sinks ${DROP_H} m and falls below ${FALL_H} m; ${HOLD_S} s aloft stamps the city (+${KITE_XP} XP); kite and line one instanced mesh drawn by frames only while aloft; rain, driving, leaving or the button bring it down; real city-discovery at Haeundae; J card; English`);
+const { addPark } = await import('../public/journey/play-parks.js');
+const parks = [];
+for (const c of CITY_DATA.cities) addPark(parks, c.id, toXZ);
+const supported = parks.filter(s => s.name.includes('공원'));
+for (const s of supported) {
+  G.st.pos = { x: s.x, z: s.z };
+  const kiteSite = poll();
+  const pinSite = cd.checkPinwheel(s.x, s.z, T);
+  assert.equal(kiteSite?.city, s.city);
+  assert.equal(pinSite, kiteSite);
+  assert.equal(kiteSite.name, s.name);
+}
+assert.equal(supported.length, 147);
+assert.equal(new Set(supported.map(s => s.city.split(' ')[0])).size, 9);
+for (const s of parks.filter(s => !supported.includes(s))) {
+  assert.equal(cd.checkKite(s.x, s.z, T), null);
+  assert.equal(cd.checkPinwheel(s.x, s.z, T), null);
+}
+// The activities have different radii. A jump between two eligible
+// parks must also end the first town's game before any new stamp.
+const [a, b] = supported;
+G.st.pos = { x: a.x + KITE_R, z: a.z };
+assert.equal(poll(), null);
+assert.equal(cd.checkPinwheel(a.x + KITE_R, a.z, T).city, a.city);
+assert.equal(cd.pinwheelAct('hold', T).city, a.city);
+G.st.pos = { x: b.x, z: b.z };
+cd.checkPinwheel(b.x, b.z, T);
+assert.equal(cd.pinwheels.held, null);
+poll();
+key();
+assert.equal(cd.kite.kite.city, b.city);
+G.st.pos = { x: a.x, z: a.z };
+poll();
+assert.equal(cd.kite.kite, null);
+assert.equal(rafQ.length, 0);
+assert.equal(paid.length, 1);
+key();
+for (let i = 0; i < 200 && paid.length === 1; i++) {
+  run(500); poll();
+  if (cd.kite.kite?.dip && T >= cd.kite.kite.dip.t) key();
+}
+assert.equal(paid.length, 2);
+assert.deepEqual(fun, ['fun', 'fun']);
+box.on.click({ target: { dataset: { kite: 'land' }, closest: () => null } });
+poll(); key();
+assert.ok(cd.kite.kite);
+G.st.tpFrom = [];
+run(80);
+assert.equal(cd.kite.kite, null, 'the old flight ends before the next poll');
+assert.equal(scene.getObjectByName('journey-kite'), undefined);
+poll(); key();
+for (let i = 0; i < 200 && fun.length === 2; i++) {
+  run(500); poll();
+  if (cd.kite.kite?.dip && T >= cd.kite.kite.dip.t) key();
+}
+assert.deepEqual(fun, ['fun', 'fun', 'fun'], 'repeat flight in the same city');
+assert.equal(paid.length, 2);
+assert.ok(cd.kite.cities().includes(a.city));
+assert.ok(!cd.kite.cities().includes(b.city));
+assert.ok(!/[가-힣]/.test(tr(all.at(-1))), tr(all.at(-1)));
+console.log('[PASS] kite and pinwheel at 147 regional parks, separate radii, travel cleanup and local stamp');
+
 process.exit(0);

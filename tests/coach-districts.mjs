@@ -25,8 +25,24 @@ for (const [id, [name, x, z]] of s.entries()) {
   covered.add(id);
   districts.add(words);
 }
-assert.equal(linked, 422);
-assert.equal(covered.size, 187);
+// The two wrongly routed Mungyeong kerbs no longer contribute separate
+// links. Keep the existing university and Jeomchon terminal matches.
+// The separate Juam bay adds one match without moving Hongseong.
+assert.equal(linked, 423);
+const gwangcheon = s.filter(([name]) => name === '광천');
+assert.deepEqual(gwangcheon.map(([name, x, z]) => terminalOf(all, { name, x, z }).name).sort(),
+  ['광천버스터미널', '주암터미널']);
+for (const [name, expected] of [['청주대', '청주대정류'], ['점촌', '점촌시외버스터미널']]) {
+  const [[, x, z]] = s.filter(([label]) => label === name);
+  assert.equal(terminalOf(all, { name, x, z }).name, expected);
+}
+for (const [name, x, z] of s.filter(([name]) => ['태인', '신태인'].includes(name))) {
+  const expected = name === '태인' ? '태인터미널' : '신태인공용버스터미널';
+  assert.equal(terminalOf(all, { name, x, z }).name, expected);
+}
+const [, jx, jz] = s.find(([name]) => name === '진도');
+assert.equal(terminalOf(all, { name: '진도', x: jx, z: jz }).name, '진도공용터미널');
+assert.equal(covered.size, 186);
 const near = { name: '안성', x: 59642, z: 188549 };
 assert.match(tagPlaces([near], all)[0].words, /무주군/);
 const [name, x, z] = s[[...covered][0]];

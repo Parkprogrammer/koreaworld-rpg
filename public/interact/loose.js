@@ -70,6 +70,11 @@ export function shapes() {
   return { can: [tint(0x2f7d4f), tint(0xb3372e), tint(0x2e5f9c), tint(0xe2e4e6)], bottle: [bottle], cup: [cup], basketball: [ball(.119, seam, 36, 24)], football: [ball(.110, (x, y, z) => V.some(v => v[0] * x + v[1] * y + v[2] * z > .925) ? 0x1c1d1f : 0xeef0ef, 36, 24)] };
 }
 
+// Only things placed by a street scan belong to the municipal collection.
+export function streetLitter(o) {
+  return !!(o?.key && !String(o.key).startsWith('story-') && KINDS[o.kind]?.h);
+}
+
 export function createLoose({ st, g, coll, hands, find, T: say, G = () => globalThis.__game }) {
   const P = st.pos, all = [], gone = new Set(), seenAt = new Map(); let held = null, mesh = null, forms = null, scanT = 0, dirty = false, used = '', hoops = [], bins = [], flying = null, hand = null, busy = false, primed = false;
   const day = () => floor(Date.now() / 864e5), ground = (x, y, z) => { const q = G(), h = q?.surfaceAt?.(x, z, y, 1.2), r = coll?.roofAt?.(x, z, y + .25); return max(Number.isFinite(h) ? h : -Infinity, Number.isFinite(r) && r <= y + .3 ? r : -Infinity); };
@@ -126,9 +131,23 @@ export function createLoose({ st, g, coll, hands, find, T: say, G = () => global
   // ---- boxes that stand on the ground: they stop a body, and give way a little when somebody walks on against them
   let lie = [];
   function solid(m, z) { if (!z.bag && !lie.some(b => b.mesh === m)) lie.push({ mesh: m, size: z, vx: 0, vz: 0, turn: 0, quiet: 0 }); }
+  // A parcel can slide, turn or be picked up between two steps. Read the
+  // same live transform as block(), never a box cached at the drop point.
+  if (coll) coll.parcelTop = (x, z, limit) => {
+    let top = -Infinity;
+    for (const {mesh, size} of lie) {
+      if (!mesh.parent || mesh.visible === false) continue;
+      const m = mesh.position, y = m.y + size.h / 2;
+      if (y > limit || y <= top) continue;
+      const dx = x - m.x, dz = z - m.z, c = cos(mesh.rotation.y), s = sin(mesh.rotation.y);
+      if (abs(dx * c - dz * s) <= size.w / 2 && abs(dx * s + dz * c) <= size.d / 2) top = y;
+    }
+    return top;
+  };
   // Keeps a body of radius r out of them. p: { x, y, z }. The player (v: velocity) also pushes.
   function block(p, r = .26, v = null) {
     for (const b of lie) {
+      if (!b.mesh.parent || b.mesh.visible === false) continue;
       const m = b.mesh.position, dx = p.x - m.x, dz = p.z - m.z, hw = b.size.w / 2, hd = b.size.d / 2; if (abs(dx) > hw + hd + r || abs(dz) > hw + hd + r || p.y > m.y + b.size.h / 2 - .06 || p.y < m.y - 1.5) continue;
       const c = cos(b.mesh.rotation.y), s = sin(b.mesh.rotation.y), x = dx * c - dz * s, z = dx * s + dz * c, qx = clamp(x, -hw, hw), qz = clamp(z, -hd, hd); let nx = x - qx, nz = z - qz, d = hypot(nx, nz), out = r - d; if (out <= 0) continue;
       if (d > 1e-4) { nx /= d; nz /= d; } else if (hw - abs(x) < hd - abs(z)) { nx = x < 0 ? -1 : 1; nz = 0; out = r + hw - abs(x); } else { nx = 0; nz = z < 0 ? -1 : 1; out = r + hd - abs(z); }
@@ -156,7 +175,7 @@ export function createLoose({ st, g, coll, hands, find, T: say, G = () => global
   }
   let strike = null;
   async function pick(o) {
-    if (held || busy || load) return; if (o.kind === 'football') return kick(o); busy = true; o.vx = o.vz = 0; o.awake = false; const arg = { two: TWO(o), wide: KINDS[o.kind].r, k: 0 };
+    if (held || busy || load || !all.includes(o)) return; if (o.kind === 'football') return kick(o); busy = true; o.vx = o.vz = 0; o.awake = false; const arg = { two: TWO(o), wide: KINDS[o.kind].r, k: 0 };
     let spot = null; const ok = await hands.do('pick_up', () => held === o ? spot : (spot = { x: o.x, y: o.y, z: o.z }), { away: TWO(o) ? .42 : .36, arg, reach: .45, back: .5, hold: .1, touch: d => { held = o; d.arg.got = true; o.moved = true; sound(o, 1); carry(o); } });
     busy = false; if (!ok && held !== o) wake(o);
   }
@@ -166,7 +185,19 @@ export function createLoose({ st, g, coll, hands, find, T: say, G = () => global
   function aim() {
     const o = held; if (!o) return null; const vx = -sin(st.camYaw), vz = -cos(st.camYaw), ahead = (q, c) => { const d = hypot(q.x - P.x, q.z - P.z); return d < .6 || ((q.x - P.x) * vx + (q.z - P.z) * vz) / d > c; };
     if (o.kind === 'basketball') { const h = hoops.filter(h => { const d = hypot(h.x - P.x, h.z - P.z); return d > .8 && d < 9.5 && (P.x - h.x) * h.fx + (P.z - h.z) * h.fz < .1 && ahead(h, .5); }).sort((a, b) => hypot(a.x - P.x, a.z - P.z) - hypot(b.x - P.x, b.z - P.z))[0]; if (h) return { hoop: h }; }
-    if (!TWO(o)) { const b = bins.filter(b => hypot(b.x - P.x, b.z - P.z) < 6 && abs(b.y - P.y - .9) < 1.5 && ((P.x - b.x) * b.fx + (P.z - b.z) * b.fz > .1) && ahead(b, .3)).sort((a, b) => hypot(a.x - P.x, a.z - P.z) - hypot(b.x - P.x, b.z - P.z))[0]; if (b) return { bin: b }; }
+    if (!TWO(o)) {
+      let best, distance = 6;
+      for (const b of bins) {
+        if (b.hidden || abs(b.y - P.y - .9) >= 1.5) continue;
+        const dx = P.x - b.x, dz = P.z - b.z;
+        if (!b.round && dx * b.fx + dz * b.fz <= .1) continue;
+        const d = hypot(dx, dz);
+        if (d < distance && (d < .6 || -dx * vx - dz * vz > .3 * d)) {
+          best = b; distance = d;
+        }
+      }
+      if (best) return { bin: best };
+    }
     return {};
   }
   // nobody hits every time: the miss grows with the way. About half the free throws go in, as with people who play now and then (estimate)
@@ -174,7 +205,12 @@ export function createLoose({ st, g, coll, hands, find, T: say, G = () => global
   async function toss() {
     const o = held, a = aim(); if (!o || busy) return; const b = a.bin, h = a.hoop;
     if (b && hypot(b.x - P.x, b.z - P.z) < 1.5) {
-      busy = true; hands.carry(null); await hands.do('use_at', b, { stand: { x: b.x + b.fx * .5, z: b.z + b.fz * .5 }, hand: 'cup', palm: [-.3, -.9, 0], reach: .4, hold: .1, touch: () => { if (held === o) bin(o); } }); busy = false; if (held === o) carry(o); return;
+      // Approach a top opening from the player's side, outside its body.
+      const yaw = b.round && atan2(P.x - b.x, P.z - b.z);
+      const stand = b.round ? { x: b.x + sin(yaw) * .72, z: b.z + cos(yaw) * .72 } : { x: b.x + b.fx * .5, z: b.z + b.fz * .5 };
+      busy = true; hands.carry(null);
+      await hands.do('use_at', b, { stand, hand: 'cup', palm: [-.3, -.9, 0], reach: .4, hold: .1, touch: () => { if (held === o && !b.hidden) bin(o); } });
+      busy = false; if (held === o) carry(o); return;
     }
     busy = true; const to = h || b; if (to) hands.look(to); else hands.look({ x: P.x - sin(st.camYaw) * 4, z: P.z - cos(st.camYaw) * 4 });
     hands.carry(null); if (!hands.react('toss', { arg: { two: TWO(o) }, seconds: .9 })) { busy = false; carry(o); return; }
@@ -252,6 +288,23 @@ export function createLoose({ st, g, coll, hands, find, T: say, G = () => global
 
   return {
     all, add, pick, toss, drop, aim, kick, lift, put, letGo, solid, block: (p, r, me) => { if (lie.length) block(p, r, me ? velocity() : null); }, get load() { return load?.mesh || null; }, get held() { return held; }, get busy() { return busy; }, get mesh() { return mesh; },
+    // Only ordinary street litter. Story props and sports equipment stay in play.
+    leaveLitter(key, kind, x, y, z) {
+      if (!KINDS[kind]?.h || gone.has(key) || all.length >= MOST) return;
+      gone.add(key);
+      return add(kind, x, y, z, { key });
+    },
+    collectLitter(o) {
+      if (!streetLitter(o) || o === held || o.awake || busy || !all.includes(o)) return false;
+      all.splice(all.indexOf(o), 1);
+      dirty = true;
+      return true;
+    },
+    handOver(o) {
+      if (!streetLitter(o) || held !== o || busy || !all.includes(o)) return false;
+      bin(o);
+      return true;
+    },
     // for the prompt of city-interact.js
     near(x, z, out) {
       if (busy || load) return; if (held) { const a = aim(); out.push({ kind: 'toss', x: P.x, z: P.z, d: 1.2, r: 2, icon: a.bin ? '🗑️' : a.hoop ? '🏀' : '🫳', label: a.bin ? say.bin : a.hoop ? say.shoot : say.toss, low: a.bin || a.hoop ? 0 : 1 }); return; }
@@ -269,6 +322,7 @@ export function createLoose({ st, g, coll, hands, find, T: say, G = () => global
       kicks(dt);
       for (const o of [...all]) {
         if (o === held || !o.awake) continue; const was = { x: o.x, y: o.y, z: o.z }, hit = move(o, dt, ground, o.free && o.aimed ? null : push); dirty = true; if (hit > .9) { sound(o, hit); o.free = o.free && !o.down; }
+        if (o.aimed?.hidden) o.aimed = null;
         if (o.aimed) { const b = o.aimed; if (hypot(o.x - b.x, o.z - b.z) < .17 && abs(o.y - b.y) < .2) { bin(o); continue; } if (o.down) o.aimed = null; }
         if (!KINDS[o.kind].h && o.y > P.y + 1.2) for (const H of hoops) if (abs(o.x - H.x) < 2 && abs(o.z - H.z) < 2) { const e = hoop(o, was, H); if (e) { globalThis.__koopSfx?.cue?.(e === 'in' ? 'switch' : 'ball', e === 'in' ? .25 : .4, o.x, o.z, { rate: e === 'in' ? .6 : 1.5 }); if (e === 'in' && o.shot) { o.shot = null; g.toast?.(say.scored); } } }
       }

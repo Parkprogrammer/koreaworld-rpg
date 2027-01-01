@@ -58,6 +58,20 @@ for (const [tx, tz] of [[west, north], [0, 0], [east - 1, south - 1]]) {
     outside([[west - 1, tz], [west - 2, tz]]);
   }
 }
+// Two adjacent tiles can arrive in the same frame. Releasing the first
+// restores its own rows, without exposing any part of the second.
+{
+  index.clearUpdateRanges();
+  setOvMask(0, 0, true);
+  setOvMask(0, -1, true);
+  const rows = index.updateRanges.slice();
+  assert.equal(rows.length, 2 * side);
+  setOvMask(0, 0, false);
+  for (const [j, { start, count }] of rows.entries())
+    for (let i = start; i < start + count; i++) assert.equal(index.array[i], j < side ? original[i] : 0);
+  setOvMask(0, -1, false);
+  assert.deepEqual(index.array, original);
+}
 // Recycle from A to C while B is still hidden. A reused backup must never
 // belong to two live tiles, including cells with a flipped bank diagonal.
 for (const [x,z,on] of [[0,0,true],[1,0,true],[0,0,false],[0,1,true],[1,0,false],[0,1,false]]) {
@@ -145,6 +159,7 @@ views(mesh,nx,'Seoul');
 views(buildTerrainOverview(new Scene(),true).mesh,nx,'Seoul, short rows');
 const base=decodeTerrainOverview(new Uint8Array(read('data/korea-overview.bin')).buffer);
 views(buildOvMesh(new Scene(),base,{kr:1}).mesh,base.nx,'Korea');
+views(buildOvMesh(new Scene(),base,{kr:1,multi:true}).mesh,base.nx,'Korea, short rows');
 // The normals are those of three, bit for bit, masked (empty) triangles included.
 {
   const { mesh } = buildOvMesh(new Scene(), base, { kr: 1, mask: idx => idx.fill(0, 600, 1200) });
@@ -169,4 +184,32 @@ views(buildOvMesh(new Scene(),base,{kr:1}).mesh,base.nx,'Korea');
   for (const i of all) if (!some.has(i)) for (let k = 0; k < 6; k++) assert.ok(p.getX(idx[i + k]) > 1500 && p.getY(idx[i + k]) <= 400, 'only what is hidden');
   assert.equal(drawn().size, all.size);
   console.log(`[PASS] ${all.size - some.size} of ${all.size} far cells left out behind buildings, ${asked} questions`);
+}
+
+// The national overview is rebuilt in both directions at the border.
+// Each replacement owns exactly one pair of lookup textures.
+{
+  const { createKoreaStreamer } = await import('../src/korea-stream.js');
+  const saved = globalThis.fetch, scene = new Scene();
+  try {
+    globalThis.fetch = async path => {
+      try { return new Response(path instanceof URL ? readFileSync(path) : read(path)); }
+      catch { return new Response(null, { status: 404 }); }
+    };
+    const world = createKoreaStreamer({ scene, multi: true, manifest: JSON.parse(read('chunks/manifest.json')), assetUrl: p => p });
+    await world.readyP;
+    for (const swap of [world.enableNorth, world.disableNorth]) {
+      const current = scene.getObjectByName('korea-horizon-skirt');
+      assert.ok(current?.isBatchedMesh);
+      const shader = { vertexShader: '#include <common>', fragmentShader: '', uniforms: {} };
+      current.material.onBeforeCompile(shader);
+      assert.match(shader.vertexShader, /#undef USE_BATCHING/);
+      let disposed = 0;
+      for (const tex of [current._matricesTexture, current._indirectTexture]) tex.addEventListener('dispose', () => disposed++);
+      await swap();
+      assert.equal(disposed, 2);
+      assert.equal(current.parent, null);
+      assert.ok(scene.getObjectByName(current.name)?.isBatchedMesh);
+    }
+  } finally { globalThis.fetch = saved; }
 }

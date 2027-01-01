@@ -17,9 +17,17 @@ export function returnView(sheet, ctx, ui, state, handlers) {
     text(stops(trip), panel);
     for (const [i, line] of trip.legs.entries()) {
       const gap = i && line.start - trip.legs[i - 1].end;
-      if (gap) note(t('환승 대기') + ' ' + duration(gap), panel);
-      note(clock(line.start) + ' → ' + clock(line.end) + ' / ' +
-        t(line.land ? '섬 안 이동' : '추정 운항') + ' / ' + name(line.to), panel);
+      const wait = gap ? t('환승 대기') + ' ' + duration(gap) + ', ' : '';
+      const times = clock(line.start) + ' → ' + clock(line.end);
+      // Each road connection changes piers. Give the next sailing's
+      // departure pier only when boarding resumes, including after midnight.
+      if (line.land) {
+        note(wait + t('선착장 간 이동') + ' / ' + times + ' / ' + name(line.from) + ' → ' + name(line.to), panel);
+      } else if (i && trip.legs[i - 1].land) {
+        note(wait + t('다음 배 출발 예정') + ': ' + name(line.from) + ' ' + times + ' / ' + name(line.to), panel);
+      } else {
+        note(wait + times + ' / ' + t('추정 운항') + ' / ' + name(line.to), panel);
+      }
     }
   };
   const now = () => active() && !state.trip;
@@ -36,7 +44,8 @@ export function returnView(sheet, ctx, ui, state, handlers) {
   if (sheet.kind === 'stay') {
     const trip = remaining(sheet.plan, time);
     if (!trip) return note(t(errors.route));
-    const visit = visitWindow(trip, sheet.stay);
+    // The remaining crossings start at the transfer pier. Return to the original departure.
+    const visit = visitWindow(trip, sheet.stay, sheet.plan.stops[0]);
     if (!visit) return note(t(errors.route));
     title(t('가는 길'));
     describe(trip, group());

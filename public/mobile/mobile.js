@@ -31,9 +31,9 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
   // What the player picked in the settings (ui/menu.js) counts on a phone too. Without a pick, and with Low, the phone keeps to
   // its small ranges and one pixel per point. Medium keeps the ranges with its own resolution, High has everything.
   const picked = () => { if (forceLow) return ''; try { const { q } = JSON.parse(localStorage.getItem('seoulworld.ui.v1')) || {}; return q === 'high' || q === 'med' ? q : ''; } catch { return ''; } };
-  let boostHeld = false, jumpHeld = false, descendHeld = false, fpsT = 0, fpsN = 0, lowStreaks = 0, grace = 2, lastSig = '';
+  let boostHeld = false, jumpHeld = false, descendHeld = false, fpsT = 0, fpsN = 0, lowStreaks = 0, grace = 2, lastAir, lastCut, lastKind, movement;
   const getGpu = () => (gpuCache ||= detectMobileGpuInfo(renderer));
-  const L = { x: 0, y: 0, id: null }, pinch = new Map(), vKeys = new Set(), held = new Map();
+  const L = { x: 0, y: 0, mag: 0, id: null }, pinch = new Map(), vKeys = new Set(), held = new Map();
 
   const setKey = (code, on) => {
     if (!keys) return;
@@ -44,7 +44,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     drive.clear();
     runTap = null;
     if (running) setRun(false);
-    L.x = L.y = pinchDist = 0; L.id = lookDrag = null; pinch.clear();
+    L.x = L.y = L.mag = pinchDist = 0; L.id = lookDrag = null; pinch.clear();
     boostHeld = jumpHeld = descendHeld = false;
     for (const [btn, fingers] of held) { fingers.clear(); btn.classList.remove('held'); }
     for (const c of vKeys) keys?.delete(c);
@@ -53,15 +53,26 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     resetFloat();
   };
 
+  function syncMobileQuality(q, reason) {
+    small = q === 'high' || q === 'med' ? q : '';
+    lowSpecActive = small !== 'high'; lowSpecReason = lowSpecActive ? reason : '';
+    if (small !== 'med') avatar?.setShadowCast?.(!lowSpecActive);
+  }
   function applyLowSpecSafeguard(reason = 'mobile-touch', quiet = false) {
     if (disposed) return false;
-    const q = small = picked();
-    lowSpecActive = q !== 'high'; lowSpecReason = lowSpecActive ? reason : '';
-    if (q) { if (env && env.quality !== q) env.setQuality?.(q); if (!lowSpecActive) avatar?.setShadowCast?.(true); return lowSpecActive; }
-    env?.setQuality?.('low');
-    if (renderer) { renderer.setPixelRatio(Mn((typeof window !== 'undefined' && window.devicePixelRatio) || 1, globalThis.__koopLite?.cap?.() || 1)); renderer.shadowMap.enabled = false; }
+    const q = picked();
+    syncMobileQuality(q, reason);
+    if (q) { if (env && env.quality !== q) env.setQuality?.(q); return lowSpecActive; }
+    const lite = globalThis.__koopLite;
+    if (env?.quality !== 'low') env?.setQuality?.('low');
+    if (renderer) {
+      const cap = Mn((typeof window !== 'undefined' && window.devicePixelRatio) || 1, lite?.cap?.() || 1);
+      // Keep any reduction the frame guard made before the touch controls were enabled.
+      const ratio = renderer.getPixelRatio();
+      if (ratio > cap || (!lite && ratio < cap)) renderer.setPixelRatio(cap);
+      renderer.shadowMap.enabled = false;
+    }
     if (sun) sun.castShadow = false;
-    avatar?.setShadowCast?.(false);
     if (!quiet) onToast?.('📱 모바일 최적화 적용 (DPR ≤ 1.0, 그림자 OFF, 저화질)');
     return true;
   }
@@ -114,7 +125,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
   });
   onTap(btnFly, () => { onActionG?.(); refreshContextLabels(); });
 
-  // 권능: 신의 권능(변신, 순간이동, 하늘의 시간과 날씨)을 단추 하나에 모은다. 누른 채 끌어 고른 뒤 떼면 쓰고, 한 번만 눌러도 펼쳐진 채 남는다.
+  // 권능: 신의 권능을 단추 하나에 모은다. 누른 채 끌어 고른 뒤 떼면 쓰고, 한 번만 눌러도 펼쳐진 채 남는다.
   // 이 단추와 두 권능(suit, warp)은 지우거나 숨기지 않는다 (tests/god-powers-kept.mjs).
   const key = code => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code, key: code.slice(3).toLowerCase() })); };
   const POWERS = [
@@ -122,13 +133,14 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     ['warp', 'pin', '순간이동', () => { if (map && !map.bigOpen) map.toggleBig(); onToast?.('갈 곳을 누른 뒤 바로 이동을 누르세요'); }],
     ['time', 'moon', '시간 바꾸기', () => key('KeyT')],
     ['sky', 'umbrella', '날씨 바꾸기', () => key('KeyN')],
+    ['miracle', 'spark', '소원 들어주기', () => window.__god.miracle(btnPower)],
   ];
   const btnPower = mkAct('mb-btn-power', '✨ 권능');
   btnPower.setAttribute('aria-haspopup', 'menu'); btnPower.setAttribute('aria-expanded', 'false');
   const powersEl = mk('div', { id: 'mb-powers', hidden: true }); powersEl.setAttribute('role', 'menu');
-  let powerAt = 0, powerUp = -1e9, powerPick = null;
+  let openedOnPress = false, powerPick = null;
   const powerOpen = on => {
-    if (on) { const r = btnPower.getBoundingClientRect(); powersEl.style.right = Mx(8, innerWidth - r.right) + 'px'; powersEl.style.bottom = innerHeight - r.top + 10 + 'px'; powerAt = performance.now(); }
+    if (on) { const r = btnPower.getBoundingClientRect(); powersEl.style.right = Mx(8, innerWidth - r.right) + 'px'; powersEl.style.bottom = innerHeight - r.top + 10 + 'px'; }
     powersEl.hidden = !on; btnPower.setAttribute('aria-expanded', String(on)); btnPower.classList.toggle('held', on); powerAim(null);
   };
   const powerAim = b => { if (b === powerPick) return; powerPick?.classList.remove('on'); powerPick = b; if (b) { b.classList.add('on'); buzz(6); } };
@@ -141,12 +153,21 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
   }
   D.body.append(powersEl); // body 바로 아래: 근처 행동 알약(#explore-use)보다 위에 떠야 가려지지 않는다
   const powerUnder = e => D.elementFromPoint(e.clientX, e.clientY)?.closest?.('.mb-power') || null;
-  btnPower.onpointerdown = e => { e.stopPropagation(); try { btnPower.setPointerCapture(e.pointerId); } catch {} if (powersEl.hidden) { buzz(); powerOpen(true); } else powerAt = 0; };
+  btnPower.onpointerdown = e => {
+    e.stopPropagation();
+    cap(btnPower, e.pointerId);
+    openedOnPress = powersEl.hidden;
+    if (openedOnPress) { buzz(); powerOpen(true); }
+  };
   btnPower.onpointermove = e => { if (!powersEl.hidden && btnPower.hasPointerCapture?.(e.pointerId)) powerAim(powerUnder(e)); };
-  btnPower.onpointerup = e => { powerUp = performance.now(); const b = !powersEl.hidden && powerUnder(e); if (b) b.click(); else if (!powerAt) powerOpen(false); };
+  btnPower.onpointerup = e => {
+    const b = !powersEl.hidden && powerUnder(e);
+    if (b) b.click();
+    else if (!openedOnPress) powerOpen(false);
+  };
   btnPower.onpointercancel = () => powerOpen(false);
-  // 손가락 없이 눌린 경우(키보드, 보조 기기): 펼치고 접기만 한다
-  btnPower.onclick = e => { e.stopPropagation(); if (performance.now() - powerUp > 700) powerOpen(powersEl.hidden); };
+  // 느린 프레임에서 뒤늦게 오는 터치 클릭은 이미 처리했다. 키보드와 보조 기기의 클릭만 받는다.
+  btnPower.onclick = e => { e.stopPropagation(); if (!e.detail && !e.pointerType) powerOpen(powersEl.hidden); };
   addEventListener('pointerdown', e => { if (!powersEl.hidden && !e.target?.closest?.('#mb-powers,#mb-btn-power')) powerOpen(false); }, true);
   onTap(btnSubway, () => subway?.toggleModal?.());
 
@@ -201,15 +222,19 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
   });
   // Keyboard and assistive technology activate the button without a pointer.
   btnBoost.onclick = e => { if (!e.detail) toggleRun(); };
+  const snowBall=mkAct('mb-snow-ball','❄️ 눈뭉치',true), snowSalt=mkAct('mb-snow-salt','🧂 제설제',true);
+  ctxEl.append(snowBall,snowSalt);
+  for(const [btn,code] of [[snowBall,'BracketLeft'],[snowSalt,'BracketRight']])
+    bindHold(btn,down=>{if(down)globalThis.__game?.weather?.winter?.use(code);});
   bindHold(btnJump, v => { jumpHeld = v; }, 'Space');
   bindHold(btnDescend, v => { descendHeld = v; }, 'ControlLeft');
 
-  const drive = driveControls(st, rootEl, actionsEl, mk, bindHold, cap, buzz, clearVirtualInputs, () => { lastSig = ''; refreshContextLabels(); });
+  const drive = driveControls(st, rootEl, actionsEl, mk, bindHold, cap, buzz, clearVirtualInputs, () => { lastKind = null; refreshContextLabels(); });
   const style = mk('link', { rel: 'stylesheet', href: new URL('./drive.css', import.meta.url).href });
   D.head?.append(style);
 
   const syncKeys = () => {
-    const { x, y } = L, m = Mh(x, y), on = m > DEAD;
+    const { x, y } = L, on = L.mag > DEAD;
     setKey('KeyW', on && y < -.28); setKey('KeyS', on && y > .28); setKey('KeyA', on && x < -.28); setKey('KeyD', on && x > .28);
     setKey('ShiftLeft', boostHeld || running);
   };
@@ -217,7 +242,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     const set = (nx, ny) => {
       let x = Number(nx) || 0, y = Number(ny) || 0, l = Mh(x, y);
       if (l > 1) { x /= l; y /= l; }
-      S.x = x; S.y = y;
+      S.x = x; S.y = y; S.mag = l > 1 ? Mn(1, Mh(x, y)) : l;
       knob.style.transform = `translate(${(x * maxPx).toFixed(1)}px, ${(y * maxPx).toFixed(1)}px)`;
       onSet(l);
     };
@@ -278,10 +303,10 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
 
   function refreshContextLabels() {
     if (!enabled || !st) return;
-    const m = st.mode, air = isAirVeh(), near = m === 'walk' && subway?.getNearestStation?.(st.pos.x, st.pos.z), cut = !!(near && near.dist < 45);
-    const sig = `${m}|${+air}|${+cut}|${vehicles?.activeKind || vehicles?.currentSpec?.kind || vehicles?.currentId || ''}`;
-    if (sig === lastSig) return;
-    lastSig = sig;
+    const m = st.mode, air = isAirVeh(), near = m === 'walk' && subway?.getNearestStation?.(st.pos.x, st.pos.z, 45), cut = !!(near && near.dist < 45);
+    const kind = vehicles?.activeKind || vehicles?.currentSpec?.kind || vehicles?.currentId || '';
+    if (m === lastMode && air === lastAir && cut === lastCut && kind === lastKind) return;
+    lastAir = air; lastCut = cut; lastKind = kind;
     if (lastMode !== m) {
       if (running || runTap || boostHeld) clearVirtualInputs();
       lastMode = m;
@@ -309,7 +334,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     enabled = !!next;
     if (enabled && D.pointerLockElement) D.exitPointerLock?.();
     if (!enabled) { clearVirtualInputs(); drive.show(false); }
-    syncClasses(); lastSig = ''; refreshContextLabels();
+    syncClasses(); lastKind = null; refreshContextLabels();
     if (enabled && !lowSpecActive && picked() !== 'high') {
       const g = getGpu();
       if (g.isMobileGpu || g.lowMem || cq.matches || qT === '1' || forceLow) applyLowSpecSafeguard(g.isMobileGpu ? 'mobile-gpu' : 'touch-device', quiet);
@@ -318,8 +343,12 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     return enabled;
   }
   const toggle = () => setEnabled(!enabled, false);
-  // The settings changed: the small mode follows at once, both ways.
-  const followPick = () => { if (enabled && !forceLow) applyLowSpecSafeguard('touch-device', true); };
+  // The menu owns the canvas and shadow change. Only sync touch state for an applied preset.
+  const followPick = applied => {
+    if (!enabled || forceLow || disposed) return;
+    if (applied) syncMobileQuality(applied, 'touch-device');
+    else applyLowSpecSafeguard('touch-device', true);
+  };
   const evaluateFpsSample = fps => {
     if (!Number.isFinite(fps) || fps <= 0 || lowSpecActive || picked()) return lowSpecActive;
     if (fps < 28) { if (++lowStreaks >= 2) applyLowSpecSafeguard('low-fps', false); } else lowStreaks = 0;
@@ -330,7 +359,11 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     if ((adoptT -= dt) <= 0) { adoptT = 1; for (const b of D.querySelectorAll('body > .mb-ext')) ctxEl.append(b); }
     if (enabled && st) {
       if ((drive.held || runTap || running || vKeys.size) && (D.body.classList.contains('ui-modal') || D.body.classList.contains('photo-mode'))) clearVirtualInputs();
-      syncKeys(); refreshContextLabels(); drive.update(frameTime);
+      // Stick changes already sync on input. A held direction can outlive keys.clear().
+      if (L.mag > DEAD || boostHeld || running) syncKeys();
+      const surface=globalThis.__game?.weather?.winter;
+      snowBall.hidden=snowSalt.hidden=!(surface?.depth>.15&&st.mode==='walk'&&st.onGround&&!st.seat&&!st.bike);
+      refreshContextLabels(); drive.update(frameTime);
       if (lowSpecActive && !small && renderer?.getPixelRatio() > 1) renderer.setPixelRatio(Mn(window.devicePixelRatio || 1, 1));
     }
     if (!lowSpecActive && enabled && dt > 0 && dt < .25) {
@@ -379,7 +412,15 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
       D.body.classList.remove('mb-touch', 'mb-land', 'mb-port'); rootEl.remove();
     },
     get enabled() { return enabled; }, get lowSpecActive() { return lowSpecActive; }, get lowSpecReason() { return lowSpecReason; }, get gpuInfo() { return getGpu(); },
-    get moveVector() { const m = Mh(L.x, L.y); return !enabled || m <= DEAD ? { fwd: 0, side: 0, mag: 0, x: 0, y: 0, boost: boostHeld || running } : { fwd: -L.y, side: L.x, mag: Mn(1, m), x: L.x, y: L.y, boost: boostHeld || running }; },
+    get moveVector() {
+      const mag = enabled && L.mag > DEAD ? L.mag : 0, boost = boostHeld || running;
+      const x = mag ? L.x : 0, y = mag ? L.y : 0;
+      // Frame consumers share a read-only snapshot until the input changes.
+      if (!movement || movement.x !== x || movement.y !== y || movement.boost !== boost) {
+        movement = Object.freeze({ fwd: mag ? -y : 0, side: x, mag, x, y, boost });
+      }
+      return movement;
+    },
     get elements() { return { root: rootEl, drive, leftStick: LEl, lookZone, actions: actionsEl, buttons: { car: btnCar, fly: btnFly, power: btnPower, subway: btnSubway, boost: btnBoost, jump: btnJump, vehCycle: btnVehCycle, descend: btnDescend } }; },
   };
 }

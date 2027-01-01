@@ -13,11 +13,103 @@ export async function checkWalk(page, touch) {
       const { x, y, width, height } = el.getBoundingClientRect();
       const cx = x + width / 2, cy = y + height / 2;
       if (x < 0 || y < 0 || x + width > innerWidth || y + height > innerHeight ||
-          !el.contains(document.elementFromPoint(cx, cy))) throw Error('unreachable after close: ' + sel);
+          !el.contains(document.elementFromPoint(cx, cy))) {
+        const over = document.elementFromPoint(cx, cy), box = over?.closest('[id]');
+        throw Error('unreachable after close: ' + sel + ' at ' + [x, y].map(Math.round) + ', covered by ' + (box ? '#' + box.id : over?.tagName) + ' "' + (over?.textContent || '').slice(0, 40) + '"');
+      }
       if (touch && (cy < innerHeight / 2 || (cx < innerWidth / 2) !== (sel === '#mb-stick')))
         throw Error('walking control in wrong corner: ' + sel);
     }
   }, touch);
+}
+
+// Waiting at a bus stop puts a line of up to three rows and three buttons under
+// the place card. Start citizens are rarely at a stop, so lay one out here.
+async function checkBusLine(page, portrait) {
+  const line = await page.evaluateHandle(returning => {
+    const real = document.getElementById('bus-bar'), next = real?.nextSibling;
+    real?.remove();
+    const bar = document.createElement('div'), text = document.createElement('span'), row = document.createElement('div');
+    bar.id = 'bus-bar';
+    bar.dataset.fold = 1;
+    bar.translate = false;
+    bar.style.position = 'fixed'; // as in traffic-ext/bus-boarding.js, whose styles load with the first stop
+    const ko = document.documentElement.lang === 'ko';
+    text.innerHTML = ko
+      ? '선릉역 8번 출구<small style="display:block">146번 버스 약 3분 뒤 도착, 341번 6분, 360번 11분</small>'
+      : 'Seolleung Station Exit 8<small style="display:block">Bus 146 in about 3 min, Bus 341 in 6 min, Bus 360 in 11 min</small>';
+    row.style.display = 'flex';
+    const labels = ko ? ['다음 버스까지 건너뛰기', '행선지: 강남', '버스가 오면 타기'] : ['Skip to the bus', 'To: Gangnam', 'Board when it comes'];
+    for (const textContent of labels) row.append(Object.assign(document.createElement('button'), { textContent }));
+    bar.append(text, row);
+    document.body.append(bar);
+    function measure() {
+      const found = [];
+      const port = document.body.classList.contains('mb-port');
+      const at = bar.getBoundingClientRect();
+      const parts = [text, ...row.children].map(e => {
+        const r = e.getBoundingClientRect();
+        if (!port || e === text) return r;
+        // Nearby pedestrians can add Greet and Punch above View at any frame.
+        // Include the expanded tap target, even when those buttons are absent.
+        if (!e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
+          found.push('unreachable bus button ' + e.textContent);
+        const tap = getComputedStyle(e, '::after');
+        return new DOMRect(r.left + parseFloat(tap.left), r.top + parseFloat(tap.top),
+          r.width - parseFloat(tap.left) - parseFloat(tap.right), r.height - parseFloat(tap.top) - parseFloat(tap.bottom));
+      });
+      if (!at.width || at.top < 0 || at.bottom > innerHeight) found.push('bus line outside viewport');
+      if (port) {
+        const edge = document.querySelector('#mb-ctx').getBoundingClientRect().left;
+        for (const b of parts) if (!(b.left >= 0 && b.right <= edge && b.bottom <= innerHeight)) found.push('bus line crosses context column ' + [b.left, b.right, edge]);
+      }
+      for (const el of document.querySelectorAll('#mb-stick, #npc-life-btn, #explore-plan, #mb-actions button, #mb-ctx button')) {
+        const a = el.getBoundingClientRect();
+        const b = a.width && parts.find(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
+        if (b) found.push('#' + el.id + ' ' + [a.left, a.top, a.right, a.bottom].map(Math.round) + ' at ' + [b.left, b.top, b.right, b.bottom].map(Math.round));
+      }
+      return found;
+    }
+    let first = returning ? ['missing portrait resize'] : [];
+    const onResize = () => { first = measure().map(hit => 'on resize: ' + hit); };
+    if (returning) addEventListener('resize', onResize, { once: true });
+    return {
+      check: () => [...first, ...measure()],
+      restore() {
+        removeEventListener('resize', onResize);
+        bar.remove();
+        if (real) document.body.insertBefore(real, next?.isConnected ? next : null);
+      },
+    };
+  }, !!portrait);
+  try {
+    if (portrait) {
+      await page.setViewportSize(portrait);
+      await page.locator('body.mb-port').waitFor({ timeout: 10000 });
+      await checkWalk(page, true);
+    }
+    // The clearance measurement includes visible content extending past the place card.
+    await page.waitForFunction(() => {
+      let right = 0;
+      for (const el of document.querySelectorAll('#hud, #npc-life-btn')) {
+        if (!el.offsetHeight || !el.checkVisibility({ visibilityProperty: true })) continue;
+        right = Math.max(right, el.getBoundingClientRect().right);
+        if (getComputedStyle(el).overflowY === 'visible') {
+          const content = document.createRange();
+          content.selectNodeContents(el);
+          const bounds = content.getBoundingClientRect();
+          if (bounds.height) right = Math.max(right, bounds.right);
+        }
+      }
+      const measured = parseFloat(document.body.style.getPropertyValue('--plan-r'));
+      return right > 0 && Math.abs(measured - right) < 3;
+    }, null, { timeout: 20000 });
+    const hit = await line.evaluate(l => l.check());
+    assert.deepEqual(hit, [], 'the bus line lies over ' + hit);
+  } finally {
+    await line.evaluate(l => l.restore());
+    await line.dispose();
+  }
 }
 
 // Tap the real toolbar entries in their shared PC / touch order, not a game API.
@@ -89,6 +181,18 @@ export async function checkDriving(page, touch, racing) {
       await check(control, !racing);
     }
     await check('#mb-gas', true);
+    await check('#mb-brake', true);
+    await page.evaluate(() => {
+      // A visible pedal can still cut a translated label or squeeze it into tiny type.
+      for (const id of ['mb-brake', 'mb-gas', 'mb-drive-mode']) {
+        const button = document.getElementById(id), text = document.createRange();
+        text.selectNodeContents(button);
+        const box = button.getBoundingClientRect(), lines = [...text.getClientRects()];
+        if (!button.textContent.trim() || !lines.length || parseFloat(getComputedStyle(button).fontSize) < 14 ||
+            lines.some(r => r.x < box.x - 1 || r.right > box.right + 1 || r.y < box.y - 1 || r.bottom > box.bottom + 1))
+          throw Error(id + ' label does not fit: ' + button.textContent);
+      }
+    });
     await check('#mb-btn-jump', true);
   }
   assert.equal(await page.evaluate(() => window.__game.st.mode), 'drive');
@@ -215,10 +319,12 @@ export async function checkJourney(page, touch, sample) {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.locator('body.mb-land').waitFor({ timeout: 10000 });
     await checkWalk(page, true);
+    await checkBusLine(page);
+    await page.setViewportSize({ width: 667, height: 375 });
+    await checkBusLine(page);
+    await page.setViewportSize({ width: 844, height: 390 });
     await sample('landscape');
-    await page.setViewportSize(portrait);
-    await page.locator('body.mb-port').waitFor({ timeout: 10000 });
-    await checkWalk(page, true);
+    await checkBusLine(page, portrait);
   }
   if (wants('drive')) await checkStation(page, false);
   if (wants('home')) {
@@ -247,6 +353,22 @@ export async function checkJourney(page, touch, sample) {
     }
     await press('#ui-menu .ui-x');
     await checkWalk(page, touch);
+    if (touch) {
+      // While a modal is open the walking controls are hidden. Bring Powers
+      // back in time for Escape to return focus, without spending the wish.
+      const receipt = () => page.evaluate(() => window.__game.life.state.miracle);
+      const before = await receipt();
+      await press('#mb-btn-power');
+      await press('#mb-powers [data-power=miracle]');
+      const dialog = page.locator('#god-miracle');
+      await dialog.locator('label').first().tap({ timeout: 15000 });
+      await sample('miracle');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached', timeout: 5000 });
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'mb-btn-power');
+      assert.deepEqual(await receipt(), before);
+      await checkWalk(page, true);
+    }
   }
   if (wants('map')) {
     await press('#mini');

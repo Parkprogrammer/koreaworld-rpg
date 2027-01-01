@@ -218,7 +218,13 @@ try {
   globalThis.__game = { env: { tod: 'noon' }, weekday: 3 }; // a Wednesday: weekday traffic density (the weekend curve thins the cars)
 
   const scene = new THREE.Scene();
+  const sun = new THREE.DirectionalLight();
+  scene.add(sun);
   const gangnam = new THREE.Vector3(4377, 0, 7606);
+  sun.target.position.copy(gangnam);
+  sun.position.copy(gangnam).add(new THREE.Vector3(200, 350, 100));
+  sun.shadow.camera.right = 140;
+  sun.castShadow = true;
   const st = { pos: gangnam.clone(), mode: 'walk', yaw: 0, vy: 0, onGround: true };
   // Mock building obstacle box near Gangnam intersection to confirm 0 building intrusion
   const buildingBoxes = [[4388, 7618, 4398, 7628]];
@@ -264,7 +270,7 @@ try {
   const hulls = ims['traffic-shadow-hulls'];
   assert.ok(hulls.castShadow && (hulls.layers.mask & 1) === 0, 'the shadow batch stays out of the colour pass');
   assert.ok(hulls.instanceMatrix.count >= 2 * trafficMeta.agentSpec.reduce((n, a) => n + a[3], 0), 'two boxes for every vehicle slot');
-  assert.ok(ims['traffic-light-poles-lo'].castShadow && Object.keys(ims).every(k => !/^traffic-.+-lo$/.test(k) || k === 'traffic-light-poles-lo' || !ims[k].castShadow), 'signal posts cast, vehicle models do not');
+  assert.ok(Object.keys(ims).every(k => !/^traffic-.+-lo$/.test(k) || !ims[k].castShadow), 'the shared boxes cast for vehicles and signal posts');
   assert.equal(ims['traffic-light-poles-lo'].instanceMatrix.count, 120, 'MAX_HEADS must be 120');
   assert.equal(ims['traffic-road-signs'].instanceMatrix.count, 168, 'Road signs: 120 heads + 48 intersection-name plates in the same mesh');
 
@@ -329,7 +335,9 @@ try {
     vertexShader: '#include <common>\n#include <begin_vertex>\n',
     fragmentShader: '#include <common>\n#include <color_fragment>\n',
   };
-  ims['traffic-light-lamps'].material.onBeforeCompile(lensShader);
+  const lamps = traffic.root.getObjectByName('traffic-light-lamps');
+  const lenses = ims['traffic-light-lamps-lo'];
+  lenses.material.onBeforeCompile(lensShader);
   assert.match(lensShader.vertexShader, /vSC=instanceColor/, 'lensVert must pass full vec3 instanceColor');
   assert.match(lensShader.vertexShader, /vec2\(3\.72,5\.79\)/, 'lensVert must center left-arrow local coords on slot 1 (3rd from left)');
   assert.match(lensShader.fragmentShader, /sl<\.5\?gOn:sl<1\.5\?arOn\*arr:sl<2\.5\?yOn:sl<3\.5\?rOn:sl<4\.5\?pedRed:pedGrn/, 'lensFrag must map Korean L-to-R [RED][YELLOW][<-][GREEN] + PedRed/PedGreen');
@@ -384,7 +392,7 @@ try {
   for (let t = 0; t < 42; t += 0.25) {
     traffic.setSimTime(t);
     for (let i = 0; i < heads; i++) {
-      ims['traffic-light-lamps'].getColorAt(i, col);
+      lamps.getColorAt(i, col);
       seenVeh.add(Math.round(col.r * 4) / 4);
       seenPed.add(Math.round(col.g % 2 * 2) / 2); // above that, 2 x seconds left to cross
     }
@@ -394,8 +402,91 @@ try {
   assert.ok(seenPed.has(0) && seenPed.has(0.5) && seenPed.has(1), `Expected all 3 ped states (red/blinkOff/green), saw ${[...seenPed]}`);
   globalThis.__game.env.tod = 'night';
   traffic.setSimTime(2.0);
-  ims['traffic-light-lamps'].getColorAt(0, col);
+  lamps.getColorAt(0, col);
   assert.equal(col.b, 1, 'Night TOD must set blue boost channel to 1');
+
+  // Turn through the junction without advancing the cars. Each visible
+  // post keeps its own phase and pedestrian countdown as its draw slot moves.
+  {
+    const poles = ims['traffic-light-poles-lo'], camera = new THREE.PerspectiveCamera(64, 1.6, .1, 750);
+    const drawn = new THREE.Matrix4(), source = new THREE.Matrix4(), tint = new THREE.Color();
+    camera.position.set(gangnam.x, 1.75, gangnam.z);
+    for (const [yaw, time] of [[0, 2], [0, 29], [Math.PI, 3], [1, 11], [3, 15], [0, 2]]) {
+      traffic.setSimTime(time);
+      camera.lookAt(gangnam.x + Math.sin(yaw) * 50, 6, gangnam.z + Math.cos(yaw) * 50);
+      camera.updateMatrixWorld();
+      scene.onBeforeRender({}, scene, camera);
+      assert.ok(poles.count > 0 && poles.count < heads);
+      assert.equal(lenses.count, poles.count, 'submit only the lenses of the selected posts');
+      let i = 0;
+      for (let j = 0; j < poles.count; j++) {
+        poles.getMatrixAt(j, drawn);
+        lenses.getMatrixAt(j, source);
+        assert.ok(drawn.equals(source));
+        while (i < heads) {
+          lamps.getMatrixAt(i, source);
+          if (drawn.equals(source)) break;
+          i++;
+        }
+        assert.ok(i < heads, 'source signal still present in order');
+        lamps.getColorAt(i++, col);
+        lenses.getColorAt(j, tint);
+        assert.ok(tint.equals(col), 'phase, time left and night boost follow the post');
+      }
+      const version = lenses.instanceColor.version;
+      scene.onBeforeRender({}, scene, camera);
+      assert.equal(lenses.instanceColor.version, version, 'no repeat upload on an unchanged view');
+    }
+
+    // Park a blue city bus 45 m behind the camera on the first view.
+    // The signal heads and the bus should change colour slots as we
+    // turn, but the sun must get the very same set of boxes every time.
+    const bus = traffic.root.getObjectByName('traffic-blueBus');
+    const saved = new THREE.Matrix4(), originalCount = bus.count;
+    bus.getMatrixAt(0, saved);
+    bus.setMatrixAt(0, new THREE.Matrix4().makeTranslation(gangnam.x, 0, gangnam.z - 45));
+    bus.count = Math.max(1, originalCount);
+    const samples = [];
+    for (let i = 0; i < 12; i++) {
+      const angle = i * Math.PI / 6;
+      camera.lookAt(gangnam.x + Math.sin(angle) * 50, 4, gangnam.z + Math.cos(angle) * 50);
+      camera.updateMatrixWorld();
+      scene.onBeforeRender({}, scene, camera);
+      const boxes = hulls.instanceMatrix.array.slice(0, hulls.count * 16);
+      samples.push(boxes);
+    }
+    const hasBus = boxes => boxes.some((v, i) => i % 16 === 14 && Math.abs(v - gangnam.z + 45) < 3 && Math.abs(boxes[i - 2] - gangnam.x) < 2);
+    assert.ok(samples[0].length >= 6 * 16, 'room for both the bus and the nearest post');
+    assert.ok(samples.every(hasBus), 'a bus behind the viewer still shades the street');
+    assert.ok(samples.every(a => a.length === samples[0].length && a.every((v, i) => v === samples[0][i])), 'a turn does not repack the shadow');
+    bus.setMatrixAt(0, saved); bus.count = originalCount;
+
+    // Look up from a lower road as the arm tips over the edge. A sphere
+    // centred three metres above the foot loses even the visible lens.
+    const all = traffic.root.getObjectByName('traffic-light-poles');
+    all.getMatrixAt(0, source);
+    const fallen = new THREE.Matrix4().makeRotationZ(-1.55).setPosition(0, 8.75, 0);
+    all.setMatrixAt(0, fallen);
+    lamps.setMatrixAt(0, fallen);
+    all.getMatrixAt(0, fallen);
+    camera.position.set(0, 0, -1.5);
+    camera.lookAt(1, 0, -1.5);
+    camera.fov = 2 * Math.atan(.75) * 180 / Math.PI;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const pos = lenses.geometry.attributes.position, tip = new THREE.Vector3();
+    let seen = false;
+    for (let i = 0; i < pos.count && !seen; i++) {
+      tip.fromBufferAttribute(pos, i).applyMatrix4(fallen).project(camera);
+      seen = Math.max(Math.abs(tip.x), Math.abs(tip.y), Math.abs(tip.z)) < 1;
+    }
+    assert.ok(seen, 'the camera sees part of the fallen head');
+    scene.onBeforeRender({}, scene, camera);
+    lenses.getMatrixAt(0, drawn);
+    assert.ok(lenses.count && drawn.equals(fallen), 'fallen head stays with its post');
+    all.setMatrixAt(0, source);
+    lamps.setMatrixAt(0, source);
+  }
 
   // Verify AI vehicle braking on Red / Yellow / Red+LeftArrow and accelerating on Green / Green+LeftArrow
   // 정지선은 교차로 끝 노드에서 (가장 넓은 팔 반폭 + 횡단보도 7m) 앞(src/traffic/index.js stopRem). 차 중심 기준으로 그 앞 거리에 둔다.

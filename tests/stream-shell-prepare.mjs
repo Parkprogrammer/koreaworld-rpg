@@ -5,7 +5,9 @@ import { createZeroHitch } from '../src/zero-hitch.js';
 import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene } from 'three';
 import { treeInstances, treePacker } from '../src/tree-shadows.js';
+import { refineMeter } from '../src/meter-mesh.js';
 import { createShellPool } from '../src/shell-pool.js';
+import { groundRuns } from '../src/clusters.js';
 import { wasRead } from '../src/spent.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -94,6 +96,37 @@ assert.equal(root.children[0]._multiDrawCount, 1, 'hidden prepared range does no
 proxy.visible = true;
 root.children[0].onBeforeRender(renderer, scene, camera);
 assert.equal(root.children[0]._multiDrawCount, 2);
+
+// The runs fit as a group until one corner moves outside. A later cut
+// can replace the run array while both the camera and the page stay put.
+{
+  const r = final.value, { runs, firsts } = r, page = r.page.m;
+  function cut(last) {
+    r.runs = new Float32Array(8 * 8);
+    r.firsts = new Uint32Array(r.runs.buffer);
+    for (let i = 0; i < 8; i++) {
+      const x = i === 7 ? last : 0;
+      r.runs.set([x, 0, 0, 0, x + .1, .1, .1, 0], i * 8);
+      r.firsts[i * 8 + 3] = i * 600;
+      r.firsts[i * 8 + 7] = 600;
+    }
+  }
+  function count(cam) {
+    page.onBeforeRender(renderer, scene, cam);
+    return page._multiDrawCounts[1];
+  }
+  cut(1);
+  assert.equal(count(camera), 4800);
+  const zoom = camera.clone();
+  zoom.fov = 10; zoom.updateProjectionMatrix();
+  assert.equal(count(zoom), 4200);
+  assert.equal(count(camera), 4800);
+  cut(-4);
+  assert.equal(count(camera), 4200);
+  page.onBeforeShadow(renderer, page, camera, zoom);
+  assert.equal(page._multiDrawCounts[1], 4200);
+  Object.assign(r, { runs, firsts });
+}
 
 // Both spheres intersect the light frustum. Only one actual static box
 // intersects it. Check both a camera change and a visibility-only change.
@@ -194,7 +227,11 @@ pool.free(terrStep.value);
 {
   const add = (n = 3) => {
     const tile = terrainPack16();
-    if (n > 3) tile.idx = new Uint16Array(n);
+    if (n > 3) {
+      // Already cut, so both jobs really need a scratch array to widen the indices.
+      tile.idx = new Uint16Array(n);
+      tile.cut = new Uint32Array([0, 0, 0, 0, 0, 0, 0, n]);
+    }
     return pool.prepare('terrain', material, true, false, tile, new Object3D(), false).next().value;
   };
   function buffers(items) {
@@ -216,10 +253,278 @@ pool.free(terrStep.value);
   // Two 1 MiB returns cannot both stay in the scratch pool.
   const big = () => [add(131073), add(131073)];
   const pair = big(), old = buffers(pair);
+  for (const buf of old) assert.equal(buf.byteLength, 1 << 20);
   pair.forEach(pool.free);
   const next = big();
   assert.equal([...buffers(next)].filter(buf => old.has(buf)).length, 1);
   next.forEach(pool.free);
+}
+
+// Full metre grids keep every close face. Only the colour savings can
+// pay for the extra indices. A turn must never draw a second surface.
+{
+  let flying = true;
+  const view = new Scene(), shell = createShellPool(new Group(), view, undefined, () => flying);
+  const cam = new PerspectiveCamera(65, 2, .1, 3000), spare = ['pos', 'norm', 'col', 'idx'];
+  const fine = new Map();
+  for (let z = 0; z < 6; z++) for (let x = 0; x < 4; x++) fine.set(2048 * x + z, new Int16Array(2601));
+  const mesh = render => refineMeter({
+    pos: new Float32Array(30603), col: new Float32Array(30603), idx: new Uint16Array(60000), bs: [500, 0, 500, 720],
+  }, fine, 0, 0, 100, false, undefined, render);
+  const source = mesh(false), pack = mesh(true), near = source.idx.length;
+  assert.ok(!source.meter);
+  for (const key of spare) assert.deepEqual(pack[key], source[key]);
+  const make = ground => shell.prepare('terrain', material, true, false, ground, new Object3D(), true, spare);
+  const flight = done(make(mesh(true)));
+  assert.equal(flight.ni, near);
+  assert.ok(!flight.bands && !flight.runs, 'show the original mesh before cutting it in flight');
+  shell.free(flight);
+  flying = false;
+  const abort = make(mesh(true));
+  for (let i = 0; i < 10; i++) assert.ok(!abort.next().done);
+  abort.return();
+  assert.equal(shell.pending, 0);
+  function done(work) {
+    let r;
+    do r = work.next(); while (!r.done);
+    return r.value;
+  }
+  const r = done(make(pack)), page = r.page.m, far = r.ni - near;
+  assert.equal(near, r.bands.near);
+  assert.ok(far && far * 4 <= r.nv * 9);
+  view.onBeforeRender(renderer, view, cam);
+  for (const attr of [...Object.values(page.geometry.attributes), page.geometry.index]) attr.onUploadCallback();
+  view.onBeforeRender(renderer, view, cam);
+  assert.ok(r.ok);
+  const draw = (z, yaw = 0) => {
+    cam.position.set(100, 8, z); cam.rotation.set(0, yaw, 0); cam.updateMatrixWorld();
+    page.onBeforeRender(renderer, view, cam);
+    let sum = 0;
+    const spans = [];
+    for (let i = 0; i < page._multiDrawCount; i++) {
+      const a = page._multiDrawStarts[i] / 4 - r.is, b = a + page._multiDrawCounts[i];
+      assert.ok(a >= 0 && b > a && b <= r.ni);
+      for (const [l, h] of spans) assert.ok(a >= h || b <= l);
+      spans.push([a, b]);
+      sum += b - a;
+    }
+    return sum;
+  };
+  const base = 60000 - 24 * 150;
+  assert.equal(draw(500), near);
+  assert.equal(draw(600), near);
+  const firstRow = base + far / 6 + 20 * 15000;
+  assert.equal(draw(625), firstRow);
+  assert.equal(draw(600), firstRow);
+  assert.equal(draw(600, Math.PI), 0);
+  assert.equal(draw(600, -.14), firstRow);
+  assert.equal(draw(900), base + far);
+  cam.fov = 30; cam.updateProjectionMatrix();
+  assert.equal(draw(900), near);
+  cam.fov = 65; cam.updateProjectionMatrix();
+  assert.equal(draw(900), base + far);
+  assert.equal(draw(500), near);
+  const inside = draw(200);
+  const edges = Array.from({ length: 5 }, (_, i) => Math.round(i * 50 / 4));
+  let width = 0;
+  for (let z = 0; z < 200; z += 50) for (let x = 0; x < 200; x += 50) {
+    for (let r = 0; r < 4; r++) for (let s = 0; s < 4; s++) {
+      const top = edges[r], left = edges[s], h = edges[r + 1] - top, w = edges[s + 1] - left;
+      const depth = 200 - z - top, reach = 2 * Math.tan(cam.fov * Math.PI / 360) * depth;
+      if (depth * Math.tan(cam.fov * Math.PI / 360) >= 8 && x + left <= 100 + reach && x + left + w >= 100 - reach) width += h * w;
+    }
+  }
+  assert.equal(inside, base + 6 * width, 'partial view only visits intersecting near cells');
+  // Model the last free slot on a page with many small neighbours.
+  // The terrain must fall back to one range and retain every neighbour.
+  const others = new Set(), slots = page._multiDrawStarts.length;
+  const parts = draw(625);
+  assert.ok(parts < near && page._multiDrawCount > 1);
+  for (let i = 1; i < slots; i++) {
+    const patch = { ...r, bands: null, runs: null, is: i * 3, ni: 3 };
+    others.add(patch);
+    r.page.ranges.add(patch);
+  }
+  page.onBeforeRender(renderer, view, cam);
+  assert.equal(page._multiDrawCount, slots);
+  assert.equal(page._multiDrawCounts[0], near);
+  assert.equal(page._multiDrawStarts[slots - 1], (slots - 1) * 12);
+  for (const patch of others) r.page.ranges.delete(patch);
+  r.runs = new Float32Array((page._multiDrawStarts.length + 1) * 8);
+  assert.equal(draw(900), near);
+  shell.free(r);
+  assert.equal(draw(500), 0);
+  const hdr = mesh(true);
+  hdr.col[3] = 1.5;
+  const normal = done(make(hdr));
+  assert.ok(!normal.bands && normal.ni === near);
+  shell.free(normal);
+}
+
+// Low mobile survey. Even during flight each patch has one active range.
+// Camera yaw does not pick the detail, and turning back reuses the upload.
+{
+  const world = new Scene(), group = new Group(), shell = createShellPool(group, world, undefined, () => true);
+  const cam = new PerspectiveCamera(65, 2, .1, 2000), spare = ['pos', 'norm', 'col', 'idx'];
+  const square = new Int16Array(2601);
+  const mesh = () => refineMeter({
+    pos: new Float32Array(30603), col: new Float32Array(30603), idx: new Uint16Array(60000), bs: [500, 0, 500, 720],
+  }, new Map([[0, square], [1, square]]), 0, 0, 100, 'packed');
+  const make = () => shell.prepare('terrain', material, true, false, mesh(), new Object3D(), true, spare);
+  const partial = make(); assert.ok(!partial.next().done); partial.return();
+  assert.equal(shell.pending, 0);
+  const work = make();
+  let step;
+  do step = work.next(); while (!step.done);
+  const r = step.value, page = r.page.m, index = page.geometry.index;
+  assert.ok(r.bands && !r.ok);
+  world.onBeforeRender(renderer, world, cam);
+  for (const attr of [...Object.values(page.geometry.attributes), index]) attr.onUploadCallback();
+  world.onBeforeRender(renderer, world, cam);
+  assert.ok(r.ok && !shell.pending);
+  const draw = (z, yaw = 0) => {
+    cam.position.set(25, 8, z); cam.rotation.set(0, yaw, 0); cam.updateMatrixWorld();
+    page.onBeforeRender(renderer, world, cam);
+    let count = 0;
+    for (let i = 0; i < page._multiDrawCount; i++) {
+      const begin = page._multiDrawStarts[i] / 4, size = page._multiDrawCounts[i];
+      assert.ok(size > 0 && begin >= r.is && begin + size <= r.is + r.ni);
+      count += size;
+    }
+    return count;
+  };
+  const near = r.bands.near, far = r.ni - near, coarse = 60000 - 2*150;
+  assert.ok(far && far < near - coarse);
+  assert.equal(draw(380), near);
+  assert.equal(draw(425), coarse + (far + near - coarse) / 2, 'far first, near second');
+  assert.equal(draw(400), draw(425), 'hold detail in the transition band');
+  assert.equal(draw(400, Math.PI), 0);
+  assert.equal(draw(400, .1), draw(425));
+  assert.equal(draw(550), coarse + far);
+  cam.fov = 30; cam.updateProjectionMatrix();
+  assert.equal(draw(550), near, 'zooming in keeps both squares in detail');
+  cam.fov = 65; cam.updateProjectionMatrix();
+  assert.equal(draw(550), coarse + far);
+  assert.equal(draw(370), near);
+  r.runs = new Float32Array((page._multiDrawStarts.length + 1) * 8);
+  assert.equal(draw(550), near, 'fallback stops before the alternatives');
+  shell.free(r);
+  assert.equal(draw(380), 0);
+  assert.deepEqual(r.page.xf, [[0, r.page.icap]]);
+}
+
+// Detailed mobile terrain pages can exceed 20 MiB each. Walking or
+// teleporting away should not leave a string of empty pages in the scene.
+{
+  const previous = globalThis.__koopLite;
+  let mobile;
+  try {
+    globalThis.__koopLite = true;
+    mobile = await import('../src/shell-pool.js?phone');
+  } finally {
+    if (previous === undefined) delete globalThis.__koopLite;
+    else globalThis.__koopLite = previous;
+  }
+  assert.equal(mobile.SMALL, 1);
+  const world = new Scene(), root = new Group(), slots = new Map(), live = new Set();
+  let now = 0;
+  const shell = mobile.createShellPool(root, world, null, null, null, () => now);
+  const spare = ['pos', 'norm', 'col', 'idx'], square = new Int16Array(2601);
+  const reserve = (count, tint = .5) => {
+    const fine = new Map();
+    for (let i = 0; i < count; i++) fine.set((i % 20) * 2048 + Math.floor(i / 20), square);
+    const tile = refineMeter({
+      pos: new Float32Array(30603), col: new Float32Array(30603), idx: new Uint16Array(60000), bs: [500, 0, 500, 720],
+    }, fine, 0, 0, 100, 'packed');
+    tile.col.set([0, tint, 1]);
+    const job = shell.prepare('terrain', material, true, false, tile, new Object3D(), false, spare);
+    const r = job.next();
+    assert.ok(r.done && r.value.bands);
+    return r.value;
+  };
+  const gl = {
+    ARRAY_BUFFER: 34962, ELEMENT_ARRAY_BUFFER: 34963, COPY_WRITE_BUFFER: 36663,
+    FLOAT: 5126, UNSIGNED_INT: 5125, SHORT: 5122, UNSIGNED_BYTE: 5121, canvas: new EventTarget(), isContextLost: () => false,
+    getParameter: k => slots.get(k - 2), bindBuffer: (target, b) => slots.set(target, b),
+    createBuffer() { const b = { written: 0 }; live.add(b); return b; },
+    deleteBuffer(b) { assert.ok(live.delete(b)); }, bufferData() {},
+    bufferSubData(target, off, data) {
+      const b = slots.get(target);
+      assert.equal(off, b.written);
+      assert.equal(off % data.BYTES_PER_ELEMENT, 0);
+      assert.ok(data.byteLength > 0);
+      b.written += data.byteLength;
+    },
+  };
+  // The RGB stream ends between two 32-bit words. The index upload
+  // crosses the frame cap and must resume at the next complete word.
+  // A flat 4 m grid now fits many more squares under the same cap.
+  const allSquares = 20 * 20, a = reserve(allSquares);
+  const color = a.page.m.geometry.attributes.color;
+  assert.equal(color.itemSize, 3);
+  assert.ok(color.normalized && color.array instanceof Uint8Array);
+  const data = a.q.find(job => job[0] === 'color')[2];
+  assert.deepEqual([...data.subarray(0, 3)], [0, 128, 255]);
+  assert.equal(data.length, a.nv * 3);
+  const size = a.nv * 23 + a.ni * 4;
+  assert.ok(size > 6 << 20 && size <= 12 << 20 && data.length % 4);
+  await shell.prime({ getContext: () => gl }, camera, cb => cb());
+  assert.equal(live.size, 4);
+  assert.equal(color.type, gl.UNSIGNED_BYTE);
+  assert.equal(color.elementSize, 1);
+  assert.equal(color.buffer.written, a.nv * 3);
+  assert.equal(a.page.m.geometry.index.buffer.written, a.ni * 4);
+  assert.equal(a.page.stride, 23);
+  assert.ok(a.ok);
+  if (ArrayBuffer.prototype.transfer) assert.equal(data.byteLength, 0);
+  let disposed = 0;
+  a.page.m.geometry.addEventListener('dispose', () => disposed++);
+  shell.free(a);
+  const b = reserve(allSquares);
+  assert.equal(b.page, a.page, 'reuse in the same batch');
+  await Promise.resolve();
+  assert.equal(disposed, 0, 'the next upload has a reservation');
+  shell.free(b);
+  const c = reserve(1);
+  assert.notEqual(c.page, b.page, 'a small patch cannot hold the large empty buffers');
+  assert.equal(disposed, 0, 'wait for the current render to finish');
+  await Promise.resolve();
+  assert.equal(disposed, 1);
+  assert.equal(live.size, 0);
+  assert.deepEqual(root.children, [c.page.m]);
+  const d = reserve(1);
+  assert.equal(c.page, d.page);
+  const original = d.q.find(job => job[0] === 'color')[2];
+  const repaint = new Float32Array(d.nv * 3).fill(.25);
+  shell.recolor(d, repaint);
+  const updated = d.q.filter(job => job[0] === 'color');
+  assert.equal(updated.length, 1);
+  assert.equal(updated[0][1], c.nv * 3);
+  assert.equal(updated[0][2][0], 64);
+  if (ArrayBuffer.prototype.transfer) assert.equal(original.byteLength, 0);
+  shell.free(c);
+  await Promise.resolve();
+  assert.equal(root.children.length, 1, 'the shared page stays until its last tile leaves');
+  shell.free(d);
+  if (ArrayBuffer.prototype.transfer) assert.equal(updated[0][2].byteLength, 0);
+  assert.equal(repaint.length, d.nv * 3);
+  await Promise.resolve();
+  assert.equal(root.children.length, 1, 'a small empty buffer stays available for local reuse');
+  now += mobile.EMPTY_MS;
+  shell.sweep();
+  assert.equal(root.children.length, 0);
+  assert.equal(shell.pending, 0);
+  const hdr = reserve(1, 1.5);
+  assert.ok(hdr.page !== c.page);
+  assert.equal(hdr.ni, hdr.bands.near, 'no spare RGB bytes for extra indices');
+  assert.ok(!hdr.bands.far.some(Boolean));
+  assert.ok(hdr.page.m.geometry.attributes.color.array instanceof Float32Array);
+  assert.equal(hdr.q.find(job => job[0] === 'color')[2][1], 1.5);
+  shell.free(hdr);
+  now += mobile.EMPTY_MS;
+  shell.sweep();
+  assert.equal(root.children.length, 0);
+  console.log('[PASS] Survey buffers clear between phone frames after their last reservation');
 }
 
 // In flight the caller can cancel a prepared worker pack just after
@@ -242,8 +547,93 @@ pool.free(terrStep.value);
   assert.equal(h.vs, 0);
   assert.equal(h.is, 0);
   assert.equal(h.vis, flag);
+  const second = { ...pack(6144), norm: ready.norm, packed: new Uint32Array(6), cut: ready.cut };
+  let firstRead = false;
+  second.idx = new Proxy(second.idx, { get(src, k) {
+    if (k === '0') firstRead = true;
+    return src[k];
+  } });
+  const job = sky.prepare('wall', material, true, true, second, new Object3D(), true);
+  assert.equal(job.next().done, false);
+  assert.equal(job.next().done, false);
+  assert.equal(firstRead, false, 'a deadline check before the first rebase');
+  job.return();
+  assert.equal(page.ranges.size, 1);
+  assert.ok(second.packed && second.idx[0] === 0);
   sky.free(h);
 }
+// A worker has already split these triangles. A wall without a second
+// reader can keep its own array. A facade, partial view or road cannot.
+{
+  const scene = new Scene(), root = new Group(), pool = createShellPool(root, scene), seen = new Set(), values = new Map();
+  const gl2 = { ...gl, canvas: new EventTarget(), bindBuffer() {},
+    bufferSubData(_, offset, array) { if (array.length === 9216) values.set(offset, array.slice()); } };
+  const drain = () => {
+    for (let pass = 0; pass < 2; pass++) {
+      scene.onBeforeRender({ getContext: () => gl2 }, scene, camera);
+      for (const { geometry: g } of root.children) for (const a of [...Object.values(g.attributes), g.index]) if (!seen.has(a)) { seen.add(a); a.onUploadCallback(); }
+    }
+  };
+  const ready = () => ({ ...pack(9216), norm: new Float32Array(9), packed: new Int16Array(12), cut: new Uint32Array(8) });
+  const stage = (p, spare = ['idx'], facade = false) => pool.prepare('wall', material, true, true, p, new Object3D(), true, spare, facade);
+  const finish = job => { let r; do r = job.next(); while (!r.done); return r.value; };
+  const pinned = finish(stage(ready(), null));
+  const own = ready(), ref = own.idx.slice(), full = finish(stage(own));
+  assert.ok(full.vs > 0);
+  assert.equal(full.q.at(-1)[2] === own.idx, true, 'do not copy a disposable worker array');
+  assert.equal(full.q.at(-1)[3], false, 'do not recycle a worker buffer as scratch');
+  const kept = ready(), shared = finish(stage(kept, null, true));
+  const view = ready();
+  view.idx = new Uint32Array(ref.length + 1).subarray(1);
+  view.idx.set(ref);
+  const part = finish(stage(view));
+  const road = ready(), keptRoad = finish(stage(road, ['col']));
+  const small = ready();
+  small.idx = Uint16Array.from(ref);
+  const wide = finish(stage(small));
+  assert.deepEqual(kept.idx, ref);
+  assert.deepEqual(view.idx, ref);
+  drain();
+  for (const r of [full, shared, part, keptRoad, wide]) assert.deepEqual(values.get(r.is*4), ref.map(i => i+r.vs));
+  assert.deepEqual(view.idx, ref);
+  assert.deepEqual(kept.idx, ref);
+  assert.deepEqual(road.idx, ref);
+  if (ArrayBuffer.prototype.transfer) assert.equal(own.idx.length, 0);
+  for (const r of [full, shared, part, keptRoad, wide]) pool.free(r);
+
+  const next = ready(), job = stage(next);
+  let r;
+  do { r = job.next(); } while (!r.done && !next.idx[0]);
+  assert.equal(r.done, false, 'can stop part way through an owned array');
+  job.return();
+  if (ArrayBuffer.prototype.transfer) assert.equal(next.idx.length, 0);
+  assert.equal(pool.pending, 0);
+  const last = finish(stage(ready()));
+  assert.equal(last.vs, full.vs);
+  drain();
+  assert.deepEqual(values.get(last.is*4), ref.map(i => i+last.vs));
+  pool.free(last);
+  pool.free(pinned);
+}
+// One crowded corner spans several pauses. Its lowest and highest
+// points land in different slices, with a second cell in the same job.
+{
+  const pos = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 1, 0, -8, 0, 0, 47, 1,
+    999, 2, 999, 1000, 2, 999, 999, 3, 1000]);
+  const idx = new Uint32Array((3073 + 17) * 3);
+  for (let i = 0; i < idx.length; i += 3) idx.set(i < 3073 * 3 ? [0, 1, 2] : [5, 6, 7], i);
+  idx[0] = 3; idx[3073 * 3 - 1] = 4;
+  const job = groundRuns(pos, idx, true);
+  let step;
+  do step = job.next(); while (!step.done);
+  const [order, cuts] = step.value, box = new Float32Array(cuts.buffer);
+  assert.deepEqual(step.value, groundRuns(pos, idx, false).next().value);
+  assert.equal(order.length, idx.length);
+  assert.equal(cuts.length, 16);
+  assert.deepEqual([box[1], box[5], cuts[7]], [-8, 47, 3073 * 3]);
+  assert.deepEqual([box[9], box[13], cuts[11], cuts[15]], [2, 3, 3073 * 3, 17 * 3]);
+}
+
 // A tile that comes in a fast flight goes up whole, in slices of 3072 indices only. It is cut once the flight is over.
 {
   let fast = true;
@@ -261,8 +651,22 @@ pool.free(terrStep.value);
   assert.ok(!tile.runs && tile.ok);
   const triangles = a => { const out = []; for (let i = 0; i < a.length; i += 3) out.push(a.slice(i, i + 3).join()); return out.sort(); };
   const whole = triangles([...values.get(tile.is * 4)]);
+  // The sorted upload has a fresh array. A page offset must not require
+  // another copy, overwrite the terrain input or pin either scratch array.
+  const saved = grid.idx.slice(), send = gl.bufferSubData;
+  let uploads = 0, sent;
+  gl.bufferSubData = (target, off, a) => {
+    if (off === tile.is * 4) { uploads++; sent = a; }
+    send(target, off, a);
+  };
   fast = false;
-  for (let i = 0; i < 400 && !tile.runs; i++) pass();
+  try {
+    for (let i = 0; i < 400 && !tile.runs; i++) pass();
+  } finally {
+    gl.bufferSubData = send;
+  }
+  assert.equal(uploads, 1, 'only the complete sorted indices reach the screen');
+  if (ArrayBuffer.prototype.transfer) assert.equal(sent.byteLength, 0, 'release after the landing upload');
   assert.ok(tile.runs.length / 8 > 6, 'cut after the flight');
   const own = [...values.get(tile.is * 4)];
   assert.deepEqual(triangles(own), whole, 'the same triangles, only regrouped');
@@ -270,6 +674,20 @@ pool.free(terrStep.value);
     const v = (own[i] - tile.vs) * 3, x = grid.pos[v], z = grid.pos[v + 2];
     assert.ok(x >= tile.runs[o] && x <= tile.runs[o + 4] && z >= tile.runs[o + 2] && z <= tile.runs[o + 6]);
   }
+  const normal = sky.prepare('terrain', material, true, false, grid, new Object3D(), true);
+  do step = normal.next(); while (!step.done);
+  const copy = step.value, indices = copy.q.at(-1)[2];
+  assert.ok(copy.vs > tile.vs);
+  assert.equal(indices.buffer.byteLength, indices.length * 4, 'use the sorted array without a second pooled copy');
+  assert.deepEqual([...indices].map(i => i - copy.vs), own.map(i => i - tile.vs));
+  sky.free(copy);
+  if (ArrayBuffer.prototype.transfer) assert.equal(indices.byteLength, 0, 'release on cancellation');
+  assert.deepEqual(grid.idx, saved);
+  const old = { ...grid, idx: grid.idx.slice() };
+  const next = sky.prepare('terrain', material, true, false, old, new Object3D(), false, ['idx']).next().value;
+  if (ArrayBuffer.prototype.transfer) assert.equal(old.idx.length, 0, 'release superseded rows given up by the terrain');
+  assert.equal(next.q.at(-1)[2].length, grid.idx.length);
+  sky.free(next);
   bound = null;
 }
 
@@ -532,7 +950,89 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
     assert.ok(e.group.visible && !e.back);
     visual.evict(e);
   }
+  // Count a crown, trunk and far draw of the same rows only once.
+  // A forest uses the entire fast reveal allowance on entry and exit.
+  const wood = n => {
+    const a = new Float32Array(n * 16), lod = {};
+    return ['pineC', 'pineT', 'farC'].map(treeSlot => ({ p: { im: { treeSlot }, hs: new Set() }, a, lod }));
+  };
+  const light = stage(1, [add('wall', 3, 3), ...wood(80)]);
+  const grove128 = stage(2, [add('wall', 3, 3), ...wood(128)]);
+  const hill = stage(3, [add('wall', 3, 3), ...wood(600)]);
+  const edge = stage(4, [add('wall', 3, 3)]);
+  draw();
+  assert.ok(!light.waiting && !grove128.waiting && hill.waiting && edge.waiting);
+  draw();
+  assert.ok(!hill.waiting && edge.waiting);
+  const bare = stage(3, [add('wall', 3, 3)], hill);
+  draw();
+  assert.ok(!bare.waiting && disposed.has(hill.group) && edge.waiting);
+  draw();
+  assert.ok(!edge.waiting);
+  for (const e of [light, grove128, bare, edge]) visual.evict(e);
+  assert.equal(pool.pending, 0);
+  // A tree-only tile never waits for page uploads. It still costs a full
+  // reveal when a new generation retires all of its trees.
+  const forest = stage(1, wood(256));
+  assert.ok(forest.group.visible && !forest.waiting);
+  const clearing = stage(1, [add('wall', 3, 3)], forest);
+  const nextEdge = stage(2, [add('wall', 3, 3)]);
+  draw();
+  assert.ok(!clearing.waiting && disposed.has(forest.group));
+  assert.ok(nextEdge.waiting, 'retiring an immediately visible forest consumes the fast reveal budget');
+  draw();
+  assert.ok(!nextEdge.waiting);
+  visual.evict(clearing);
+  visual.evict(nextEdge);
+  assert.equal(pool.pending, 0);
+
+  // One larger replacement at a time in flight. No tree is visible
+  // ahead of its road even on a second render in the same frame.
+  const street = [1,2,3].map(tx => stage(tx, [add('wall', 3, 3)]));
+  draw();
+  const dense = street.map(s => stage(s.tx, [add('wall', 3, 3), ...Array.from({ length: 8 }, tree)], s));
+  draw();
+  const visible = () => dense.filter(e => !e.waiting).length;
+  assert.equal(visible(), 1);
+  --r.info.render.frame;
+  draw();
+  assert.equal(visible(), 1);
+  for (const e of dense) {
+    assert.ok(isTilePresented(e));
+    for (const h of e.group.userData.shell.slice(1)) assert.equal(h.p.hs.has(h), !e.waiting);
+  }
+  draw();
+  assert.equal(visible(), 2);
   fast = false;
+  draw();
+  assert.equal(visible(), 3);
+  for (const e of dense) visual.evict(e);
+  assert.equal(pool.pending, 0);
+
+  // Flying out of a dense street is expensive in the other direction:
+  // each replacement has only one range, but retires a full set of trees.
+  const blocks = [1, 2, 3].map(tx => stage(tx, [add('wall', 3, 3), ...Array.from({ length: 8 }, tree)]));
+  draw();
+  fast = true;
+  const lighter = b => stage(b.tx, [add('wall', 3, 3)], b);
+  const receding = blocks.map(lighter);
+  // Superseding a waiting wall must still count the older visible block.
+  receding[0] = lighter(receding[0]);
+  for (let i = 1; i <= 3; i++) {
+    draw();
+    assert.equal(pool.pending, 3 - i);
+    for (const [j, e] of receding.entries()) {
+      assert.ok(isTilePresented(e));
+      assert.equal(e.group.visible, j < i);
+      assert.ok(e.back === (j < i ? null : blocks[j]));
+      for (const h of blocks[j].group.userData.shell.slice(1)) assert.equal(h.p.hs.has(h), j >= i);
+    }
+    --r.info.render.frame;
+    draw();
+    assert.equal(pool.pending, 3 - i, 'shadow pass uses the same frame allowance');
+  }
+  fast = false;
+  for (const e of receding) visual.evict(e);
 
   // Terrain and its lake transition together. Eviction must free both the
   // waiting generation and the one being drawn, including unuploaded bytes.
@@ -547,6 +1047,72 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   visual.evict(next);
   assert.equal(pool.pending, 0);
   assert.ok(disposed.has(next.lakeMesh.geometry) && disposed.has(tile.lakeMesh.geometry));
+  // A lake (1), a new wall replacing four parts (1+4), and a small
+  // street (3) can share a draw. Do not make the lake wait on its own.
+  const row = (tx, n, prior) => stage(tx, [add('wall', 3, 3), ...Array.from({ length: n - 1 }, tree)], prior);
+  const busy = row(1, 4);
+  draw();
+  assert.ok(busy.group.visible);
+  fast = true;
+  const lake = tx => stage(tx, [add('terrain', 3, 3)], null, true);
+  const mixed = [lake(0), row(1, 1, busy), row(2, 3), row(3, 2), row(4, 2), row(5, 4), lake(6)];
+  for (const count of [3, 6, 7]) {
+    draw();
+    assert.equal(pool.pending, mixed.length - count, 'spread street changes across flight frames');
+    --r.info.render.frame;
+    draw();
+    assert.equal(disposed.has(busy.group), count >= 2);
+    for (const [i, e] of mixed.entries()) {
+      const node = e.group || e.mesh;
+      assert.equal(node.visible, i < count);
+      assert.equal(masks.has(i), i < count || i === 1);
+      if (e.lakeMesh) assert.equal(e.lakeMesh.visible, i < count);
+      for (const h of node.userData.shell) if (h.p) assert.equal(h.p.hs.has(h), i < count);
+    }
+  }
+  fast = false;
+  for (const e of mixed) visual.evict(e);
+  // A three-part street replacing three can no longer fit beside a
+  // five-part arrival. The closer street wins in both directions, even
+  // if the farther upload reached the queue first.
+  for (const replaceAt of [0, 1]) {
+    const prior = row(replaceAt, 3);
+    draw();
+    fast = true;
+    const enter = tx => tx === replaceAt ? row(tx, 3, prior) : row(tx, 5);
+    const later = enter(1), first = enter(0);
+    draw();
+    assert.ok(first.group.visible && !later.group.visible);
+    assert.equal(disposed.has(prior.group), replaceAt === 0);
+    assert.equal(isTilePresented(later), replaceAt === 1);
+    --r.info.render.frame;
+    draw();
+    assert.equal(pool.pending, 1, 'same shadow and main pass');
+    draw();
+    assert.ok(later.group.visible && disposed.has(prior.group));
+    fast = false;
+    visual.evict(first);
+    visual.evict(later);
+  }
+  // A terrain mesh has no group. Its outgoing range still counts.
+  for (const replace of [false, true]) {
+    const previous = replace ? lake(0) : null;
+    if (previous) draw();
+    fast = true;
+    const shore = stage(0, [add('terrain', 3, 3)], previous, true);
+    const block = row(1, 8);
+    draw();
+    assert.ok(shore.mesh.visible && shore.lakeMesh.visible);
+    assert.equal(block.waiting === true, replace);
+    if (previous) {
+      assert.ok(disposed.has(previous.lakeMesh.geometry));
+      draw();
+    }
+    assert.ok(block.group.visible);
+    fast = false;
+    visual.evict(shore);
+    visual.evict(block);
+  }
   assert.equal(map.children.length + scene.children.length + masks.size, 0);
   assert.ok(draw().every(n => n === 0));
   assert.equal(bytes, 0);
@@ -594,9 +1160,14 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   const aw = add('wall', 3, 3), a = stage(0, [aw]);
   for (let i = 0; i < 4; i++) check([aw]);
   assert.equal(kept.count, 1);
+  const page = aw.page.m.userData, first = page.farVersion;
+  assert.ok(first > 0, 'the wide shadow knows the first wall');
   const bw = add('wall', 3, 3), b = stage(1, [bw]);
   check([aw, bw]); check([aw, bw], 200);
+  assert.ok(page.farVersion > first, 'another wall arrived in the same buffers');
+  const both = page.farVersion;
   visual.evict(a);
+  assert.ok(page.farVersion > both, 'removing a wall invalidates the wide shadow');
   check([bw]); check([bw], 200);
   const cw = add('wall', 3, 3), c = stage(1, [cw], b);
   assert.equal(cw.is, aw.is);
@@ -637,12 +1208,13 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   check([cw, ew]); check([cw, ew], 200);
   zh.cullChunkDetails(tiles, camera, 520, false);
   check([cw, ew, fw]);
-  const updates = kept.count;
+  const updates = kept.count, wideUpdates = fw.page.m.userData.farVersion;
   for (let i = 0; i < 16; i++) {
     zh.cullChunkDetails(tiles, camera, 520, false);
     check([cw, ew, fw]);
   }
   assert.equal(kept.count, updates + 1);
+  assert.equal(fw.page.m.userData.farVersion, wideUpdates, 'looking again leaves the wide map alone');
   const orbit = camera.clone();
   for (const x of [679, 681]) {
     for (let i = 0; i < 360; i++) {

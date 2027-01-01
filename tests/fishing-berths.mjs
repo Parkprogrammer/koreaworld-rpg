@@ -4,6 +4,7 @@ import { rng } from '../public/jobs/roles.js';
 import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { createPortBoats } from '../public/hanriver/port-boats.js';
+import { card } from '../public/life/carried.js';
 import { create, seaward, returnRoute } from '../public/jobs/fish.js';
 
 const bytes = readFileSync('public/data/port-boats.bin');
@@ -73,6 +74,58 @@ assert.equal(arrived, 0);
 assert.equal(moved.length, 8);
 console.log('[PASS] berth selection and interrupted fishing trips for', fishing.length, 'boats');
 
+// A berth trip can survive stepping ashore. Its winch belongs to the
+// current buoy only while the skipper is at the helm alongside it.
+{
+  const saved = { ...card }, game = globalThis.__game;
+  const scene = new THREE.Scene(), pos = new THREE.Vector3(), car = { pos, speed: 0 };
+  const st = { mode: 'drive', car };
+  let prompt;
+  card.show = o => { prompt = o; };
+  card.hide = () => { prompt = null; };
+  globalThis.__game = { fleet: { currentId: 'fishing_boat' }, coverAt: () => 3 };
+  const shift = create({ THREE, scene, st, ground: () => 0 },
+    { me: () => pos, here() {}, show() {}, count: 0 });
+  try {
+    for (let i = 0; i < 12; ++i) shift.step(1 / 60);
+    const q = shift.trip.buoys[0];
+    const approach = () => {
+      pos.set(q.x, 0, q.z);
+      car.speed = 0;
+      shift.step(1 / 60);
+      assert.ok(prompt?.onPress);
+    };
+    approach();
+    const old = prompt;
+    st.mode = 'walk';
+    shift.step(1 / 60);
+    assert.equal(prompt, null, 'no winch control ashore');
+    st.mode = 'drive';
+    pos.set(0, 0, 0);
+    old.onPress();
+    assert.equal(shift.haul, null, 'cannot wind at the departure port');
+    approach();
+    car.speed = 4;
+    prompt.onPress();
+    assert.equal(shift.haul, null, 'speed is checked when pressing');
+    approach();
+    prompt.onPress();
+    assert.ok(shift.haul);
+    pos.x += 100;
+    shift.step(1 / 60);
+    assert.equal(shift.haul, null, 'moving away breaks contact with the net');
+    assert.equal(q.up, false);
+    approach();
+    prompt.onPress();
+    assert.ok(shift.haul, 'the same buoy can be approached again');
+  } finally {
+    shift.stop();
+    Object.assign(card, saved);
+    globalThis.__game = game;
+  }
+  assert.equal(scene.children.length, 0);
+}
+
 // Same offline WorldCover raster as port-boats.mjs. Check the legs the
 // player is actually directed along, including the trip back to auction.
 const tiles = new Map();
@@ -130,3 +183,55 @@ assert.equal(draws, 3);
 assert.ok(verifyCourse({ x: 0, z: 0 }, bend, elbow).length);
 assert.equal(seaward(0, 0, (x, z) => Math.hypot(x, z) < 100 || Math.hypot(x, z) > 111), null);
 console.log('[PASS] fishing routes', { routes, turns });
+
+// The first boat has a valid route but a fenced shore. Continue to a
+// second berth without another teleport and never select the fence.
+{
+  const boats = [{ x: 0, z: 0 }, { x: 75, z: 0 }];
+  let landed, count = 0;
+  globalThis.__game = {
+    portBoats: { nearest: (x, z, n, accept) => boats.filter(b => accept(b.x, b.z)).slice(0, n) },
+    teleport: async () => { count++; },
+    coverAt: (x, z) => z > -4 ? 3 : 0,
+  };
+  const c = {
+    st: { mode: 'walk', pos: { set(x, y, z) { landed = { x, z }; } } },
+    coll: { hits: ({ x }) => x < 40 }, ground: () => 0, surf: () => 0,
+  };
+  const work = create(c, { me: () => boats[0], here() {} });
+  await work.go();
+  assert.equal(count, 1);
+  assert.equal(work.rest().x, boats[1].x);
+  assert.ok(landed.z <= -4 && Math.abs(landed.x - boats[1].x) < 12);
+  work.stop();
+}
+
+// A blocked launch must not disqualify the working boats on the other
+// side of the same breakwater. Use the actual 40 m coast for both checks.
+taken.clear();
+let recovered = 0;
+for (const start of fishing) {
+  if (seaward(start.x, start.z, water)) continue;
+  const visits = [];
+  let bank, ready = false;
+  globalThis.__game = {
+    portBoats: { nearest: reference },
+    teleport: async (x, z) => visits.push([x, z]),
+    coverAt: (x, z) => water(x, z) ? 3 : 0,
+  };
+  const c = {
+    st: { mode: 'walk', pos: { set(x, y, z) { bank = { x, z }; } } },
+    ground: () => 0, surf: () => 0,
+  };
+  const work = create(c, { me: () => start, here: () => { ready = true; }, keys: a => a });
+  await work.go();
+  if (ready) {
+    const { x, z } = work.rest();
+    assert.ok(!water(bank.x, bank.z) && Math.hypot(x - bank.x, z - bank.z) <= 12.001);
+    verifyCourse({ x, z }, seaward(x, z, water), water);
+    if (visits.length === 1 && Math.hypot(start.x - x, start.z - z) <= 400) recovered++;
+  } else assert.deepEqual(visits.at(-1), [start.x, start.z]);
+  work.stop();
+}
+assert.ok(recovered >= 20, 'nearby working berths should be kept');
+console.log('[PASS] local alternatives at blocked launches', recovered);

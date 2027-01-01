@@ -4,6 +4,21 @@ import { startBuffer, startJson } from './steady-fetch.js';
 import { decodeEraTable } from './building-era.js';
 import { CHUNK_SIZE, chunkKey } from './chunk-format.js';
 
+// The main thread still needs ski flags for ground effects. Workers only
+// test circles, so clone doubles instead of thousands of individual rows.
+// Keep the buffer reusable: another worker may start after the first pair.
+export function packTreeClear(rows) {
+  if (!Array.isArray(rows)) return rows;
+  const packed = new Float64Array(rows.length * 3);
+  for (let i = 0; i < rows.length; i++) {
+    const c = rows[i];
+    packed[3 * i] = c[0];
+    packed[3 * i + 1] = c[1];
+    packed[3 * i + 2] = c[2];
+  }
+  return packed;
+}
+
 // A contributed sign can refer to a shop already in the register.
 // Use the same 16 m storefront search as planSignsGen. Keep surveyed
 // positions and headings, and keep branches at other addresses.
@@ -44,13 +59,15 @@ export function loadWorkerData(assetUrl) {
       if (b.bayWidth >= .5 && b.bayWidth <= 25) m |= Math.round(b.bayWidth * 10) << 12;
       if (community && b.frontage) m |= b.frontage << 20;
       // Existing tenant, floor, outward bearing, share of wall, height (m),
-      // panel, lettering and optional position along the edge. Keep these on the client, out of worker messages.
+      // panel, lettering, optional position along the edge and physical storey on a surveyed shop wall. Keep these on the client, out of worker messages.
       if (community && b.signFaces) {
         const key = chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE));
         if (!signFaces.has(key)) signFaces.set(key, []);
-        for (const [name, floor, bearing, share, height, bg, fg, along] of b.signFaces) {
+        for (const [name, floor, bearing, share, height, bg, fg, along, level] of b.signFaces) {
           const a = bearing * Math.PI / 180;
-          signFaces.get(key).push([x, z, name, floor, Math.sin(a), -Math.cos(a), share, height, b.floors, [bg, fg], along]);
+          const row = [x, z, name, floor, Math.sin(a), -Math.cos(a), share, height, b.floors, [bg, fg], along];
+          if (Number.isInteger(level) && level >= 1 && level < b.floors && Math.min(level, 3) === floor) row.push(level);
+          signFaces.get(key).push(row);
         }
       }
       return [x, z, rad * rad, ...wc, ...rc, ...ac, (sm[b.style] || 1) + (b.style === 'glass' ? 0 : (wm[b.windows] || 0) / 100), m];

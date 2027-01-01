@@ -55,7 +55,27 @@ export function* findWay(o) {
   const hl = len / 2, cr = wid / 2, n = max(2, ceil((len - wid) / 1.3) + 1), spots = Array.from({ length: n }, (_, i) => -hl + cr + (len - wid) * i / (n - 1));
   const slack = cars.map(q => min(CAR, gap(o.x, o.z, o.tx, o.tz, len, wid, ...q) - .02));
   const off = (q, x, z, tx, tz) => { const dx = q[0] - x, dz = q[1] - z; return hypot(max(0, abs(dx * tx + dz * tz) - hl), max(0, abs(dx * tz - dz * tx) - cr)); }, slackD = dots.map(q => min(q[2], off(q, o.x, o.z, o.tx, o.tz) - .02)); // 이미 가까운 것에는 더 다가가지 않는다
-  const zones = new Map(), zone = (x, z) => { const a = round(x / 6), b = round(z / 6), k = a * 1e5 + b; let L = zones.get(k); if (!L) { const near = r => (q, i) => hypot(q[0] - a * 6, q[1] - b * 6) < r(q) + 4.3 ? i : -1; zones.set(k, L = [cars.map(near(q => (len + q[4]) / 2 + 1.6)).filter(i => i >= 0), dots.map(near(q => hl + q[2] + 1)).filter(i => i >= 0)]); } return L; };
+  // A 6 m square is less than 4.3 m from its centre at every corner.
+  // The coarse flood and the full body both visit the same squares.
+  // Keep all cars within the flood's 14 m diamond, plus long vehicles
+  // and the people within reach of either end of the body.
+  const zones = new Map(), radius = hypot(hl, cr);
+  function zone(x, z) {
+    const a = round(x / 6), b = round(z / 6), k = a * 1e5 + b;
+    let list = zones.get(k);
+    if (list) return list;
+    list = [[], []];
+    for (let i = 0; i < cars.length; i++) {
+      const q = cars[i], r = max(14, (len + q[4]) / 2 + 1.6) + 4.3;
+      if ((q[0] - a * 6) ** 2 + (q[1] - b * 6) ** 2 <= r * r) list[0].push(i);
+    }
+    for (let i = 0; i < dots.length; i++) {
+      const q = dots[i], r = radius + q[2] + 4.3;
+      if ((q[0] - a * 6) ** 2 + (q[1] - b * 6) ** 2 <= r * r) list[1].push(i);
+    }
+    zones.set(k, list);
+    return list;
+  }
   /** 차 가운데가 (x, z)일 때: -1 못 감, 아니면 1 m의 값 */
   const at = (x, z, tx, tz) => {
     const Z = zone(x, z); for (const i of Z[0]) { const q = cars[i], dx = q[0] - x, dz = q[1] - z, r = (len + q[4]) / 2 + 1.6; if (dx * dx + dz * dz < r * r && gap(x, z, tx, tz, len, wid, q[0], q[1], q[2], q[3], q[4], q[5]) < slack[i]) return -1; }
@@ -70,7 +90,18 @@ export function* findWay(o) {
   const key = (x, z, h) => { const near = hypot(x - x0, z - z0) < NEAR, c = near ? .4 : .75, n = near ? DIRS * 2 : DIRS; return ((round((x - x0) / c) + 512) * 1024 + round((z - z0) / c) + 512) * DIRS * 8 + (((round(h / TAU * n) % n) + n) % n) + (near ? DIRS * 4 : 0); };
   // 먼저 차 폭만 한 동그라미로 갈 수 있는 칸을 훑는다: 갈 데가 없으면 여기서 바로 끝나고, 있으면 돌아갈 자리까지 남은 거리가 어림값이 된다
   const cx = x => round((x - o.x) / CELL), id2 = (i, j) => (i + 512) * 1024 + j + 512, seen = new Map(), list = [[0, 0]]; seen.set(id2(0, 0), { w: 1, h: Infinity });
-  const open = (x, z) => { for (const q of cars) { const dx = q[0] - x, dz = q[1] - z; if (abs(dx) + abs(dz) < 14 && hypot(max(0, abs(dx * q[2] + dz * q[3]) - q[4] / 2), max(0, abs(dx * q[3] - dz * q[2]) - q[5] / 2)) < cr - .2) return false; } for (const q of dots) if (hypot(q[0] - x, q[1] - z) < q[2] + cr - .3) return false; return true; };
+  const open = (x, z) => {
+    const Z = zone(x, z);
+    for (const i of Z[0]) {
+      const q = cars[i], dx = q[0] - x, dz = q[1] - z;
+      if (abs(dx) + abs(dz) < 14 && hypot(max(0, abs(dx * q[2] + dz * q[3]) - q[4] / 2), max(0, abs(dx * q[3] - dz * q[2]) - q[5] / 2)) < cr - .2) return false;
+    }
+    for (const i of Z[1]) {
+      const q = dots[i];
+      if (hypot(q[0] - x, q[1] - z) < q[2] + cr - .3) return false;
+    }
+    return true;
+  };
   const goals = heap(), ends = []; let some = false;
   for (let n = 0; n < list.length; n++) {
     if (!(n & 15)) yield null; const [i, j] = list[n], me = seen.get(id2(i, j));
@@ -92,7 +123,10 @@ export function* findWay(o) {
   const first = { x: x0, z: z0, h: h0, d: 0, k: 0, g: 0, from: null, w: 1 }; Q.push(0, first); best.set(key(x0, z0, h0), 0);
   let count = 0, end = null, spare = null;
   while (Q.size && count < (back ? 3 : again ? 2 : 1) * NODES) {
-    const a = Q.pop(); if (a.done) continue; a.done = true; if (!(++count & 7)) yield null;
+    const a = Q.pop(); if (a.done) continue; a.done = true;
+    // A long coach checks up to fourteen turns and both ends of the
+    // body per node. Give watch a chance to check the clock sooner.
+    if (!(++count & 1)) yield null;
     if (a.q && a.d > 0 && a.q.p > p0 + need) { // 길로 돌아갈 자리인가
       const { q } = a, dh = abs(turn(a.h - atan2(q.tz, q.tx)));
       if (q.ok && dh < .1 && q.p < stop) { const cx = a.x + cos(a.h) * ax, cz = a.z + sin(a.h) * ax; if (q.p >= far - 3 || clear(q, cx, cz)) { end = a; break; } if (!spare || q.p > spare.q.p + 4) spare = a; }
@@ -129,10 +163,35 @@ export function createBypass(c, turnBack = null) {
   const lineOf = run => run.turn ? road(run.turn.to, run.turn.s, run.turn.plan) : road(run.ag.edge, run.ag.motion[0], run.plan);
   /** 가장 가까운 점에서 잰 자리 */
   function tracker(P, wid) {
-    const cells = new Map();
+    const cells = new Map(), blocks = [];
+    // Search the same metre samples in route order. Skip a stretch
+    // only when its entire box is farther away than the best sample.
+    // Keep the first sample at a tie, including on a return ramp.
+    for (let start = 0; start < P.length; start += 16) {
+      const end = min(P.length, start + 16);
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (let k = start; k < end; k++) {
+        const q = P[k];
+        x0 = min(x0, q[0]); x1 = max(x1, q[0]);
+        z0 = min(z0, q[1]); z1 = max(z1, q[1]);
+      }
+      blocks.push({ start, end, x0, x1, z0, z1 });
+    }
+    function closest(x, z) {
+      let i = -1, best = Infinity;
+      for (const b of blocks) {
+        const dx = max(0, b.x0 - x, x - b.x1), dz = max(0, b.z0 - z, z - b.z1);
+        if (dx * dx + dz * dz > min(best, (SIDE + 3) ** 2)) continue;
+        for (let k = b.start; k < b.end; k++) {
+          const d = (P[k][0] - x) ** 2 + (P[k][1] - z) ** 2;
+          if (d < best) { best = d; i = k; }
+        }
+      }
+      return best > (SIDE + 3) ** 2 ? -1 : i;
+    }
     return (x, z) => {
       const id = (round(x / 1.2) + 5e4) * 1e5 + round(z / 1.2) + 5e4; let i = cells.get(id);
-      if (i === undefined) { let bd = Infinity; i = -1; for (let k = 0; k < P.length; k++) { const d = (P[k][0] - x) ** 2 + (P[k][1] - z) ** 2; if (d < bd) { bd = d; i = k; } } if (bd > (SIDE + 3) ** 2) i = -1; cells.set(id, i); }
+      if (i === undefined) { i = closest(x, z); cells.set(id, i); }
       if (i < 0) return null;
       const q = P[i], dx = x - q[0], dz = z - q[1], a = dx * q[2] + dz * q[3], l = dz * q[2] - dx * q[3], e = q[4], s = max(0, min(e.L, q[5] + a)), lo = c.laneMin(e, wid, s), hi = c.laneRight(e, s) - wid / 2 - .3;
       if (abs(l) > SIDE || abs(a) > 12) return null;
@@ -216,7 +275,10 @@ export function createBypass(c, turnBack = null) {
         // 경로 두 칸(각 0.3 m)과 주차 여유(0.25 m)를 남긴다. 이미 선 차 옆은 그대로 통과한다.
         const reversing = Y.stop && p.d < 0 && a.em?.state === 'drive';
         const margin = reversing ? .85 : go ? .3 : .08;
-        if (hit(q[4] + q[7] * q[1] * t, q[6] + q[8] * q[1] * t, q[7], q[8], a.len, a.wid, margin)) {
+        // At a standstill the first 30 cm looks up to 200 ms ahead.
+        // A fast car's tail can still be crossing the nose right now.
+        if (hit(q[4] + q[7] * q[1] * t, q[6] + q[8] * q[1] * t, q[7], q[8], a.len, a.wid, margin) ||
+            (go && i === Y.i + 1 && m[1] < .2 && hit(q[4], q[6], q[7], q[8], a.len, a.wid, margin))) {
           ag._who = 0; ag._wr = a; return d;
         }
       }
@@ -225,7 +287,17 @@ export function createBypass(c, turnBack = null) {
     }
     return Infinity;
   }
+  function dropPath(Y) {
+    const P = Y.path;
+    if (P.home) Y.trail = flip(P.slice(Y.i));
+    // Replanning several times at the same point must not fabricate a
+    // reverse trail. Keep just the part that the vehicle really travelled.
+    else if (Y.i || Y.k) Y.trail = (Y.trail || []).concat(P.slice(0, Y.i + 1));
+    Y.path = Y.retry = null;
+    Y.wait = 0;
+  }
   function drive(run, Y, ag, m, dt) {
+    if (Y.retry && (Y.retry !== run.search || run.state !== 'drive' || run.turn || run.carry)) dropPath(Y);
     const P = Y.path; let v = 0;
     if (!P) { m[1] = 0; c.draw?.(ag); if (run.state === 'end') { leave(run, Y); if (ag.yard === Y && !Y.path) back(run, Y); } /* 비켜 가던 중에 출동이 끝났다: 길을 다시 찾지 않고 차도로 돌아간다 */ else if ((run.misses || 0) > 1) leave(run, Y); else if (!run.search && !(run.rest > 0)) begin(run); return; }
     const last = P.length - 1, dir = P[min(last, Y.i + 1)].d;
@@ -236,15 +308,30 @@ export function createBypass(c, turnBack = null) {
     if (m[1] < .2 && Y.wait < 3 && around(ag, 8, true).some(q => abs((q[0] - m[4]) * m[7] + (q[1] - m[6]) * m[8]) < ag.len / 2 + .4 && abs((q[0] - m[4]) * m[8] - (q[1] - m[6]) * m[7]) < ag.wid / 2 + .4)) cap = 0; // 바로 옆에 사람이 있으면 지나갈 때까지 출발하지 않는다
     const f = free(ag, Y, 3 + m[1] * m[1] / 5 + m[1]); if (f < Infinity) cap = min(cap, f < .9 ? 0 : sqrt(5 * (f - .9)));
     v = min(cap, m[1] + 2.4 * dt); v = max(v, m[1] - 6 * dt, 0); if (f < .3) v = 0; m[1] = v;
+    // The crossing can reopen while the planner is still working. Only
+    // cancel that search when the normal live sweep lets us move again.
+    if (Y.retry && v > 0) { Y.retry = run.search = null; Y.wait = run.misses = 0; }
     let go = v * dt; if (v < .15) Y.wait += dt; else Y.wait = max(0, Y.wait - dt * 2);
     while (go > 0 && Y.i < last) { const a = P[Y.i], b = P[Y.i + 1], L = hypot(b.x - a.x, b.z - a.z) || 1e-6, k = L * (1 - Y.k); if (go < k) { Y.k += go / L; go = 0; } else { go -= k; Y.i++; Y.k = 0; if (P[min(last, Y.i + 1)].d !== b.d) { m[1] = 0; break; } } }
     if (P[Y.i].w) stats.walk += v * dt;
     const a = P[Y.i], b = P[min(last, Y.i + 1)], k = Y.k, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k, h = atan2(a.tz, a.tx) + turn(atan2(b.tz, b.tx) - atan2(a.tz, a.tx)) * k;
-    pose(ag, m, x, z, cos(h), sin(h), dt); place(run, ag, Y);
+    pose(ag, m, x, z, cos(h), sin(h), dt);
+    const lane = place(run, ag, Y);
     if (Y.i >= last) { back(run, Y); return; }
     ag.sig = Y.stop ? 2 : 0; c.draw?.(ag);
     if (Y.stop && Y.wait > 3.5) { back(run, Y); return; }
-    if (!Y.stop && Y.wait > 2 + (ag.order || 0) % 5 * .3) { Y.wait = 0; Y.trail = P.home ? flip(P.slice(Y.i)) : (Y.trail || []).concat(P.slice(0, Y.i + 1)); Y.path = null; begin(run); } // 가던 길이 그새 막혔다: 지금 자리에서 다시 찾는다
+    if (!Y.stop && !Y.retry && Y.wait > 2 + (ag.order || 0) % 5 * .3) {
+      // A short bypass can bring the crew within walking distance.
+      // Return to normal dispatch only from a standstill in a matching lane.
+      // It checks the stop again and waits before opening the doors.
+      if (!v && !P.home && !run.turn && !run.carry && run.state === 'drive' &&
+          run.waitOnFoot && aligned(m,lane) && run.waitOnFoot(run)) {
+        back(run, Y); return;
+      }
+      begin(run);
+      if (!v && ag._who === 0 && ag._wr?.active && ag.ru && !P.home && !run.turn && !run.carry && run.state === 'drive') Y.retry = run.search;
+      else dropPath(Y);
+    }
   }
   function pose(ag, m, x, z, tx, tz, dt) {
     const hl = min(2, ag.len * .3), y = c.surf(x, z, m[5]), f = c.surf(x + tx * hl, z + tz * hl, y), r = c.surf(x - tx * hl, z - tz * hl, y), mid = (f + r) / 2, up = max(-.4, min(.4, f - r));
@@ -254,7 +341,9 @@ export function createBypass(c, turnBack = null) {
   function place(run, ag, Y) {
     const q = Y.track(ag.motion[4], ag.motion[6]); if (!q) return; ag.edge = q.e; ag.motion[0] = q.s; ag.lo = q.l; Y.q = q;
     let bl = ag.lane, bd = Infinity; for (let i = 0, n = c.laneCount(q.e); i < n; i++) { const d = abs(c.laneOffset(q.e, i, ag.wid, q.s) - q.l); if (d < bd) { bd = d; bl = i; } } ag.lane = bl;
+    return q;
   }
+  const aligned = (m, q) => q?.ok && abs(turn(atan2(m[8], m[7]) - atan2(q.tz, q.tx))) < .1;
   function back(run, Y) {
     const { ag } = run; ag.yard = null; run.search = null; run.jam = 0; run.still = 0; stats.back++;
     ag.nf = ag.nx = ag.n2 = ag.n2e = ag.shiftE = ag.otE = ag._pE = ag._le = ag.cv = null; ag.turn = ag.pt = ag.swT = ag.stuckT = 0; ag.lv = 0; ag.rhT = ag.rhG = 0; ag.rhX = 0; ag._gx = NaN; ag._hs = 0;
@@ -263,7 +352,7 @@ export function createBypass(c, turnBack = null) {
   }
   const flip = L => L.map((p, i) => ({ ...p, d: -(L[i + 1] || p).d })).reverse(); // d는 그 자리로 들어오는 움직임의 앞뒤
   /** 더는 길이 없다: 차도 위면 그대로 이어 달리고, 아니면 거기서 끝낸다 */
-  function leave(run, Y) { const m = run.ag.motion, q = Y.track?.(m[4], m[6]); if (q?.ok && abs(turn(atan2(m[8], m[7]) - atan2(q.tz, q.tx))) < .1) { back(run, Y); return; } run.misses = 0;
+  function leave(run, Y) { const m = run.ag.motion, q = Y.track?.(m[4], m[6]); if (aligned(m,q)) { back(run, Y); return; } run.misses = 0;
     if (Y.trail?.length > 6) { Y.path = flip(Y.trail); Y.path.home = true; Y.trail = null; Y.i = Y.k = Y.wait = 0; return; } // 갇혔다: 온 길을 그대로 되짚어 차도로 물러난다
     if (++Y.n > 6) { stats.left++; run.lostWay = true; } }
   /** 정해진 길 path를 따라가 그 끝에 선다 (길가로 붙기: kerb.js). 막히면 차도 위에 선 채로 놓아준다 */
@@ -272,23 +361,32 @@ export function createBypass(c, turnBack = null) {
     ag.fr = 0; ag.cv = null; ag.hl = null; ag.sa = ag.bp = ag.br = 0; ag.motion[1] = 0;
   }
   function begin(run) { stats.tries++; run.search = search(run); }
-  function watch(run, dt) {
+  function watch(run, dt, searching = 1) {
     const { ag } = run, m = ag.motion, Y = ag.yard;
+    if (Y?.retry && (Y.retry !== run.search || run.state !== 'drive' || run.turn || run.carry)) dropPath(Y);
     if (run.state !== 'drive' && !Y?.path) { run.search = null; run.jam = 0; return; }
     if (run.search) {
-      const t0 = performance.now(); while (performance.now() - t0 < SLICE) {
+      // Blocked responders share a frame. Each advances at least one
+      // generator step even when the previous one ran long.
+      const t0 = performance.now(), slice = SLICE / searching;
+      do {
         const r = run.search.next(); if (!r.done) continue; run.search = null; const w = r.value;
+        if (Y?.retry) dropPath(Y);
         if (run.turn && !run.turn.set) { run.turn.set = true; begin(run); break; }
         run.misses = w ? 0 : (run.misses || 0) + 1; if (!w) { run.rest = min(5, 1 + run.misses); if (run.misses > 9 && !Y) { run.lostWay = true; stats.left++; } if (run.turn && !Y) { run.turn = null; run.rest = 8; } else if (!Y && run.misses === 2 && turnBack) run.search = turnBack(run); break; }
         if (hypot(m[4] - w[0].x, m[6] - w[0].z) > .6 || !ag.active) break; // 그새 움직였다
         stats.found++; const track = tracker(lineOf(run), ag.wid), N = Y?.by === run ? Y : ag.yard = { by: run, n: 0, line: [], cum: [], dir: 1, s: 0, L: 1, v: 0, wait: 0, drive: (a, mm, d) => drive(run, N, a, mm, d) };
         Object.assign(N, { path: w, i: 0, k: 0, n: 0, wait: 0, track }); ag.fr = 0; ag.cv = null; ag.hl = null; ag.sa = ag.bp = ag.br = 0; run.jam = 0; break;
-      }
+      } while (performance.now() - t0 < slice);
       stats.ms += performance.now() - t0; return;
     }
     run.rest = max(0, (run.rest || 0) - dt); if (Y) return;
     run.jam = m[1] < .5 && !(m[2] > 0) ? (run.jam || 0) + dt : 0;
-    if (run.jam > WAIT && !run.rest && run.plan && !run.job && (run.left > 28 || run.still > 14 && run.left > 9) && ag.edge && !ag.edge.dead && !ag.leader?.active && !ag._wr?.rl && !ag.skid && ag.ru && !ag.wild) begin(run);
+    if (run.jam > WAIT && !run.rest && run.plan && !run.job && (run.left > 28 || run.still > 14 && run.left > 9) && ag.edge && !ag.edge.dead && !ag.leader?.active && !ag._wr?.rl && !ag.skid && ag.ru && !ag.wild) {
+      // 보행 가능한 현장 바로 앞에서는 새 우회만 잠시 보류한다. 차가 움직이면 평소처럼 계속 주행한다.
+      if (!run.carry && !run.turn && run.waitOnFoot?.(run)) run.rest = 1;
+      else begin(run);
+    }
   }
   return { watch, stats, road, posts, bodies, around, follow };
 }
