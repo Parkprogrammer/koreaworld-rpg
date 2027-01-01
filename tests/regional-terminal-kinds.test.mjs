@@ -140,3 +140,50 @@ test('a warmed station filter reranks both sides and retains terminal-only exits
   assert.deepEqual(search(2, '건너', 'exit'), [2]);
   assert.deepEqual(search(3, '', 'board'), [2, 0]);
 });
+
+test('former stations and directions keep their signs without implying a rail transfer', () => {
+  for (const [area, id] of [
+    ['osm-eab2bdeca3bc', 'n12343738882'],
+    ['kr-chungcheong-boryeong', 'boryeong-CNB296000063'],
+    ['kr-chungcheong-gongju', 'gongju-GOB286031031'],
+    ['kr-chungcheong-seocheon', 'seocheon-CNB295000490'],
+    ['kr-gangwon-wonju', 'wonju-WJWJB251058011']
+  ]) {
+    const pack = readArea(area);
+    const stop = pack.stops.find(s => s.id === id);
+    assert.ok(stop, id);
+    for (const role of ['board', 'exit']) {
+      assert.ok(visible(pack, stop, null, role), id);
+      assert.equal(visible(pack, stop, 'rail', role), false, id);
+    }
+  }
+  // A real station can also carry a direction to another station.
+  const pack = readArea('kr-gyeongbuk-cheongdo');
+  const station = pack.stops.find(s => s.id === 'cheongdo-TSB366000545');
+  assert.ok(visible({ ...pack, hubs: [] }, station, 'rail', 'board'));
+  // A direction alone is insufficient, but a nearby mapped station still counts.
+  const area = readArea('kr-chungcheong-buyeo');
+  const near = area.stops.find(s => s.id === 'buyeo-GOB286071067');
+  assert.ok(visible(area, near, 'rail', 'board'));
+  assert.equal(visible({ ...area, hubs: [] }, near, 'rail', 'board'), false);
+});
+
+test('school and apartment aliases respect the selected facility and platform role', () => {
+  for (const [area, id, alias, kind] of [
+    ['kr-chungcheong-jecheon', 'jecheon-CHB273014008', '남당초교 앞 제천역', 'rail'],
+    ['kr-gyeongbuk-yeongju', 'yeongju-ADB356000024', '봉현초교', 'coach'],
+    ['kr-jeju-jeju', 'jeju-JEB405002753', '한전사원APT', 'port']
+  ]) {
+    const pack = readArea(area);
+    const stop = pack.stops.find(s => s.id === id);
+    assert.ok(stop, id);
+    for (const role of ['board', 'exit']) {
+      const found = filter => findStops(pack, stop, alias, String,
+        (s, q) => s.toLowerCase().replace(/\s+/g, '').includes(q), filter, role).some(([s]) => s === stop);
+      assert.ok(found(null), id);
+      assert.ok(visible(pack, stop, kind, role), id);
+      assert.ok(found(kind), id);
+      assert.equal(found(kind === 'port' ? 'rail' : 'port'), false, id);
+    }
+  }
+});

@@ -49,10 +49,17 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   const gr = manifest.grid, x1 = gr.x0 + (gr.nx - 1) * gr.cell, z1 = gr.z0 + (gr.nz - 1) * gr.cell;
   const dists = Dist.SEOUL_DISTRICTS.map(d => { const lm = Dist.SEOUL_HERO_LANDMARKS.find(l => l.gu === d.name), [tx, tz] = toXZ(lm ? lm.lat : d.lat, lm ? lm.lon : d.lon); return { ...d, tx, tz, lm: lm?.name || '' }; });
   const photos = PHOTO.map(p => { const [x, z] = toXZ(p.lat, p.lon); return { ...p, x, z }; });
+  const walkId = 'orchard-walk';
+  const english = () => !!globalThis.__i18n?.on;
+  let walk;
+  async function loadWalk() {
+    return walk ||= await import('../grounds/orchards/visit.js');
+  }
   const gates = [...(QSTAT.gates || []), ...Dist.TIME_MACHINE_RECONSTRUCTIONS].map(g => { const l = Dist.SEOUL_HERO_LANDMARKS.find(x => x.id === (g.landmarkId ?? g.id)), { lat, lon } = l ?? g, [x, z] = toXZ(lat, lon); return { ...g, lat, lon, x, z, hasHeroModel: !!l }; });
 
   const obj = (v, fb = {}) => v && typeof v === 'object' ? v : fb, sv = obj(ldJ(SKEY));
   const state = { xp: +sv.xp || 0, won: +sv.won || 0, visited: obj(sv.visited), jobsDone: obj(sv.jobsDone, { taxi: 0, delivery: 0, bus: 0 }), photos: obj(sv.photos), gates: obj(sv.gates) };
+  if (Array.isArray(sv.orchard)) state.orchard = sv.orchard.slice(0, 12);
   // A shop can ask for one favour on the way back. Keep just the latest
   // trip with the player's quest history, independent of a citizen's wallet.
   const shopKey = o => [o.x, o.z, o.shop].join(',');
@@ -264,7 +271,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     if (a === 'auto') { window.__game?.map?.travel?.(actM); upHud(true); }
     else if (a === 'go') {
       const entrance = actM.phase === QI[18] ? actM.entrance : actM.toEntrance;
-      const offset = entrance ? 0 : 12;
+      const offset = entrance || actM.id === walkId ? 0 : 12;
       if (st.mode === 'walk' && Number.isFinite(entrance?.yaw)) {
         st.camYaw = entrance.yaw; st.camPitch = -.04; st.yaw = st.camYaw - PI;
       }
@@ -416,11 +423,51 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     return actM;
   }
 
-  const startPhoto = id => { const s = photos.find(p => p.id === id) || photos[0]; return activate({ kind: QI[17], phase: 'snap', id: s.id, title: QTI.photo, targetName: s.name, x: s.x, z: s.z }, fmt(QT.photoStart, { n: s.name })); };
+  const aim = (spot, message) => activate({
+    kind: QI[17], phase: 'snap', title: QTI.photo, ...spot,
+  }, message);
+  function startPhoto(id) {
+    if (id === walkId) {
+      if (walk) return beginWalk();
+      const token = ++request;
+      return loadWalk().then(() => token === request ? beginWalk() : null, () => {
+        if (token === request) onToast?.(english() ? 'Try opening the walk again.' : '산책을 다시 열어 주세요.');
+        return null;
+      });
+    }
+    const s = photos.find(p => p.id === id) || photos[0];
+    if (s) return aim({ id: s.id, targetName: s.name, x: s.x, z: s.z }, fmt(QT.photoStart, { n: s.name }));
+  }
+  function beginWalk() {
+    const next = walk.begin(state.orchard, walk.today(), english());
+    return aim(next, fmt(QT.photoStart, { n: next.targetName }));
+  }
   function capturePhoto() {
     if (actM?.kind !== QI[17]) return false;
+    const shot = actM.id === walkId && walk.shoot(state.orchard, actM, P, walk.today(), english());
+    if (shot && !shot.rows) {
+      if (shot.resume) aim(shot.resume, shot.message);
+      else onToast?.(shot.message);
+      return false;
+    }
     const d = Mh(P.x - actM.x, P.z - actM.z); if (d > 140) { onToast?.(fmt(QT.photoFar, { d: Mr(d) })); return false; }
     try { renderNow?.(); const th = photoThumbnail(renderer?.domElement); if (th) thumbs.set(actM.id, th); } catch {}
+    if (shot) {
+      state.orchard = shot.rows;
+      if (shot.next) {
+        save();
+        aim(shot.next, shot.message);
+      } else if (shot.xp) {
+        state.photos[walkId] = { name: actM.targetName, takenAt: Date.now() };
+        doneM(shot.xp, 0, shot.message, 1);
+      } else {
+        actM = null;
+        upMark();
+        upHud(true);
+        onToast?.(shot.message);
+      }
+      return true;
+    }
     const f = !state.photos[actM.id], xp = f ? 250 : 60; state.photos[actM.id] = { name: actM.targetName, takenAt: Date.now() };
     doneM(xp, f ? 2e3 : 500, fmt(QT.photoOk, { t: actM.targetName, xp }), 1); return true;
   }
@@ -532,7 +579,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     const screens = window.__game?.screens;
     screens?.header(modalEl.querySelector('.qpanel'), 2);
     const { roofs, titles, hopBest, tankN } = getRoofProgress();
-    statsEl.textContent = fmt(Q.statsTpl, { lv: levelOf(state.xp), xp: state.xp.toLocaleString(), won: state.won.toLocaleString(), v: nK(state.visited), r: nK(roofs), h: hopBest > 1 ? fmt(Q.comboTpl, { h: hopBest }) : '', t: tankN ? fmt(Q.tankTpl, { t: tankN }) : '', p: nK(state.photos), pn: photos.length, g: nK(state.gates) });
+    statsEl.textContent = fmt(Q.statsTpl, { lv: levelOf(state.xp), xp: state.xp.toLocaleString(), won: state.won.toLocaleString(), v: nK(state.visited), r: nK(roofs), h: hopBest > 1 ? fmt(Q.comboTpl, { h: hopBest }) : '', t: tankN ? fmt(Q.tankTpl, { t: tankN }) : '', p: nK(state.photos), pn: photos.length + 1, g: nK(state.gates) });
     const cs = window.__game?.cities?.summary(); cityStat.textContent = cs?.cities ? `🧭 도착 도장 ${cs.cities}/${cs.total}, 완성 ${cs.complete}` : ''; lineIcons(cityStat, D);
     for (const b of tabBtns) {
       const active = b.dataset.qtab === tab;
@@ -567,9 +614,23 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     } else if (tab === QI[20]) for (const d of dists) {
       const g = !!state.visited[d.code], tag = d.status === 'enriched' ? QC.enriched : d.lm ? QC.spec + d.lm : QC.ready;
       addCard(g, `${d.name} (${d.en})`, tag + (roofs[d.name] ? fmt(QC.roofDone, { h: roofs[d.name] }) : QC.roofNone) + (titles[d.name] ? ' 👑' : ''), [[QB.go, async () => { toggle(false); await teleport(d.tx, d.tz); visitDistrictAt(d.tx, d.tz); onToast?.(fmt(Q.warpToast, { n: d.name, l: d.lm ? ', ' + d.lm : '' })); }]]);
-    } else if (tab === QI[21]) for (const p of photos) {
-      const g = !!state.photos[p.id], th = thumbs.get(p.id);
-      addCard(g, p.name, `${p.gu}, ${p.tip}`, [[QB.go, async () => { startPhoto(p.id); await teleport(p.x + 18, p.z + 18); }], [QB.mis, () => startPhoto(p.id)]], th ? `<img class="${QI[24]}" src="${th}" alt="${p.name}" />` : '');
+    } else if (tab === QI[21]) {
+      const token = ++cityTok;
+      const card = (p, g) => {
+        const th = thumbs.get(p.id);
+        addCard(g, p.name, p.gu ? `${p.gu}, ${p.tip}` : p.tip, [[QB.go, async () => { const m = startPhoto(p.id); const offset = p.id === walkId ? 0 : 18; await teleport(m.x + offset, m.z + offset); }], [QB.mis, () => startPhoto(p.id)]], th ? `<img class="${QI[24]}" src="${th}" alt="${p.name}" />` : '');
+      };
+      for (const p of photos) card(p, !!state.photos[p.id]);
+      const series = () => {
+        if (token !== cityTok || !open || tab !== QI[21]) return;
+        const page = walk.summary(state.orchard, walk.today(), english());
+        card({ id: walkId, name: page.title, tip: page.tip }, page.got);
+      };
+      if (walk) series();
+      else loadWalk().then(series, () => {
+        if (token === cityTok && open && tab === QI[21]) onToast?.(english()
+          ? 'Reopen Photos to retry the orchard walk.' : '사진 미션을 다시 열면 과수원 산책을 불러옵니다.');
+      });
     } else if (tab === CTAB) {
       const tok = ++cityTok;
       cityMod().then(cd => {
@@ -706,6 +767,10 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             if (cd.reviewCard) { const v = cd.reviewCard(); addCard(v.got, v.title, v.desc, []); }
             if (cd.summaryCard) { const j = cd.summaryCard(); addCard(j.got, j.title, j.desc, [['📋 공유 문구 복사', () => cd.copyShare()]]); }
             // 기념품 상자(도시 첫 도장 때 그 고장 기념품)
+            if (cd.capsuleCard) {
+              const v = cd.capsuleCard();
+              addCard(false, v.title, v.desc, [[v.label, v.open]]);
+            }
             if (cd.souvenirCard) { const v = cd.souvenirCard(); addCard(v.got, v.title, v.desc, []); }
             // 친구 엽서: 게임 주마다 다른 광역시 친구가 권한 명소, 버튼은 그 명소로 순간이동
             if (cd.mailCard) { const v = cd.mailCard(); addCard(v.got, v.title, v.desc, v.go ? [['✉️ 엽서 명소로', () => { toggle(false); v.go(); }]] : []); }
@@ -716,6 +781,32 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             if (cd.weekCard) { const v = cd.weekCard(); addCard(v.got, v.title, v.desc, v.btns); }
           }
           if (show('play')) {
+            addCard(false, '되감기 탐정', '동네 사람들의 하루를 되감아 잃어버린 물건의 행방을 추리하세요.', [
+              guide('수사 수첩 열기', async () => {
+                const { showNotebook } = await import('../god/rewind/notebook.js');
+                return () => showNotebook(window.__game);
+              }, '사건 수첩을 불러오지 못했습니다. 다시 시도해 주세요.'),
+            ]);
+            const en = english();
+            addCard(false, en ? 'Until the first train' : '첫차까지',
+              en ? 'Get home from Hongdae with 20,000 won in a story wallet.' : '홍대에서 이야기 속 2만 원으로 집에 돌아가세요.',
+              [guide(en ? 'Choose a night' : '오늘 밤을 고르세요', async () => {
+                const {openNight} = await import('../journey/first-train/index.js');
+                return () => {
+                  let storage;
+                  try { storage = window.localStorage; } catch {}
+                  const owner = selection;
+                  openNight({
+                    active: () => owner === selection && open && tok === cityTok && tab === CTAB,
+                    addCard, storage, english: english(), back: () => picker.onchange(),
+                    reset() {
+                      while (picker.nextSibling) picker.nextSibling.remove();
+                      bodyEl.scrollTop = 0;
+                      window.__i18n?.releaseDetached?.();
+                    }
+                  });
+                };
+              }, en ? 'Reopen the story to retry.' : '이야기를 다시 열어 주세요.')]);
             // 동네 영웅: 광역시마다 지어낸 동네 사람의 부탁 세 가지
             // 야시장 밤참 길: 주말 밤 노점 4곳
             // 날씨 도장: 광역시에서 눈,비 속을 1분
@@ -725,8 +816,22 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             if (cd.findsCard) { const v = cd.findsCard(); addCard(v.got, v.title, v.desc, v.go ? [['🍢 야시장으로', () => { toggle(false); v.go(); }]] : []); }
             // 물수제비: 물가에서 Shift+K 두 번, 자리마다 최고 기록
             if (cd.skipCard) { const v = cd.skipCard(); addCard(v.got, v.title, v.desc, []); }
+            addCard(false, '이삿날', '이웃 여덟 명의 짐을 싣고, 새집을 꾸미고, 짜장면 한 그릇을 나눠요.', [
+              guide('이사 돕기', async () => {
+                const { showMovingDay } = await import('../journey/move/open.js');
+                return () => showMovingDay(cd);
+              }, '이삿날 수첩을 열지 못했습니다.'),
+            ]);
             // 고양이 도감: 지방 도시 골목의 길고양이와 친해진 털 무늬
-            if (cd.catsCard) { const v = cd.catsCard(); addCard(v.got, v.title, v.desc, []); }
+            if (cd.catsCard) {
+              const v = cd.catsCard();
+              addCard(v.got, v.title, v.desc, [
+                guide('고양이로 하루', async () => {
+                  const { openAlley } = await import('../journey/alley/open.js');
+                  return () => openAlley(cd, THREE);
+                }, '골목을 열 수 없어요.'),
+              ]);
+            }
             // 시장 심부름: 광역시 전통시장 가게 주인의 작은 배달
             if (cd.errandCard) { const v = cd.errandCard(); addCard(v.got, v.title, v.desc, []); }
             // 제기차기: 지방 도시 명소,공원에서 한 판, 도시마다 최고 기록
@@ -763,6 +868,13 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             if (cd.heroCard) { const v = cd.heroCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.go ? [['🦸 다음 부탁 자리로', () => { toggle(false); v.go(); }]] : []); }
           }
           if (show('routes')) {
+            addCard(false, english() ? 'Thirty seconds at the bus stop' : '정류장의 30초',
+              english() ? 'Would you wait for a runner? Compare three evenings and run a bus service.' :
+                '뛰어오는 사람을 기다릴까요? 세 사람의 저녁을 비교하고 버스를 운영해 보세요.',
+              [guide(english() ? 'Open the timetable' : '운행 수첩 열기', async () => {
+                const { openThirty } = await import(new URL('../journey/thirty/index.js', import.meta.url).href);
+                return () => openThirty(english());
+              }, '운행 수첩을 다시 열어 주세요.')]);
             if (!cd.tour?.saved?.active || key !== 'all') showTour();
             // 광역시 기차 순례: 하루 안에 기차로 광역시 5곳, 오늘 진행과 다음 기차
             if (cd.hopperCard) { const v = cd.hopperCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])); }
@@ -770,6 +882,15 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
             for (const c of cd.railCards?.(P.x, P.z) || []) addCard(c.got, c.title, c.desc, c.go ? [['🚄 다음 역으로', () => { toggle(false); c.go(); }]] : []);
           }
           if (show('travel')) {
+            addCard(false, english() ? 'Seoul neighbourhood co-op' : '서울 이웃 협동조합',
+              english() ? 'Try seven local jobs and carry parcels across eight districts.' : '일감 일곱 가지를 골라 서울 여덟 구에 꾸러미를 전하세요.',
+              [guide(english() ? 'Open co-op journal' : '조합 수첩 열기', async () => {
+                const { openMoving } = await import(new URL('../journey/moving-day/index.js', import.meta.url).href);
+                return options => openMoving({
+                  ...options, english: english(), districts: dists,
+                  current: () => Dist.detectSeoulDistrictStrict(O.lat - P.z / O.kz, O.lon + P.x / O.kx)?.code
+                });
+              }, '조합 수첩을 다시 열어 주세요.')]);
             // 엽서 앨범: 지방 사진 명소 구도와 저장한 엽서
             if (cd.albumCard) {
               const v = cd.albumCard(P.x, P.z);
@@ -910,6 +1031,6 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     jobLook, startExam, state, toggle, startJob, addWon: w => state.won + w >= 0 && (state.won += w, save(), upHud(true), true), startPhoto, capturePhoto, startTimeMachine, toggleTimeMachineEra, visitDistrictAt, update,
     onTeleport: pos => { visitDistrictAt(pos.x, pos.z); upMark(); upHud(true); },
     stats: () => ({ xp: state.xp, won: state.won, visitedDistricts: nK(state.visited), photosTaken: nK(state.photos), gatesVisited: nK(state.gates), jobsDone: { ...state.jobsDone }, activeKind: actM?.kind || null, timeMachineOn: tmOn }),
-    dispose: () => { request++; D.body.classList.remove(QI[10]); scene.remove(root); [bcn.g, bcn.mat, gateM.g, gateM.mat].forEach(o => o.dispose()); hudEl.remove(); modalEl.remove(); },
+    dispose: () => { request++; cityTok++; D.body.classList.remove(QI[10]); scene.remove(root); [bcn.g, bcn.mat, gateM.g, gateM.mat].forEach(o => o.dispose()); hudEl.remove(); modalEl.remove(); },
   };
 }

@@ -6,17 +6,18 @@ import { daily, production } from './daily.js';
 import { apcs } from './jeju.js';
 
 export const receiptLimit = 12;
-const validRoute = (region, channel) => Object.hasOwn(regions, region) &&
-  (channel === 'fair' || channel === 'wholesale' || channel === 'island' && Object.hasOwn(islandRuns, region));
+const routeLimit = 3 * Object.keys(regions).length;
+const validRoute = (region, channel) => Object.prototype.hasOwnProperty.call(regions, region) &&
+  (channel === 'fair' || channel === 'wholesale' || channel === 'island' && Object.prototype.hasOwnProperty.call(islandRuns, region));
 const count = value => Number.isSafeInteger(value) && value >= 0;
-const knownCrop = (region, crop) => Object.hasOwn(regions, region) && regions[region].crops.includes(crop);
+const knownCrop = (region, crop) => Object.prototype.hasOwnProperty.call(regions, region) && regions[region].crops.includes(crop);
 
 // Paid amounts are snapshots. In particular, an older sale must not change
 // when the production model or the date of the next market changes.
 function validReceipt(row, state) {
   if (!row || typeof row.region !== 'string' || !knownCrop(row.region, row.crop) ||
-      !route(row.region, row.channel).length || !Object.hasOwn(state.stats, row.region)) return false;
-  if (row.region === 'jeju' ? !count(row.centre) || !Object.hasOwn(apcs, row.centre) : row.centre !== 0) return false;
+      !route(row.region, row.channel).length || !Object.prototype.hasOwnProperty.call(state.stats, row.region)) return false;
+  if (row.region === 'jeju' ? !count(row.centre) || !Object.prototype.hasOwnProperty.call(apcs, row.centre) : row.centre !== 0) return false;
   const { quantity, unit, freight, harvest, commission, pickup, settled, quality, metres, fresh, kg } = row;
   if (![quantity, unit, freight, harvest, commission, pickup, settled, quality, metres, kg].every(count)) return false;
   if (row.pack !== undefined) {
@@ -39,7 +40,7 @@ export const paidPoints = row => row.commission + row.harvest + row.freight;
 // a migration write. No receipts are invented for old aggregate totals.
 export function validHistory(state) {
   const { paidRoutes = [], receipts = [], fulfilled = {} } = state;
-  if (!Array.isArray(paidRoutes) || paidRoutes.length > 3 * Object.keys(regions).length ||
+  if (!Array.isArray(paidRoutes) || paidRoutes.length > routeLimit ||
       new Set(paidRoutes).size !== paidRoutes.length) return false;
   for (const key of paidRoutes) {
     if (typeof key !== 'string') return false;
@@ -47,17 +48,27 @@ export function validHistory(state) {
     if (extra !== undefined || !validRoute(region, channel)) return false;
   }
   if (!Array.isArray(receipts) || receipts.length > receiptLimit) return false;
+  if (!fulfilled || typeof fulfilled !== 'object' || Array.isArray(fulfilled)) return false;
+  const shipped = new Map();
   let previous = state.day;
   const totals = {};
   const used = {};
   if (state.lot?.pack && state.lot.day === state.day && typeof state.lot.pack === 'string' &&
-      Object.hasOwn(methods, state.lot.pack)) used[state.lot.pack] = state.lot.quantity;
+      Object.prototype.hasOwnProperty.call(methods, state.lot.pack)) used[state.lot.pack] = state.lot.quantity;
   for (const row of receipts) {
     if (!validReceipt(row, state) || row.settled > previous) return false;
     if (row.settled === state.day && !paidRoutes.includes(freightKey(row.region, row.channel))) return false;
     if (row.pack && row.pickup === state.day) {
       used[row.pack] = (used[row.pack] || 0) + row.quantity;
       if (!(used[row.pack] <= state.packing?.[row.pack])) return false;
+    }
+    // The receipt window may omit older sales. Only require the units
+    // still visible here, and use the pickup date even after a delayed sale.
+    if (row.pickup >= state.day - 6) {
+      const key = row.pickup + '/' + row.region + '/' + row.crop;
+      const units = (shipped.get(key) || 0) + row.quantity;
+      if (!(units <= fulfilled[key])) return false;
+      shipped.set(key, units);
     }
     const sum = totals[row.region] ??= { points: 0, kg: 0, loads: 0 };
     sum.points += paidPoints(row);
@@ -67,12 +78,18 @@ export function validHistory(state) {
     if (sum.points > lifetime.points || sum.kg > lifetime.kg || sum.loads > lifetime.loads) return false;
     previous = row.settled;
   }
-  if (!fulfilled || typeof fulfilled !== 'object' || Array.isArray(fulfilled)) return false;
   for (const [key, quantity] of Object.entries(fulfilled)) {
     const [date, region, crop, extra] = key.split('/');
     const day = Number(date);
     if (extra !== undefined || !count(day) || String(day) !== date || day < state.day - 6 ||
         day > state.day || !knownCrop(region, crop) || !count(quantity) || quantity > 12) return false;
+    if (day === state.day) {
+      // Returns keep their allocation, so claims can exceed these two
+      // quantities. At midnight claims reset but delivery history remains.
+      const lot = state.lot;
+      const pending = lot?.day === day && lot.region === region && lot.crop === crop ? lot.quantity : 0;
+      if (quantity + pending > (state.claimed[region + '/' + crop] || 0)) return false;
+    }
   }
   return true;
 }

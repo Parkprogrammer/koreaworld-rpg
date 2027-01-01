@@ -50,12 +50,26 @@ import { addDays, realKey, setGameDay } from '../public/lib/game-day.js';
 
 // Place does not decide intent. A resident's disagreement is never evidence
 // about the player, even if the two also know one another at work.
-for (const q of ['직장 친구랑 싸웠어요?', 'Did you have a fight at work?', '우리 동네에서 다퉜어요?'])
+for (const q of ['직장 친구랑 싸웠어요?', 'Did you have a fight at work?', '우리 동네에서 다퉜어요?', 'Have you made up with your friend?',
+  '그 친구한테 사과했어요?', '친구에게 사과를 드렸나요?', 'Did you apologize to your friend?',
+  'Has your friend apologised?', 'Have you two made up?', '친구가 먼저 사과했어요?', '누나한테 사과했어요?', 'Did you owe your friend an apology?'])
   assert.equal(interest(q),'strain',q);
 for (const q of ['우리 싸웠어요?', '저랑 다퉜나요?', '우리 둘은 친구예요?', 'Did we have a fight?',
-  'Did you argue with me at work?', 'Are you my friend?']) assert.equal(interest(q),undefined,q);
+  'Did you argue with me at work?', 'Are you my friend?', '우린 아직 친구야?', '저흰 아직도 친구예요?',
+  '우리 다시 화해할까요?', 'Am I your friend?', 'Did I argue with you?', 'Have we made up with each other?',
+  '우리 친한 사이야?', '우리 좀 화해하자', '우리 둘이 좋은 친구지?', '친구 할래?', '나한테 사과해', '우리 다시 친구하자',
+  '남자친구 있어요?', '여자 친구 있어요?', '사과 얼마예요?', 'Are we still good friends?', 'Can we be friends?',
+  'Will you be my friend?', 'Did you apologize to me?', 'I apologize to you', 'I made up a story',
+  '우리 서로 사과하자', 'Will you accept my apology?', '내가 사과했잖아', '제가 먼저 사과했어요',
+  '나한테도 사과해', '제게 먼저 사과했죠?', '저한테 먼저 사과하세요', '제 사과를 받아 주세요', 'You owe me an apology.',
+  'I want to apologize to you.', 'I should apologise.']) assert.equal(interest(q),undefined,q);
 assert.equal(interest('친구가 이직을 권했어요?'),'career');
 assert.equal(interest('Did you make a friend here?'),'company');
+assert.equal(interest('우리 동네에 친구 있어요?'),'company');
+assert.equal(interest('친구랑 사과를 먹었어?'),'company');
+assert.equal(interest('제가 사과를 사러 간 곳에서 친구를 만났어?'),'company');
+assert.equal(interest('우리 동네에 친한 친구 있어요?'),'company');
+assert.equal(interest('Did our friend visit?'),'company');
 
 const raw = fs.readFileSync('public/data/citizens/capacity.bin');
 const sim = create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), { econ: false });
@@ -834,20 +848,20 @@ for (const mode of ['complete','interrupted','expired','other']) {
     Date.now = () => Date.parse('2026-12-26T12:30:00+09:00');
     setGameDay(null,true);
     hour = 12.5;
-    function corner() {
+    function corner(local=false) {
       const all = neighbours();
       all.push({...all[1],z:22.2,npc:{...all[1].npc,uuid:'census:103',displayName:'김2'}});
       for (const [i,a] of all.entries()) {
-        a.hs0 = hashString('cr:-9,18:' + [6,2,7][i]);
+        a.hs0 = hashString('cr:-9,18:' + (local ? [2,6,7] : [6,2,7])[i]);
         a.npc.sim = {agent:101+i,pop:'census',replica:0,household_id:i===1?2:1,
-          home_building_id:i===1?42:43,workplace_id:i===2?9:8};
+          home_building_id:!local && i===1 ? 42:43,workplace_id:local ? 0 : i===2 ? 9:8};
         change(a,'park_leisure');
       }
       return all;
     }
-    function group(mode) {
+    function group(mode,local=false) {
       rawSave = null;
-      const s = load(), all = corner(), [host,listener,c] = all;
+      const s = load(), all = corner(local), [host,listener,c] = all;
       s.so.J = J;
       change(host,'errand_shop',13.5); change(listener,'lunch_local',13.25); change(c,'errand_shop',13.5);
       s.tick([],3); s.tick([host,listener],.6); s.tick(all,.6);
@@ -860,13 +874,21 @@ for (const mode of ['complete','interrupted','expired','other']) {
       for (let i=0;i<135;i++) {
         if (s.so.t >= greeting.t0) {
           if (mode==='phone') c.wsPh=true;
+          if (mode==='gone') all.length=2;
+          if (mode==='host') host.wsPh=true;
+          if (mode==='hide') {
+            // The original reply finished. The later greeting hasn't received its answer.
+            hide();
+            assert.ok(rawSave);
+            break;
+          }
           if (mode==='work') change(listener,'work_focus');
           if (mode==='swap') c.npc={...c.npc};
         }
         s.tick(all,.1);
       }
       assert.ok(!c.npc.met,'the guest did not have a private talk');
-      assert.equal(rawSave,null,'the social tick does not write storage');
+      if (mode!=='hide') assert.equal(rawSave,null,'the social tick does not write storage');
       s.dispose();
       return JSON.parse(rawSave || '{"rows":[]}').rows;
     }
@@ -879,9 +901,31 @@ for (const mode of ['complete','interrupted','expired','other']) {
       return {s,both,words:s.so.say.map(q=>q.s)};
     }
     try {
-      for (const mode of ['phone','work','swap','skip']) {
-        const rows=group(mode);
+      for (const mode of ['phone','gone','work','swap','skip','host','hide']) {
+        const before = news, rows = group(mode);
         assert.ok(rows.every(([u,v])=>u!=='census:103' && v!=='census:103'),mode);
+        // The call and slot replacement happen after the pair's reply.
+        // Jumping to the guest's answer skips that reply entirely.
+        assert.deepEqual(rows.map(([u,v,e])=>[u,v,e.map(r=>r[2])]), mode==='skip' ? [] :
+          [['census:101','census:102',['talk']]],mode);
+        assert.equal(news-before,mode==='skip' ? 0 : 1,mode);
+      }
+      // Change the original two into neighbours. Remember the answer the
+      // next day, but give no acquaintance or companion to the departing guest.
+      for (const mode of ['phone','hide','skip']) {
+        group(mode,true);
+        setGameDay(addDays(realKey(),1),true);
+        const next = load(), pair = corner(true).slice(0,2);
+        next.so.J = J;
+        for (const a of pair) change(a,'lunch_local',13.5);
+        next.tick([],3); next.tick(pair,.6);
+        const heard = mode!=='skip';
+        assert.equal(next.so.say.some(q=>q.s.includes('여기서 또 뵙네요')),heard,mode);
+        for (let i=0;i<85;i++) next.tick(pair,.1);
+        assert.equal(pair[0]._cp===pair[1] && pair[1]._cp===pair[0],heard,mode);
+        assert.equal(!!(await next.neighborFacts(pair[0].npc,'company'))?.companion,heard,mode);
+        next.dispose();
+        setGameDay(null,true);
       }
       const rows=group('complete');
       assert.deepEqual(rows.map(([u,v,e])=>[u,v,e.length]),
@@ -962,3 +1006,34 @@ for (const mode of ['complete','interrupted','expired','other']) {
   }
   console.log('[PASS] Verified encounters change turns and walks, while plans, interruptions and worlds stay separate');
 }
+
+// A local story replaces the household's question and reply, so it does
+// not leave a family follow-up. The next real question still should.
+{
+  const s = create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), { econ: false, count: 64 });
+  s.so.J = J;
+  s.o.cam = { position: { x: 0, z: 0 } };
+  s.o.toLL = () => [35.102, 129.032];
+  const [p, q] = pair(1.5);
+  p.hs0 = 6; q.hs0 = 7;
+  function conversation() {
+    p.wv = q.wv = 0;
+    s.tick([p, q], .6);
+    const said = s.so.say.map(turn => turn.s);
+    assert.equal(said.length, 4);
+    for (let i = 0; i < 16; i++) s.tick([p, q], .5);
+    s.tick([], 151);
+    return said;
+  }
+  assert.match(conversation()[2], /자갈치/);
+  delete s.o.cam; // Next meeting outside earshot, even if the date changed.
+  const next = conversation();
+  const heard = lines.c.indexOf(next[2]);
+  assert.ok(heard >= 0, 'heard a new question after the local story: ' + next[0]);
+  assert.equal(next[3], lines.d[heard]);
+  assert.deepEqual(conversation(), lines.again[heard]);
+  console.log('[PASS] A local story leaves no phantom family question. The next real topic has its own follow-up.');
+}
+
+// Exercise the entire simulator-to-meal transition in the existing CI suite.
+await import('./npc-meal-integration.mjs');

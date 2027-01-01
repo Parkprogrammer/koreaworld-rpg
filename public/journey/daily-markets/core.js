@@ -1,6 +1,5 @@
-import { extractInitials } from '../directory-initials.js';
 import { checkPage } from './catalog.js';
-import { marketAlias, marketTokens } from '../market-directory-core.js';
+import { marketTokens } from '../market-directory-core.js';
 
 // These are product bits, not fair dates, parking, or stall flags.
 // Keep records small and translate only within the selected province.
@@ -35,10 +34,4 @@ export function projectLocations(data, province, { toXZ, position }) {
   }).sort((a, b) => a.distance - b.distance);
 }
 
-export function matches(rows, { town = '', mask = 0, query = '' }) {
-  if (!query && !town && !mask) return rows.slice();
-  const terms = marketAlias(query.toLowerCase().normalize('NFKC').replace(/[-']/g, '')).split(/\s+/).filter(Boolean);
-  const initials = extractInitials(terms);
-  return rows.filter(r => (!town || town === r.town) && (r.goods & mask) === mask &&
-    (!initials || initials(r.tokens)) && terms.every(term => r.tokens.includes(term)));
-}
+export { matches } from './search.js';

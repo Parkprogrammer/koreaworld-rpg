@@ -2,7 +2,7 @@ import { checkAbort } from '../abort.js';
 import { tableWeekday } from '../../../lib/kr-holidays.js';
 import { read } from '../lookup.js';
 import { regions,urls } from './rural-index.js';
-import { destinations,journeys,localities,validate } from './rural-service.js';
+import { destinations,journeys,localities,returnIndex,validate } from './rural-service.js';
 import { provinces,render } from './rural-view.js';
 
 const invalid = ()=>{ throw Error('Invalid rural ride selection'); };
@@ -47,8 +47,7 @@ async function select(s,action,signal,load) {
     }
     if (action==='choose') return {...s,picking:true,saved:s.at,at:0};
     if (action!=='reverse') invalid();
-    const all = journeys(s), current = all[s.at];
-    const at = s.opposite ?? all.findIndex(v=>v.leg[0]===current.leg[0] && v.out!==current.out);
+    const at = returnIndex(s,journeys(s));
     if (at<0) invalid();
     return {...s,at,opposite:s.at};
   }
@@ -62,6 +61,12 @@ async function select(s,action,signal,load) {
 
 export async function ruralGuide(action,{previous,signal,enN},load=read) {
   checkAbort(signal);
+  if (action.startsWith('ticket')) {
+    const { ticketGuide } = await import('./ticket-guide.js');
+    checkAbort(signal);
+    const day = globalThis.__game?.weekday ?? tableWeekday();
+    return ticketGuide(action.slice(6),{previous,signal,enN},load,day===0?4:day===6?2:1);
+  }
   let state;
   if (action==='open') {
     const day = globalThis.__game?.weekday ?? tableWeekday();

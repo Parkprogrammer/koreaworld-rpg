@@ -20,10 +20,18 @@ assert.ok(mesh.visible);
 assert.equal(geo.drawRange.count,12,'a soft surround and a dark core between the tyres');
 assert.ok(xyz.getY(0) > xyz.getY(2),'shadow follows the vehicle pitch');
 assert.ok(color.getX(0) > color.getY(0) && color.getY(0) > color.getZ(0) && color.getW(0) > .4,'a neutral shade, not the blue of the material');
+function checkUploads(quads) {
+  for (const a of [xyz, color]) {
+    const count = quads * 4 * a.itemSize;
+    assert.deepEqual(a.updateRanges, count === a.array.length ? [] : [{start:0, count}]);
+  }
+}
+checkUploads(2);
 const near = color.getW(0);
 shade.update({x:33,y:4,z:2},false,game);
 assert.equal(geo.drawRange.count,6,'no core further away');
 assert.ok(color.getW(0) < near);
+checkUploads(1); // supersede a pending two-quad upload
 for (const p of [{x:40,y:4,z:2},{x:0,y:20,z:0}]) { shade.update(p,false,game); assert.ok(!mesh.visible,'too far, or another level'); }
 // Shadow maps already carry the broad penumbra.
 assert.equal(mat.opacity,1);
@@ -59,6 +67,10 @@ cars.parked = Array(160).fill(car);
 shade.update(player,false,game);
 assert.equal(geo.drawRange.count,geo.index.count,'a full car park stays within the batch');
 assert.equal(geo.attributes.position,xyz);
+checkUploads(geo.index.count / 6);
+cars.parked = [car];
+shade.update(player,false,game);
+checkUploads(2);
 shade.hide(); assert.ok(!mesh.visible);
 let freed = 0;
 for (const obj of [mat,mat.map,geo]) obj.addEventListener('dispose',()=>freed++);

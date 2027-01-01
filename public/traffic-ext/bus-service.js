@@ -4,7 +4,7 @@
 //    그래서 정류장에서 기다리는 시간이 배차간격과 같다. 실제 시간표는 설정에서 켜고, 기본은 노선마다 1분에 한 대인 촘촘한 배차다(leaves. 심야버스와 새벽버스는 그때도 운행 시간에만 다닌다). 다음 버스까지 건너뛰기(skip)는 버스 시계만 앞으로 돌리는 편의 기능이다.
 // Real city buses: routes are laid over the road graph in their real stop order, and every departure of the day has a place on its route at
 // this minute, so buses appear where and when the timetable says. Waiting at a stop takes the real interval; skip() moves the bus clock on.
-import { COACH, createBusTiles, dayOf, countOf, minuteAt, joinCoach, joinTiles } from './bus-net.js';
+import { COACH, coachImport, createBusTiles, dayOf, countOf, minuteAt, joinCoach, joinTiles } from './bus-net.js';
 import { regionsNear } from './bases.js';
 import { busPath, snapStop } from './regional.js';
 import { atCoachPoint, coachCallScale, remainingCoachCalls, replaceRideRoute } from './bus-net.js';
@@ -165,7 +165,7 @@ export function arcAt(p, d) {
   return a < p.arc.at(-1) + p.seq.at(-1).L ? a : NaN;
 }
 
-export function createBusService({ origin, get }) {
+export function createBusService({ origin, get, loadTimetable = () => import('./coach-real.js') }) {
   const runs = new WeakMap(), done = new Map();
   let ver = 0, passes = [], T = NaN, day = 0, hour0 = NaN, days = [0, 1, 2], ahead = 0, cand = [], tickT = 0, px = 0, pz = 0, web = null, ride = null;
 
@@ -233,8 +233,15 @@ export function createBusService({ origin, get }) {
   }
   /** 같은 일을 조금씩: 다 되기 전까지는 앞의 노선이 그대로 다닌다. 서울 도심은 한 번에 하면 40 ms가 넘는다 */
   const rideId = () => { const q = ride && runs.get(ride); return q ? q.key.slice(0, q.key.indexOf('|')) : ''; };
-  let CR = null, crAsked = false;
-  const realTimes = () => { if (!crAsked) { crAsked = true; import('./coach-real.js').then(m => { CR = m.createCoachReal(undefined, () => ver++); ver++; }, () => {}); } return CR; };
+  let CR = null;
+  const timetable = coachImport(loadTimetable, module => {
+    CR = module.createCoachReal(undefined, () => ver++);
+    ver++;
+  });
+  function realTimes() {
+    if (!CR) timetable.request();
+    return CR;
+  }
   // A getter created inside planSteps can keep the whole search alive
   // through one displayed route, including the reverse graph and leg cache.
   function passHeadway() { return headway(this.r); }
@@ -576,7 +583,7 @@ export function createBusService({ origin, get }) {
     hour0 = h; if (o.days?.some((d, i) => d !== days[i])) days = o.days;
     if (real !== !!o.real) {
       real = !real;
-      if (!real) CR?.release();
+      if (!real) { timetable.clear(); CR?.release(); }
       done.clear(); tickT = 0; ver++;
     }
     if ((tickT -= dt) > 0) return; tickT = .5;
@@ -650,7 +657,7 @@ export function createBusService({ origin, get }) {
     get air() { return air; }, set air(v) { if (air !== v) { air = v; cityReset(); ver++; } },
     tick, plan, planSteps, due, start, headway,
     clear() { cityReset(); clear(); },
-    dispose() { disposeTiles(); CR?.release(); cityReset(); clear(); },
+    dispose() { disposeTiles(); timetable.clear(); CR?.release(); cityReset(); clear(); },
     load(x, z) { cityReset(); load(x, z); },
     /** 서울 둘레 노선을 한 프레임에 1.5 ms씩 놓는다. 다 놓은 프레임에만 노선 목록을 돌려준다 */
     city,
@@ -681,7 +688,7 @@ export function createBusService({ origin, get }) {
         if (previous?.name === s.name && !distinctRegionalCalls(route, previous, s)) return;
         out.push({ name: s.name, d: round(d) });
       };
-      let from = null; // [노선 거리, 거기까지 남은 길]
+      let routeDistance, remaining, stopIndex;
       if (k >= 0) {
         const here = p.arc[k] + a.motion[0], last = p.calls.at(-1);
         // joinTiles orders the stop fragments by source index. Walk that
@@ -695,14 +702,31 @@ export function createBusService({ origin, get }) {
           const stop = S[cursor];
           add(stop && stop.i === c.i ? stop : { name: c.e.sn }, distance);
         }
-        from = [last.d, last.a - here, last.i];
+        routeDistance = last.d; remaining = last.a - here; stopIndex = last.i;
+      } else {
+        const start = q.to && q.way ? q.way.indexOf(a.edge) : -1;
+        if (start >= 0) {
+          // The last edge ends at the stop offset, not at the next junction.
+          let w = q.to.at;
+          for (let j = start; j < q.way.length - 1; j++) w += q.way[j].L;
+          w -= a.motion[0];
+          routeDistance = q.to.d; remaining = w; stopIndex = q.to.i;
+          let target;
+          for (const s of S) if (s.i === stopIndex) { target = s; break; }
+          add(target || {}, w);
+        } else {
+          // Partial routes can have gaps. Keep the source index of the last stop passed.
+          let i = -1;
+          for (let j = S.length - 1; j >= 0; j--) {
+            if (S[j].d <= q.d + 1) { i = S[j].i; break; }
+          }
+          routeDistance = q.d; remaining = 0; stopIndex = i;
+        }
       }
-      else if (q.to && q.way?.includes(a.edge)) { const w = q.way.slice(q.way.indexOf(a.edge), -1).reduce((m, e) => m + e.L, q.to.at) - a.motion[0]; add(S.find(s => s.i === q.to.i) || {}, w); from = [q.to.d, w, q.to.i]; }
-      else from = [q.d, 0, S.findLast(s => s.d <= q.d + 1)?.i ?? -1];
-      let previous = from[2];
-      for (const s of S) if (s.i > from[2]) {
+      let previous = stopIndex;
+      for (const s of S) if (s.i > stopIndex) {
         if (!q.r.coach && s.i > previous + 1) break;
-        add(s, from[1] + s.d - from[0]);
+        add(s, remaining + s.d - routeDistance);
         previous = s.i;
       }
       if (q.r?.calls) for (const t of line(a) || []) if (t.km * 1000 > (out.at(-1)?.d || 0) + 500 && !out.some(o => o.name === t.name)) out.push({ name: t.name, d: t.km * 1000 }); // 타일이 아직 안 온 먼 곳

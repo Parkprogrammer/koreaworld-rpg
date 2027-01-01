@@ -387,7 +387,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     placeFeet(i, c, E, latOf(c, dir * rr[i]));
     yT[i] = rand() * (c.groundDelay ?? .35); st[i] = WALK; v[i] = v0[i];
     ev[i] = 5 + rand() * 40; hd[i] = hdA[i] = 0; hdT[i] = 2 + rand() * 6; sd[i] = 0; sdT[i] = landed[i] = still[i] = pausePose[i] = 0;
-    if (px[i]) { const o = px[i]; o.route = o.vehicle = o.chain = null; o._cx = o._cz = o._sd = o._sdT = o._avT = o._avX = o._avZ = o._esc = undefined; }
+    if (px[i]) { const o = px[i]; o.givingWay = false; o.route = o.vehicle = o.chain = null; o._cx = o._cz = o._sd = o._sdT = o._avT = o._avX = o._avZ = o._esc = undefined; }
   }
 
   // direction along the chain: the commute flow of the area at rush hours (E.flow(c) -> [ux, uz, bias] or null)
@@ -782,16 +782,21 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       o.route = null;
     }
   }
-  function walkAround(i, E, dl, dist2, stride, L0, wx, wz) {
-    const o = px[i] ||= {
-      x: 0, y: 0, z: 0, alongX: null, alongZ: null, walkBy: false,
+  function proxyFor(i) {
+    return px[i] ||= {
+      x: 0, y: 0, z: 0, alongX: null, alongZ: null, walkBy: false, givingWay: false,
       route: null, chain: null, vehicle: null, dir: 0, fx: 0, fz: 0,
       line: 0, stop: 0, closed: false, passA: false, left: 0, right: 0, near: 0, far: 0,
       _cx: undefined, _cz: undefined, _avT: 0, _avX: undefined, _avZ: undefined,
       _sd: 0, _sdT: 0, _esc: 0, _pk: 0
     };
+  }
+  function walkAround(i, E, dl, dist2, stride, L0, wx, wz) {
+    const o = proxyFor(i);
     o.x = x[i]; o.z = z[i]; o.y = y[i];
     o.walkBy = stride !== GAIT.RUN;
+    // Keep walking and avoiding props while the street is still loading.
+    o.yieldToPlayer = dist2 < 4 && E.canMeet?.(i) === false;
     o.alongX = ch[i].strideGain ? null : wx;
     o.alongZ = ch[i].strideGain ? null : wz;
     if (o.chain !== ch[i] || o.dir !== d[i]) o.route = null;
@@ -1002,6 +1007,41 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
 
   // Walkers behind a building step every eighth frame, companions in the same one.
   const turnOf = i => g3[i] >= 0 ? g3[i] : mate[i] >= 0 && mate[i] < i ? mate[i] : i;
+  // Keep to the same side while overtaking. Measure at the feet.
+  // The preferred lane can be several steps ahead around a bend.
+  // Return a speed cap, or null if the ordinary grid should steer.
+  function alongside(i, E, player, clearance) {
+    const c = ch[i], dx = x[i] - E.px, dz = z[i] - E.pz;
+    const nx = nxW[i], nz = nzW[i], side = dx * nx + dz * nz;
+    const along = (dx * nz - dz * nx) * d[i];
+    if (abs(side) > clearance + .25 || along > 1 || along < -2.2 || px[i]?.route) return null;
+    const forward = (player.ux * nz - player.uz * nx) * d[i];
+    const drift = player.ux * nx + player.uz * nz;
+    if (forward <= 0 || abs(drift) >= .5) return null;
+    if (along < -clearance) {
+      // The player has passed us and is pulling away. Return to our
+      // strip behind them instead of following them across the pavement.
+      if (px[i]?.givingWay !== 'beside' || forward * player.speed < v0[i]) return null;
+      latT[i] = latOf(c, d[i] * rr[i]);
+      return Infinity;
+    }
+    if (abs(side) < .15) return null;
+    // Allow a quarter second of lateral movement while the feet catch up.
+    at(c, s[i], sg[i]);
+    const sign = side < 0 ? -1 : 1;
+    const lane = (E.px - P.x) * nx + (E.pz - P.z) * nz;
+    const closing = max(0, sign * drift) * player.speed;
+    const aim = lane + sign * (clearance + closing * .25);
+    if (clampLat(c, aim) !== aim) return null;
+    const X = P.x + aim * nx, Z = P.z + aim * nz;
+    if ((E.pave && !E.pave(X, Z, openSide(c))) || !canReach(i, X, Z, E.avoid.clear)) return null;
+    if (sign * (latT[i] - aim) < 0) latT[i] = aim;
+    // If the player's lane converges on ours, fall behind by the time
+    // they reach our line. Otherwise we could be pressed against a wall.
+    return closing > 0
+      ? max(0, forward * player.speed - (max(0, along) + clearance) * closing / abs(side))
+      : Infinity;
+  }
   // Leader to follower and passing, from the chain order; other people (near citizens, player) from a 2 m grid.
   function insertWalker(i) {
     const key = okey[i] = ch[i]._ai * 1e5 + s[i];
@@ -1025,6 +1065,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       inO[i] = 1; insertWalker(i);
     }
     const oth = E.oth, no = E.nOth | 0;
+    const player = no && E.avoid?.passBehind && E.avoid.walking?.();
     if (no) {
       heads.fill(-1); occupied.fill(0);
       if (nextOther.length < no) nextOther = new Int32Array(no * 2);
@@ -1043,7 +1084,10 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     const uk = E.umb > 0 ? 1.45 : 1;
     for (let k = 0; k < nOrd; k++) {
       const i = order[k];
-      if (st[i] !== WALK) { v[i] = 0; continue; }
+      if (st[i] !== WALK) {
+        if (px[i]?.givingWay) px[i].givingWay = false;
+        v[i] = 0; continue;
+      }
       if (far[i] && (turnOf(i) + frameN) & (far[i] - 1)) continue; // stepped on a later frame (frame lod)
       const c = ch[i], di = d[i];
       let gap = 99, lead = -1, cnt = 0, oncoming = 0; const clear = gait[i] ? .5 * uk : .62 * uk; // who stands sets off once they are well clear, not at the first gap
@@ -1061,12 +1105,23 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         if (d[j] === di || st[j] !== WALK) { if (dl < clear && ahead < gap) { gap = ahead; lead = j; } }
         else if (dl < .6 * uk && ahead < 4) oncoming = 1;
       }
+      // Point zero in the near grid is the player. Crossing walkers
+      // shorten their stride instead of steering twice around the
+      // player's current position (the grid and the obstacle proxy).
+      let crossing = Infinity, beside = null;
+      if (player && !act[i] && !c.strideGain && abs(x[i] - E.px) < 3 && abs(z[i] - E.pz) < 3 && abs(y[i] - player.y) <= 1.5) {
+        const o = proxyFor(i);
+        crossing = E.avoid.passBehind(x[i], y[i], z[i], nzW[i] * di, -nxW[i] * di, v0[i], .7 * uk, o.givingWay === 'behind', player);
+        if (crossing === Infinity) beside = alongside(i, E, player, .7 * uk);
+        o.givingWay = beside !== null ? 'beside' : crossing < Infinity ? 'behind' : false;
+      } else if (px[i]?.givingWay) px[i].givingWay = false;
       // other people (near citizens, player) within 1.7 m ahead: like a slower leader
       let blockLat = 0, blocked = false;
       if (no && (occupied[floor(z[i] / 4) & 63] & (1 << floor(x[i] / 4)))) {
         const fx = sin(yaw[i]), fz = cos(yaw[i]), gx = floor((x[i] + fx * .8) / 2), gz = floor((z[i] + fz * .8) / 2);
         for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
           for (let q = heads[cellKey(gx + ax, gz + az)]; q >= 0; q = nextOther[q]) {
+            if (q === 0 && (crossing < Infinity || beside !== null)) continue;
             const ox = oth[q * 2] - x[i], oz = oth[q * 2 + 1] - z[i], ah = ox * fx + oz * fz, lt = -ox * fz + oz * fx;
             if (ah > -.3 && ah < 2.2 && abs(lt) < .7 && ah < gap) { gap = max(0, ah); lead = -1; blocked = true; blockLat = ox * nxW[i] + oz * nzW[i]; }
           }
@@ -1097,10 +1152,15 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
           const left = lat[lead] - di * .7 * uk;
           latT[i] = left === clampLat(c, left) ? left : lat[lead] + di * .7 * uk;
         }
-      } else if (!oncoming) latT[i] += (latOf(c, di * rr[i]) - latT[i]) * min(1, dt * .5);
+      } else if (crossing < Infinity && !oncoming) {
+        // Don't drift back towards the preferred side while waiting.
+        latT[i] = lat[i];
+      } else if (!oncoming && beside === null) latT[i] += (latOf(c, di * rr[i]) - latT[i]) * min(1, dt * .5);
       if (oncoming && !blocked) latT[i] = lat[i] + di * .45 * uk;
       const dI = far[i] ? dt * far[i] : dt;
       if (sdT[i] > 0) sdT[i] -= dI;
+      if (crossing < vc) vc = crossing;
+      if (beside !== null && beside < vc) vc = beside;
       v[i] += max(-3 * dI, min(run ? dI * 4.5 : dI, vc - v[i]));
       if (v[i] < 0) v[i] = 0;
     }
@@ -1920,7 +1980,8 @@ export function createAmbientCrowd(o) {
     return k;
   };
   const tctx = { tempC: undefined, hour: 12, rain: false, t: 0, umbrella: false };
-  const E0 = { tlook: tLookAs, tkid: b => /child/.test(kinds[sim.tail.tarch[b]]?.id || ''),
+  const E0 = { canMeet: i => sim.fade[i] >= .5 && W.canMeet?.(looks[i]) !== false,
+    tlook: tLookAs, tkid: b => /child/.test(kinds[sim.tail.tarch[b]]?.id || ''),
     adopt: (i, b) => { looks[i] = tlooks[b]; pers[i] = tpers[b]; sty[i] = styN[i] = tsty[b]; styT[i] = styClock + 1 + (i & 7) * .1; },
     toTail: (b, i) => { tlooks[b] = looks[i]; tpers[b] = pers[i]; tsty[b] = sty[i]; },
     look: (i, sd, old) => lookAs(i, sd, old, false), lookAdult: (i, sd, old) => lookAs(i, sd, old, true), escort: () => kidSolo, kidAt: i => /child/.test(kinds[sim.arch[i]]?.id || ''), phase: (p, dist, k, i, b) => stepOf(p, dist / snowK, i, b), age: i => pers[i]?.age ?? 35, pace: i => paceOf(sty[i]) * snowK * (umbOn && !umbSnow && styClock - umbT < 90 && caught(i) ? 1.22 : 1) };
@@ -2020,6 +2081,7 @@ export function createAmbientCrowd(o) {
     // low spec on or off: start again with the other number of people
     if (!!E.low !== lowOn) { lowOn = !!E.low; capN = min(N, lowOn ? AMB.lowPeople : N); sim.clear(); }
     if (lowOn) { E.tcap = tcap = min(tcap, AMB.lowTail); E.capN = capN; }
+    E.canMeet = E0.canMeet;
     E.tlook = E0.tlook; E.tkid = E0.tkid; E.adopt = E0.adopt; E.toTail = E0.toTail;
     E.look = E0.look; E.lookAdult = E0.lookAdult; E.escort = E0.escort; E.kidAt = E0.kidAt; E.phase = E0.phase; E.age = E0.age; E.pace = E0.pace; E.seen = seenAt; E.open = openAt; E.hidden = hiddenAt;
     snowK = E.snowK > .5 && E.snowK <= 1 ? E.snowK : 1; umbSnow = globalThis.__game?.weather?.mode === 'snow';

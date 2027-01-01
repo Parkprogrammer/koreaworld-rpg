@@ -36,11 +36,26 @@ const n = (f, m) => ({ f, m }), AIRPORT = {
 // Guests of a ski house keep their snow clothes on indoors: a padded jacket, wide trousers, boots. Colours are a guess at an ordinary day.
 const SNOW = { over: ['#26292e', '#d9d7d0', '#2c3a52', '#8f3a36', '#6d7378', '#3f6f8a', '#26292e', '#b98f45', '#4d6654', '#c9a0a6', '#5b5268'], legs: ['#22252b', '#2f3a4e', '#d8d6cf', '#4a4d52', '#5d5a44'] };
 const snowWear = id => { const q = seedOf('snow:' + id) >>> 0, at = (l, k) => l[(q >>> k) % l.length]; return { gear: { outfit: { wear: ['cargo ' + at(SNOW.legs, 3), 'sweater #cfcdc6', 'puffer ' + at(SNOW.over, 8)], shoes: 'winter-boots ' + at(['#2a2c30', '#e4e2dc', '#6b6f76'], 14), props: (q >>> 18) % 3 ? ['beanie ' + at(SNOW.over, 21)] : [] } } }; };
+// Behind the stands of a traditional market: what stallholders put on for a day outdoors, a padded or fleece jacket or a knitted vest
+// over a sweater in the cold, a plain top in summer, always with an apron. No name tag, nobody wears one there. Read from
+// news pictures and road view of Seoul markets, the shares are an estimate (추정). A fishmonger works in water: a rubber apron from chest to shin, long
+// rubber gloves, rubber boots. A fish broker at the auction wears a numbered cap and a thick jacket, no apron.
+const STALL = { over: ['#5a3f48', '#2c3a52', '#6b4a3a', '#4d6654', '#3a3c42', '#7a5560', '#26292e', '#55586b'], under: ['#cfcac0', '#8b8d90', '#7a4a4a', '#3a3c42', '#d8c7bd'], legs: ['#22252b', '#2f3440', '#3a3630', '#2a2c31'], feet: ['#2a2c30', '#e3e3df', '#6b6f76'] };
+const RUBBERS = ['#a8468f', '#1d2f8f', '#a8468f', '#1c2f4a'], GLOVES = ['#d9b62e', '#d9b62e', '#d9566f'];
+export function stallWear(duty, id, colour, season) {
+  const q = seedOf('stall:' + id) >>> 0, at = (l, k) => l[(q >>> k) % l.length], cold = season === 'w', warm = season === 's', legs = 'slacks ' + at(STALL.legs, 2);
+  const coat = ['fleece ', 'puffer-light ', 'vest ', 'puffer-light ', 'cardigan '][(q >>> 5) % 5] + at(STALL.over, 8), top = warm ? 'tee ' + at(STALL.under, 11) : 'sweater ' + at(STALL.under, 11);
+  const wear = warm ? [legs, top] : [legs, top, cold || duty === 'fishbroker' ? coat : coat.replace('puffer-light', 'cardigan')], hat = (q >>> 14) % 10;
+  if (duty === 'fishbroker') return { wear, shoes: 'long-boots #17181b', props: ['cap ' + at(['#b23a2e', '#23304a', '#d8b23a'], 17)] };
+  if (duty === 'fishmonger') return { wear, shoes: 'long-boots ' + at(['#1f2a4c', '#17181b', '#c9708a'], 20), props: ['apron-rubber ' + at(RUBBERS, 22), 'gloves ' + at(GLOVES, 24), ...(hat < 5 ? ['cap ' + at(STALL.over, 17)] : [])] };
+  return { wear, shoes: 'sneakers ' + at(STALL.feet, 20), props: ['apron ' + colour, ...(hat < 2 ? ['cap ' + at(STALL.over, 17)] : cold && hat < 4 ? ['beanie ' + at(STALL.over, 17)] : [])] };
+}
 const SLIPPERS = ['#8a8d90', '#4a5568', '#b8a78e', '#5f5148'];
 const indoors = () => { const a = air(); return a.season === 'w' ? { season: 'm', temp: 16 } : { ...a, wet: false }; };
 export function dressFor(a) {
   if (!a.duty && a.sport === 'snow') return snowWear(a.npc?.uuid || a.id || '');
   if (!a.duty) return { ...(a.inside ? indoors() : air()), job: a.arch?.split('-')[1] };          // coats come off indoors
+  if (/^(stall|fishmonger|fishbroker)$/.test(a.duty)) return { gear: { outfit: stallWear(a.duty, a.id || a.npc?.uuid || '', a.avatar?.colors?.top || '#3f4a55', air().season) } };
   const c = a.avatar?.colors?.top || '#3f4a55', white = WHITE.test(a.duty), chest = [['name']]; if (!white && APRON.test(a.duty)) chest.unshift(['apron', c]);
   if (a.duty === true) return { gear: { chest }, dye: { top: c, legs: '#23262d', feet: '#1c1d20' } };          // airports: a uniform shirt in the colour of the desk
   const suit = AIRPORT[a.duty], set = suit && (a.avatar?.body === 'm' && suit.m || suit.f); if (set) return { gear: { outfit: { ...set, wear: set.wear.map(w => w.replace('*', c)) } } };
@@ -67,9 +82,11 @@ export function createNearAvatars({ scene, THREE, ground, foot }) {
     const raw = a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), age = +a.npc.age || undefined, hanbok = !a.duty && !a.inside && passer(id, raw.body, age ?? 30, a.x, a.z, globalThis.__game?.clockH?.()); // visitors round the palaces in rented hanbok
     const look = lookFrom(a.duty ? work(raw) : hanbok ? under(raw) : raw, { id, age, ...(hanbok ? { gear: { outfit: hanbok } } : dressFor(a)) });
     if (!hanbok) campusJacket(look, a, id, age);
+    if (look.sex === 'm' && look.shoes?.name === 'long-boots') look.shoes = { ...look.shoes, name: 'work-boots' }; // rubber boots of the fish stalls: the long ones are cut for women only
     if (a.inside === 'home') look.shoes = piece('slides', SLIPPERS[seedOf(id) % SLIPPERS.length]); // no street shoes in a Korean home
     let body = levels.add(look, id); if (!body && forget()) body = levels.add(look, id); if (!body) return null;
-    const e = { id, body, raw, duty: a.duty, inside: a.inside || false, size: look.scale || 1, driver: createDriver(stage.bank, look, seedOf(id)), a: null, at: clock, dt: 0, deep: a.deep || 0, hands: null, posed: false, turn: seedOf(id) % REST, owed: 0, k: 0, weight: createWeight() };
+    const e = { id, body, raw, duty: a.duty, inside: a.inside || false, size: look.scale || 1, driver: createDriver(stage.bank, look, seedOf(id)), a: null, at: clock, dt: 0, deep: a.deep || 0, hands: null, posed: false, gripDirty: false, turn: seedOf(id) % REST, owed: 0, k: 0, weight: createWeight() };
+    body.roomGuest = !!(a.inside && a.guestScene);
     body.visible = false; e.habits = createHabits(e.driver.acts, { seed: seedOf(id), skirt: inSkirt(look) });
     e.habits.masked = look.props.some(p => p.name === 'mask');
     const list = () => body.info.bones;
@@ -77,14 +94,20 @@ export function createNearAvatars({ scene, THREE, ground, foot }) {
     body.onPose = bones => {
       held = null;
       e.mood = e.driver.pose({ bones, list: list(), leg: body.leg, bodyY: body.bodyY, look, lap: body.info?.lap }, e.dt, true); const needs = e.driver.acts.needs(), down = e.habits.parked; body.falls = e.driver.acts.playing('knocked_down');
-      if (needs.length || down.length || e.hands) (e.hands ||= stage.held.owner({ bones, list: list(), marks: e.driver.marks })).show(needs, down, body.position, body.yaw, body.size, e.dt); if (e.a) table(e); if (body.tip) { const b = bones.Body; tipped.fromArray(body.tip); b.position.applyQuaternion(tipped); b.quaternion.premultiply(tipped); } e.dt = 0; e.posed = true;
+      if (needs.length || down.length || e.hands) (e.hands ||= stage.held.owner({ bones, list: list(), marks: e.driver.marks })).show(needs, down, body.position, body.yaw, body.size, e.dt);
+      if (e.a) {
+        e.a._held = (e.a._held & DRAWN.dog) | e.habits.drawn;
+        table(e);
+      }
+      if (body.tip) { const b = bones.Body; tipped.fromArray(body.tip); b.position.applyQuaternion(tipped); b.quaternion.premultiply(tipped); } e.dt = 0; e.posed = true;
     };
     // The prop batch starts empty every frame. Decide which hands to use
     // after this frame's visibility and joint rows are known. On a skipped
     // animation tick keep the grip, but place it at the new world position.
     body.onFar = () => {
       const { acts } = e.driver;
-      if (!e.owed || !held) {
+      if (e.gripDirty || !held) {
+        e.gripDirty = false;
         acts.advance(e.dt); e.dt = 0;
         if (acts.busy || e.habits.parked.length) {
           held ||= {};
@@ -92,7 +115,19 @@ export function createNearAvatars({ scene, THREE, ground, foot }) {
         } else held = null;
       }
       body.farClip = held ? stage.far.show(body, body.clip, held.on, held.needs, e.habits.parked) : null;
-      if (e.a) e.a._held = (e.a._held & DRAWN.dog) | (held && stage.far.drew ? e.habits.drawn : 0);
+      if (e.a) {
+        // A first bake can run out of time for a second prop. Never
+        // duplicate one the distant body has already put in the draw.
+        let bits = held ? e.habits.drawn : 0;
+        if (bits && !stage.far.drew) {
+          if (!stage.far.missing?.length) bits = 0;
+          else for (const name of stage.far.missing) {
+            if (name === 'grocery-bag' || name === 'shopping-bag' || name === e.a.buy?.id) bits &= ~DRAWN.bag;
+            else bits &= ~DRAWN[name];
+          }
+        }
+        e.a._held = (e.a._held & DRAWN.dog) | bits;
+      }
     };
     cast.set(id, e); return e;
   }
@@ -137,11 +172,14 @@ export function createNearAvatars({ scene, THREE, ground, foot }) {
       const { body, driver } = e; if (!body.visible) e.k = same ? 1 : 0; else if (e.k < 1 && body.ready) e.k = body.seen && body.distance > NEAR ? Math.min(1, e.k + dt / IN) : 1;
       body.visible = soft > .02; fade(e);
       body.tip = a.tip || null; // a seat of a ride carries them along
-      if (aside(e, a)) { e.owed += dt; e.weight.set(a.x, a.z, a.yaw); if (body.footing) { body.footing.reset(); body.footing = null; } body.position.set(a.x, a._gy, a.z); body.yaw = a.yaw; a._av = 1; a._size = e.size; shown++; continue; }
+      if (a._av && aside(e, a)) { e.owed += dt; e.weight.set(a.x, a.z, a.yaw); if (body.footing) { body.footing.reset(); body.footing = null; } body.position.set(a.x, a._gy, a.z); body.yaw = a.yaw; a._av = 1; a._size = e.size; shown++; continue; }
       // Outside the shadow range neither pose callback runs. Age old
       // gestures before starting a new one when the person comes back.
       if (!body.seen && e.dt > dt) { driver.acts.advance(e.dt - dt); e.dt = dt; }
       if (a.tip) e.weight.set(a.x, a.z, a.yaw); const since = dt + e.owed; e.owed = 0; driver.mind.close = body.row >= 0; const line = a === speaker ? a._bt || '' : a.murmur || ''; /* people in a shop talk among themselves */ const on = e.weight.step(dt, a.x, a.z, a.yaw); body.grounded = !a.sit && !a.transfer && !(a.kdT > 0); driver.think(since, !(a.kdT > 0) && (a.gaitMode > 0 || on.speed > .3) ? Math.max(.05, on.speed) : 0, undefined, a, line, body.leg * e.size); a._size = e.size; e.habits.step(a, since, driver.mind.clip, line);
+      // Habits can change outside the shadow range, without an onFar
+      // call. Refresh the saved hands the next time the body is drawn.
+      e.gripDirty = true;
       body.clip = driver.mind.clip.name; body.phase = driver.mind.phase; let y = a._gy;
       // Somebody drawn with joints of their own stands on the slope, step or kerb under each foot. Only those the street puts on the ground: _syT.
       if (foot && body.row >= 0 && body.seen && body.grounded && a._syT != null && !a.buskLift && !a.inside && !a.guestScene) { const g = body.footing = e.footing ||= createFooting(); g.tread = treadAt; y = g.step(dt, on.x, on.z, on.yaw, a._gy, foot, a) + g.drop; } else if (body.footing) { body.footing.reset(); body.footing = null; }
@@ -161,5 +199,8 @@ export function createNearAvatars({ scene, THREE, ground, foot }) {
   }
   function hideAll() { for (const e of cast.values()) rest(e); shown = 0; stage?.dogs.begin(); stage?.dogs.end(); const inn = company(); stage?.room(stage.guest || inn?.scene || lobby || scene, inn?.layer); }
   function dispose() { off = true; if (stage?.makeRoom === makeRoom) stage.makeRoom = null; riders?.dispose(); if (levels) for (const [id, e] of cast) leave(id, e); }
-  return { step, set soft(k) { soft = k; }, set lobby(o) { lobby = o; }, set beside(o) { if (stage) stage.beside = o; }, finish: () => { if (stage && !off) { riders?.step(); stage.finish(); } }, hideAll, dispose, ready, ownShade: true, get levels() { return levels; }, get busy() { return !levels || levels.pending > 0; }, get count() { return shown; }, get built() { return cast.size; } };
+  function walkers(visit) {
+    for(const e of cast.values())if(e.listed && e.body.visible && e.body.ready && e.body.grounded)visit(e.a,e.body,levels.group.position);
+  }
+  return { step, walkers, set soft(k) { soft = k; }, set lobby(o) { lobby = o; }, set beside(o) { if (stage) stage.beside = o; }, finish: () => { if (stage && !off) { riders?.step(); stage.finish(); } }, hideAll, dispose, ready, ownShade: true, get levels() { return levels; }, get busy() { return !levels || levels.pending > 0; }, get count() { return shown; }, get built() { return cast.size; } };
 }

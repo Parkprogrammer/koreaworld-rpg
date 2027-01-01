@@ -15,7 +15,7 @@ const settings={
     'seoulworld-rpg.gl','seoulworld-rpg.renderer.v1','seoulworld-rpg.graphics.v1','seoulworld-rpg.graphics.usual.v1'],
   // Mobile crash recovery includes the in-game position. SW flags store
   // an opt-out deadline and a retry count for this browser's cache.
-  device:['koop.run','koop.run.last','koop.sw.off','koop.sw.try','koop.lean','koop.resume','koop.ends',
+  device:['koop.run','koop.run.last','koop.sw.off','koop.sw.try','koop.lean','koop.resume','koop.ends','koop.desktop.1.6.13.until',
     'seoulworld-rpg.back.v1','seoulworld-rpg.gpu.v1',
     'seoulworld-rpg.gpu.why','seoulworld-rpg.speed.v1'],
   // The community outbox is an IndexedDB database tied to a local grant.
@@ -33,12 +33,18 @@ const unported={
   // Shared by this player's characters. Includes one-time rewards, scores,
   // bills, entitlements, route plans and the timed stop visit journal.
   localplay:['koop.sites','seoulworld-rpg.places.v1','seoulworld-rpg.haebangchon.v1','seoulworld-rpg.ci.bowl',
+    // Street relationships, households and county visits belong to
+    // the shared local world across changes of the active body.
+    'koop.neighbor-stories.v1','koreaworld.county-life.v1',
+    // One shared expedition book, one exhibition ledger per region.
+    // Record only the static prefix of the latter. Neither travels with a save.
+    'seoulworld.journey.expeditions.v1','seoulworld-rpg.exhibitions.v1.',
     'seoulworld-rpg.er-debt.v1','seoulworld-rpg.seongsu-shoes.v1','seoulworld-rpg.yeouido.ticket.v1',
     'seoulworld.trail-plans.v1','koreaworld.intermodal.visits.v1'],
   // Island and rural books nest entries by actor. The other four append an
   // encoded actor ID. Only the literal prefixes belong in a source report.
   localactor:['seoulworld-rpg.islands.v1','seoulworld-rpg.rural.v1','seoulworld-rpg.journey.active.v1.',
-    'seoulworld-rpg.journey.plan.v1.','seoulworld-rpg.journey.regional.v1.','seoulworld-rpg.journey.trails.v1.'],
+    'seoulworld-rpg.journey.plan.v1.','seoulworld-rpg.journey.regional.v1.','seoulworld-rpg.journey.trails.v1.','seoulworld-rpg.postcard.v1.'],
   // Tab-scoped navigation pins. Neither pin proves completion.
   session:['koop:rail-itinerary:1','seoulworld-rpg:day-trip:1']
 };

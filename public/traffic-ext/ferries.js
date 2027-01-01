@@ -21,6 +21,7 @@
 // Draw calls: ferries 1, ramp leaves 1, hoisting wires 1, cars one per street car kind and level in view (instanced, only within SHOW_R of a route), slipways 1 (all ends in one mesh).
 import { carFerry, carFerryRamp, RAMP } from './boat-models.js';
 import { boatGeo, boatMaterial, fineOn, kit, litAt, tube } from './boat-geometry.js';
+import { uploadTransforms } from '../npc/instance-uploads.js';
 import { createFerryCars } from './ferry-cars.js';
 import { SHAPES, solidsOf } from './moving-solids.js';
 import { wear } from './vehicle-wear.js';
@@ -266,8 +267,18 @@ export function createFerries({ THREE, scene, assetUrl }) {
     owner = next;
     return true;
   }
+  function rememberExit(r, e) {
+    const lane = e === 'a' ? r.ax : r.bx, exit = lane[min(2, lane.length - 1)];
+    const y = ground(exit[0], exit[1]);
+    if (Number.isFinite(y)) (r.exitHeight ??= {})[e] = y;
+  }
   const lay = (r, e, j) => {
-    const E = r[e], X = e === 'a' ? r.ax : r.bx, [p0, p1] = r.slip[e], p2 = [(E.q[0][0] + X[0][0]) / 2, (E.q[0][1] + X[0][1]) / 2], n1 = 6;
+    const E = r[e], X = e === 'a' ? r.ax : r.bx, [p0, p1] = r.slip[e], n1 = 6;
+    // Avoid building both sampling grids every frame for an unloaded shore.
+    const streamer = G()?.streamer;
+    if (!streamer?.hasTerrainAt?.(p0[0], p0[1])) return false;
+    const p2 = [(E.q[0][0] + X[0][0]) / 2, (E.q[0][1] + X[0][1]) / 2];
+    if (!streamer.hasTerrainAt(p2[0], p2[1])) return false;
     const leg = (p, q, n, more) => { let dx = q[0] - p[0], dz = q[1] - p[1]; const L = hypot(dx, dz) || 1; dx /= L; dz /= L; const len = L + more; return { x: p[0], z: p[1], dx, dz, L, n, s: Array.from({ length: n + 1 }, (_, k) => len * k / n), y: [] }; };
     const legs = [leg(p0, p1, n1, SLIP_W * 0.3), leg(p1, p2, SLIP_SEG - n1, 0)];
     // the highest ground across the strip, so that nothing pokes through
@@ -281,8 +292,7 @@ export function createFerries({ THREE, scene, assetUrl }) {
     r.tip[e] = legs[0].y[0];
     // Slipways are built once while their terrain is resident. Keep just
     // the exit height for a parked car left behind after a remote teleport.
-    const exit = X[min(2, X.length - 1)];
-    (r.exitHeight ??= {})[e] = ground(exit[0], exit[1]);
+    rememberExit(r, e);
     let o = j * SLIP_SEG * 54;
     const quad = (A, B, C, D, n) => { for (const p of [A, B, C, A, C, D]) { sNor.set(n, o); sPos[o++] = p[0]; sPos[o++] = p[1]; sPos[o++] = p[2]; } };
     const solids = owner;
@@ -501,6 +511,8 @@ export function createFerries({ THREE, scene, assetUrl }) {
       }
       // ── announcements to whoever is aboard ──
       const riding = body && (st0?.mode === 'walk' ? onDeck(body, st0.pos) : st0?.mode === 'drive' && onDeck(body, veh?.p)), carHere = !!body && !!veh && onDeck(body, veh.p);
+      // At Mokpo the exit and ramp can stream in on different frames.
+      if (carHere && st.at && r.exitHeight?.[st.at] == null) rememberExit(r, st.at);
       if (carHere && st0.mode === 'walk') { deckCar ||= !!riding; G().fleet?.pose?.(); } // the parked model follows its vehicle
       if (riding) {
         const still = carHere && veh.driving && abs(veh.c.speed || 0) < 0.3;
@@ -542,7 +554,11 @@ export function createFerries({ THREE, scene, assetUrl }) {
       }
       FM.geometry = fGeo[l] ||= boatGeo(THREE, l === 2 ? details.carFerry(false) : carFerry(l, false)); fMat.userData.lit.value = litAt(tod) * (ok ? 0.9 : 0.4);
       RM.geometry = rGeo[lr] ||= boatGeo(THREE, carFerryRamp(lr)); }
-    FM.count = nf; RM.count = nr; WM.count = nw; FM.visible = nf > 0; RM.visible = nr > 0; WM.visible = nw > 0; for (const m of [FM, RM, WM]) m.instanceMatrix.needsUpdate = true;
+    FM.count = nf; RM.count = nr; WM.count = nw;
+    for (const m of [FM, RM, WM]) {
+      m.visible = m.count > 0;
+      if (m.visible) uploadTransforms(m, m.count);
+    }
     // Keep empty batches during a sailing, release them outside all routes.
     if (nearRoute) cars.end(P);
     else if (cars.meshes.length) cars.dispose();

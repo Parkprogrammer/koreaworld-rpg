@@ -75,16 +75,53 @@ function nextStop(origin, route, candidates, radius, excluded, probe = false, re
   // Only retry when the trip would otherwise end early. Reorder at most five
   // stops, including the proposed stop, never the entire regional catalogue.
   if (chosen || !rejected || route.legs.length < 2) return chosen;
-  const selected = route.legs.map(leg => leg.stop);
+  const cost = extensionCost(origin, route.legs.map(leg => leg.stop), radius * 2);
   for (const point of candidates) {
-    if (excluded?.has(point.key) || point.name === removed || !distinct(selected, point)) continue;
-    const { total } = orderStops(origin, [...selected, point]);
+    if (excluded?.has(point.key) || point.name === removed) continue;
+    const total = cost(point);
     if (total > radius * 2) continue;
     if (probe) return point;
     const score = total - route.total - radius * .35 * bitCount(point.mask & ~covered);
     if (score < best) { best = score; chosen = point; }
   }
   return chosen;
+}
+
+// Check every ordering only when insertion failed. The retained distances
+// are identical for every replacement; build them once and update one row.
+// No leg objects are needed until a replacement is actually selected.
+function extensionCost(origin, selected, budget) {
+  const n = selected.length, size = n + 1;
+  const costs = new Float64Array(size * size);
+  // The diagonal holds distances from the origin, never a return leg.
+  for (let i = 0; i < n; i++) {
+    costs[i * size + i] = distance(origin, selected[i]);
+    for (let j = 0; j < i; j++) {
+      costs[i * size + j] = costs[j * size + i] = distance(selected[i], selected[j]);
+    }
+  }
+  let best;
+  function visit(last, left, total) {
+    if (total > budget || total >= best) return;
+    if (!left) { best = total; return; }
+    for (let bits = left; bits; bits &= bits - 1) {
+      const bit = bits & -bits, i = 31 - Math.clz32(bit);
+      visit(i, left ^ bit, total + costs[(last < 0 ? i : last) * size + i]);
+    }
+  }
+  return point => {
+    for (let i = 0; i < n; i++) {
+      const stop = selected[i];
+      if (point.key === stop.key || point.name === stop.name) return Infinity;
+      const metres = distance(stop, point);
+      if (metres < MIN_GAP) return Infinity;
+      costs[i * size + n] = costs[n * size + i] = metres;
+    }
+    costs[n * size + n] = distance(origin, point);
+    best = Infinity;
+    visit(-1, (1 << size) - 1, 0);
+    return best;
+  };
 }
 
 export function planTrip(origin, candidates, radius, limit) {
@@ -104,6 +141,11 @@ export function planTrip(origin, candidates, radius, limit) {
     }
     if (best.legs.length === limit) break;
   }
+  // A single exclusion can still strand several visits on the wrong
+  // coast. Only reconsider incomplete suggestions, never filled trips.
+  if (best.legs.length < limit && candidates.length <= 16) {
+    return sparseTrip(origin, candidates, radius * 2, limit, best, activities(best));
+  }
   return best;
 }
 
@@ -112,7 +154,7 @@ export function planTrip(origin, candidates, radius, limit) {
 // Each bit excludes the stop itself and any duplicate label or nearby marker.
 function sparseTrip(origin, points, budget, limit, seed, required) {
   const n = points.length;
-  const blocked = new Uint8Array(n);
+  const blocked = n <= 8 ? new Uint8Array(n) : new Uint16Array(n);
   const costs = new Float64Array(n * n);
   for (let i = 0; i < n; i++) {
     blocked[i] |= 1 << i;
@@ -127,11 +169,17 @@ function sparseTrip(origin, points, budget, limit, seed, required) {
     }
   }
 
+  // Small catalogues retain their original exhaustive ranking. For larger
+  // sets stop at the first complete path and bound the work even if no
+  // selection covers all the activities in the original suggestion.
+  const firstFit = n > 8;
+  let remaining = 128; // prefixes, not permutations of the whole catalogue
   const path = [];
   let best, count = seed.legs.length, kinds = 0, length = Infinity;
   function visit(last, available, covered, total) {
+    if (firstFit) remaining--;
     const depth = path.length;
-    if (depth > seed.legs.length && (covered & required) === required) {
+    if ((firstFit ? depth === limit : depth > seed.legs.length) && (covered & required) === required) {
       const variety = bitCount(covered);
       if (depth > count || (depth === count && (variety > kinds || (variety === kinds && total < length)))) {
         best = path.slice();
@@ -140,7 +188,7 @@ function sparseTrip(origin, points, budget, limit, seed, required) {
         length = total;
       }
     }
-    if (!available || depth === limit || depth + bitCount(available) < count) return;
+    if (!available || depth === limit || depth + bitCount(available) < (firstFit ? limit : count)) return;
     for (let bits = available; bits; bits &= bits - 1) {
       const i = 31 - Math.clz32(bits & -bits);
       const point = points[i];
@@ -149,6 +197,7 @@ function sparseTrip(origin, points, budget, limit, seed, required) {
       path.push(point);
       visit(i, available & ~blocked[i], covered | point.mask, cost);
       path.pop();
+      if (firstFit && (best || remaining <= 0)) return;
     }
   }
   visit(0, (1 << n) - 1, 0, 0);

@@ -10,7 +10,8 @@ const earlier=(time,key,other,who)=>time<other || time===other && String(key)<St
 // and the selection time relative to departure in Z. Do not move the plane
 // or the world player to these network coordinates.
 export function seatPlan(st,room,run,time,toast){
-  const net={room,x:0,y:0,z:0,yaw:0}, occupied=new Map();
+  const net={room,x:0,y:0,z:0,yaw:0};
+  let occupied;
   let mine=null,ground,lastSeat;
   function take(seat){
     mine=seat;lastSeat=seat;net.x=id(seat);
@@ -23,13 +24,14 @@ export function seatPlan(st,room,run,time,toast){
     mine=null;net.x=net.z=0;
   }
   function nearest(x,z){
-    return take(seatNear(x,z,60,s=>!occupied.has(s)));
+    return take(seatNear(x,z,60,s=>!occupied?.has(s)));
   }
   // Keep one entry per occupied seat across frames. Only bids from this
   // snapshot compete, even when a different peer now uses the same seat.
   function bid(peer,index,stamp){
     const seat=seats[index-1];
     if(!seat||!Number.isFinite(stamp))return;
+    occupied??=new Map();
     const prev=occupied.get(seat);
     if(!prev)occupied.set(seat,{peer,stamp,seen:true});
     else if(!prev.seen||earlier(stamp,peer.id,prev.stamp,prev.peer.id)){
@@ -40,17 +42,25 @@ export function seatPlan(st,room,run,time,toast){
     if(entry.seen)entry.seen=false;
     else occupied.delete(seat);
   }
+  function dock(place){
+    // A stand can change while the seat plan and its network bids survive.
+    if(ground && ground!==place)occupied?.forEach(entry=>{entry.parked=null;});
+    ground=place;
+  }
   function refresh(){
     const crew=st.airCrew;
     crew?.passengers?.(room,bid);
-    if(occupied.size)occupied.forEach(finish);
+    if(!occupied?.size)return;
+    occupied.forEach(finish);
     const rival=mine&&occupied.get(mine);
     if(!rival)return;
     // Pilot poses carry no bid time. Match the priority that aircrew.passengers
     // assigns the pilot remotely so both clients don't switch seats together.
     const stamp=st.airPilot?.seats===plan?-121:net.z;
     if(!earlier(rival.stamp,rival.peer.id,stamp,crew.id)){occupied.delete(mine);return;}
-    if(ground)release();
+    // A network update can beat the first movement frame after departure.
+    // Resolve that bid as in flight even if the stand is still attached.
+    if(ground && time.now()<run.at*1000)release();
     else {
       // Respect the selected class and seat kind. If the class is full,
       // a belted passenger still needs the nearest available seat.
@@ -64,11 +74,11 @@ export function seatPlan(st,room,run,time,toast){
     net,refresh,release,nearest,
     get mine(){return mine;},
     get lastSeat(){return lastSeat;},
-    dock(place){ground=place;},
+    dock,
     assignTicket(requested){
       refresh();
       if(!requested)return;
-      const best=occupied.has(requested)?replacementSeat(plan,requested):requested;
+      const best=occupied?.has(requested)?replacementSeat(plan,requested):requested;
       if(best)return take(best);
     },
     depart(spot,label){
@@ -76,15 +86,15 @@ export function seatPlan(st,room,run,time,toast){
       // A seated passenger must resolve a late rival in flight, not stand up.
       const ticket=label&&!mine;
       const assigned=ticket?settleTicket(plan,label):undefined;
-      ground?.dispose();ground=null;
+      ground?.dispose();dock(null);
       if(!ticket)refresh();
       if(spot&&!mine)nearest(spot.x,spot.z);
       return assigned;
     },
-    busy(seat){return occupied.has(seat);},
+    busy(seat){return !!occupied?.has(seat);},
     choose(seat){
       refresh();
-      if(!seat||!id(seat)||occupied.has(seat)){
+      if(!seat||!id(seat)||occupied?.has(seat)){
         toast?.(tr('이미 사용 중인 좌석입니다.'));
         return false;
       }
@@ -92,10 +102,14 @@ export function seatPlan(st,room,run,time,toast){
     },
     peer(e){
       const seat=seats[(e.flight?e.attitude?.seat:e.tx)-1];
-      if(occupied.get(seat)?.peer!==e)return;
-      return ground?{...seat,world:ground.position(seat)}:seat;
+      const entry=occupied?.get(seat);
+      if(entry?.peer!==e)return;
+      if(!ground)return seat;
+      // Only the seat determines the parked position, even when the
+      // winning passenger changes. Vacating the seat drops this entry.
+      return entry.parked??={...seat,world:ground.position(seat)};
     },
-    close(){ground?.dispose();ground=null;occupied.clear();release();}
+    close(){ground?.dispose();ground=null;occupied=undefined;release();}
   };
   return plan;
 }

@@ -56,6 +56,39 @@ for (const bad of [null,0,'01A','1B','3B','9a','25A','22D ','','NaN']) {
   assert.equal(seatByLabel(bad),undefined);
 }
 
+// A live timetable can reuse both the slot and flight number. A seat
+// change is not consent to travel to another airport.
+for (const checked of [false, true]) for (const rerouted of [false, true]) {
+  const desk = regionalCheckIn({now: () => 9000}), messages = [];
+  let flight = {slot: 10, number: 'KO531', start: 0, elapsed: 9, dest: gimpo};
+  let reads = 0;
+  const current = () => { reads++; return flight; };
+  function visit(x, z, frames) {
+    for (let i = 0; i < frames; i++)
+      desk.scan(x, z, .1, current, null, message => messages.push(message));
+  }
+  visit(-kioskX, kioskZ + .8, 8);
+  if (checked) visit(bagDropX, 13.4, 8);
+  assert.equal(desk.pass.to, 'GMP');
+  assert.equal(!!desk.tag, checked);
+  messages.length = reads = 0;
+  visit(kioskX, kioskZ + .8, 7);
+  assert.equal(reads, 0);
+  flight = rerouted ? {...flight, dest: jeju} : {...flight, number: 'KO532'};
+  visit(kioskX, kioskZ + .8, 16);
+  assert.equal(reads, 1, 'no automatic rescan while standing at the kiosk');
+  assert.equal(messages.filter(m => m.includes('돌려받')).length, checked ? 1 : 0);
+  if (rerouted) {
+    assert.equal(desk.pass, undefined, 'a seat change must not rebook another city');
+    visit(0, 17, 1);
+    visit(kioskX, kioskZ + .8, 8);
+  }
+  assert.equal(desk.pass.to, flight.dest.code);
+  assert.equal(desk.pass.number, flight.number);
+  assert.match(desk.seat, /C$/);
+  assert.equal(desk.tag, null);
+}
+
 // A traveller may remain at a kiosk through closure or suspend the tab.
 {
   const flight = {slot: 10, number: 'KO111', start: 1200, elapsed: closes - 1, dest: jeju};

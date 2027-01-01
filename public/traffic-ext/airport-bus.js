@@ -5,8 +5,11 @@ import { amend, decode, fareTo, minutesToNext } from './airport-bus-core.js';
 
 const BASE = '../data/airport-bus/';
 const read = (f, signal) => fetch(new URL(BASE + f, import.meta.url), { signal }).then(r => {
+  if (r.ok) return r.json();
+  // A response can send headers and then leave the body streaming.
+  r.body?.cancel().catch(() => {});
   if (r.status === 408 || [502, 503, 504].includes(r.status)) throw Error(String(r.status));
-  return r.ok ? r.json() : null;
+  return null;
 });
 
 // Only the codes with routes need to survive the first visit. Never

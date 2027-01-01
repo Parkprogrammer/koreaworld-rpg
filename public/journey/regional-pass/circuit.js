@@ -1,20 +1,10 @@
 import { itinerarySearch } from './itinerary-search.js';
-import {distance,legs} from './planner.js';
-
-const maxTrips = 5;
+import {distance,legs,maxTrips,readPlan,removePlanItem} from './planner.js';
+export {readPlan} from './planner.js';
 const maxRoutes = 250;
 const maxWork = 48;
-const routeKey = /^[a-zA-Z0-9-]{1,96}$/;
 
-// The save contains references only. Re-use the public stop list on every restore,
-// and never accept a coordinate or a stamp supplied by the serialized plan.
-export function readPlan(saved,category) {
-  const raw = saved.passPlan;
-  if (!raw || !Array.isArray(raw.ids) || raw.category!==category) return [];
-  if (raw.ids.length>maxTrips || raw.ids.some(id=>typeof id!=='string' || !routeKey.test(id))) return [];
-  return new Set(raw.ids).size===raw.ids.length ? raw.ids.slice() : [];
-}
-
+// Restore only route IDs. Coordinates and stamps come from the catalogue.
 export function planStore({saved,save}) {
   function replace(category,ids) {
     if (!ids.length) {
@@ -28,15 +18,7 @@ export function planStore({saved,save}) {
     save();
   }
   // Completion saves the updated plan together with the stamp and checkpoint.
-  function removeFromPlan(category,id) {
-    const ids = readPlan(saved,category);
-    const i = ids.indexOf(id);
-    if (i<0) return false;
-    ids.splice(i,1);
-    if (ids.length) saved.passPlan = {category,ids};
-    else delete saved.passPlan;
-    return true;
-  }
+  const removeFromPlan = (category,id)=>removePlanItem(saved,category,id);
   function finish(category,id) {
     if (removeFromPlan(category,id)) save();
   }
@@ -82,11 +64,12 @@ export function resolvePlan(ids,routes) {
   return {rows,total,transfer,complete:rows.every(row=>!row.missing)};
 }
 
-// Treat each route as a directed leg. A reverse walk through the same places
-// would violate the game's required order, especially for buses and ferries.
+// Keep the required direction of each bus or ferry.
 function node(route,done,favorites) {
   return {
     route,
+    // A through journey also earns each component stamp.
+    ids:route.awards ? [route.id,...route.awards.values()] : [route.id],
     first:route.stops[0],
     last:route.stops.at(-1),
     km:legs(route).reduce((a,b)=>a+b,0),
@@ -146,11 +129,22 @@ export function circuit(routes,{
     links.set(from,result);
     return result;
   }
-  function advance(prefix,{to,gap}) {
+  const favoriteCount = nodes.reduce((sum,n)=>sum+n.favorite,0);
+  function advance(prefix,{to,gap},depth,best) {
+    // Only prune against a complete plan. Remaining legs may add favorites
+    // but cannot undo a stamp or reduce the transfer distance.
+    if (best) {
+      const seen = prefix.seen+to.seen;
+      if (seen>best.seen) return null;
+      if (seen===best.seen) {
+        const possible = Math.min(favoriteCount,prefix.favorite+to.favorite+count-depth-1);
+        if (possible<best.favorite || (possible===best.favorite && prefix.transfer+gap>best.transfer)) return null;
+      }
+    }
     if (prefix.total+gap+to.km>budget) return null;
-    if (prefix.path.some(n=>n.route.id===to.route.id)) return null;
+    for (const n of prefix.path) for (const id of n.ids) if (to.ids.includes(id)) return null;
     return onward(prefix,to,gap);
   }
-  const best = itinerarySearch([seed(first)],count,maxWork,compare,p=>neighbors(p.tail),advance);
+  const best = itinerarySearch([seed(first)],count,maxWork,compare,p=>neighbors(p.tail),advance,count>=4);
   return best.path.map(n=>n.route);
 }

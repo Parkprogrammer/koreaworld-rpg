@@ -6,18 +6,21 @@ import { inflateRawSync } from 'node:zlib';
 import { chromium } from 'playwright';
 import { installTransport } from './transport-source.mjs';
 
-const modules=['north-transit','north-trains','north-trolley','pyongyang'];
+const painters=['north-transit','north-trains','north-trolley','pyongyang'].map(n=>'app-ext/'+n+'.js');
+// The trolley decoder in pyongyang.js imports two drawing helpers.
+// Keep their public paths in the closed document and the PC input list.
+export const paintModules=[...painters,'props-ext/view-cull.js','npc/instance-uploads.js'];
 const fleets=['trolley','hamhung-trolley'];
 const inputs=['transit',...fleets.flatMap(n=>[n,n+'-cars'])];
 const root=new URL('../../../',import.meta.url);
 export const transportInputs=[
   ...['trains','train-models','rail-kit'].map(n=>'public/props-ext/'+n+'.js'),
-  ...modules.map(n=>'public/app-ext/'+n+'.js'),...inputs.map(n=>'public/north/'+n+'.bin')];
+  ...paintModules.map(n=>'public/'+n),...inputs.map(n=>'public/north/'+n+'.bin')];
 export const canPaint=()=>existsSync(process.env.CHROME_PATH||chromium.executablePath());
 
-async function paint(fleets) {
+async function paint({fleets,painters}) {
   const [T,{ paint },{ trainPaint },{ trolleybus },{ decoder }]=await Promise.all(
-    ['three.module','north-transit','north-trains','north-trolley','pyongyang'].map(n=>import('./'+n+'.js')));
+    ['three.module.js',...painters].map(n=>import('./'+n)));
   const file=async n=>{
     const r=await fetch('./'+n+'.bin');
     if (!r.ok) throw Error('No service file '+n);
@@ -75,8 +78,8 @@ export async function paintDocument(fill,inspect) {
 export async function paintSheets() {
   const selected=[];
   return paintDocument(add=>{
-    for (const name of modules)
-      add(name+'.js',readFileSync(new URL('public/app-ext/'+name+'.js',root)));
+    for (const name of paintModules)
+      add(name,readFileSync(new URL('public/'+name,root)));
     for (const name of inputs) {
       const url=new URL('public/north/'+name+'.bin',root);
       if (existsSync(url)) {
@@ -84,7 +87,7 @@ export async function paintSheets() {
         if (fleets.includes(name)) selected.push(name);
       }
     }
-  },page=>page.evaluate(paint,selected));
+  },page=>page.evaluate(paint,{fleets:selected,painters}));
 }
 
 export async function registerSheets(pack,cache) {
