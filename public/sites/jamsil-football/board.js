@@ -45,7 +45,7 @@ const style = `
 #jf .jf-pro {color:var(--mint);font-variant-numeric:tabular-nums;font-size:13px;text-align:center}
 body.explore.mb-port:has(#jf.jf-duty:not([hidden])) {--col-top:calc(var(--mb-t,0px) + 250px)}
 body.explore.mb-land:has(#jf.jf-duty:not([hidden])) #quest-hud {top:calc(var(--mb-t,0px) + 144px);max-height:calc(100dvh - 158px)}
-body:has(#jf.jf-pro-on:not([hidden])) #quest-hud:has([data-qact=contract]) {visibility:hidden}
+body:has(#jf.jf-pro-on:not([hidden])) #quest-hud {visibility:hidden}
 #jf .jf-note {font-size:12px;color:#d1e1ed;line-height:1.55}
 #jf .jf-pad {bottom:max(18px,env(safe-area-inset-bottom))}
 #jf kbd {background:#ffffff24;border-radius:4px;display:inline-block;padding:2px 5px;margin-right:6px;font:700 11px system-ui}
