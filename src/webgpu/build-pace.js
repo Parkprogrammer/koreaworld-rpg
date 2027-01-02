@@ -65,7 +65,7 @@ export function paceBuilds(renderer, budget = BUDGET, most = MOST) {
     const a = attribute.isInterleavedBufferAttribute ? attribute.data : attribute, had = isGPU && this.get(a).buffer;
     createAttribute.call(this, attribute, ...more);
     // Asking a shape for its numbers may fetch them from the disk (public/lib/geometry-rest.js), so the card is asked.
-    if (depth) sent += !isGPU ? a.array.byteLength : had ? 0 : this.get(a).buffer?.size || 0;
+    if (depth) sent += !isGPU ? a.array.byteLength : had ? 0 : (this.get(a).koopPlace ?? this.get(a).buffer)?.size || 0; // a list in a shared buffer counts by its place (memory.js)
   };
   backend.updateTexture = function (texture, options) {
     if (depth) {
