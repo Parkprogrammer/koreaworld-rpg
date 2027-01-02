@@ -16,7 +16,7 @@ assert.equal(profile({slot:0,goals:-1}).goals,0);
 assert.throws(()=>checkPlayer({quest:{football:{slot:22}}}));
 
 const st = {mode:'walk',pos:{x:0,z:0}}, state = {}, paid = [];
-const q = {state,saveFootball(row){ state.football=row; }};
+const q = {state,saveFootball(row){ state.football={...row}; }};
 const D = {here(){},show(m){ this.mission=q.dutyNow=m; },
   done(o){ paid.push(o);return settle({...o,now:1e5}); }};
 const g = globalThis.__game = {st,quests:q,manifest:{origin:{lat:37,lon:127,kx:89000,kz:111000}}};
@@ -86,7 +86,9 @@ game.s.tick=secondAt(game.s)-1;
 advance(3*HZ);
 assert.ok(job.player.ticks>t);
 assert.equal(job.player.games,1);
-job.leave(); game.choose(-1); game.choose(9);
+job.leave();
+assert.equal(state.football.ticks,job.player.ticks,'leave saves partial minutes');
+game.choose(-1); game.choose(9);
 advance(HZ);
 assert.equal(job.player.games,1,'rejoin');
 game.s.tick=endAt(game.s)-1;
@@ -95,6 +97,7 @@ assert.equal(paid.length,1);
 game.start(); game.assign(); job.post(game,9); advance(1,{...idle,action:PASS}); advance(3*HZ);
 assert.equal(job.player.games,2);
 checkPlayer({quest:state});
+job.leave();
 const old = structuredClone(state.football);
 job.stop(); advance(61*HZ);
 assert.deepEqual(job.player,old);

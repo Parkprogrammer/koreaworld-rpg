@@ -78,7 +78,7 @@ export function create(c,D) {
   // Take deltas from the last accepted snapshot. Rejoining, replacing the
   // host or selecting another shirt must never replay a previous minute.
   function leave() {
-    if (previous && q.state.football === row) save();
+    if (previous && q.dutyNow===D.mission && q.state.football?.slot===row.slot) save();
     previous = null; until = 0;
   }
   function post(game,me) {
