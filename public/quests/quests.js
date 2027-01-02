@@ -73,6 +73,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     if (sv.shift?.n > 0 && Number.isFinite(sv.shift.at)) state.shift = { n: sv.shift.n, at: sv.shift.at };
     state.jumps = obj(sv.jumps);
     state.career = career.read(sv.career, state.jobsDone); // 열린 직업(jobs/career.js)
+    if (sv.football && typeof sv.football === 'object' && !Array.isArray(sv.football)) state.football = sv.football;
     if (sv.baseball && typeof sv.baseball === 'object' && !Array.isArray(sv.baseball)) state.baseball = sv.baseball;
     if (typeof sv.lastMeal === 'string') state.lastMeal = sv.lastMeal;
     const offer = sv.returnTrip;
@@ -1101,6 +1102,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     finishJob: (kind, o) => { const r = finishJob(kind, o); upHud(true); return r; },
     // 근무: 일감 칸을 맡기고(m), 돌려받는다(null)
     duty: m => { if (m) { if (actM !== m) { request++; aft = null; actM = m; setExpanded(!D.body.classList.contains('mb-land')); if (open) toggle(false); } } else if (actM?.duty) { if (dutySheet) toggle(false); actM = null; } upMark(); upHud(true); },
+    saveFootball: data => { state.football = data; save(); },
     showDuty, saveBaseball: data => { state.baseball = data; save(); },
     get dutyNow() { return actM?.duty ? actM : null; },
     side: o => { if (!o && !side) return; side = o || null; if (side) aft = null; if (!o) upHud(true); },
