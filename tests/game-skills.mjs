@@ -108,6 +108,25 @@ for (const other of [
   'at file:///tmp/node_modules/other/tests/street-tops.mjs:2:1', 'tests/unknown-street-tops.mjs:4:3',
 ]) assert.deepEqual(findExamples(other), [], other);
 
+// Follow the name of a measured check, even if a CI runner prepends a timestamp.
+// Distinguish a run with too few tiles from a draw count over budget.
+for (const [test, ...reports] of [
+  ['walking-bike-rail', '난간 위로 못 올라가', 'I cannot stand on a railing'],
+  ['flight-waste', '2026-12-31T12:34:56.123Z [flight-waste] Gangnam: 8 MB waited for the clean up',
+    'Pyongyang: only 7 tiles came in 20 s, the flight did not run', 'Gangnam: 2.14 MB a tile waits for the clean up, at most 1.8'],
+  ['scene-cost', '[scene-cost] phone (low, dpr 1): draws 66/102/119/83 (ceiling 100)', 'phone draws 119 > 100',
+    'desktop draws 153 > 150', '휴대폰 드로콜이 초과됐어요'],
+  ['view-cull', 'at file:///tmp/game/public/props-ext/view-cull.js:35:19', 'ArrayBuffer transfer on toCells'],
+]) {
+  for (const report of reports) {
+    const [first] = findExamples(report);
+    assert.ok(first?.example && first.text.includes('node tests/' + test + '.mjs'), report + ' -> ' + first?.text);
+  }
+}
+for (const text of ['[../flight-waste] unexpected', '[scene-cost-old] phone', 'a 2 > 1', 'phone draws 2 > *',
+  'how to book a flight to Seoul', '임시로 난간 근처에서 사진 찍자'])
+  assert.deepEqual(findExamples(text), [], text);
+
 // A nightly failure names the end of a segment, not the frame that failed.
 for (const report of ['보도', 'lost paving before', 'lost paving before -21.192310004124103,101.7884868437907',
   'obstructed route to 24.16,6.0375', 'discontinuity approaching -2, 4',
