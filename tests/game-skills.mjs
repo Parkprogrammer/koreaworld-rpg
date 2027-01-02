@@ -6,12 +6,12 @@ import { check, languageIssues, exampleFiles, pathExamples, findExamples, sugges
 
 // A pointer to a focused check must name the exact path, even in a group of tests.
 for (const [path, test] of [
-  ['public/ui/messages.js', 'ui:verify'],
-  ['public\\mobile\\mobile.js', 'mobile-gestures.mjs'],
-  ['public/app-ext/first-files.js', 'first-files-return.mjs'],
   ['src/landmarks/merge-glb.js', 'landmark-merge.mjs'],
   ['src/landmarks/index.js', 'landmark-merge.mjs'],
   ['src/zero-hitch.js', 'zero-hitch-skip.mjs'],
+  ['public/ui/messages.js', 'ui:verify'],
+  ['public\\mobile\\mobile.js', 'mobile-gestures.mjs'],
+  ['public/app-ext/first-files.js', 'first-files-return.mjs'],
   ['public/carjack/carjack.js', 'carjack-parked.mjs'],
   ['./public/caves/walk.js', 'caves-build.mjs'],
   [fileURLToPath(new URL('./visit-namsangol.mjs', import.meta.url)), 'visit-namsangol.mjs'],
@@ -65,11 +65,11 @@ for (const [skill, test, ko, en] of [
   ['game-input', 'ui:verify', '가로 화면에서 버스 단추가 주먹과 겹쳐요', 'Bus buttons overlap Punch in landscape'],
   ['game-input', 'mobile-gestures', '휴대폰에서 손가락을 떼면 카메라가 돌아요', 'Phone camera flips when I lift the other finger'],
   ['north-scenes', 'check_places.py', '평양에서 검색한 위치에 건물이 안 보여요', 'Pyongyang search pin is on the wrong building'],
-  ['webgl-performance', 'webgpu-hooks.mjs --target --frames', 'WebGPU 유리 반사', 'WebGPU hooks for glass reflections'],
-  ['webgl-performance', 'webgpu-hooks.mjs --target --models', 'WebGPU 그림자', 'WebGPU shadows'],
   ['scene-lifetime', 'landmark-merge.mjs', '코엑스 재방문', 'Coex vanishes when I come back'],
   ['scene-lifetime', 'landmark-merge.mjs', '공유 버퍼가 비었어요', 'dispose shared geometry'],
   ['scene-lifetime', 'zero-hitch-skip.mjs', '건물을 떠나도 셰이더 준비가 계속되면', 'left during shader warmup'],
+  ['webgl-performance', 'webgpu-hooks.mjs --target --frames', 'WebGPU 유리 반사', 'WebGPU hooks for glass reflections'],
+  ['webgl-performance', 'webgpu-hooks.mjs --target --models', 'WebGPU 그림자', 'WebGPU shadows'],
   ['webgl-performance', 'npm run smoke', '평양으로 돌아오면 로딩이 멈춰요', 'Pyongyang mobile loading hangs on return'],
 ]) {
   for (const report of [ko, en]) {
