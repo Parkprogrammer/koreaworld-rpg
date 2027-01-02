@@ -160,6 +160,13 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
           else if (does === 'film' && side) keep('react', 'photo', one ? side : 'both', { side, arg, seconds: Infinity });
           else if (does === 'call' && side) keep('react', 'call', side);
         }
+        const snow=c.st?.packSnow;
+        if(snow&&!does&&!moving&&!sitting&&(free.L||free.R)){
+          const one=!(free.L&&free.R),side=pick();
+          keep('snow','pack_snow',one?side:'both',{side,arg:{
+            one,height:snow.height*k,distance:snow.distance*k
+          }});
+        }
         // short ones, once each time npc.js asks
         // A greeting can last longer than the arm swing. Give it one free
         // hand, or acknowledge it with a nod when both hands are occupied.
