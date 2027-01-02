@@ -62,6 +62,24 @@ for (const [id, ...at] of RUN) {
   const [, lat, lon, , load] = EAST.find(e => e[0] === id), w = await visit(id, load, lat, lon); w.set(...at); w.run(6, 1 / 90); assert.ok(w.mesh(), id + ' is built'); const mb = [...w.shown].reduce((n, o) => n + Object.values(o.geometry.attributes).reduce((a, b) => a + b.array.byteLength, 0), 0) / 1e6;
   assert.ok(w.triangles() <= 20000, `${id} ${w.triangles()} triangles`); assert.ok(mb <= 2, `${id} ${mb} MB`); assert.ok([...w.shown].filter(o => o.visible).length <= 2, id + ' draws'); w.run(30, 1 / 90, .1); assert.ok(w.mesh().skeleton.boneMatrices.every(Number.isFinite), id + ' bones');
   if (process.env.SHOW) console.log(id, at.join(' '), w.triangles(), mb.toFixed(2), w.P.crowd?.F.length, w.said);
+  if (id === 'icefish' && w.P.crowd.F.length) {
+    const { aWave, position, skinIndex } = w.mesh().geometry.attributes;
+    // WebGPU expands the lamp weight to four bytes per vertex.
+    const bytes = mb * 1e6 - aWave.array.byteLength + aWave.count * 4;
+    assert.ok(bytes <= 2e6, 'ice with the WebGPU attribute layout: ' + bytes);
+    const lamps = [], support = [], centres = new Set();
+    for (let i = 0; i < position.count; i++) {
+      if (skinIndex.getX(i) !== 0) continue;
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+      if (Math.abs(y - w.P.field.top - .014) < 1e-5) centres.add(x.toFixed(3) + ',' + z.toFixed(3));
+      if (y > w.P.field.top + 3) (aWave.getX(i) < -.5 ? lamps : support).push([x,y,z]);
+    }
+    for (const [x,z] of Ice.HOLES)
+      assert.ok(centres.has(x.toFixed(3) + ',' + z.toFixed(3)), 'water at the line end in every hole');
+    assert.ok(lamps.length, 'paper fish still light up');
+    assert.ok(lamps.every(([x,y,z]) => support.some(([u,v,w]) =>
+      Math.abs(x-u) < .12 && Math.abs(v-y) < .27 && Math.abs(z-w) < .39)), 'every lantern hangs on a cable');
+  }
   if (id === 'moonbridge') {
     const { x, z, wx, wz, yaw } = w.P.dock, c = new ChunkCollider(), y = w.P.R.mesh.position.y;
     c.extra = w.G.streamer.collider.extra;

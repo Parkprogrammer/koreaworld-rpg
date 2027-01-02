@@ -4,7 +4,7 @@ import * as R from './plan.js';
 import { createSite } from '../site.js';
 import { startRide } from '../ride.js';
 import { createCrowd } from '../crowd.js';
-import { neighbor, spot, frost, contact } from './neighbors.js';
+import { neighbor, spot, frost, holes, lanterns, contact } from './neighbors.js';
 import { dateOf } from '../when.js';
 import { visitor } from '../../../lib/visitor.js';
 import { sound, heard } from '../sound.js';
@@ -62,10 +62,8 @@ export function create(K) {
       } else {
         T.box(FIELD, 0xd9e8ee, 0, F.top - .2, 0, F.hw * 2, .4, F.hd * 2); if (long > 0) T.box(FIELD, 0xeaf2f5, -F.hw - long / 2, F.top - .21, 0, long, .4, 7);
         patches = frost(T, FIELD, F); yield;
-        for (const [x, z] of R.HOLES) T.skin(FIELD, [[x, F.top + .02, z, .19, .19, 0xf6fafc], [x, F.top + .03, z, .1, .1, 0xf6fafc], [x, F.top + .012, z, .098, .098, 0x16323c], [x, F.top + .012, z, .002]], 7); yield;
-        for (let i = 0; i < 18; i++) for (const s of [-1, 1]) { const x = -F.hw + (i + .5) / 18 * F.hw * 2; T.box(FIELD, 0xe8792a, x, F.top + .45, s * (F.hd - .6), .05, .9, .05); if (i < 17) T.box(FIELD, 0xe8792a, x + F.hw / 18, F.top + .8, s * (F.hd - .6), F.hw / 9, .03, .02); }
-        // strings of lamps for the night, with little paper fish
-        T.lit = 1; for (let k = 0; k < 3; k++) for (let i = 0; i < 15; i++) { const x = -F.hw + 2 + i * 3.4, z = -18 + k * 14, y = 4.2 - .5 * sin(i / 14 * PI * 3) ** 2; T.skin(FIELD, [[x, y, z - .3, .02, .02, 0xffd890], [x, y, z, .07, .14, [0xff9a5a, 0xffe08a, 0x8fd0ff][i % 3]], [x, y, z + .22, .03, .05], [x, y, z + .36, .02, .1]], 5, false); } T.lit = 0; yield;
+        holes(T, FIELD, R.HOLES, F.top); yield;
+        lanterns(T, FIELD, F); yield;
       }
       // The stool travels with the angler in the same skinned mesh.
       stool(T, CHAIR); rod(T, ROD); line(T, LINE);

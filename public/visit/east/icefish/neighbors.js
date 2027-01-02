@@ -29,6 +29,52 @@ export function frost(T, b, field) {
   return parts;
 }
 
+// Each hole shares one continuous icy lip with a fan of blue facets.
+// A second ring near the centre would add a hairline seam and 1,056
+// more triangles to the 96 holes. The line ends at the fan centre.
+export function holes(T, b, points, top) {
+  const n = 11, pos = [], rgb = [], normals = [];
+  for (let k = 0; k < n; k++) {
+    normals.push(0,1,0, 0,1,0, 0,1,0);
+    rgb.push(.006,.022,.034, .012,.057,.076, .012,.057,.076);
+  }
+  for (const [x, z] of points) {
+    T.skin(b, [[x, top + .011, z, .19, .19, 0xf6fafc], [x, top + .028, z, .1]], n);
+    pos.length = 0;
+    const edge = k => [x + .1 * sin(2*PI*k/n), top + .028, z + .1 * cos(2*PI*k/n)];
+    for (let k = 0; k < n; k++) pos.push(x, top + .014, z, ...edge(k), ...edge(k + 1));
+    T.raw(b, pos, normals, rgb);
+  }
+}
+
+// Run the paper fish along three sagging cables between existing
+// pairs of fence posts. No new obstacle on the ice or the entrance.
+export function lanterns(T, b, field) {
+  const { hw, hd, top } = field, end = hd - .6;
+  for (let j = 0; j < 18; j++) {
+    const x = -hw + (j + .5) * hw/9;
+    const lights = j === 2 || j === 7 || j === 12;
+    const height = lights ? 4.65 : .9;
+    for (const z of [-end, end]) {
+      T.box(b, lights ? 0x445866 : 0xe8792a, x, top + height/2, z, .05, height, .05);
+      if (j < 17) T.box(b, 0xe8792a, x + hw/18, top + .8, z, hw/9, .03, .02);
+    }
+    if (!lights) continue;
+    const cable = [];
+    T.lit = 1;
+    for (let i = 0; i <= 16; i++) {
+      const t = i/8 - 1, z = end*t, y = top + height - .05 - .95*(1-t*t);
+      cable.push([x, y, z, .016, .016, 0x465160]);
+      if (i === 0 || i === 16) continue;
+      const color = [0xff9a5a, 0xffe08a, 0x8fd0ff][(j+i)%3];
+      T.skin(b, [[x, y-.1, z-.3, .02, .02, 0xffd890], [x, y-.1, z, .07, .14, color],
+        [x, y-.1, z+.22, .03, .05], [x, y-.1, z+.36, .02, .1]], 5, false);
+    }
+    T.lit = 0;
+    T.skin(b, cable, 3, false);
+  }
+}
+
 // T.raw takes linear RGB. A contact patch uses the ice lighting at the
 // boots even while the visitors are lit up for the evening session.
 function iceUnder(f, parts) {
@@ -110,7 +156,8 @@ export function neighbor(T, b, i, options) {
   T.skin(b + HEAD, [ring(-.018, .013, .047, .054, SKIN), ring(.08, .021, .084, .096),
     ring(.174, 0, .088, .095)], 6);
   T.skin(b + HEAD, [ring(.069, -.048, .098, .076, HAIR), ring(.145, -.004, .107, .118),
-    ring(.195, -.012, .111, .119, knit), ring(.269, -.036, 0, 0, knit)], 6);
+    ring(.19, -.012, .111, .119, knit), ring(.239, -.023, .087, .09),
+    ring(.27, -.036, 0, 0)], 6);
   eyes(T, b + HEAD, a);
   return { bones: 4, pose, elbow, forward, length, size: a };
 }
