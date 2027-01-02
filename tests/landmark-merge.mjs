@@ -57,8 +57,21 @@ picture.castShadow = picture.receiveShadow = true;
 picture.geometry.setAttribute('uv1', picture.geometry.attributes.uv.clone());
 trim.material.vertexColors = true;
 trim.geometry.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(24 * 3).fill(51), 3, true));
-assert.equal(mergeLandmarkGlb(group, surfaces), 3);
+// The merged short grid replaces a private copy, never a part's coordinates.
+const sourcePositions = group.children.map(o => o.geometry.attributes.position.array);
+const transfer = ArrayBuffer.prototype.transfer, returned = [];
+try {
+  if (transfer) ArrayBuffer.prototype.transfer = function (n) {
+    if (n === 0) returned.push(this.byteLength);
+    return transfer.call(this, n);
+  };
+  assert.equal(mergeLandmarkGlb(group, surfaces), 3);
+} finally {
+  if (transfer) ArrayBuffer.prototype.transfer = transfer;
+}
 const [all] = group.children, G = all.geometry, A = G.attributes, row = (a, i) => Array.from({ length: 3 }, (_, k) => a.getComponent(i, k));
+assert.ok(sourcePositions.every(a => a.byteLength > 0));
+if (transfer) assert.ok(returned.includes(A.position.count * 3 * Float32Array.BYTES_PER_ELEMENT), 'release the float grid after quantization');
 assert.equal(group.children.length, 1);
 assert.ok(all.castShadow && all.receiveShadow && all.material.map && all.material._em === 2);
 assert.deepEqual([all.userData.standardCount, all.userData.detailWithin, G.index.count], [24 + 36 * 3, 170, 36 * 4]);
@@ -125,12 +138,41 @@ for (const s of ['mix(sampledDiffuseColor, vec4(1.), lmP[li].w)', 'mix(emissiveC
     assert.ok(site.merged > 0 && warmed.size > 0, 'fixture merges several parts');
     assert.ok([...warmed].every(m => site.glbMats.has(m)), 'only linked materials still in use');
     assert.equal(warmed.size, site.glbMats.size);
-    lm.dispose();
+    // Eviction must return the private slices before three deletes any
+    // buffers. Cancelling twice cannot release the same visit twice.
+    const saved = globalThis.__koopRest;
+    let returns = 0, disposals = 0;
+    try {
+      globalThis.__koopRest = { ...saved, lay(group) {
+        assert.equal(group, site.nearGroup);
+        group.traverse(o => o.geometry?.addEventListener('dispose', () => disposals++));
+        return Object.assign(() => true, { release() {
+          assert.equal(disposals, 0);
+          assert.ok(group.children.length);
+          returns++;
+        } });
+      } };
+      lm.update(site);
+      lm.dispose();
+      lm.dispose();
+      assert.equal(returns, 1);
+      assert.ok(disposals > 0);
+    } finally {
+      if (saved) globalThis.__koopRest = saved;
+      else delete globalThis.__koopRest;
+    }
 
     const cancelled = createLandmarkManager({ scene, heightAt: () => 12, mergeParts: () => true });
     const other = cancelled.get('coex');
-    const released = new Set();
+    const released = new Set(), pending = [], shared = box();
     renderer.compileAsync = group => {
+      // Only the detached merge belongs to this visit. A part from another
+      // source can still be in use when shader warm-up finishes.
+      group.traverse(o => {
+        const g = o.geometry;
+        if (g?.attributes.lmI) pending.push(g.index.array, ...Object.values(g.attributes).map(a => a.array));
+      });
+      group.add(new THREE.Mesh(shared, new THREE.MeshStandardMaterial()));
       group.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) {
         released.add(m);
         m.addEventListener('dispose', () => released.delete(m));
@@ -140,13 +182,69 @@ for (const s of ['mix(sampledDiffuseColor, vec4(1.), lmP[li].w)', 'mix(emissiveC
     };
     await cancelled.ensureNear(other);
     assert.equal(released.size, 0, 'cancelled load releases the merged materials');
+    assert.ok(pending.length > 3);
+    if (transfer) assert.ok(pending.every(a => !a.byteLength), 'release the unpublished merge on cancellation during warm-up');
+    assert.ok(shared.index.array.byteLength && shared.attributes.position.array.byteLength);
     assert.ok(!other.nearLoaded && !other.nearObj?.parent && !scene.children.length);
+
+    // Leave while the old renderer is still compiling, return to the
+    // same place, then let the first visit finish after its replacement.
+    // A distance check alone would now accept the old model.
+    const again = createLandmarkManager({ scene, heightAt: () => 12, mergeParts: () => true });
+    const place = again.get('coex');
+    let entered, resume;
+    const stalled = new Promise(resolve => { entered = resolve; });
+    const hold = new Promise(resolve => { resume = resolve; });
+    const buffers = group => {
+      const out = [];
+      group.traverse(({ geometry: g }) => {
+        if (g?.attributes.lmI) out.push(g.index.array, ...Object.values(g.attributes).map(a => a.array));
+      });
+      return out;
+    };
+    let compiles = 0;
+    renderer.compileAsync = group => {
+      if (++compiles > 1) return;
+      entered(buffers(group));
+      return hold;
+    };
+    const earlier = again.ensureNear(place);
+    try {
+      const old = await Promise.race([stalled, earlier.then(() => null)]);
+      assert.ok(old?.length && old.every(view => view.byteLength), 'first visit reached shader warm-up');
+      const gen = place.nearGen;
+      again.update({ x: place.x + 30000, z: place.z });
+      assert.ok(place.nearGen > gen && !place.nearPromise, 'far enough to evict the pending visit');
+      const next = again.ensureNear(place), live = place.nearPromise;
+      await next;
+      again.update(place);
+      assert.ok(place.nearLoaded && compiles === 2);
+      const model = place.nearGroup, parts = [...model.children], active = buffers(model);
+      const linked = new Set(place.glbMats);
+      let disposed = 0;
+      for (const mat of linked) mat.addEventListener('dispose', () => disposed++);
+      assert.ok(parts.length && linked.size && active.length);
+      resume();
+      await earlier;
+      assert.equal(disposed, 0, 'late cleanup must not dispose the new materials');
+      assert.equal(place.nearPromise, live);
+      assert.ok(place.nearLoaded && place.nearGroup === model && model.parent);
+      assert.equal(model.children.length, parts.length);
+      assert.ok(parts.every((part, i) => model.children[i] === part), 'no duplicate from the old visit');
+      assert.ok(active.every(view => view.byteLength), 'the replacement stays readable');
+      if (transfer) assert.ok(old.every(view => !view.byteLength), 'only discard the unpublished merge');
+    } finally {
+      resume();
+      await earlier;
+      again.dispose();
+    }
+    assert.equal(scene.children.length, 0);
   } finally { restore(); }
 }
 // A piece at a time (mergeSteps, mergeLandmarkGlbSoft): the same mesh, number for number, as the merge in one go, and the frame comes back
 // inside a large part (a palace hall of 160,000 vertices was 134 ms in one piece on arrival).
 {
-  const { mergeSteps, mergeLandmarkGlbSoft } = await import('../src/landmarks/merge-glb.js');
+  const { mergeSteps, mergeLandmarkGlbSoft, pendingMerge } = await import('../src/landmarks/merge-glb.js');
   const scene = () => {
     let seed = 3; const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296, g = new THREE.Group(), mats = new Set();
     for (let k = 0; k < 4; k++) {
@@ -168,6 +266,36 @@ for (const s of ['mix(sampledDiffuseColor, vec4(1.), lmP[li].w)', 'mix(emissiveC
   const verts = a.children[0].geometry.attributes.position.count;
   assert.ok(steps >= 3 * Math.floor(verts / 4096), `the frame comes back inside the vertex loops (${steps} steps for ${verts} vertices)`);
   assert.equal(await mergeLandmarkGlbSoft(c, mc), whole); assert.deepEqual(dump(c), dump(a), 'after frames: the same mesh');
-  assert.ok(fs.readFileSync('src/landmarks/index.js', 'utf8').includes('await MM.mergeLandmarkGlbSoft(parts, gMats)'), 'the manager merges a model nobody draws yet a piece at a time');
+  // Interrupt the same large merge before it starts and partway through
+  // its first mesh. The source still belongs to the loader in each case.
+  for (const stop of [0, 5]) {
+    const [model, materials] = scene(), originals = structuredClone(dump(model));
+    let checks = 0;
+    const visit = pendingMerge(() => checks++ < stop);
+    await mergeLandmarkGlbSoft(model, materials, visit);
+    assert.equal(checks, stop + 1, 'stop at the next hand-off');
+    if (transfer) assert.equal(visit.arrays.length > 0, !!stop);
+    else assert.equal(visit.arrays, null);
+    visit.discard();
+    if (transfer) assert.ok(visit.arrays.every(a => !a.byteLength));
+    assert.deepEqual(dump(model), originals);
+    for (const o of model.children) assert.ok(o.geometry.attributes.position.array.byteLength && o.geometry.index.array.byteLength);
+  }
+  // The first pair has merged by the time we leave during the second
+  // pair. Its old materials no longer have meshes to dispose of them.
+  const half = new THREE.Group(), materials = new Set(), retired = [];
+  for (const color of [0xff0000, 0xff0000, 0x00ff00, 0x00ff00]) {
+    const mat = new THREE.MeshStandardMaterial({ color });
+    mat.addEventListener('dispose', () => retired.push(mat));
+    materials.add(mat);
+    half.add(new THREE.Mesh(box(), mat));
+  }
+  const visit = pendingMerge(() => half.children.length === 4);
+  await mergeLandmarkGlbSoft(half, materials, visit);
+  visit.discard();
+  assert.equal(half.children.length, 3, 'only the first pair was merged');
+  assert.equal(new Set(retired).size, 2, 'retire replaced materials on early exit');
+  assert.deepEqual(materials, new Set(half.children.map(o => o.material)));
+  assert.ok(fs.readFileSync('src/landmarks/index.js', 'utf8').includes('await MM.mergeLandmarkGlbSoft(parts, gMats, visit)'), 'the manager merges a model nobody draws yet a piece at a time');
 }
 console.log('landmark merge ok');

@@ -66,8 +66,46 @@ for (const dt of [.1, 1 / 60]) for (const side of [-1, 1]) {
   assert(c.grounded && abs(c.y - R.y(c.s) - 1.05) < .001);
   move(0, true);
   assert(c.grounded && !c.vy, 'holding jump cannot launch another jump');
+  // A short tap toward the path stays on the rail. Releasing the stick
+  // should bring the feet back over the pipe, without a sideways snap.
+  const across = () => walk(R, c, dt, 0, -side, R.yaw(c.s) + Math.PI, false);
+  for (let i = 0; i < Math.round(.1 / dt); i++) across();
+  assert(c.grounded && abs(c.u) < DECK && c.y > R.y(c.s) + 1);
+  for (let i = 0; i < Math.round(.3 / dt); i++) {
+    const u = c.u;
+    walk(R, c, dt, 0, 0, 0, false);
+    assert(abs(c.u - u) <= 1.9 * dt + 1e-6);
+  }
+  assert.equal(abs(c.u), DECK, 'feet back on the pipe after releasing the stick');
   move(-side, false);
   assert(abs(c.u) < DECK && c.grounded && c.y === R.y(c.s));
+}
+
+// On this bend the deck curves 7 cm away from the straight bar between posts.
+for (const u of [-DECK, DECK]) {
+  const R = plans.get('hwanseon'), c = createWalker(R);
+  c.s = 1364; c.u = u; c.y = R.y(c.s) + 1.05;
+  [c.x, c.z] = R.side(c.s, u);
+  for (let i = 0; i < 90; i++) {
+    walk(R, c, 1/60, 1, 0, R.yaw(c.s) + Math.PI, false);
+    const a = Math.floor(c.s/2)*2, b = a + 2, t = (c.s-a)/2;
+    const [x,z] = R.side(a, u), [xx,zz] = R.side(b, u);
+    assert(c.grounded && abs(c.y - (R.y(a) + t*(R.y(b) - R.y(a)) + 1.05)) < .001);
+    assert(hypot(c.x-x-t*(xx-x), c.z-z-t*(zz-z)) < .001, 'follow both ends of the same rail');
+  }
+  assert(c.s > 1366, 'walk past the next post');
+}
+
+// At the Cheongok entrance there is room for a jump beside the rail,
+// but no headroom for standing on the pipe itself.
+{
+  const R = plans.get('cheongok'), c = createWalker(R);
+  for (let i = 0; i < 60; i++) walk(R, c, 1/60, 0, 1, R.yaw(c.s) + Math.PI, false);
+  for (let i = 0; i < 90; i++) {
+    walk(R, c, 1/60, 0, i < 14 ? 1 : 0, R.yaw(c.s) + Math.PI, false, i < 14);
+    assert(c.y + 1.7 <= R.y(c.s) + roof(R, c.s, c.u) + 1e-6);
+  }
+  assert(c.grounded && c.y === R.y(c.s), 'an overhang leaves no room to balance');
 }
 
 // A straw must cross its support, leave headroom and never float beyond the arch.
@@ -217,8 +255,43 @@ assert.equal(site.state, 'open');
 assert.match(offers()[0].label, /입장권/);
 await offers()[0].run();
 assert.equal(wallet.won, 4000);
-const go = offers()[0].run();
-await go; await wait(() => site.room);
+// Keep the same body and the same local position through the fade. The
+// admission can still belong to a different save or a gate we just left.
+const saved = globalThis.__god.s, fastTimer = globalThis.setTimeout;
+for (const change of ['save', 'walk', 'closed']) {
+  st.pos.x = gate.x + 4;
+  const before = elements.size;
+  let faded = false;
+  globalThis.setTimeout = (done, ms) => {
+    if (ms === 320) {
+      faded = true;
+      if (change === 'save') globalThis.__god.s = {};
+      else if (change === 'walk') st.pos.x += 2;
+      else g.clockH = () => 17.001;
+    }
+    return fastTimer(done, ms);
+  };
+  try { await offers()[0].run(); } finally { globalThis.setTimeout = fastTimer; }
+  assert(faded);
+  assert.equal(!!site.room, false, change + ' during admission');
+  assert(!st.seat && !st.home && renderer.render === render && elements.size === before);
+  assert.equal(wallet.won, 4000);
+  globalThis.__god.s = saved;
+  g.clockH = () => 12;
+  st.pos.x = gate.x;
+}
+// The 16:00 cutoff is for new arrivals. The 17:00 closing applies to everyone.
+g.clockH = () => 15.999;
+site.step(.6);
+assert.equal(site.state, 'open');
+globalThis.setTimeout = (done, ms) => {
+  if (ms === 320) g.clockH = () => 16.001;
+  return fastTimer(done, ms);
+};
+try { await offers()[0].run(); } finally { globalThis.setTimeout = fastTimer; }
+assert.equal(g.clockH(), 16.001);
+assert(site.room, 'admission started before last entry');
+g.clockH = () => 12;
 const { room } = site;
 assert(st.home.active && st.seat && renderer.render !== render && classes.has('hm-in'));
 assert(said.some(t => t.includes('15~17')), 'told how warm the cave is');

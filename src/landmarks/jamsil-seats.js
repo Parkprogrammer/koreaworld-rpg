@@ -372,6 +372,25 @@ export function* stadiumSeats(current = () => true) {
   }
   return {
     floors, nearestSeat,
+    // Draw without replacement from real seats across the field. Keep
+    // neighbouring seats together sometimes, without a repeating grid.
+    *supporters(left) {
+      const west = rows.filter(run=>run.count && run.start.x<-32);
+      let available = west.reduce((n,r)=>n+r.count,0), seed = 425;
+      for (const run of west) {
+        let neighbour = false;
+        for (let k=0;k<run.count;k++) {
+          if (!left) return;
+          seed = (Math.imul(1664525,seed)+1013904223)>>>0;
+          const rate = left/available--;
+          neighbour = seed/4294967296 < rate + .27*(+neighbour-rate);
+          if (neighbour || available<left) {
+            yield seatPosition(run,k);
+            left--;
+          }
+        }
+      }
+    },
     seatAt(id) { if (id >= 0 && id < seats.count) return seatPosition(runs[id], columns[id]); },
     bowl, seats, update, count: rows.reduce((n, r) => n + r.count, 0),
     dispose() {

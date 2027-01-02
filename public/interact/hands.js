@@ -68,7 +68,12 @@ export function createHands({ st, keys, velVec, coll, G = () => globalThis.__gam
   }
 
   // What the arms do for as long as something is carried. It gives way to everything else and comes back by itself.
-  function carry(name, { arg = null, side = 'R' } = {}) { if (load && st.doing === load) st.doing = null; load = name ? { do: name, arg, side, over: true, still: false } : null; }
+  function carry(name, { arg = null, side = 'R', only } = {}) {
+    // A previous activity can end after the next item is already in hand.
+    if (only && load?.arg !== only) return;
+    if (load && st.doing === load) st.doing = null;
+    load = name ? { do: name, arg, side, over: true, still: false } : null;
+  }
   function carrying() {
     if (!load) return; const free = st.mode === 'walk' && !st.seat && !job; if (st.doing === load) { if (!free) st.doing = null; } else if (free && !st.doing) st.doing = load;
   }
@@ -88,8 +93,12 @@ export function createHands({ st, keys, velVec, coll, G = () => globalThis.__gam
   // often. until(): true lets go. hold: seconds to stay. A tap counts on contact.
   // mustFinish counts only a complete release. valid() can revoke the job during travel or contact.
   function start(name, point, o = {}) {
-    if (st.mode !== 'walk' || st.seat || job || !st.onGround || st.bike) return Promise.resolve(false);
-    drop(); const at = typeof point === 'function' ? point : () => point, p = at(); if (!p || hypot(p.x - P.x, p.z - P.z) > 5) return Promise.resolve(false);
+    if (st.mode !== 'walk' || st.seat || job || !st.onGround) return Promise.resolve(false);
+    const at = typeof point === 'function' ? point : () => point, p = at();
+    if (!p || !(hypot(p.x - P.x, p.z - P.z) <= 5)) return Promise.resolve(false);
+    // A stale offer must not dismount a rider. Only the rental can release its own walking hook.
+    if (st.parkBike && (o.valid && !o.valid() || !st.parkBike()) || st.bike) return Promise.resolve(false);
+    drop();
     const doing = { do: name, side: o.side || 'R', still: true, arg: { k: 0, palm: o.palm, fingers: o.fingers, hand: o.hand, via: o.via, push: 0, ...o.arg }, at: null, fresh: true };
     return new Promise(done => { job = { o, at, doing, done, phase: 'walk', t: 0, k: 0, touched: false, best: Infinity, stuck: 0 }; st.seat = control; });
   }

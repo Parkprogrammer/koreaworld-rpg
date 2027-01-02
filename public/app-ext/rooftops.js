@@ -548,6 +548,16 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     clearTimeout(request.timer);
     request.controller.abort();
   }
+  // The convenience store fronts are invented places. None stands before a wall whose real signs are recorded (street-signs.js).
+  async function withoutStores(rows) {
+    const slot = meta.files.indexOf('seoul-convenience-front'), stores = rows.filter(r => r[0] === slot);
+    if (!stores.length) return rows;
+    try {
+      const signs = await import(/* @vite-ignore */ new URL('props-ext/street-signs.js', document.baseURI).href);
+      await Promise.all([...new Set(stores.map(r => Math.floor(r[1] / 500) + ',' + Math.floor(r[3] / 500)))].map(k => signs.want(...k.split(',').map(Number))));
+      return rows.filter(r => r[0] !== slot || !signs.onReal(r[1], r[3], Math.sin(r[4]), Math.cos(r[4])));
+    } catch { return rows; }
+  }
   async function requestTile(key, tx, tz) {
     const url = assetUrl(key == null ? 'chunks/bake-tiles.json' : `chunks/bake_${key}.json`);
     const request = { tx, tz, controller: new AbortController() };
@@ -571,7 +581,9 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
           && Number.isInteger(r[0]) && r[0] >= 0 && r[0] < meta.files.length
           && Math.floor(r[1] / 1000) === tx && Math.floor(r[3] / 1000) === tz))
           throw Error('Invalid placement row');
-        tiles.set(key, { tx, tz, rows, seats: rows.filter(r => bench(r[0])), visit });
+        const kept = await withoutStores(rows);
+        if (pending.get(key) !== request) return;
+        tiles.set(key, { tx, tz, rows: kept, seats: kept.filter(r => bench(r[0])), visit });
         if (tiles.size > 16) {
           let oldest;
           for (const [k, tile] of tiles) if (!inside(tile, west, north) && (!oldest || tile.visit < oldest.visit))
@@ -733,7 +745,8 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     const boxes = meta.obstacles[i];
     if (!boxes) return;
     const e = m4.elements;
-    for (const [cx, cz, hx, hz, h] of boxes) {
+    for (const bounds of boxes) {
+      const [cx, cz, hx, hz, h] = bounds;
       // the box is kept as an obstacle: an array of exactly 8 doubles (push grew it to 17 slots); .5 makes the literal a double array
       const pts = [.5, .5, .5, .5, .5, .5, .5, .5];
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -744,7 +757,10 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
         x0 = Mmin(x0, wx); x1 = Mmax(x1, wx);
         z0 = Mmin(z0, wz); z1 = Mmax(z1, wz);
       }
-      const box = { pts, x0, x1, z0, z1, top: y + h * sy, base: y, kind: boxes[0][0] === cx && boxes[0][1] === cz ? meta.files[i] : '' }; // base, kind: carjack/street-tops.js (kind on the first box only)
+      const box = { pts, x0, x1, z0, z1, top: y + h * sy, base: y, kind: bounds === boxes[0] ? meta.files[i] : '' };
+      // The mechanical room belongs to its roof, a stepping stone to its
+      // stream bed. Neither is a wall through the storeys below it.
+      if (i === 1 || i === 38) box.low = y - 1.7;
       if (i === 11) box.hydrant = Math.round(x*4) + ',' + Math.round(z*4);
       // A fence stops people and cars (push) but not the arm of a street lamp above it (hits, which knows no height): as a rail, with bx and rt.
       if (i === 10) { box.bx = 0; box.rt = y - 1; }
@@ -1076,7 +1092,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
     line?.seen([stops.length, stops[0]?.x, stops.at(-1)?.z] + ',' + (scene.userData.mxSeoul?.() || []).length); // runs laid before the stops and exits came in are laid again
     // The drive of a fire station (public/traffic-ext/base-buildings.js) stays open for its engine.
     const gates = globalThis.__koopGates?.spots || [], drive = (x, z) => gates.some(g => d2(g.x, g.z, x, z) < g.r * g.r); seenG = globalThis.__koopGates?.version; seenM = scene.userData.marketFloorTurn;
-    const free = (x, z) => !inExit(x, z) && !drive(x, z) && !open.some(a => d2(x, z, a[1], a[3]) < 16) && !stops.some(s => d2(x, z, s.x, s.z) < 49);
+    const free = (x, z) => !inExit(x, z) && !drive(x, z) && !globalThis.__marketFloor?.(x, z, 0) && !open.some(a => d2(x, z, a[1], a[3]) < 16) && !stops.some(s => d2(x, z, s.x, s.z) < 49);
     const goods = line ? S.filter(a => a[0] === 11 || a[0] === 22 || a[0] === 23 || a[0] === 26 || a[0] === 27) : [];
     const docksAt = open.filter(a => a[0] === 13), room = (x, z) => !goods.some(a => d2(x, z, a[1], a[3]) < 1.7) && !docksAt.some(a => d2(x, z, a[1], a[3]) < 12);
     for (const a of S) {
@@ -1209,6 +1225,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.07,.035),(1.-smoothstep(-.05,.22
       if (ready) runFountains(p, !lite);
       detail?.show(!lite);
       streets?.show(!lite);
+      coll.streetTops = __lib.streetTops;
       coll.propObstacles = lite && !obstacles.length ? null : obstacles;
     },
     dispose() {

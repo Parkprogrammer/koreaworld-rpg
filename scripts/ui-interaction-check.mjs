@@ -49,9 +49,9 @@ async function checkBusLine(page, portrait) {
       const at = bar.getBoundingClientRect();
       const parts = [text, ...row.children].map(e => {
         const r = e.getBoundingClientRect();
-        if (!port || e === text) return r;
-        // Nearby pedestrians can add Greet and Punch above View at any frame.
-        // Include the expanded tap target, even when those buttons are absent.
+        if (e === text) return r;
+        // A landscape label can clear Punch while its tap target covers it.
+        // Check the expanded targets in both orientations.
         if (!e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
           found.push('unreachable bus button ' + e.textContent);
         const tap = getComputedStyle(e, '::after');
@@ -59,6 +59,14 @@ async function checkBusLine(page, portrait) {
           r.width - parseFloat(tap.left) - parseFloat(tap.right), r.height - parseFloat(tap.top) - parseFloat(tap.bottom));
       });
       if (!at.width || at.top < 0 || at.bottom > innerHeight) found.push('bus line outside viewport');
+      const taps = parts.slice(1);
+      for (const [i, b] of taps.entries()) {
+        if (!(b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight))
+          found.push('bus tap target outside viewport');
+        for (const a of taps.slice(0, i))
+          if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+            found.push('bus tap targets overlap');
+      }
       if (port) {
         const edge = document.querySelector('#mb-ctx').getBoundingClientRect().left;
         for (const b of parts) if (!(b.left >= 0 && b.right <= edge && b.bottom <= innerHeight)) found.push('bus line crosses context column ' + [b.left, b.right, edge]);
@@ -181,6 +189,18 @@ export async function checkDriving(page, touch, racing) {
       await check(control, !racing);
     }
     await check('#mb-gas', true);
+    await check('#mb-brake', true);
+    await page.evaluate(() => {
+      // A visible pedal can still cut a translated label or squeeze it into tiny type.
+      for (const id of ['mb-brake', 'mb-gas', 'mb-drive-mode']) {
+        const button = document.getElementById(id), text = document.createRange();
+        text.selectNodeContents(button);
+        const box = button.getBoundingClientRect(), lines = [...text.getClientRects()];
+        if (!button.textContent.trim() || !lines.length || parseFloat(getComputedStyle(button).fontSize) < 14 ||
+            lines.some(r => r.x < box.x - 1 || r.right > box.right + 1 || r.y < box.y - 1 || r.bottom > box.bottom + 1))
+          throw Error(id + ' label does not fit: ' + button.textContent);
+      }
+    });
     await check('#mb-btn-jump', true);
   }
   assert.equal(await page.evaluate(() => window.__game.st.mode), 'drive');
@@ -226,6 +246,21 @@ export async function checkHome(page, touch, sample) {
   await exit.waitFor({ timeout: 30000 });
   await page.locator('#mini').waitFor({ timeout: 10000 });
   await sample('home');
+  // A button can fit while a single letter of "Clothes" wraps underneath.
+  const split = await page.locator('#hm-ui button[data-u] small').evaluateAll(labels => {
+    const range = document.createRange();
+    return labels.filter(label => {
+      if (/\s/.test(label.textContent.trim())) return false;
+      range.selectNodeContents(label);
+      const lines = range.getClientRects();
+      return lines.length > 1 && lines[lines.length - 1].top >= lines[0].bottom - 1;
+    }).map(label => label.textContent);
+  });
+  assert.deepEqual(split, [], 'home control splits a single word across lines');
+  // A forced single line still has to fit the tap target with fallback fonts.
+  const clipped = await page.locator('#hm-ui button[data-u] small').evaluateAll(labels =>
+    labels.filter(el => el.offsetWidth && el.scrollWidth > el.clientWidth + 1).map(el => el.textContent));
+  assert.deepEqual(clipped, [], 'home label spills out of its control');
   // Indoors the radar opens an enlarged local map, never the travel map that teleports.
   if (touch) await page.locator('#mini').tap({ timeout: 45000 });
   else await page.locator('#mini').click({ timeout: 45000 });

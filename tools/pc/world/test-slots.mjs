@@ -7,6 +7,7 @@ import { QUEST, PHONE, ACTIVE } from '../life-state.mjs';
 import { openSlot,openTransfer } from './slots.mjs';
 import { openPlaySlot } from './exchange.mjs';
 import { JOURNEY,PENDING,slotKeys } from './progress.mjs';
+import { begin,shoot } from '../../../public/grounds/orchards/visit.js';
 import { policyAt } from '../../../public/economy/econ-core.js';
 import { recall } from '../../../public/economy/job-shift.js';
 import { normPolicy } from '../../../public/gov/gov-model.js';
@@ -15,6 +16,8 @@ import { ECONOMY,GOVERNMENT,POWERS,WORKDAY,TRAINING,CHECKUP,PARTTIME,VEHICLE,NEE
 import { calcTransitFare } from '../../../public/lib/kr-life-economy.js';
 import { SPEND } from '../../../public/lib/spend-log.js';
 import { roofKeys } from './player-records.mjs';
+import { createPass } from '../../../public/rides/visit.js';
+import { fare as parkFare } from '../../../public/rides/neungdong/park.js';
 import { createWalking } from '../../../src/walking.js';
 
 const root=mkdtempSync(join(tmpdir(),'KO-OP slots '));
@@ -26,11 +29,11 @@ const balance=slot=>JSON.parse(slot.rows[QUEST]).won;
 try {
   // 놀이공원 입장 날짜는 플레이어에게 속하며 저장소에는 JSON 따옴표가 없다.
   {
-    const keys=['rides','everland','seoulland','gyeongju'].map(p=>'seoulworld-rpg:'+p+'-pass');
+    const keys=['rides','everland','seoulland','gyeongju','neungdong-rides'].map(p=>'seoulworld-rpg:'+p+'-pass');
     const from=await profile('park'),to=await profile('park','b'),handoff=file('park');
     const day='2024-02-29';
     assert.ok(keys.every(k=>slotKeys.includes(k)));
-    await from.save({[QUEST]:'{"won":20000}',...Object.fromEntries(keys.map(k=>[k,day]))});
+    await from.save({[QUEST]:'{"won":90000}',...Object.fromEntries(keys.map(k=>[k,day]))});
     from.exportTo(handoff);
     const ticket=await openTransfer(handoff);
     await to.importFrom(handoff);
@@ -41,9 +44,29 @@ try {
       assert.equal(reopened.rows[k],day);
     }
     assert.equal(await reopened.save(reopened.rows),false);
-    for (const bad of ['2025-02-29','2026-02-30',JSON.stringify(day)])
-      await assert.rejects(()=>reopened.save({...reopened.rows,[keys[0]]:bad}),/Unexpected local gameplay record/);
+    for (const k of keys) for (const bad of ['2025-02-29','2026-02-30',JSON.stringify(day)])
+      await assert.rejects(()=>reopened.save({...reopened.rows,[k]:bad}),/Unexpected local gameplay record/);
     assert.equal(reopened.stamp,ticket.stamp);
+    // A different citizen using the same ticket can return before
+    // midnight. Only the next Korean day should debit the wallet again.
+    const key='seoulworld-rpg:neungdong-rides-pass';
+    const stamp=Date.now;
+    try {
+      Date.now=()=>Date.parse('2024-02-29T14:59:59Z');
+      let recorded=reopened.rows[key],won=balance(reopened),writes=0;
+      const game={st:{},ensureQuests:async()=>({stats:()=>({won}),addWon:n=>{won+=n;}})};
+      const actor={age:25,uuid:'first'};
+      const pass=createPass({g:()=>game,say(){},fare:parkFare,hour:()=>12,people:()=>({life:{n:actor}}),
+        storage:{read:()=>recorded,write:d=>{recorded=d;writes++;}}});
+      assert.ok(await pass.buy());
+      actor.uuid='second';
+      assert.ok(await pass.buy());
+      assert.deepEqual([won,writes],[90000,0]);
+      Date.now=()=>Date.parse('2024-02-29T15:00:00Z');
+      assert.ok(!pass.has());
+      assert.deepEqual(await Promise.all([pass.buy(),pass.buy()]),[true,true]);
+      assert.deepEqual([won,writes,recorded],[60000,1,'2024-03-01']);
+    } finally { Date.now=stamp; }
   }
 
   // A new character has an empty jumps map. Completed jobs also carry
@@ -60,6 +83,36 @@ try {
       {shift:{n:1,at:'1'}},{shift:{...work.shift,private:true}},{unknown:true}])
       await assert.rejects(()=>save(bad),/Unexpected quest state/);
     assert.equal((await profile('work')).stamp,stamp);
+  }
+
+  // A first photo survives a handoff. The next winter stop is still the
+  // second one after New Year, even though the day number wrapped.
+  {
+    const slot=await profile('orchard'),other=await profile('orchard','b');
+    const record=orchard=>({[QUEST]:JSON.stringify({won:1250,orchard})});
+    const first=begin([],365,true),shot=shoot([],first,first,365,true);
+    await slot.save(record(shot.rows));
+    slot.exportTo(file('orchard'));
+    const transfer=await openTransfer(file('orchard'));
+    assert.deepEqual(transfer.player.quest.orchard,shot.rows);
+    assert.deepEqual(JSON.parse(transfer.life.rows[QUEST]),{won:1250});
+    await other.importFrom(file('orchard'));
+    const reopened=await profile('orchard','b');
+    let rows=JSON.parse(reopened.rows[QUEST]).orchard;
+    assert.deepEqual(rows,shot.rows);
+    assert.equal(begin(rows,0,true).index,1);
+    for (const day of [0,0,59,59,59,151,151,151,243,243,243]) {
+      const target=begin(rows,day,true);
+      rows=shoot(rows,target,target,day,true).rows;
+    }
+    assert.equal(rows.length,12);
+    await reopened.save(record(rows));
+    const full=await profile('orchard','b');
+    assert.deepEqual(JSON.parse(full.rows[QUEST]).orchard,rows);
+    for (const bad of [null,{},[['unknown',0]],[['a',366]],[['a',0.5]],[['a',0,'private']],
+      [['b',0]],[['a',0],['a',1]],[['a',0],['b',59]],[['a',59],['a',0]],[...rows,rows[0]]])
+      await assert.rejects(()=>reopened.save(record(bad)),/Unexpected quest state/);
+    assert.equal((await profile('orchard','b')).stamp,full.stamp);
   }
 
   // A real v1 export made before the monthly ledger belonged to each body.

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import sharp from 'sharp';
 import { growTree, readTrees, LEVELS, BARE } from '../public/props-ext/tree-grow.js';
 import { createStreetTrees, sprayCell } from '../public/props-ext/street-trees.js';
-import { fillClear, leafTone, paintLeaves } from '../public/props-ext/street-tree-work.js';
+import { fillClear, leafTone, paintLeaves, treeWork } from '../public/props-ext/street-tree-work.js';
 import { parseStreetTrees } from '../src/street-trees.js';
 import { markCherry, SWAY_K, SWAY_MAX_MS } from '../src/tree-wind.js';
 import { CHERRY_SHARE } from '../src/season.js';
@@ -39,6 +39,25 @@ for (const head of trees.heads.filter(h => h.name !== 'plan-cut')) {
     reach ||= wide;
     assert.ok(Math.abs(wide / reach - 1) < .12, 'the outline stays when the level changes: ' + wide / reach);
   }
+}
+
+// Sheltered shoots fork at their parent stem without extra faces or a second leaf-drop date.
+for (const head of trees.heads.filter(h => !['pine', 'plan-cut'].includes(h.name))) {
+  const { sprays } = growTree(trees, head, LEVELS.close);
+  assert.equal(sprays.index.length, 12 * head.sprays);
+  let forks = 0;
+  for (let i = 0; i < sprays.index.length; i += 12) {
+    const a = sprays.index[i], b = sprays.index[i + 6];
+    if (b !== a + 4) continue; // folded
+    forks++;
+    assert.equal(sprays.order[a], sprays.order[b]);
+    assert.ok(sprays.shade[b + 2] <= sprays.shade[a + 2]);
+    for (let k = 0; k < 3; k++) {
+      const foot = v => (sprays.position[3 * v + k] + sprays.position[3 * v + k + 3]) / 2;
+      assert.ok(Math.abs(foot(a) - foot(b)) < .00001);
+    }
+  }
+  assert.ok(forks > 0 && forks < head.sprays);
 }
 
 // 1b. Bare trees: branches hold every twig card at every level, for no more than a few hundred triangles over the crown in leaf.
@@ -105,7 +124,50 @@ let run;
 const old = { document: globalThis.document, setInterval, fetch: globalThis.fetch, createImageBitmap: globalThis.createImageBitmap, __game: globalThis.__game };
 globalThis.setInterval = f => (run = f, 0);
 globalThis.fetch = async u => ({ ok: true, arrayBuffer: async () => { const b = readFileSync(file); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }, blob: async () => u });
-globalThis.createImageBitmap = async () => ({ width: 8, height: 4, close() {} });
+const live = new Set();
+const bitmap = (width, height) => {
+  const img = { width, height, close() { assert(live.delete(img), 'close a tree picture once'); } };
+  live.add(img); return img;
+};
+{ // WebKit can copy an entire ImageData for each crop. Every coloured source must fit one cell.
+  const work = treeWork(), season = { k: 'summer', a: 0 }, source = new Uint8ClampedArray(8 * 8 * 4);
+  for (let i = 0; i < 64; i++) if (i % 3) source.set([160 + i, 101, 17, 255], i * 4);
+  const tile = (all, col, row) => {
+    const o = (row * 8 + col) * 4;
+    return new Uint8ClampedArray([...all.slice(o, o + 8), ...all.slice(o + 32, o + 40)]);
+  };
+  const coloured = source.slice(); paintLeaves(coloured, 8, season); fillClear(coloured, 8);
+  let at, i, fail;
+  globalThis.document = { createElement: () => ({ getContext: () => ({
+    drawImage(img, x, y) { at = tile(source, x, y); },
+    getImageData(x, y, w, h) { return { data: w === 8 ? source.slice() : at, width: w, height: h }; },
+  }) }) };
+  globalThis.createImageBitmap = async (src, ...args) => {
+    if (src === 'twigs') return bitmap(8, 8);
+    if (src.data) {
+      assert.equal(src.data.length, 16, 'only this cell is copied');
+      assert.deepEqual(src.data, tile(coloured, (i % 4) * 2, (i >> 2) * 2));
+    }
+    assert.equal(args.at(-1).imageOrientation, 'flipY');
+    if (++i === fail) throw Error('decode');
+    return bitmap(2, 2);
+  };
+  for (const k of ['summer', 'bare']) {
+    fail = 6; i = 0;
+    await assert.rejects(work.run('cells', 'twigs', { k, a: 0 }), /decode/);
+    assert.equal(live.size, 0, 'no partial sheet after a failed cell');
+    fail = 0; i = 0;
+    const pictures = await work.run('cells', 'twigs', { k, a: 0 });
+    assert.equal(pictures.length, 16); assert.equal(live.size, 16);
+    for (const img of pictures) img.close();
+  }
+  work.close();
+}
+let sheets = 0;
+globalThis.createImageBitmap = async src => {
+  if (typeof src === 'string' && src.endsWith('/street_twigs.webp')) sheets++;
+  return bitmap(8, 4);
+};
 globalThis.document = { createElement: () => ({ getContext: () => ({ drawImage() {}, putImageData() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }) }) };
 const scene = new THREE.Scene(), root = new THREE.Group(), camera = new THREE.PerspectiveCamera(), near = { value: new Float32Array(3) };
 root.name = 'chunk-streamer'; scene.add(root);
@@ -126,6 +188,7 @@ pines.customProgramCacheKey = () => 'pine';
 const fol = JSON.parse(readFileSync('public/data/streamer-shaders.json')).misc.fol.map(v => v[1]).join('\n');
 { const im = new THREE.InstancedMesh(new THREE.BufferGeometry(), pines, 1); im.treeSlot = 'pineC'; im.count = 0; root.add(im); } // without trunks it is never grown
 globalThis.__game = { camera };
+const poolPicture = crown.map, poolBuffers = root.children.map(m => m.geometry), poolHooks = root.children.map(m => m.onBeforeRender);
 const trees3d = createStreetTrees({ THREE }, scene);
 run();
 for (let i = 0; i < 200 && !scene.getObjectByName('street-trees'); i++) await new Promise(r => setTimeout(r, 10));
@@ -197,6 +260,26 @@ assert.ok(!close.geometry.attributes.aNear);
   camera.position.set(15, 1.7, 0);
   const at = m => Array.from({ length: m.userData.all }, (_, i) => m.instanceMatrix.array[i * 16 + 12]), held = () => [close, far].map(m => at(m).sort((a, b) => a - b).join());
   assert.deepEqual(look(60, 0), [1, 2]); const both = held();
+  // The high detail branches cast different shadows from the pooled
+  // trees. Looking around in flight can change visibility, not detail.
+  const pilot = new THREE.Vector3(15, 32, 0);
+  globalThis.__game.st = { mode: 'fly', pos: pilot };
+  for (const distance of [13, 24, 45]) for (let k = 0; k < 36; k++) {
+    const a = k * Math.PI / 18;
+    camera.position.set(15 + Math.sin(a) * distance, 38, Math.cos(a) * distance);
+    look(15, 0);
+    assert.deepEqual([...near.value], [15, 0, 60]);
+    assert.deepEqual(held(), both, 'each tree casts with the same branches at every heading');
+  }
+  pilot.x = 48;
+  look(48, 0);
+  assert.deepEqual([...near.value], [48, 0, 60]);
+  assert.notDeepEqual(held(), both);
+  globalThis.__game.st.mode = 'walk';
+  camera.position.set(15, 1.7, 0);
+  assert.deepEqual(look(60, 0), [1, 2]);
+  assert.deepEqual([...near.value], [15, 0, 60]);
+  delete globalThis.__game.st;
   assert.deepEqual([at(close)[0], both], [30, ['0,2,30', '59,61']]);
   assert.deepEqual(look(-60, 0), [2, 0]);
   assert.deepEqual(at(close).slice(0, 2).sort(), [0, 2], 'the trees in view come first');
@@ -291,7 +374,36 @@ assert.deepEqual([...close.instanceMatrix.array.subarray(0, 16)], [...fallen.ele
 camera.position.x = 100; render();
 assert.deepEqual(trees3d.stats, { gink: [0, 2] });
 assert.equal(near.value[0], 100);
-trees3d.dispose();
+{
+  const domElement = new EventTarget(), pending = [...live], atlas = crown.map;
+  let strips = 0, released = 0, disposed = 0;
+  atlas.addEventListener('dispose', () => released++);
+  globalThis.__game.renderer = {
+    domElement, initTexture() {},
+    copyTextureToTexture(strip) {
+      strip.addEventListener('dispose', () => disposed++);
+      if (++strips === 1) throw Error('upload interrupted');
+    },
+  };
+  render();
+  const refill = () => domElement.dispatchEvent(new Event('webglcontextrestored'));
+  assert.equal(sheets, 1); assert.equal(pending.length, 2, 'only the unseen bark and normal map');
+  refill(); refill(); refill();
+  await new Promise(ok => setImmediate(ok));
+  assert.equal(sheets, 2, 'one decode across three restores');
+  assert.deepEqual([strips, disposed], [1, 1]);
+  assert.deepEqual([...live], pending, 'close the failed strip and the rest of the sheet, reuse pending bark');
+  refill(); await new Promise(ok => setImmediate(ok)); // a strip in flight when the scene closes
+  assert.equal(strips, 2);
+  trees3d.dispose(); trees3d.dispose(); refill();
+  await new Promise(ok => setTimeout(ok, 32));
+  assert.equal(live.size, 0); assert.equal(sheets, 3);
+  assert.equal(released, 1);
+  assert.equal(crown.map, poolPicture);
+  assert.deepEqual(root.children.map(m => m.geometry), poolBuffers);
+  assert.deepEqual(root.children.map(m => m.onBeforeRender), poolHooks);
+  assert.equal(pines.customProgramCacheKey(), 'pine');
+}
 assert.equal(near.value[2], 0, 'the pooled trees come back');
 Object.assign(globalThis, old);
 
