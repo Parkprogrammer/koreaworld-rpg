@@ -406,6 +406,53 @@ for (const edge of ['closing', 'weather', 'day', 'opening', 'paid']) {
   w.P.dispose();
 }
 // ---- a ticket, a hole, a fish
+// A spot vacated after the day session can stay in use through a change
+// in the weather or the clock. The returning crowd must leave it alone.
+{
+  const w = await open('icefish', 2027, 1, 9, 19), field = w.P.field;
+  w.go(field.x + w.P.gate.x + 1.4, field.z + w.P.gate.z);
+  await w.press('🎫');
+  const f = w.P.crowd.F.find(f => f.sit && !f.on);
+  const h = Ice.HOLES.find(([x,z]) => Math.hypot(x - f.x, z - f.z) < .9);
+  assert.ok(h, 'a seat vacated for the night');
+  w.go(field.x + h[0], field.z + h[1] + .8);
+  await w.press('🎣');
+  w.sit(.5);
+  assert.ok(w.P.ride);
+  w.set(2027, 1, 10, 10); w.sit(1);
+  assert.ok(w.P.ride, 'practising while the field reopens');
+  assert.ok(!f.on, 'a returning angler cannot sit at the occupied hole');
+  w.P.ride.stop(); w.run(.25);
+  const dist = () => Math.hypot(w.pos.x - field.x - f.x, w.pos.z - field.z - f.z);
+  assert.ok(dist() < .25, 'the player is still beside the hole');
+  assert.ok(!f.on, 'standing up does not make room for an angler');
+  w.go(field.x + h[0] + 2, field.z + h[1]).run(.25);
+  assert.ok(dist() > 1);
+  assert.ok(f.on, 'the angler can return once the player leaves');
+  // Sample the same rig used by a real party in the daytime, including
+  // child-sized hands. The rod can lift but its line cannot leave the hole.
+  const anglers = w.P.crowd.F.filter(p => p.on && p.sit);
+  assert.ok(anglers.some(p => p.size < 1) && anglers.some(p => p.size === 1));
+  const bones = w.mesh().skeleton.boneMatrices;
+  const joint = (b, y = 0, z = 0) => new Vector3(0, y, z).applyMatrix4(new Matrix4().fromArray(bones, b * 16));
+  const heights = anglers.map(() => []);
+  for (let frame = 0; frame < 36; frame++) {
+    w.run(.05);
+    for (const [i, p] of anglers.entries()) {
+      const tip = joint(p.b + 1, 0, p.length);
+      assert.ok(tip.distanceTo(joint(p.b + 2)) < .001, 'line is attached to the moving rod');
+      const end = joint(p.b + 2, -1);
+      assert.ok(end.distanceTo(new Vector3(p.spot[0], p.y + .014, p.spot[1])) < .001, 'line stays in its own hole');
+      heights[i].push(tip.y);
+    }
+  }
+  for (const row of heights) assert.ok(Math.max(...row) - Math.min(...row) > .1, 'each visitor works the lure');
+  w.set(2027, 1, 10, 19).run(.4);
+  assert.ok(anglers.some(p => !p.on));
+  for (const p of anglers) if (!p.on)
+    assert.ok(bones.subarray(p.b * 16, (p.b + p.bones) * 16).every(v => !v), 'departing visitors take their gear');
+  w.P.dispose(); assert.equal(w.shown.size, 0);
+}
 { const w = await open('icefish', 2027, 1, 9, 12); const at = w.P.gate; assert.ok(!wet(F.x + at.x, F.z + at.z)); w.go(F.x + at.x + 1.4, F.z + at.z); await w.press('🎫'); assert.equal(w.won, 1e6 - Ice.FEE); const h = Ice.HOLES.find(h => { w.go(F.x + h[0], F.z + h[1] + .8); return w.offers().some(o => o.icon === '🎣'); }); assert.ok(h, 'a free hole'); await w.press('🎣'); assert.ok(w.P.ride && w.P.hole); for (let i = 0; i < 3; i++) await w.press('🥄'); w.sit(2.5); assert.equal(w.P.hole.state, 'wait'); w.G.keys = new Set(['KeyW']); w.sit(.2); assert.ok(!w.P.ride && !w.G.st.seat, 'walking gets up'); w.P.dispose(); }
 // ---- Direct routes from the activity app. Run the selected prompt, not a hidden alternative.
 async function tripTo(id, ...at) {

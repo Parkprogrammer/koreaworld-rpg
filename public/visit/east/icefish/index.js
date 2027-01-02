@@ -4,6 +4,7 @@ import * as R from './plan.js';
 import { createSite } from '../site.js';
 import { startRide } from '../ride.js';
 import { createCrowd } from '../crowd.js';
+import { neighbor, spot, frost, contact } from './neighbors.js';
 import { dateOf } from '../when.js';
 import { visitor } from '../../../lib/visitor.js';
 import { sound, heard } from '../sound.js';
@@ -25,6 +26,12 @@ export function create(K) {
   };
   const live = () => season && R.isOpen(S.day) && !['rain', 'storm'].includes(G().weather?.mode);
   const booth = () => ({ x: X(g.x + 1.4), z: Z(g.z) });
+  // The player stays beside the stool after standing up. Test only
+  // returning visitors, never make somebody disappear on approach.
+  function canReturn(f) {
+    const dx = S.P.x - X(f.x), dz = S.P.z - Z(f.z);
+    return f.spot !== seat?.hole && dx*dx + dz*dz > .65*.65;
+  }
   let practice = null;
   const S = createSite(K, {
     at, r: 90, seen: 420,
@@ -40,6 +47,7 @@ export function create(K) {
       // the ticket booth stands on the bank, a tongue of ice leads from there to the field
       y0 = S.water(F.x, F.z); [g.x, g.z] = S.clear(X(lay ? -F.bank - 5 : 0), F.z, 1.6, 60); g.x -= F.x; g.z -= F.z; const gy = S.ground(X(g.x), Z(g.z)) - y0, long = lay ? F.bank + 3 - F.hw : 0; yield;
       T.box(FIELD, 0x2d5f8f, g.x, gy + 1.0, g.z, 1.6, 2.0, 1.4).box(FIELD, 0xf2f4f6, g.x, gy + 2.1, g.z, 2.2, .1, 2.0).box(FIELD, 0xbfe2f2, g.x + .81, gy + 1.35, g.z, .02, .7, 1.0).box(FIELD, 0xffffff, g.x + .82, gy + 1.85, g.z, .03, .26, 1.2); yield;
+      let patches;
       practice = null;
       if (!season && !selected()) { S.crowd = createCrowd(T, CROWD, [], [0, 0, 0]); S.mesh(CROWD, F.x, y0, F.z, { reach: 45 }); S.R.put(FIELD, 0, 0, 0); return; }
       if (!season) {
@@ -52,7 +60,8 @@ export function create(K) {
           .box(FIELD, 0xe3f4fa, x, h - .05, z, 3.1, .1, 3.1);
         T.skin(FIELD, [[x, h + .02, z, .19, .19, 0xffffff], [x, h + .03, z, .1, .1, 0x16323c], [x, h + .03, z, .002]], 8);
       } else {
-        T.box(FIELD, 0xd9e8ee, 0, F.top - .2, 0, F.hw * 2, .4, F.hd * 2); if (long > 0) T.box(FIELD, 0xeaf2f5, -F.hw - long / 2, F.top - .21, 0, long, .4, 7); for (let i = 0; i < 16; i++) T.box(FIELD, i & 1 ? 0xeaf2f5 : 0xc6dbe4, F.hw * 1.7 * (((i * .618) % 1) - .5), F.top + .002, F.hd * 1.8 * (((i * .381) % 1) - .5), 5 + i % 4 * 2, .006, 3 + i % 3 * 2, { ry: i }); yield;
+        T.box(FIELD, 0xd9e8ee, 0, F.top - .2, 0, F.hw * 2, .4, F.hd * 2); if (long > 0) T.box(FIELD, 0xeaf2f5, -F.hw - long / 2, F.top - .21, 0, long, .4, 7);
+        patches = frost(T, FIELD, F); yield;
         for (const [x, z] of R.HOLES) T.skin(FIELD, [[x, F.top + .02, z, .19, .19, 0xf6fafc], [x, F.top + .03, z, .1, .1, 0xf6fafc], [x, F.top + .012, z, .098, .098, 0x16323c], [x, F.top + .012, z, .002]], 7); yield;
         for (let i = 0; i < 18; i++) for (const s of [-1, 1]) { const x = -F.hw + (i + .5) / 18 * F.hw * 2; T.box(FIELD, 0xe8792a, x, F.top + .45, s * (F.hd - .6), .05, .9, .05); if (i < 17) T.box(FIELD, 0xe8792a, x + F.hw / 18, F.top + .8, s * (F.hd - .6), F.hw / 9, .03, .02); }
         // strings of lamps for the night, with little paper fish
@@ -63,13 +72,19 @@ export function create(K) {
       trout(T, FISH);
       T.skin(BUOY, [[0, 0, 0, .001, .001, 0xe03a2a], [0, .02, 0, .02, .02, 0xe03a2a], [0, .05, 0, .015, .015, 0xffffff], [0, .06, 0, .001]], 6); yield;
       // anglers sit at every other hole, looking into it
-      const L = !season ? [] : R.HOLES.filter((_, i) => i % 7 !== 3 && (i * 37) % 10 < 5).map(([x, z], i) => { const a = i * 2.1; return { x: X(x + sin(a) * .62), z: Z(z + cos(a) * .62), y: y0 + F.top, yaw: a + PI + .2 * sin(i * 3), k: (i * .618) % 1, sit: i % 5 !== 2 }; });
-      S.crowd = createCrowd(T, CROWD, L, [F.x, y0, F.z], { seed: 13, lit: .12 }); yield; S.mesh(CROWD + S.crowd.bones, F.x, y0, F.z, { reach: 60 }); S.R.put(FIELD, 0, 0, 0); S.block(X(g.x), Z(g.z), .8, .7, 0, y0 + gy + 2);
+      const L = !season ? [] : R.HOLES.filter((_, i) => i % 7 !== 3 && (i * 37) % 10 < 5)
+        .map((h, i) => spot(h, i, F, y0));
+      S.crowd = createCrowd(T, CROWD, L, [F.x, y0, F.z], { seed: 13, lit: .12, figure: neighbor, canReturn });
+      for (const f of S.crowd.F) if (f.sit) contact(T, f, patches);
+      yield;
+      S.mesh(CROWD + S.crowd.bones, F.x, y0, F.z, { reach: 60 }); S.R.put(FIELD, 0, 0, 0); S.block(X(g.x), Z(g.z), .8, .7, 0, y0 + gy + 2);
       const reg = season && solidsOf(); if (reg) { ice = reg.add([{ low: -.4, top: F.top, pts: [[-F.hw, -F.hd], [F.hw, -F.hd], [F.hw, F.hd], [-F.hw, F.hd]] }, ...long > 0 ? [{ low: -.4, top: F.top, pts: [[-F.hw - long, -3.5], [-F.hw, -3.5], [-F.hw, 3.5], [-F.hw - long, 3.5]] }] : []]); reg.move(ice, F.x, y0, F.z, 0, 1); }
     },
     step(S, dt) {
       if (!season && !practice) return;
-      const p = S.P, open = live(); near = heard(p, F.x, F.z, 40); feel.cheer = Math.max(0, feel.cheer - dt); S.crowd.step(S.R, dt, open ? R.isNight(S.day) ? .5 : 1 : 0, feel);
+      const p = S.P, open = live(); near = heard(p, F.x, F.z, 40); feel.cheer = Math.max(0, feel.cheer - dt);
+      feel.catchAt = feel.cheer ? seat?.hole : null;
+      S.crowd.step(S.R, dt, open ? R.isNight(S.day) ? .5 : 1 : 0, feel);
       if (!hole) return S.R.hide(ROD, CROWD - ROD);
       if (!seat.current()) { S.ride?.stop(); return; }
       checkSession();
@@ -125,7 +140,7 @@ export function create(K) {
       if (live() && !paid) offer(X(g.x + 1.4), Z(g.z), 2.4, '🎫', '얼음낚시 표 사기 {w}원', pay, { w: R.FEE.toLocaleString() }); else offer(X(g.x + 1.4), Z(g.z), 2.2, '❄️', '산천어축제 안내 보기', about);
       if (paid && live()) { const q = free(p); if (q) offer(X(q[0]), Z(q[1]), 1.6, '🎣', '얼음 구멍에 앉기', () => sitDown(q)); }
     },
-    leave() { if (ice) solidsOf()?.remove(ice); ice = null; hole = seat = null; },
+    leave() { if (ice) solidsOf()?.remove(ice); ice = null; hole = seat = null; feel.cheer = 0; },
   });
   // A single explicit press seats the player at a free hole. In season
   // the existing day ticket is honoured, including on a second visit.
@@ -200,6 +215,8 @@ export function create(K) {
       Math.abs(f.y - y0 - top) < 1 && Math.abs(f.x - ox) < 2 * F.hw && Math.abs(f.z - oz) < 2 * F.hd);
     // At the festival choose a neighbouring hole so friends stay together.
     if (anglers?.length && !practice && S.quick()) q = free({ x: ox, z: oz }, Infinity, anglers) || q;
+    // A dusk/dawn change may have filled the offered place since the scan.
+    if (S.crowd.F.some(f => f.on && f.spot === q)) return;
     const hx = X(q[0]), hz = Z(q[1]), a = facing(hx, hz, Math.atan2(hx - p.x, hz - p.z), anglers);
     const x = hx - sin(a) * SEAT_BACK, z = hz - cos(a) * SEAT_BACK;
     const bank = S.quick() ? { x: p.x, z: p.z, trip: G().st.activityTrip } : null;
@@ -221,6 +238,7 @@ export function create(K) {
           const land = S.free(bx, bz) ? { x: bx, z: bz } : booth();
           p.set(land.x, S.ground(land.x, land.z), land.z);
         }
+        feel.cheer = 0;
         hole = seat = null;
       },
     })) { hole = seat = null; return; }
