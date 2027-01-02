@@ -862,6 +862,7 @@ const owners = [
   [/^public\/traffic-ext\/(?:scooter-people|cycle-rider)\.js$/, ['people-places']],
   [/^(?:public\/places\/[\w-]+\.js|public\/models\/heroes\/bongeunsa\.glb|scripts\/move-bongeunsa-maitreya\.mjs)$/, ['places']],
   [/^public\/places\/(?:places|express-terminal-hall|starfield-library|haebangchon-(?:market|games))\.js$/, ['places-hall']],
+  [/^public\/places\/(?:expo-[\w-]+|kintex(?:-2)?|coex-hall(?:-fair)?|gocheok-mesh)\.js$/, ['expo-halls']],
   [/^public\/places\/gocheok(?:-\w+)?\.js$/, ['gocheok-interior']],
   [/^public\/(?:(?:sights|nature)\/banpo(?:-\w+)?\.js|data\/(?:sights|nature)\/banpo\.json)$/, ['sights-banpo']],
   [/^public\/(?:(?:sights|nature)\/hyundai-seoul(?:-\w+)?\.js|data\/(?:sights|nature)\/hyundai-seoul\.json)$/, ['sights-hyundai-seoul']],
