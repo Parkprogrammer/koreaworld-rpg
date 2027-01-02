@@ -1,6 +1,7 @@
 // Keep the player's discoveries separate from the active citizen. New
 // browser origins must remember that the first visit already paid out.
 import { isDeepStrictEqual } from 'node:util';
+import { album as orchardAlbum } from '../../../public/grounds/orchards/visit.js';
 import { MAX_JSON,validate } from '../../../public/journey/save-code.js';
 import { SHELF } from '../../../public/journey/shelf-core.js';
 import { captureLife,lifeKeys,parseGameRecord,QUEST,RESUME,ACTIVE } from '../life-state.mjs';
@@ -19,13 +20,30 @@ const text=x=>typeof x==='string'&&x.length<=512;
 const fields=(value,names)=>map(value) && Object.keys(value).every(k=>names.includes(k));
 const records=(value,test)=>map(value)&&Object.entries(value).every(([key,x])=>text(key)&&test(x));
 
+function validPasses(rows) {
+  const day = n => Number.isSafeInteger(n) && Math.abs(n) <= 100000000;
+  const ranges = a => Array.isArray(a) && a.length > 0 && a.length % 2 === 0 &&
+    a.every((n,i)=>day(n) && (i === 0 || (i % 2 ? n >= a[i-1] : n > a[i-1] + 1)));
+  return map(rows) && Object.entries(rows).every(([id,r])=>text(id) && id.length>1 && id[0]==='@' &&
+    fields(r,['rent','rentDays','ticket','ticketDays','voucher']) && ('rent' in r || 'ticket' in r) &&
+    ['rent','ticket'].every(key => (key in r ? day(r[key]) : !(key+'Days' in r)) &&
+      (!(key+'Days' in r) || ranges(r[key+'Days']))) &&
+    (!('voucher' in r) || ('ticket' in r && count(r.voucher))));
+}
+
 function validQuest(k,value) {
+  if (k==='dayPasses') return validPasses(value);
   if (k==='xp') return count(value);
   // quests.js initializes jumps even on a new game. Both it and the job
   // streak belong to the player, while the wallet stays with the citizen.
   if (['visited','jobsDone','jumps','gates','career'].includes(k)) return records(value,count);
+  if (k==='baseball') return fields(value,['club','order','games','pa','hits','hr','rbi','walks','bf','pitches','so','steals','catches','earned']) &&
+    Object.values(value).every(count) && value.club<10 && value.order<10;
   if (k==='shift') return fields(value,['n','at']) && count(value.n) && value.n>0 && count(value.at);
   if (k==='photos') return records(value,x=>fields(x,['name','takenAt'])&&text(x.name)&&count(x.takenAt));
+  // The walk writes one ordered prefix per season. Reject any row the
+  // game's reader would discard or reorder instead of changing a save.
+  if (k==='orchard') return Array.isArray(value) && isDeepStrictEqual(value,orchardAlbum(value).flat());
   if (k==='lastMeal') return text(value);
   if (k==='returnTrip') return fields(value,['shop','file','x','z','atX','atZ']) &&
     text(value.shop)&&text(value.file)&&/^[a-zA-Z0-9_.-]+$/.test(value.file)&&!value.file.includes('..')&&

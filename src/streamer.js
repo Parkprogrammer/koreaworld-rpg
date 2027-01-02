@@ -1,3 +1,4 @@
+import { firstBoundary } from './region-travel.js';
 import { busyRoad, sweptAt, ploughPaths } from './road-snow.js';
 import { firstAtlas } from './first-atlas.js';
 import { restCanvas } from '../public/lib/canvas-rest.js';
@@ -108,7 +109,8 @@ export function headStart(filesModule) {
 const ahead = (u, key = '') => { if (early && !early.files.has(u)) early.files.set(u, steadyBuffer(assetUrl(u + key)).catch(() => null)); return early?.files.get(u); };
 // The map arrives before the first view. The optional file list shares
 // the same request as the prefetch of people and traffic on the start screen.
-export function firstFiles(manifest, { x, z }) {
+export function firstFiles(manifest, { x, z, defer }) {
+  if (defer) firstBoundary(x, z);
   const [sx, sz] = chunkCoords(x, z), names = SH.ui.stS.nm;
   if (!manifest.chunks[chunkKey(sx, sz)]) import('./lazy-entry.js').catch(() => {});
   const start = early;
@@ -972,7 +974,7 @@ windowRates.value = WINDOW_LIGHT_RATES.noon;
 const sea = globalThis.__koopSea ||= { tSea: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, uSea: { value: new Float32Array(24) } };
 // The year of the rice paddies outside Seoul, filled by public/countryside/paddy. All zero: farmland is drawn as before.
 const paddy = globalThis.__koopPaddy ||= { uPad: { value: new Float32Array(8) }, uPadMap: { value: new Uint32Array(72) }, uPadLook: { value: new Uint32Array(56) } };
-const _px = { uFrostGrid:{value:new Float32Array(68)}, ...street, ...sea, ...paddy, tLots: { value: lotGrid }, tWall: { value: wallMap }, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uSweep: { value: new Float32Array(24) }, uSnowAge: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
+const _px = { uFrostGrid:{value:new Float32Array(68)}, ...street, ...sea, ...paddy, tLots: { value: lotGrid }, tWall: { value: wallMap }, tSeoulNight, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: eveningFill, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: windowRates, uWet: carWet, uSnow: SNOW_U, uSweep: { value: new Float32Array(48) }, uSnowAge: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
 // uR01O: 8192 m grid anchor near the camera. Fine world-space detail (wall, roof, road, terrain, ground, shop) reads world position minus this
 // (vR01L, v*L in wvV, vGdW) with an exact anchor phase (r03 in data/streamer-shaders.json), so float precision holds 300 km from the Seoul origin.
 const cl01 = v => (v > 0 ? (v < 1 ? v : 1) : 0);

@@ -8,6 +8,7 @@ import { bank } from './rooms/bank.js';
 import { hosp } from './rooms/hosp.js';
 import { laundry } from './rooms/laundry.js';
 import { conv } from './rooms/conv.js';
+import { market } from './rooms/market.js';
 import { bakery } from './rooms/bakery.js';
 import { flower } from './rooms/flower.js';
 import { book } from './rooms/book.js';
@@ -31,7 +32,7 @@ export const LAYER = 5;
 // Rooms built with room-kit.js, one file each. The others are still lists of simple parts below.
 // Files a room is drawn with. Whoever opens a door waits a little for them; without them the room draws its own shapes.
 export const ready = kind => (['rest', 'cafe', 'bakery'].includes(kind) ? loadGoods() : undefined);
-const ROOMS = { conv, bakery, flower, book, pharm, hair, cloth, photo, bank, hosp, laundry, gym, pc, kara, rest, cafe, ski };
+const ROOMS = { mart: market, stat: market, conv, bakery, flower, book, pharm, hair, cloth, photo, bank, hosp, laundry, gym, pc, kara, rest, cafe, ski };
 
 // 상차림은 실제 가게 실측이 아닌 주문별 예시. 건물 밖에서는 로드하지 않는다.
 // pack당 메시 3개, 메뉴당 한 메시. 일반 접시로 그리던 손님 한 명당 280삼각형 이내.
@@ -1848,6 +1849,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   }
   const eats = built?.eats || kind; // a food court serves like a restaurant
   function trays(count, dish = opt.board?.[0]?.[0] || built?.dish) {
+    const tableHeight = .75;
     const drink = /소주|맥주|콜라/.test(dish), riceOnly = dish === '공깃밥';
     const rows = kind === 'conv'
       ? [[0, .05, .09, .1, '#f4f1ea'], [0, .103, .092, .006, '#d62828'], [.13, .01, .02, .02, '#c8a165']]
@@ -1867,7 +1869,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
       for (const { x, z, yaw } of seats) {
         const bar = kind === 'cafe' && x > W / 2 - .9, sx = Math.sin(yaw), sz = Math.cos(yaw);
         const d = eats === 'rest' ? .43 : kind === 'conv' ? .55 : bar ? .45 : .54;
-        const y = eats === 'rest' ? .75 : kind === 'conv' ? 1.025 : bar ? 1.02 : .77;
+        const y = eats === 'rest' ? tableHeight : kind === 'conv' ? 1.025 : bar ? 1.02 : .77;
         const fx = x + sx * d, fz = z + sz * d;
         if (plated) mesh.setMatrixAt(k++, M.makeRotationY(yaw).setPosition(fx, y, fz));
         else for (const [u, v, r, h, col] of rows) {
@@ -1895,11 +1897,17 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     // 로드가 늦거나 오프라인이면 같은 자리에 간이 그릇을 쓴다. 입장이나 배식은 기다리지 않는다.
     reset(new THREE.CylinderGeometry(1, 1, 1, 14), mat, rows.length);
     const id = eats === 'rest' && !drink && !riceOnly && plateKind(dish);
-    if (id) plateFor(id)?.then(geo => {
-      if (!geo || !mesh || closed) return;
-      dispose(); plated = true;
-      reset(geo.clone(), SH.plate, 1); place(seats);
-    });
+    const later = id && plateFor(id);
+    if (later) {
+      // The detailed dish has its colours in its vertices. Order that
+      // program alongside the simple bowls without waiting for the model.
+      mesh.userData.nextTray = SH.traySample ||= new THREE.InstancedMesh(new THREE.PlaneGeometry(), SH.plate, 0);
+      later.then(geo => {
+        if (!geo || !mesh || closed) return;
+        dispose(); plated = true;
+        reset(geo.clone(), SH.plate, 1); place(seats);
+      });
+    }
     // Nominal utensil tip on each food, in seat coordinates [right, forward, up].
     // Use the simple bowls until the detailed tray actually replaces them.
     function bite(side) {
@@ -1913,7 +1921,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
       if (id==='mandu') return [side > 0 ? -.08 : .036,.43,.79];
       return [-side*.04,.401,side > 0 ? .808 : .821];
     }
-    return { place, lift, dispose, bite, chop: ['roll','sushi','grill','mandu'].includes(id), get plated() { return plated; } };
+    return { place, lift, dispose, bite, tableHeight, chop: ['roll','sushi','grill','mandu'].includes(id), get plated() { return plated; } };
   }
   function serve(x, z, yaw, dish) {
     food?.dispose(); food = trays(1, dish);

@@ -266,8 +266,8 @@ export function createCarjack(g) {
       ag.ease = 999; ag.reck = false; if (reckSeen.has(ag)) reckSeen.set(ag, 1); braking.delete(ag); // 이제 앞을 보고 있다
     }
   }
-  function solid(person) {
-    tops.begin(); nearN = 0; rollReck();
+  function solid(person, fromY, fall) {
+    tops.begin(fromY, fall); nearN = 0; rollReck();
     const stepping = tr()?.boarding?.stepping; // 문으로 오르내리는 버스는 밀어내지 않는다
     for (const ag of agents()) {
       if (!ag.active || !ag.edge || ag === stepping) continue;
@@ -598,7 +598,7 @@ export function createCarjack(g) {
   }
   // dt: the time of the step that has just moved the player. lastDt is the frame before (update runs later in the frame), and
   //   distance of this step over the time of the last one read as half speed after every long frame: the run fell back to a walk
-  function onWalk(person, mv, dt) { const step = dt > 0 ? min(dt, .05) : lastDt; st.bikeDt = step; otherWalk?.(person, mv, step); solid(person); if (!jack && !knock && !fling) { G().contact?.walked(step); fight?.walked(step, person); person.position.copy(P); if (st.sink) person.position.y -= st.sink; } guardNaN(); }
+  function onWalk(person, mv, dt, fromY, fall) { const step = dt > 0 ? min(dt, .05) : lastDt; st.bikeDt = step; otherWalk?.(person, mv, step); solid(person, fromY, fall); if (!jack && !knock && !fling) { G().contact?.walked(step); fight?.walked(step, person); person.position.copy(P); if (st.sink) person.position.y -= st.sink; } guardNaN(); }
 
   // ---- 2. 탈취할 차 찾기 ----
   function nearest(r = 3.4) {
@@ -1920,7 +1920,7 @@ export function createCarjack(g) {
     if (towing && !exitA && st.mode === 'walk') tow();
   }
   // ---- 체포 뒤 (수배 단계별 벌금, 타던 차 견인: traffic-meta wanted.fine, wanted.tow) ----
-  // 가진 돈이 모자라면 있는 만큼만 낸다(고지서와 미납 처리는 단순화). 견인된 차는 그 자리에서 사라지고 다시 부르면 새로 온다
+  // 가진 돈이 모자라면 있는 만큼만 낸다(고지서와 미납 처리는 단순화). 견인비는 기사가 차를 연결해 출발할 때 낸다
   let towing = false, pulled = false, stopT = 0;
   function orderOut(ag) {
     const PU = tr()?.dispatch?.custody?.pursuit; if (!PU?.room?.(ag)) return;
@@ -1957,11 +1957,15 @@ export function createCarjack(g) {
   function tow() {
     towing = false;
     const F = fl(), sp = curSpec(); if (!F || !sp || sp.kind === 'plane' || sp.kind === 'heli') return;
-    C.speed = 0; C.pos.y -= 5000; F.root.position.copy(C.pos);
+    C.speed = 0;
     const fee = tr()?.wantedSpec?.tow ?? 40000;
-    pay(fee);
-    const msg = LT('towed', { w: fee.toLocaleString() });
-    if (msg) setTimeout(() => toast(msg), 2600);
+    // Charge once the operator has actually taken the vehicle. A failed
+    // pickup must not make a parked car disappear in front of the player.
+    tr()?.dispatch?.impound?.(C, () => {
+      pay(fee);
+      const msg = LT('towed', { w: fee.toLocaleString() });
+      if (msg) setTimeout(() => toast(msg), 2600);
+    });
   }
 
   // ---- 도색소 (운전 중 P): 3,000원에 차 색을 바꾸고, 근처에 경찰이 없으면 수배를 지운다 ----
@@ -2191,11 +2195,11 @@ export function createCarjack(g) {
     begin(ag); return true;
   }
   // 두 팔에 짐을 들었거나 길에서 만난 사람의 일이 눈앞에 있으면 F는 차가 아니라 그쪽이다
-  const full = () => !!G().loose?.load, met = () => {
+  const full = () => !!st.seat?.reservesKey || !!G().loose?.load, met = () => {
     const city = G().interact;
     // A pending trip is not a prompt. Yield F only to the activity the
     // city has selected, including the frame between two vehicle scans.
-    return city?.current?.kind === 'meet' || G().visit?.settling || G().visit?.reservesKey || st.activityTrip?.preparing?.() || (city?.current?.activity === true &&
+    return city?.current?.kind === 'meet' || city?.checkingOffer || G().visit?.settling || G().visit?.reservesKey || st.activityTrip?.preparing?.() || (city?.current?.activity === true &&
       !!st.activityTrip && st.mode === 'walk' && !st.seat && !city.open && !city.inside);
   };
   let scanT = 0, scanT2 = 0, near = null;

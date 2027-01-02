@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as T from '../../src/three-ns.js';
 import { SITES } from '../../public/places/sites.js';
+import { requestActivity } from '../../public/ui/activity-arrival.js';
+import { arrivals } from '../../public/places/forum-entry.js';
 import { goThing, THINGS } from '../../public/ui/things-to-do.js';
 
 const noop = () => ({ addColorStop() {} });
@@ -52,6 +54,125 @@ export async function inspect(id, create, venue, build, counts, seats, dimension
   assert.equal(name, gate);
   assert.equal(type, 'p');
   assert.ok(Math.hypot(px - (lon - 126.978) * 88237.38, pz - (37.5665 - lat) * 110950) < 1);
+  // Keep the published front gate and its viewing direction. A second
+  // action can take the visitor to the door, but never into a hall.
+  {
+    assert.equal(pin[3], id, `${gate} must select this building while its entrance loads`);
+    const { g } = K;
+    Object.assign(g.st, { mode: 'walk', pos: p });
+    g.ensureSearch = async () => ({ visit(row) { p.set(row[3], 0, row[4]); return true; } });
+    g.places = { live: new Map() };
+    let jumps = 0;
+    const door = venue.doors.find(d => Math.abs(yaw - d.yaw) < .001 &&
+      Math.abs((px - x - d.x) * d.nz - (pz - z - d.z) * d.nx) < d.half);
+    assert.ok(door);
+    g.teleport = (tx, tz, _, opts) => {
+      if (opts.beforeMove() === false) return false;
+      jumps++;
+      g.st.tpFrom = [];
+      opts.onMove();
+      p.set(tx, door.y, tz);
+      return true;
+    };
+    assert.ok(await goThing(g, what, pin));
+    assert.equal(g.st.activityTrip.id, id);
+    const other = { placeId: 'other', kind: 'visit', d: 0, r: 1 };
+    assert.equal(g.st.activityTrip.select([other]).icon, '⌛');
+    g.places.live.set(id, { part: visit });
+    for (let pass = 1; pass <= 2; pass++) {
+      if (pass === 2) assert.ok(await goThing(g, what, pin));
+      const trip = g.st.activityTrip;
+      const step = trip.select([other]);
+      assert.ok(step?.label.includes('정문') && trip.waypoint);
+      const hop = Math.hypot(p.x - step.x, p.z - step.z);
+      if (id === 'ueco') {
+        assert.equal(door.bay, 1, 'the UECO plaza faces A2');
+        assert.ok(Math.abs(hop - 2.95) < .05, 'from the plaza at 4.95 m to 2 m outside the door');
+      } else if (id === 'bexco' || id === 'bexco-2') {
+        assert.equal(door.bay, 2, 'the arrival faces the middle bay');
+        assert.ok(Math.abs(hop - (id === 'bexco' ? 7 : 6)) < .05, 'stop 2 m outside the selected hall');
+      } else assert.ok(hop > 3);
+      await Promise.all([step.run(), step.run()]);
+      assert.equal(jumps, pass);
+      const at = [];
+      visit.near(p.x, p.z, at);
+      assert.equal(at.length, 1, 'the correct door is now in reach');
+      const action = { ...at[0], kind: 'place', d: 1, placeId: id };
+      assert.equal(g.st.activityTrip.select([other, action]), action);
+      assert.equal(action.label, venue.label);
+      assert.equal(g.st.activityTrip.waypoint, null);
+      await step.run();
+      assert.equal(jumps, pass, 'a stale shortcut cannot teleport again');
+    }
+    // From a bike the final press is explicit. Losing the save must
+    // leave us on the plaza with a retry, never in a hidden entrance.
+    const { st } = g;
+    let ok = false, writes = 0;
+    st.bike = true;
+    st.parkBike = () => {
+      writes++;
+      if (!ok) return false;
+      st.bike = false;
+      st.parkBike = null;
+      return true;
+    };
+    assert.ok(await goThing(g, what, pin));
+    const atPin = p.clone(), ride = st.activityTrip;
+    const park = ride.select([other]);
+    assert.match(park.label, /자전거.*정문/);
+    assert.equal(writes, 0, 'looking at the entrance cannot pause a rental');
+    await park.run();
+    assert.ok(st.bike && st.activityTrip === ride && p.equals(atPin));
+    assert.equal(jumps, 2);
+    ok = true;
+    const retry = ride.select([other]);
+    await Promise.all([retry.run(), retry.run()]);
+    assert.equal(writes, 2, 'one rejected write, then one successful pause');
+    assert.equal(jumps, 3);
+    assert.ok(!st.bike);
+    const onFoot = [];
+    visit.near(p.x, p.z, onFoot);
+    assert.equal(onFoot[0]?.label, venue.label);
+    await park.run();
+    assert.equal(jumps, 3);
+    st.bike = true;
+    st.parkBike = () => { writes++; return false; };
+    const onBike = [];
+    visit.near(p.x, p.z, onBike);
+    assert.match(onBike[0]?.label, /자전거.*입장/);
+    assert.ok(!onFoot[0].ok(), 'a walking prompt cannot park a different rental');
+    st.parkBike = () => { writes++; return false; };
+    await onBike[0].run();
+    assert.equal(writes, 2, 'an old invitation must not pause the next rental');
+    const fresh = [];
+    visit.near(p.x, p.z, fresh);
+    await fresh[0].run();
+    assert.equal(writes, 3, 'the new invitation works');
+    st.bike = false;
+    assert.ok(!onBike[0].ok() && !onFoot[0].ok(), 'a fall is not a dismount');
+    st.parkBike = null;
+  }
+  // The player walks up without using search and starts to enter. A
+  // second destination can be selected before its first terrain arrives.
+  {
+    const { st } = K.g, d = venue.doors[0], ready = Promise.withResolvers();
+    st.activityTrip = null;
+    p.set(x + d.x + d.nx, d.y, z + d.z + d.nz);
+    const waiting = arrivals(K, venue, () => ready.promise), out = [];
+    let touched = 0;
+    K.g.hands = { react() { touched++; } };
+    K.toast = () => {};
+    waiting.near(p.x, p.z, out);
+    const entering = out[0].run();
+    requestActivity(K.g);
+    ready.resolve({ build });
+    await entering;
+    assert.equal(touched, 0, 'a pending hall must not take over the next trip');
+    assert.ok(out[0].ok(), 'the doorway remains usable after cancellation');
+    delete K.g.hands;
+    delete K.toast;
+    waiting.dispose();
+  }
   let landing = false;
   for (const d of venue.doors) {
     p.set(x + d.x + d.nx, d.y, z + d.z + d.nz);
@@ -114,9 +235,21 @@ export async function inspect(id, create, venue, build, counts, seats, dimension
           const c = rows[0],
             near = [];
           plan.near({ x: c.x, z: c.z + 0.75, y: c.y }, near);
-          near.find((a) => a.label === '자리에 앉기').run();
+          const st = h.K.g.st;
+          Object.assign(st, { mode: 'walk', pos: c, home: h, seat: null, camDist: 4.15, camPitch: .16, camYaw: Math.PI });
+          const sit = near.find((a) => a.label === '자리에 앉기');
+          sit.run();
           assert.equal(pose.o.seat, 0.46);
           assert.equal(pose.c, c);
+          pose.o.onEnd();
+          assert.deepEqual([st.camDist, st.camPitch, st.camYaw], [4.15, .16, Math.PI]);
+          assert.deepEqual(moved, [c.x, c.z + .75, c.y]);
+          moved = null;
+          sit.run();
+          Object.assign(st, { seat: () => true, camDist: 8.45, camPitch: .48, camYaw: .75 });
+          pose.o.onEnd();
+          assert.equal(moved, null, 'an old seat cannot move a new controller');
+          assert.deepEqual([st.camDist, st.camPitch, st.camYaw], [8.45, .48, .75]);
         }
       }
     }

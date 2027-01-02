@@ -72,6 +72,90 @@ try {
   assert.deepEqual(company.counts,[1,1,2,2],'two worlds with resident 41, one regular neighbour');
   assert.deepEqual(company.wishes,[[0,false],[0,false],[1,true],[1,true]],'only a conversation with somebody else fulfils either wish');
   await page.goto(base);
+  const dinner = await page.evaluate(async () => {
+    const W = await import('./god/wish.js');
+    const n = { uuid:'', displayName:'하윤', age:35, family_type:'3인 가구', anchors:{home:{lat:0,lon:0}} };
+    const npc = { life:{ n } }, s = {}, pos = {x:0,z:0};
+    const G = window.__game = { npc, clockH:()=>14, st:{pos, mode:'walk', onGround:true},
+      manifest:{origin:{lat:0,lon:0,kx:1,kz:1}} };
+    window.__god = {s, sv(){}};
+    const phone = 'seoulworld-rpg.phone.v1';
+    const move = (x, fam = ['sp']) => localStorage.setItem(phone, JSON.stringify({home:{x,z:0},fam}));
+    move(0);
+    const life = await (await import('./life/life.js')).createLife({G});
+    Object.assign(life.state.n, {hun:10, soc:90, hyg:90, fun:90});
+    const args = { n, npc, hr:14, sit:'st_family', v:{}, fill:x=>x };
+    // Choose the same wish on every calendar date without a test override in the picker.
+    for (const key of ['a','b']) {
+      n.uuid = 'hm' + key;
+      if ((await W.preview(args))?.includes('가족이랑')) break;
+    }
+    const real = window.setInterval, realSet = Storage.prototype.setItem;
+    let tick;
+    try {
+      window.setInterval = (fn,ms) => ms === 1000 ? (tick = fn, 0) : real(fn,ms);
+      const title = await W.start(args);
+      if (!title?.includes('가족이랑')) throw Error('missing family meal');
+      const wantsFood = () => [...document.querySelectorAll('#god-wish .sw')].find(x => x.textContent.includes('뭐라도'))?.classList.contains('ok');
+      const states = [], record = () => states.push([s.wn || 0, wantsFood()]);
+      for (let i=0; i<30; i++) tick();
+      record();
+      const use = k => life.apply([k, {}, null, null, 0], k, k);
+      const room = {visit:true};
+      G.home = {active:true,room,fam:()=>[{}]};
+      use('family'); record();
+      room.visit = false;
+      const guide = [];
+      document.querySelector('#god-wish.min .chip')?.click();
+      G.home.approach = async (k, valid, together) => { guide.push([k,valid(),together]); return false; };
+      const ask = async () => { tick(); document.querySelector('#god-wish .au').click(); await Promise.resolve(); };
+      await ask();
+      room.meal = true;
+      await ask();
+      Storage.prototype.setItem = () => { throw Error('storage full'); };
+      use('family'); record();
+      Storage.prototype.setItem = realSet;
+      use('cook'); record();
+      use('eat'); record();
+      const owner = npc.life;
+      npc.life = {n};
+      use('family'); record();
+      npc.life = owner;
+      use('family'); use('family'); record();
+      W.stop();
+      G.clockH = () => 23;
+      pos.x = 90;
+      await W.start(args); // the big wish is done, the small ones remain
+      const rest = () => [...document.querySelectorAll('#god-wish .sw')].find(x => x.textContent.includes('눕고'))?.classList.contains('ok');
+      pos.x = 0;
+      for (let i=0; i<25; i++) tick();
+      const sleep = [rest()];
+      use('nap'); sleep.push(rest());
+      W.stop();
+      move(88, []);
+      delete s.w[n.uuid];
+      const alone = await W.preview(args);
+      move(88);
+      await W.start(args);
+      const door = G.wishAt?.x;
+      move(99);
+      dispatchEvent(new CustomEvent('koop:own-home',{detail:life.home()}));
+      return {states, alone, door, moved:G.wishAt?.x, guide, sleep};
+    } finally {
+      W.stop();
+      window.setInterval = real;
+      Storage.prototype.setItem = realSet;
+      localStorage.removeItem(phone);
+    }
+  });
+  assert.deepEqual(dinner.states,[[0,false],[0,false],[0,false],[0,false],[0,true],[0,true],[1,true]],
+    'standing outside, visiting, failed save, cooking, eating alone, another life, then one shared table');
+  assert.ok(!dinner.alone?.includes('가족이랑'));
+  assert.deepEqual(dinner.sleep,[false,true],'a nap, even when only small wishes remain');
+  assert.deepEqual(dinner.guide,[['cook',true,true],['eatHome',true,true]],'offer the stove or the set table');
+  assert.equal(dinner.moved,99,'the active wish follows a move');
+  assert.equal(dinner.door,88,'guide to the current home after moving');
+  await page.goto(base);
   for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css', 'src/ui/panels.css']) await page.addStyleTag({ path: file });
   await page.evaluate(()=>localStorage.removeItem('seoulworld-rpg.life.v1'));
   const setupDrawer = async ({id,at,bonds,conversation,wishes,regional,neighbours,reunions} = {}) => {
@@ -802,7 +886,7 @@ try {
   // The outdoor cast remains active while the interior is on screen.
   // A cafe table spans 1.70 m. Only its actual occupant can hear us.
   await page.addStyleTag({path:'public/interact/city-interact.css'});
-  await page.evaluate(() => {
+  const joinTable = () => {
     const {actor,S,pos} = window.bonds;
     const bar = document.createElement('div');
     bar.id='ci-ui'; document.body.appendChild(bar); document.body.classList.add('ci-inside');
@@ -810,7 +894,8 @@ try {
     S.room=[{npc:actor.npc,guestScene:{},target:{label:'카페돌담콩'},activity:'cafe_break',
       x:pos.x+1.7,y:pos.y,z:pos.z,table:{again:true,last:'카페라테'}}];
     window.meet(0);
-  });
+  };
+  await page.evaluate(joinTable);
   assert.match(await replies.last().innerText(),/지난번에도 우리 이 자리/);
   assert.match(await page.locator('#ni-act').innerText(),/카페/);
   assert.ok(!(await page.locator('#ni-ride').isVisible()));
@@ -1102,6 +1187,37 @@ try {
   assert.equal(await page.evaluate(() => window.bonds.trust()),0);
   assert.deepEqual(errors,[]);
   console.log('[PASS] Social drawer: four sizes, ordinary chat, reconciliation, map, notes, body switch and distance');
+
+  // The phone shell moves the play-as button into its footer on the
+  // street and puts it back at the table. Its CSS caption must still
+  // identify the tone picker, never the adjacent citizen action.
+  await page.goto(base);
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css',
+    'public/interact/city-interact.css','public/ui/controls.css','public/ui/screens.css']) await page.addStyleTag({path:file});
+  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(setupDrawer,{bonds:true});
+  await page.evaluate(async () => {
+    const {screens} = await import('./ui/screens.js');
+    const game = window.__game ||= {};
+    game.place = () => [];
+    game.screens = screens(game, () => '');
+    window.meet(0);
+  });
+  await page.waitForSelector('.world-foot #ni-live',{state:'attached'});
+  await page.evaluate(joinTable);
+  await page.waitForSelector('.npc-bar #ni-live',{state:'visible'});
+  for (const [w,h] of [[390,844],[320,568],[568,320]]) {
+    await mobileSize(w,h);
+    await touchRow('#ni-live,#ni-rel');
+    assert.ok(await page.evaluate(() => {
+      const rect = id => document.getElementById('ni-'+id).getBoundingClientRect();
+      const caption = rect('reg'), picker = rect('rel'), play = rect('live');
+      return caption.width > 0 && caption.left >= picker.left-1 && caption.right <= picker.right+1 &&
+        caption.top >= picker.top && caption.bottom <= picker.bottom-12 && play.right <= picker.left;
+    }), 'speech style over its own control at '+w);
+  }
+  await mobileSize(initialSize.width,initialSize.height);
+  assert.deepEqual(errors,[]);
 
   // An explicit introduction belongs only to this pair's short local chat.
   // Reload with exactly the eight saved messages, never a separate name field.
@@ -1892,7 +2008,7 @@ try {
       await page.addStyleTag({ path });
     }
     await page.addStyleTag({ content: fallback ? routeCSS.replaceAll('anchor(', 'unsupported-anchor(') : routeCSS });
-    for (const [width, height, inset = 0] of [[873, 393, 46], [568, 320], [402, 874], [390, 844], [320, 568]]) {
+    for (const [width, height, inset = 0] of [[873, 393, 46], [844, 390], [667, 375], [667, 375, 22], [568, 320], [402, 874], [390, 844], [320, 568]]) {
       await page.setViewportSize({ width, height });
       const metrics = await page.evaluate(inset => {
         const $ = s => document.querySelector(s), box = s => $(s).getBoundingClientRect();
@@ -1926,14 +2042,17 @@ try {
           // Older Chromium returns unscaled coordinates inside a zoomed element.
           const scale = box('#explore-plan').height / box('#hud').height;
           trips.push([hit('#npc-life-btn'), btn.left - km.right * scale, innerWidth - inset - btn.right,
-            Math.min(btn.bottom, km.bottom * scale) - Math.max(btn.top, km.top * scale), btn.height]);
+            Math.min(btn.bottom, km.bottom * scale) - Math.max(btn.top, km.top * scale), btn.height,
+            btn.right - box('#explore-plan').right]);
         }
         $('.time')?.remove();
         return { actions, trips };
       }, inset);
       const detail = JSON.stringify({ width, fallback, metrics });
       assert.ok(metrics.actions.every(Boolean), detail);
-      for (const [tap, distance, right, row, height] of metrics.trips) {
+      for (const [tap, distance, right, row, height, overflow] of metrics.trips) {
+        // Keep the full button inside the card bounds used to place the bus line after rotation.
+        assert.ok(overflow <= 1, detail);
         assert.ok(tap && distance >= 4 && right >= 0 && row > 4 && height < 55, detail);
       }
     }
