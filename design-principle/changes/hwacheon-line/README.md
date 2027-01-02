@@ -1,10 +1,12 @@
 # 화천에서 줄이 풀릴 때 / When the trout takes line
 
-[이전 / Before](before.png) · [변경 / After](after.png) · [차이 / Diff](diff.png)
+[이전 / Before](before.png) | [변경 / After](after.png) | [차이 / Diff](diff.png)
 
-Before `e1367e9a7e257fcd23af06cd8563b0584174472a`
+Before `88e7cec980191a166219037aa79e052f62bc0404`
 
-After `08edece4618f066e67bf5e7627c4afd53944d032`
+After `96468d397fd870cbd4b82446c2699b22068ccff5`
+
+`npm run ui:visual` (Chromium, PC 1280 × 720, touch 390 × 844)
 
 첫 두 줄은 PC(1280 × 720)로 한국어와 영어 순서입니다. 왼쪽은 줄이 풀린 순간, 오른쪽은 다시 당긴 순간입니다. 마지막 줄에는 같은 순서로 터치 화면(390 × 844) 네 장을 놓았습니다.
 

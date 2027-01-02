@@ -47,7 +47,9 @@
 
 그 사람이 직접 행동을 마치면 같은 저장의 `afterWish` 한 칸에 그 기적의 네 값과 행동한 날짜, 시각, 강수(비, 눈 또는 빈 값), 실천한 날 수(최대 3)를 남깁니다. 새 기적을 골라도 그 행동을 해 보기 전까지 지난 기억은 남습니다. 같은 날짜에 다시 하거나 온라인 시계가 뒤로 가도 횟수는 늘지 않습니다. 행동과 이야기의 짝이 맞을 때만 일기에서 보여 줍니다. 개인적인 감상은 표시할 때 언어에 맞춰 읽어 옵니다.
 
-죽도나 화천의 이용권이 있는 저장에서는 보상을 먼저 화면에 보여 준다. Web Locks를 지원하는 브라우저에서는 탭들이 이용권 결제와 보상 저장을 한 번에 하나씩 처리한다. 뒤에 저장하는 탭은 자신이 얻은 경험치와 사진만 최신 기록에 반영한다. 몸을 바꾸거나 페이지를 떠날 때는 대기 중인 보상을 즉시 저장한다. Web Locks가 없으면 즉시 저장하며, 여러 탭에서 동시에 쓰는 경우의 순서는 보장하지 않는다.
+죽도나 화천의 이용권이 있는 저장에서는 보상을 먼저 화면에 보여 준다. Web Locks를 지원하는 브라우저에서는 탭들이 이용권 결제와 보상 저장을 한 번에 하나씩 처리한다. 뒤에 저장하는 탭은 자신이 얻은 경험치와 사진만 최신 기록에 반영한다. 몸을 바꾸거나 페이지를 떠날 때는 대기 중인 보상을 즉시 저장한다. Web Locks가 없으면 즉시 저장한다. 다른 여행을 먼저 선택하면 검색 중에도 앞서 매표소에서 시작한 미결제 요청을 취소한다. 이미 결제한 표는 유지한다.
+
+모든 잔액 변경에 탭 간 잠금이 걸리지는 않는다. 첫 표를 인식하기 전의 보상 저장, 일반 수입과 지출, 종료 시 즉시 저장은 잠금 밖에서 실행될 수 있다. 다른 탭에서 그 짧은 읽기와 쓰기 사이에 결제를 끝내면 저장 순서를 보장하지 않는다.
 
 ## 몸을 바꾸는 순서
 
@@ -167,7 +169,9 @@ Older web saves can have a combined monthly total with no reliable attribution. 
 - Rivals follow the lines in `racing-lines.json` with the same power and grip as the player's car and never speed up or slow down for the player. Skills and amounts are estimates. When you race alone, the rivals and the closed road exist only on your screen and others in the room see only your car.
 - Racing together (`public/racing/meet.js`, rules in `meet-rules.js`): anyone on the same server can pick a course and class and gather players for 45 seconds. Everybody starts at the same moment once all stand on the grid. Up to eight can race, and rivals fill the field up to six. Without a car of that class you get a loan car. If today's prize is taken or money is short you race without fee and prize. The server is unchanged: one look token (`q...`) carries the state, the start time and the finish time. Rivals are seeded by the race number and follow the same plan on every screen, so the places agree. Each device times its own run, so cheating is not prevented, and players' cars do not collide with each other (simplifications).
 
-For saves with a Jukdo or Hwacheon pass, rewards appear on screen immediately. Browsers with Web Locks serialize pass purchases and reward writes across tabs. Each tab adds its own progress to the latest quest record. A body switch or page exit flushes queued rewards immediately. Without Web Locks, writes are immediate and concurrent tabs have no ordering guarantee.
+For saves with a Jukdo or Hwacheon pass, rewards appear on screen immediately. Browsers with Web Locks serialize pass purchases and reward writes across tabs. Each tab adds its own progress to the latest quest record. A body switch or page exit flushes queued rewards immediately. Without Web Locks, writes are immediate. Selecting another trip cancels a pending counter charge as soon as search starts. A completed sale keeps its receipt.
+
+The lock does not order all balance changes. Rewards before a tab sees its first pass, ordinary deposits and withdrawals, and shutdown writes can bypass it. If a sale in another tab commits between that read and write, the wallet and receipt can still be overwritten.
 
 ### Switching and recovery
 
