@@ -35,7 +35,15 @@ function sheet(cv) {
   for (const [k, a, b] of [['tuho', '투호', '선 뒤에서 던져 항아리에 넣기'], ['jegi', '제기차기', '떨어지는 제기를 발로 차기'], ['neol', '널뛰기', '']]) { const [x, y, w, h] = CELL[k]; g.fillStyle = '#efe3c4'; g.fillRect(x, y, w, h); g.strokeStyle = '#6b3b20'; g.lineWidth = 5; g.strokeRect(x + 4, y + 4, w - 8, h - 8); ink(a, x + w / 2, y + (b ? 48 : 34), b ? 44 : 38); if (b) ink(b, x + w / 2, y + 96, 17, '#4a3524', 600, 230); }
   g.fillStyle = '#ffe2ae'; g.fillRect(...CELL.lamp); return true;
 }
-const CSS = '.ng-m{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));z-index:4;width:220px;margin-left:-110px;pointer-events:none;font:600 13px/1.3 system-ui,sans-serif;color:#fff;text-align:center;text-shadow:0 1px 3px #000}.ng-m i{position:relative;display:block;height:12px;margin-top:5px;border-radius:6px;background:rgba(20,16,12,.62);overflow:hidden}.ng-m u{position:absolute;top:0;bottom:0;left:51%;width:22%;background:#6fbf73}.ng-m.ear u{left:56.5%;width:11%;background:#e2b34a}.ng-m.off u{opacity:.25}.ng-m b{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff}@media(max-width:700px) and (orientation:portrait){.ng-m{left:12px;margin:0;width:164px;bottom:calc(168px + env(safe-area-inset-bottom))}}';
+const CSS = `.ng-m{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;width:min(224px,88vw);pointer-events:none;font:600 13px/1.3 system-ui,sans-serif;color:#fff;text-align:center;text-shadow:0 1px 3px #000;background:#0c1829bf;border-radius:6px;box-shadow:0 0 0 6px #0c1829bf}
+.ng-m i{position:relative;display:block;height:12px;margin-top:5px;border-radius:6px;background:rgba(20,16,12,.62);overflow:hidden}
+.ng-m u{position:absolute;top:0;bottom:0;left:51%;width:22%;background:#6fbf73}
+.ng-m.ear u{left:56.5%;width:11%;background:#e2b34a}
+.ng-m.off u{opacity:.25}
+.ng-m b{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff}
+/* The hand action and a folded wish occupy the two rows below. */
+.mb-port .ng-m{bottom:calc(296px + var(--mb-b,0px))}
+.mb-land .ng-m{bottom:calc(146px + var(--mb-b,0px))}`;
 
 export function create(K) {
   const { THREE } = K, D = document, P = () => K.G().st.pos, uGlow = { value: 0 }, V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0);
@@ -114,19 +122,43 @@ export function create(K) {
   // ---- opening hours of the yard, and the marks of the day
   const open = () => { const d = K.kst(); return R.isOpen(K.hour(), d.getUTCDay(), d.getUTCMonth() + 1); };
   const shut = () => K.say('놀이 도구를 거둬 두었어요. 화요일부터 일요일, 9시부터 {h}시까지 놀 수 있어요', { h: R.closing(K.kst().getUTCMonth() + 1) });
-  function mark(k) { const s = K.kept; (s.done ||= {}); if (s.done[k]) return false; s.done[k] = 1; K.save(); if (s.done.tuho && s.done.jegi && s.done.neol && !s.all) { s.all = 1; K.save(); K.reward(80); setTimeout(() => !dead && K.say('투호, 제기, 널뛰기를 모두 해냈습니다. 마당이 한결 흥겹네요'), 3200); } return true; }
+  function mark(k) {
+    K.fun(); // Once per successful round, including repeats. The three-game bonus is XP only.
+    const s = K.kept; s.done ||= {};
+    if (s.done[k]) return false;
+    s.done[k] = 1; K.save();
+    if (s.done.tuho && s.done.jegi && s.done.neol && !s.all) {
+      s.all = 1; K.save(); K.reward(80);
+      setTimeout(() => !dead && K.say('투호, 제기, 널뛰기를 모두 해냈습니다. 마당이 한결 흥겹네요'), 3200);
+    }
+    return true;
+  }
   const eye = () => { const c = K.G().st.camYaw; return [-sin(c), -cos(c)]; }, facing = (x, z) => atan2(-(x - P().x), -(z - P().z));
-  const press = {}, tuhoKey = {}, jegiKey = {}, neolKey = {};
+  const tuhoKey = {}, jegiKey = {}, neolKey = {};
   function stop() { const g = game; if (!g) return; game = null; g.end?.(); }
 
   // ---- tuho. The arm swings by itself; E lets go. Looking at the jar means the mouth, looking a little past it means the ear there
   const hold = { do: 'hold_at', side: 'R', over: true, still: false, arg: { how: 'cup' }, at: { p: { x: 0, y: 0, z: 0 } } };
   /** the hand takes the thing first. True when the player is still there and free */
-  async function take(at, stand) { if (busy) return false; busy = true; await K.G().hands?.do?.('use_at', at, { stand, hand: 'cup', palm: [-.3, -.9, 0], reach: .35, hold: .1, touch: () => cue('hit_prop', .1, at.x, at.z, { rate: 2 }) }); busy = false; const p = P(); return !dead && !game && K.onFoot() && hypot(p.x - stand.x, p.z - stand.z) < 1.2; }
+  async function take(at, stand) {
+    if (busy) return false;
+    const current = visitor(K);
+    busy = true;
+    try {
+      const got = await K.G().hands?.do?.('use_at', at, { stand, valid: current, mustFinish: true, hand: 'cup', palm: [-.3, -.9, 0], reach: .35, hold: .1,
+        touch: () => cue('hit_prop', .1, at.x, at.z, { rate: 2 }) });
+      const p = P();
+      return got !== false && current() && !dead && !game && K.onFoot() && hypot(p.x - stand.x, p.z - stand.z) < 1.2;
+    } finally { busy = false; }
+  }
   let busy = false;
+  function playingAt(spot, radius) {
+    const current = visitor(K);
+    return () => current() && K.onFoot() && hypot(P().x - spot.x, P().z - spot.z) <= radius;
+  }
   async function tuho() {
     if (game) return; if (!open()) return shut(); if (!await take({ x: STAND.x, y: G.stand + .6, z: STAND.z }, { x: LINE.x, z: LINE.z + .28 })) return; const g = K.G(), st = g.st;
-    const T = { k: 'tuho', r: R.round(), t0: performance.now(), pot: { x: POT.x, y: G.pot, z: POT.z, ex: 1, ez: 0 }, fly: [], wait: 0, i: 0, lean: [] }; game = T;
+    const T = { k: 'tuho', current: playingAt(LINE, 2.2), r: R.round(), t0: performance.now(), pot: { x: POT.x, y: G.pot, z: POT.z, ex: 1, ez: 0 }, fly: [], wait: 0, i: 0, lean: [] }; game = T;
     P().x = LINE.x; P().z = LINE.z + .28; st.yaw = atan2(POT.x - P().x, POT.z - P().z); st.camYaw = facing(POT.x, POT.z); st.camPitch = .22; for (let i = 0; i < R.ARROWS; i++) quiver(i);
     if (!D.getElementById('ng-css')) { const c = D.createElement('style'); c.id = 'ng-css'; c.textContent = CSS; D.head.append(c); }
     const el = T.el = D.createElement('div'); el.className = 'ng-m'; el.translate = false; el.innerHTML = '<span></span><i><u></u><b></b></i>'; D.body.append(el); T.txt = el.firstChild; T.bar = el.querySelector('b');
@@ -147,7 +179,7 @@ export function create(K) {
   }
   const react = () => K.G().hands?.react?.('cheer', { seconds: 1.8 });
   function tuhoStep(T, dt) {
-    const p = P(), st = K.G().st; if (hypot(p.x - LINE.x, p.z - LINE.z) > 2.2 || !K.onFoot()) { stop(); return; }
+    const st = K.G().st;
     const now = performance.now(), m = R.meterAt(now, T.t0), h = handAt(T, m), look = eye(), e = R.aimOf([h.x, 0, h.z], look, T.pot); T.wait -= dt;
     if (T.wait <= 0 && T.i < R.ARROWS) { if (!st.doing) st.doing = hold; put('arrow' + T.i, h.x, h.y, h.z, along(look[0], .35 + .35 * m, look[1])); }
     T.bar.style.left = m * 100 + '%'; if (e !== T.e) { T.e = e; T.el.className = 'ng-m' + (e == null ? ' off' : e ? ' ear' : ''); T.txt.textContent = K.L(e == null ? '항아리를 보세요' : e ? '귀를 겨눔, 두 점' : '항아리를 겨눔, 한 점'); }
@@ -157,7 +189,7 @@ export function create(K) {
   // ---- jegi: rules of jegi-core.js. The jegi really goes up and comes down on the right foot
   const rules = createJegi({});
   async function jegi() {
-    if (game) return; if (!open()) return shut(); if (!await take({ x: BENCH.x + .06, y: G.jegi + .5, z: BENCH.z + .45 }, JEGI)) return; rules.saved.best.namsangol = K.kept.jegi || 0; const J = game = { k: 'jegi', from: 1.15, spin: 0, wait: .5, end: () => { rules.cancel(); restJegi(); } };
+    if (game) return; if (!open()) return shut(); if (!await take({ x: BENCH.x + .06, y: G.jegi + .5, z: BENCH.z + .45 }, JEGI)) return; rules.saved.best.namsangol = K.kept.jegi || 0; const J = game = { k: 'jegi', current: playingAt(JEGI, 1.6), from: 1.15, spin: 0, wait: .5, end: () => { rules.cancel(); restJegi(); } };
     P().x = JEGI.x; P().z = JEGI.z; K.G().st.yaw = PI; K.say('제기가 발등까지 내려왔을 때 차세요'); cue('switch', .2);
   }
   function kick() {
@@ -169,7 +201,7 @@ export function create(K) {
     if (r.rec) { s.jegi = r.n; K.save(); } if (r.n >= 10) { K.reward(mark('jegi') ? 40 : 10); react(); } else if (r.rec && r.n > 2) K.reward(5);
   }
   function jegiStep(J, dt) {
-    const p = P(), st = K.G().st, now = performance.now(); if (hypot(p.x - JEGI.x, p.z - JEGI.z) > 1.6 || !K.onFoot()) { stop(); return; }
+    const p = P(), st = K.G().st, now = performance.now();
     const [fx, fz] = [sin(st.yaw), cos(st.yaw)], ox = p.x + fx * .34 - fz * .12, oz = p.z + fz * .34 + fx * .12; J.spin += dt * 5;
     if (J.drop) { const d = J.drop; d.t += dt; d.v += 9.81 * dt; d.y = max(.02, d.y - d.v * dt); put('jegi', ox, p.y + d.y, oz, Q.setFromAxisAngle(Y, J.spin)); if (d.t > 1.3) stop(); return; }
     if (!rules.round) { J.y = 1.15; put('jegi', ox, p.y + J.y, oz, Q.setFromAxisAngle(Y, J.spin)); if ((J.wait -= dt) <= 0) rules.start('namsangol', now); return; }
@@ -180,6 +212,7 @@ export function create(K) {
   async function neol() {
     if (game) return; if (!open()) return shut(); K.G().hands?.stop?.(); const N = game = { k: 'neol', s: null, t: 0, wait: 1 }, st = K.G().st, own = { do: 'jump', still: true, off: true, arg: { v: 0 } }, land = { do: 'land', still: true, off: true, arg: { force: 1 } }; N.own = own; N.land = land;
     const valid = visitor(K), current = () => valid() && hypot(P().x - NEOL.x, P().z - NEOL.z - R.NEOL.arm) <= 1.6;
+    N.current = current;
     const seat = dt => {
       if (st.seat !== seat || game !== N) return false;
       if (!current()) { stop(); return false; }
@@ -225,14 +258,27 @@ export function create(K) {
       }
       const done = K.kept.done || {};
       if (!open()) return { ...LINE, r: 1.7, label: K.L('놀이 도구를 거둬 두었어요. 화요일부터 일요일, 9시부터 {h}시까지 놀 수 있어요', { h: R.closing(K.kst().getUTCMonth() + 1) }) };
-      if (done.tuho && !done.jegi) return { ...JEGI, r: 1.7, label: K.L('제기차기') };
-      if (done.tuho && !done.neol) return { x: NEOL.x, z: NEOL.z + 1.1, r: 1.6, label: K.L('널뛰기') };
-      return { ...LINE, r: 1.7, label: K.L('투호 던지기') };
+      if (done.tuho && !done.jegi) return { ...JEGI, r: 1.7, suggestion: true, label: K.L('제기차기') };
+      if (done.tuho && !done.neol) return { x: NEOL.x, z: NEOL.z + 1.1, r: 1.6, suggestion: true, label: K.L('널뛰기') };
+      return { ...LINE, r: 1.7, suggestion: true, label: K.L('투호 던지기') };
     },
     get state() { return { game, kept: K.kept, tri, G, part, listed }; }, get mesh() { return mesh; }, tuho, throwIt, jegi, kick, neol, push, stop, rules,
     near(x, z, out) {
       if (!mesh || busy) return; const g = game, offer = (s, q, r, icon, label, run) => { const d = hypot(q.x - x, q.z - z); if (d < r) out.push({ kind: 'visit', s, x: q.x, z: q.z, d, r, low: -1, icon, label: K.L(label), run }); };
-      if (g) { const now = { x, z }; if (g.k === 'tuho') offer(press, now, 1, '🏹', '화살 놓기', throwIt); else if (g.k === 'jegi') { if (!g.drop) offer(press, now, 1, '🦶', '제기 차기', kick); } else offer(press, now, 1, '🦘', '널 구르기', push); return; }
+      if (g) {
+        const repeatWhile = () => {
+          if (game !== g || !g.current()) return false;
+          if (g.k === 'neol') return !!g.s && K.G().st.seat === g.seat;
+          return g.k === 'tuho' ? g.i < R.ARROWS : !g.drop;
+        };
+        if (!repeatWhile()) return;
+        const action = (icon, label, run) => out.push({ kind: 'visit', s: g, x, z, d: 0, r: 1, low: -1, icon, label: K.L(label),
+          run: () => repeatWhile() ? run() : false, repeatWhile });
+        if (g.k === 'tuho') action('🏹', '화살 놓기', throwIt);
+        else if (g.k === 'jegi') action('🦶', '제기 차기', kick);
+        else action('🦘', '널 구르기', push);
+        return;
+      }
       if (!K.onFoot()) return; offer(tuhoKey, LINE, 1.7, '🏹', '투호 던지기', tuho); offer(jegiKey, JEGI, 1.7, '🪶', '제기차기', jegi); offer(neolKey, { x: NEOL.x, z: NEOL.z + 1.1 }, 1.6, '🎎', '널뛰기', neol);
     },
     step(dt) {
@@ -241,7 +287,9 @@ export function create(K) {
         const d = hypot(P().x - 1430, P().z - 800); mesh.visible = d < SHOW; lamp ||= K.scene.getObjectByName('streetlight-pools') || null; uGlow.value = lamp?.material?.uniforms?.uGlow?.value || 0; pools.visible = mesh.visible && uGlow.value > .05; pools.material.color.setScalar(min(1, uGlow.value));
         if (d > PLAY + 20 && game) stop();
       }
-      if (!mesh) return; const g = game; if (g?.k === 'tuho') tuhoStep(g, dt); else if (g?.k === 'jegi') jegiStep(g, dt); else if (g?.k === 'neol' && g.A) { g.A.step(dt); if (g.A) bubble(g.A, dt); if (K.G().st.seat !== g.seat) stop(); }
+      if (!mesh) return;
+      if (game && !game.current()) stop();
+      const g = game; if (g?.k === 'tuho') tuhoStep(g, dt); else if (g?.k === 'jegi') jegiStep(g, dt); else if (g?.k === 'neol' && g.A) { g.A.step(dt); if (g.A) bubble(g.A, dt); if (K.G().st.seat !== g.seat) stop(); }
       if (leaving) { const l = leaving; l.t -= dt; l.A.step(dt); if (l.t <= 0) { l.A.leave(); leaving = null; } }
     },
     dispose() { stop(); dead = true; leaving?.A.leave(); leaving = null; if (listed.length) K.G()?.streamer?.collider?.removeExtra?.(listed); tex?.dispose(); D.getElementById('ng-css')?.remove(); K.clear(); },

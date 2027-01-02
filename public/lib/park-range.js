@@ -34,6 +34,23 @@ export const scenery = {
   forestpath: [840, () => import('../nature/forestpath.js')],
 };
 
+// Ground of new estates: places without an activity of their own, so the anchor stands here instead of in PARKS.
+export const estates = {
+  // 래미안라그란데, 이문아이파크자이, 휘경자이디센시아
+  'imun-estates': [1700, () => import('../nature/imun-estates.js'), [37.59742, 127.06186]],
+  // 힐스테이트 메디알레 (대조1구역)
+  'daejo-estate': [1700, () => import('../nature/daejo-estate.js'), [37.6112, 126.9242]],
+  // 힐스테이트 등촌역 (등촌1구역): the ground, and the outer walls of its blocks
+  'deungchon-estate': [1700, () => import('../nature/deungchon-estate.js'), [37.5489, 126.8598]],
+  'deungchon-walls': [1000, () => import('../nature/deungchon-walls.js'), [37.5489, 126.8598]],
+  // 성동자이 리버뷰 (용답동 재개발)
+  'yongdap-estate': [1700, () => import('../nature/yongdap-estate.js'), [37.5669, 127.04999]],
+  // 라체르보 푸르지오 써밋 (행당7구역)
+  'haengdang-estate': [1700, () => import('../nature/haengdang-estate.js'), [37.55708, 127.03706]],
+  // 래미안 트리니원 (반포주공1단지 3주구)
+  'trinione-estate': [1700, () => import('../nature/trinione-estate.js'), [37.50045, 126.98852]],
+};
+
 // One shared file for the courts, plazas, parking and riverside furniture.
 // Follow the bends of the river one 500 m tile column at a time.
 // Starting at x = -15500, pairs give southward z limits in hundreds of
@@ -57,8 +74,9 @@ export function nearBank({ x, z }, margin = 0) {
   return false;
 }
 
+// catalog: id -> [R, load, anchor], where the anchor is a key of PARKS or [x, z] in metres of the world
 export function followParks(scene, env, attach, failed, refresh, catalog = scenery) {
-  const parks = Object.entries(catalog).map(([id, [R, load, anchor = id]]) => ({ id, anchor, R, load, visit: null, retry: 0 }));
+  const parks = Object.entries(catalog === scenery ? { ...scenery, ...estates } : catalog).map(([id, [R, load, anchor = id]]) => ({ id, anchor, R, load, visit: null, retry: 0 }));
   if (catalog === scenery) parks.push({ id: 'han-park', load: () => import('../nature/han-park.js'), retry: 0, bank: true });
   const inside = (p, pos, margin) => p.bank ? nearBank(pos, margin) : (pos.x - p.x) ** 2 + (pos.z - p.z) ** 2 <= (p.R + margin) ** 2;
   function leave(p) {
@@ -91,7 +109,10 @@ export function followParks(scene, env, attach, failed, refresh, catalog = scene
     let live = false, changed = false;
     if (!below && !globalThis.__game?.manifest?.origin) return false;
     for (const p of parks) {
-      if (!below && !p.bank && p.x == null) [p.x, p.z] = env.xz(...PARKS[p.anchor]);
+      if (!below && !p.bank && p.x == null) {
+        const a = p.anchor; // the name of a park, [latitude, longitude], or { x, z } in world metres
+        [p.x, p.z] = a.x == null ? env.xz(...(PARKS[a] || a)) : [a.x, a.z];
+      }
       if (below || !inside(p, P, p.visit ? 120 : 0)) {
         if (p.visit && leave(p)) changed = true;
       } else {

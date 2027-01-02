@@ -1,5 +1,5 @@
 // Getting on, the ride itself and getting off. The player holds a seat of the ride (st.seat) and sees through the rider's eyes (st.airView).
-import { atSeat, finishRide, releaseSeat } from '../visit.js';
+import { atSeat, finishRide, releaseSeat, nextSeatView } from '../visit.js';
 import { SIT } from '../passengers.js';
 const { hypot, sin, cos, atan2, PI, min, max, ceil, abs } = Math;
 const EYE = .72; // the rider's eyes above the seat (estimate)
@@ -14,8 +14,8 @@ export function createSeat({ THREE, g, say, park, gateOf, ticket, riders, now, s
     if (note) say(note);
   }
   async function board(kind, allowed = () => true) {
-    const G = g(), st = G.st, from = st.tpFrom;
-    const free = () => !signal?.aborted && !ride && !st.seat && st.mode === 'walk' && st.tpFrom === from && allowed();
+    const G = g(), st = G.st, current = ticket.rider();
+    const free = () => !signal?.aborted && !ride && !st.seat && st.mode === 'walk' && current() && allowed();
     if (!free()) return;
     const busy = state => say('운행 중이에요. {n}초 뒤에 탈 수 있어요.', { n: ceil(state.left) });
     const first = now(kind);
@@ -26,9 +26,9 @@ export function createSeat({ THREE, g, say, park, gateOf, ticket, riders, now, s
     const ends = Date.now() + (s.left + park.LENGTH[kind]) * 1000;
     pose(kind); let i = 0, best = 1e9; // in a train the first free row, for the view; elsewhere the nearest seat
      park.seats[kind].forEach((_, k) => { if (riders.taken(kind, k)) return; const { p } = seat(kind, k), d = park.isWay(kind) ? k : hypot(p.x - st.pos.x, p.z - st.pos.z); if (d < best) { best = d; i = k; } });
-    const at = gateOf[kind], r = ride = { kind, i, ends, inside: true, went: false, tpFrom: from, from: [st.pos.x, st.pos.y, st.pos.z], back: atan2(st.pos.x - at.x, st.pos.z - at.z), yaw: null, dist: st.camDist, q: new THREE.Quaternion(), p: new THREE.Vector3() };
-    r.view = { model: null, inside: true, act: () => true, step() {}, next() { if (ride !== r) return; r.inside = r.view.inside = !r.inside; st.camDist = r.inside ? r.dist : max(r.dist, 9); }, dispose: () => { if (ride === r) leave(); }, apply(cam, tgt) {
-      if (ride !== r || !r.inside) return; const a = st.camYaw - r.yaw, cp = cos(st.camPitch);
+    const at = gateOf[kind], r = ride = { kind, i, ends, inside: true, went: false, current, from: [st.pos.x, st.pos.y, st.pos.z], back: atan2(st.pos.x - at.x, st.pos.z - at.z), yaw: null, dist: st.camDist, q: new THREE.Quaternion(), p: new THREE.Vector3() };
+    r.view = { model: null, inside: true, act: () => true, step() {}, next() { if (ride === r) nextSeatView(g, r, 9); }, dispose: () => { if (ride === r) leave(); }, apply(cam, tgt) {
+      if (ride !== r || !r.inside || !atSeat(st, r)) return; const a = st.camYaw - r.yaw, cp = cos(st.camPitch);
       eye.set(0, EYE, .12).applyQuaternion(r.q).add(r.p); look.set(-sin(a) * cp, -sin(st.camPitch), -cos(a) * cp).applyQuaternion(r.q); cam.position.copy(eye); tgt.copy(eye).addScaledVector(look, 10); cam.up.set(0, 1, 0).applyQuaternion(r.q);
     } };
     st.camPitch = .1;
@@ -38,8 +38,14 @@ export function createSeat({ THREE, g, say, park, gateOf, ticket, riders, now, s
       if (finishRide(r, now(kind), G.keys, leave)) return false;
       step(st); return true;
     };
+    // The phone can return to the player's own body without teleporting.
+    globalThis.addEventListener?.('koop:body', r.view.dispose);
+    r.ctl.reservesKey = true; // Keep F on the ride without allowing a map jump.
     r.ctl.focusY = 1.15; r.ctl.doing = { sit: SIT }; st.seat = r.ctl; st.airView = r.view; step(st); st.camYaw = r.yaw + PI;
-    say(told++ ? '{n}초 뒤에 출발해요.' : '{n}초 뒤에 출발해요. C 키로 밖에서 볼 수 있고, 출발 전에 움직이면 내려요.', { n: max(1, ceil(s.left)) });
+    const touch = globalThis.document?.body?.classList?.contains('mb-touch');
+    const hint = touch ? '{n}초 뒤에 출발해요. 눈 모양 버튼으로 밖에서 볼 수 있고, 출발 전에 움직이면 내려요.'
+      : '{n}초 뒤에 출발해요. C 키로 밖에서 볼 수 있고, 출발 전에 움직이면 내려요.';
+    say(told++ ? '{n}초 뒤에 출발해요.' : hint, { n: max(1, ceil(s.left)) });
   }
   function step(st) {
     const r = ride, G = g(); pose(); const { p, q } = seat(r.kind, r.i); r.q.copy(q); r.p.copy(p);

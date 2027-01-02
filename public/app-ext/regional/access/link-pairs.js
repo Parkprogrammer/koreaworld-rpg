@@ -115,31 +115,58 @@ export function coachOptions(data, graph, origin, destination) {
   const rank = (x, y) => x.total - y.total || x.span - y.span || compare(x, y) || x.via - y.via;
   for (const { from, start, connections } of starts) {
     if (changes.length === LIMIT && start + minEnd > changes[LIMIT - 1].total) break;
+    // The two boards of a shared terminal are distinct for departures,
+    // but returning to either board leaves the rider where they started.
+    const other = twins?.[from];
+    if (other !== undefined) direct[other] = from + 1;
     // Only calls near the destination can rule out a one-change option.
-    for (const to of onward[from]) direct[to] = from + 1;
+    // Keep departures distinct. A call on either arrival board already
+    // serves the destination when that call is inside the access radius.
+    for (const to of onward[from]) {
+      direct[to] = from + 1;
+      const paired = twins?.[to];
+      if (paired !== undefined) direct[paired] = from + 1;
+    }
     for (const via of connections) {
       const targets = nearEnd(via);
-      if (targets.length) consider(from, start, via, via, targets);
-      // Do not duplicate a transfer when both IDs were on the incoming board.
       const twin = twins?.[via];
+      if (targets.length) consider(from, start, via, via, targets, twin);
+      // Do not duplicate a transfer when both IDs were on the incoming board.
       if (twin !== undefined && !connections.includes(twin)) {
-        consider(from, start, via, twin, nearEnd(twin));
+        consider(from, start, via, twin, nearEnd(twin), twin);
       }
     }
   }
   return { results, changes };
 
-  function consider(from, start, via, boardAt, calls) {
+  function sameHub(a, b) {
+    return a === b || twins?.[a] === b;
+  }
+
+  function consider(from, start, via, boardAt, calls, other) {
     let first;
     for (const to of calls) {
-      if (to === from || direct[to] === from + 1) continue;
+      if (to === from || direct[to] === from + 1 || to === other) continue;
       if (via !== boardAt && onward[via].includes(to)) continue;
       const end = ends[to], total = start + end;
       if (changes.length === LIMIT && total > changes[LIMIT - 1].total) continue;
       first ??= chord(places[from], places[via]);
       const span = first + chord(places[via], places[to]);
+      const last = changes[LIMIT - 1];
+      if (last && total === last.total && span > last.span) continue;
       const option = { from, via, to, start, end, total, span };
       if (via !== boardAt) option.boardAt = boardAt;
+      // Keep distinct arrival labels selectable. Only identical labels
+      // at a shared destination can use the same detail lookup.
+      // Deduplicate before truncation so another town can fill the slot.
+      if (other !== undefined || twins?.[to] !== undefined) {
+        const index = changes.findIndex(q => from === q.from &&
+          sameHub(via, q.via) && sameHub(to, q.to) && places[to][0] === places[q.to][0]);
+        if (index >= 0) {
+          if (rank(option, changes[index]) >= 0) continue;
+          changes.splice(index, 1);
+        }
+      }
       retain(changes, option, rank);
     }
   }

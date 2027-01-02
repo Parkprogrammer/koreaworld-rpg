@@ -51,6 +51,28 @@ def listen(page, name):
         else: errors.append(name + ": " + m.text)
     page.on("console", said)
     page.on("response", lambda a: missing.pop(path(a.url), None) if a.status < 400 else None)
+# Trace from the page, not a second Playwright polling loop. A blocked page may
+# never answer an evaluate() after timeout. Keep the last samples on stderr.
+def trace(page, name, start):
+    if not os.environ.get("BOOT_TRACE"): return
+    def log(message):
+        if message.text.startswith(("[boot]", "[load]", "[walk]")):
+            print(name, round(time.time() - start, 2), message.text, file=sys.stderr, flush=True)
+    page.on("console", log)
+    page.add_init_script("""if (window === top) addEventListener('DOMContentLoaded', () => {
+      const byId = id => document.getElementById(id), label = byId('lmsg');
+      if (label) new MutationObserver(() => console.log('[boot]', label.textContent)).observe(label, {childList:true, subtree:true});
+      setInterval(() => {
+        const g = window.__game, q = g?.streamer?.stats?.();
+        console.debug('[load]', JSON.stringify({
+          pct: byId('ld-pct')?.textContent, open: byId('loading')?.style.display === 'none',
+          world: g?.worldFrames, draw: g?.renderer?.info?.render?.frame, w: g?.keys?.has?.('KeyW'),
+          inFlight: q?.inFlight, queued: q?.queued, commit: q?.commitQueueLen, upload: g?.streamer?.pendingUploads,
+          work: window.__koopWork?.pending, shaders: g?.renderer?.unfinished,
+          cars: g?.made?.('traffic'), npc: g?.made?.('npc')
+        }));
+      }, 4000);
+    })""")
 def settle(page):
     end = time.time() + 5
     while missing and time.time() < end: page.wait_for_timeout(250)
@@ -67,12 +89,7 @@ with sync_playwright() as p:
           if req.url.startswith(base) and req.url.endswith(".js") and "/assets/" not in req.url else None)
     listen(pg, "console.error")
     t0 = time.time()
-    if os.environ.get("BOOT_TRACE"):
-        pg.on("console", lambda m: print(round(time.time() - t0, 2), m.text, file=sys.stderr, flush=True) if m.text.startswith("[boot]") else None)
-        pg.add_init_script("""addEventListener('DOMContentLoaded', () => {
-          const label = document.getElementById('lmsg');
-          new MutationObserver(() => console.log('[boot]', label.textContent)).observe(label, {childList:true, subtree:true});
-        })""")
+    trace(pg, "desktop", t0)
     hosted = os.environ.get("GITHUB_ACTIONS") == "true"
     if hosted:
         url += ("&" if "?" in url else "?") + "touch=0&lowspec=1"
@@ -108,16 +125,27 @@ with sync_playwright() as p:
     # after release. A wall-clock sleep cannot guarantee either on SwiftShader.
     pg.wait_for_function("() => window.__game.worldFrames >= 2 && getComputedStyle(document.getElementById('loading')).display === 'none'", timeout=100000) # the city opens when it is complete, after a minute at most: a machine without a graphics card needs about that
     out["samples"].append(pg.evaluate(probe))
+    def expect_step(held):
+        # On software WebGL, polling from the driver can miss a rendered
+        # frame even if the game has already consumed the key. Observe it
+        # in the page. The same 20 s includes arming the observer.
+        tag = "[walk] held" if held else "[walk] released"
+        with pg.expect_console_message(lambda m: m.type == "debug" and m.text == tag, timeout=20000):
+            pg.evaluate("""([held, tag]) => {
+              const first = window.__game.worldFrames;
+              requestAnimationFrame(function check() {
+                const g = window.__game;
+                if (g.worldFrames > first && g.keys.has('KeyW') === held) console.debug(tag);
+                else requestAnimationFrame(check);
+              });
+            }""", [held, tag])
+        out["samples"].append(pg.evaluate(probe))
     pg.keyboard.down("KeyW")
     try:
-        frame = pg.evaluate("window.__game.worldFrames")
-        pg.wait_for_function("f => window.__game.worldFrames > f && window.__game.keys.has('KeyW')", arg=frame, timeout=20000)
-        out["samples"].append(pg.evaluate(probe))
+        expect_step(True)
     finally:
         pg.keyboard.up("KeyW")
-    frame = pg.evaluate("window.__game.worldFrames")
-    pg.wait_for_function("f => window.__game.worldFrames > f && !window.__game.keys.has('KeyW')", arg=frame, timeout=20000)
-    out["samples"].append(pg.evaluate(probe))
+    expect_step(False)
     out["frames"] = pg.evaluate("window.__game.worldFrames")
     assert pg.evaluate("window.__game.renderer.info.render.frame") > before, "3D world failed to start"
     assert pg.evaluate("window.__game.worldFrames > 0"), "no City frame rendered"
@@ -132,6 +160,7 @@ with sync_playwright() as p:
     m.route("https://cdn.jsdelivr.net/**", lambda r: r.fulfill(status=200, body="", content_type="text/css"))
     m.on("pageerror", lambda e: errors.append("Pyongyang on a phone: " + str(e)))
     listen(m, "Pyongyang on a phone")
+    trace(m, "phone", t1)
     # What a page leaves behind when the browser closes it without a word.
     m.add_init_script("""if (!sessionStorage.getItem('koop.run')) { const t = Date.now() - 5000;
       sessionStorage.setItem('koop.run', JSON.stringify({ t0: t - 60000, t, play: true, lat: %s, lon: %s })); }""" % (lat, lon))

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as THREE from 'three';
 import * as P from '../public/online/place.js';
+import { catchLevel } from '../public/visit/east/icefish/tackle.js';
 import { GEAR, gearCode, readGear, ease, hold, held } from '../public/online/gear.js';
 import { createGear } from '../public/online/gear-shapes.js';
 import { boomCode, boomFrom, crewAt } from '../public/visit/east/sail/build.js';
@@ -48,6 +49,54 @@ for (const g of GEAR.slice(1)) {
   const bones = e.gear.R.mesh.skeleton.boneMatrices;
   assert.ok(bones.every(Number.isFinite) && bones.some(Boolean), g.is);
   if (g.is === 'moonboat') assert.ok(Math.abs(Math.hypot(bones[12], bones[14]) - .25) < 1e-5 && Math.abs(bones[13] + .12) < 1e-5, 'the floor is at the feet of the passenger');
+  if (g.is === 'angler') {
+    assert.equal(typeof e.gearArg.poseRide, 'function');
+    for (const lean of [-.21, 0, .17]) {
+      e.gearArg.lean = lean; gear.step(e, .05, false); gear.draw(e);
+      const line = new THREE.Matrix4().fromArray(bones, 32), ring = new THREE.Vector3(0, .34, .5).applyMatrix4(new THREE.Matrix4().fromArray(bones, 16));
+      assert.ok(new THREE.Vector3().applyMatrix4(line).distanceTo(ring) < 1e-5, 'the line starts at the last ring of the rod');
+      const end = new THREE.Vector3(0, -1, 0).applyMatrix4(line);
+      assert.ok(Math.hypot(end.x - .9 * Math.sin(.4), end.y, end.z - .9 * Math.cos(.4)) < 1e-5, 'the line ends in the hole');
+    }
+    // Repeated movement packets mustn't restart the lift. The control
+    // eases over time, but emptying the hook takes effect straight away.
+    const receive = (cm, now) => {
+      e.act = P.unpack(P.packGear({do:'hands_lap',gear:{is:'angler',down:cm ? catchLevel(cm) : 0}}));
+      ease(e.gearArg, e.act.arg, .05);
+      gear.step(e, .05, false, now); gear.draw(e);
+    };
+    const point = (offset,y,z) => new THREE.Vector3(0,y,z).applyMatrix4(new THREE.Matrix4().fromArray(bones,offset));
+    for (let cm = 20; cm <= 35; cm++) {
+      let height = -.01;
+      for (let i = 0; i < 10; i++) {
+        receive(cm);
+        const hook = point(32,-1,0), mouth = point(48,0,.17);
+        assert.ok(mouth.distanceTo(hook) < 1e-5);
+        assert.ok(Math.abs(mouth.distanceTo(point(48,0,-.17))*100 - cm) < .501);
+        assert.ok(hook.y >= height - 1e-5 && hook.y - height < .11);
+        height = hook.y;
+      }
+      assert.ok(Math.abs(height - .54) < 1e-5);
+      receive(0);
+      assert.ok(e.gearArg.down > 0, 'the previous level has not faded yet');
+      assert.ok(Math.abs(point(32,-1,0).y) < 1e-5);
+      assert.equal(bones[63],0,'a recast must remove the fish now');
+    }
+    // Do not replay a catch after the observer has been away. On a
+    // short hiccup continue the last lift, even with no new packets.
+    receive(0, 100);
+    receive(35, 2600);
+    assert.ok(Math.abs(point(32, -1, 0).y - .54) < 1e-5);
+    receive(0, 2700);
+    receive(35, 2750);
+    const first = point(32, -1, 0).y;
+    assert.ok(first > 0 && first < .1);
+    gear.step(e, .05, false, 2850); gear.draw(e);
+    const next = point(32, -1, 0).y;
+    assert.ok(next > first && next < .2);
+    gear.step(e, .05, false, 3950); gear.draw(e);
+    assert.ok(Math.abs(point(32, -1, 0).y - .54) < 1e-5);
+  }
   if (['ski', 'snowboard', 'surfboard', 'fall', 'moonboat'].includes(g.is)) assert.equal(typeof e.gearArg.poseRide, 'function', g.is);
   if (g.is === 'surfboard') for (const [move] of g.poses) {
     e.act.do = move; e.gearArg = { lean: 0 }; gear.step(e, .05, false); gear.draw(e);
@@ -76,4 +125,21 @@ for (let i = 0; i < 4; i++) used.push(SKI.freeSeat(four, used)); assert.deepEqua
 assert.ok(Math.abs(SKI.seatAt(four, 1).side - SKI.seatAt(four, 2).side) > .5); for (let n = 0; n < 8; n++) assert.ok(Math.abs(SKI.seatAt(eight, n).side) < .8);
 
 { const off = hold(o => (o.at.x = 5, o.gear === 'swing')); const o = { gear: 'swing', at: { x: 0 } }; assert.ok(held(o)); assert.equal(o.at.x, 5); off(); assert.ok(!held(o)); }
+// Send the actual angler's seat through the same pose codec used online.
+{
+  const { visit } = await import('./helpers/east-world.mjs');
+  const { EAST } = await import('../public/visit/east/list.js');
+  const [id, lat, lon, , load] = EAST.find(e => e[0] === 'icefish');
+  const w = await visit(id, load, lat, lon);
+  w.G.st.activityTrip = { id, close: () => true };
+  w.set(2027, 7, 3, 15).run(3);
+  await w.offers().find(p => p.quick).run();
+  const act = w.G.st.seat.doing;
+  assert.equal(typeof act.arg.poseRide, 'function');
+  const speed = P.packGear(act);
+  assert.ok(speed < 0);
+  const remote = P.unpack(JSON.parse(JSON.stringify(speed)));
+  assert.deepEqual([remote.gear, remote.do, remote.sit], ['angler', 'hands_lap', .18]);
+  w.P.dispose();
+}
 console.log('ride gear ok, up to', most, 'triangles');

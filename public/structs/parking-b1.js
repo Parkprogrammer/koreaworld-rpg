@@ -200,7 +200,7 @@ function build(T){
   if(typeof document!=='undefined'){
     const c=document.createElement('canvas');c.width=768;c.height=192;
     const ctx=c.getContext('2d');
-    for(const [i,title] of ['P    지하주차장   ↓    B1','B1     주차 구역     01 — 20'].entries()){
+    for(const [i,title] of ['P    지하주차장   ↓    B1','B1     주차 구역     01~20'].entries()){
       ctx.fillStyle=i?'#086b70':'#153a57';ctx.fillRect(0,i*96,768,96);
       ctx.fillStyle='#f3f7f4';ctx.font='bold 56px sans-serif';ctx.textAlign='center';ctx.fillText(title,384,i*96+68);
     }

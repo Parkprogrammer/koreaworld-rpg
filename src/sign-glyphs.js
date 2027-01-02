@@ -8,7 +8,7 @@ import { DataTexture, RedFormat, UnsignedByteType, LinearMipmapLinearFilter } fr
 
 export const GLYPH_CELL = 64;
 const INK = 50;
-const COLS = 64, W = COLS * GLYPH_CELL, MAX_ROWS = 64, SLICE = 8, STRIP = 16;
+const COLS = 64, W = COLS * GLYPH_CELL, MAX_ROWS = 64, SLICE = 8, STRIP = 16, SPARE = 160;
 const FONT_FAM = '"Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 
 // Extra faces of the shop signs, `look.faces.files` in public/data/sign-brands.json. A letter of face n has the key '\x01'..'\x0f' + letter.
@@ -21,12 +21,47 @@ let base = '';
 export const setBaseFace = set => { base = set || ''; };
 
 function makeAtlas() {
-  let rows = 16, data = new Uint8Array(W * rows * GLYPH_CELL);
+  // Keep letter advances, word widths and all UVs on the same 64-unit grid.
+  // Only the backing pixels change on phones. At 4096 cells this saves
+  // 7 MiB in the page and another 9.3 MiB on the GPU including mipmaps.
+  // An active phone controller knows when the player has chosen high quality.
+  // Before it starts, use the touch setting and respect that saved choice too.
+  const q = new URLSearchParams(globalThis.location?.search), mobile = globalThis.__game?.mobile;
+  let small = !!(globalThis.__koopLite || mobile?.lowSpecActive || q.get('lowspec') === '1');
+  if (!small && !mobile?.enabled && (q.get('touch') === '1' || q.get('touch') !== '0' && globalThis.matchMedia?.('(pointer: coarse)').matches)) {
+    small = true;
+    try { small = JSON.parse(localStorage.getItem('seoulworld.ui.v1'))?.q !== 'high'; } catch {}
+  }
+  const px = small ? 48 : GLYPH_CELL, width = COLS * px, stride = width * px;
+  let rows = 16, data = new Uint8Array(rows * stride);
   const map = new Map(), adv = [1];
   let next = 1, dirty = true, cv = null, g = null, sent = 0, queued = 0;
-  const tex = new DataTexture(data, W, rows * GLYPH_CELL, RedFormat, UnsignedByteType);
+  // A tile of shop signs takes its letters by lease() and gives them back when its mesh is gone. Everyone else's stay for good (Infinity).
+  // Only a full sheet hands out cells again, so coming back to a street costs no drawing. Words lie over four cells and are kept apart.
+  const uses = [], keys = [], free = new Set(), free4 = new Set(); // oldest first
+  let redrawn = [], now = false; // used again and painted, not yet on the graphics card. now: a mesh shows them next
+  const shelf = s => keys[s]?.[0].startsWith('w:') ? free4 : free;
+  const want = (s, n) => { if (!uses[s]) shelf(s).delete(s); uses[s] += n; return s; };
+  const giveBack = s => { if (!--uses[s]) shelf(s).add(s); };
+  const take = list => {
+    const [s] = list;
+    if (!s) return 0;
+    list.delete(s);
+    for (const k of keys[s] || []) map.delete(k);
+    keys[s] = null;
+    if (pend.length) pend = pend.filter(p => p[1] !== s && !(list === free4 && p[1] > s && p[1] < s + 4));
+    return s;
+  };
+  const again = () => {
+    const s = take(free);
+    if (s) return s;
+    const w = take(free4);
+    if (w) for (let k = 1; k < 4; k++) { uses[w + k] = 0; free.add(w + k); }
+    return w;
+  };
+  const tex = new DataTexture(data, width, rows * px, RedFormat, UnsignedByteType);
   // CPU view of the same bytes. Never bind it as a material texture.
-  const source = new DataTexture(data, W, rows * GLYPH_CELL, RedFormat, UnsignedByteType);
+  const source = new DataTexture(data, width, rows * px, RedFormat, UnsignedByteType);
   tex.generateMipmaps = true;
   tex.minFilter = LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
@@ -34,16 +69,18 @@ function makeAtlas() {
   tex.anisotropy = 4;
   // Leave a gutter. The first letter abuts this slot and the white patch
   // otherwise bleeds into it as a vertical line under multisampling.
-  for (let y = 16; y < 48; y++) data.fill(255, y * W + 16, y * W + 48);
+  const pad = px / 4;
+  for (let y = pad; y < px - pad; y++) data.fill(255, y * width + pad, y * width + px - pad);
 
   // One strip holds sixteen letters, so a batch of new letters costs one
   // readback instead of one per letter. Canvas state is set once at creation.
   const ensureCanvas = () => {
     if (g !== null) return g;
     try {
-      cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(STRIP * GLYPH_CELL, GLYPH_CELL) : document.createElement('canvas');
-      cv.width = STRIP * GLYPH_CELL; cv.height = GLYPH_CELL;
+      cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(STRIP * px, px) : document.createElement('canvas');
+      cv.width = STRIP * px; cv.height = px;
       g = cv.getContext('2d', { willReadFrequently: true }) || false;
+      if (g && small) g.scale(px / GLYPH_CELL, px / GLYPH_CELL);
       if (g) { g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; }
     } catch { g = false; }
     return g;
@@ -59,41 +96,47 @@ function makeAtlas() {
 
   const grow = () => {
     paint();
-    const nr = rows + 4, nd = new Uint8Array(W * nr * GLYPH_CELL);
+    // Avoid twelve full copies and texture replacements in a busy district.
+    const nr = rows + (small ? (rows < 32 ? 8 : 16) : 4), nd = new Uint8Array(nr * stride);
     nd.set(data);
     rows = nr; data = nd;
-    tex.image = source.image = { data, width: W, height: rows * GLYPH_CELL };
-    sent = 0; queued = next;
+    tex.image = source.image = { data, width, height: rows * px };
+    sent = 0; queued = next; redrawn = [];
     tex.dispose(); // 크기가 바뀌면 GPU 저장소를 새로 잡아야 합니다
     tex.needsUpdate = true;
     if (sharedMat) sharedMat.userData.uSgVScale.value = MAX_ROWS / rows;
   };
 
   // Letters wait here until flush() or grow(). Each one is clipped to its own
-  // cell, so the pixels equal those of a separate 64 px canvas per letter.
+  // cell, just as when drawing on a separate canvas for each letter.
   let pend = [];
   // Rasterising a full strip takes several ms, so work with a deadline goes SLICE letters at a time.
   const paint = (until = Infinity) => {
     const c = ensureCanvas(), size = until < Infinity ? SLICE : STRIP;
     if (!c || !c.getImageData) pend = [];
     while (pend.length) {
-      const todo = pend.splice(0, size), n = todo.length, sw = n * GLYPH_CELL;
-      c.clearRect(0, 0, sw, GLYPH_CELL);
-      for (let k = 0; k < n; k++) {
+      const todo = pend.splice(0, size), n = todo.length, sw = n * px;
+      c.clearRect(0, 0, n * GLYPH_CELL, GLYPH_CELL);
+      for (let k = 0; k < n;) {
         // 글꼴은 save 밖에서 정해야 restore 뒤에도 남는다
         const part = todo[k][2], ink = part === undefined ? use(todo[k][0]) : todo[k][0]; // part: cell of a line drawn over four of them
         if (part !== undefined) { set = -1; g.font = `700 ${todo[k][3]}px sg9,${FONT_FAM}`; }
-        c.save(); c.beginPath(); c.rect(k * GLYPH_CELL, 0, GLYPH_CELL, GLYPH_CELL); c.clip();
+        // A word occupies four consecutive cells. Draw the part of it
+        // inside this slice once, keeping its origin across slice boundaries.
+        const span = part === undefined ? 1 : Math.min(4 - part, n - k);
+        c.save(); c.beginPath(); c.rect(k * GLYPH_CELL, 0, GLYPH_CELL * span, GLYPH_CELL); c.clip();
         c.fillText(ink, (part === undefined ? k + .5 : k + 2 - part) * GLYPH_CELL, GLYPH_CELL / 2 + 2);
         c.restore();
+        k += span;
       }
-      const img = c.getImageData(0, 0, sw, GLYPH_CELL).data;
+      const img = c.getImageData(0, 0, sw, px).data;
       for (let k = 0; k < n; k++) {
-        const slot = todo[k][1], ox = (slot % COLS) * GLYPH_CELL, oy = ((slot / COLS) | 0) * GLYPH_CELL;
-        for (let y = 0; y < GLYPH_CELL; y++) {
-          const row = (oy + y) * W + ox, src = (y * sw + k * GLYPH_CELL) * 4 + 3;
-          for (let x = 0; x < GLYPH_CELL; x++) data[row + x] = img[src + x * 4];
+        const slot = todo[k][1], ox = (slot % COLS) * px, oy = ((slot / COLS) | 0) * px;
+        for (let y = 0; y < px; y++) {
+          const row = (oy + y) * width + ox, src = (y * sw + k * px) * 4 + 3;
+          for (let x = 0; x < px; x++) data[row + x] = img[src + x * 4];
         }
+        if (slot < queued) redrawn.push(slot);
       }
       if (size < STRIP && performance.now() >= until) break;
     }
@@ -112,38 +155,66 @@ function makeAtlas() {
     return w > 0 ? Math.min(1.28, Math.max(.22, (w+2)/INK)) : (isWide ? .98 : .56);
   }
 
+  const find = ch => {
+    if (typeof ch !== 'string' || !ch || /^[\u0000-\u001f\u007f]$/.test(ch)) return 0;
+    let s = map.get(ch);
+    if (s !== undefined) return s;
+    if (ch.length === 1 && ch !== ' ' && base.includes(ch)) { if (s = find('\t' + ch)) { map.set(ch, s); keys[s].push(ch); } return s; }
+    if (next < rows * COLS || rows < MAX_ROWS) { if (next >= rows * COLS) grow(); s = next++; } else if (!(s = again())) return 0;
+    uses[s] = 0; keys[s] = [ch];
+    adv[s] = ch === ' ' ? .3 : draw(ch, s);
+    if (ch === ' ' && s < queued) pend.push(['', s]);
+    map.set(ch, s);
+    dirty = true;
+    return s;
+  };
+  const findWord = text => {
+    const key = 'w:' + text;
+    let e = map.get(key);
+    if (e) return e;
+    const c = ensureCanvas();
+    let slot = next;
+    while (slot % COLS > COLS - 4) slot++;
+    if (slot + 4 > rows * COLS) {
+      if (rows < MAX_ROWS) { grow(); while (slot % COLS > COLS - 4) slot++; next = slot + 4; } else if (!(slot = take(free4))) return null;
+    } else next = slot + 4;
+    set = -1; if (c) c.font = `700 ${INK - 4}px sg9,${FONT_FAM}`; // sg9: the bold gothic
+    const w = c && c.measureText?.(text)?.width || text.length * 24, size = Math.min(INK - 4, (INK - 4) * 244 / w);
+    for (let k = 0; k < 4; k++) if (c) pend.push([text, slot + k, k, size]);
+    uses[slot] = 0; keys[slot] = [key];
+    map.set(key, e = [slot, w * size / (INK - 4), size]);
+    dirty = true;
+    return e;
+  };
+
   return {
     texture: tex,
     get rows() { return rows; },
     get count() { return next; },
+    get room() { return MAX_ROWS * COLS - SPARE - next + free.size; }, // for recorded signs, with the cells of streets left behind
     // 글자 칸 번호(slot)와 진행폭(글자 크기 단위)을 돌려줍니다
-    glyph(ch) {
-      if (typeof ch !== 'string' || !ch || /^[\u0000-\u001f\u007f]$/.test(ch)) return 0;
-      let s = map.get(ch);
-      if (s !== undefined) return s;
-      if (ch.length === 1 && ch !== ' ' && base.includes(ch)) { map.set(ch, s = this.glyph('\t' + ch)); return s; }
-      if (next >= rows * COLS) { if (rows >= MAX_ROWS) return 0; grow(); }
-      s = next++;
-      adv[s] = ch === ' ' ? .3 : draw(ch, s);
-      map.set(ch, s);
-      dirty = true;
-      return s;
+    glyph(ch) { const s = find(ch); return s && want(s, Infinity); },
+    // The same sheet for one tile: what it asks for stays until release(). lacks: how many letters of recorded signs had no room.
+    lease() {
+      const held = new Set(), lost = new Set(), all = this, hold = s => { if (s && !held.has(s)) { held.add(s); want(s, 1); } return s; };
+      return {
+        __proto__: all,
+        glyph: ch => hold(find(ch)),
+        word: text => { const e = findWord(text); if (e) hold(e[0]); return e; },
+        run(chars) { const out = all.run(chars); if (out !== chars) out.forEach((c, i) => c !== chars[i] && !map.has(chars[i]) && lost.add(chars[i])); return out; },
+        get lacks() { return lost.size; },
+        release() { for (const s of held) giveBack(s); held.clear(); },
+      };
+    },
+    // A line of a recorded sign. When the sheet is nearly full and has not all its letters, the whole line comes in the bold gothic, which most signs
+    // share already: never two faces in one name. Chinese, Japanese and the pictures of trades stay, the gothic has none.
+    run(chars) {
+      let more = 0;
+      for (const c of chars) if (c !== ' ' && !map.has(c)) more++;
+      return !more || more <= this.room ? chars : chars.map(c => c.length === 2 && c[0] !== '\x07' && /[!-~가-힣]/.test(c[1]) ? '\t' + c[1] : c);
     },
     // A short line of plain letters over four cells of one row: one quad instead of one a letter. Returns [slot, width / height] or null.
-    word(text) {
-      const key = 'w:' + text;
-      let e = map.get(key);
-      if (e) return e;
-      const c = ensureCanvas();
-      while (next % COLS > COLS - 4) next++;
-      if (next + 4 > rows * COLS) { if (rows >= MAX_ROWS) return null; grow(); while (next % COLS > COLS - 4) next++; }
-      set = -1; if (c) c.font = `700 ${INK - 4}px sg9,${FONT_FAM}`; // sg9: the bold gothic
-      const w = c && c.measureText?.(text)?.width || text.length * 24, size = Math.min(INK - 4, (INK - 4) * 244 / w), slot = next;
-      for (let k = 0; k < 4; k++, next++) if (c) pend.push([text, next, k, size]);
-      map.set(key, e = [slot, w * size / (INK - 4), size]);
-      dirty = true;
-      return e;
-    },
+    word(text) { const e = findWord(text); if (e) want(e[0], Infinity); return e; },
     wordUv(e, out) {
       this.uv(e[0], out);
       const mid = out[0] + 2 * GLYPH_CELL / W, half = Math.min(127, e[1] / 2 + 3) / W;
@@ -167,7 +238,7 @@ function makeAtlas() {
     // Every call gets at least one letter or slice further.
     ahead(chars, until) {
       for (const c of chars) {
-        if (map.has(c)) continue;
+        if (map.has(c)) { this.glyph(c); continue; }
         if (pend.length >= SLICE) { paint(0); if (performance.now() >= until) return false; }
         if (this.glyph(c) && performance.now() >= until) return false;
       }
@@ -178,12 +249,12 @@ function makeAtlas() {
       if (!dirty) return false;
       paint();
       dirty = false;
-      queued = next;
+      queued = next; now = true;
       if (!sent) tex.needsUpdate = true;
       return true;
     },
     upload(renderer) {
-      if (queued <= sent) return;
+      if (queued <= sent && !(now ? redrawn.length : redrawn.length >= COLS)) return;
       // Three updateRanges assumes RGBA. Copy just the rectangular strip
       // added since the last visible frame, using the R8 row stride.
       if (!sent) tex.source.dataReady = false;
@@ -196,13 +267,21 @@ function makeAtlas() {
         while (start < queued) {
           const col = start % COLS;
           const end = col ? Math.min(queued, start + COLS - col) : queued;
-          const min = new THREE.Vector2(col * GLYPH_CELL, Math.floor(start / COLS) * GLYPH_CELL);
-          const max = new THREE.Vector2(min.x + Math.min(end - start, COLS) * GLYPH_CELL, Math.ceil(end / COLS) * GLYPH_CELL);
+          const min = new THREE.Vector2(col * px, Math.floor(start / COLS) * px);
+          const max = new THREE.Vector2(min.x + Math.min(end - start, COLS) * px, Math.ceil(end / COLS) * px);
           tex.mipmapsAutoUpdate = end === queued;
           renderer.copyTextureToTexture(source, tex, { min, max }, min);
           start = end;
         }
         sent = queued;
+        // Cells used again lie anywhere: neighbours go together
+        const todo = redrawn.sort((a, b) => a - b); redrawn = []; now = false;
+        for (let i = 0, k; i < todo.length; i = k) {
+          for (k = i + 1; k < todo.length && todo[k] <= todo[k - 1] + 1 && todo[k] % COLS; k++);
+          const min = new THREE.Vector2(todo[i] % COLS * px, Math.floor(todo[i] / COLS) * px);
+          tex.mipmapsAutoUpdate = k >= todo.length;
+          renderer.copyTextureToTexture(source, tex, { min, max: new THREE.Vector2(min.x + (todo[k - 1] - todo[i] + 1) * px, min.y + px) }, min);
+        }
       } finally {
         tex.mipmapsAutoUpdate = tex.source.dataReady = true;
       }

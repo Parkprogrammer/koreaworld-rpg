@@ -1,6 +1,6 @@
-import { DECK, level, blocked, lifts } from './gocheok-plan.js';
+import { DECK, level, blocked, lifts, panels, wallTop } from './gocheok-plan.js';
 import { buildField } from './gocheok-field.js';
-import { buildSeats } from './gocheok-seats.js';
+import { buildSeats, seat } from './gocheok-seats.js';
 import { buildRoof } from './gocheok-roof.js';
 import { buildStands } from './gocheok-stands.js';
 
@@ -18,6 +18,19 @@ export function buildDome(T, { low }, getHall, st) {
   return {
     group,
     start,
+    diamond() {
+      const crowd = [], walls = [];
+      for (const p of panels) if (p.out) walls.push([[p.z,-p.x],[p.z+p.dz,-p.x-p.dx],wallTop(p)]);
+      for (let i=2;i<seats.rows.length;i+=5) {
+        const row=seats.rows[i];
+        const a=seat(row,Math.floor(row.count/2));
+        crowd.push([-a.x,a.y+DECK,-a.z,a.yaw-Math.PI,row.pitch,row.count]);
+      }
+      const row=seats.rows.find(r=>r.p.i===0 && !r.k && r.j===10);
+      const a=seat(row,Math.floor(row.count/2));
+      return { id:'gocheok-dome', dome:true, walls, turn:Math.PI, seats:crowd, seat:[a.z,-a.x,a.y+DECK+1.22],
+        x:0,y:-DECK,z:0, signs:bowl.getObjectByName('gocheok-boards')?.material.map };
+    },
     camMax: 4.25,
     back: '#263344',
     sky: ['#f7faff', '#b6ab98', 2.6],
@@ -54,7 +67,7 @@ export function buildDome(T, { low }, getHall, st) {
           icon: '💺',
           label: '관중석에 앉기',
           run() {
-            const { camDist, camPitch, camYaw, tpFrom } = st;
+            const { camDist, camPitch, camYaw, tpFrom, seat: control } = st;
             // Start just behind the seated eye. The hall hides the avatar at
             // this distance. Zoom and orbit still work while watching the field.
             st.camYaw = a.yaw + Math.PI;
@@ -65,6 +78,7 @@ export function buildDome(T, { low }, getHall, st) {
               doing: 'hands_lap',
               stop: '일어나기',
               onEnd() {
+                if (st.seat !== control) return;
                 st.camDist = camDist;
                 st.camPitch = camPitch;
                 // Hall teardown also ends the pose. Never pull a player who

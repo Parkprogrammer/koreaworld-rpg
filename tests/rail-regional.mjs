@@ -170,3 +170,87 @@ for (const n of [255, 256]) {
   assert.equal(network.trip(end,0,20000,0).min,n-2);
   assert.equal(line.position,index);
 }
+
+// Paired services use the shared calls only. Check each corridor in both
+// directions, including one-sided calls and the two different Gyeongju stops.
+for (const [id, from, to, seconds, skipped] of [
+  ['ch', '제천', '정읍', 13665, '극락강'],
+  ['cj', '제천', '여수엑스포', 19200, '주덕'],
+  ['db', '동대구역', '부전', 8940, '센텀'],
+  ['dy', '동대구역', '동해', 17070, '신기'],
+  ['dd', '동대구역', '강릉', 14940, '영해'],
+  ['gm', '부전', '목포', 16890, '벌교'],
+  ['cy', '동대구역', '영주', 18660, '이원'],
+  ['gb', '부전', '목포', 20280, '예당'],
+  ['dj', '동대구역', '진주', 8850, '진례'],
+  ['jb', '청량리', '부전', 20850, '봉양'],
+  ['td', '청량리', '동해', 17070, '신기'],
+]) {
+  const line = core.lines.find(l => l.id === id);
+  assert.equal(line.st[0].name, from);
+  assert.equal(line.st.at(-1).name, to);
+  assert.equal(line.seconds.at(-1), seconds);
+  assert.ok(!line.st.some(s => s.name === skipped));
+  if (id === 'cy') assert.ok(line.st.includes(stations.get('대전역')));
+  if (id === 'gb') assert.ok(line.st.includes(stations.get('벌교')));
+  if (id === 'db') assert.ok(line.st.includes(stations.get('신경주')));
+  if (id === 'dd') assert.ok(line.st.includes(stations.get('서경주')));
+  for (const [a, b] of [[from, to], [to, from]]) {
+    const trip = ride(stations.get(a), stations.get(b));
+    assert.equal(trip.via, undefined, id);
+    assert.ok(trip.min <= Math.round((data.access + seconds) / 60));
+  }
+}
+
+// A line with ordinal 32 shares a bit with line 0. Their disjoint stops
+// must not create a transfer. The real interchange on line 31 must work.
+{
+  const stops = ['A', 'B', 'C', 'D', 'E'].map((n, i) => [n, 20000 * i, 0]);
+  const services = Array.from({ length: 33 }, (_, i) =>
+    [i, String(i), i === 31 ? [1, 2] : i === 32 ? [3, 4] : [0, 1], [0, 600]]);
+  const network = createRailCore({ stations: stops, lines: services, access: 60, transfer: 120 }, (x, z) => [x, z], {});
+  assert.equal(network.trip(0, 0, 80000, 0), null);
+  assert.deepEqual(network.trip(0, 0, 40000, 0),
+    { from: 'A', to: 'C', via: 'B', line: '0', nextLine: '31', min: 23 });
+}
+
+// Independent reference: relax a complete ride on each corridor three
+// times. Do not use the routing masks, position index or junction order.
+function relax(previous) {
+  const next = new Float64Array(core.stations.length).fill(Infinity);
+  for (const { st, seconds } of core.lines) {
+    for (let i = 0; i < st.length; i++) {
+      const start = previous[st[i].i];
+      if (!Number.isFinite(start)) continue;
+      for (let j = 0; j < st.length; j++) {
+        if (i === j) continue;
+        const end = st[j].i;
+        next[end] = Math.min(next[end], start + Math.abs(seconds[j] - seconds[i]));
+      }
+    }
+  }
+  return next;
+}
+
+let extended = 0;
+for (const a of core.stations) {
+  const seed = new Float64Array(core.stations.length).fill(Infinity);
+  seed[a.i] = 0;
+  const best = relax(relax(relax(seed)));
+  for (const b of core.stations) {
+    const trip = core.travel([a.x, a.z, 0, 'travel', b.x, b.z], b.x, b.z);
+    const old = ride(a, b);
+    if (old || !Number.isFinite(best[b.i]) || Math.hypot(a.x - b.x, a.z - b.z) < JUMP_M) {
+      assert.deepEqual(trip, old);
+      continue;
+    }
+    const x = stations.get(trip.via), y = stations.get(trip.onward);
+    assert.equal(new Set([a, x, y, b]).size, 4);
+    const rideSeconds = seconds(trip.line, a, x) + seconds(trip.nextLine, x, y) + seconds(trip.lastLine, y, b);
+    assert.equal(rideSeconds, best[b.i], a.name + ' to ' + b.name);
+    assert.equal(trip.min, Math.round((data.access + 2 * data.transfer + rideSeconds) / 60));
+    extended++;
+  }
+}
+assert.ok(extended > 0);
+console.log('[PASS] two-change rail journeys', extended);

@@ -1,5 +1,5 @@
 import { describe, interest } from './neighbor-voice.js';
-import { bondStatus, seoulDay, sharedOrder, orderStop } from './bond-greeting.js';
+import { bondStatus, needsSpace, conversationMood, seoulDay, sharedOrder, orderStop } from './bond-greeting.js';
 import { greetingWitness, sawGreeting, privateStory, playerMeeting, greetingGain } from './citizen-memory.js';
 import { promiseState } from './citizen-promise.js';
 import { clearForChat, canStop, canPauseForChat, sameLevel, introductionTie, seeGuest } from './citizen-ties.js';
@@ -10,6 +10,7 @@ import { previousCheckIn, checkInLines, homeWords, memoryLine, recallLine, promi
 // src/npc/index.js가 템플릿을 읽은 뒤 불러오며, 필요한 함수와 상태(S, 게터와 세터)를 X로 넘긴다.
 import { sayAt } from './speech-bubble.js';
 import { isMeal } from '../lib/meal-options.js';
+import { cityRules } from '../lib/city-rules.js';
 import { trTpl, commuteAnchor, censusWorkplace } from './life-text.js';
 import { slotReward, workPay, hourly, accrue, noteAdvance, paidIv, newWageDay, dayPaidH, NEAR_WORK } from './life-pay.js';
 import { spotAt, placeAt, nearLeisure, prepareLifeControls } from './life-spawn.js';
@@ -57,11 +58,6 @@ export function rememberGreeting({ pAff, getMem, addMem, saveMem, toLL, st, soci
   rememberTalk(pAff, social?.journal.forCitizen(peer), findAg?.(peer.uuid),
     {id:peer.uuid, at, place:S.curGu, deferCheer:true});
   saveMem(peer);
-}
-
-function needsSpace(bond, at) {
-  const status = bondStatus(bond, at);
-  return status === 'hurt' || status === 'cooling';
 }
 
 // Consider known neighbours even when the population renderer changes.
@@ -620,12 +616,11 @@ export function create(X) {
     const hostId = action === 'pass' ? session.view.link?.from : book[n.uuid]?.bond?.receipt?.from;
     const host = hostId && present(hostId);
     const c = {id:n.uuid, age:n.age, support:session?.support, hostHere:!!host && !host.ab, self:life?.n?.uuid, near:true, place:S.curGu, at:Date.now(),
-      outgoing:actor.b5?.[2] || 0, stressed:actor.sr || actor.mo < 0,
-      busy:actor.activity === 'commute_transit' || actor.activity === 'work_focus', raining:effW() === NK[26]};
+      outgoing:actor.b5?.[2] || 0, ...conversationMood(actor), raining:effW() === NK[26]};
     let response;
     if (action !== 'open') {
-      const {ref,revision,link} = session.view;
-      response = rules.bondTurn(book,c,{id:c.id,action,ref,revision,from:link?.from,planAt:link?.ref});
+      const {ref,revision,link,resume} = session.view;
+      response = rules.bondTurn(book,c,{id:c.id,action,ref,revision,resume,from:link?.from,planAt:link?.ref});
       if (response?.pin && host?.npc.uuid === response.pin) {
         const map = globalThis.__game?.map;
         if (map) {
@@ -693,7 +688,7 @@ export function create(X) {
       el(NK[15]).className = NID[7] + (hvr[1] ? 'warn' : 'ok');
       const visit = atMeeting(n) ? waiting : null;
       const onR = S.ride?.n.uuid === n.uuid && !S.ride.m, onS = S.ride?.n.uuid === n.uuid && S.ride.m === 1;
-      rb.style.display = kd || visit || S.room || !onR && S.canBoard && !S.canBoard(findAg(n.uuid)) ? 'none' : '';
+      rb.style.display = kd || visit || S.room || !onR && (space || S.canBoard && !S.canBoard(findAg(n.uuid))) ? 'none' : '';
       const person = journal.recall(n.uuid), route = destinations(n), stop = selectedStop(route,person?.outing);
       cls(rb, 'on', onR); rb.textContent = fmtTpl(onR ? RD.btnOn : RD.btn, [(onR ? S.ride : findAg(n.uuid)?.rd || destFor(n)).l]);
       sb.hidden = !onS && !stop;
@@ -1166,7 +1161,7 @@ export function create(X) {
   }
   // 13차 비평: 식사, 카페, 장보기 목표는 그 일과 자리 둘레의 연 가게(E로 들어가 사면 끝남), 수다는 가까운 시민이나 카페 (public/npc/life-goal.js)
   let LG = null, lgP = null, pinP = null;
-  const loadLG = () => LG || void (lgP ||= fetch(new URL('data/city-interact.json', D.baseURI)).then(r => r.json()).then(ci => { LG = createLifeGoals(G(), ci); }, () => { lgP = null; }));
+  const loadLG = () => LG || void (lgP ||= cityRules().then(ci => { LG = createLifeGoals(G(), ci); }, () => { lgP = null; }));
   // 25차 비평: '근처 맛집이나 산책길' 대답 재료. 지금 자리(st.pos) 1 km 안 문을 연 식당(life-goal.js shop, 점심 칸과 같은 가게 종류)과 공원(parks.json)
   function nearHere(n, stopD) {
     const p = G()?.st?.pos; if (!p) return null;
