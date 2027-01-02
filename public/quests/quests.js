@@ -2,6 +2,7 @@
 // 원래 src/quests/index.js
 // Vite 번들 밖 모듈(public/phone, public/interact와 같은 방식): 처음 쓸 때 한 번 받는다. 번들 함수와 three.js는 lazy-entry가 globalThis.__koopLib로 넘겨 준다.
 import { walletHolder } from '../god/body-selection.js';
+import { withPassLock } from '../lib/visitor.js';
 import { levelOf, giftOf } from '../god/levels.js';
 import { lineIcons } from '../ui/line-icons.js';
 import { photoThumbnail } from './photo-thumbnail.js';
@@ -66,9 +67,10 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     a.x === b.x && a.z === b.z && a.atX === b.atX && a.atZ === b.atZ);
   const thumbs = new Map(), state = {};
   const journals = ['visited', 'jobsDone', 'jumps', 'photos', 'gates', 'career'];
-  let saved, pending = false;
+  let saved, queued, pending = false;
   function progress(sv) {
     const record = { xp: +sv.xp || 0, won: +sv.won || 0, visited: obj(sv.visited), jobsDone: obj(sv.jobsDone, { taxi: 0, delivery: 0, bus: 0 }), photos: obj(sv.photos), gates: obj(sv.gates) };
+    if (sv.dayPasses) record.dayPasses = sv.dayPasses;
     if (Array.isArray(sv.orchard)) record.orchard = sv.orchard.slice(0, 12);
     // 일의 연속(shift)과 순간이동으로 마친 횟수(jumps, 등급에서 뺀다): 일 횟수처럼 신의 것
     if (sv.shift?.n > 0 && Number.isFinite(sv.shift.at)) record.shift = { n: sv.shift.n, at: sv.shift.at };
@@ -96,6 +98,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     }
     saved = { ...state };
     for (const key of journals) state[key] = { ...state[key] };
+    queued = null;
     pending = false;
   }
   // Another tab can earn XP or take photos before its storage event
@@ -131,27 +134,77 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         && !Object.hasOwn(latest, 'won')) return { ...latest, won: 0 };
     return latest;
   }
-  function save(data = state) {
+  function save(data = state, issuing = false) {
     if (data === state) pending = true;
     // Another tab may pay while a ride is loading. Saving a discovery
     // must not cancel its fare, even before the storage event arrives.
     if (!walletHolder()) return false;
-    const latest = readWallet();
-    if (latest) {
-      if (!Number.isFinite(latest.won)) return false;
-      data = reconcile(data, latest);
-      if (!(data.won >= 0)) return false;
-    } else if (saved.won) return false;
+    if (!issuing) {
+      const latest = readWallet();
+      if (latest) {
+        if (!Number.isFinite(latest.won)) return false;
+        data = reconcile(data, latest);
+        if (!(data.won >= 0)) return false;
+      } else if (saved.won || state.dayPasses) return false;
+    }
     const ok = svJ(SKEY, data);
     if (ok !== false) accept(data);
     return ok;
   }
+  // Keep the HUD and level check immediate. Serialize reward writes
+  // with the receipt so two tabs can't read the same old XP total.
+  function saveReward() {
+    if (!state.dayPasses) return save();
+    pending = true;
+    if (queued) return;
+    const commit = queued = () => {
+      if (queued !== commit) return;
+      queued = null;
+      const xp = state.xp, won = state.won;
+      save();
+      if (xp !== state.xp || won !== state.won) upHud(true);
+    };
+    try { withPassLock(commit)?.catch(commit); }
+    catch { commit(); }
+  }
+  function flushReward() { queued?.(); }
   function onWalletChange(event) {
     if (event.key !== SKEY || pending || state.won !== saved.won || !walletHolder()) return;
     const latest = readWallet();
     if (!Number.isFinite(latest?.won)) return;
     restore(latest);
     try { upHud(true); } catch (e) { console.warn('[quests] wallet HUD', e); }
+  }
+  // The selected citizen can be restored a moment before their NPC.
+  // Confirm only when boarding, not while drawing nearby prompts.
+  function refreshPass(owner) {
+    if (walletHolder() !== owner) return false;
+    const latest = readWallet(true);
+    if (pending) return false;
+    if (latest?.dayPasses || state.dayPasses) {
+      if (!Number.isFinite(latest?.won)) return false;
+      restore(latest);
+    }
+    return true;
+  }
+  // One save owns both the wallet and the receipt. A second tab can
+  // present the same ticket even after the last won has been spent.
+  function payPass(price, pass, ready) {
+    if (walletHolder() !== pass.owner || !(Number.isSafeInteger(price) && price > 0)) return null;
+    const latest = readWallet(true);
+    if (!Number.isFinite(latest?.won)) return null;
+    const entries = pass.stamp(latest.dayPasses);
+    const fee = entries ? price : 0;
+    if (fee > latest.won) return fee - latest.won;
+    // A checkout can park a vehicle. Only do that with a valid paid ride.
+    if (!ready() || walletHolder() !== pass.owner) return null;
+    restore(latest);
+    if (entries) {
+      const won = state.won - fee;
+      if (save({ ...state, won, dayPasses: entries }, true) === false) return null;
+    }
+    try { upHud(true); } catch (e) { console.warn('[quests] wallet HUD', e); }
+    return true;
   }
   function addWon(w, options) {
     // A different tab can spend money or change bodies during a ride.
@@ -163,7 +216,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
       const latest = readWallet(true);
       if (pending) return false;
       if (Number.isFinite(latest?.won) && (refund || latest.won !== saved.won)) restore(latest);
-      else if (refund && !Number.isFinite(latest?.won)) return false;
+      else if ((refund || state.dayPasses) && !Number.isFinite(latest?.won)) return false;
     }
     const old = state.won, next = old + w;
     if (!(next >= 0)) return false;
@@ -187,13 +240,14 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     restore(obj(ldJ(SKEY)));
     try { upHud(true); } catch {}
   }
+  addEventListener('pagehide', flushReward);
   addEventListener('storage', onWalletChange);
   addEventListener('koop:body-save', beforeBody);
   addEventListener('koop:body', afterBody);
 
   function reward(xp, won = 0) {
     const was = levelOf(state.xp);
-    state.xp += xp; state.won += won; save(); dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'done' } })); // 플레이 기록(public/god/playlog.js)
+    state.xp += xp; state.won += won; saveReward(); dispatchEvent(new CustomEvent('koop:log', { detail: { k: 'done' } })); // 플레이 기록(public/god/playlog.js)
     if (window.Passport?.xp) try { window.Passport.xp(GID, state.xp); } catch {}
     else { const pp = obj(ldJ(PPKEY)); (pp.xp ||= {})[GID] = Mx(pp.xp[GID] || 0, state.xp); svJ(PPKEY, pp); }
     // 경험치는 모두 여기를 지난다: 레벨이 오르면 한 번 알린다 (선물 고르기 카드 public/god/gift-ui.js)
@@ -1168,10 +1222,12 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     get dutyNow() { return actM?.duty ? actM : null; },
     side: o => { if (!o && !side) return; side = o || null; if (side) aft = null; if (!o) upHud(true); },
     rank: k => rankOf(direct(k)),
-    jobLook, startExam, state, toggle, startJob, addWon, startPhoto, capturePhoto, startTimeMachine, toggleTimeMachineEra, visitDistrictAt, update,
+    jobLook, startExam, state, toggle, startJob, addWon, payPass, refreshPass, startPhoto, capturePhoto, startTimeMachine, toggleTimeMachineEra, visitDistrictAt, update,
     onTeleport: pos => { visitDistrictAt(pos.x, pos.z); upMark(); upHud(true); },
     stats: () => ({ xp: state.xp, won: state.won, visitedDistricts: nK(state.visited), photosTaken: nK(state.photos), gatesVisited: nK(state.gates), jobsDone: { ...state.jobsDone }, activeKind: actM?.kind || null, timeMachineOn: tmOn }),
     dispose: () => {
+      flushReward();
+      globalThis.removeEventListener?.('pagehide', flushReward);
       globalThis.removeEventListener?.('storage', onWalletChange);
       globalThis.removeEventListener?.('koop:body-save', beforeBody);
       globalThis.removeEventListener?.('koop:body', afterBody);

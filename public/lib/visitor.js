@@ -8,12 +8,22 @@ export function interruptVisitors(st) {
   if (st) trips.set(st, (trips.get(st) || 0) + 1);
 }
 
+// Pass purchases and earned progress share a single quest record.
+// Keep the critical section synchronous, before any animation or travel.
+export function withPassLock(write) {
+  const locks = globalThis.navigator?.locks;
+  return locks?.request ? locks.request('koop-day-pass', write) : write();
+}
+
+export function playerId(g) {
+  return (typeof g.npc === 'function' ? g.npc() : g.npc)?.life?.n?.uuid;
+}
+
 // Completed rewards survive travel but must not follow a switch of bodies.
 export function samePlayer(ctx) {
   const g = ctx.G(), state = g.st;
-  const who = () => (typeof g.npc === 'function' ? g.npc() : g.npc)?.life?.n?.uuid;
-  const id = who();
-  return () => ctx.G() === g && g.st === state && who() === id;
+  const id = playerId(g);
+  return () => ctx.G() === g && g.st === state && playerId(g) === id;
 }
 
 // An E-key candidate can live longer than a character, a teleport or a payment dialog.

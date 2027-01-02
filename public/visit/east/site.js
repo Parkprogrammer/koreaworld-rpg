@@ -98,7 +98,7 @@ export function createSite(K, site) {
     board(counter, radius, won, available, start) {
       return S.buy(counter, radius, won, available, start, true);
     },
-    buy(counter, radius, won, available, issue, boarding = false) {
+    buy(counter, radius, won, available, issue, boarding = false, pass) {
       const trip = S.quick() && G().st.activityTrip;
       return S.act(async live => {
         const current = visitor(K), day = S.day.n, receipt = K.kept;
@@ -118,7 +118,7 @@ export function createSite(K, site) {
         // can finish later, so recheck the offer before handing it over.
         let issued = false;
         const handOver = () => { issued = true; issue(); };
-        if (await K.pay(won, ready, short => { gap = short; }, handOver)) {
+        if (await K.pay(won, ready, short => { gap = short; }, handOver, pass)) {
           if (!issued && valid()) handOver();
         } else if (!blocked && valid()) {
           if (gap > 0) K.say('💸 {gap}원이 더 필요해요. 휴대폰 생활 폴더에서 일을 찾아보세요.', { gap: gap.toLocaleString('en-US') });

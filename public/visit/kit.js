@@ -1,6 +1,6 @@
 // What the modules of this folder share: map to world, one merged mesh from simple shapes, people, money, words, saved progress.
 import { gameNow } from '../lib/game-day.js';
-import { samePlayer, visitor } from '../lib/visitor.js';
+import { samePlayer, visitor, withPassLock } from '../lib/visitor.js';
 import { loadPerson, releaseCitizen, keepDoing } from '../npc/citizen-double.js';
 
 import { xz } from './places.js';
@@ -62,11 +62,31 @@ export function makeKit({ THREE, scene, place }) {
     onFoot: () => { const { st, traffic, interact } = G(); return st.mode === 'walk' && !st.metro && !st.seat && !st.home?.active && !traffic?.riding && !interact?.inside; },
     /** False means nothing taken. An optional decline handler gets
      * the shortfall, or null if payment itself was unavailable. */
-    async pay(won, valid, decline, issue) {
+    async pay(won, valid, decline, issue, pass) {
       if (visit.signal.aborted) return false;
       const current = visitor(K);
       const q = await G().ensureQuests?.().catch(() => null);
       if (!current()) return false;
+      if (pass && q?.payPass) {
+        let started = false;
+        const settle = () => {
+          started = true;
+          if (!current()) return false;
+          const result = q.payPass(won, pass, valid);
+          if (result !== true) { decline?.(result); return false; }
+          pass.bindWallet(q);
+          issue?.();
+          return true;
+        };
+        try { return await withPassLock(settle); }
+        catch (error) {
+          // A private context may expose locks but deny the request.
+          // Do not retry a checkout that has already started.
+          if (started) throw error;
+          decline?.(null);
+          return false;
+        }
+      }
       const balance = q?.addWon && q.stats?.()?.won;
       if (Number.isFinite(balance) && Number.isFinite(won) && won >= 0) {
         if (balance < won) { decline?.(won - balance); return false; }

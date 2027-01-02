@@ -1,5 +1,5 @@
 // The frozen Hwacheoncheon in January: buy a ticket, sit down at a hole, clear it, let the lure down, lift it in an even rhythm and strike.
-import { hasDay, rememberDay } from '../../day-sale.js';
+import { hasPass, issuePass, admit } from '../../day-sale.js';
 import * as R from './plan.js';
 import { createSite } from '../site.js';
 import { startRide } from '../ride.js';
@@ -13,7 +13,7 @@ import { STOOL, SEAT_BACK, grip, holdRod, stool, rod, line, trout, onHook, LANDI
 const FIELD = 0, ROD = 1, LINE = 2, FISH = 3, BUOY = 4, CHAIR = 5, CROWD = 6, { sin, cos, PI, hypot } = Math;
 
 export function create(K) {
-  const paidToday = () => hasDay(K.kept, 'ticket', S.day.n);
+  const paidToday = () => hasPass(K, 'ticket', S.day.n);
   const { G } = K, F = { ...R.FIELD }, at = [F.x, F.z], g = { x: 0, z: 0 }, X = u => F.x + u, Z = v => F.z + v, feel = { cheer: 0, hop: 0, clap: 0, film: 0 };
   let y0 = 0, ice = null, hole = null, seat = null, flop = 0, season = false, near = 0;
   // Only the arriving player gets a practice hole. It does not open
@@ -153,7 +153,7 @@ export function create(K) {
   function checkSession() {
     if (seat.trial || live() && seat.day === S.day.n && paidToday()) return;
     seat.trial = true;
-    K.say('🎣 지금부터 무료 연습입니다. 축제 기록에는 남지 않아요.');
+    K.say('🎣 지금부터 무료 연습입니다. 축제 기록에는 남지 않아요.', null, true);
   }
   function press() {
     if (!seat?.current() || !S.ride) return;
@@ -162,7 +162,7 @@ export function create(K) {
     const e = hole.press();
     if (e === 'wild' && !seat.hint) {
       seat.hint = true;
-      K.say('🎣 한 번 들고 1초쯤 쉬어 보세요. 찌가 떨리면 바로 챔질하세요.');
+      K.say('🎣 한 번 들고 1초쯤 쉬어 보세요. 찌가 떨리면 바로 챔질하세요.', null, true);
     }
     if (e) told(e);
   }
@@ -191,7 +191,7 @@ export function create(K) {
     return best;
   }
   function sitDown(q, trial = false) {
-    if (S.ride || !K.onFoot() || !trial && (!live() || !paidToday())) return;
+    if (S.ride || !K.onFoot() || !trial && (!live() || !admit(K, 'ticket', S.day.n))) return;
     const top = practice?.top ?? F.top, current = visitor(K), p = S.P;
     // One snapshot at seating, including arrivals while paying. This is
     // local spacing, not a reservation or a per-frame network query.
@@ -226,7 +226,7 @@ export function create(K) {
     })) { hole = seat = null; return; }
     if (!K.kept.told || trial) {
       if (!trial) { K.kept.told = 1; K.save(); }
-      K.say('🎣 살얼음을 걷고 미끼를 바닥까지 내린 다음, 한 박자씩 쉬며 살짝살짝 들어 주세요');
+      K.say('🎣 살얼음을 걷고 미끼를 바닥까지 내린 다음, 한 박자씩 쉬며 살짝살짝 들어 주세요', null, true);
     }
   }
   function told(e) {
@@ -237,27 +237,32 @@ export function create(K) {
     }
     if (e === 'catch') seat.gear.down = catchLevel(hole.size);
     if (e === 'skim' || e === 'clear') sound('slosh', .5); if (e === 'jig') sound('bubble', .25); if (e === 'pull') sound('slosh', .4); if (e === 'bite') { sound('chae', .6); sound('slosh', .5, .05); }
-    if (e === 'ground') K.say('미끼가 바닥에 닿았습니다. 조금씩 들었다 놓으세요'); else if (e === 'lost') K.say('놓쳤습니다! 찌가 떨리면 바로 채세요'); else if (e === 'off') K.say('줄이 느슨해져 산천어가 빠져나갔습니다'); else if (e === 'hooked') K.say('물었습니다! 쉬지 말고 당기세요');
-    else if (e === 'catch' && seat.trial) { K.fun?.(); flop = 0; sound('cheer', near * .6); K.say('🐟 연습에서 {n}cm 산천어를 낚았습니다!', { n: hole.size }); }
+    if (e === 'ground') K.say('미끼가 바닥에 닿았습니다. 조금씩 들었다 놓으세요', null, true);
+    else if (e === 'lost') K.say('놓쳤습니다! 찌가 떨리면 바로 채세요', null, true);
+    else if (e === 'off') K.say('줄이 느슨해져 산천어가 빠져나갔습니다', null, true);
+    else if (e === 'hooked') K.say('물었습니다! 쉬지 말고 당기세요', null, true);
+    else if (e === 'catch' && seat.trial) { K.fun?.(); flop = 0; sound('cheer', near * .6); K.say('🐟 연습에서 {n}cm 산천어를 낚았습니다!', { n: hole.size }, true); }
     else if (e === 'catch') {
       const k = K.kept, previous = k.best || 0;
       flop = 0; feel.cheer = 1; sound('cheer', near * .6);
       k.fish = (k.fish || 0) + 1;
       k.best = Math.max(previous, hole.size);
       const first = S.once('fish', 45);
-      if (previous && k.best > previous) K.say('🐟 {n}cm 산천어! 내 최고 기록을 {d}cm 넘겼어요', { n: hole.size, d: k.best - previous });
-      else K.say(first ? '🐟 {n}cm 산천어를 낚았습니다! 옆자리에서 박수가 나옵니다' : '🐟 {n}cm 산천어! 지금까지 {m}마리, 가장 큰 것은 {b}cm', { n: hole.size, m: k.fish, b: k.best });
+      if (previous && k.best > previous) K.say('🐟 {n}cm 산천어! 내 최고 기록을 {d}cm 넘겼어요', { n: hole.size, d: k.best - previous }, true);
+      else K.say(first ? '🐟 {n}cm 산천어를 낚았습니다! 옆자리에서 박수가 나옵니다' : '🐟 {n}cm 산천어! 지금까지 {m}마리, 가장 큰 것은 {b}cm', { n: hole.size, m: k.fish, b: k.best }, true);
     }
   }
   function pay(direct = false) {
     const quick = direct === true;
-    return S.buy(booth(), 2.4, R.FEE, () => live() && !paidToday() &&
+    const issue = issuePass(K, 'ticket', S.day.n, R.BACK);
+    return S.buy(booth(), 2.4, R.FEE, () => live() && (!paidToday() || issue.paid) &&
       (!quick || S.quick() && !!free(S.P, Infinity)), () => {
-      const k = K.kept; rememberDay(k, 'ticket', S.day.n); k.voucher = (k.voucher || 0) + R.BACK;
-      K.save(); globalThis.__koopSfx?.cue?.('card_pay', .4);
-      K.say('🎫 표를 샀습니다. {w}원은 화천에서 쓰는 상품권으로 돌려받았습니다', { w: R.BACK.toLocaleString() });
+      issue();
+      if (issue.paid) { if (quick) start(false); return; }
+      globalThis.__koopSfx?.cue?.('card_pay', .4);
+      K.say('🎫 표를 샀습니다. {w}원은 화천에서 쓰는 상품권으로 돌려받았습니다', { w: R.BACK.toLocaleString() }, true);
       if (quick) start(false);
-    }, quick);
+    }, quick, issue);
   }
   function about() { const a = dateOf(R.nextFirst(S.day)), b = dateOf(a.n + 22); K.say('❄️ 얼음나라화천 산천어축제 {y}년 1월 {a}일~{b}일, 9시~18시, 밤낚시 21시까지. 얼음낚시 {w}원', { y: a.y, a: a.d, b: b.d, w: R.FEE.toLocaleString() }); }
   return S.expose({ field: F, gate: g, get hole() { return hole; }, freeHole: free });
