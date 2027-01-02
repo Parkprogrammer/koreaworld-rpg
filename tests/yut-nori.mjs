@@ -86,6 +86,8 @@ const rq = []; Math.random = () => (rq.length ? rq.shift() : .5);
 const G = { st: { pos: { x: site.x, z: site.z }, mode: 'walk' }, env: { tod: 'noon' }, weather: { mode: 'clear' }, heightAt: () => 0, coverAt: () => 2, streamer: { collider: { kindAt: () => 0, roofAt: () => -Infinity } }, traffic: { riding: null } };
 const all = [], paid = [];
 const { createCityDiscovery } = await import('../public/journey/city-discovery.js');
+const fun = [];
+G.life = { act: name => fun.push(name) };
 const cd = createCityDiscovery({ toast: m => all.push(m), toXZ, G, reward: (x, w) => paid.push([x, w]), teleport: () => {} });
 const box = els.find(o => o.id === 'journey-yut'), panel = els.find(o => o.id === 'journey-yut-board'); assert.ok(box && panel);
 const at = (dx = 0, dz = 0) => { G.st.pos = { x: site.x + dx, z: site.z + dz }; NOW += 1000; return cd.checkYut(G.st.pos.x, G.st.pos.z, NOW); };
@@ -125,14 +127,69 @@ at(); assert.ok(box.innerHTML.includes('🎉 어르신을 이겼어요') && box.
 assert.ok(JSON.parse([...mem.values()].find(v => v.includes('"yut"'))).yut.cities[site.city].w === 1, 'saved');
 // 두 번째 판: 떠나면 접음(기록 안 함), 그만두기도 기록 안 함
 const p0 = cd.yut.saved.cities[site.city].p;
+assert.deepEqual(fun, ['fun']);
+click(box, 'start');
+G.npc = { life: { n: { uuid: 'other' } } };
+click(panel, 'throw');
+assert.equal(cd.yutGame, null, 'the next visitor cannot play out the old board');
+at();
 click(box, 'start'); assert.ok(cd.yutGame); at(YUT_R + 40, 0); assert.equal(cd.yutGame, null, 'left the site'); assert.ok(!panel.classList.contains('on'));
 at(); click(box, 'start'); click(panel, 'quit'); assert.equal(cd.yutGame, null);
 assert.equal(cd.yut.saved.cities[site.city].p, p0, 'abandoned games not recorded');
 // 다시 이겨도 XP 는 한 번
 at(); click(box, 'start'); const g2 = cd.yutGame; g2.pieces[0][0].pos = 'OUT'; g2.pieces[0][1].pos = 'O18'; rq.push(...T.gae); click(panel, 'throw'); click(panel, 'm0');
-assert.equal(g2.winner, 0); assert.equal(all.length, 1, 'first win only');
+assert.equal(g2.winner, 0);
+assert.deepEqual(fun, ['fun', 'fun'], 'one per completed game, none for quitting or leaving');
+assert.equal(all.length, 1, 'first win only');
 const card = cd.yutCard(); assert.ok(card.title === '🥢 윷놀이 (도시 1곳에서 이김)' && card.desc.includes('2승 0패'), JSON.stringify(card));
 
+click(panel, 'close');
+for (const left of [true, false]) {
+  at(); click(box, 'start');
+  const g = cd.yutGame;
+  g.pieces[1][0].pos = 'OUT'; g.pieces[1][1].pos = 'O18';
+  rq.push(...T.back); click(panel, 'throw');
+  assert.equal(g.turn, 1);
+  if (left) G.st.tpFrom = [];
+  else rq.push(...T.gae);
+  timers.at(-1).f();
+  if (left) {
+    assert.equal(cd.yutGame, null);
+    assert.equal(g.winner, -1);
+    assert.equal(fun.length, 2, 'a late AI move cannot play for a departed visitor');
+  } else {
+    assert.equal(g.winner, 1);
+    assert.equal(fun.length, 3, 'a full game can be fun even if the other player wins');
+  }
+}
+assert.equal(all.length, 1);
+// The callback limit yields to the browser. It does not give the
+// human a turn or leave the board waiting forever. The continuation
+// still belongs to this visit and must be cancelled on departure.
+click(panel, 'close');
+for (const leave of [true, false]) {
+  at(); click(box, 'start');
+  const match = cd.yutGame;
+  match.pieces[1][0].pos = 'OUT';
+  match.pieces[1][1].pos = 'O18';
+  const before = cd.yut.saved.cities[site.city].p;
+  rq.push(...T.back);
+  click(panel, 'throw');
+  const first = timers.at(-1);
+  for (let roll = 0; roll < 60; roll++) rq.push(...T.yut);
+  first.f();
+  assert.equal(match.queue.length, 60);
+  assert.equal(match.turn, 1);
+  const resume = timers.at(-1);
+  assert.notEqual(resume, first);
+  if (leave) at(YUT_R + 40, 0);
+  else rq.push(...T.gae);
+  resume.f();
+  assert.equal(match.winner, leave ? -1 : 1);
+  assert.equal(cd.yut.saved.cities[site.city].p, before + Number(!leave));
+  assert.equal(all.length, 1);
+}
+assert.equal(fun.length, 4);
 // 3. 연결
 const cdSrc = rd('public/journey/city-discovery.js'), qs = rd('public/quests/quests.js');
 assert.ok(/const iv = setInterval\(\(\) => \{[^\n]*safe\.checkYut\(G\.st\.pos\.x, G\.st\.pos\.z\);/.test(cdSrc), 'yut polled every 500 ms');

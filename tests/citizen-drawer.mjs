@@ -775,8 +775,8 @@ try {
 
   // The optional choices load only on first tap, even with the drawer open.
   const bondButton = action => page.locator(`#ni-st [data-bond="${action}"]`);
-  const tapBond = async action => {
-    const item = bondButton(action);
+  const tapBond = async (action,text,hint) => {
+    const item = text ? bondButton(action).filter({hasText:text}) : bondButton(action);
     await item.scrollIntoViewIfNeeded({timeout:9000});
     const {x,y,width,height,hit} = await item.evaluate(button => {
       const {x,y,width,height} = button.getBoundingClientRect();
@@ -787,8 +787,9 @@ try {
       JSON.stringify({action,size,x,y,width,height}));
     assert.ok(hit,`covered touch target ${action} at ${size.width}x${size.height}`);
     await item.tap({timeout:9000});
-    // Every action exercised below replaces its choices or closes the drawer.
-    await item.waitFor({state:'hidden',timeout:9000});
+    // Asking for a different response keeps the same three choices.
+    if (hint) await replies.last().filter({hasText:hint}).waitFor({timeout:9000});
+    else await item.waitFor({state:'hidden',timeout:9000});
   };
   let loads = 0;
   page.on('request', req => { if (req.url().endsWith('/npc/social-life.js')) loads++; });
@@ -801,7 +802,7 @@ try {
   // The outdoor cast remains active while the interior is on screen.
   // A cafe table spans 1.70 m. Only its actual occupant can hear us.
   await page.addStyleTag({path:'public/interact/city-interact.css'});
-  await page.evaluate(() => {
+  const joinTable = () => {
     const {actor,S,pos} = window.bonds;
     const bar = document.createElement('div');
     bar.id='ci-ui'; document.body.appendChild(bar); document.body.classList.add('ci-inside');
@@ -809,7 +810,8 @@ try {
     S.room=[{npc:actor.npc,guestScene:{},target:{label:'카페돌담콩'},activity:'cafe_break',
       x:pos.x+1.7,y:pos.y,z:pos.z,table:{again:true,last:'카페라테'}}];
     window.meet(0);
-  });
+  };
+  await page.evaluate(joinTable);
   assert.match(await replies.last().innerText(),/지난번에도 우리 이 자리/);
   assert.match(await page.locator('#ni-act').innerText(),/카페/);
   assert.ok(!(await page.locator('#ni-ride').isVisible()));
@@ -917,13 +919,63 @@ try {
   await tapBond('open');
   await tapBond('tease');
   assert.match(await replies.last().innerText(),/그만해 주세요/);
+  const lift = page.locator('#ni-ride');
+  assert.ok(await lift.isHidden(),'a passenger who wants space is not asking for a ride');
   await page.evaluate(() => window.meetFriend());
   await tapBond('open');
   assert.equal(await bondButton('apology').count(),0);
   await page.evaluate(() => window.meet(10));
   await tapBond('open');
   await tapBond('apology');
+  assert.ok(await lift.isVisible(),'after making up, a new ride can be offered');
   await tapBond('listen');
+  const enBonds = JSON.parse(readFileSync('public/i18n/en.json','utf8'));
+  const checkReplies = async () => {
+    const bar = page.locator('#ni-st');
+    const original = await bar.locator('button').allTextContents();
+    assert.equal(original.length,4);
+    const translations = original.map(label => enBonds[label]);
+    assert.ok(translations.every(Boolean),'translated choices');
+    // A Playwright tap would automatically scroll the last option into view.
+    const result = await bar.evaluate((row,english) => {
+      const keys = [...row.querySelectorAll('button')], ko = keys.map(k=>k.textContent);
+      return [ko,english,ko].map(labels=>{
+        keys.forEach((key,i)=>{key.textContent=labels[i]});
+        const bounds = row.getBoundingClientRect(), lines = new Set();
+        const clear = keys.every(key=>{
+          const box = key.getBoundingClientRect();
+          lines.add(Math.round(box.top));
+          return box.width >= 44 && box.height >= 44 &&
+            box.left >= bounds.left-1 && box.right <= bounds.right+1 &&
+            key.scrollWidth <= key.clientWidth+1 && key.scrollHeight <= key.clientHeight+1 &&
+            [.1,.5,.9].every(t=>key.contains(document.elementFromPoint(box.x+t*box.width,box.y+box.height/2)));
+        });
+        return {clear,rows:lines.size,overflow:row.scrollWidth-row.clientWidth};
+      });
+    },translations);
+    assert.ok(result.every(v=>v.clear && v.rows<=2 && v.overflow<=1),JSON.stringify(result));
+    await touchRow('#ni-in,#ni-form button');
+  };
+  for (const [width,height] of [[320,724],[390,667],[390,844]]) {
+    await mobileSize(width,height);
+    await checkReplies();
+  }
+  await page.evaluate(()=>document.body.classList.add('kb-open'));
+  const rowsNow = () => page.locator('#ni-st button').evaluateAll(bs=>new Set(bs.map(b=>Math.round(b.getBoundingClientRect().top))).size);
+  assert.equal(await rowsNow(),1,'keyboard leaves a single line');
+  await page.evaluate(()=>document.body.classList.remove('kb-open'));
+  await mobileSize(844,390);
+  assert.equal(await rowsNow(),1,'short landscape leaves a single line');
+  await checkReplies();
+  assert.ok((await page.locator('#ni-chat').boundingBox()).height>=100);
+  await touchRow('#ni-in,#ni-form button');
+  await mobileSize(390,844);
+  await tapBond('quiet',null,/할 수 있다고/);
+  const clarification = await replies.last().innerText();
+  assert.match(clarification,/할 수 있다고/);
+  await tapBond('back');
+  await tapBond('open');
+  assert.equal(await replies.last().innerText(),clarification,'the last hint survives ordinary chat');
   await tapBond('cheer');
   await tapBond('invite');
   assert.equal(await page.evaluate(() => window.bonds.actor.wt),75);
@@ -953,6 +1005,7 @@ try {
   assert.equal(await page.locator('#ni-arch').innerText(),'서로 아끼는 친구');
   const helped = await page.evaluate(() => window.helped);
   await tapBond('support');
+  await checkReplies();
   await tapBond('askCheer');
   assert.match(await replies.last().innerText(),/제가 응원/);
   assert.equal(await page.evaluate(() => window.helped),helped+1);
@@ -1017,6 +1070,28 @@ try {
   assert.equal(await page.locator('#ni-arch').innerText(),'서로 아끼는 친구');
   assert.match(await replies.last().innerText(),/같이 걸어요/);
   await tapBond('listen');
+  await tapBond('back');
+  await page.evaluate(() => window.meetFriend(86400000));
+  await tapBond('open');
+  assert.equal(await page.locator('#ni-st [data-bond]').first().innerText(),'이야기 마저 듣기');
+  const changeActivity = activity => page.evaluate(next => {
+    const { S } = window.bonds;
+    const friend = S.active.find(a => a.npc.uuid === S.sel.uuid);
+    const previous = friend.activity;
+    friend.activity = next;
+    return previous;
+  }, activity);
+  const prior = await changeActivity('work_focus');
+  await tapBond('listen','이야기 마저 듣기');
+  assert.equal(await bondButton('listen').innerText(),'오늘 어땠어요?');
+  assert.equal(await bondButton('quiet').count(),0,'a tap on the old question did not start another');
+  assert.match(await replies.last().innerText(),/그 얘기는 다음에/);
+  await changeActivity(prior);
+  await tapBond('back');
+  await tapBond('open');
+  assert.equal(await bondButton('listen').innerText(),'이야기 마저 듣기');
+  await tapBond('listen');
+  assert.equal(await bondButton('quiet').count(),1);
   await page.evaluate(() => window.bonds.changeBody());
   assert.deepEqual((await page.evaluate(() => window.friendState())).friends,[]);
   assert.equal(await bondButton('quiet').count(),0);
@@ -1028,6 +1103,37 @@ try {
   assert.equal(await page.evaluate(() => window.bonds.trust()),0);
   assert.deepEqual(errors,[]);
   console.log('[PASS] Social drawer: four sizes, ordinary chat, reconciliation, map, notes, body switch and distance');
+
+  // The phone shell moves the play-as button into its footer on the
+  // street and puts it back at the table. Its CSS caption must still
+  // identify the tone picker, never the adjacent citizen action.
+  await page.goto(base);
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css',
+    'public/interact/city-interact.css','public/ui/controls.css','public/ui/screens.css']) await page.addStyleTag({path:file});
+  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(setupDrawer,{bonds:true});
+  await page.evaluate(async () => {
+    const {screens} = await import('./ui/screens.js');
+    const game = window.__game ||= {};
+    game.place = () => [];
+    game.screens = screens(game, () => '');
+    window.meet(0);
+  });
+  await page.waitForSelector('.world-foot #ni-live',{state:'attached'});
+  await page.evaluate(joinTable);
+  await page.waitForSelector('.npc-bar #ni-live',{state:'visible'});
+  for (const [w,h] of [[390,844],[320,568],[568,320]]) {
+    await mobileSize(w,h);
+    await touchRow('#ni-live,#ni-rel');
+    assert.ok(await page.evaluate(() => {
+      const rect = id => document.getElementById('ni-'+id).getBoundingClientRect();
+      const caption = rect('reg'), picker = rect('rel'), play = rect('live');
+      return caption.width > 0 && caption.left >= picker.left-1 && caption.right <= picker.right+1 &&
+        caption.top >= picker.top && caption.bottom <= picker.bottom-12 && play.right <= picker.left;
+    }), 'speech style over its own control at '+w);
+  }
+  await mobileSize(initialSize.width,initialSize.height);
+  assert.deepEqual(errors,[]);
 
   // An explicit introduction belongs only to this pair's short local chat.
   // Reload with exactly the eight saved messages, never a separate name field.
@@ -1818,7 +1924,7 @@ try {
       await page.addStyleTag({ path });
     }
     await page.addStyleTag({ content: fallback ? routeCSS.replaceAll('anchor(', 'unsupported-anchor(') : routeCSS });
-    for (const [width, height, inset = 0] of [[873, 393, 46], [568, 320], [402, 874], [390, 844], [320, 568]]) {
+    for (const [width, height, inset = 0] of [[873, 393, 46], [844, 390], [667, 375], [667, 375, 22], [568, 320], [402, 874], [390, 844], [320, 568]]) {
       await page.setViewportSize({ width, height });
       const metrics = await page.evaluate(inset => {
         const $ = s => document.querySelector(s), box = s => $(s).getBoundingClientRect();
@@ -1852,14 +1958,17 @@ try {
           // Older Chromium returns unscaled coordinates inside a zoomed element.
           const scale = box('#explore-plan').height / box('#hud').height;
           trips.push([hit('#npc-life-btn'), btn.left - km.right * scale, innerWidth - inset - btn.right,
-            Math.min(btn.bottom, km.bottom * scale) - Math.max(btn.top, km.top * scale), btn.height]);
+            Math.min(btn.bottom, km.bottom * scale) - Math.max(btn.top, km.top * scale), btn.height,
+            btn.right - box('#explore-plan').right]);
         }
         $('.time')?.remove();
         return { actions, trips };
       }, inset);
       const detail = JSON.stringify({ width, fallback, metrics });
       assert.ok(metrics.actions.every(Boolean), detail);
-      for (const [tap, distance, right, row, height] of metrics.trips) {
+      for (const [tap, distance, right, row, height, overflow] of metrics.trips) {
+        // Keep the full button inside the card bounds used to place the bus line after rotation.
+        assert.ok(overflow <= 1, detail);
         assert.ok(tap && distance >= 4 && right >= 0 && row > 4 && height < 55, detail);
       }
     }

@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join as join_ } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { overlap, plan, readsBuild } from './ci-tests.mjs';
-import { alignShaderKeys, groupOf, isSharedList, keepParts, mergeShared, recountRegistry, REGISTRY } from './lib/json-merge.mjs';
+import { alignShaderKeys, DICTIONARY, sayOnce, groupOf, isSharedList, keepParts, mergeShared, recountRegistry, REGISTRY } from './lib/json-merge.mjs';
 
 export const label = 'ready to merge';
 // Works on branches that are older than the script too.
@@ -166,7 +166,7 @@ export function missing(ours, theirs) {
 
 const ownFile = e => /not our ref/.test(e.stderr);
 
-function join(base, head, message, waits = false) {
+function join(base, head, message) {
   let tree;
   try { tree = git('-c', 'merge.renames=false', 'merge-tree', '--write-tree', '--no-messages', '-z', base, head).split('\0')[0]; }
   catch (e) {
@@ -180,8 +180,10 @@ function join(base, head, message, waits = false) {
     if (!tree) return null;
   }
   const said = tidy(base, head, tree);
-  if (said.clash) console.log(`Two English texts for ${said.clash} with ${head}`);
-  if (said.clash && waits) return null;
+  if (said.clash !== undefined) {
+    console.log(`Two English texts for ${JSON.stringify(said.clash)} with ${head}`);
+    return null;
+  }
   return git('commit-tree', said.tree, '-p', base, '-p', head, '-m', message);
 }
 
@@ -251,25 +253,29 @@ export function within(commit, base) {
   try { git('merge-base', '--is-ancestor', commit, base); return true; } catch (e) { if (e.status === 1) return false; throw e; }
 }
 
-// Two PRs can each add the same Korean text to the dictionary. Git joins that without a word, on two lines apart, and the tests of the
-// dictionary then fail for the whole group (2026-12-24: PR 1417 with 1424, and 1441). The same line twice is kept once. With two
-// different English texts the second PR waits (`clash`).
-const DICTIONARY = 'public/i18n/en.json';
-export function sayOnce(text) {
-  const seen = new Map(), lines = [];
-  let clash;
-  for (const line of text.split('\n')) {
-    const [, key, value, comma] = /^\s*("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*")(,?)\s*$/.exec(line) || [];
-    if (key && seen.get(key) === value) {
-      if (!comma) lines.push(lines.pop().replace(/,\s*$/, '')); // the last entry went, so the one before it ends the list
-      continue;
-    }
-    if (key && seen.has(key)) clash ??= JSON.parse(key);
-    if (key) seen.set(key, value);
-    lines.push(line);
-  }
-  return { text: lines.join('\n'), clash };
+// A clean merge can silently undo a range of main (#2920, #2978). The
+// branch began by merging a newer topic onto an old main, but the result
+// used the old tree for paths that neither side needed to resolve.
+// Check only this ancestry shape. A normal topic merge or a separate
+// revert on top of a correct merge is not evidence of a lost update.
+export function lostUpdates(base, head) {
+  const first = git('rev-list', '--first-parent', '--parents', '--merges', head, '^' + base).split('\n').at(-1);
+  const [merge, old, topic, extra] = first.split(' ');
+  if (!topic || extra || !within(old, base) || !within(old, topic)) return;
+  const shared = git('merge-base', '--all', base, topic);
+  if (shared === old || shared.includes('\n') || !within(old, shared)) return;
+  const paths = (a, b) => git('diff', '--name-only', '--no-renames', '-z', a, b, '--').split('\0').filter(Boolean);
+  const lost = new Set(paths(old, shared));
+  // The topic kept the new version. Both the merge and today's PR still
+  // have the old version, and main has not changed this path since.
+  for (const file of paths(shared, topic)) lost.delete(file);
+  for (const file of paths(old, merge)) lost.delete(file);
+  if (merge !== head) for (const file of paths(old, head)) lost.delete(file);
+  if (shared !== base) for (const file of paths(shared, base)) lost.delete(file);
+  if (lost.size) return { merge, old, shared, count: lost.size };
 }
+
+export { sayOnce };
 // Count shared entries even if Git joined the lines cleanly. Read no new
 // registry blob when the result is already the file of one side.
 function tidy(base, head, tree) {
@@ -305,7 +311,7 @@ export function assemble(base, prs) {
   const aboard = [], alone = [], later = [];
   let tip = base;
   for (const pr of prs) {
-    const next = join(tip, pr.head.sha, `Merge pull request #${pr.number} from ${pr.head.label.replace(':', '/')}\n\n${pr.title}`, tip !== base);
+    const next = join(tip, pr.head.sha, `Merge pull request #${pr.number} from ${pr.head.label.replace(':', '/')}\n\n${pr.title}`);
     if (next) { tip = next; aboard.push(pr); }
     else if (tip === base || !join(base, pr.head.sha, 'try')) alone.push(pr);
     else later.push(pr);
@@ -333,7 +339,7 @@ export function clashes(base, a, b) {
   if (!pairs.has(key)) {
     const files = pr => new Set(git('diff', '--name-only', base + '...' + pr.head.sha).split('\n')), mine = files(a);
     const first = [...files(b)].some(f => mine.has(f)) && join(base, a.head.sha, 'try');
-    pairs.set(key, !!first && !!join(base, b.head.sha, 'try') && !join(first, b.head.sha, 'try', true));
+    pairs.set(key, !!first && !!join(base, b.head.sha, 'try') && !join(first, b.head.sha, 'try'));
   }
   return pairs.get(key);
 }
@@ -779,6 +785,14 @@ function run() {
       for (const [n, pr] of ready) {
         // The workflow token may not change workflows, and a change to the checks deserves a person.
         const files = git('diff', '--name-only', base + '...' + pr.head.sha).split('\n');
+        const lost = lostUpdates(base, pr.head.sha);
+        if (lost) {
+          ready.delete(n);
+          const range = lost.old.slice(0, 12) + '..' + lost.shared.slice(0, 12);
+          sendBack(pr, `Merge ${lost.merge.slice(0, 12)} restored the old version of ${lost.count} paths from main. Compare \`git diff --stat ${range}\` with the PR. Restore the missing changes and join again.`,
+            `병합 과정에서 메인의 파일 ${lost.count}개가 이전 상태로 돌아갔습니다. \`git diff --stat ${range}\`와 PR을 대조해 빠진 변경을 되살린 뒤 다시 합류하세요.`);
+          continue;
+        }
         const cost = !pr.labels.some(l => l.name === urgent) && tooCostly(pr.body, files);
         if (cost) { ready.delete(n); sendBack(pr, cost, '설명에 `Cost:` 줄이 없거나 더하는 비용이 큽니다. 고른 60 fps가 될 때까지는 `Cost: none` 또는 잰 값이 작은 변경만 태웁니다.'); continue; }
         if (!files.some(f => f.startsWith('.github/'))) continue;

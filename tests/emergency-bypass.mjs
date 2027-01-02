@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { findWay, gap, turning } from '../public/traffic-ext/bypass.js';
+import { createBypass, findWay, gap, turning } from '../public/traffic-ext/bypass.js';
 import { createTrafficManager, setFleetSpecs } from '../src/traffic/index.js';
 import { laneMin, laneRight } from '../src/traffic/lanes.js';
 import { sampleEdgeAt } from '../src/traffic/road-graph.js';
@@ -14,6 +14,97 @@ import { CHUNK_SIZE } from '../src/chunk-format.js';
 import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
+
+// A long coach has to check both ends, including at the corners of
+// neighbouring six-metre squares. Bound the work between time checks
+// independently of the runner's speed. Don't thin the obstacle tests.
+{
+  const solveCoach = (shift, farAway) => {
+    let reads = 0, groundCalls = 0, peak = 0;
+    const bodies = [[shift + 13.1, 0, 1, 0, 4.6, 2]];
+    // Monitor a car well outside the detour. A flood should only test
+    // it while building a local list, never at every sample.
+    if (farAway) {
+      const parked = [shift + 65, 110, 1, 0, 11, 2.5];
+      Object.defineProperty(parked, 0, { get() { reads++; return shift + 65; } });
+      bodies.push(parked);
+    }
+    const it = findWay({
+      x: shift, z: 0, tx: 1, tz: 0, len: 11.4, wid: 2.5, cars: bodies,
+      dots: [[shift + 9, 3.1, .85]], ground: (_, z) => { groundCalls++; return Math.abs(z) < 8 ? 1 : 0; },
+      on: (x, z) => ({ p: x - shift, l: z, tx: 1, tz: 0, ok: Math.abs(z) < .9, lo: -1 }),
+      need: 20, far: 36, clear: () => true,
+    });
+    for (;;) {
+      groundCalls = 0;
+      const r = it.next();
+      peak = Math.max(peak, groundCalls);
+      if (r.done) return { path: r.value, peak, reads };
+    }
+  };
+  for (const shift of [-3.01, 3.01]) {
+    const { path, peak, reads } = solveCoach(shift, true);
+    assert.ok(path?.length, 'coach steers around a parked car');
+    assert.deepEqual(path, solveCoach(shift, false).path);
+    assert.ok(peak <= 672, 'between time checks: ' + peak);
+    assert.ok(reads < 128, 'distant vehicle reads: ' + reads);
+    for (const q of path) {
+      assert.ok(gap(q.x, q.z, q.tx, q.tz, 11.4, 2.5, shift + 13.1, 0, 1, 0, 4.6, 2) > .1);
+      const dx = shift + 9 - q.x, dz = 3.1 - q.z;
+      assert.ok(Math.hypot(Math.max(0, Math.abs(dx * q.tx + dz * q.tz) - 5.7),
+        Math.max(0, Math.abs(dx * q.tz - dz * q.tx) - 1.25)) > .7);
+    }
+  }
+}
+// The closest return lane can be in a different group of route samples.
+// At an exact tie the bus must keep its original heading.
+{
+  const route = createBypass({
+    laneMin: () => -4, laneRight: () => 5,
+    sample(_, a, out) {
+      const s = a[0], first = s < 64, last = s > 70;
+      out[0] = first ? s : last ? 134 - s : 64;
+      out[1] = first ? 0 : last ? 6 : s - 64;
+      out[2] = first ? 1 : last ? -1 : 0;
+      out[3] = first || last ? 0 : 1;
+    },
+  });
+  const ag = { edge: { L: 134 }, wid: 2.5, motion: [8.5, 0] };
+  route.follow({ ag }, []);
+  const { track } = ag.yard;
+  for (const x of [14.5, 16.5, 32.5, 48.5]) {
+    assert.equal(track(x, 3).s, x);
+    assert.equal(track(x, 4.5).s, 134 - x);
+  }
+  assert.equal(track(64, 3).tz, 1);
+  assert.equal(track(40, 31).s, 94);
+  assert.equal(track(40, 32.5), null);
+  assert.equal(track(-60, 0), null);
+}
+// A queue of ambulances must not spend one full detour budget per
+// vehicle. Model a fixed cost for a generator step without sleeping.
+{
+  const prior = Object.getOwnPropertyDescriptor(performance, 'now');
+  let clock = 0;
+  try {
+    Object.defineProperty(performance, 'now', { value: () => clock, configurable: true });
+    const by = createBypass({});
+    for (const peers of [1, 4, 10, 25]) {
+      let steps = 0;
+      for (let i = 0; i < peers; ++i) {
+        const before = steps, search = { next() { clock += .125; steps++; return { done: false }; } };
+        const run = { ag: { motion: [] }, state: 'drive', search };
+        by.watch(run, .05, peers);
+        assert.equal(run.search, search);
+        assert.ok(steps > before, 'every stopped vehicle makes progress');
+      }
+      assert.equal(steps, Math.max(20, peers), 'share 2.5 ms of simulated work');
+    }
+  } finally {
+    if (prior) Object.defineProperty(performance, 'now', prior);
+    else delete performance.now;
+  }
+}
 
 const LANE = 3.2, WALK = 3.5; // 2차로 길(가운데 z = 0, 동쪽으로 가는 차로가 z > 0), 양옆 인도
 /** 상황 하나: half 차도 반폭, cars, trees [x, z], people [x, z], walls z가 이보다 크면 건물, back 돌아 나가기 */
@@ -89,6 +180,9 @@ try {
   globalThis.__game = { env: { tod: 'noon' }, hour: 12, weekday: 3, weather: { mode: 'clear' }, manifest };
   const trees = [], st = { pos: new THREE.Vector3(), mode: 'walk', yaw: 0, vy: 0, onGround: true };
   const coll = { hasRoad: () => true, roadAt: (x, z) => kindAt(x, z) ? 0 : -Infinity, sidewalkAt: (x, z) => kindAt(x, z) === 2 ? .16 : -Infinity, kindAt, push: (p, r) => !kindAt(p.x, p.z) || trees.some(t => Math.hypot(p.x - t[0], p.z - t[1]) < r + .2) ? { nx: 1, nz: 0 } : null };
+  // Keep the base fleet. Optional traffic created to exploit a faster
+  // device can be reclaimed in the middle of the road closure.
+  globalThis.__koopDevTraffic = globalThis.__koopTrafficX = 0;
   const traffic = createTrafficManager({ scene: new THREE.Scene(), manifest, heightAt: () => 0, coverAt: () => 0, coll, st, busLines: world.busLines });
   await traffic.readySignals;
 
@@ -102,19 +196,38 @@ try {
     const D = T.dispatch, held = []; let r = null, why = ''; const walked = D.by.stats.walk;
     for (let k = 0; k < 60 && !r; k++) { r = D.call({ kind, x: X, z: Z, y: 0, along: 6, min: 4, onEnd: (_, w) => { why = w; } }); await tick(2); run(15); }
     assert.ok(r, `${kind}: ${D.why}`); const a = r.ag, m = a.motion; let t = 0, hit = 0, tree = 9;
+    let parkedSpawn;
     /** 먼 데 있던 차를 길 e의 (s, l)에 세워 둔다 */
     const park = (e, s, l, turn, sign = 1) => {
-      const far = q => Math.hypot(q.motion[4] - m[4], q.motion[6] - m[6]), b = T.agents.filter(b => b !== a && b.active && b.edge && !b.em && !b.isBus && b.len < 5.2 && !held.includes(b)).sort((x, y) => far(y) - far(x))[0], q = b.motion, p = at(e, s), h = Math.atan2(p[3], p[2]) + turn + (sign < 0 ? Math.PI : 0);
+      const far = q => Math.hypot(q.motion[4] - m[4], q.motion[6] - m[6]);
+      const b = T.agents.filter(b => b !== a && b.active && b.edge && !b.em && !b.isBus && b.len < 5.2 &&
+        !b.xtra && !b.off && !b.respawn && !b.blockRecycle && !b.run && !b.yard &&
+        !b.fz && !b.emg && !b.police && !held.includes(b)).sort((x, y) => far(y) - far(x))[0];
+      assert.ok(b, 'missing a regular car for the closure');
+      const q = b.motion, p = at(e, s), h = Math.atan2(p[3], p[2]) + turn + (sign < 0 ? Math.PI : 0);
       b.edge = e; b.cv = b.hl = b.nf = b.nx = null; b.lo = l; q[0] = s; q[1] = 0; q[2] = 1e6; q[4] = p[0] - p[3] * l; q[5] = m[5]; q[6] = p[1] + p[2] * l; q[7] = Math.cos(h); q[8] = Math.sin(h); q[9] = Math.atan2(q[7], q[8]); held.push(b);
     };
     for (let n = 0; r.state === 'drive' && n < 30 * 240; n++) {
+      // Watch the blocked ambulance from the call site. The other two
+      // scenarios still exercise recovery when the vehicle is off screen.
+      if (what === 'full' && !__game.camera && !r.away && a.edge && m[1] > 0) {
+        const cam = __game.camera = new THREE.PerspectiveCamera(60, 1.6, .1, 800);
+        cam.position.copy(st.pos); cam.position.y += 10;
+        cam.lookAt(m[4], m[5] + 1, m[6]); cam.updateMatrixWorld();
+      }
       run(1); if (r.away || !a.edge) { if (n % 30 === 0) await tick(1); continue; } const e = a.edge;
       if (!held.length && !a.yard && !a.cv && m[1] > 5 && e.L - m[0] > 52 + m[1] ** 2 / 9 && m[0] > 6 && r.left > 100 && !e.ys) {
+        parkedSpawn = a.spawnN;
         for (const b of T.agents) { const q = b.motion, x = q[4] - m[4], z = q[6] - m[6]; if (b !== a && b.active && !b.em && Math.hypot(x, z) < 75 && x * m[7] + z * m[8] > 3) { b.active = false; b.edge = null; } }
         const far = m[1] ** 2 / 9 - 2, hw = laneRight(e, m[0] + 30), two = !e.sep && !e.ow, lo = two ? -hw : laneMin(e, 0, m[0] + 30) - .3, k = Math.max(2, Math.floor((hw - lo - .2) / 2.55)), g = (hw - lo) / k, mid = k >> 1;
         for (const d of what === 'wreck' ? [26, 33] : [22, 28, 34]) for (let i = 0; i < k; i++) if (what !== 'meet' || i !== mid) { const l = lo + g * (i + .5); park(e, m[0] + far + d, l, what === 'wreck' ? i % 2 ? 1.2 : -.9 : 0, l < 0 && two ? -1 : 1); }
         if (what === 'meet') park(e, m[0] + far + 42, lo + g * (mid + .5), 0, -1); // 하나 남은 틈의 저쪽 끝에 이쪽을 보고 선 차
         for (let d = 8; d < 56 + far; d += 9) for (const l of [hw + 1.2, lo - 1.2]) { const p = at(e, m[0] + d); trees.push([p[0] - p[3] * l, p[1] + p[2] * l]); }
+      }
+      if (held.length && what === 'full') {
+        assert.equal(a.spawnN, parkedSpawn, 'the same ambulance must get through');
+        if (D.by.stats.walk <= walked + 3)
+          assert.ok(held.every(b => b.active && b.motion[2] > 1e5), 'the closure must remain in place');
       }
       if (!held.length) continue; t += 1 / 30; for (const b of held) if (b.active && b.motion[2] > 1e5 && obb(a, b) > .1) hit++; // 치워진 차는 빼고
       for (const q of trees) { const x = q[0] - m[4], z = q[1] - m[6]; tree = Math.min(tree, Math.hypot(Math.max(0, Math.abs(x * m[7] + z * m[8]) - a.len / 2), Math.max(0, Math.abs(x * m[8] - z * m[7]) - a.wid / 2))); }
@@ -122,6 +235,7 @@ try {
     assert.ok(held.length > 5, what + ': the road was never closed'); assert.equal(r.state, 'there', `${kind}, ${what}: it does not get past (${why})`);
     assert.equal(hit, 0, `${kind}, ${what}: overlaps a standing car`); assert.ok(tree > .2, `${kind}, ${what}: hits a tree`); if (what === 'full') assert.ok(D.by.stats.walk > walked + 3, 'only the pavement was free');
     console.log(`[PASS] 2. ${what}, ${kind}: there ${t.toFixed(0)} s after the road was closed, ${(D.by.stats.walk - walked).toFixed(0)} m on the pavement`);
+    delete __game.camera;
     r.cancel(); for (const b of held) { b.motion[2] = 0; b.active = false; b.edge = null; } run(5);
   }
 } catch (e) { console.error(e); process.exit(1); }

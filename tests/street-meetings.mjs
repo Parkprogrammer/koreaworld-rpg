@@ -8,6 +8,7 @@ import { censusRow, dayRows, HOME, OUT, LEAVE, WORK } from '../public/npc/popula
 import { hashString } from '../public/npc/core.js';
 import { canPauseAlone, pauseAtWaypoint } from '../public/npc/walking.js';
 import { addDays, realKey, setGameDay } from '../public/lib/game-day.js';
+import { neighborhoodQuests } from '../public/npc/neighborhood-quests.js';
 
 // Compare the compact scan against the original double loop. Candidate
 // order matters when the last conversation slot could go to either pair.
@@ -50,12 +51,26 @@ import { addDays, realKey, setGameDay } from '../public/lib/game-day.js';
 
 // Place does not decide intent. A resident's disagreement is never evidence
 // about the player, even if the two also know one another at work.
-for (const q of ['직장 친구랑 싸웠어요?', 'Did you have a fight at work?', '우리 동네에서 다퉜어요?'])
+for (const q of ['직장 친구랑 싸웠어요?', 'Did you have a fight at work?', '우리 동네에서 다퉜어요?', 'Have you made up with your friend?',
+  '그 친구한테 사과했어요?', '친구에게 사과를 드렸나요?', 'Did you apologize to your friend?',
+  'Has your friend apologised?', 'Have you two made up?', '친구가 먼저 사과했어요?', '누나한테 사과했어요?', 'Did you owe your friend an apology?'])
   assert.equal(interest(q),'strain',q);
 for (const q of ['우리 싸웠어요?', '저랑 다퉜나요?', '우리 둘은 친구예요?', 'Did we have a fight?',
-  'Did you argue with me at work?', 'Are you my friend?']) assert.equal(interest(q),undefined,q);
+  'Did you argue with me at work?', 'Are you my friend?', '우린 아직 친구야?', '저흰 아직도 친구예요?',
+  '우리 다시 화해할까요?', 'Am I your friend?', 'Did I argue with you?', 'Have we made up with each other?',
+  '우리 친한 사이야?', '우리 좀 화해하자', '우리 둘이 좋은 친구지?', '친구 할래?', '나한테 사과해', '우리 다시 친구하자',
+  '남자친구 있어요?', '여자 친구 있어요?', '사과 얼마예요?', 'Are we still good friends?', 'Can we be friends?',
+  'Will you be my friend?', 'Did you apologize to me?', 'I apologize to you', 'I made up a story',
+  '우리 서로 사과하자', 'Will you accept my apology?', '내가 사과했잖아', '제가 먼저 사과했어요',
+  '나한테도 사과해', '제게 먼저 사과했죠?', '저한테 먼저 사과하세요', '제 사과를 받아 주세요', 'You owe me an apology.',
+  'I want to apologize to you.', 'I should apologise.']) assert.equal(interest(q),undefined,q);
 assert.equal(interest('친구가 이직을 권했어요?'),'career');
 assert.equal(interest('Did you make a friend here?'),'company');
+assert.equal(interest('우리 동네에 친구 있어요?'),'company');
+assert.equal(interest('친구랑 사과를 먹었어?'),'company');
+assert.equal(interest('제가 사과를 사러 간 곳에서 친구를 만났어?'),'company');
+assert.equal(interest('우리 동네에 친한 친구 있어요?'),'company');
+assert.equal(interest('Did our friend visit?'),'company');
 
 const raw = fs.readFileSync('public/data/citizens/capacity.bin');
 const sim = create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), { econ: false });
@@ -825,6 +840,108 @@ for (const mode of ['complete','interrupted','expired','other']) {
         if (story) assert.match(describe(story,'company',true),/made a friend/);
       }
       s.dispose();
+    }
+
+    // A work trip and a break can fall on the same short game day.
+    // Keep one talk on the card but let the second day change the walk.
+    rawSave = null;
+    for (const day of [0,1]) {
+      setGameDay(addDays(realKey(),day),true);
+      for (const rest of [false,true]) {
+        const both = neighbours(1211,rest ? 20 : 502), s = load();
+        hour = rest ? 14 : 12;
+        for (const [i,a] of both.entries())
+          change(a,rest ? ['park_leisure','cafe_break'][i] : 'commute_transit',16);
+        const lines = meet(s,both);
+        assert.equal(lines[0].meeting.personal, rest);
+        if (rest && day === 1) {
+          assert.deepEqual(lines.slice(0,2).map(t => t.s),againSunday.slice(0,2),
+            'a commute this morning did not erase the last visit to the park');
+        }
+        assert.equal(both[0].npc.met[both[1].npc.displayName] || 0, +!rest);
+        assert.equal(both[0]._cp === both[1], rest && day === 1);
+        s.dispose();
+        assert.equal(JSON.parse(rawSave).rows[0][2].filter(e=>e[2]==='talk').length,day+1);
+      }
+    }
+
+    // Seongdong. A witnessed walk counts even if the pair chose a café
+    // reply or already exchanged local news on their commute.
+    {
+      const district = {id:'district:서울 성동구',name:'서울 성동구'};
+      const stories = 'koop.neighbor-stories.v1', q = neighborhoodQuests(), notices = [];
+      q.advance(district,1,'census:90','census:91','lead');
+      q.advance(district,1,'census:92','census:93','talk');
+      q.advance(district,1,'census:92','census:93','meal');
+      let records = new Map([[stories,JSON.stringify({version:1,quests:q.save()})]]);
+      Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+        getItem:k=>records.get(k) ?? null, setItem:(k,v)=>records.set(k,v),
+      }});
+      const saved = () => JSON.parse(records.get(stories));
+      function scene(commute=false,cafe=false) {
+        const x = commute ? 6020 : 6520, both = neighbours(1211,x);
+        hour = commute ? 12 : 14;
+        both[0].pts[1] = both[0].pts[3] = 2020;
+        for (const [i,a] of both.entries()) {
+          a.z += 2000;
+          change(a,commute ? 'commute_transit' : cafe && i ? 'cafe_break' : 'park_leisure',16);
+        }
+        const eye = {x,z:2020,clone:()=>null};
+        const s = load({cam:{position:eye},toLL:()=>[37.55,127.05],ts:t=>notices.push(t),
+          dongs:[{gu:'성동구',lat:37.55,lon:127.05}]});
+        return {s,both,eye};
+      }
+      function steps(s,both,metres) {
+        for (let i=0;i<metres*2;i++) {
+          for (const a of both) a.x+=.5;
+          s.tick(both,.5);
+        }
+      }
+      setGameDay(null,true);
+      const first = scene();
+      meet(first.s,first.both);
+      first.s.dispose();
+      const initial = new Map(records);
+      setGameDay(addDays(realKey(),1),true);
+      for (const mode of ['story','cafe','commute','far','swap','online','short']) {
+        records = new Map(initial);
+        notices.length = 0;
+        if (mode === 'commute') {
+          const work = scene(true);
+          meet(work.s,work.both);
+          work.s.dispose();
+        }
+        const before = saved(), cafe = mode !== 'story' && mode !== 'commute';
+        const {s,both,eye} = scene(false,cafe);
+        const lines = meet(s,both);
+        if (cafe) assert.deepEqual(lines.slice(2).map(t=>t.s),J.lines.nb.during_cafe_break);
+        assert.equal(both[0]._cp,both[1],mode);
+        steps(s,both,4);
+        assert.equal(notices.length,0,mode);
+        if (mode === 'far') eye.x-=20;
+        if (mode === 'swap') both[1].npc.uuid='census:5001';
+        if (mode === 'online') fake.__game.online={hour:14,status:()=>({room:'other'})};
+        if (mode !== 'short') steps(s,both,2);
+        s.dispose();
+        delete fake.__game.online;
+        const earned = ['story','cafe','commute'].includes(mode);
+        assert.equal(saved().quests[0][1].stage,earned ? 4 : 3,mode);
+        assert.equal(notices.length,+earned,mode);
+        if (mode !== 'story') assert.deepEqual(saved().bonds,before.bonds,mode);
+      }
+      // Retry after the short leg. Friends can continue silently after
+      // reloading. A third walk must not pay the same stamp again.
+      for (let i=0;i<2;i++) {
+        const {s,both} = scene(false,true);
+        s.tick([],151); s.tick(both,.6);
+        assert.ok(!s.so.say.length && both[0]._cp===both[1]);
+        steps(s,both,6);
+        s.dispose();
+        assert.equal(saved().quests[0][1].stage,4);
+        assert.equal(notices.length,1);
+        assert.match(notices[0],/성동구 이웃 산책 완료/);
+      }
+      Object.defineProperty(globalThis,'localStorage',{configurable:true,value:fake.localStorage});
     }
 
     // A coworker and a relative of the same person, as in census tile
