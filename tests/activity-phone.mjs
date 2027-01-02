@@ -462,7 +462,14 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
     });
     assert.deepEqual((await inbox.allInnerTexts()).map(text => text.split('\n')[1]),
       ['Bridge', 'Library', 'Park', 'Fountain']);
-    await page.locator('#ph .ph-filter input').fill('Fountain');
+    const searchInbox = page.locator('#ph .ph-filter input');
+    await searchInbox.fill('NoSuchMessage');
+    assert.equal(await page.locator('#ph [data-no-match]').isVisible(), true);
+    await searchInbox.fill('');
+    assert.equal(await page.locator('#ph .bub:visible').count(), 4);
+    await searchInbox.fill('Fountain');
+    assert.equal(await page.locator('#ph [data-no-match]').isVisible(), false);
+    assert.equal(await page.locator('#ph .ph-c > h4:visible').count(), 0);
     assert.equal(await page.locator('#ph .bub:visible[data-k]').count(), 1);
     // Sending from the old tab must leave the draft intact and never
     // call chat on behalf of the newly selected citizen.

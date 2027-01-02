@@ -1292,7 +1292,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       // reply must stay in the inbox so filtering can still find it.
       const rest = sv.msgs.filter(x => !top.includes(x));
       const bubble = x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u, String(x.u).includes(':fam:')))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`;
-      return filterField('대화 또는 이름 검색')
+      return filterField('대화 또는 이름 검색') + '<div data-no-match role=status class=note hidden>검색 결과가 없어요</div>'
         + (top.length ? h4(rest.length ? T.noYm : T.inbox) + top.map(bubble).join('') : '')
         + (known ? h4(J.rk.f) + known : '') + h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || jobOf(n) || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
         + (ct.length ? h4(T.contacts) + ct.map(c => row('💬', c.n, esc(c.l), ago(c.at), () => openChat(c.u))).join('') : '')
@@ -1533,7 +1533,19 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (!field) return;
     field.oninput = () => {
       const query = norm(field.value);
-      for (const el of view.querySelectorAll(selector)) el.hidden = !match(el.textContent, query);
+      let found = false;
+      for (const el of view.querySelectorAll(selector)) {
+        el.hidden = !match(el.textContent, query);
+        if (!el.hidden) found = true;
+      }
+      const miss = view.querySelector('[data-no-match]');
+      if (miss) {
+        // Keep a matching thread next to the search field on short phones.
+        for (const el of miss.parentElement.children) {
+          if (el.matches('h4,.m,.note,.btn')) el.hidden = !!query;
+        }
+        miss.hidden = !query || found;
+      }
     };
   }
   function launcher() {
