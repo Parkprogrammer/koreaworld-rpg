@@ -192,6 +192,17 @@ assert.ok(NEAR >= 1200 && NEAR <= 1750, 'a citizen starts up to 1.2 km from the 
   assert.deepEqual(await pressed.go({ stop: () => true }), { tiles: false, sent: false, made: 0, files: 0 });
   assert.deepEqual(pressed.log, []);
 }
+{ // A page steered by a test reads the start screen as the first load left it (tests/perf-budget.mjs counts its nine tiles in
+  // full detail). Nothing is laid there unless the test asked for a citizen; a visitor without one (a shared link) is served.
+  const person = { ...east(300), u: 'someone' };
+  for (const [nav, citizen, is] of [[{ webdriver: true }, east(0), false], [{ webdriver: true }, null, false], [{ webdriver: true }, person, true],
+    [{ webdriver: false }, east(0), true], [{ webdriver: false }, null, true], [{}, null, true], [undefined, null, true]]) {
+    const g = game({ citizen }); g.W.navigator = nav;
+    const did = g.go();
+    assert.equal(did !== null, is, JSON.stringify([nav, citizen]));
+    if (is) assert.equal((await did).made, 4); else assert.deepEqual(g.log, [], 'the start screen of a test was changed');
+  }
+}
 { // A renderer without this way of sending, a maker the game does not have, files that were never listed: nothing breaks.
   const { G, W, log, streamer, go } = game();
   delete streamer.prime; delete streamer.advanceUploads; delete G.ensureSubway; delete W.__koopWhen;

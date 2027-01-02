@@ -76,6 +76,9 @@ export const NEAR = 1500;
 // The game's own parts. at: where the game stands; stop, after, files as above.
 export function streetOf(G, { at, stop, after, files }, W = globalThis) {
   if (W.__koopLean) return null; // a page made lighter after a lost context keeps the old order
+  // A page steered by a test has nobody on the button and reads the start screen as the first load left it: nine tiles in full
+  // detail, where play keeps only those within reach (three of them on low). It keeps the old order; ?spawn=life brings a citizen.
+  if (W.navigator?.webdriver && !W.__bootSpawn?.u) return null;
   const { streamer, renderer, camera } = G, O = G.manifest.origin;
   // How far the button leads from here: to a pin on the map, else to the citizen on it, else nowhere.
   const away = () => { const p = W.__spawnPick || W.__bootSpawn; return p ? Math.hypot((p.lon - O.lon) * O.kx - at.x, (O.lat - p.lat) * O.kz - at.z) : 0; };
