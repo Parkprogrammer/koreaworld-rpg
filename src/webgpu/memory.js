@@ -1,4 +1,4 @@
-// Six things that Three's node renderer keeps in memory for good and the game cannot afford.
+// Seven things that Three's node renderer keeps in memory for good and the game cannot afford.
 import { isWebKit } from './webkit.js';
 
 // 1. A shader builder leaves its notes on every node it visited, about half a megabyte for a wall. Some nodes keep
@@ -22,7 +22,7 @@ const WAIT = 4000; // ms
 // renderer: with it, still shapes rest outside the page's memory once the card has them (public/lib/geometry-rest.js).
 export function releaseUploads(attributes, renderer = null, now = () => performance.now()) {
   const update = attributes.update, queue = [];
-  const rest = a => { if (a.isInterleavedBufferAttribute) a = a.data; if (a._r !== undefined) globalThis.__koopRest?.up(a, renderer.backend.get(a).buffer, renderer.getContext()); };
+  const rest = a => { if (a.isInterleavedBufferAttribute) a = a.data; if (a._r !== undefined) { const d = renderer.backend.get(a); globalThis.__koopRest?.up(a, d.koopPlace ?? d.buffer, renderer.getContext()); } };
   attributes.update = function (attribute, type) {
     const known = this.has(attribute) && this.get(attribute).version !== undefined;
     // Three also sends anything marked as often changed to the GPU for every draw, changed or not. WebGLRenderer looks at
@@ -59,8 +59,9 @@ export function snugInstances(renderer) {
   function hold(a, n) {
     const room = Math.min(a.count, Math.max(8, Math.ceil(n * 1.25))), size = a.itemSize * a.array.BYTES_PER_ELEMENT;
     if (matrices(a)) place(a.array, 0, room * 16);
-    const buffer = device.createBuffer({ label: a.name, size: room * size, usage: V.VERTEX | V.COPY_SRC | V.COPY_DST });
-    device.queue.writeBuffer(buffer, 0, a.array, 0, room * a.itemSize);
+    // A place in a shared buffer where the lists are shared (7 below), else a buffer of its own.
+    const spot = renderer.lists?.lend(a, room * size), buffer = spot ? spot.buffer : device.createBuffer({ label: a.name, size: room * size, usage: V.VERTEX | V.COPY_SRC | V.COPY_DST });
+    device.queue.writeBuffer(buffer, spot ? spot.at : 0, a.array, 0, room * a.itemSize);
     // This upload covers the whole allocation. When more instances
     // become visible, hold reads the longer prefix from the CPU again.
     a.clearUpdateRanges();
@@ -75,8 +76,8 @@ export function snugInstances(renderer) {
       // Three widens small whole numbers to 32 bits, four times the size for the paint of the cars. A card reads them as they
       // are when a point fills whole groups of four bytes.
       if (small && tight && a === attribute && !a.normalized && !a.isStorageBufferAttribute && !a.isStorageInstancedBufferAttribute) {
-        const buffer = device.createBuffer({ label: a.name, size: a.array.byteLength, usage: V.VERTEX | V.COPY_SRC | V.COPY_DST });
-        device.queue.writeBuffer(buffer, 0, a.array); this.get(a).buffer = buffer;
+        const spot = renderer.lists?.lend(a, a.array.byteLength), buffer = spot ? spot.buffer : device.createBuffer({ label: a.name, size: a.array.byteLength, usage: V.VERTEX | V.COPY_SRC | V.COPY_DST });
+        device.queue.writeBuffer(buffer, spot ? spot.at : 0, a.array); this.get(a).buffer = buffer;
         return;
       }
       if (matrices(a)) place(a.array, 0, a.array.length);
@@ -86,11 +87,11 @@ export function snugInstances(renderer) {
   backend.updateAttribute = function (attribute) {
     const a = this.getBufferAttribute(attribute), room = a.koopRoom;
     if (room === undefined) { if (matrices(a)) place(a.array, 0, a.array.length); return update.call(this, attribute); }
-    const { buffer } = this.get(a), { array, itemSize, updateRanges: ranges } = a, end = room * itemSize, bytes = array.BYTES_PER_ELEMENT;
+    const { buffer, koopPlace: spot } = this.get(a), { array, itemSize, updateRanges: ranges } = a, end = room * itemSize, bytes = array.BYTES_PER_ELEMENT, base = spot ? spot.at : 0;
     const send = (from, to) => {
       if (itemSize === 16) { from -= from % 16; place(array, from, to); }
       const per = 4 / bytes; from -= from % per; to = Math.ceil(to / per) * per;
-      if (to > from) device.queue.writeBuffer(buffer, from * bytes, array, from, to - from);
+      if (to > from) device.queue.writeBuffer(buffer, base + from * bytes, array, from, to - from);
     };
     if (ranges.length) { for (const r of ranges) send(r.start, Math.min(end, r.start + r.count)); a.clearUpdateRanges(); } else send(0, end);
   };
@@ -99,9 +100,9 @@ export function snugInstances(renderer) {
     if (o.object.isInstancedMesh === true) {
       const n = o.object.count, list = o.getVertexBuffers();
       for (let i = 0; i < list.length; i++) if (list[i].koopRoom < n) {
-        const a = list[i], old = this.get(a).buffer;
+        const a = list[i], { buffer: old, koopPlace: spot } = this.get(a);
         if (a.koopRoom >= a.count) continue;
-        hold(a, n); stats.grown++; setTimeout(() => old.destroy(), LATER);
+        hold(a, n); stats.grown++; if (spot) renderer.lists.back(spot); else setTimeout(() => old.destroy(), LATER);
         // The pass remembers which lists are set by their attribute, which is still the same one.
         const { currentSets: sets } = this.get(o.context); if (sets) sets.attributes = {};
       }
@@ -237,8 +238,126 @@ export function shareBlocks(backend, slabSize = SLAB, most = SMALL) {
   return stats;
 }
 
-// 5 and 6 go on the backend as soon as its device is there, before what init() of the renderer puts over them: a module is asked
-// again with the text that was sent, which is the one lean-wgsl.js made. A backend that fails and is replaced gets neither.
+// 7. Three gives every list of points and every list of indices a buffer of its own. Chrome on Direct3D keeps a buffer that is
+// smaller than 4 MB in a place whose size is a power of two, 64 KB at least: at Gangnam 1,900 buffers with 384 MB of numbers
+// took 526 MB of the graphics card. Here the lists of at most LIST bytes lie one after the other in shared buffers, and a draw
+// sets each by where it lies. A place that is given back is taken again only a second later, as a buffer that was replaced is
+// destroyed above: a shadow drawn in the middle of a picture must not write over what the picture has already drawn from.
+// A list that Three lays out anew for every change (three small numbers a point) keeps its own.
+const SHARED = [1 << 18, 1 << 20, 1 << 22], LIST = 1 << 20;
+const patched = new WeakSet();
+let drawing = null, drawer = null; // the draw under way, for the encoders
+function placeLists(kinds) {
+  for (const kind of kinds) {
+    const P = kind?.prototype;
+    if (!P || patched.has(P)) continue;
+    patched.add(P);
+    const vertex = P.setVertexBuffer, index = P.setIndexBuffer;
+    // The list notes its place itself, which is quicker to read than the renderer's note of it. Another renderer that draws the
+    // same list has another place, in a buffer of its own.
+    const where = (list, buffer) => { const place = list?.koopSpot; return place !== undefined && place.buffer === buffer ? place : list ? drawer.get(list).koopPlace : undefined; };
+    P.setVertexBuffer = function (slot, buffer, offset, size) {
+      if (drawing === null || offset !== undefined || buffer.koopShared !== true) return vertex.call(this, slot, buffer, offset, size);
+      const place = where(drawing.getVertexBuffers()[slot], buffer);
+      return place === undefined ? vertex.call(this, slot, buffer) : vertex.call(this, slot, buffer, place.at, place.size);
+    };
+    P.setIndexBuffer = function (buffer, format, offset, size) {
+      if (drawing === null || offset !== undefined || buffer.koopShared !== true) return index.call(this, buffer, format, offset, size);
+      const place = where(drawing.getIndex(), buffer);
+      return place === undefined ? index.call(this, buffer, format) : index.call(this, buffer, format, place.at, place.size);
+    };
+  }
+}
+export function shareLists(backend, sizes = SHARED, most = LIST, kinds = [globalThis.GPURenderPassEncoder, globalThis.GPURenderBundleEncoder], now = () => performance.now(), wait = LATER) {
+  const { device, attributeUtils: utils } = backend, U = GPUBufferUsage, PLAIN = U.VERTEX | U.INDEX | U.COPY_SRC | U.COPY_DST;
+  const create = utils.createAttribute, update = utils.updateAttribute, destroy = utils.destroyAttribute, make = device.createBuffer, draw = backend.draw;
+  const slabs = [], back = [], tail = new Uint8Array(4), stats = { slabs: 0, places: 0, bytes: 0 };
+  let asked = false;
+  placeLists(kinds);
+  function take(size) {
+    for (const slab of slabs) for (let i = 0; i < slab.free.length; i++) {
+      const f = slab.free[i];
+      if (f[1] < size) continue;
+      const at = f[0];
+      f[0] += size; if (!(f[1] -= size)) slab.free.splice(i, 1);
+      slab.used += size;
+      return { buffer: slab.buffer, at, size, slab };
+    }
+    let bytes = sizes[Math.min(slabs.length, sizes.length - 1)];
+    while (bytes < size) bytes *= 2;
+    const buffer = make.call(device, { label: 'lists', size: bytes, usage: PLAIN }); buffer.koopShared = true;
+    slabs.push({ buffer, free: [[0, bytes]], used: 0 }); stats.slabs++;
+    return take(size);
+  }
+  function give({ at, size, slab }) {
+    const { free } = slab;
+    let i = free.findIndex(f => f[0] > at);
+    if (i < 0) i = free.length;
+    free.splice(i, 0, [at, size]);
+    if (i + 1 < free.length && at + size === free[i + 1][0]) { free[i][1] += free[i + 1][1]; free.splice(i + 1, 1); }
+    if (i && free[i - 1][0] + free[i - 1][1] === at) { free[i - 1][1] += free[i][1]; free.splice(i, 1); }
+    if (!(slab.used -= size)) { slab.buffer.destroy(); slabs.splice(slabs.indexOf(slab), 1); stats.slabs--; }
+  }
+  // A place for list `a` of `size` bytes, a multiple of four, noted for the draws. None for one that is too long.
+  const lend = (a, size) => {
+    const data = backend.get(a), place = size > most ? undefined : take(size);
+    data.koopPlace = a.koopSpot = place;
+    if (place !== undefined) { data.buffer = place.buffer; stats.places++; stats.bytes += size; }
+    return place;
+  };
+  const giveBack = place => { place.gone = now(); back.push(place); stats.places--; stats.bytes -= place.size; };
+  // Three fills a new buffer through its mapped range. A small plain one gets a sheet of paper instead, the same one every
+  // time, and what Three wrote on it, widened and rounded up as Three does it, goes to the place.
+  const sheet = new Uint8Array(Math.ceil(most / 8) * 8), paper = { size: 0, getMappedRange: () => sheet.buffer, unmap() {}, destroy() {} };
+  device.createBuffer = function (d) {
+    if (!asked || d.mappedAtCreation !== true || !d.size || d.size > most || d.usage & ~PLAIN) return make.call(this, d);
+    paper.size = d.size; sheet.fill(0, d.size - 4, d.size); // the end of the last group of four, which the numbers may not reach
+    return paper;
+  };
+  utils.createAttribute = function (attribute, usage) {
+    const a = backend.getBufferAttribute(attribute), data = backend.get(a);
+    if (data.buffer !== undefined) return create.call(this, attribute, usage);
+    asked = true;
+    try { create.call(this, attribute, usage); } finally { asked = false; }
+    if (data.buffer !== paper) return;
+    const { size } = paper;
+    if (data._paddedItemSize !== undefined) { device.queue.writeBuffer(data.buffer = make.call(device, { label: a.name, size, usage }), 0, sheet, 0, size); return; }
+    const place = lend(a, size);
+    device.queue.writeBuffer(place.buffer, place.at, sheet, 0, size);
+  };
+  utils.updateAttribute = function (attribute) {
+    const a = backend.getBufferAttribute(attribute), place = backend.get(a).koopPlace;
+    if (place === undefined) return update.call(this, attribute);
+    const { array, updateRanges: ranges } = a, per = array.BYTES_PER_ELEMENT, length = array.byteLength;
+    // Whole groups of four bytes, and never past the place: an array that grew would write over the next list. Numbers of four
+    // bytes go as they are; smaller ones are read as bytes, which a list of positions that changes every picture does not pay.
+    const bytes = per === 4 ? null : new Uint8Array(array.buffer, array.byteOffset, length);
+    const send = (from, to) => {
+      from -= from % 4; to = Math.min(Math.ceil(to / 4) * 4, place.size);
+      const whole = Math.min(to, length - length % 4);
+      if (whole > from) { if (bytes === null) device.queue.writeBuffer(place.buffer, place.at + from, array, from / 4, (whole - from) / 4); else device.queue.writeBuffer(place.buffer, place.at + from, bytes, from, whole - from); }
+      // The last numbers of an array that does not end on a group of four.
+      if (bytes !== null && to > whole && whole >= from && whole < length) { tail.fill(0); tail.set(bytes.subarray(whole)); device.queue.writeBuffer(place.buffer, place.at + whole, tail); }
+    };
+    if (ranges.length) { for (const r of ranges) send(r.start * per, (r.start + r.count) * per); a.clearUpdateRanges(); } else send(0, length);
+  };
+  utils.destroyAttribute = function (attribute) {
+    const a = backend.getBufferAttribute(attribute), place = backend.get(a).koopPlace;
+    if (place === undefined) return destroy.call(this, attribute);
+    giveBack(place); backend.delete(a); if (a.koopSpot === place) a.koopSpot = undefined;
+  };
+  backend.draw = function (o, info) {
+    drawing = o; drawer = this;
+    try { return draw.call(this, o, info); } finally { drawing = null; }
+  };
+  // Called for every picture: the places that were given back long enough ago are free again.
+  function sweep() { const t = now() - wait; while (back.length && back[0].gone <= t) give(back.shift()); }
+  return { sweep, stats, lend, back: giveBack };
+}
+
+// 5, 6 and 7 go on the backend as soon as its device is there, before what init() of the renderer puts over them: a module is asked
+// again with the text that was sent, which is the one lean-wgsl.js made. A backend that fails and is replaced gets none of them.
+// Safari keeps its modules and its buffers: what they take there is not measured.
 export function leanBackend(renderer, modules = !isWebKit()) {
   const { backend } = renderer, init = backend.init;
   backend.init = async function (...args) {
@@ -246,5 +365,6 @@ export function leanBackend(renderer, modules = !isWebKit()) {
     if (!this.isWebGPUBackend) return;
     if (modules) renderer.lent = lendModules(this);
     renderer.blocks = shareBlocks(this);
+    if (modules) renderer.lists = shareLists(this);
   };
 }

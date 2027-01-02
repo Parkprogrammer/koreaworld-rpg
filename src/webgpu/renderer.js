@@ -124,7 +124,7 @@ export class GameRenderer extends WebGPURenderer {
     // A step over the whole picture, one of twenty in each frame, has no cells, sky or tier of its own.
     if (scene.isQuadMesh) return super.render(scene, camera);
     this.missed = null;
-    this.release(); this.keep?.sweep(); this.lent?.sweep(); this.strays?.sweep();
+    this.release(); this.keep?.sweep(); this.lent?.sweep(); this.lists?.sweep(); this.strays?.sweep();
     if (this.main) paintCells(this);
     if (keepEnvironment(scene)) this.picture?.refresh();
     if (this.picture?.takes(scene, camera) && this.picture.render(scene, camera)) return;
@@ -133,7 +133,7 @@ export class GameRenderer extends WebGPURenderer {
   // The game draws several scenes over each other in draw(), with its usual calls. The first scene names the picture.
   layers(scenes, camera, draw) {
     const [scene, ...others] = scenes;
-    this.release(); this.keep?.sweep(); this.lent?.sweep(); this.strays?.sweep(); paintCells(this);
+    this.release(); this.keep?.sweep(); this.lent?.sweep(); this.lists?.sweep(); this.strays?.sweep(); paintCells(this);
     if (scenes.map(s => keepEnvironment(s)).some(Boolean)) this.picture?.refresh();
     if (!this.initialized || this.picture?.takes(scene, camera) && this.picture.render(scene, camera, draw, others)) return;
     draw();

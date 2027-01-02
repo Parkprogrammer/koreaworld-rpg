@@ -9,6 +9,7 @@
 // 6. Objects that were taken out of the scene leave Three's list, also when their material stays in use, and may come back.
 // 7. The page holds a shader's module only while pipelines are made from it, and asks again with the same text (lendModules).
 // 8. Small blocks of values are places in shared buffers, and the picture is the same as with a buffer each (shareBlocks).
+// 9. Small lists of points and indices are places in shared buffers, set by their place in every draw (shareLists).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -17,7 +18,7 @@ import { plainCore } from '../scripts/three-plain-rows.mjs';
 import { restingCore } from '../scripts/vite-three-lean.mjs';
 import { askKinds } from '../scripts/vite-webgpu.mjs';
 import { launch } from './helpers/webgpu-browser.mjs';
-import { forgetStrays, lendModules, shareBlocks } from '../src/webgpu/memory.js';
+import { forgetStrays, lendModules, shareBlocks, shareLists } from '../src/webgpu/memory.js';
 import { keepPipelines, HOLD } from '../src/webgpu/keep-pipelines.js';
 
 // A shader without a user rests, comes back without being built, and goes after a while.
@@ -94,6 +95,60 @@ import { keepPipelines, HOLD } from '../src/webgpu/keep-pipelines.js';
   assert.deepEqual([place(e), place(f), buffers.length], [[0, 256, 512], [1, 512, 512], 2], 'a place that was given back goes to a block of its size');
   assert.deepEqual(writes.map(w => [w[0].n, w[1], w[2].some(Boolean), w[3], w[4]]), [[0, 256, false, 0, 512]], 'and is emptied first: Three does not send the values that are nothing');
   console.log('webgpu shared blocks: ok');
+}
+
+// Small lists share buffers: each is written and set at its place, and a place that was given back is taken again after the picture.
+{
+  globalThis.GPUBufferUsage = { ...globalThis.GPUBufferUsage, COPY_SRC: 4, INDEX: 16, VERTEX: 32, STORAGE: 128 };
+  const notes = new Map(), buffers = [], writes = [], sets = [], own = [], V = 44, I = 28;
+  class Pass { setVertexBuffer(...a) { sets.push(['v', ...a]); } setIndexBuffer(...a) { sets.push(['i', ...a]); } }
+  const device = {
+    createBuffer: d => { const b = { ...d, n: buffers.length, gone: false, destroy() { b.gone = true; }, getMappedRange: () => b.paper ||= new ArrayBuffer(d.size), unmap() {} }; buffers.push(b); return b; },
+    queue: { writeBuffer: (b, at, data, from = 0, count = data.length - from) => { const part = data.subarray(from, from + count); writes.push([b.n, at, [...new Uint8Array(part.buffer, part.byteOffset, part.byteLength)]]); } },
+  };
+  // As Three does it: a buffer mapped when made, filled and unmapped.
+  const utils = {
+    createAttribute(x, usage) { if (backend.get(x).buffer !== undefined) return; const size = Math.ceil(x.array.byteLength / 4) * 4, b = device.createBuffer({ label: x.name, size, usage, mappedAtCreation: true }); new x.array.constructor(b.getMappedRange(), 0, x.array.length).set(x.array); b.unmap(); backend.get(x).buffer = b; if (x.padded) backend.get(x)._paddedItemSize = 4; },
+    updateAttribute(x) { own.push(['write', x.name]); }, destroyAttribute(x) { own.push(['drop', x.name]); backend.get(x).buffer.destroy(); backend.delete(x); },
+  };
+  const backend = { device, attributeUtils: utils, getBufferAttribute: x => x.data || x, get(k) { let v = notes.get(k); if (!v) notes.set(k, v = {}); return v; }, delete(k) { notes.delete(k); },
+    draw(o) { const pass = new Pass(); o.lists.forEach((x, slot) => pass.setVertexBuffer(slot, this.get(x).buffer)); if (o.index) pass.setIndexBuffer(this.get(o.index).buffer, 'uint16'); } };
+  let clock = 0;
+  const { sweep, stats } = shareLists(backend, [64, 128], 48, [Pass], () => clock, 10);
+  const list = (name, array, more) => ({ name, array, updateRanges: [], clearUpdateRanges() { this.updateRanges = []; }, ...more }), bytes = a => [...new Uint8Array(a.buffer, 0, a.byteLength)];
+  const p = list('p', new Float32Array([1, 2, 3, 4, 5, 6, 7, 8, 9])), q = list('q', new Float32Array([10, 11, 12])), ix = list('ix', new Uint16Array([0, 1, 2])), big = list('big', new Float32Array(13).fill(3));
+  const kept = list('kept', new Float32Array(4)), padded = list('padded', new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]), { padded: true }), r = list('r', new Float32Array([20, 21, 22, 23]));
+  for (const x of [p, q, big, padded]) utils.createAttribute(x, V);
+  utils.createAttribute(ix, I); utils.createAttribute(r, V); utils.createAttribute(kept, V | 128);
+  const place = x => { const k = backend.get(x).koopPlace; return k && [k.buffer.n, k.at, k.size]; };
+  assert.deepEqual([p, q, big, padded, r, ix, kept].map(place), [[0, 0, 36], [0, 36, 12], undefined, undefined, [3, 0, 16], [0, 48, 8], undefined], 'lists follow each other, and the one that does not fit starts a larger buffer');
+  assert.deepEqual(buffers.map(b => [b.size, b.usage, !!b.mappedAtCreation]), [[64, 60, false], [52, V, true], [8, V, false], [128, 60, false], [16, V | 128, true]], 'large, laid out anew by Three, or read by a compute shader: a buffer of its own');
+  assert.deepEqual(writes, [[0, 0, bytes(p.array)], [0, 36, bytes(q.array)], [2, 0, bytes(padded.array)], [0, 48, [0, 0, 1, 0, 2, 0, 0, 0]], [3, 0, bytes(r.array)]]);
+  assert.deepEqual(stats, { slabs: 2, places: 4, bytes: 72 });
+  utils.createAttribute(p, V); assert.equal(buffers.length, 5, 'asked twice, made once');
+  const shape = { lists: [p, q, big], index: ix, getVertexBuffers() { return this.lists; }, getIndex() { return this.index; } };
+  backend.draw(shape); new Pass().setVertexBuffer(0, buffers[0]); new Pass().setIndexBuffer(buffers[0], 'uint16');
+  assert.deepEqual(sets.map(([k, ...a]) => [k, ...a.map(x => x?.n ?? x)]), [['v', 0, 0, 0, 36], ['v', 1, 0, 36, 12], ['v', 2, 1, undefined, undefined], ['i', 0, 'uint16', 48, 8], ['v', 0, 0, undefined, undefined], ['i', 0, 'uint16', undefined, undefined]], 'set at its place in a draw, left alone outside one');
+  writes.length = 0; p.updateRanges = [{ start: 1, count: 2 }, { start: 8, count: 1 }]; utils.updateAttribute(p); utils.updateAttribute(big);
+  ix.array = new Uint16Array([7, 8, 9]); utils.updateAttribute(ix);
+  assert.deepEqual([writes, p.updateRanges, own], [[[0, 4, bytes(new Float32Array([2, 3]))], [0, 32, bytes(new Float32Array([9]))], [0, 48, [7, 0, 8, 0]], [0, 52, [9, 0, 0, 0]]], [], [['write', 'big']]], 'only the changed numbers go, at the place of the list');
+  writes.length = 0; q.array = new Float32Array(9).fill(5); utils.updateAttribute(q);
+  assert.deepEqual(writes, [[0, 36, bytes(new Float32Array(3).fill(5))]], 'a list that grew is not written over the next one');
+  utils.destroyAttribute(q); utils.destroyAttribute(big);
+  clock = 9; sweep(); const s = list('s', new Float32Array(3)); utils.createAttribute(s, V);
+  clock = 10; sweep(); const t = list('t', new Float32Array(3)); utils.createAttribute(t, V);
+  assert.deepEqual([notes.has(q), own.at(-1), place(s), place(t), buffers[1].gone], [false, ['drop', 'big'], [3, 16, 12], [0, 36, 12], true], 'a place is taken again only when no picture can still draw from it');
+  utils.destroyAttribute(r); clock = 15; utils.destroyAttribute(s); clock = 24; sweep(); assert.equal(buffers[3].gone, false); clock = 25; sweep();
+  assert.deepEqual([buffers[3].gone, buffers[0].gone, stats], [true, false, { slabs: 1, places: 3, bytes: 56 }], 'a shared buffer that is empty is given back');
+  // Another renderer draws the same list: it has its own place for it, and each sets its own.
+  const notes2 = new Map(), made2 = [], device2 = { createBuffer: d => { const b = { ...d, n: 100 + made2.length, destroy() {}, getMappedRange: () => new ArrayBuffer(d.size), unmap() {} }; made2.push(b); return b; }, queue: { writeBuffer() {} } };
+  const other = { device: device2, getBufferAttribute: x => x, get(k) { let v = notes2.get(k); if (!v) notes2.set(k, v = {}); return v; }, delete(k) { notes2.delete(k); }, draw: backend.draw,
+    attributeUtils: { createAttribute(x, usage) { const b = device2.createBuffer({ size: x.array.byteLength, usage, mappedAtCreation: true }); new x.array.constructor(b.getMappedRange()).set(x.array); other.get(x).buffer = b; }, updateAttribute() {}, destroyAttribute() {} } };
+  shareLists(other, [256], 48, [Pass]);
+  const first = list('first', new Float32Array(2)); other.attributeUtils.createAttribute(first, V); other.attributeUtils.createAttribute(p, V);
+  sets.length = 0; backend.draw({ ...shape, lists: [p], index: null }); other.draw({ ...shape, lists: [p], index: null });
+  assert.deepEqual(sets.map(([, slot, b, at, size]) => [slot, b.n, at, size]), [[0, 0, 0, 36], [0, 100, 8, 36]], 'a list that two renderers draw lies at its own place in each');
+  console.log('webgpu shared lists: ok');
 }
 
 const root = process.cwd();
@@ -392,5 +447,52 @@ try {
     assert.deepEqual([lean.held, lean.again], [0, 2], 'both modules were let go and asked again for the pipeline of the two-sided tile');
     assert.ok(lean.buffers[0] > 40 && lean.buffers[1] === lean.blocks.slabs && lean.blocks.slabs <= 2 && lean.blocks.places > 40, 'a buffer each became places in one or two: ' + lean.buffers);
     console.log('webgpu lent modules and shared blocks in pictures: ok');
+  }
+  const shared = await page.evaluate(async () => {
+    const T = await import('three/webgpu'), { shareLists, snugInstances } = await import('/src/webgpu/memory.js'), W = 96, errors = [];
+    const make = async on => {
+      const r = new T.WebGPURenderer({ canvas: document.createElement('canvas') }); await r.init(); if (!r.backend.isWebGPUBackend) return null;
+      r.backend.device.addEventListener('uncapturederror', e => errors.push(e.error.message.slice(0, 300)));
+      let buffers = 0; const { device } = r.backend, buffer = device.createBuffer.bind(device); device.createBuffer = d => { if (d.usage & (GPUBufferUsage.VERTEX | GPUBufferUsage.INDEX)) buffers++; return buffer(d); };
+      const lists = on ? r.lists = shareLists(r.backend, [1 << 12, 1 << 14], 2048, undefined, undefined, 0) : null, snug = snugInstances(r);
+      const scene = new T.Scene(), camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 5), target = new T.RenderTarget(W, W), meshes = []; camera.position.z = 2;
+      const put = (m, i) => { m.position.set(i % 8 / 4 - .9, (i >> 3) / 3 - .8, 0); scene.add(m); return m; };
+      const tile = (i, w, h, parts = 1) => put(new T.Mesh(new T.PlaneGeometry(w, h, parts, parts), new T.MeshBasicNodeMaterial({ color: new T.Color().setHSL(i / 48, 1, .5) })), i);
+      for (let i = 0; i < 40; i++) meshes.push(tile(i, .2, .2));
+      // Three indices in two bytes each do not fill whole groups of four, and colours in single bytes come in fours and in threes.
+      const corner = (i, colors, size) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-.1, -.1, 0, .1, -.1, 0, 0, .1, 0]), 3)); g.setIndex(new T.BufferAttribute(new Uint16Array([0, 1, 2]), 1)); if (colors) g.setAttribute('color', new T.BufferAttribute(new Uint8Array(colors), size, true)); return put(new T.Mesh(g, new T.MeshBasicNodeMaterial({ vertexColors: !!colors })), i); };
+      const plain = corner(40), four = corner(41, [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255], 4); corner(42, [255, 255, 0, 0, 255, 255, 255, 0, 255], 3);
+      tile(43, .2, .2, 16); // too long for a shared buffer here
+      // Room for twenty, five drawn: memory.js holds the five on the card, in a place as well.
+      const many = put(new T.InstancedMesh(new T.PlaneGeometry(.03, .03), new T.MeshBasicNodeMaterial({ color: 'white' }), 20), 44);
+      for (let k = 0; k < 20; k++) many.setMatrixAt(k, new T.Matrix4().makeTranslation(k % 5 * .05 - .1, (k / 5 | 0) * .05 - .06, 0));
+      many.count = 5;
+      const shot = async () => { lists?.sweep(); r.setRenderTarget(target); r.render(scene, camera); r.setRenderTarget(null); return [...await r.readRenderTargetPixelsAsync(target, 0, 0, W, W)]; };
+      const shots = [await shot()];
+      // A few numbers of a list change, then a whole list, then indices and colours.
+      const at = meshes[5].geometry.attributes.position; at.array[0] -= .08; at.array[1] += .08; at.addUpdateRange(0, 3); at.needsUpdate = true; shots.push(await shot());
+      const all = meshes[6].geometry.attributes.position; for (let k = 0; k < all.array.length; k += 3) all.array[k] *= .5; all.needsUpdate = true;
+      many.setMatrixAt(4, new T.Matrix4().makeTranslation(.1, .1, 0)); many.instanceMatrix.needsUpdate = true; shots.push(await shot());
+      plain.geometry.index.array.set([0, 2, 1]); plain.geometry.index.needsUpdate = true; plain.material.side = T.BackSide; plain.material.needsUpdate = true;
+      four.geometry.attributes.color.array.set([255, 255, 255, 255], 4); four.geometry.attributes.color.needsUpdate = true; shots.push(await shot());
+      // Some leave and others come: their places are given back and taken again.
+      for (let i = 0; i < 10; i++) { scene.remove(meshes[i]); meshes[i].material.dispose(); meshes[i].geometry.dispose(); }
+      shots.push(await shot());
+      for (let i = 0; i < 10; i++) tile(i, .1, .3, 2).position.y = .85;
+      shots.push(await shot());
+      // More of them are drawn than the card holds: the list moves to a longer place.
+      many.count = 18; shots.push(await shot());
+      return { shots, buffers, stats: lists?.stats, grown: snug.grown };
+    };
+    const a = await make(false), b = await make(true); if (!a || !b) return null;
+    return { same: a.shots.map((s, i) => s.filter((v, k) => v !== b.shots[i][k]).length), lit: a.shots.map(s => s.reduce((n, v, k) => n + (k % 4 < 3 ? v : 0), 0)), buffers: [a.buffers, b.buffers], stats: b.stats, grown: [a.grown, b.grown], errors };
+  });
+  if (shared) {
+    console.log(JSON.stringify(shared)); assert.deepEqual(shared.errors, []);
+    assert.ok(shared.same.every(n => n === 0), 'shared lists change the picture: ' + shared.same);
+    assert.ok(new Set(shared.lit).size === 7 && shared.lit.every(n => n > 1e5), 'every step shows another picture: ' + shared.lit);
+    assert.deepEqual(shared.grown, [1, 1], 'the list of the many grew once');
+    assert.ok(shared.buffers[0] > 100 && shared.buffers[1] < 10 && shared.stats.places > 80 && shared.stats.slabs <= 4, 'a buffer each became places in a few: ' + shared.buffers);
+    console.log('webgpu shared lists in pictures: ok');
   }
 } finally { await browser.close(); server.close(); }
