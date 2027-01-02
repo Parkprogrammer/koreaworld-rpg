@@ -352,6 +352,11 @@ first().run(); assert.match(w.said.at(-1), /빌려주지 않습니다/); assert.
     assert.equal(cues(/이제 스틱.*해변/), 2);
     assert.equal(cues(/해변을 향했어요.*스틱/), 2);
     assert.equal(cues(/위로 밀어 일어서고.*좌우/), 2);
+    // Touch toasts page one sentence at a time. Show this wave's distance
+    // immediately, beside the replay action which names the day's best.
+    const { pieces, plain } = await import('../public/ui/messages.js');
+    const [firstLine] = pieces(plain(visible.at(-1)), s => s.length <= 22);
+    assert.ok(firstLine.includes(Math.round(rider.last.far) + 'm'), firstLine);
     assert.equal(w.won, cash - R.RENT, 'the second wave uses the same board');
     w.K.say = say; w.G.toast = toast;
     w.G.keys.clear();

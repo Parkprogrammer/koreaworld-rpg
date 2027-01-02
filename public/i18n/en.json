@@ -57164,10 +57164,10 @@
   "🎫 오늘 이용권이 없어요. 먼저 보드를 빌리세요": "🎫 No pass for today. Rent a board first.",
   "🎫 이용권 확인이 늦어지고 있어요. 잠시 후 다시 눌러 주세요": "🎫 We couldn't check your pass. Try again in a moment.",
   "다시 타기 (오늘 최고 {far}m)": "Surf again (best today {far} m)",
-  "🏄 첫 성공! {up}초 서서 탔습니다. {far}m, {s}초 만에 물가로 나왔습니다": "🏄 First stand! {up} s upright. {far} m to shore in {s} s.",
-  "🏄 {up}초 서서 탔습니다. {far}m, {s}초 만에 물가로 나왔습니다": "🏄 {up} s upright. {far} m to shore in {s} s.",
+  "🏄 첫 성공, {far}m! {up}초 서서 탔습니다. {s}초 만에 물가로 나왔습니다": "🏄 First stand, {far} m! {up} s upright. Reached shore in {s} s.",
+  "🏄 {far}m, {up}초 서서 탔습니다. {s}초 만에 물가로 나왔습니다": "🏄 {far} m, {up} s upright. Reached shore in {s} s.",
   "🏄 {far}m, 잠깐 일어섰어요! 다음엔 2초 넘게 서 보세요": "🏄 {far} m. You got up! Try staying up for over 2 seconds.",
   "🏄 엎드린 채 {far}m를 타고 {s}초 만에 물가로 나왔습니다": "🏄 Rode prone for {far} m in {s} s.",
-  "🏄 첫 성공! {up}초 서서 탔습니다. 총 {s}초 동안 {far}m": "🏄 First stand! {up} s upright. {far} m in {s} s total.",
-  "🏄 {up}초 서서 탔습니다. 총 {s}초 동안 {far}m": "🏄 {up} s upright. {far} m in {s} s total."
+  "🏄 첫 성공, {far}m! 전체 {s}초 중 {up}초 서서 탔습니다": "🏄 First stand, {far} m! {up} s upright. {s} s in total.",
+  "🏄 {far}m, 전체 {s}초 중 {up}초 서서 탔습니다": "🏄 {far} m, {up} s upright. {s} s in total."
 }

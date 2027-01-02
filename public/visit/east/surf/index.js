@@ -288,12 +288,12 @@ export async function create(K) {
       const first = r.stood > 2 && S.once('stood', 60);
       if (n === 'beach') {
         // One result on landing. The next action already shows the best.
-        if (first) return say('🏄 첫 성공! {up}초 서서 탔습니다. {far}m, {s}초 만에 물가로 나왔습니다', slots);
-        return say(r.stood > 2 ? '🏄 {up}초 서서 탔습니다. {far}m, {s}초 만에 물가로 나왔습니다' :
+        if (first) return say('🏄 첫 성공, {far}m! {up}초 서서 탔습니다. {s}초 만에 물가로 나왔습니다', slots);
+        return say(r.stood > 2 ? '🏄 {far}m, {up}초 서서 탔습니다. {s}초 만에 물가로 나왔습니다' :
           '🏄 엎드린 채 {far}m를 타고 {s}초 만에 물가로 나왔습니다', slots);
       }
-      if (first) return say('🏄 첫 성공! {up}초 서서 탔습니다. 총 {s}초 동안 {far}m', slots);
-      say(r.stood > 2 ? '🏄 {up}초 서서 탔습니다. 총 {s}초 동안 {far}m' : '🏄 엎드린 채 {s}초 동안 {far}m를 탔습니다. 파도를 잡으면 바로 일어서 보세요', slots);
+      if (first) return say('🏄 첫 성공, {far}m! 전체 {s}초 중 {up}초 서서 탔습니다', slots);
+      say(r.stood > 2 ? '🏄 {far}m, 전체 {s}초 중 {up}초 서서 탔습니다' : '🏄 엎드린 채 {s}초 동안 {far}m를 탔습니다. 파도를 잡으면 바로 일어서 보세요', slots);
     }
   }
   /** the waves, the board under the player, and those who wait outside the break */
