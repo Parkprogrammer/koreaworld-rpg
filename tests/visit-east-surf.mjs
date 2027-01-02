@@ -36,6 +36,21 @@ for (const H of [.6, 1, 1.6]) {
   const { s, notes } = session(H); assert.equal(s.mode, 'out', `H ${H}: back on the beach`); assert.ok(notes.includes('caught') && notes.at(-1) === 'beach', notes.join(' ')); const r = s.last;
   assert.ok(r.stood > 8 && r.far > 40 && r.far < 260 && r.t > 10 && r.t < 60, JSON.stringify(r)); assert.ok(r.clean > 2, 'some of it on the open face'); assert.ok(r.far / r.t > 2.5 && r.far / r.t < 9, `${(r.far / r.t).toFixed(1)} m/s`);
 }
+// Steering against either end of the beach cannot make a shorter wave beat the day's best.
+for (const dir of [-1, 1]) {
+  const sea = R.createSea(1, 1), s = R.createSurfer(sea, 7, dir * (R.WIDE - 1)), input = { dir };
+  let path = 0, reached = false;
+  for (let i = 0; i < 20 * 240 && !s.last; i++) {
+    const { u, v, mode } = s;
+    sea.step(.05); s.step(.05, ...bot(sea, s, input));
+    if (mode !== 'ride') continue;
+    reached ||= Math.abs(s.v) === R.WIDE;
+    path += Math.hypot(s.u - u, s.v - v);
+  }
+  assert.ok(reached && s.last, 'an actual wave reaches the edge');
+  assert.ok(Math.abs(path - s.last.far) < 1e-6, 'score only the path travelled');
+  assert.ok(Math.abs(s.v) <= R.WIDE, 'stay in bounds through dismount');
+}
 // lying down the wave still carries one in, straight and slower along the shore; without paddling nothing is caught and the foam pushes one back
 { const a = session(1, { prone: true }).s.last, b = session(1).s.last; assert.equal(a.stood, 0); assert.ok(a.far < b.far, `${a.far} ${b.far}`); const { s, notes } = session(1, { lazy: true }, 240); assert.equal(s.rides, 0); assert.ok(!notes.includes('caught')); }
 { const sea = R.createSea(1.2, 2), s = R.createSurfer(sea, 30, 0); let pushed = 0; for (let i = 0; i < 20 * 60; i++) { sea.step(.05); const u = s.u; s.step(.05, 0, 0, false); if (s.note === 'washed') pushed++; assert.ok(s.u <= u + 1e-9, 'never carried out to sea'); } assert.ok(pushed >= 2, 'broken waves wash over one who sits inside the break'); }
