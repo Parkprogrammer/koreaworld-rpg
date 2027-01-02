@@ -45,7 +45,7 @@ export function createHabits(acts, { seed = 0, skirt = false } = {}) {
       else {
         // At a table the spoon and the cup lie on it already: whoever eats lifts exactly those. street.js moves them with the hand.
         const s = c.spoon, cup = c.cup, k = 1 / (c._size || 1);
-        if (s?.place) { if (s.weight > 0) { const side = s.side > 0 ? 'L' : 'R'; keep('spoon', 'spoon', 'both', { side, arg: { tip: near(s), dir: s.rest, lift: s.lift, weight: s.weight, home: s.home } }); } }
+        if (s?.place) { if (s.weight > 0) { const side = s.side > 0 ? 'L' : 'R'; keep('spoon', 'spoon', 'both', { side, arg: { tip: near(s), table: Number.isFinite(s.tableY) ? (s.tableY - (c._gy ?? c.y)) * k : undefined, dir: s.rest, lift: s.lift, weight: s.weight, home: s.home } }); } }
         else if (cup) keep('drink', 'drink', cup.side, { arg: { p: near(cup), lift: cup.lift, near: cup.near } });
         // work in a shop
         if (c.task === 'tray') keep('work', 'carry_tray', 'both'); else if (c.task === 'serve') keep('work', 'give', 'both', { side: 'R' });

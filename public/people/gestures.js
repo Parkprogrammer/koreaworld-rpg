@@ -232,7 +232,11 @@ const LIST = {
     if (!g.home) { o.spine(.16 * up ** 3 + .05 * w); o.head((.26 - .20 * up) * w); }
     const tip = g.tip.map((x, i) => x + (m[i] + [0, -.004, .012][i] * z - x) * up); tip[1] += .03 * sin(PI * up);
     const d = [-k * (.62 + .1 * up), -.52 + .52 * up, .42 - 1.0 * up], l = Math.hypot(...d), a = d.map(x => x / l), grip = tip.map((x, i) => x - a[i] * .135); o.hand(o.side, { point: grip, palm: [-.55 + .2 * up, -.72 + .5 * up, -.30 - .4 * up], fingers: [-.70, -.30 + .5 * up, .62 - .75 * up], pole: [.55, -1, -.1], hand: 'pinch', via: 'index', k: w });
-    o.hand(o.other, { point: [-k * .17 * z, g.tip[1] - .055, g.tip[2] - .12 * z], palm: [-.3, -1, 0], fingers: [-.6, 0, .8], pole: [.6, -1, -.3], hand: 'loose', k: w }); g.grip = grip; g.axis = a; o.mood({ open: .5 * smooth((up - .72) / .2), round: .10 * (1 - up) });
+    // Lay the fingertips on the worktop. A low plate and a full soup
+    // bowl have different rim heights on the same table.
+    const table = g.table ?? o.seat?.table ?? g.tip[1] - .065;
+    o.hand(o.other, { point: [-k * .17 * z, table + .014 * z, g.tip[2] - .12 * z], palm: [0, -1, 0], fingers: [-.29, .012, 1], pole: [.6, -1, -.3], hand: 'flat', via: 'palm', k: w });
+    g.grip = grip; g.axis = a; o.mood({ open: .5 * smooth((up - .72) / .2), round: .10 * (1 - up) });
   }, { ease: .2 }],
   drink: [0, (o) => { // a cup without a handle, taken from the table to the lips and back
     const g = o.arg; if (!g?.p) return; const z = o.scale, up = smooth(g.lift || 0), m = o.spot('mouth'), at_ = g.p.map((x, i) => x + (m[i] + [0, -.030, .056][i] * z - x) * up); g.at = at_; g.tilt = .55 * smooth((up - .8) / .2);
