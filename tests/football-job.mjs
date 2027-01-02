@@ -41,11 +41,12 @@ job.sign(9);
 assert.equal(await walk(),false);
 assert.equal(paid.length,0);
 const run = {x:.5,z:.5,yaw:0,action:0}, idle = {...run,x:0,z:0};
+const move = i => i%(10*HZ)<5*HZ ? run : {...run,x:-run.x,z:-run.z};
 const game = new Session(313);
 game.choose(20);
 const advance = (n,u=run)=>{
   for (let i=0;i<n;i++) {
-    tick(game.s,{[game.slot]:u});
+    tick(game.s,{[game.slot]:u===run ? move(i) : u});
     job.post(game,game.slot);
   }
 };
@@ -58,6 +59,10 @@ game.choose(9);
 job.post(game,9);
 advance(62*HZ,idle);
 assert.equal(job.player.ticks,0,'no input');
+Object.assign(game.s.players[9],{x:34,z:52.5});
+tick(game.s,{9:run});
+job.post(game,9);
+assert.equal(job.player.ticks,0,'holding a direction against the pitch boundary');
 Object.assign(game.s,{owner:9,last:9,restart:0,off:0});
 Object.assign(game.s.players[9],{x:0,z:0,cool:0});
 advance(1,{...idle,action:SHOT});
@@ -87,7 +92,7 @@ assert.equal(job.player.games,1,'rejoin');
 game.s.tick=endAt(game.s)-1;
 advance(HZ);
 assert.equal(paid.length,1);
-game.start(); game.assign(); advance(3*HZ);
+game.start(); game.assign(); job.post(game,9); advance(1,{...idle,action:PASS}); advance(3*HZ);
 assert.equal(job.player.games,2);
 checkPlayer({quest:state});
 const old = structuredClone(state.football);
@@ -148,7 +153,7 @@ function sync() {
 }
 const first=sync(), start=work.player.ticks;
 for(let i=0;i<30*HZ;i++) {
-  tick(host.s,{0:run,9:idle});
+  tick(host.s,{0:move(i),9:idle});
   if (i%11===0) sync();
 }
 sync();
@@ -156,7 +161,7 @@ peer.receive({t:'world',world:first}); work.post(peer,0);
 sync();
 peer.receive({t:'state',host:id,players:[]});
 assert.ok(peer.authority);
-for(let i=0;i<30*HZ;i++) { tick(peer.s,{0:run}); work.post(peer,0); }
+for(let i=0;i<30*HZ;i++) { tick(peer.s,{0:move(i)}); work.post(peer,0); }
 assert.equal(work.player.ticks,start+60*HZ);
 assert.equal(paid.length,2);
 const corrupted=frame(peer.s,peer.owners);

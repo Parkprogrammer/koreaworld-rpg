@@ -24,9 +24,10 @@ export function contractSheet(parent, title, signed, close) {
 }
 
 export function athlete(g, D) {
-  let travel, size, stopped = false;
-  const leave = () => { if (g.st.duty?.m === D.mission) globalThis.__koopDuty?.stop('퇴근했습니다'); };
+  let travel, size, mission, stopped = false;
+  const leave = () => { if (mission && g.st.duty?.m === mission) globalThis.__koopDuty?.stop('퇴근했습니다'); };
   function start() {
+    mission = D.mission;
     globalThis.addEventListener?.('koop:body', leave);
     // The next portrait prompt sits below the expanded contract.
     const card = globalThis.document?.getElementById?.('quest-hud');

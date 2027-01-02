@@ -408,7 +408,8 @@ export function tick(s, inputs = []) {
     if (u) {
       // Allow time to hold a defensive line or watch a shot in flight.
       if (p.play) {
-        if (u.x || u.z || u.action) p.play.active = activity;
+        const moving = (u.x && p.x*sign(u.x)<34) || (u.z && p.z*sign(u.z)<52.5);
+        if (u.action || (moving && !(s.restart && p===o))) p.play.active = activity;
         if (p.play.active) { p.play.active--; p.play.ticks++; }
       }
       p.dx = Math.sin(u.yaw); p.dz = Math.cos(u.yaw);

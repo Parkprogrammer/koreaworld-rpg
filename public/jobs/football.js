@@ -57,7 +57,7 @@ export function create(c,D) {
     roles.forEach((role,i)=>{ add(spot,'option',shirt(i)+' / '+tr(positions[role])).value=i; });
     team.value = +(row?.slot>=11);
     spot.value = row ? row.slot%11 : 9;
-    add(box,'p',tr('홈구장')+'   /   '+tr(gate.name));
+    add(box,'p',tr(gate.name));
     if (row) {
       const record = add(box,'div','','q-pro-stats');
       add(record,'b',tr('통산 기록')+'   /   '+tr('{n}경기').replace('{n}',row.games)+'   /   '+tr('{m}분 {s}초').replace('{m}',Math.floor(row.ticks/(HZ*60))).replace('{s}',Math.floor(row.ticks/HZ)%60));
