@@ -13,6 +13,7 @@ import { swap } from '../public/god/body.js';
 import { visit } from './helpers/east-world.mjs';
 import { EAST } from '../public/visit/east/list.js';
 import { goThing, THINGS } from '../public/ui/things-to-do.js';
+import { requestActivity } from '../public/ui/activity-arrival.js';
 import { makeKit } from '../public/visit/kit.js';
 import { RENT } from '../public/visit/east/surf/plan.js';
 import { FEE, BACK } from '../public/visit/east/icefish/plan.js';
@@ -68,7 +69,7 @@ try {
     const [,lat,lon,,load] = EAST.find(e => e[0] === id);
     const [,,[pin]] = THINGS.flatMap(g => g[1]).find(r => r[0] === title);
     const amount = 90000 - price;
-    async function play(t = tab(), uuid = 'me', feedback) {
+    async function atSite(t, uuid) {
       const w = await visit(id, load, lat, lon);
       w.G.npc = () => uuid && { life: { n: { uuid } } };
       w.G.quests = t.q;
@@ -79,6 +80,10 @@ try {
       Object.defineProperty(w.K, 'kept', { get: () => kit.kept });
       w.G.ensureSearch = async () => ({ visit(row) { w.go(row[3], row[4]); return { ok: true }; } });
       w.set(...date);
+      return { w, leave() { w.P.ride?.stop(); w.P.dispose(); kit.clear(); } };
+    }
+    async function play(t = tab(), uuid = 'me', feedback) {
+      const { w, leave } = await atSite(t, uuid);
       await goThing(w.G, title, pin);
       w.run(4);
       const quick = w.offers().find(o => o.quick);
@@ -86,8 +91,31 @@ try {
       await Promise.all([quick.run(), quick.run()]);
       if (feedback) assert.match(w.said.at(-1) || '', feedback, id);
       const result = [!!w.P.ride, balance(), quick.label.includes(price.toLocaleString('en-US'))];
-      w.P.ride?.stop(); w.P.dispose(); kit.clear();
+      leave();
       return result;
+    }
+
+    // Approach the counter on foot. Another choice owns the wallet even
+    // before search has found the next place and moved the player.
+    reset();
+    {
+      const t = tab(), { w, leave } = await atSite(t, 'me');
+      w.run(4);
+      const spot = w.P.destination();
+      w.go(spot.x, spot.z);
+      w.run(.2);
+      const counter = w.offers().find(o => o.icon === '🎫' && !o.quick);
+      assert.ok(counter, id + ' counter');
+      const wallet = Promise.withResolvers();
+      w.G.ensureQuests = () => wallet.promise;
+      const paying = counter.run();
+      const next = requestActivity(w.G);
+      wallet.resolve(t.q);
+      await paying;
+      assert.equal(balance(), 90000, id + ' left the counter while search was loading');
+      assert.equal(read(QUEST).dayPasses, undefined);
+      assert.ok(next.ready());
+      leave();
     }
 
     reset();
