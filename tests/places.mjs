@@ -273,8 +273,12 @@ const { acts } = JSON.parse(src('../data/life.json'));
   const st = { mode: 'walk', pos: new THREE.Vector3(HOP.x, 62, HOP.z - .7) }, npc = { life: { n: { uuid: 'a' } } };
   const game = { st, npc, hands: { carry: () => assert.fail('hopscotch changed a held object') }, streamer: { isChunkLoaded: () => true } }, rewards = [];
   const ground = { hasRoad: () => true, hits: () => false, kindAt: () => 1 };
-  const saved = document.createElement;
-  document.createElement = () => ({ getContext: () => null });
+  const saved = [document.createElement, document.getElementById, document.body, globalThis.window];
+  document.createElement = () => ({ getContext: () => null, setAttribute() {}, remove() {} });
+  document.getElementById = () => true;
+  document.body = { append() {} };
+  globalThis.window = { __game: game };
+  const payments = [], deliveries = [];
   let town;
   try {
     town = await create({
@@ -282,7 +286,20 @@ const { acts } = JSON.parse(src('../data/life.json'));
       tr: x => x, fill: x => x, hour: () => 18, dark: () => 0, onFoot: () => st.mode === 'walk',
       cue() {}, toast() {}, away: p => Math.hypot(p.x - st.pos.x, p.z - st.pos.z),
       prompt(out, q) { if (this.away(q) < q.r) out.push(q); },
-      async reward(id, xp, effect) { rewards.push([npc.life.n.uuid, id, xp, activityNeeds(acts, effect.fx, effect).fun]); return { first: true }; },
+      async reward(id, xp, effect) {
+        if (id === 'lamp') deliveries.push([npc.life.n.uuid, xp, effect.won, activityNeeds(acts, effect.fx, effect).fun]);
+        else rewards.push([npc.life.n.uuid, id, xp, activityNeeds(acts, effect.fx, effect).fun]);
+        return { first: true };
+      },
+      async ask() { return 2; }, times: () => deliveries.length,
+      async pay(price, { valid, paid }) {
+        assert.ok(valid());
+        const id = npc.life.n.uuid;
+        payments.push([id, price]);
+        if (id === 'c') return false;
+        paid();
+        return true;
+      },
     });
     const advance = async dt => { town.tick(dt); await new Promise(r => setImmediate(r)); };
     const pick = label => {
@@ -335,9 +352,63 @@ const { acts } = JSON.parse(src('../data/life.json'));
     assert.equal(town.test.job, null);
     assert.equal(st.pos.z, HOP.z - .7);
     assert.deepEqual(rewards, [['b', 'hop', 40, 30]]);
+
+    // A purchase and a job for a fee can both be waiting at the same shop.
+    const original = { label: 'station' };
+    game.map = { dest: original };
+    game.camera = new THREE.PerspectiveCamera();
+    game.hands = { async do() { return true; }, carry() {} };
+    st.pos.set(1410, 62, 3615);
+    for (let i = 0; i < 6; i++) await advance(.5);
+    const { buyer, van } = town.test.marks;
+    const move = p => st.pos.set(p.x, p.y, p.z);
+    const getLamp = async label => { move(buyer); pick(label); await advance(.1); };
+    const deliver = async () => {
+      assert.equal(game.map.dest.x, van.x);
+      move(van); pick('차에 싣기');
+      await advance(.1); await advance(3);
+      assert.equal(game.map.dest, original);
+    };
+    await getLamp('앤틱 램프 흥정하기');
+    assert.equal(game.map.dest.x, van.x);
+    npc.life.n.uuid = 'c';
+    move(van);
+    const other = [];
+    town.near(van.x, van.z, other);
+    assert.ok(!other.some(a => a.label === '차에 싣기'));
+    await advance(.1);
+    assert.equal(game.map.dest, original);
+    assert.deepEqual(deliveries, []);
+
+    await getLamp('앤틱 램프 흥정하기');
+    st.pos.x += 80;
+    await advance(.1);
+    assert.equal(game.map.dest, original);
+    await getLamp('램프 들기');
+    assert.deepEqual(deliveries, [], 'no reward on pickup or return');
+    await deliver();
+    assert.deepEqual(deliveries, [['c', 40, 5000, 15]]);
+    npc.life.n.uuid = 'b';
+    let release;
+    game.hands.do = () => new Promise(done => { release = done; });
+    await getLamp('램프 들기');
+    assert.equal(game.map.dest, original);
+    st.tpFrom = [];
+    await advance(.1);
+    game.hands.do = async () => true;
+    await getLamp('램프 들기');
+    const destination = game.map.dest;
+    release(true);
+    await advance(.1);
+    assert.equal(game.map.dest, destination, 'old hand animation replaced a new route');
+    await deliver();
+    assert.deepEqual(deliveries, [['c', 40, 5000, 15], ['b', 40, 0, 15]]);
+    assert.deepEqual(payments, [['b', 48000], ['c', 48000]]);
   } finally {
     town?.dispose();
-    if (saved) document.createElement = saved; else delete document.createElement;
+    for (const [i, [obj, key]] of [[document, 'createElement'], [document, 'getElementById'], [document, 'body'], [globalThis, 'window']].entries()) {
+      if (saved[i] === undefined) delete obj[key]; else obj[key] = saved[i];
+    }
   }
 }
 { // the yard in Itaewon: small in every season, bays with a car each at most, a round of hopscotch that starts and ends at square one
