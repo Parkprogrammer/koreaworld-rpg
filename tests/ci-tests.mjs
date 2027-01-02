@@ -227,7 +227,7 @@ for (const selected of [new Map(), pick('phone'), pick('public-loading', 'phone'
   const graphics = ['webgpu-hooks.mjs', 'webgpu-pipeline.mjs'];
   const batches = shards(graphics);
   assert.equal(batches.length, 4);
-  for (const flag of ['--first', '--usual']) {
+  for (const flag of ['--first', '--frames', '--models']) {
     assert.equal(batches.filter(group => group.some(unit => unit.endsWith(flag))).length, 2, flag);
   }
   const expected = executionPlan(graphics).map(e => [e.name, ...e.args].join(' '));
@@ -590,7 +590,7 @@ const taxi = 'regional-taxi-stands.mjs', queue = 'regional-ktx-taxi-queue.mjs';
 assert.equal(phaseFor(queue), phaseFor(taxi));
 assert.deepEqual(executionPlan([taxi, queue]), [{ name: taxi, args: ['--with-queue'] }]);
 assert.deepEqual(executionPlan(['webgpu-pipeline.mjs']).map(e => e.args.join(' ')).sort(), ['webgl2', 'webgpu'].flatMap(m => ['cold', 'first', 'high', 'still', 'top'].map(p => `--${m} --${p}`)), 'every part runs on both backends, each with its own time limit');
-assert.deepEqual(executionPlan(['webgpu-hooks.mjs']).map(e => e.args.join(' ')).sort(), ['--gl --thin', '--gl --usual', '--target --thin', '--target --usual']);
+assert.deepEqual(executionPlan(['webgpu-hooks.mjs']).map(e => e.args.join(' ')).sort(), ['--gl --frames', '--gl --models', '--target --frames', '--target --models']);
 {
   // No part may be named in one file only.
   const known = /\^--\(([\w|]+)\)\$/.exec(readFileSync('tests/webgpu-pipeline.mjs', 'utf8'))[1].split('|');

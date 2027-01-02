@@ -7,6 +7,7 @@ import { check, languageIssues, exampleFiles, pathExamples, findExamples, sugges
 // A pointer to a focused check must name the exact path, even in a group of tests.
 for (const [path, test] of [
   ['public\\mobile\\mobile.js', 'mobile-gestures.mjs'],
+  ['public/app-ext/first-files.js', 'first-files-return.mjs'],
   ['public/carjack/carjack.js', 'carjack-parked.mjs'],
   ['./public/caves/walk.js', 'caves-build.mjs'],
   [fileURLToPath(new URL('./visit-namsangol.mjs', import.meta.url)), 'visit-namsangol.mjs'],
@@ -59,6 +60,8 @@ for (const [skill, test, ko, en] of [
   ['playtest', 'activity-phone', '낚시로 오른 재미가 저장이 안 돼요', 'The HUD showed fun after fishing but I lost it on reload'],
   ['game-input', 'mobile-gestures', '휴대폰에서 손가락을 떼면 카메라가 돌아요', 'Phone camera flips when I lift the other finger'],
   ['north-scenes', 'check_places.py', '평양에서 검색한 위치에 건물이 안 보여요', 'Pyongyang search pin is on the wrong building'],
+  ['webgl-performance', 'webgpu-hooks.mjs --target --frames', 'WebGPU 유리 반사', 'WebGPU hooks for glass reflections'],
+  ['webgl-performance', 'webgpu-hooks.mjs --target --models', 'WebGPU 그림자', 'WebGPU shadows'],
   ['webgl-performance', 'npm run smoke', '평양으로 돌아오면 로딩이 멈춰요', 'Pyongyang mobile loading hangs on return'],
 ]) {
   for (const report of [ko, en]) {
@@ -70,6 +73,30 @@ for (const [skill, test, ko, en] of [
 for (const unrelated of ['give me the phone number for this place', 'what time is the next train', 'What time is the taxi due',
   'is this a good place to buy a ticket', '게임 만들 때 쓰는 자료 추천'])
   assert.deepEqual(findExamples(unrelated), [], unrelated);
+
+// Copy a file location or one Node frame straight from a failed check.
+for (const report of [
+  'tests/street-tops.mjs:70', './tests/street-tops.mjs:70:43',
+  'at file:///tmp/build/tests/street-tops.mjs:70:43 {',
+  'at async probe (file:///C:/my%20game/tests/street-tops.mjs:4:2)',
+  '2027-01-01T21:42:11.2960582Z     at file:///home/runner/work/koreaworld-rpg/koreaworld-rpg/tests/street-tops.mjs:70:43 {',
+  '    at check (C:\\work\\game\\tests\\street-tops.mjs:70:43)',
+]) {
+  const hits = findExamples(report);
+  assert.ok(hits[0]?.example && hits[0].text.includes('node tests/street-tops.mjs'), report);
+  assert.ok(hits.length <= 3 && hits.every(step => step.file === firstRail.file));
+}
+assert.ok(findExamples('tests/visit-namsangol.mjs:60:2').some(hit =>
+  hit.text.includes('node scripts/ci-tests.mjs only') && hit.text.includes('visit-namsangol.mjs')));
+assert.ok(findExamples('public/caves/walk.js:11:8').some(hit => hit.text.includes('node tests/caves-build.mjs')));
+const actions = findExamples('tests/nearby-actions.mjs:7:3');
+for (const name of ['koop-playtest', 'koop-visit-state'])
+  assert.ok(actions.some(hit => hit.file === '.claude/skills/' + name + '/SKILL.md' && hit.example));
+for (const other of [
+  'tests/street-tops.mjs:0:2', 'tests/street-tops.mjs:4:*', 'tests/street-tops.mjs:4:2 && echo x',
+  'file:///tmp/../tests/street-tops.mjs:7:1', 'https://example.org/tests/street-tops.mjs:7:1',
+  'at file:///tmp/node_modules/other/tests/street-tops.mjs:2:1', 'tests/unknown-street-tops.mjs:4:3',
+]) assert.deepEqual(findExamples(other), [], other);
 
 // A nightly failure names the end of a segment, not the frame that failed.
 for (const report of ['보도', 'lost paving before', 'lost paving before -21.192310004124103,101.7884868437907',

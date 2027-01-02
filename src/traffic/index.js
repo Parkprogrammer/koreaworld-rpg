@@ -3206,10 +3206,11 @@ vColor.xyz=abs(color.xyz);if(color.b>0.&&min(vColor.r,min(vColor.g,vColor.b))>.4
     const sK = ag.isBus ? busStop(ag, e) : ag.hw && !ag.ic ? e.ts : 0, l0 = sK > 0 && m[0] > sK - 40 && m[0] < sK + 8 || ag.kb > simTime || ag.hl && ag.hl.s - m[0] < (ag.wild ? 75 : 40) ? kerbSide(e, m[0], ag.len) - ag.wid * 0.5 - 0.3 : ownOff(ag, e, m[0]);
     let lt = ag.swT > 0 && !ag.cv ? Mmin(l0, Mmax(laneMin(e, ag.wid, m[0]), l0 - 2.8)) : l0;
     if (ag.part && !ag.cv) lt = MW.place(ag, e, lt, laneCount(e));
+    // Include a driver's usual offset and lean in the clearance beside a passing taxi.
+    if (near && !ag.ru && DR && (m[1] > 3 || ag.shy) && !ag.turn && !ag.cv) lt += DR.side(ag, e, m[0], laneCount, laneOffset); // 차로 안에서 늘 조금 왼쪽이나 오른쪽에 치우쳐 달린다
     if (sirs.length && RU && dt && !ag.sr && ag.lo === ag.lo) lt = RU.hold(ag, lt, sirs);
     const ru = ag.ru && dt > 0 && !ag.cv && ag.lo === ag.lo;
     if (ru) lt = RU.steer(ag, e, dt, ag.em?.on === e && ag.em.lane >= 0 ? laneOffset(e, ag.em.lane, ag.wid, m[0]) : lt, ag.kb > simTime || ag.hl && ag.hl.s - m[0] < (ag.wild ? 75 : 40) || ag.em?.on === e && ag.em.left < 45);
-    if (near && !ag.ru && DR && (m[1] > 3 || ag.shy) && !ag.turn && !ag.cv) lt += DR.side(ag, e, m[0], laneCount, laneOffset); // 차로 안에서 늘 조금 왼쪽이나 오른쪽에 치우쳐 달린다
     // 맨 안쪽 차로에서, 또는 왼쪽으로 옮겨 가다가 마주 오는 차와 닿을 자리면 오른쪽으로 비켜 준다(차로 중심에서 0.7 m까지, 추정).
     // 마주 보는 두 길의 차로 중심은 따로 구해서 좁은 곳에서는 서로 겹친다. 신촌에서 두 차가 정면으로 겹친 채 섰고, 서면에서는
     // 맞은편에서 좌회전을 기다리는 버스 때문에 교차로를 막 빠져나가던 택시가 상자 안에 섰다.
