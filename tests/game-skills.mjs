@@ -6,6 +6,9 @@ import { check, languageIssues, exampleFiles, pathExamples, findExamples, sugges
 
 // A pointer to a focused check must name the exact path, even in a group of tests.
 for (const [path, test] of [
+  ['src/landmarks/merge-glb.js', 'landmark-merge.mjs'],
+  ['src/landmarks/index.js', 'landmark-merge.mjs'],
+  ['src/zero-hitch.js', 'zero-hitch-skip.mjs'],
   ['public/ui/messages.js', 'ui:verify'],
   ['public\\mobile\\mobile.js', 'mobile-gestures.mjs'],
   ['public/app-ext/first-files.js', 'first-files-return.mjs'],
@@ -65,6 +68,9 @@ for (const [skill, test, ko, en] of [
   ['game-input', 'ui:verify', '가로 화면에서 버스 단추가 주먹과 겹쳐요', 'Bus buttons overlap Punch in landscape'],
   ['game-input', 'mobile-gestures', '휴대폰에서 손가락을 떼면 카메라가 돌아요', 'Phone camera flips when I lift the other finger'],
   ['north-scenes', 'check_places.py', '평양에서 검색한 위치에 건물이 안 보여요', 'Pyongyang search pin is on the wrong building'],
+  ['scene-lifetime', 'landmark-merge.mjs', '코엑스 재방문', 'Coex vanishes when I come back'],
+  ['scene-lifetime', 'landmark-merge.mjs', '공유 버퍼가 비었어요', 'dispose shared geometry'],
+  ['scene-lifetime', 'zero-hitch-skip.mjs', '건물을 떠나도 셰이더 준비가 계속되면', 'left during shader warmup'],
   ['webgl-performance', 'webgpu-hooks.mjs --target --frames', 'WebGPU 유리 반사', 'WebGPU hooks for glass reflections'],
   ['webgl-performance', 'webgpu-hooks.mjs --target --models', 'WebGPU 그림자', 'WebGPU shadows'],
   ['webgl-performance', 'npm run smoke', '평양으로 돌아오면 로딩이 멈춰요', 'Pyongyang mobile loading hangs on return'],
@@ -84,8 +90,14 @@ for (const [step, ...reports] of [
   assert.ok(hit?.text.includes('node tests/bullet-taxi.mjs') && hit.text.includes(step), report);
 }
 for (const unrelated of ['give me the phone number for this place', 'what time is the next train', 'What time is the taxi due',
-  'is this a good place to buy a ticket', '게임 만들 때 쓰는 자료 추천'])
+  'company building records', 'is this a good place to buy a ticket', '게임 만들 때 쓰는 자료 추천'])
   assert.deepEqual(findExamples(unrelated), [], unrelated);
+
+assert.ok(findExamples('building records').some(hit => hit.file.includes('real-world-reconstruction')));
+for (const report of ['tests/landmark-merge.mjs:181:9', 'release the unpublished merge on cancellation during warm-up'])
+  assert.ok(findExamples(report)[0]?.text.includes('node tests/landmark-merge.mjs'), report);
+for (const report of ['메모리가 늘어서 모바일 로딩 중 멈춘 것 같아', '모바일로 비행 중에 메모리가 계속 올라가요'])
+  assert.equal(findExamples(report)[0]?.file, '.claude/skills/koop-webgl-performance/SKILL.md', report);
 
 // Copy a file location or one Node frame straight from a failed check.
 for (const report of [
@@ -246,6 +258,9 @@ for (const [test, ...reports] of [
 }
 assert.deepEqual(suggest(['public/models/roof.glb']), ['korea-game-media']);
 assert.deepEqual(suggest(['data/ngii/README.md']), ['real-world-reconstruction']);
+assert.deepEqual(suggest(['src/landmarks/merge-glb.js']), ['koop-scene-lifetime', 'real-world-reconstruction']);
+assert.deepEqual(suggest(['tests/landmark-merge.mjs']), ['koop-scene-lifetime']);
+assert.ok(!suggest(['src/landmarks/merge-glb.js.old']).includes('koop-scene-lifetime'));
 assert.deepEqual(suggest(['src/landmarks/palace-grounds.js']), ['koop-collision', 'real-world-reconstruction']);
 for (const file of ['src/arrival.js', 'tests/landmark-raised-collision.mjs', 'scripts/regional-landmarks/gangwon/r3-caves.json'])
   assert.deepEqual(suggest([file]), ['koop-collision']);
