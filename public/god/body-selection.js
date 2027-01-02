@@ -39,6 +39,12 @@ function owner(ls, raw) {
   return here && here !== stored.cur ? null : stored.cur;
 }
 
+// NPC conversations and idle journal flushes share the same per-body keys.
+export function bodyWriter(write) {
+  watchBody();
+  return (key, value) => !!walletHolder() && write(key, value);
+}
+
 export function walletHolder() {
   try {
     const ls = globalThis.localStorage;

@@ -1686,7 +1686,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
   const koOf = s => ui.st?.find(k => k === s || globalThis.__i18n?.tr?.(k) === s) || enAsk(s) || s; // 31차: 영어로 쓴 말도 칩과 같은 뜻으로 (en-intent.js)
   async function sendUtterance(text, met, invite, choice, remote) {
     const n = remote || S.sel, playerAtStart = life;
-    if (!n || S.disposed || localSelf(n.uuid)) return;
+    if (!n || S.disposed || localSelf(n.uuid) || !walletHolder()) return;
     if (!remote && text !== ui.gr) session = null;
     const { journal, book } = memoriesFor(n), now = Date.now(), district = remote ? '' : S.curGu;
     const c = ctxFor(n), ir = interFor(n), ms = getMem(n), msgs = chatMap.get(n.uuid) || [];
@@ -1820,7 +1820,7 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
         lt:met && tr === 'tier0' && qEcho(msgs.slice(-8).findLast(m => m.r === 1 && m.t !== ui.gr)?.t, 18) || void 0, // 31차: 낱말 경계에서
         lf:sy?.factText(n,sc),
       }, ms.retrieve(mkO(31, [text, Date.now(), c.lat, c.lon, 4])).filter(m => tr === 'tier0' || !m.memory.tags.includes('p')), text]));
-    if (S.disposed || journal !== memoriesFor(n).journal || needsSpace(book[n.uuid]?.bond,Date.now()) ||
+    if (S.disposed || !walletHolder() || journal !== memoriesFor(n).journal || needsSpace(book[n.uuid]?.bond,Date.now()) ||
         (visiting && (S.sel !== n || chatMap.get(n.uuid) !== msgs))) return;
     const { honorific: h, compliance: cp } = res;
     if (res.tierUsed === 'tier0' && !res.injectionDetected) res.reply = (globalThis.__i18n?.on && (si === 'day' || si === 'all') && (sy.brief?.(n, sc, si, h.level) || dayFacts(n, c, si))) || (si ? sy.tell(n, sc, si, h.level) : vary(n, c, koOf(text), h.level, res.reply, peer?.table, text));

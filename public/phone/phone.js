@@ -704,10 +704,12 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const npc = G.npc || await G.ensureNpc();
       await npc.readyPromise;
       if (who !== owner || !text && turn !== typing) return;
+      if (!walletHolder()) throw new Error('Inactive conversation');
       const reply = npc.chat(u,text);
       if (turn === typing) drawChat();
       await reply;
       if (who !== owner) return;
+      if (!walletHolder()) throw new Error('Inactive conversation');
       const last = npc.chatLog(u).at(-1);
       if (last) remember(u,last.t);
     } catch {
@@ -1285,11 +1287,17 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
           a ? dist(H(a.x-P.x,a.z-P.z)) : esc(n.districtShort),() => npc.who(n.uuid) ? openChat(n.uuid,true) : refresh());
       }).join('');
       // 30분 안에 온 메시지(친구 답장, 결제 알림)는 맨 위에: 주변 시민 목록 아래에 묻혀 못 보던 것 (10차 비평)
-      const fresh = x => Date.now() - x.at < 18e5, top = sv.msgs.filter(fresh).slice(0, 3);
-      return filterField('대화 또는 이름 검색') + (top.length ? h4(T.inbox) + top.map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u, String(x.u).includes(':fam:')))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`).join('') : '') + (known ? h4(J.rk.f) + known : '') + h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || jobOf(n) || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
+      const now = Date.now(), top = sv.msgs.filter(x => now - x.at < 18e5).slice(0, 3);
+      // Only the three previews move above the contacts. A fourth recent
+      // reply must stay in the inbox so filtering can still find it.
+      const rest = sv.msgs.filter(x => !top.includes(x));
+      const bubble = x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u, String(x.u).includes(':fam:')))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`;
+      return filterField('대화 또는 이름 검색')
+        + (top.length ? h4(rest.length ? T.noYm : T.inbox) + top.map(bubble).join('') : '')
+        + (known ? h4(J.rk.f) + known : '') + h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || jobOf(n) || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
         + (ct.length ? h4(T.contacts) + ct.map(c => row('💬', c.n, esc(c.l), ago(c.at), () => openChat(c.u))).join('') : '')
-        + (npc ? btn(T.npcList, shut(() => G.openNpc()), 'k') : '') + h4(T.inbox)
-        + (sv.msgs.filter(x => !fresh(x)).map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u, String(x.u).includes(':fam:')))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`).join('') || note(T.noMsg));
+        + (npc ? btn(T.npcList, shut(() => G.openNpc()), 'k') : '')
+        + (rest.length ? h4(T.inbox) + rest.map(bubble).join('') : top.length ? '' : h4(T.inbox) + note(T.noMsg));
     }],
     wx: [() => {
       const w = need('wx', () => G.ensureWeather()); if (!w) return wait;

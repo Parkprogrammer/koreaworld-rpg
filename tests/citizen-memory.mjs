@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { citizenMemory, playerMeeting, leaveMeeting, endMeetings, greetingGain, greetingWitness, exchangeNews, confideOnce, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
 import { memoryStorage } from '../public/npc/memory-storage.js';
+import { bodyWriter, STORE } from '../public/god/body-selection.js';
 import { meant } from '../public/npc/greet-back.js';
 import { fear } from '../public/npc/dread.js';
 import { canApologize, settleBump, introductionTie, streetDeeds } from '../public/npc/citizen-ties.js';
@@ -371,6 +372,30 @@ assert.equal(store.reload().recall(a.uuid).visits,2);
 snapshot=null;
 assert.equal(store.reload().recall(a.uuid),undefined);
 store.dispose();
+// A page hidden after another tab has switched citizens must not put
+// either its conversations or its delayed journal in the new slots.
+{
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const data = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: k => data.get(k) ?? null } });
+  const write = bodyWriter((k, v) => { data.set(k, v); return true; });
+  const history = memoryStorage('history', k => data.get(k), write, events);
+  try {
+    assert.equal(write('thread', 'first'), true);
+    history.reload().apply({ type: 'talk', id: a.uuid, at: 100, place: 'Mapo' });
+    data.set(STORE, JSON.stringify({ v: 1, cur: 'second', by: {} }));
+    data.set('thread', 'second');
+    events.dispatchEvent(new Event('pagehide'));
+    assert.equal(write('thread', 'late reply'), false);
+    assert.equal(data.get('thread'), 'second');
+    assert.equal(data.has('history'), false);
+    assert.equal(history.flush(), false);
+  } finally {
+    history.dispose();
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else delete globalThis.localStorage;
+  }
+}
 // A failed idle write remains pending for a body switch or a page flush.
 {
   const target = new EventTarget();
