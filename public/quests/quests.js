@@ -1,7 +1,7 @@
 // RPG 핵심 루프: 25개 구 탐험 도감, 택시/배달/버스 직업 퀘스트, 사진 미션, S-Map 타임머신
 // 원래 src/quests/index.js
 // Vite 번들 밖 모듈(public/phone, public/interact와 같은 방식): 처음 쓸 때 한 번 받는다. 번들 함수와 three.js는 lazy-entry가 globalThis.__koopLib로 넘겨 준다.
-import { walletHolder } from '../god/body-selection.js';
+import { watchBody, walletHolder } from '../god/body-selection.js';
 import { withPassLock } from '../lib/visitor.js';
 import { levelOf, giftOf } from '../god/levels.js';
 import { lineIcons } from '../ui/line-icons.js';
@@ -126,6 +126,8 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     }
     return next;
   }
+  // The first activity can load the wallet before life or phone exists.
+  watchBody();
   restore(obj(ldJ(SKEY)));
   function readWallet(flush = false) {
     if (flush && pending && save() === false) return null;
@@ -210,11 +212,10 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   }
   function addWon(w, options) {
     // A different tab can spend money or change bodies during a ride.
-    // Check only at debit or refund, never during a frame.
-    const refund = options?.refundTo;
+    // A stale tab must not confirm a credit either.
+    const refund = options?.refundTo, holder = walletHolder();
+    if (!holder || refund && holder !== refund) return false;
     if (w < 0 || refund) {
-      const holder = walletHolder();
-      if (!holder || refund && holder !== refund) return false;
       const latest = readWallet(true);
       if (pending) return false;
       if (Number.isFinite(latest?.won) && (refund || latest.won !== saved.won)) restore(latest);

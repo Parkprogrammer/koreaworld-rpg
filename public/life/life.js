@@ -8,6 +8,7 @@
 // 문구, 수치, 가구 목록: public/data/life.json (놀이용 설계값)
 import { loadRoom } from '../ui/room-transition.js';
 import { giftOf } from '../god/levels.js';
+import { watchBody, walletHolder } from '../god/body-selection.js';
 import { gameDay, setGameDay, savedKey } from '../lib/game-day.js';
 const D = globalThis.document, U = p => new URL(p, D.baseURI).href;
 const { max, min, round, floor, hypot, sqrt } = Math;
@@ -87,11 +88,15 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   const NEED = J.needs.map(n => n[0]);
   const DEF = () => ({ n: Object.fromEntries(NEED.map(k => [k, 80])), ml: {}, sk: {}, asp: null, ast: 0, hp: 0, perk: [], cnt: { eatK: [], talkU: [] },
     room: { w: 0, f: 0, it: [['bed', 0, 5, 0], ['lamp', 0, 4, 0], ['plant', 7, 0, 0]] }, log: [], day: kstDay(), owned: { w: [0], f: [0] } });
+  watchBody();
   const sv = hydrateLifeState(DEF(), ldJ(KEY, {}), NEED);
   // 31차 비평: 게임 날짜는 몸마다 이 저장 칸의 gd에 있다 (없으면 실제 날짜, 예전 저장도 그대로 읽힌다)
   const dayIn = () => setGameDay(sv.gd);
   dayIn();
-  const save = () => { try { saveLifeDay(sv, savedKey()); localStorage.setItem(KEY, JSON.stringify(sv)); return true; } catch { return false; } };
+  const save = () => {
+    if (!walletHolder()) return false;
+    try { saveLifeDay(sv, savedKey()); localStorage.setItem(KEY, JSON.stringify(sv)); return true; } catch { return false; }
+  };
   addEventListener('koop:gameday', () => { const g = savedKey(); if ((sv.gd || null) !== g) save(); });
   // 몸이 바뀌면(시민에게 깃들기, 돌아오기: public/god/body.js) 이 생활은 그 몸의 것으로 통째로 바뀐다. 신의 레벨과 권능은 따로 남는다.
   addEventListener('koop:body-save', event => { if (save() === false) event.preventDefault(); });

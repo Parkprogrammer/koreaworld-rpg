@@ -9,6 +9,7 @@ import { outingGuide } from './outing-path.js';
 import { clearForChat, canStop, sameLevel, canPauseForChat, inConversation, canApologize, settleBump, streetDeeds, seeGuest, faceGuest } from './citizen-ties.js';
 import { homeWords, apologyGreetings, apologyLine, streetIntroduction, promiseWelcome, witnessLine } from './memory-lines.js';
 import { memoryStorage } from './memory-storage.js';
+import { bodyWriter } from '../god/body-selection.js';
 import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, canWelcome, canThankForSeat, playerMeeting, leaveMeeting, endMeetings, greetingGain } from './citizen-memory.js';
 import { onlineHour, advanceLife } from './daily-life.js';
 import { companionTurn, pavementOffset, schedulePace, streetPace, tempWalk, wxWalk, SNOW_UMB } from './pace.js';
@@ -36,7 +37,7 @@ import { openings } from '../interact/bins.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 import { drivingBody, touch, strikePerson, stepFall } from '../traffic-ext/street-contact.js';
 import { casualties as CA, harmOf, STREET } from '../life/casualties.js';
-const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, wanted, lifeText, FleetSpecs } = globalThis.__koopLib;
+const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ: persist, n3, getSh, wanted, lifeText, FleetSpecs } = globalThis.__koopLib;
 import {
   MemoryStream, NemotronBridge, selectHonorificRegister, hashString, HONORIFIC_REGISTERS,
   setNpcTemplates, fmtTpl, socSay, fmtClk, fmtA, computeSpawnWeight, evalHab, sidewalkFlowMultiplier,
@@ -141,6 +142,7 @@ export function createNpcManager(
   // The PC host can service more real schedules. The browser loads no PC code.
   const budget = globalThis.__koopDetail?.budget, density = budget?.people ?? 1;
   const MAX_VIS = 64*density, CORE_VIS = Math.round(14*density), CROWD_MAX = 40*density;
+  const svJ = bodyWriter(persist);
   const NC = getSh().ui.npc, NID = NC.id, NCOL = NC.c, NK = NC.k, NT = NC.t, KEY = NID[0];
   const getKey = () => { try { return sessionStorage[KEY] || ''; } catch { return ''; } };
   const { lat: oLat, lon: oLon, kx, kz } = manifest.origin, uT = { value: 0 }; let slvT = -1e9, coldS = 0, sunLow = null, skyU = null;

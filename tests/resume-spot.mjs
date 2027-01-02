@@ -31,7 +31,8 @@ assert.ok(at > 0 && move > at, 'the new person is saved before the move starts')
 assert.match(ui.slice(at, move), /life\.moving = sp \? \{ lat: \+sp\.lat, lon: \+sp\.lon \}/);
 assert.match(ui.slice(at, move), /saveCont\(\);[^\n]*keepLife\(\)/);
 assert.ok(!/life\.moving \|\| !p/.test(ui), 'the moving guard no longer drops the whole record');
-assert.match(ui, /if \(need && !G\(\)\?\.life\) try \{ const lv = ldJ\(LIFE_KEY/, 'needs are kept before the life module loads');
+assert.match(ui, /if \(need && !G\(\)\?\.life && walletHolder\(\)\) try \{ const lv = ldJ\(LIFE_KEY, \{\}\) \|\| \{\}; lv\.n = \{ \.\.\.lv\.n, \.\.\.need \}; svJ\(LIFE_KEY, lv\)/,
+  'only the current tab keeps needs before the life module loads, without dropping other fields');
 
 // 4) 두 사람을 세 번 번갈아: index.html의 이어하기 조건(cont.u === body cur)이 늘 맞고, 몸마다 지갑과 욕구가 돌아온다
 class Mem { constructor() { this.m = new Map(); } getItem(k) { return this.m.has(k) ? this.m.get(k) : null; } setItem(k, v) { this.m.set(k, String(v)); } removeItem(k) { this.m.delete(k); } }
@@ -63,6 +64,14 @@ try {
     const at = { lat: go.lat + 1e-4 * (i + 1), lon: go.lon };
     last[n.uuid] = { at, h: 9.5 + i / 10, won: q.won, needs };
   };
+  const other = await import('../public/god/body-selection.js?other-tab');
+  switchTo(A.uuid, A, ctx);
+  other.watchBody();
+  assert.equal(other.walletHolder(), A.uuid);
+  switchTo(B.uuid, B, ctx);
+  assert.equal(other.walletHolder(), null, 'early needs from A cannot be written to B');
+  switchTo(A.uuid, A, ctx);
+  assert.equal(other.walletHolder(), null, 'stale needs remain blocked after the return to A');
   for (let i = 0; i < 6; i++) play(i % 2 ? B : A, i);
   console.log('resume-spot: alternate 3x ok');
 } finally {

@@ -106,9 +106,9 @@ const parseSTPT = ab => {
 export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport, toggleCar, ws = {} }) {
   const jobOf = n => { const o = n?.occupation || '', N = typeof G.npc === 'function' ? G.npc() : G.npc; return N?.occ?.(n) ?? (o === '무직' ? '동네 주민' : o); }; // 31차 비평: 직업 글을 사람 창, 프로필, 폰 목록이 같게 ('Local resident'와 'Unemployed'가 엇갈렸다)
   const style = new Promise((onload, onerror) => mkEl('link', { rel: 'stylesheet', href: U('phone/phone.css'), onload, onerror }, D.head));
-  const [J, { colors, art, extra }, { streetMap, portraits }, { phoneDestination }, { visitor }] = await Promise.all([
+  const [J, { colors, art, extra }, { streetMap, portraits }, { phoneDestination }, { visitor }, { watchBody, walletHolder }] = await Promise.all([
     fetch(new URL('data/phone.json', D.baseURI)).then(r => r.json()),
-    import('./icons.js'), import('./views.js'), import('../nav/landmark-entrance.js'), import('../lib/visitor.js'), style,
+    import('./icons.js'), import('./views.js'), import('../nav/landmark-entrance.js'), import('../lib/visitor.js'), import('../god/body-selection.js'), style,
   ]);
   const T = J.t, FA = J.fare, f = (k, v) => fmt(T[k], v);
   // 31차 비평: 터치 화면에는 키보드가 없으니 '내 차 부르기 (F)'의 키 글자를 뺀다
@@ -140,7 +140,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const gameHour = () => { const h = G.clockH?.(); return Number.isFinite(h) ? h : null; };
   // 30차 비평: 해 진 뒤(20:34)에도 하늘 말이 '☀️ 맑음'. 해가 진 동안(게임 시각, 그 자리 일몰 기준)에는 달로
   const skyNow = () => { const s = G.weather?.skyLabel || G.weather?.label || ''; if (!s.startsWith('☀️') || !sunT) return s; const [la, lo] = llNow().map(Number), t = sunT(la, lo), h = gameHour() ?? ((Date.now() / 36e5 + 9) % 24); return h < t.rise || h >= t.set ? '🌙' + s.slice(2) : s; };
-  const sv = ldJ(KEY, {}), save = () => svJ(KEY, sv);
+  watchBody();
+  const sv = ldJ(KEY, {}), write = data => !!walletHolder() && svJ(KEY, data), save = () => write(sv);
   sv.msgs ||= []; sv.shots ||= [];
   // 연락처, 메시지, 집, 전화번호는 지금 깃든 몸의 것이다 (public/god/body.js). 사진, 소리, 배경 같은 설정은 신(플레이어)의 것으로 남는다
   addEventListener('koop:body-save', event => { if (save() === false) event.preventDefault(); });
@@ -163,7 +164,14 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     chatU = typing = subTarget = destination = pick = null;
     mealIndex = 0;
     const o = ldJ(KEY, {});
-    for (const k of ['ct','msgs','unread','home','num','fam']) {
+    if (event.detail?.rejoin) {
+      // The other tab may have changed shared settings and photos too.
+      for (const k of Object.keys(sv)) delete sv[k];
+      Object.assign(sv, o);
+      sv.shots ||= []; sv.ach ||= []; sv.cnt ??= {}; sv.voice ??= 1;
+      sv.nextC ??= Date.now() + 6e5;
+      sv.nextF ??= Date.now() + 15e4;
+    } else for (const k of ['ct','msgs','unread','home','num','fam']) {
       if (o[k] === undefined) delete sv[k]; else sv[k] = o[k];
     }
     sv.ct ||= []; sv.msgs ||= []; delete sv.lastTap; save();
@@ -468,7 +476,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (paused) rental.bikeParked = paused;
     else delete rental.bikeParked;
     // Check that the new pass can be saved before charging the wallet.
-    if (!svJ(KEY, rental)) { toast('자전거 이용 상태를 저장할 수 없어요'); return false; }
+    if (!write(rental)) { toast('자전거 이용 상태를 저장할 수 없어요'); return false; }
     if (fee && !pay(fee, what)) { save(); return false; }
     sv.bike = start;
     if (paused) sv.bikeParked = paused;
@@ -696,10 +704,12 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const npc = G.npc || await G.ensureNpc();
       await npc.readyPromise;
       if (who !== owner || !text && turn !== typing) return;
+      if (!walletHolder()) throw new Error('Inactive conversation');
       const reply = npc.chat(u,text);
       if (turn === typing) drawChat();
       await reply;
       if (who !== owner) return;
+      if (!walletHolder()) throw new Error('Inactive conversation');
       const last = npc.chatLog(u).at(-1);
       if (last) remember(u,last.t);
     } catch {
@@ -1277,11 +1287,17 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
           a ? dist(H(a.x-P.x,a.z-P.z)) : esc(n.districtShort),() => npc.who(n.uuid) ? openChat(n.uuid,true) : refresh());
       }).join('');
       // 30분 안에 온 메시지(친구 답장, 결제 알림)는 맨 위에: 주변 시민 목록 아래에 묻혀 못 보던 것 (10차 비평)
-      const fresh = x => Date.now() - x.at < 18e5, top = sv.msgs.filter(fresh).slice(0, 3);
-      return filterField('대화 또는 이름 검색') + (top.length ? h4(T.inbox) + top.map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u, String(x.u).includes(':fam:')))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`).join('') : '') + (known ? h4(J.rk.f) + known : '') + h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || jobOf(n) || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
+      const now = Date.now(), top = sv.msgs.filter(x => now - x.at < 18e5).slice(0, 3);
+      // Only the three previews move above the contacts. A fourth recent
+      // reply must stay in the inbox so filtering can still find it.
+      const rest = sv.msgs.filter(x => !top.includes(x));
+      const bubble = x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u, String(x.u).includes(':fam:')))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`;
+      return filterField('대화 또는 이름 검색') + '<div data-no-match role=status class=note hidden>검색 결과가 없어요</div>'
+        + (top.length ? h4(rest.length ? T.noYm : T.inbox) + top.map(bubble).join('') : '')
+        + (known ? h4(J.rk.f) + known : '') + h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || jobOf(n) || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
         + (ct.length ? h4(T.contacts) + ct.map(c => row('💬', c.n, esc(c.l), ago(c.at), () => openChat(c.u))).join('') : '')
-        + (npc ? btn(T.npcList, shut(() => G.openNpc()), 'k') : '') + h4(T.inbox)
-        + (sv.msgs.filter(x => !fresh(x)).map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u, String(x.u).includes(':fam:')))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`).join('') || note(T.noMsg));
+        + (npc ? btn(T.npcList, shut(() => G.openNpc()), 'k') : '')
+        + (rest.length ? h4(T.inbox) + rest.map(bubble).join('') : top.length ? '' : h4(T.inbox) + note(T.noMsg));
     }],
     wx: [() => {
       const w = need('wx', () => G.ensureWeather()); if (!w) return wait;
@@ -1517,7 +1533,19 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (!field) return;
     field.oninput = () => {
       const query = norm(field.value);
-      for (const el of view.querySelectorAll(selector)) el.hidden = !match(el.textContent, query);
+      let found = false;
+      for (const el of view.querySelectorAll(selector)) {
+        el.hidden = !match(el.textContent, query);
+        if (!el.hidden) found = true;
+      }
+      const miss = view.querySelector('[data-no-match]');
+      if (miss) {
+        // Keep a matching thread next to the search field on short phones.
+        for (const el of miss.parentElement.children) {
+          if (el.matches('h4,.m,.note,.btn')) el.hidden = !!query;
+        }
+        miss.hidden = !query || found;
+      }
     };
   }
   function launcher() {

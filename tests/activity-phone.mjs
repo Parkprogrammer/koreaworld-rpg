@@ -405,6 +405,91 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
       assert.equal(await wait.isVisible(), false);
       await page.setViewportSize(phone);
     }
+    // Another tab can take over after the activity, before a fun tick,
+    // a message or the periodic save. swap writes the shared keys without
+    // changing this page's selection or dispatching its local events.
+    if (!touch) {
+      const states = await page.evaluate(async () => {
+        const { swap, switchTo, STORE } = await import('/god/body.js');
+        const L = 'seoulworld-rpg.life.v1', P = 'seoulworld-rpg.phone.v1';
+        const read = k => JSON.parse(localStorage.getItem(k));
+        const life = __game.life, at = Date.now();
+        const late = () => {
+          life.act('fun');
+          phone.inbox('From an earlier visit', 'late', 'one');
+          return [life.save(), read(L).n.fun, read(P).msgs[0].t];
+        };
+        const seed = () => ({ [L]: { n: { fun: 23 } }, [P]: { msgs: [{ t: 'new' }] } });
+        const id = 'visitor';
+        swap(localStorage, id, seed, at);
+        const other = late();
+        switchTo(id);
+        const first = life.state.n.fun;
+        const before = read(STORE);
+        swap(localStorage, 'me', null, at);
+        swap(localStorage, id, null, at);
+        localStorage.setItem(L, JSON.stringify({ n: { fun: 36 } }));
+        localStorage.setItem(P, JSON.stringify({ wall: 9, msgs: [{ t: 'back' }] }));
+        const back = late();
+        switchTo(id);
+        phone.inbox('Station', 'now', 'two');
+        return { other, first, back, active: life.state.n.fun, sameTime: before.by[id].t === read(STORE).by[id].t,
+          saved: life.save(), wall: read(P).wall, messages: read(P).msgs.map(m => m.t),
+          ready: Array.isArray(read(P).ach) && !!read(P).cnt && !!read(P).nextC && !!read(P).nextF };
+      });
+      assert.deepEqual(states, {
+        other: [false, 23, 'new'], first: 23, back: [false, 36, 'back'], active: 36,
+        sameTime: true, saved: true, wall: 9, messages: ['now', 'back'], ready: true,
+      });
+    }
+    // Keep overflow in the searchable inbox, including a fourth reply
+    // within 30 minutes. A populated preview is not an empty mailbox.
+    await page.evaluate(async () => {
+      __game.npc = { simH: 13, active: [], readyPromise: Promise.resolve(), who: () => null };
+      __game.ensureNpc = async () => __game.npc;
+      (await import('/god/body.js')).switchTo('station-replies');
+      phone.inbox('Station', 'Fountain', 'friend');
+      phone.go('msg');
+    });
+    const inbox = page.locator('#ph .bub');
+    await inbox.first().waitFor();
+    assert.equal(await inbox.count(), 1);
+    assert.doesNotMatch(await page.locator('#ph').innerText(), /아직 메시지가 없어요|No messages yet/i);
+    await page.evaluate(() => {
+      phone.go(null);
+      for (const text of ['Park', 'Library', 'Bridge']) phone.inbox('Station', text, 'friend');
+      phone.go('msg');
+    });
+    assert.deepEqual((await inbox.allInnerTexts()).map(text => text.split('\n')[1]),
+      ['Bridge', 'Library', 'Park', 'Fountain']);
+    const searchInbox = page.locator('#ph .ph-filter input');
+    await searchInbox.fill('NoSuchMessage');
+    assert.equal(await page.locator('#ph [data-no-match]').isVisible(), true);
+    await searchInbox.fill('');
+    assert.equal(await page.locator('#ph .bub:visible').count(), 4);
+    await searchInbox.fill('Fountain');
+    assert.equal(await page.locator('#ph [data-no-match]').isVisible(), false);
+    assert.equal(await page.locator('#ph .ph-c > h4:visible').count(), 0);
+    assert.equal(await page.locator('#ph .bub:visible[data-k]').count(), 1);
+    // Sending from the old tab must leave the draft intact and never
+    // call chat on behalf of the newly selected citizen.
+    await page.evaluate(() => {
+      const npc = __game.npc;
+      npc.who = uuid => ({ uuid, displayName: 'Station', age: 33 });
+      npc.chatLog = () => [];
+      npc.chat = () => { window.sent = (window.sent || 0) + 1; };
+    });
+    await press(page.locator('#ph .bub:visible'));
+    const draft = page.locator('#ph-say');
+    await draft.fill('See you there');
+    await page.evaluate(async () => {
+      const { swap } = await import('/god/body.js');
+      window.sent = 0;
+      swap(localStorage, 'me');
+    });
+    await draft.press('Enter');
+    assert.equal(await draft.inputValue(), 'See you there');
+    assert.equal(await page.evaluate(() => window.sent), 0);
     // On a quiet beach the folded heading is the only sign of the game.
     // Use a clean shoreline so that an earlier tour cannot supply any cards.
     await page.goto(url);
