@@ -7,6 +7,8 @@ import { settle, KINDS } from '../public/quests/shift.js';
 import { Match } from '../public/grounds/kbo/session.js';
 import { teams, slot } from '../public/grounds/kbo/teams.js';
 import { parks } from '../public/grounds/kbo/parks.js';
+import { THINGS } from '../public/ui/things-to-do.js';
+import { requestActivity } from '../public/ui/activity-arrival.js';
 import { saveGame, resumeGame } from '../public/grounds/kbo/book.js';
 import { checkPlayer } from '../tools/pc/world/progress.mjs';
 
@@ -43,15 +45,49 @@ for (const [club,team] of teams.entries()) {
   }
 }
 assert.equal(paid.length,0);
-let trips=0;
-globalThis.__game.safeTeleport=(x,z,name,lat,lon)=>{
-  assert.deepEqual([name,lat,lon],parks[teams[9].park]);
-  assert.ok(Number.isFinite(x+z));trips++;
+const [, , pins] = THINGS.flatMap(([, groups]) => groups).find(([name]) => name === 'KBO 야구 경기');
+assert.deepEqual(pins, Object.values(parks));
+assert.equal(new Set(pins.map(p => p[3])).size, 9);
+const game = globalThis.__game;
+let trips = 0;
+game.safeTeleport = (x, z, name, lat, lon, { signal }) => {
+  assert.deepEqual([name, lat, lon], parks[teams[job.player.club].park].slice(0, 3));
+  assert.ok(Number.isFinite(x + z) && !signal.aborted);
+  trips++;
+  c.st.pos = { x, z };
 };
-const go=job.rest().acts.find(a=>a[0]==='park')[2];
-go();
-assert.equal(trips,1);
-assert.equal(paid.length,0);
+const travel = () => job.rest().acts.find(a => a[0] === 'park')[2];
+for (const [club, team] of teams.entries()) {
+  job.sign(club, 0);
+  assert.equal(await travel()(), true);
+  assert.equal(c.st.activityTrip.id, parks[team.park][3]);
+  assert.equal(c.st.activityTrip.close(), true);
+}
+assert.equal(trips, 10);
+assert.equal(paid.length, 0);
+// Signing elsewhere cancels a pending jump. A stale card must never
+// use the previous club's coordinates with the new club's pin.
+const old = travel(), prior = c.st.activityTrip;
+let finishMove, signal;
+game.safeTeleport = (...args) => new Promise(resolve => {
+  signal = args.at(-1).signal; finishMove = resolve;
+});
+const moving = old();
+assert.equal(await old(), false, 'one tap per move');
+job.sign(0, 0);
+assert.ok(signal.aborted);
+finishMove(true);
+assert.equal(await moving, false);
+assert.equal(await old(), false);
+assert.equal(c.st.activityTrip, prior);
+const late = travel()();
+requestActivity(game);
+finishMove(true);
+assert.equal(await late, false);
+assert.equal(c.st.activityTrip, prior);
+game.safeTeleport = () => false;
+assert.equal(await travel()(), false);
+assert.equal(c.st.activityTrip, prior);
 const park = {id:teams[0].park,walls:[]};
 const m = new Match(park,0,0);
 m.career = () => job;

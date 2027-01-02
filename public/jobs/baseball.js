@@ -2,6 +2,7 @@
 // existing scorebook. Neither local wages nor wallets travel over the wire.
 import { teams, positions, slot, playerKit } from '../grounds/kbo/teams.js';
 import { parks } from '../grounds/kbo/parks.js';
+import { arrive, requestActivity } from '../ui/activity-arrival.js';
 import { number } from '../grounds/kbo/lineup.js';
 import { SEC, worth } from './pay.js';
 
@@ -19,7 +20,7 @@ export function profile(data) {
 
 export function create(c, D) {
   const g = globalThis.__game, q = g.quests;
-  let row = profile(q.state.baseball), turn, receipt, stopped = false;
+  let row = profile(q.state.baseball), turn, receipt, travel, stopped = false;
   const target = id => {
     const [name, lat, lon] = parks[teams[id].park], o = g.manifest.origin;
     return { name, x: (lon - o.lon) * o.kx, z: (o.lat - lat) * o.kz };
@@ -38,6 +39,7 @@ export function create(c, D) {
   function sign(club, order) {
     if (stopped || !valid(club) || !valid(order)) return false;
     if (club !== row?.club || order !== row?.order) turn = receipt = null;
+    travel?.abort();
     row = profile({ ...row, club, order });
     q.saveBaseball(row);
     dress();
@@ -47,14 +49,27 @@ export function create(c, D) {
   function rest() {
     const contract = ['contract', row ? '계약과 기록' : '선수 계약', q.showDuty];
     if (!row) return { panel, setup: true, name: '프로야구 선수', line: '소속 구단과 출전할 자리를 고르세요.', acts: [contract] };
-    const t = target(row.club);
-    const travel = () => {
+    const t = target(row.club), signed = row;
+    const goHome = async () => {
+      if (stopped || row !== signed || q.dutyNow !== D.mission || travel && !travel.signal.aborted) return false;
       if (c.st.mode !== 'walk' || c.st.home || c.st.seat || c.st.metro || c.st.airView) return D.say('밖에서 걸을 때 이동할 수 있어요.');
-      const [, lat, lon] = parks[teams[row.club].park];
-      g.safeTeleport(t.x, t.z, t.name, lat, lon);
+      const [, lat, lon, id] = parks[teams[signed.club].park];
+      const request = requestActivity(g), move = travel = new AbortController();
+      const current = () => !move.signal.aborted && request.latest() && q.dutyNow === D.mission;
+      try {
+        const done = await g.safeTeleport(t.x, t.z, t.name, lat, lon, { signal: move.signal });
+        if (!current() || done === false || done?.ok === false) return false;
+        // Use the activity's entrance even when a nearby bulletin loaded first.
+        return !!arrive(g, id, t.name, t);
+      } catch {
+        if (current()) D.say('순간이동에 실패했어요. 다시 시도해 주세요.');
+        return false;
+      } finally {
+        if (travel === move) travel = null;
+      }
     };
     return { panel, setup: false, ...t, title: '⚾ ' + tr(teams[row.club].name) + ' / ' + mark(teams[row.club], row.order),
-      line: '구장 안에서 야구 경기 보기, 선수 참여를 누르세요.', acts: [['park', '홈구장 이동', travel], contract] };
+      line: '구장 안에서 야구 경기 보기, 선수 참여를 누르세요.', acts: [['park', '홈구장 이동', goHome], contract] };
   }
   function panel(parent, close) {
     const add = (to, tag, text = '', cls = '') => {
@@ -160,7 +175,7 @@ export function create(c, D) {
     }
   }
   function stop() {
-    stopped = true; receipt = turn = null;
+    stopped = true; receipt = turn = null; travel?.abort();
     globalThis.removeEventListener?.('koop:body', leave);
     size?.disconnect();
     globalThis.document?.body?.style?.removeProperty?.('--contract-height');

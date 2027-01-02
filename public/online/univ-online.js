@@ -1,3 +1,4 @@
+import { blockLink, blockToken, filmToken, radioToken, connectBlock } from './block-room.js';
 import {seatPeer,standPeer,fold} from './seated.js';
 import { here as inside, watch, lend, FAR, pack, unpack, packBody, packGear, STILL, isHome } from './place.js';
 import { ease, held } from './gear.js';
@@ -258,7 +259,9 @@ export function createOnline(g) {
       let vt = '', xt = '', nt = '', qt = '', rt = ''; for (const t of o.look || []) { let m; if ((m = LOOK_C.exec(t))) { cx = +m[1] - 100; cz = +m[2] - 100; yb = +m[3]; } else if ((m = LOOK_M.exec(t))) { mode = m[1]; car = m[2]; } else if (LOOK_V.test(t)) vt = t; else if (EXTRA.test(t)) xt = t; else if (LOOK_N.test(t)) nt = t; else if (LOOK_R.test(t)) rt = t; else if (LOOK_Q.test(t)) qt = t; }
       // The 16 character extra slot carries one full pitch, never chat or pose.
       e.diamond = o.look?.find(t => /^k[0-9a-z]{15}$/.test(t)) || '';
+      e.blockGame = o.look?.find(t => blockToken.test(t) || filmToken.test(t) || radioToken.test(t)) || '';
       if (e.diamond) { vt = e.avTok; e.fieldAction = o.speed; }
+      if (e.blockGame) vt = e.avTok;
       if (qt) vt = e.avTok; e.race = qt;                                       // in a race together: racing/meet.js
       if (nt) { vt = e.avTok; e.crewTok = nt; e.crewAt = now; }             // officers stand round them: officers.js
       if (rt) { vt = e.avTok; e.riotTok = rt; e.riotNew = true; }
@@ -371,7 +374,7 @@ export function createOnline(g) {
     if (Math.abs(p.z - cz * CELL) > KEEP) cz = Math.round(p.z / CELL);
     const ry = p.y - yb * YB; if (ry > 950 || ry < -150) yb = clamp(Math.floor((p.y + 100) / YB), 0, 40);
     const m = aboard ? 'b' : taken() ? 't' : ride ? 'p' : st.mode === 'drive' ? (isAircraft?.() ? 'a' : 'd') : st.mode === 'fly' ? 'f' : 'w';
-    const now = performance.now(), dash = meetKit?.token || st.diamondRoom?.token || '', crowd = dash ? '' : myGuards(p, now), riot = dash ? '' : myRiot(now), slot = crowd || riot ? crewTurn(now) : '';
+    const now = performance.now(), dash = meetKit?.token || st.diamondRoom?.token || blockLink()?.token || '', crowd = dash ? '' : myGuards(p, now), riot = dash ? '' : myRiot(now), slot = crowd || riot ? crewTurn(now) : '';
     const av = globalThis.__game?.avatar, vt = av?.status === 'ready' && (av.onlineToken?.() || av.tok?.()) || '', more = av?.realistic && vt[0] === 'v' && (slot ? slot === 'x' : turnOf(now)) ? myExtra(av) : '';   // 세 번째 토큰: 내 꾸민 외형
     return ['c' + (cx + 100) + 'x' + (cz + 100) + 'y' + yb, 'm' + m + (aboard ? aboard.token : m === 't' ? plainId(taken().id) : m === 'd' || m === 'a' ? plainId(st.airPilot?.net.room || st.car?.id) : ride ? tagOf(ride.id) : st.seat?.jamsilPlayer ? 'jfplayer' : p.room || (m === 'w' && globalThis.__koopCasualties?.of('player') ? 'down' : m === 'w' && (globalThis.__koopMiles?.token || globalThis.__koopDuty?.token) || '')), ...(dash ? [dash] : slot === 'n' ? [riot && (!crowd || riotKit.turn(now)) ? riot : crowd] : more ? [more] : vt ? [vt] : [])];
   }
@@ -429,6 +432,7 @@ export function createOnline(g) {
   // ───────── 입장, 퇴장 ─────────
   function closeDeck() {
     st.diamondRoom = null;
+    connectBlock(null);
     st.airCrew?.close();
     st.airCrew = null;
     cabin()?.refresh();
@@ -465,6 +469,10 @@ export function createOnline(g) {
       if (m.t === 'welcome' || state === 'online') heard = performance.now();
       if (m.t === 'welcome') {
         const first = retry === 0;
+        connectBlock({
+          id: m.id, token: '',
+          read: () => [...peers.values()].filter(e => e.blockGame).map(e => ({ id: e.id, token: e.blockGame })),
+        });
         st.diamondRoom = {
           id: m.id, token: '',
           read: () => [...peers.values()].filter(e => e.diamond).map(e => ({ id: e.id, token: e.diamond, action: e.fieldAction })),
@@ -722,7 +730,7 @@ export function createOnline(g) {
         // An outgoing stroke still eases out with its own arguments while the boarder stands.
         if (e.gearArg?.is !== geared || e.gearArg.do !== e.act.do) e.gearArg = { is: geared, do: e.act.do, ...e.act.arg };
         ease(e.gearArg, e.act.arg, dt);
-        const own = alongWith(e, dt); gears?.step(e, dt, own);
+        const own = alongWith(e, dt); gears?.step(e, dt, own, now);
       } else if (e.gearArg) { gears?.off(e); e.gearArg = null; }
       const sp = dt > 0 ? Math.hypot(e.x - ox, e.z - oz) / dt : 0;
       if (settle(e, dt)) { if (geared) gears?.draw(e); if (e.dist < 120) requestAv(e, now); continue; }

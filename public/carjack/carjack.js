@@ -266,8 +266,8 @@ export function createCarjack(g) {
       ag.ease = 999; ag.reck = false; if (reckSeen.has(ag)) reckSeen.set(ag, 1); braking.delete(ag); // 이제 앞을 보고 있다
     }
   }
-  function solid(person) {
-    tops.begin(); nearN = 0; rollReck();
+  function solid(person, fromY, fall) {
+    tops.begin(fromY, fall); nearN = 0; rollReck();
     const stepping = tr()?.boarding?.stepping; // 문으로 오르내리는 버스는 밀어내지 않는다
     for (const ag of agents()) {
       if (!ag.active || !ag.edge || ag === stepping) continue;
@@ -598,7 +598,7 @@ export function createCarjack(g) {
   }
   // dt: the time of the step that has just moved the player. lastDt is the frame before (update runs later in the frame), and
   //   distance of this step over the time of the last one read as half speed after every long frame: the run fell back to a walk
-  function onWalk(person, mv, dt) { const step = dt > 0 ? min(dt, .05) : lastDt; st.bikeDt = step; otherWalk?.(person, mv, step); solid(person); if (!jack && !knock && !fling) { G().contact?.walked(step); fight?.walked(step, person); person.position.copy(P); if (st.sink) person.position.y -= st.sink; } guardNaN(); }
+  function onWalk(person, mv, dt, fromY, fall) { const step = dt > 0 ? min(dt, .05) : lastDt; st.bikeDt = step; otherWalk?.(person, mv, step); solid(person, fromY, fall); if (!jack && !knock && !fling) { G().contact?.walked(step); fight?.walked(step, person); person.position.copy(P); if (st.sink) person.position.y -= st.sink; } guardNaN(); }
 
   // ---- 2. 탈취할 차 찾기 ----
   function nearest(r = 3.4) {
@@ -682,18 +682,20 @@ export function createCarjack(g) {
       say: '', sayT: 0, seat: 1, speed: 0, pose: { gesture: 'none', yaw: j.yaw } });
     if (!hot) loadCitizen(n, uuid, uniformOf(j.ag), j.ag);
   }
-  let keep = () => {}; // keepDoing 은 모듈을 받은 뒤에 쓴다
+  let keep = () => {}, releaseBody; // keepDoing 은 모듈을 받은 뒤에 쓴다
   // 얼굴과 옷은 뛰어 쫓는 경찰관과 같은 모듈이 정한다(npc/citizen-double.js).
   function loadCitizen(n, uuid, uniform, ag = null) {
     if (!G().avatar?.makeDouble && !G().ensureAvatar) { n.failed = true; return; } // 아바타 관리자가 없는 판: 기다리지 않는다
     // A failed module fetch must neither lock the controls nor leave an invisible pursuer.
     import('../npc/citizen-double.js').then(async m => {
-      keep = m.keepDoing;
+      keep = m.keepDoing; releaseBody = m.releaseCitizen;
       const dress = ag && works(ag) && await wardrobe().then(w => w.wearOf(ag), () => null);
       if (!n.closed) return dress ? m.loadPerson(n, look => dress(look, uuid), G()) : m.loadCitizen(n, uuid, uniform, G());
     }).catch(() => { n.failed = true; });
   }
   function releaseCitizen(n) {
+    if (releaseBody) return releaseBody(n);
+    // A driver can be gone before the avatar module arrives.
     if (!n || n.closed) return;
     n.closed = true;
     n.o.removeFromParent();
@@ -2189,11 +2191,11 @@ export function createCarjack(g) {
     begin(ag); return true;
   }
   // 두 팔에 짐을 들었거나 길에서 만난 사람의 일이 눈앞에 있으면 F는 차가 아니라 그쪽이다
-  const full = () => !!G().loose?.load, met = () => {
+  const full = () => !!st.seat?.reservesKey || !!G().loose?.load, met = () => {
     const city = G().interact;
     // A pending trip is not a prompt. Yield F only to the activity the
     // city has selected, including the frame between two vehicle scans.
-    return city?.current?.kind === 'meet' || G().visit?.settling || G().visit?.reservesKey || st.activityTrip?.preparing?.() || (city?.current?.activity === true &&
+    return city?.current?.kind === 'meet' || city?.checkingOffer || G().visit?.settling || G().visit?.reservesKey || st.activityTrip?.preparing?.() || (city?.current?.activity === true &&
       !!st.activityTrip && st.mode === 'walk' && !st.seat && !city.open && !city.inside);
   };
   let scanT = 0, scanT2 = 0, near = null;
