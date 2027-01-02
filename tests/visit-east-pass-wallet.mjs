@@ -137,6 +137,22 @@ try {
     assert.deepEqual(await play(), [true,amount,false], 'a transferred pass must not show a price or charge again');
     if (id === 'icefish') assert.equal(read(QUEST).dayPasses['@me'].voucher, BACK);
 
+    // A game updates the same scorecard in place. A second tab can buy
+    // a pass between two pitches, before either storage event arrives.
+    reset();
+    const scorer = tab().q, score = { club: 1, order: 0, pitches: 1 };
+    scorer.saveBaseball(score);
+    assert.deepEqual(read(QUEST).baseball, score);
+    const rider = tab();
+    score.pitches++;
+    scorer.saveBaseball(score);
+    assert.deepEqual(await play(rider), [true,amount,true]);
+    assert.deepEqual(tab().q.state.baseball, score);
+    score.pitches++;
+    scorer.saveBaseball(score);
+    assert.deepEqual(read(QUEST).baseball, score);
+    assert.deepEqual(await play(), [true,amount,false], 'a pitch preserves the paid pass');
+
     reset();
     const retry = tab();
     assert.deepEqual(await play(), [true,amount,true]);
