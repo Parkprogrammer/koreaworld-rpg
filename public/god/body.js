@@ -22,7 +22,7 @@ import { selfTax, MONTHS as TAX_MONTHS } from '../lib/self-tax.js';
 import { netPay, takeHome, yearEnd, YEAR_END, hiSettle, holBonus, eitc, npOn, NP_AVG_MAN, workPension, oldPension, OLD_PEN_IDLE, OLD_PEN_NONE, propTax, resTax, childAllow, wageK, oldIncK, dispK } from '../lib/kr-paycheck.js';
 import { CTC, childCredit, creditAsset } from '../lib/kr-paycheck.js';
 import { creditMonth, creditsIn, halfYearly } from '../lib/credit-paydays.js';
-import { STORE, selection, selectedBody } from './body-selection.js';
+import { STORE, selectBody, selectedBody, bodyChanged } from './body-selection.js';
 export { STORE, selectedBody };
 export const ER_DEBT = 'seoulworld-rpg.er-debt.v1';
 const validDebt = v => Number.isSafeInteger(v) && v >= 0;
@@ -117,7 +117,7 @@ export const cur = ls => load(ls).cur || 'me';
  * 몸 바꾸기 (순수 로직, node 에서 시험): 지금 저장소의 몸 몫을 cur 몸 칸에 넣고, to 몸 칸(없으면 seed)을 저장소에 푼다.
  * 돌려주는 값: { prev, fresh: 처음 깃든 몸인지, away: 떠나 있던 시간(시간 단위) }
  */
-export function swap(ls, to, seed, now = Date.now(), settle = null) {
+export function swap(ls, to, seed, now = Date.now(), settle = null, select = false) {
   const s = writableIndex(ls.getItem(STORE), to), prev = s.cur;
   if (prev === to) return { prev, fresh: false, away: 0, same: true };
   const before = {}, out = {};
@@ -134,6 +134,9 @@ export function swap(ls, to, seed, now = Date.now(), settle = null) {
   s.by[to] = { ...(slot || {}), t: now, d: null }; // 지금 깃든 몸의 진짜 값은 저장소 키들에 있다 (두 곳에 두지 않는다)
   if (fresh) s.by[to].at = now;
   s.cur = to;
+  // Switching away and back can restore byte-identical slots in one
+  // clock tick. Distinguish those commits without changing game time.
+  s.handoff = (s.handoff >>> 0) + 1;
   // Keep the player and both sides of this switch, even for equal timestamps.
   const old = Object.keys(s.by).filter(k => k !== 'me' && k !== to && k !== prev)
     .sort((a, b) => (s.by[b].t || 0) - (s.by[a].t || 0));
@@ -167,6 +170,9 @@ export function swap(ls, to, seed, now = Date.now(), settle = null) {
     }
     throw error;
   }
+  // Only switchTo takes ownership in this tab. Record the bytes we
+  // committed, never a later read that may belong to a different tab.
+  if (select) selectBody(ls, to, txt);
   return { prev, fresh, away, settle: st };
 }
 
@@ -531,7 +537,7 @@ export function switchTo(id, n = null, ctx = {}) {
   if (!ls) throw Error('Body storage unavailable');
   const index = ls.getItem(STORE);
   const live = writableIndex(index, id).cur, here = selectedBody(ls);
-  const same = live === id, rejoin = here && here !== live;
+  const same = live === id, rejoin = (here && here !== live) || bodyChanged(ls, index);
   // Another tab already moved the wallet. This tab can join it without
   // flushing the previous person's cash, room or unpaid receipt onto it.
   if (rejoin) {
@@ -566,7 +572,7 @@ export function switchTo(id, n = null, ctx = {}) {
     mark(ctx.lifeKey, id === 'me' ? null : id);
     if (id === 'me') mark(ctx.contKey, null);
     if (same && !rejoin) {
-      selection.set(ls, id);
+      selectBody(ls, id, index);
       return { prev: id, fresh: false, away: 0, same: true };
     }
     now = Date.now();
@@ -577,7 +583,7 @@ export function switchTo(id, n = null, ctx = {}) {
       q.won = x.w;
       if (wg?.adv) { d['seoulworld-rpg.wage.v1'] = { ...wg, adv: x.adv }; x.ad = wg.adv - x.adv; }
       return x;
-    } : null);
+    } : null, true);
   } catch (error) {
     for (const [key, value] of written.reverse()) {
       if (value == null) ls.removeItem(key);
@@ -585,8 +591,8 @@ export function switchTo(id, n = null, ctx = {}) {
     }
     throw error;
   }
-  selection.set(ls, id);
-  dispatchEvent(new CustomEvent('koop:body', { detail: { id, prev: r.prev, n, fresh: r.fresh, away: r.away, at: now } }));
+  if (rejoin) selectBody(ls, id, index);
+  dispatchEvent(new CustomEvent('koop:body', { detail: { id, prev: r.prev, n, rejoin: !!rejoin, fresh: r.fresh, away: r.away, at: now } }));
   return r;
 }
 /** 지금 몸 id ('me' 또는 시민 uuid) */

@@ -405,6 +405,43 @@ export async function run({ page, device, side = 'after', url = 'http://localhos
       assert.equal(await wait.isVisible(), false);
       await page.setViewportSize(phone);
     }
+    // Another tab can take over after the activity, before a fun tick,
+    // a message or the periodic save. swap writes the shared keys without
+    // changing this page's selection or dispatching its local events.
+    if (!touch) {
+      const states = await page.evaluate(async () => {
+        const { swap, switchTo, STORE } = await import('/god/body.js');
+        const L = 'seoulworld-rpg.life.v1', P = 'seoulworld-rpg.phone.v1';
+        const read = k => JSON.parse(localStorage.getItem(k));
+        const life = __game.life, at = Date.now();
+        const late = () => {
+          life.act('fun');
+          phone.inbox('From an earlier visit', 'late', 'one');
+          return [life.save(), read(L).n.fun, read(P).msgs[0].t];
+        };
+        const seed = () => ({ [L]: { n: { fun: 23 } }, [P]: { msgs: [{ t: 'new' }] } });
+        const id = 'visitor';
+        swap(localStorage, id, seed, at);
+        const other = late();
+        switchTo(id);
+        const first = life.state.n.fun;
+        const before = read(STORE);
+        swap(localStorage, 'me', null, at);
+        swap(localStorage, id, null, at);
+        localStorage.setItem(L, JSON.stringify({ n: { fun: 36 } }));
+        localStorage.setItem(P, JSON.stringify({ wall: 9, msgs: [{ t: 'back' }] }));
+        const back = late();
+        switchTo(id);
+        phone.inbox('Station', 'now', 'two');
+        return { other, first, back, active: life.state.n.fun, sameTime: before.by[id].t === read(STORE).by[id].t,
+          saved: life.save(), wall: read(P).wall, messages: read(P).msgs.map(m => m.t),
+          ready: Array.isArray(read(P).ach) && !!read(P).cnt && !!read(P).nextC && !!read(P).nextF };
+      });
+      assert.deepEqual(states, {
+        other: [false, 23, 'new'], first: 23, back: [false, 36, 'back'], active: 36,
+        sameTime: true, saved: true, wall: 9, messages: ['now', 'back'], ready: true,
+      });
+    }
     // On a quiet beach the folded heading is the only sign of the game.
     // Use a clean shoreline so that an earlier tour cannot supply any cards.
     await page.goto(url);

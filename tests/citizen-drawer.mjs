@@ -220,7 +220,8 @@ try {
       swFor: n => ({target:n.anchors.leisure,activity:'lunch_local'}),
       st: { pos }, toX, toZ, poolFor: () => [null, S.citizens], toLL: () => [here.lat, here.lon],
       effH: () => window.testHour ?? 12, effW: () => window.raining ? NK[26] : NK[25], todOf: () => NK[24], destFor: () => ({ l: here.label }),
-      noOcc: () => !npc.occupation, occOf: () => npc.occupation, ldJ: (_, d) => d,
+      noOcc: () => !npc.occupation, occOf: () => npc.occupation, ldJ: (key, d) => JSON.parse(localStorage.getItem(key)) ?? d,
+      svJ: (key, value) => { localStorage.setItem(key, JSON.stringify(value)); return true; },
       saveMem: noop, track: noop, bump: noop, show: noop,
       closeDrawer: () => drawerEl.classList.toggle('open', S.open = false),
     });
@@ -515,6 +516,24 @@ try {
           lines:manager.chatLog(npc.uuid).length,
         });
         window.phoneRace = {
+          async rejoin(quiet) {
+            const { swap, current } = await import('./god/body.js');
+            const { walletHolder } = await import('./god/body-selection.js');
+            const old = drawer.life, id = old.n.uuid, now = Date.now();
+            const wage = 'seoulworld-rpg.wage.v1', file = 'seoulworld-rpg.phone.v1';
+            const load = k => JSON.parse(localStorage.getItem(k));
+            old.wk = { hrs: 1, iv: [[9, 10]], k: 'late' };
+            swap(localStorage, 'other', () => ({}), now);
+            swap(localStorage, id, null, now);
+            const pay = localStorage.getItem(wage);
+            const latest = { ...load(file), msgs: [{ t: 'Station' }], wall: 4 };
+            localStorage.setItem(file, JSON.stringify(latest));
+            const stale = walletHolder() === null;
+            await drawer.liveAs(old.n, quiet, 13.5);
+            phone.inbox('Cafe', 'Ready', 'test');
+            return [stale, current() === id, drawer.life?.n.uuid === id && drawer.life !== old,
+              walletHolder() === id, pay === localStorage.getItem(wage), load(file).msgs.map(m => m.t)];
+          },
           async failedSave() {
             const owner = drawer.life, original = Storage.prototype.setItem;
             let failed = false;
@@ -1613,6 +1632,13 @@ try {
   await page.evaluate(() => window.closePhone());
   assert.deepEqual(errors,[]);
   console.log('[PASS] Both the draft and pending reply stay with the previous citizen');
+
+  for (const quiet of [true, false]) {
+    assert.deepEqual(await page.evaluate(quiet => window.phoneRace.rejoin(quiet), quiet),
+      [true, true, true, true, true, ['Ready', 'Station']],
+      'reselecting the citizen after another tab returned reloads messages without paying an old shift');
+  }
+  assert.deepEqual(errors,[]);
 
   await page.goto(base);
   await page.evaluate(()=>localStorage.clear());

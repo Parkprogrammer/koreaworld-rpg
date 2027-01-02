@@ -10,6 +10,7 @@ import { previousCheckIn, checkInLines, homeWords, memoryLine, recallLine, promi
 // src/npc/index.js가 템플릿을 읽은 뒤 불러오며, 필요한 함수와 상태(S, 게터와 세터)를 X로 넘긴다.
 import { sayAt } from './speech-bubble.js';
 import { isMeal } from '../lib/meal-options.js';
+import { walletHolder, watchBody } from '../god/body-selection.js';
 import { cityRules } from '../lib/city-rules.js';
 import { trTpl, commuteAnchor, censusWorkplace } from './life-text.js';
 import { slotReward, workPay, hourly, accrue, noteAdvance, paidIv, newWageDay, dayPaidH, NEAR_WORK } from './life-pay.js';
@@ -874,6 +875,7 @@ export function create(X) {
   let lx = null, lxP = null;
   const WT = '💳 자리 비운 사이 {n} 씨의 통장: 월급 +{i}, 저축 -{s}, 생활비 -{o} (추정)', WTD = '💳 자리 비운 사이 {n} 씨의 통장: 월급 +{i}, 저축에서 꺼낸 돈 +{s}, 생활비 -{o} (추정)', WT0 = '💳 자리 비운 사이 {n} 씨가 생활비로 {o}를 썼어요 (추정)', WA = '(깃들어 사는 동안 먼저 받은 {v} 뺌)';
   // 신과 몸 (public/god/body.js): 깃들면 욕구, 지갑, 연락처, 집, 관계가 그 시민의 것으로 바뀌고, 돌아오면 나의 캐릭터('me') 것으로 돌아온다
+  watchBody();
   const BP = import(/* @vite-ignore */ new URL('god/body.js', D.baseURI).href).catch(() => null);
   let request = 0;
   const playable = n => n?.uuid && !isKid(n) && n.plan?.length && n.anchors?.home && !String(n.uuid).includes(':fam:');
@@ -884,12 +886,12 @@ export function create(X) {
   const hereGu = () => (S.curGu === life.leftGu ? '' : S.curGu); // 옮긴 직후에는 앞 자리의 동네 이름이 남아 있다
   // 26차 비평: 옮기는 동안(길게는 45초) 아무것도 적지 않았다. 옮기는 중에는 가는 자리를 적는다 (resume-spot.js)
   const contRec = () => !life || S.disposed ? null : resumeRecord(life, G()?.st?.pos, { toLL, gu: hereGu(), h: storedLifeHour(S.simClockH ?? effH()) });
-  const saveCont = () => { try { const r = contRec(); if (r) svJ(CONT_KEY, r); } catch {} };
+  const saveCont = () => { try { const r = contRec(); if (r && walletHolder()) svJ(CONT_KEY, r); } catch {} };
   // 시작 화면의 '이전 인물' (who-deck.js): 깃들 때, 떠날 때, 탭을 닫을 때 그 사람을 적는다
   let deck = null;
   const deckP = import(/* @vite-ignore */ new URL('npc/who-deck.js', D.baseURI).href).then(m => (deck = m)).catch(() => null);
   const keepLife = () => { try {
-    const n = life?.n, r = deck && n && contRec();
+    const n = life?.n, r = deck && n && walletHolder() && contRec();
     if (!r) return;
     const bs = globalThis.__bootSpawn, home = n.anchors.home?.label || n.districtShort || n.region || '';
     deck.remember({ a: n.age, s: +/여/.test(n.sex), o: n.occupation || '', p: [n.province && !home.startsWith(n.province) ? n.province : '', home].filter(Boolean).join(' '), ...(bs?.u === n.uuid && bs.who), ...r });
@@ -924,13 +926,15 @@ export function create(X) {
     chosen = true;
     tableReply = null;
     const ticket = ++request, L = ui.lv, g = G(), h0 = S.simClockH ?? effH(); // 18차 비평: 피드, 서랍에서 깃들면 시계가 09:18에서 05:45로 되감겼다. 지금 세상 시각을 그대로 쓴다
-    if (life && n?.uuid === life.n.uuid) {
+    const body = await BP;
+    // Re-selecting after another tab left and returned must reload this
+    // citizen. Tapping twice in a current tab still leaves the citizen.
+    if (life && n?.uuid === life.n.uuid && (walletHolder() || body?.current() !== n.uuid)) {
       if (quiet) return;
       n = null;
     }
     // 모듈을 기다리는 동안 다시 고르면 마지막 요청만 저장소와 화면을 바꾼다.
     const stale = () => ticket !== request || S.disposed || (visitor && n && X.visitingId(visitor) !== n.uuid);
-    const body = await BP;
     let cell;
     if (n?.sim?.pop === 'census') {
       const { homeCell } = await import('./population-clock.js');
@@ -949,7 +953,7 @@ export function create(X) {
     const q0 = life?.wk ? await g?.ensureQuests?.()?.catch?.(() => null) : null;
     if (stale()) return;
     if (life?.wk) { payWork(life, life.wk, q0); life.wk = null; }
-    if (life) { const nn = g?.life?.state?.n; if (nn) try { const m = ldJ(NEED_KEY, {}) || {}, t = Date.now(); m[life.n.uuid] = { t, n: { soc: nn.soc, ene: nn.ene, fun: nn.fun, hun: nn.hun, hyg: nn.hyg } }; for (const k of Object.keys(m)) if (!(t - m[k].t < 864e5)) delete m[k]; svJ(NEED_KEY, m); } catch {} }
+    if (life && walletHolder()) { const nn = g?.life?.state?.n; if (nn) try { const m = ldJ(NEED_KEY, {}) || {}, t = Date.now(); m[life.n.uuid] = { t, n: { soc: nn.soc, ene: nn.ene, fun: nn.fun, hun: nn.hun, hyg: nn.hyg } }; for (const k of Object.keys(m)) if (!(t - m[k].t < 864e5)) delete m[k]; svJ(NEED_KEY, m); } catch {} }
     let r;
     const day0 = gameDay(); // 33차: 바꾸기 전 세상 날짜 (새 몸의 첫 밤은 그 다음 날)
     try {
@@ -1027,7 +1031,7 @@ export function create(X) {
       }
       const mk = 'seoulworld-rpg.mind.v1', mm = ldJ(mk, {}) || {}, dk = new Date(Date.now() + 324e5).toISOString().slice(0, 10), seenMind = mm[n.uuid] === dk;
       if (tx && !quiet && !seenMind) { mm[n.uuid] = dk; for (const k of Object.keys(mm)) if (mm[k] !== dk) delete mm[k]; svJ(mk, mm); }
-      if (need && !G()?.life) try { const lv = ldJ(LIFE_KEY, {}) || {}; lv.n = { ...lv.n, ...need }; svJ(LIFE_KEY, lv); } catch {} // 생활 모듈이 오기 전에 탭을 닫아도 이 몸의 욕구가 남는다 (26차)
+      if (need && !G()?.life && walletHolder()) try { const lv = ldJ(LIFE_KEY, {}) || {}; lv.n = { ...lv.n, ...need }; svJ(LIFE_KEY, lv); } catch {} // 생활 모듈이 오기 전에 탭을 닫아도 이 몸의 욕구가 남는다 (26차)
       { const go = (k = 0) => active === life && (G()?.life || k > 30 ? dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'possess', need, t: tx, quiet: !!quiet } })) : setTimeout(go, 1e3, k + 1)); go(); } /* 시작 때는 생활 모듈이 아직 없어 욕구가 기본값 80에 머물렀다 */ quiet || !tx || seenMind || setTimeout(() => active === life && onToast?.(tx), 2600); }); });
     // 12차 비평: 깃든 몸은 그 시각 일과의 자리(일터, 집, 가게, 출퇴근길이면 그 비율만큼 간 곳) 둘레 보도에서 시작한다 (public/npc/life-spawn.js).
     //   시각을 정해 깃들 때와 서랍에서 고를 때만 옮기고, 조용한 이어하기는 지금 자리 그대로
@@ -1065,16 +1069,18 @@ export function create(X) {
   // 구매 외의 완료나 대기는 koop:act가 없고 부팅 중에는 life 모듈이 아직 없을 수 있다.
   // 상태가 바뀐 한 번만 현재 몸의 저장 칸을 갱신한다.
   function saveSlots(g) {
+    if (!walletHolder()) return;
     const state = g?.life?.state || ldJ(LIFE_KEY, {});
     if (!state || typeof state !== 'object') return;
     if (life.orders) state.autoOrders = life.orders;
     else delete state.autoOrders;
-    svJ(LIFE_KEY, state);
+    if (g?.life?.state && g.life.save) g.life.save();
+    else svJ(LIFE_KEY, state);
   }
   // 근무가 끝나면(칸이 바뀌거나 몸을 떠나면) 직장에 있던 시간 x 시급을 지갑에 (다음 월급날 실수령에서 뺌, life-pay.js)
   //   이미 받은 시간은 몸의 임금 칸(wage.v1 paid)에 일 칸별로 적어, 같은 근무에 다시 깃들어도 그 시간은 다시 받지 않는다
   function payWork(l, wk, q) {
-    if (!wk || !(wk.hrs >= .05) || wk.paid) return;
+    if (!wk || !(wk.hrs >= .05) || wk.paid || !walletHolder()) return;
     wk.paid = 1;
     const r = workPay(l.n, wk.hrs, wk.iv, undefined, dayPaidH()); /* 야간 가산은 일한 시각 구간으로, 연장 가산은 오늘 이미 받은 시간까지 더해 */
     if (!(r.won > 0)) return;
@@ -1118,7 +1124,7 @@ export function create(X) {
   //   (요일, 공휴일, 평일 휴무: 구운 일과는 work-day.js planForDay, 인구 모형 몸은 그 날짜로 다시 읽는다)
   function newDay(l) {
     const k = nextGameDay();
-    if (!G()?.life?.state) try { const lv = ldJ(LIFE_KEY, {}) || {}; lv.gd = k; svJ(LIFE_KEY, lv); } catch {}
+    if (!G()?.life?.state && walletHolder()) try { const lv = ldJ(LIFE_KEY, {}) || {}; lv.gd = k; svJ(LIFE_KEY, lv); } catch {}
     l.dayK = k; replan(l, k);
   }
   // 그 몸의 게임 날짜에 맞는 일과 (깃들 때도: 저장된 게임 날짜가 월요일이면 월요일 일과)
@@ -1430,7 +1436,7 @@ export function create(X) {
     };
     // 일한 시간: 일 칸 동안 직장 둘레에 있던 게임 시간만 쌓고, 칸이 바뀌면 그만큼 받는다
     if (life.wk && life.wk.k !== k) { payWork(life, life.wk, skipping ? QW : null); life.wk = null; }
-    if (life.wd !== today) { if (life.wd) newWageDay(); life.wd = today; } // 게임 시계가 하루를 넘기면 같은 일 칸을 다시 받을 수 있다
+    if (life.wd !== today) { if (life.wd && walletHolder()) newWageDay(); life.wd = today; } // 게임 시계가 하루를 넘기면 같은 일 칸을 다시 받을 수 있다
     if (skipping && b[2] === 'work_focus' && !life.sleeping && !(h - (life.wb ?? -9) < 2 && h >= (life.wb ?? -9))) { life.wb = h; dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'talk', w: .5, slot: 1, work: 1 } })); dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'leisure', w: .35, slot: 1, work: 1 } })); } // 화면 밖 근무: 2시간마다 동료와 쉬는 시간 (단순화)
     if (b[2] === 'work_focus' && !life.sleeping && (d <= NEAR_WORK || skipping)) accrue(life.wk ||= { k, h: null, hrs: 0, place: an.label, day: today, iv: [], pd: paidIv(k) }, h, b[1] - b[0]);
     else if (life.wk) life.wk.h = null;

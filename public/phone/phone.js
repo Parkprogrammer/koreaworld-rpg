@@ -106,9 +106,9 @@ const parseSTPT = ab => {
 export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport, toggleCar, ws = {} }) {
   const jobOf = n => { const o = n?.occupation || '', N = typeof G.npc === 'function' ? G.npc() : G.npc; return N?.occ?.(n) ?? (o === '무직' ? '동네 주민' : o); }; // 31차 비평: 직업 글을 사람 창, 프로필, 폰 목록이 같게 ('Local resident'와 'Unemployed'가 엇갈렸다)
   const style = new Promise((onload, onerror) => mkEl('link', { rel: 'stylesheet', href: U('phone/phone.css'), onload, onerror }, D.head));
-  const [J, { colors, art, extra }, { streetMap, portraits }, { phoneDestination }, { visitor }] = await Promise.all([
+  const [J, { colors, art, extra }, { streetMap, portraits }, { phoneDestination }, { visitor }, { watchBody, walletHolder }] = await Promise.all([
     fetch(new URL('data/phone.json', D.baseURI)).then(r => r.json()),
-    import('./icons.js'), import('./views.js'), import('../nav/landmark-entrance.js'), import('../lib/visitor.js'), style,
+    import('./icons.js'), import('./views.js'), import('../nav/landmark-entrance.js'), import('../lib/visitor.js'), import('../god/body-selection.js'), style,
   ]);
   const T = J.t, FA = J.fare, f = (k, v) => fmt(T[k], v);
   // 31차 비평: 터치 화면에는 키보드가 없으니 '내 차 부르기 (F)'의 키 글자를 뺀다
@@ -140,7 +140,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const gameHour = () => { const h = G.clockH?.(); return Number.isFinite(h) ? h : null; };
   // 30차 비평: 해 진 뒤(20:34)에도 하늘 말이 '☀️ 맑음'. 해가 진 동안(게임 시각, 그 자리 일몰 기준)에는 달로
   const skyNow = () => { const s = G.weather?.skyLabel || G.weather?.label || ''; if (!s.startsWith('☀️') || !sunT) return s; const [la, lo] = llNow().map(Number), t = sunT(la, lo), h = gameHour() ?? ((Date.now() / 36e5 + 9) % 24); return h < t.rise || h >= t.set ? '🌙' + s.slice(2) : s; };
-  const sv = ldJ(KEY, {}), save = () => svJ(KEY, sv);
+  watchBody();
+  const sv = ldJ(KEY, {}), write = data => !!walletHolder() && svJ(KEY, data), save = () => write(sv);
   sv.msgs ||= []; sv.shots ||= [];
   // 연락처, 메시지, 집, 전화번호는 지금 깃든 몸의 것이다 (public/god/body.js). 사진, 소리, 배경 같은 설정은 신(플레이어)의 것으로 남는다
   addEventListener('koop:body-save', event => { if (save() === false) event.preventDefault(); });
@@ -163,7 +164,14 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     chatU = typing = subTarget = destination = pick = null;
     mealIndex = 0;
     const o = ldJ(KEY, {});
-    for (const k of ['ct','msgs','unread','home','num','fam']) {
+    if (event.detail?.rejoin) {
+      // The other tab may have changed shared settings and photos too.
+      for (const k of Object.keys(sv)) delete sv[k];
+      Object.assign(sv, o);
+      sv.shots ||= []; sv.ach ||= []; sv.cnt ??= {}; sv.voice ??= 1;
+      sv.nextC ??= Date.now() + 6e5;
+      sv.nextF ??= Date.now() + 15e4;
+    } else for (const k of ['ct','msgs','unread','home','num','fam']) {
       if (o[k] === undefined) delete sv[k]; else sv[k] = o[k];
     }
     sv.ct ||= []; sv.msgs ||= []; delete sv.lastTap; save();
@@ -468,7 +476,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (paused) rental.bikeParked = paused;
     else delete rental.bikeParked;
     // Check that the new pass can be saved before charging the wallet.
-    if (!svJ(KEY, rental)) { toast('자전거 이용 상태를 저장할 수 없어요'); return false; }
+    if (!write(rental)) { toast('자전거 이용 상태를 저장할 수 없어요'); return false; }
     if (fee && !pay(fee, what)) { save(); return false; }
     sv.bike = start;
     if (paused) sv.bikeParked = paused;

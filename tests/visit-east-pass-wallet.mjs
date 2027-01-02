@@ -52,6 +52,9 @@ globalThis.fetch = async file => {
 const { createQuestManager, loadQuestMeta } = await import('../public/quests/quests.js');
 await loadQuestMeta();
 function tab() {
+  // Separate browsing contexts see the same rows through distinct Storage
+  // objects. A newly opened tab loads the current selection.
+  globalThis.localStorage = { ...globalThis.localStorage };
   const s = read(POWERS) || { a: { possess: 1 } };
   return {
     god: { s, sv() { __koopLib.svJ(POWERS, s); } },
@@ -285,6 +288,13 @@ try {
     blocked = null;
     assert.deepEqual(await play(writing), [true,amount - 15000,false], 'boarding retries a pending wallet save before reading receipts');
     assert.equal(read(QUEST).xp,367);
+
+    reset();
+    const previous = tab();
+    swap({ ...localStorage }, 'b', () => ({ [QUEST]: { won: 90000 } }));
+    assert.equal(previous.q.addWon(-400, { requireSave: true }), false);
+    assert.equal(previous.q.addWon(700), false);
+    assert.equal(balance(), 90000, 'a wallet opened before the phone cannot spend or earn for the next citizen');
 
     rows = {};
     swap(localStorage, 'b', () => ({ [QUEST]: { won: 90000 } }));
