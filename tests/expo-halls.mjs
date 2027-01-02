@@ -29,7 +29,7 @@ for (const n of [0, 1, 2]) {
     THREE: T,
     g,
     p: pos,
-    ground: () => height,
+    ground: (x) => height + (n ? (x + 20600) / 200 : 0),
     onFoot: () => true,
     add(m) {
       marks.add(m);
@@ -44,13 +44,23 @@ for (const n of [0, 1, 2]) {
   assert.equal(marks.children.length, 0);
   building.nearLoaded = true;
   visit.tick(0.1);
-  assert.ok(marks.children.length);
+  assert.equal(marks.children.length, 1);
+  const front = marks.children[0];
+  assert.equal(front.geometry.index.count / 3, [340, 3640, 3416][n]);
   height = 6.4;
   visit.tick(0.6);
   const doors = n ? gates(n === 2) : [...DOORS, ...GATES].map(([x, z]) => ({ x, z }));
   for (const d of doors) {
-    if (n) assert.equal(marks.getObjectByName('kintex-doors-' + d.entry).position.y, height);
-    pos.set(d.x, height, d.z);
+    if (n) {
+      const p = front.geometry.attributes.position;
+      let foot = Infinity;
+      for (let k = 0; k < p.count; k++) {
+        if (Math.abs(p.getX(k) - d.u) < 8 && Math.abs(p.getZ(k) - d.v - 1.2) < 0.3)
+          foot = Math.min(foot, front.position.y + p.getY(k));
+      }
+      assert.ok(Math.abs(foot + 0.5 - K.ground(d.x, d.z)) < 1e-5, 'door ' + d.entry);
+    }
+    pos.set(d.x, K.ground(d.x, d.z), d.z);
     const out = [];
     visit.near(pos.x, pos.z, out);
     assert.equal(out.length, 1);
@@ -63,6 +73,13 @@ for (const n of [0, 1, 2]) {
     assert.equal(g.st.home, undefined);
     assert.ok(out[0].ok());
   }
+  const p = front.geometry.attributes.position;
+  const version = p.version;
+  visit.tick(0.6);
+  assert.equal(p.version, version, 'unchanged ground should not upload the facade again');
+  building.nearLoaded = false;
+  visit.tick(0.1);
+  assert.equal(front.visible, false);
   visit.dispose();
 }
 
@@ -104,6 +121,9 @@ for (const n of [1, 2]) {
   const d = outside.find((q) => Math.hypot(q.x - x, q.z - z) < 8);
   assert.ok(d && Math.abs(yaw - d.yaw) < 1e-5);
   const site = SITES.find((s) => s.id === (n === 1 ? 'kintex' : 'kintex-2'));
+  const coexSite = SITES.find((s) => s.id === 'coex-hall');
+  const separation = Math.hypot((coexSite.lon - site.lon) * origin.kx, (coexSite.lat - site.lat) * origin.kz);
+  assert.ok(separation > coexSite.r + site.r, 'COEX and KINTEX cannot draw at the same time');
   assert.ok(Math.hypot((lon - site.lon) * origin.kx, (lat - site.lat) * origin.kz) < site.r);
 }
 let idCount = 0;

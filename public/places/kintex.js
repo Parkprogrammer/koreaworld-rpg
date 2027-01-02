@@ -28,9 +28,10 @@ export function gates(second) {
   }));
 }
 
-function facade(K, doors) {
+function facade(K, doors, second) {
   const T = K.THREE,
-    group = new T.Group();
+    S = shapes(T),
+    ranges = [];
   const map = sheet(T, 1024, 1024, (g) => {
     for (let i = 0; i < 5; i++) {
       const y = i * 172;
@@ -65,7 +66,7 @@ function facade(K, doors) {
   const material = new T.MeshBasicMaterial({ vertexColors: true, map });
   for (const [j, { u, v }] of doors.entries()) {
     // The GLB has one foundation. Its frontages meet the pavement at different heights.
-    const S = shapes(T);
+    const start = S.vertices;
     S.move(0, 0, 0.42);
     S.box(u, 4.13, v + 0.63, 15.2, 2.2, 0.24, '#112a40');
     S.face(u, 4.21, v + 0.77, 10, 2.02, 0, [0, 1 - (j * 172 + 170) / 1024, 1, 1 - (j * 172 + 2) / 1024]);
@@ -81,25 +82,39 @@ function facade(K, doors) {
         S.box(dx + s * 0.22, 0.79, v + 0.91, 0.035, 1.06, 0.04, '#f8f4e9');
       }
     }
-    const mesh = S.mesh(material, 'kintex-doors-' + doors[j].entry);
-    mesh.castShadow = mesh.receiveShadow = false;
-    group.add(mesh);
+    ranges.push({ start, end: S.vertices, offset: 0 });
   }
-  group.rotation.y = doors[0].yaw;
-  return K.add(group);
-}
-
-function canopy(K, doors, second) {
-  const S = shapes(K.THREE),
-    span = second ? 65 : 61;
+  S.move(0, 0, 0);
+  const span = second ? 65 : 61;
   for (const { u, v } of doors) {
     if (v <= 40) continue;
     for (let x = u - span / 2 + 4; x < u + span / 2; x += 9) S.tube(x, -6, v + 5, 0.285, 0.285, 6.08, '#aab7be', 8);
   }
-  const mesh = S.mesh(new K.THREE.MeshBasicMaterial({ vertexColors: true }), 'kintex-columns');
+  const mesh = S.mesh(material, 'kintex-entrances');
   mesh.rotation.y = doors[0].yaw;
   mesh.castShadow = mesh.receiveShadow = false;
-  return K.add(mesh);
+  K.add(mesh);
+
+  // Only the doors follow the pavement. Keep the columns on the foundation
+  // and use the original heights so successive terrain updates never drift.
+  const p = mesh.geometry.attributes.position;
+  const base = Float32Array.from({ length: ranges.at(-1).end }, (_, i) => p.getY(i));
+  function fit() {
+    let changed = false;
+    for (const [i, { x, z }] of doors.entries()) {
+      const range = ranges[i];
+      const offset = K.ground(x, z) - mesh.position.y;
+      if (offset === range.offset) continue;
+      for (let k = range.start; k < range.end; k++) p.setY(k, base[k] + offset);
+      range.offset = offset;
+      changed = true;
+    }
+    if (changed) {
+      p.needsUpdate = true;
+      mesh.geometry.computeBoundingSphere();
+    }
+  }
+  return { mesh, fit };
 }
 
 export function center(K, second) {
@@ -111,28 +126,25 @@ export function center(K, second) {
     doors,
     second ? '킨텍스 제2전시장 들어가기' : '킨텍스 제1전시장 들어가기',
   );
-  let mesh,
-    legs,
+  let front,
     refresh = 0;
   return {
     ...visit,
     tick(dt) {
       const m = K.g.landmarks?.get?.(id);
       if (m?.nearLoaded) {
-        mesh ??= facade(K, doors);
-        legs ??= canopy(K, doors, second);
-        mesh.visible = legs.visible = true;
-        legs.position.set(m.x, m.y, m.z);
-        mesh.position.set(m.x, 0, m.z);
+        front ??= facade(K, doors, second);
+        const { mesh } = front;
+        mesh.visible = true;
+        if (mesh.position.y !== m.y) refresh = 0;
+        mesh.position.set(m.x, m.y, m.z);
         // The pavement can stream in after the landmark.
         if ((refresh -= dt || 0) <= 0) {
           refresh = 0.5;
-          doors.forEach(({ x, z }, i) => {
-            mesh.children[i].position.y = K.ground(x, z);
-          });
+          front.fit();
         }
-      } else if (mesh) {
-        mesh.visible = legs.visible = false;
+      } else if (front) {
+        front.mesh.visible = false;
         refresh = 0;
       }
       visit.tick();
